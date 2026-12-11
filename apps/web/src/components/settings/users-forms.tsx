@@ -86,7 +86,11 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
   );
 
   return (
-    <form className="flex min-w-48 flex-col gap-2" onSubmit={onSubmit}>
+    <form
+      className="flex min-w-48 flex-col gap-2"
+      method="post"
+      onSubmit={onSubmit}
+    >
       <Select defaultValue={profile.role_key} name="role">
         <SelectTrigger
           aria-label={`${ptBR.settings.users.role}: ${profile.full_name}`}
@@ -137,7 +141,7 @@ function UserStatusAction({ profile }: { profile: Profile }) {
           ? ptBR.settings.users.active
           : ptBR.settings.users.inactive}
       </span>
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <Button
           disabled={isPending}
           size="sm"
@@ -247,7 +251,12 @@ export function NewUserForm() {
         <CardDescription>{ptBR.settings.users.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="space-y-5" onSubmit={onSubmit} ref={formRef}>
+        <form
+          className="space-y-5"
+          method="post"
+          onSubmit={onSubmit}
+          ref={formRef}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="new-user-name">

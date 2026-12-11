@@ -115,7 +115,7 @@ export function StoreInfoForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="space-y-5" onSubmit={onSubmit}>
+        <form className="space-y-5" method="post" onSubmit={onSubmit}>
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
               <div className="flex flex-col gap-2" key={field.name}>
@@ -168,7 +168,7 @@ export function OpeningHoursForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="space-y-5" onSubmit={onSubmit}>
+        <form className="space-y-5" method="post" onSubmit={onSubmit}>
           <div className="divide-y divide-neutral-200">
             {hours.map((hour) => (
               <fieldset
@@ -251,7 +251,7 @@ function RemoveHolidayButton({ holiday }: { holiday: Holiday }) {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <Button
           aria-label={`${ptBR.settings.store.removeHoliday}: ${holiday.label}`}
           disabled={isPending}
@@ -320,6 +320,7 @@ export function HolidaysPanel({
         {editable ? (
           <form
             className="grid items-end gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[1fr_2fr_auto]"
+            method="post"
             onSubmit={onSubmit}
             ref={formRef}
           >
