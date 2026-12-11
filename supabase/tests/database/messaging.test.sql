@@ -1,6 +1,6 @@
 begin;
 
-select plan(61);
+select plan(62);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -794,6 +794,16 @@ values (
   'Mensagem antiga',
   'received',
   pg_catalog.now() - interval '31 minutes'
+);
+
+select is(
+  (
+    select first_inbound_at
+    from public.contacts
+    where id = 'f7200000-0000-4000-8000-000000000104'
+  ),
+  pg_catalog.now() - interval '31 minutes',
+  'older inbound inserted second moves first inbound timestamp earlier'
 );
 
 select results_eq(

@@ -346,7 +346,7 @@ begin
   set
     first_inbound_at = case
       when new.direction = 'in'
-        then coalesce(contact.first_inbound_at, message_ts)
+        then least(coalesce(contact.first_inbound_at, message_ts), message_ts)
       else contact.first_inbound_at
     end,
     last_inbound_at = case
