@@ -1,5 +1,9 @@
 export function safeNextPath(next: string | null | undefined): string {
-  if (next?.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')) {
+  if (
+    next?.startsWith('/') &&
+    !next.startsWith('//') &&
+    !next.startsWith('/\\')
+  ) {
     return next;
   }
 

@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { resolveAuthRedirect, safeNextPath } from './redirect';
 
 describe('safeNextPath', () => {
-  it.each([null, undefined, '', 'https://example.com', '//example.com', '/\\example.com'])(
-    'returns the home path for unsafe input %s',
+  it.each([
+    null,
+    undefined,
+    '',
+    'https://example.com',
+    '//example.com',
+    '/\\example.com',
+  ])('returns the home path for unsafe input %s', (next) => {
+    expect(safeNextPath(next)).toBe('/');
+  });
+
+  it.each(['/', '/contacts', '/contacts?page=2'])(
+    'accepts the local path %s',
     (next) => {
-      expect(safeNextPath(next)).toBe('/');
+      expect(safeNextPath(next)).toBe(next);
     },
   );
-
-  it.each(['/', '/contacts', '/contacts?page=2'])('accepts the local path %s', (next) => {
-    expect(safeNextPath(next)).toBe(next);
-  });
 });
 
 describe('resolveAuthRedirect', () => {

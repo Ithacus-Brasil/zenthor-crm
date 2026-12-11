@@ -30,8 +30,7 @@ pnpm install
 pnpm dev
 ```
 
-The web app is available at <http://localhost:3000> and can run without Supabase.
-Copy `.env.example` to `.env.local` and provide the required values when integrating Supabase and OpenAI.
+The web app is available at <http://localhost:3000>. Authentication requires the local Supabase environment described below.
 
 ## Database development
 
@@ -45,11 +44,27 @@ Copy `.env.example` to `.env.local` and provide the required values when integra
 
 Schema changes must be made through versioned SQL migrations in `supabase/migrations`.
 
+## Local authentication
+
+1. Start the local stack with `pnpm db:start`.
+2. Copy `.env.example` to `apps/web/.env.local`.
+3. Run `pnpm exec supabase status -o env` and copy `API_URL`, `ANON_KEY`, and `SERVICE_ROLE_KEY` into `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `apps/web/.env.local`. Keep the service role key server-only and do not commit this file.
+4. Create an admin user (the default role) with:
+
+   ```sh
+   pnpm --silent create-user -- --email admin@example.com --password '<password>' --name 'CRM Admin'
+   ```
+
+   Add `--role seller` or `--role manager` to create a user with another role.
+
+5. Run `pnpm dev` and sign in at <http://localhost:3000/login>. Public sign-up is disabled.
+
 ## Scripts
 
 | Command             | Purpose                                               |
 | ------------------- | ----------------------------------------------------- |
 | `pnpm dev`          | Start the web app                                     |
+| `pnpm create-user`  | Create an admin-managed auth user                     |
 | `pnpm build`        | Build the web app                                     |
 | `pnpm lint`         | Lint all workspaces                                   |
 | `pnpm typecheck`    | Type-check all workspaces                             |

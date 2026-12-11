@@ -6,12 +6,13 @@ _Last updated: 11/12/2026_
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
 - T1.1 — Monorepo scaffold, shared core package, web app, and CI.
 - T1.2 — Supabase base schema, role permissions, audit logging, and pgTAP tests.
+- T1.3 — Authentication, protected login/home routes, and admin user creation.
 
 ## In progress
 - None.
 
 ## Next
-- T1.3 — Authentication, then T1.4 app shell and T1.5–T1.6 settings.
+- T1.4 — App shell, followed by T1.5–T1.6 settings.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

@@ -21,7 +21,10 @@ type LoginFormProps = {
 const initialState: LoginActionState = { error: null };
 
 export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
-  const [state, formAction, isPending] = useActionState(loginAction, initialState);
+  const [state, formAction, isPending] = useActionState(
+    loginAction,
+    initialState,
+  );
   const errorMessage =
     state.error === 'inactive' || showInactiveError
       ? 'Seu usuário está desativado. Fale com o administrador.'
@@ -34,7 +37,9 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Entrar</CardTitle>
-          <CardDescription>Acesse o Zenthor CRM com seu e-mail e senha.</CardDescription>
+          <CardDescription>
+            Acesse o Zenthor CRM com seu e-mail e senha.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={formAction} className="flex flex-col gap-5">

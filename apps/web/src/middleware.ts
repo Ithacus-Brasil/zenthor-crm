@@ -31,7 +31,9 @@ export async function middleware(request: NextRequest) {
     await session.supabase.auth.signOut();
   }
 
-  const redirectResponse = NextResponse.redirect(new URL(redirectPath, request.url));
+  const redirectResponse = NextResponse.redirect(
+    new URL(redirectPath, request.url),
+  );
   session.response.cookies.getAll().forEach((cookie) => {
     redirectResponse.cookies.set(cookie);
   });
@@ -40,5 +42,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico)$).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico)$).*)',
+  ],
 };

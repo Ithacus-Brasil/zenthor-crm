@@ -18,7 +18,7 @@ Every PR: updates `docs/PROGRESS.md`, adds/updates tests for business rules it t
 | T1.4 | App shell: sidebar navigation (Meu dia, Conversas, Pipeline, Contatos, Agenda, Listas, Estoque, Dashboard, Agente IA, Configurações) filtered by permission, top bar (user, WhatsApp status placeholder, notifications placeholder), pt-BR dictionary, `formatDate`/`formatCurrency`/`zonedDay` helpers with tests | brief header, §6 | Seller does not see admin-only menu items; dates render DD/MM/YYYY in America/Sao_Paulo. |
 | T1.5 | Settings › Loja: store info, opening hours, holidays (tables + RLS + UI); Settings › Usuários: list, invite/create user, change role, deactivate (admin only) | SET-01, SET-02, AI-30 (data) | Admin edits store info and hours; seller gets RLS error trying to edit; admin creates a seller who can log in. |
 | T1.6 | Settings › Pipeline: stages (rename/reorder/add custom, system stages protected), lost reasons + recovery delays, tags, source details; seed migration with brief §8 defaults | SET-04, SET-07, PIPE-01 (config), CONT-03 (config), §8 | Defaults present after `supabase db reset`; deleting a system stage is refused. |
-| T1.7 | **Staging deployment** (blocked on credentials): Supabase staging project, Vercel project with staging env, migration deploy workflow | §1.2 | Staging URL live, login works, migrations applied by CI on merge. |
+| T1.7 | **Staging deployment** (blocked on credentials): Supabase staging project, Vercel project with staging env, migration deploy workflow | §1.2 | Staging URL live, login works, migrations applied by CI on merge, public sign-ups disabled in the hosted Supabase projects. |
 
 ## Phase 2 — Inventory
 | Task | Scope | Req IDs | AC |
