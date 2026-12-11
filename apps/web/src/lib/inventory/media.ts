@@ -54,6 +54,9 @@ export type MediaGroup = {
   items: InventoryMedia[];
 };
 
+type MediaPositionItem = Pick<Tables<'product_media'>, 'id' | 'position'>;
+type MediaMoveDirection = 'left' | 'right';
+
 export function isAllowedMediaMime(mime: string) {
   return Object.hasOwn(mediaExtensions, mime.toLowerCase());
 }
@@ -93,6 +96,32 @@ export function isValidStoredMediaObject(
     info.size <= maxBytesFor(mime) &&
     typeof info.contentType === 'string' &&
     info.contentType.toLowerCase() === mime.toLowerCase()
+  );
+}
+
+export function reorderPositions(
+  items: readonly MediaPositionItem[],
+  id: string,
+  direction: MediaMoveDirection,
+) {
+  const reordered = [...items];
+  const currentIndex = reordered.findIndex((item) => item.id === id);
+
+  if (currentIndex < 0) {
+    return [];
+  }
+
+  const nextIndex = currentIndex + (direction === 'left' ? -1 : 1);
+
+  if (nextIndex >= 0 && nextIndex < reordered.length) {
+    [reordered[currentIndex], reordered[nextIndex]] = [
+      reordered[nextIndex],
+      reordered[currentIndex],
+    ];
+  }
+
+  return reordered.flatMap((item, index) =>
+    item.position === index ? [] : [{ id: item.id, position: index }],
   );
 }
 

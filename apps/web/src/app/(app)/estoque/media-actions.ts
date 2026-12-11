@@ -7,6 +7,7 @@ import {
   isAllowedMediaMime,
   isValidStoredMediaObject,
   mediaKindFromMime,
+  reorderPositions,
 } from '@/lib/inventory/media';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -201,7 +202,7 @@ export async function moveProductMediaAction(
 
   const groupQuery = supabase
     .from('product_media')
-    .select('id, position')
+    .select('id, position, created_at')
     .eq('product_id', current.product_id);
   const siblingQuery =
     current.variant_id === null
@@ -216,40 +217,26 @@ export async function moveProductMediaAction(
     return { ok: false, error: ptBR.inventory.media.moveError };
   }
 
-  const currentIndex = siblings.findIndex((item) => item.id === current.id);
-
-  if (currentIndex < 0) {
+  if (!siblings.some((item) => item.id === current.id)) {
     return { ok: false, error: ptBR.inventory.media.moveError };
   }
 
-  const neighbor = siblings[currentIndex + (direction === 'left' ? -1 : 1)];
+  const positionUpdates = reorderPositions(siblings, current.id, direction);
 
-  if (!neighbor) {
-    return { ok: true };
-  }
-
-  const { error: firstUpdateError } = await supabase
-    .from('product_media')
-    .update({ position: neighbor.position })
-    .eq('id', current.id);
-
-  if (firstUpdateError) {
-    return { ok: false, error: ptBR.inventory.media.moveError };
-  }
-
-  const { error: secondUpdateError } = await supabase
-    .from('product_media')
-    .update({ position: current.position })
-    .eq('id', neighbor.id);
-
-  if (secondUpdateError) {
-    await supabase
+  for (const update of positionUpdates) {
+    const { error: updateError } = await supabase
       .from('product_media')
-      .update({ position: current.position })
-      .eq('id', current.id);
-    return { ok: false, error: ptBR.inventory.media.moveError };
+      .update({ position: update.position })
+      .eq('id', update.id);
+
+    if (updateError) {
+      return { ok: false, error: ptBR.inventory.media.moveError };
+    }
   }
 
-  revalidateInventory(current.product_id);
+  if (positionUpdates.length > 0) {
+    revalidateInventory(current.product_id);
+  }
+
   return { ok: true };
 }

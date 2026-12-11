@@ -7,6 +7,7 @@ import {
   maxBytesFor,
   mediaForGroup,
   mediaKindFromMime,
+  reorderPositions,
   type InventoryMedia,
 } from './media';
 
@@ -141,6 +142,40 @@ describe('inventory media helpers', () => {
     ).toEqual([
       { key: 'general', label: 'Geral', items: [] },
       { key: 'variant-white', label: 'Branco', items: [] },
+    ]);
+  });
+
+  it('reorders one slot and returns only changed positions', () => {
+    expect(
+      reorderPositions(
+        [
+          { id: 'first', position: 0 },
+          { id: 'middle', position: 1 },
+          { id: 'last', position: 2 },
+        ],
+        'middle',
+        'right',
+      ),
+    ).toEqual([
+      { id: 'last', position: 1 },
+      { id: 'middle', position: 2 },
+    ]);
+  });
+
+  it('reindexes tied positions while moving an item', () => {
+    expect(
+      reorderPositions(
+        [
+          { id: 'first', position: 0 },
+          { id: 'middle', position: 0 },
+          { id: 'last', position: 0 },
+        ],
+        'middle',
+        'right',
+      ),
+    ).toEqual([
+      { id: 'last', position: 1 },
+      { id: 'middle', position: 2 },
     ]);
   });
 });
