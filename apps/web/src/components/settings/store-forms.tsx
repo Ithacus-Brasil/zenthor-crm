@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDateBR as formatDate } from '@zenthor/core';
-import { useActionState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -22,6 +22,7 @@ import {
 } from '@/app/(app)/configuracoes/actions';
 import type { StoreInfoInput } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { useSettingsFormAction } from './use-settings-form-action';
 
 type StoreFormValues = Pick<
   StoreInfoInput,
@@ -74,10 +75,8 @@ export function StoreInfoForm({
   store: StoreFormValues;
   editable: boolean;
 }) {
-  const [state, formAction, isPending] = useActionState(
-    saveStoreInfoAction,
-    null,
-  );
+  const [state, onSubmit, isPending] =
+    useSettingsFormAction(saveStoreInfoAction);
   const fields = [
     {
       name: 'store_name',
@@ -116,7 +115,7 @@ export function StoreInfoForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="space-y-5">
+        <form className="space-y-5" onSubmit={onSubmit}>
           <div className="grid gap-4 sm:grid-cols-2">
             {fields.map((field) => (
               <div className="flex flex-col gap-2" key={field.name}>
@@ -156,9 +155,8 @@ export function OpeningHoursForm({
   hours: OpeningHour[];
   editable: boolean;
 }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, onSubmit, isPending] = useSettingsFormAction(
     saveOpeningHoursAction,
-    null,
   );
 
   return (
@@ -170,7 +168,7 @@ export function OpeningHoursForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="space-y-5">
+        <form className="space-y-5" onSubmit={onSubmit}>
           <div className="divide-y divide-neutral-200">
             {hours.map((hour) => (
               <fieldset
@@ -247,14 +245,13 @@ export function OpeningHoursForm({
 }
 
 function RemoveHolidayButton({ holiday }: { holiday: Holiday }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, onSubmit, isPending] = useSettingsFormAction(
     removeHolidayAction.bind(null, holiday.id),
-    null,
   );
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <form action={formAction}>
+      <form onSubmit={onSubmit}>
         <Button
           aria-label={`${ptBR.settings.store.removeHoliday}: ${holiday.label}`}
           disabled={isPending}
@@ -280,7 +277,14 @@ export function HolidaysPanel({
   holidays: Holiday[];
   editable: boolean;
 }) {
-  const [state, formAction, isPending] = useActionState(addHolidayAction, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, onSubmit, isPending] = useSettingsFormAction(addHolidayAction);
+
+  useEffect(() => {
+    if (state?.ok) {
+      formRef.current?.reset();
+    }
+  }, [state]);
 
   return (
     <Card>
@@ -315,8 +319,9 @@ export function HolidaysPanel({
         )}
         {editable ? (
           <form
-            action={formAction}
             className="grid items-end gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[1fr_2fr_auto]"
+            onSubmit={onSubmit}
+            ref={formRef}
           >
             <div className="flex flex-col gap-2">
               <Label htmlFor="holiday-date">

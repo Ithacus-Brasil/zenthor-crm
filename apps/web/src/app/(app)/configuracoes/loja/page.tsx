@@ -68,8 +68,16 @@ export default async function LojaPage() {
         </Card>
       ) : null}
       <div className="space-y-5">
-        <StoreInfoForm editable={editable} store={storeInfo} />
-        <OpeningHoursForm editable={editable} hours={openingHours} />
+        <StoreInfoForm
+          editable={editable}
+          key={JSON.stringify(storeInfo)}
+          store={storeInfo}
+        />
+        <OpeningHoursForm
+          editable={editable}
+          hours={openingHours}
+          key={JSON.stringify(openingHours)}
+        />
         <HolidaysPanel editable={editable} holidays={holidays ?? []} />
       </div>
     </div>

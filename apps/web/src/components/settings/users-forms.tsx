@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -34,6 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useSettingsFormAction } from './use-settings-form-action';
 
 type Profile = {
   id: string;
@@ -80,13 +81,12 @@ function ActionMessage({
 }
 
 function RoleSelectForm({ profile }: { profile: Profile }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, onSubmit, isPending] = useSettingsFormAction(
     updateUserRoleAction.bind(null, profile.id),
-    null,
   );
 
   return (
-    <form action={formAction} className="flex min-w-48 flex-col gap-2">
+    <form className="flex min-w-48 flex-col gap-2" onSubmit={onSubmit}>
       <Select defaultValue={profile.role_key} name="role">
         <SelectTrigger
           aria-label={`${ptBR.settings.users.role}: ${profile.full_name}`}
@@ -120,9 +120,8 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
 }
 
 function UserStatusAction({ profile }: { profile: Profile }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, onSubmit, isPending] = useSettingsFormAction(
     updateUserActiveAction.bind(null, profile.id, !profile.active),
-    null,
   );
 
   return (
@@ -138,7 +137,7 @@ function UserStatusAction({ profile }: { profile: Profile }) {
           ? ptBR.settings.users.active
           : ptBR.settings.users.inactive}
       </span>
-      <form action={formAction}>
+      <form onSubmit={onSubmit}>
         <Button
           disabled={isPending}
           size="sm"
@@ -190,7 +189,10 @@ export function UsersTable({
                   {profile.id === currentUserId ? (
                     roleLabel(profile.role_key)
                   ) : (
-                    <RoleSelectForm profile={profile} />
+                    <RoleSelectForm
+                      key={`${profile.id}-${profile.role_key}`}
+                      profile={profile}
+                    />
                   )}
                 </TableCell>
                 <TableCell>
@@ -207,7 +209,10 @@ export function UsersTable({
                         : ptBR.settings.users.inactive}
                     </span>
                   ) : (
-                    <UserStatusAction profile={profile} />
+                    <UserStatusAction
+                      key={`${profile.id}-${profile.active}`}
+                      profile={profile}
+                    />
                   )}
                 </TableCell>
               </TableRow>
@@ -226,7 +231,14 @@ export function UsersTable({
 }
 
 export function NewUserForm() {
-  const [state, formAction, isPending] = useActionState(createUserAction, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, onSubmit, isPending] = useSettingsFormAction(createUserAction);
+
+  useEffect(() => {
+    if (state?.ok) {
+      formRef.current?.reset();
+    }
+  }, [state]);
 
   return (
     <Card>
@@ -235,7 +247,7 @@ export function NewUserForm() {
         <CardDescription>{ptBR.settings.users.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="space-y-5">
+        <form className="space-y-5" onSubmit={onSubmit} ref={formRef}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="new-user-name">
