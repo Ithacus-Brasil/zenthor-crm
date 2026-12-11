@@ -1,0 +1,21 @@
+{
+  "name": "zenthor-crm",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "corepack pnpm --filter @zenthor/web dev",
+    "build": "corepack pnpm --filter @zenthor/web build",
+    "lint": "corepack pnpm -r lint",
+    "typecheck": "corepack pnpm -r typecheck",
+    "test": "corepack pnpm -r test",
+    "format": "corepack pnpm -r format && corepack pnpm exec prettier --write .",
+    "format:check": "corepack pnpm exec prettier --check . && corepack pnpm -r format:check"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  }
+}

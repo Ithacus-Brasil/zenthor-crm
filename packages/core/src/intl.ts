@@ -1,0 +1,59 @@
+export const TIMEZONE = 'America/Sao_Paulo';
+
+function toDate(value: Date | string): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+function getDateParts(date: Date): {
+  day: string;
+  month: string;
+  year: string;
+} {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  return {
+    day: parts.find((part) => part.type === 'day')?.value ?? '',
+    month: parts.find((part) => part.type === 'month')?.value ?? '',
+    year: parts.find((part) => part.type === 'year')?.value ?? '',
+  };
+}
+
+export function formatCurrencyBRL(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}
+
+export function formatDateBR(value: Date | string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: TIMEZONE,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(toDate(value));
+}
+
+export function formatDateTimeBR(value: Date | string): string {
+  const date = toDate(value);
+  const dateText = formatDateBR(date);
+  const timeText = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+
+  return `${dateText} ${timeText}`;
+}
+
+export function zonedDayKey(value: Date | string): string {
+  const { day, month, year } = getDateParts(toDate(value));
+
+  return `${year}-${month}-${day}`;
+}
