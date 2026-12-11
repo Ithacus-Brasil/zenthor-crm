@@ -14,6 +14,7 @@ export default [
       '**/.next/**',
       '**/node_modules/**',
       '**/coverage/**',
+      '**/database.types.ts',
     ],
   },
 ];

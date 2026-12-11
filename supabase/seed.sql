@@ -1,0 +1,1 @@
+-- Default role and permission data is seeded by migrations.

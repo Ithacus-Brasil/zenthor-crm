@@ -8,3 +8,4 @@ docs/
 **/.next/**
 **/coverage/**
 **/dist/**
+supabase/.temp/
