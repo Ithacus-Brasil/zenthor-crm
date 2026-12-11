@@ -216,7 +216,8 @@ export async function createUserAction(
   }
 
   try {
-    const { data, error } = await createAdminClient().auth.admin.createUser({
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient.auth.admin.createUser({
       email: result.data.email,
       password: result.data.password,
       email_confirm: true,
@@ -238,6 +239,27 @@ export async function createUserAction(
 
     if (!data.user) {
       return { error: ptBR.settings.users.createError };
+    }
+
+    try {
+      const { error: auditError } = await adminClient.from('audit_log').insert({
+        actor_id: user.id,
+        action: 'user_created',
+        table_name: 'profiles',
+        record_id: data.user.id,
+        old: null,
+        new: {
+          email: result.data.email,
+          full_name: result.data.full_name,
+          role: result.data.role,
+        },
+      });
+
+      if (auditError) {
+        console.error('Failed to audit admin-created user', auditError);
+      }
+    } catch (auditError) {
+      console.error('Failed to audit admin-created user', auditError);
     }
   } catch {
     return { error: ptBR.settings.users.createError };
