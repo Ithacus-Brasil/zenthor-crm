@@ -309,14 +309,20 @@ create policy profiles_select_authenticated
 on public.profiles
 for select
 to authenticated
-using (true);
+using (public.current_role_key() is not null);
 
 create policy profiles_update_authenticated
 on public.profiles
 for update
 to authenticated
-using (id = auth.uid() or public.has_permission('users.manage'))
-with check (id = auth.uid() or public.has_permission('users.manage'));
+using (
+  (id = auth.uid() and public.current_role_key() is not null)
+  or public.has_permission('users.manage')
+)
+with check (
+  (id = auth.uid() and public.current_role_key() is not null)
+  or public.has_permission('users.manage')
+);
 
 create policy audit_log_select_authorized
 on public.audit_log

@@ -1,6 +1,6 @@
 begin;
 
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -150,6 +150,17 @@ select set_config(
 
 select is(public.has_permission('users.manage'), false, 'inactive admin has no permissions');
 select is(public.current_role_key(), null::text, 'inactive profile has no current role');
+select is((select count(*)::integer from public.profiles), 0, 'inactive admin cannot read profiles');
+update public.profiles
+set full_name = 'Changed Inactive Admin'
+where id = '00000000-0000-0000-0000-000000000004';
+reset role;
+select is(
+  (select full_name from public.profiles where id = '00000000-0000-0000-0000-000000000004'),
+  'Inactive Admin',
+  'inactive admin cannot update their own profile'
+);
+set local role authenticated;
 
 select set_config(
   'request.jwt.claims',
