@@ -34,6 +34,52 @@ export type Database = {
   };
   public: {
     Tables: {
+      activities: {
+        Row: {
+          actor_id: string | null;
+          actor_kind: Database['public']['Enums']['actor_kind'];
+          contact_id: string;
+          created_at: string;
+          id: number;
+          payload: NonNullable<Json>;
+          type: Database['public']['Enums']['activity_type'];
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          actor_kind: Database['public']['Enums']['actor_kind'];
+          contact_id: string;
+          created_at?: string;
+          id?: never;
+          payload?: NonNullable<Json>;
+          type: Database['public']['Enums']['activity_type'];
+        };
+        Update: {
+          actor_id?: string | null;
+          actor_kind?: Database['public']['Enums']['actor_kind'];
+          contact_id?: string;
+          created_at?: string;
+          id?: never;
+          payload?: NonNullable<Json>;
+          type?: Database['public']['Enums']['activity_type'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'activities_actor_id_fkey';
+            columns: ['actor_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'activities_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           ai_debounce_seconds: number;
@@ -106,6 +152,183 @@ export type Database = {
           table_name?: string;
         };
         Relationships: [];
+      };
+      contact_tags: {
+        Row: {
+          contact_id: string;
+          created_at: string;
+          tag_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contact_id: string;
+          created_at?: string;
+          tag_id: string;
+        };
+        Update: {
+          contact_id?: string;
+          created_at?: string;
+          tag_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contact_tags_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contact_tags_tag_id_fkey';
+            columns: ['tag_id'];
+            isOneToOne: false;
+            referencedRelation: 'tags';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      contacts: {
+        Row: {
+          ad_referral: Json | null;
+          assignee_kind: Database['public']['Enums']['assignee_kind'];
+          assignee_user_id: string | null;
+          automations_paused: boolean;
+          city: string | null;
+          created_at: string;
+          first_inbound_at: string | null;
+          first_response_at: string | null;
+          handoff_at: string | null;
+          id: string;
+          last_inbound_at: string | null;
+          last_outbound_at: string | null;
+          lost_at: string | null;
+          lost_comment: string | null;
+          lost_reason_id: string | null;
+          lost_variant_id: string | null;
+          model_interest_id: string | null;
+          name: string | null;
+          notes: string | null;
+          opt_out: boolean;
+          opt_out_at: string | null;
+          phone_e164: string | null;
+          qualification_incomplete: boolean;
+          source_detail_id: string | null;
+          source_type: Database['public']['Enums']['source_type'] | null;
+          stage_entered_at: string | null;
+          stage_id: string | null;
+          status: Database['public']['Enums']['contact_status'];
+          updated_at: string;
+          wa_jid: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ad_referral?: Json | null;
+          assignee_kind?: Database['public']['Enums']['assignee_kind'];
+          assignee_user_id?: string | null;
+          automations_paused?: boolean;
+          city?: string | null;
+          created_at?: string;
+          first_inbound_at?: string | null;
+          first_response_at?: string | null;
+          handoff_at?: string | null;
+          id?: string;
+          last_inbound_at?: string | null;
+          last_outbound_at?: string | null;
+          lost_at?: string | null;
+          lost_comment?: string | null;
+          lost_reason_id?: string | null;
+          lost_variant_id?: string | null;
+          model_interest_id?: string | null;
+          name?: string | null;
+          notes?: string | null;
+          opt_out?: boolean;
+          opt_out_at?: string | null;
+          phone_e164?: string | null;
+          qualification_incomplete?: boolean;
+          source_detail_id?: string | null;
+          source_type?: Database['public']['Enums']['source_type'] | null;
+          stage_entered_at?: string | null;
+          stage_id?: string | null;
+          status?: Database['public']['Enums']['contact_status'];
+          updated_at?: string;
+          wa_jid?: string | null;
+        };
+        Update: {
+          ad_referral?: Json | null;
+          assignee_kind?: Database['public']['Enums']['assignee_kind'];
+          assignee_user_id?: string | null;
+          automations_paused?: boolean;
+          city?: string | null;
+          created_at?: string;
+          first_inbound_at?: string | null;
+          first_response_at?: string | null;
+          handoff_at?: string | null;
+          id?: string;
+          last_inbound_at?: string | null;
+          last_outbound_at?: string | null;
+          lost_at?: string | null;
+          lost_comment?: string | null;
+          lost_reason_id?: string | null;
+          lost_variant_id?: string | null;
+          model_interest_id?: string | null;
+          name?: string | null;
+          notes?: string | null;
+          opt_out?: boolean;
+          opt_out_at?: string | null;
+          phone_e164?: string | null;
+          qualification_incomplete?: boolean;
+          source_detail_id?: string | null;
+          source_type?: Database['public']['Enums']['source_type'] | null;
+          stage_entered_at?: string | null;
+          stage_id?: string | null;
+          status?: Database['public']['Enums']['contact_status'];
+          updated_at?: string;
+          wa_jid?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'contacts_assignee_user_id_fkey';
+            columns: ['assignee_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_lost_reason_id_fkey';
+            columns: ['lost_reason_id'];
+            isOneToOne: false;
+            referencedRelation: 'lost_reasons';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_lost_variant_id_fkey';
+            columns: ['lost_variant_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_model_interest_id_fkey';
+            columns: ['model_interest_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'contacts_source_detail_type_fkey';
+            columns: ['source_detail_id', 'source_type'];
+            isOneToOne: false;
+            referencedRelation: 'source_details';
+            referencedColumns: ['id', 'source_type'];
+          },
+          {
+            foreignKeyName: 'contacts_stage_id_fkey';
+            columns: ['stage_id'];
+            isOneToOne: false;
+            referencedRelation: 'pipeline_stages';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       holidays: {
         Row: {
@@ -555,6 +778,75 @@ export type Database = {
         };
         Relationships: [];
       };
+      sales: {
+        Row: {
+          contact_id: string;
+          created_at: string;
+          id: string;
+          product_id: string;
+          reverted_at: string | null;
+          seller_id: string | null;
+          sold_at: string;
+          updated_at: string;
+          value: number;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contact_id: string;
+          created_at?: string;
+          id?: string;
+          product_id: string;
+          reverted_at?: string | null;
+          seller_id?: string | null;
+          sold_at?: string;
+          updated_at?: string;
+          value: number;
+          variant_id: string;
+        };
+        Update: {
+          contact_id?: string;
+          created_at?: string;
+          id?: string;
+          product_id?: string;
+          reverted_at?: string | null;
+          seller_id?: string | null;
+          sold_at?: string;
+          updated_at?: string;
+          value?: number;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'sales_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'sales_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'sales_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'sales_variant_product_fkey';
+            columns: ['variant_id', 'product_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
+            referencedColumns: ['id', 'product_id'];
+          },
+        ];
+      };
       source_details: {
         Row: {
           active: boolean;
@@ -593,6 +885,7 @@ export type Database = {
           id: number;
           note: string | null;
           reason: Database['public']['Enums']['stock_movement_reason'];
+          sale_id: string | null;
           variant_id: string;
         };
         ComputedFields: never;
@@ -605,6 +898,7 @@ export type Database = {
           id?: never;
           note?: string | null;
           reason: Database['public']['Enums']['stock_movement_reason'];
+          sale_id?: string | null;
           variant_id: string;
         };
         Update: {
@@ -616,6 +910,7 @@ export type Database = {
           id?: never;
           note?: string | null;
           reason?: Database['public']['Enums']['stock_movement_reason'];
+          sale_id?: string | null;
           variant_id?: string;
         };
         Relationships: [
@@ -624,6 +919,13 @@ export type Database = {
             columns: ['actor_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'stock_movements_sale_id_fkey';
+            columns: ['sale_id'];
+            isOneToOne: false;
+            referencedRelation: 'sales';
             referencedColumns: ['id'];
           },
           {
@@ -710,6 +1012,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      activity_actor: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          actor_id: string;
+          actor_kind: Database['public']['Enums']['actor_kind'];
+        }[];
+      };
+      can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       has_permission: { Args: { p: string }; Returns: boolean };
       reorder_pipeline_stages: {
@@ -721,6 +1031,25 @@ export type Database = {
       };
     };
     Enums: {
+      activity_type:
+        | 'created'
+        | 'stage_changed'
+        | 'assigned'
+        | 'visit_scheduled'
+        | 'visit_attended'
+        | 'visit_no_show'
+        | 'visit_cancelled'
+        | 'task_created'
+        | 'task_done'
+        | 'won'
+        | 'lost'
+        | 'note'
+        | 'opt_out'
+        | 'ai_handoff'
+        | 'field_changed';
+      actor_kind: 'user' | 'ai' | 'system';
+      assignee_kind: 'none' | 'ai' | 'user';
+      contact_status: 'lead' | 'customer';
       job_status: 'pending' | 'running' | 'done' | 'failed';
       lost_reason_kind:
         | 'price'
@@ -874,6 +1203,26 @@ export const Constants = {
   },
   public: {
     Enums: {
+      activity_type: [
+        'created',
+        'stage_changed',
+        'assigned',
+        'visit_scheduled',
+        'visit_attended',
+        'visit_no_show',
+        'visit_cancelled',
+        'task_created',
+        'task_done',
+        'won',
+        'lost',
+        'note',
+        'opt_out',
+        'ai_handoff',
+        'field_changed',
+      ],
+      actor_kind: ['user', 'ai', 'system'],
+      assignee_kind: ['none', 'ai', 'user'],
+      contact_status: ['lead', 'customer'],
       job_status: ['pending', 'running', 'done', 'failed'],
       lost_reason_kind: [
         'price',

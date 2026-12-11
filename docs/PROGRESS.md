@@ -14,12 +14,13 @@ _Last updated: 11/12/2026_
 - T2.2 — Inventory model list, product forms, color variants, and stock history.
 - T2.3 — Private inventory media storage, gallery uploads, and reusable media picker.
 - Phase 2 — Inventory complete.
+- T3.1 — Contacts, activities, sales, access rules, stock integration, and pgTAP tests.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T3.1 — Contacts schema, access rules, activity triggers, and pgTAP tests.
+- T3.2 — Contacts list and detail UI.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
