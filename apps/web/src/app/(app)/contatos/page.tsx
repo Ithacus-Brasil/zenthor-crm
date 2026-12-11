@@ -13,7 +13,9 @@ import {
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
+  buildSearchClauses,
   type ContactFilters,
+  escapeLikePattern,
   parseContactFilters,
 } from '@/lib/contacts/filters';
 import { createClient } from '@/lib/supabase/server';
@@ -27,10 +29,6 @@ const selectClassName =
   'h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200';
 const contactFields =
   'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at';
-
-function escapeFilterValue(value: string) {
-  return value.replace(/[\\%_,()]/g, '\\$&');
-}
 
 function pageHref(filters: ContactFilters, page: number) {
   const params = new URLSearchParams();
@@ -74,15 +72,7 @@ export default async function ContactsPage({
     .select(contactFields, { count: 'exact' });
 
   if (filters.q) {
-    const searchText = escapeFilterValue(filters.q);
-    const digits = filters.q.replace(/\D/g, '');
-    const clauses = [`name.ilike.%${searchText}%`];
-
-    if (digits) {
-      clauses.push(`phone_e164.ilike.%${digits}%`);
-    }
-
-    contactsQuery = contactsQuery.or(clauses.join(','));
+    contactsQuery = contactsQuery.or(buildSearchClauses(filters.q).join(','));
   }
 
   if (filters.etapa === 'fora') {
@@ -113,7 +103,7 @@ export default async function ContactsPage({
   if (filters.cidade) {
     contactsQuery = contactsQuery.ilike(
       'city',
-      `%${escapeFilterValue(filters.cidade)}%`,
+      `%${escapeLikePattern(filters.cidade)}%`,
     );
   }
   if (filters.optout !== undefined) {

@@ -488,6 +488,7 @@ export const ptBR = {
       claim: 'Assumir contato',
       history: 'Histórico',
       data: 'Dados do contato',
+      backToContacts: 'Voltar para contatos',
       stageSaved: 'Etapa atualizada.',
       noteSaved: 'Nota adicionada.',
     },

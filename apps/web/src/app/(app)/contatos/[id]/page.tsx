@@ -130,9 +130,12 @@ export default async function ContactPage({ params }: ContactPageProps) {
   const assigneeLabel =
     contact.assignee_kind === 'ai'
       ? ptBR.contacts.activity.ai
-      : contact.assignee_user_id
-        ? (profileNames.get(contact.assignee_user_id) ?? ptBR.contacts.unknown)
-        : ptBR.contacts.unknown;
+      : contact.assignee_kind === 'none'
+        ? ptBR.contacts.activity.noAssignee
+        : contact.assignee_user_id
+          ? (profileNames.get(contact.assignee_user_id) ??
+            ptBR.contacts.unknown)
+          : ptBR.contacts.unknown;
   const loadError = [
     activitiesResult.error,
     profilesResult.error,
@@ -147,7 +150,7 @@ export default async function ContactPage({ params }: ContactPageProps) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <Button asChild variant="link">
-        <Link href="/contatos">{ptBR.contacts.fields.cancel}</Link>
+        <Link href="/contatos">{ptBR.contacts.fields.backToContacts}</Link>
       </Button>
 
       <header className="flex flex-wrap items-start justify-between gap-4">

@@ -22,6 +22,22 @@ export type ContactFilters = {
   pagina?: number;
 };
 
+export function escapeLikePattern(value: string) {
+  return value.replace(/[\\%"_]/g, '\\$&');
+}
+
+export function buildSearchClauses(query: string) {
+  const searchValue = escapeLikePattern(query);
+  const clauses = [`name.ilike."%${searchValue}%"`];
+  const digits = query.replace(/\D/g, '');
+
+  if (digits) {
+    clauses.push(`phone_e164.ilike."%${digits}%"`);
+  }
+
+  return clauses;
+}
+
 function readParam(params: FilterSearchParams, name: string) {
   if (params instanceof URLSearchParams) {
     return params.get(name) ?? undefined;

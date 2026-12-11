@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseContactFilters } from './filters';
+import {
+  buildSearchClauses,
+  escapeLikePattern,
+  parseContactFilters,
+} from './filters';
 
 const uuid = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -80,5 +84,26 @@ describe('parseContactFilters', () => {
     expect(
       parseContactFilters({ q: ['Ana', 'Bruno'], pagina: ['2', '3'] }),
     ).toEqual({ q: 'Ana', pagina: 2 });
+  });
+});
+
+describe('buildSearchClauses', () => {
+  it('keeps commas and parentheses inside the quoted name pattern', () => {
+    expect(buildSearchClauses('Silva, João')).toEqual([
+      'name.ilike."%Silva, João%"',
+    ]);
+    expect(buildSearchClauses('Silva (João)')).toEqual([
+      'name.ilike."%Silva (João)%"',
+    ]);
+  });
+
+  it('escapes quotes, backslashes, and LIKE wildcard characters', () => {
+    expect(escapeLikePattern('João "Silva"')).toBe('João \\"Silva\\"');
+    expect(escapeLikePattern('100%_')).toBe('100\\%\\_');
+    expect(escapeLikePattern('a\\b')).toBe('a\\\\b');
+    expect(buildSearchClauses('100%')).toEqual([
+      'name.ilike."%100\\%%"',
+      'phone_e164.ilike."%100%"',
+    ]);
   });
 });
