@@ -1,7 +1,6 @@
 'use client';
 
 import { formatDateBR as formatDate } from '@zenthor/core';
-import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -277,14 +276,9 @@ export function HolidaysPanel({
   holidays: Holiday[];
   editable: boolean;
 }) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const [state, onSubmit, isPending] = useSettingsFormAction(addHolidayAction);
-
-  useEffect(() => {
-    if (state?.ok) {
-      formRef.current?.reset();
-    }
-  }, [state]);
+  const [state, onSubmit, isPending] = useSettingsFormAction(addHolidayAction, {
+    resetOnSuccess: true,
+  });
 
   return (
     <Card>
@@ -322,7 +316,6 @@ export function HolidaysPanel({
             className="grid items-end gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[1fr_2fr_auto]"
             method="post"
             onSubmit={onSubmit}
-            ref={formRef}
           >
             <div className="flex flex-col gap-2">
               <Label htmlFor="holiday-date">

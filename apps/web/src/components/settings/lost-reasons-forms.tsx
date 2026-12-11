@@ -135,7 +135,10 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
 }
 
 export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(addLostReasonAction);
+  const [state, onSubmit, pending] = useSettingsFormAction(
+    addLostReasonAction,
+    { resetOnSuccess: true },
+  );
 
   return (
     <Card>

@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -235,14 +234,9 @@ export function UsersTable({
 }
 
 export function NewUserForm() {
-  const formRef = useRef<HTMLFormElement>(null);
-  const [state, onSubmit, isPending] = useSettingsFormAction(createUserAction);
-
-  useEffect(() => {
-    if (state?.ok) {
-      formRef.current?.reset();
-    }
-  }, [state]);
+  const [state, onSubmit, isPending] = useSettingsFormAction(createUserAction, {
+    resetOnSuccess: true,
+  });
 
   return (
     <Card>
@@ -251,12 +245,7 @@ export function NewUserForm() {
         <CardDescription>{ptBR.settings.users.description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          className="space-y-5"
-          method="post"
-          onSubmit={onSubmit}
-          ref={formRef}
-        >
+        <form className="space-y-5" method="post" onSubmit={onSubmit}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="new-user-name">

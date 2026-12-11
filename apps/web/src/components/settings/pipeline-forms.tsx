@@ -194,6 +194,7 @@ function PipelineStageSection({
 }) {
   const [state, onSubmit, pending] = useSettingsFormAction(
     addPipelineStageAction.bind(null, phase),
+    { resetOnSuccess: true },
   );
   const title =
     phase === 'presales'

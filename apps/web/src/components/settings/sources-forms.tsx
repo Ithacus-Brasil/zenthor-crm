@@ -107,6 +107,7 @@ function SourceGroup({
 }) {
   const [state, onSubmit, pending] = useSettingsFormAction(
     addSourceDetailAction.bind(null, sourceType),
+    { resetOnSuccess: true },
   );
 
   return (

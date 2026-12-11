@@ -99,7 +99,9 @@ function TagRow({ tag }: { tag: Tag }) {
 
 export function TagsForm({ tags }: { tags: Tag[] }) {
   const [addColor, setAddColor] = useState('#64748b');
-  const [state, onSubmit, pending] = useSettingsFormAction(addTagAction);
+  const [state, onSubmit, pending] = useSettingsFormAction(addTagAction, {
+    resetOnSuccess: true,
+  });
 
   return (
     <Card>
