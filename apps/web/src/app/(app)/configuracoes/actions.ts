@@ -198,7 +198,7 @@ export async function createUserAction(
   _previousState: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
-  const { error: permissionError } = await checkPermission(
+  const { user, error: permissionError } = await checkPermission(
     'users.manage',
     ptBR.settings.users.noManagePermission,
   );
@@ -220,7 +220,7 @@ export async function createUserAction(
       email: result.data.email,
       password: result.data.password,
       email_confirm: true,
-      app_metadata: { role: result.data.role },
+      app_metadata: { role: result.data.role, created_by: user.id },
       user_metadata: { full_name: result.data.full_name },
     });
 
