@@ -23,11 +23,19 @@ export type ContactFilters = {
 };
 
 export function escapeLikePattern(value: string) {
-  return value.replace(/[\\%"_]/g, '\\$&');
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+export function buildCityPattern(city: string) {
+  return `%${escapeLikePattern(city)}%`;
+}
+
+function escapePostgrestQuotedValue(value: string) {
+  return value.replace(/[\\"]/g, '\\$&');
 }
 
 export function buildSearchClauses(query: string) {
-  const searchValue = escapeLikePattern(query);
+  const searchValue = escapePostgrestQuotedValue(escapeLikePattern(query));
   const clauses = [`name.ilike."%${searchValue}%"`];
   const digits = query.replace(/\D/g, '');
 

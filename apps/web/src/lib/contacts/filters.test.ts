@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCityPattern,
   buildSearchClauses,
   escapeLikePattern,
   parseContactFilters,
@@ -97,13 +98,22 @@ describe('buildSearchClauses', () => {
     ]);
   });
 
-  it('escapes quotes, backslashes, and LIKE wildcard characters', () => {
-    expect(escapeLikePattern('João "Silva"')).toBe('João \\"Silva\\"');
-    expect(escapeLikePattern('100%_')).toBe('100\\%\\_');
-    expect(escapeLikePattern('a\\b')).toBe('a\\\\b');
+  it('escapes LIKE wildcards and PostgREST quoted values in two layers', () => {
+    expect(escapeLikePattern('100%_')).toBe(String.raw`100\%\_`);
+    expect(escapeLikePattern('a\\b')).toBe(String.raw`a\\b`);
     expect(buildSearchClauses('100%')).toEqual([
-      'name.ilike."%100\\%%"',
+      String.raw`name.ilike."%100\\%%"`,
       'phone_e164.ilike."%100%"',
     ]);
+    expect(buildSearchClauses('João "Silva"')).toEqual([
+      String.raw`name.ilike."%João \"Silva\"%"`,
+    ]);
+    expect(buildSearchClauses('a\\b')).toEqual([
+      String.raw`name.ilike."%a\\\\b%"`,
+    ]);
+  });
+
+  it('uses LIKE escaping for the city filter pattern', () => {
+    expect(buildCityPattern('100%_')).toBe(String.raw`%100\%\_%`);
   });
 });

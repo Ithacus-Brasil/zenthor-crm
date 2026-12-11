@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
+  buildCityPattern,
   buildSearchClauses,
   type ContactFilters,
-  escapeLikePattern,
   parseContactFilters,
 } from '@/lib/contacts/filters';
 import { createClient } from '@/lib/supabase/server';
@@ -104,7 +104,7 @@ export default async function ContactsPage({
   if (filters.cidade) {
     contactsQuery = contactsQuery.ilike(
       'city',
-      `%${escapeLikePattern(filters.cidade)}%`,
+      buildCityPattern(filters.cidade),
     );
   }
   if (filters.optout !== undefined) {
