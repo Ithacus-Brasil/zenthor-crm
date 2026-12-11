@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { formatDateTimeBR } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
 import { notFound } from 'next/navigation';
+import { InventoryGallery } from '@/components/inventory/media-gallery';
 import { ProductForm } from '@/components/inventory/product-form';
 import { VariantList } from '@/components/inventory/variant-forms';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +17,12 @@ import {
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { movementReasonLabel } from '@/lib/inventory/helpers';
+import {
+  groupMedia,
+  type InventoryMedia,
+  type MediaGroup,
+} from '@/lib/inventory/media';
+import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -24,7 +31,7 @@ type ProductPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type InventoryTab = 'dados' | 'cores' | 'historico';
+type InventoryTab = 'dados' | 'cores' | 'fotos' | 'historico';
 type StockMovement = Pick<
   Tables<'stock_movements'>,
   | 'id'
@@ -63,15 +70,47 @@ export default async function ProductPage({
 
   const editable = user.permissions.includes('inventory.edit');
   const requestedTab =
-    typeof tab === 'string' && ['dados', 'cores', 'historico'].includes(tab)
+    typeof tab === 'string' &&
+    ['dados', 'cores', 'fotos', 'historico'].includes(tab)
       ? (tab as InventoryTab)
       : 'dados';
   const activeTab =
     requestedTab === 'historico' && !editable ? 'dados' : requestedTab;
   const productVariants = variants ?? [];
+  let mediaGroups: MediaGroup[] = [];
+  let mediaLoadError = Boolean(variantsError);
   let movements: StockMovement[] = [];
   let historyError = Boolean(variantsError);
   let actorNames = new Map<string, string>();
+
+  if (activeTab === 'fotos') {
+    const { data: mediaRows, error: mediaQueryError } = await supabase
+      .from('product_media')
+      .select('*')
+      .eq('product_id', id)
+      .order('position');
+
+    mediaLoadError ||= Boolean(mediaQueryError);
+
+    if (!mediaQueryError) {
+      try {
+        const rows = mediaRows ?? [];
+        const signedUrls = await getSignedMediaUrls(
+          supabase,
+          rows.map((media) => media.storage_path),
+        );
+        const signedMedia: InventoryMedia[] = rows.flatMap((media) => {
+          const signedUrl = signedUrls.get(media.storage_path);
+
+          return signedUrl ? [{ ...media, signedUrl }] : [];
+        });
+
+        mediaGroups = groupMedia(signedMedia, productVariants);
+      } catch {
+        mediaLoadError = true;
+      }
+    }
+  }
 
   if (activeTab === 'historico' && productVariants.length > 0) {
     const { data, error } = await supabase
@@ -117,6 +156,7 @@ export default async function ProductPage({
   const tabs: { id: InventoryTab; label: string }[] = [
     { id: 'dados', label: ptBR.inventory.tabs.details },
     { id: 'cores', label: ptBR.inventory.tabs.colors },
+    { id: 'fotos', label: ptBR.inventory.tabs.photos },
     ...(editable
       ? [{ id: 'historico' as const, label: ptBR.inventory.tabs.history }]
       : []),
@@ -186,6 +226,20 @@ export default async function ProductPage({
             editable={editable}
             productId={id}
             variants={productVariants}
+          />
+        )
+      ) : null}
+
+      {activeTab === 'fotos' ? (
+        mediaLoadError ? (
+          <p aria-live="polite" className="text-sm text-red-700">
+            {ptBR.inventory.media.loadError}
+          </p>
+        ) : (
+          <InventoryGallery
+            editable={editable}
+            groups={mediaGroups}
+            productId={id}
           />
         )
       ) : null}

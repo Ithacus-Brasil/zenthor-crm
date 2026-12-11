@@ -12,12 +12,14 @@ _Last updated: 11/12/2026_
 - T1.6 — Pipeline stages, lost reasons, tags, source details, and app settings.
 - T2.1 — Inventory schema, stock movements, restock jobs, RLS, and pgTAP tests.
 - T2.2 — Inventory model list, product forms, color variants, and stock history.
+- T2.3 — Private inventory media storage, gallery uploads, and reusable media picker.
+- Phase 2 — Inventory complete.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T2.3 — Inventory media storage and uploads.
+- T3.1 — Contacts schema, access rules, activity triggers, and pgTAP tests.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
