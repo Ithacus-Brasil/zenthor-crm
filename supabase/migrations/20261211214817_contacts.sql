@@ -605,6 +605,37 @@ $$;
 revoke all on function public.restore_sale_stock()
 from public, anon, authenticated;
 
+create or replace function public.guard_sale_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.contact_id is distinct from old.contact_id
+    or new.product_id is distinct from old.product_id
+    or new.variant_id is distinct from old.variant_id
+    or new.value is distinct from old.value
+    or new.seller_id is distinct from old.seller_id
+    or new.sold_at is distinct from old.sold_at
+    or new.created_at is distinct from old.created_at
+    or (
+      old.reverted_at is not null
+      and new.reverted_at is distinct from old.reverted_at
+    )
+  then
+    raise exception using
+      errcode = '23514',
+      message = 'Sales are immutable except for reverting';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_sale_update()
+from public, anon, authenticated;
+
 create trigger contacts_prepare_insert
 before insert on public.contacts
 for each row
@@ -639,6 +670,11 @@ create trigger sales_set_updated_at
 before update on public.sales
 for each row
 execute function public.set_updated_at();
+
+create trigger sales_guard_update
+before update on public.sales
+for each row
+execute function public.guard_sale_update();
 
 create trigger sales_record_insert
 after insert on public.sales

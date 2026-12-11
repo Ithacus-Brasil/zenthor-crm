@@ -1,6 +1,6 @@
 begin;
 
-select plan(48);
+select plan(51);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -687,6 +687,27 @@ select results_eq(
 
 set local role authenticated;
 
+select throws_ok(
+  $$
+    update public.sales
+    set value = 1
+    where id = '00000000-0000-0000-0000-000000000724'
+  $$,
+  '23514',
+  'Sales are immutable except for reverting',
+  'seller cannot change a sale value'
+);
+select throws_ok(
+  $$
+    update public.sales
+    set variant_id = '00000000-0000-0000-0000-000000000722'
+    where id = '00000000-0000-0000-0000-000000000724'
+  $$,
+  '23514',
+  'Sales are immutable except for reverting',
+  'seller cannot change a sale variant'
+);
+
 select lives_ok(
   $$
     update public.sales
@@ -694,6 +715,20 @@ select lives_ok(
     where id = '00000000-0000-0000-0000-000000000724'
   $$,
   'seller can revert a sale for a visible contact'
+);
+
+reset role;
+
+set local role authenticated;
+select throws_ok(
+  $$
+    update public.sales
+    set reverted_at = null
+    where id = '00000000-0000-0000-0000-000000000724'
+  $$,
+  '23514',
+  'Sales are immutable except for reverting',
+  'seller cannot un-revert a sale'
 );
 
 reset role;
