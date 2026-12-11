@@ -30,10 +30,11 @@ function createRunner(
   registeredHandlers: Record<string, JobHandler>,
   batchSize = 10,
   pollIntervalMs = 60_000,
+  workerId = `integration-${randomUUID()}`,
 ) {
   const runner = new JobRunner({
     pool,
-    workerId: `integration-${randomUUID()}`,
+    workerId,
     handlers: registeredHandlers,
     batchSize,
     pollIntervalMs,
@@ -152,6 +153,41 @@ describe('worker job integration', () => {
     expect(rows.some((row) => row.id === id)).toBe(false);
     expect(job?.status).toBe('pending');
     expect(job?.attempts).toBe(0);
+  });
+
+  it('requeues a job owned by itself before claiming it', async () => {
+    const id = await enqueueTestJob(
+      'self-requeue',
+      'worker.integration.self-requeue',
+    );
+    const workerId = `integration-${randomUUID()}`;
+    await pool.query(
+      `update public.jobs
+       set
+         status = 'running',
+         attempts = 1,
+         locked_at = pg_catalog.now(),
+         locked_by = $2
+       where id = $1`,
+      [id, workerId],
+    );
+    const observedAttempts: number[] = [];
+    const runner = createRunner(
+      {
+        'worker.integration.self-requeue': async (job) => {
+          observedAttempts.push(job.attempts);
+        },
+      },
+      1,
+      60_000,
+      workerId,
+    );
+
+    await runner.start();
+    const completed = await waitForJob(id, (job) => job.status === 'done');
+
+    expect(observedAttempts).toEqual([2]);
+    expect(completed.attempts).toBe(2);
   });
 
   it('requeues a thrown handler with a future run time and an incremented attempt', async () => {

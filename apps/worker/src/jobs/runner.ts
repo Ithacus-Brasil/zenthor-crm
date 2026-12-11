@@ -207,6 +207,12 @@ export class JobRunner {
 
   private async drain(): Promise<void> {
     while (!this.stopping && this.jobTypes.length > 0) {
+      await this.options.pool.query(
+        'select public.requeue_worker_jobs($1)',
+        [this.options.workerId],
+      );
+      if (this.stopping) return;
+
       const { rows } = await this.options.pool.query<Job>(
         'select * from public.claim_jobs($1, $2::text[], $3)',
         [this.options.workerId, this.jobTypes, this.options.batchSize],

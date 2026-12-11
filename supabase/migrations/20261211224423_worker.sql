@@ -103,6 +103,28 @@ begin
 end;
 $$;
 
+create or replace function public.requeue_worker_jobs(p_worker text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  requeued_count integer;
+begin
+  update public.jobs
+  set
+    status = 'pending'::public.job_status,
+    locked_at = null,
+    locked_by = null
+  where status = 'running'::public.job_status
+    and locked_by = p_worker;
+
+  get diagnostics requeued_count = row_count;
+  return requeued_count;
+end;
+$$;
+
 create or replace function public.enqueue_job(
   p_type text,
   p_payload jsonb,
@@ -176,6 +198,8 @@ revoke all on function public.fail_job(uuid, text, interval)
 from public, anon, authenticated;
 revoke all on function public.requeue_stale_jobs(timestamptz)
 from public, anon, authenticated;
+revoke all on function public.requeue_worker_jobs(text)
+from public, anon, authenticated;
 revoke all on function public.enqueue_job(text, jsonb, timestamptz, text)
 from public, anon, authenticated;
 revoke all on function public.notify_pending_job()
@@ -188,6 +212,8 @@ to service_role;
 grant execute on function public.fail_job(uuid, text, interval)
 to service_role;
 grant execute on function public.requeue_stale_jobs(timestamptz)
+to service_role;
+grant execute on function public.requeue_worker_jobs(text)
 to service_role;
 grant execute on function public.enqueue_job(text, jsonb, timestamptz, text)
 to service_role;

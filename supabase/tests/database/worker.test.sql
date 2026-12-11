@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(13);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -39,6 +39,15 @@ select ok(
     'execute'
   ),
   'authenticated cannot execute enqueue_job'
+);
+
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'public.requeue_worker_jobs(text)',
+    'execute'
+  ),
+  'authenticated cannot execute requeue_worker_jobs'
 );
 
 select is(
@@ -102,6 +111,71 @@ select is(
   (select locked_at from public.jobs where id = 'f7100000-0000-4000-8000-000000000003'),
   null,
   'fail_job clears the lock'
+);
+
+insert into public.jobs (
+  id,
+  type,
+  payload,
+  status,
+  attempts,
+  max_attempts,
+  locked_at,
+  locked_by,
+  idempotency_key
+)
+values
+  (
+    'f7100000-0000-4000-8000-000000000004',
+    'worker.requeue',
+    '{}'::jsonb,
+    'running',
+    1,
+    5,
+    pg_catalog.now(),
+    'worker-test',
+    'worker-requeue-owned-test'
+  ),
+  (
+    'f7100000-0000-4000-8000-000000000005',
+    'worker.requeue',
+    '{}'::jsonb,
+    'running',
+    1,
+    5,
+    pg_catalog.now(),
+    'other-worker',
+    'worker-requeue-other-test'
+  );
+
+select is(
+  public.requeue_worker_jobs('worker-test'),
+  1,
+  'requeue_worker_jobs only requeues this worker jobs'
+);
+
+select results_eq(
+  $$
+    select status::text, locked_at, locked_by, attempts
+    from public.jobs
+    where id = 'f7100000-0000-4000-8000-000000000004'
+  $$,
+  $$
+    values ('pending'::text, null::timestamptz, null::text, 1)
+  $$,
+  'requeue_worker_jobs preserves attempts and clears the owned lock'
+);
+
+select results_eq(
+  $$
+    select status::text, locked_by
+    from public.jobs
+    where id = 'f7100000-0000-4000-8000-000000000005'
+  $$,
+  $$
+    values ('running'::text, 'other-worker'::text)
+  $$,
+  'requeue_worker_jobs leaves other workers jobs alone'
 );
 
 insert into public.worker_heartbeats (worker_id, app_env)
