@@ -111,7 +111,12 @@ export async function createContactAction(
     );
 
     if (tagError) {
-      return { error: errorMessage(tagError, ptBR.contacts.errors.tag) };
+      console.error(
+        '[contacts] Failed to add tags after creating a contact:',
+        tagError.message,
+      );
+      revalidateContact(contact.id);
+      redirect(`/contatos/${contact.id}?aviso=etiquetas`);
     }
   }
 

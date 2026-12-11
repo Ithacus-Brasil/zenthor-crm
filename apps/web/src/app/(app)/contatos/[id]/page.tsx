@@ -20,10 +20,18 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 type ContactPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ aviso?: string | string[] }>;
 };
 
-export default async function ContactPage({ params }: ContactPageProps) {
-  const [{ id }, user] = await Promise.all([params, getCurrentUser()]);
+export default async function ContactPage({
+  params,
+  searchParams,
+}: ContactPageProps) {
+  const [{ id }, { aviso }, user] = await Promise.all([
+    params,
+    searchParams,
+    getCurrentUser(),
+  ]);
   const parsedId = contactRecordIdSchema.safeParse(id);
 
   if (!parsedId.success) {
@@ -179,6 +187,15 @@ export default async function ContactPage({ params }: ContactPageProps) {
           </div>
         </div>
       </header>
+
+      {aviso === 'etiquetas' ? (
+        <Card
+          className="border-amber-300 p-4 text-sm text-amber-950"
+          role="status"
+        >
+          {ptBR.contacts.notices.tagsNotAdded}
+        </Card>
+      ) : null}
 
       {loadError ? (
         <Card className="border-red-200 p-4 text-sm text-red-700">

@@ -416,6 +416,10 @@ export const ptBR = {
     noContacts: 'Nenhum contato encontrado.',
     noHistory: 'Nenhuma atividade registrada.',
     optOutBadge: 'Opt-out',
+    notices: {
+      tagsNotAdded:
+        'Contato criado, mas algumas etiquetas não puderam ser adicionadas.',
+    },
     unknown: '—',
     pagination: {
       page: 'Página',
