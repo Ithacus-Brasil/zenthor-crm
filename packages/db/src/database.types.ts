@@ -1097,6 +1097,7 @@ export type Database = {
         Returns: undefined;
       };
       has_permission: { Args: { p: string }; Returns: boolean };
+      release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {
           p_ids: string[];
@@ -1105,6 +1106,7 @@ export type Database = {
         Returns: undefined;
       };
       requeue_stale_jobs: { Args: { p_cutoff: string }; Returns: number };
+      requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
     };
     Enums: {
       activity_type:
