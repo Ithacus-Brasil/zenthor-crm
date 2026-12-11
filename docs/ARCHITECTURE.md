@@ -5,30 +5,28 @@ Status: v1 plan. Decisions referenced as `D-xx` live in [`DECISIONS.md`](./DECIS
 ## 1. Overview
 
 ```
-                ┌──────────────────────────── Vercel (region gru1) ───────────────────────────┐
- Browser ──────▶│ apps/web  — Next.js App Router (UI in pt-BR, Server Actions, Route Handlers)│
- (pt-BR UI)     │   • reads/writes Supabase with the user's JWT (RLS enforced)               │
-     ▲          │   • AI test chat (AI-40) runs packages/ai in "simulation" mode             │
-     │          └──────────────┬─────────────────────────────────────────────────────────────┘
-     │ Realtime (RLS)          │ supabase-js (user JWT)
-     │                         ▼
+                ┌─ VPS in Brazil (Hostinger, Campinas; always on, Docker Compose) ─────────────┐
+ Browser ─HTTPS─▶ Caddy (reverse proxy, automatic HTTPS via Let's Encrypt)                    │
+ (pt-BR UI)     │   ├─ crm.<domain>          → web-production ├─ staging.crm.<domain> → web-staging│
+     ▲          │ apps/web — Next.js (standalone build): UI, Server Actions, Route Handlers   │
+     │          │   • reads/writes Supabase with the user's JWT (RLS enforced)                │
+     │          │   • AI test chat (AI-40) runs packages/ai in "simulation" mode              │
+     │          │ apps/worker — one Node.js process per environment, several loops:          │
+     │          │   • Channel provider (Baileys, QR-code WhatsApp)  ⇄  WhatsApp               │
+     │          │   • Outbound sender (queue, pacing, retries, idempotency)                  │
+     │          │   • Media downloader (→ Supabase Storage)                                  │
+     │          │   • AI agent runtime (packages/ai, LLM provider)                           │
+     │          │   • Scheduler (visit confirmations, cadences, auto-lost, recovery)         │
+     │          │   • Health/heartbeat + alerts                                              │
+     │          └───────────────┬───────────────────────────────┬─────────────────────────────┘
+     │ Realtime (RLS)           │ supabase-js (user JWT)        │ direct Postgres (service role)
+     │                          ▼                               ▼
      │          ┌──────────────────── Supabase (region sa-east-1) ────────────────────┐
      └──────────│ Postgres + RLS · Auth · Storage (media) · Realtime (changes+broadcast) │
                 │ Tables are also the job queues (outbox pattern, see §5)              │
-                └──────────────▲───────────────────────────────────────────────────────┘
-                               │ direct Postgres connection (service role)
-                ┌──────────────┴──── VPS in Brazil (Hostinger, Campinas, Docker) ─────┐
-                │ apps/worker — one Node.js process, several loops:                    │
-                │   • Channel provider (Baileys, QR-code WhatsApp)  ⇄  WhatsApp         │
-                │   • Outbound sender (queue, pacing, retries, idempotency)            │
-                │   • Media downloader (→ Supabase Storage)                            │
-                │   • AI agent runtime (packages/ai, LLM provider)                     │
-                │   • Scheduler (visit confirmations, cadences, auto-lost, recovery)   │
-                │   • Health/heartbeat + alerts                                        │
                 └──────────────────────────────────────────────────────────────────────┘
 ```
-
-Three deployables, two environments (`staging`, `production`), each with its own Supabase project, Vercel environment and worker container (D-03).
+Two deployables (web, worker) plus a reverse proxy, all on **one VPS in Brazil (Hostinger, Campinas)** (D-07, D-18). Two environments (`staging`, `production`), each with its own Supabase project and web and worker containers (D-03); there is no Vercel deployment.
 
 ## 2. Repository layout (pnpm workspace monorepo, D-01)
 
@@ -119,23 +117,24 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 4. **Visit scheduled (VIS-01):** Server Action or AI tool calls SQL function `schedule_visit()` which in **one transaction** inserts `visits`, moves the contact to "Visita agendada", logs activity, and inserts `scheduled_messages` for M5/M6 computed with MSG-01/02 rules. "My day" is a query over visits/tasks so it is consistent automatically.
 5. **Won (PIPE-05):** SQL function `mark_won()` inserts `sales`, decrements `product_variants.quantity` (fails if 0), logs `stock_movements`, moves to "Ganho", sets contact status `customer`.
 
-## 8. Hosting, environments, deployment (D-03, D-07)
+## 8. Hosting, environments, deployment (D-03, D-07, D-18, D-19)
 
 | | Staging | Production |
 |---|---|---|
-| Supabase | project `zenthor-crm-staging` (sa-east-1) | project `zenthor-crm-prod` (sa-east-1, Pro plan for daily backups + PITR option — NFR-21) |
-| Web | Vercel Preview (branch `main` → staging env vars) | Vercel Production (promoted from tags / `production` branch) |
-| Worker | Docker container `worker-staging` on the VM | Docker container `worker-prod` on the same VM (separate env file, separate WhatsApp session) |
+| Supabase | project `zenthor-crm-staging` (sa-east-1) in a **separate Supabase organization on the Free plan** | project `zenthor-crm-prod` (sa-east-1) in an organization on the **Pro plan** (daily backups, no auto-pause — NFR-21) |
+| Web | container `web-staging` at `https://staging.crm.<domain>` | container `web-production` at `https://crm.<domain>` |
+| Worker | container `worker-staging` (own WhatsApp session) | container `worker-production` (own WhatsApp session) |
 | WhatsApp | test number | store's real number — **only after explicit human approval** |
 
-- **App VPS:** Hostinger KVM 2 in Campinas, Brazil, with Ubuntu 24.04, 2 vCPU, 8 GB RAM, and 100 GB NVMe. Docker Compose hosts the web app and worker; images are built in GitHub Actions, pushed to GHCR, and deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
+- **App VPS:** The provisioning and hardening runbook is [`runbooks/vps.md`](./runbooks/vps.md). Hostinger KVM 2 in Campinas, Brazil, with Ubuntu 24.04, 2 vCPU, 8 GB RAM, and 100 GB NVMe. Docker Compose hosts the web app and worker; images are built in GitHub Actions, pushed to GHCR, and deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
 - **Migrations:** `supabase db push` from the VPS during deployment, using that environment's database URL. Pushes to `main` deploy staging only; production deploys require `workflow_dispatch` with `inputs.ref=main` because the GitHub plan does not provide required environment reviewers. CI transfers migrations with the release but holds no database credentials.
 - **Local development:** `supabase start` (Docker) + `pnpm dev`; the worker can run with a `FakeChannelProvider` (no WhatsApp) and a fake LLM provider so everything is testable offline.
+- **Trade-off:** one VPS is a single point of failure for web and WhatsApp alike. Mitigations: data lives in Supabase, the VPS is stateless apart from env files (rebuildable from the runbook in under an hour), external uptime monitoring alerts on downtime (NFR-22).
 
 ## 9. Observability and operations (NFR-21…23)
 
 - **Errors:** Sentry for web (Next.js SDK) and worker (Node SDK) (D-10). Optional: disabled when DSN is absent.
-- **Health:** worker writes `worker_heartbeats` every 30 s (loop lags, queue depth, WhatsApp status); admin "Sistema" page shows them; an external uptime check pings the worker `/health` endpoint.
+- **Health:** worker writes `worker_heartbeats` every 30 s (loop lags, queue depth, WhatsApp status); admin "Sistema" page shows them; an external uptime check pings the worker and web `/health` endpoints.
 - **Audit (NFR-23):** generic trigger writes `audit_log` for settings tables, stock, assignments and stage changes; contact-facing history is also written to `activities` (CONT-05).
 - **Backups (NFR-21):** Supabase daily backups (Pro) + weekly `pg_dump` to Storage from a GitHub Action as a second copy.
 

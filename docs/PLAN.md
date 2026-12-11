@@ -1,6 +1,6 @@
 # Implementation plan — Zenthor EV CRM
 
-Each task = one small PR. Order is the execution order. "AC" = acceptance criteria. Requirement IDs refer to `BRIEFING.md`. Phase order follows the brief's suggestion, with two adjustments recorded in `DECISIONS.md` (D-16): basic Settings move into Foundation, and staging deployment is set up as soon as credentials exist (not at the end).
+Each task = one small PR. Order is the execution order. "AC" = acceptance criteria. Requirement IDs refer to `BRIEFING.md`. Phase order follows the brief's suggestion, with two adjustments recorded in `DECISIONS.md` (D-16): basic Settings move into Foundation, and staging deployment is set up as soon as credentials exist (not at the end). Hosting follows D-18/D-19 (single São Paulo VPS, no Vercel).
 
 Every PR: updates `docs/PROGRESS.md`, adds/updates tests for business rules it touches, passes CI.
 
@@ -107,7 +107,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
 | T11.1 | Sentry (web + worker), worker `/health`, "Sistema" admin page (heartbeats, queue depth, WhatsApp status), disconnect alerts by email + in-app | NFR-22, NFR-02 | Simulated disconnect >5 min alerts admins. |
-| T11.2 | Production compose profile and deploy hardening (staging stack built in T1.7) | NFR-06, §1.2 | Worker redeploys from CI without new QR scan. |
+| T11.2 | VPS provisioning and hardening runbook (`docs/runbooks/vps.md`), production compose profile and deploy hardening (staging stack built in T1.7) | NFR-06, §1.2 | Worker redeploys from CI without new QR scan. |
 | T11.3 | Backups (Supabase daily + weekly `pg_dump` action), performance pass with 50k seeded messages (indexes, query plans), LGPD anonymise contact action | NFR-21, NFR-12, NFR-20 | Chat list and thread load < 1 s on seeded data. |
 | T11.4 | Production environment (Supabase prod on Pro, web + worker prod containers on the same VPS) — deploy manually with `workflow_dispatch` from `main`; **real number linked only after explicit approval** | §13.4, NFR-08 | Production deployed and documented via manual dispatch from `main`; real number not linked until approved. |
 | T11.5 | Staging end-to-end run of the Definition-of-done scenario, final README/runbook | §13.3 | Inbound → AI → handoff → visit → confirmations → attended → won → dashboard verified on staging. |
