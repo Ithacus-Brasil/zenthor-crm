@@ -1,6 +1,6 @@
 begin;
 
-select plan(56);
+select plan(57);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -150,6 +150,10 @@ values
     'Unassigned message',
     'received'
   );
+
+update public.conversations
+set unread_count = 5
+where id = 'f7210000-0000-4000-8000-000000000001';
 
 insert into public.quick_replies (id, shortcut, title, body)
 values (
@@ -457,6 +461,17 @@ select is(
   ),
   1::bigint,
   'seller outbound message is queued'
+);
+
+select throws_ok(
+  $$
+    update public.conversations
+    set unread_count = 5
+    where id = 'f7210000-0000-4000-8000-000000000001'
+  $$,
+  '42501',
+  'Authenticated users may only clear unread counts',
+  'seller cannot set unread count to an arbitrary positive value'
 );
 
 select throws_ok(

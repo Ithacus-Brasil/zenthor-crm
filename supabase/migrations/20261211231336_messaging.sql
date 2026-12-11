@@ -214,6 +214,26 @@ begin
 end;
 $$;
 
+create or replace function public.guard_conversation_unread_count()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null
+    and new.unread_count is distinct from old.unread_count
+    and new.unread_count <> 0
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Authenticated users may only clear unread counts';
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.prepare_message_insert()
 returns trigger
 language plpgsql
@@ -393,6 +413,11 @@ create trigger conversations_set_updated_at
 before update on public.conversations
 for each row
 execute function public.set_updated_at();
+
+create trigger conversations_guard_unread_count
+before update on public.conversations
+for each row
+execute function public.guard_conversation_unread_count();
 
 create trigger messages_prepare_insert
 before insert on public.messages
@@ -635,6 +660,8 @@ grant execute on function public.can_see_conversation(uuid)
 to authenticated;
 
 revoke all on function public.notify_channel_command()
+from public, anon, authenticated;
+revoke all on function public.guard_conversation_unread_count()
 from public, anon, authenticated;
 revoke all on function public.prepare_message_insert()
 from public, anon, authenticated;
