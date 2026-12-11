@@ -333,6 +333,8 @@ export const ptBR = {
         'Excluir a cor {color}? O histórico de estoque e as fotos desta cor também serão apagados.',
       deleteRequiresZero:
         'A cor só pode ser excluída quando o estoque for zero.',
+      salesPreventDelete:
+        'Esta cor tem vendas registradas e não pode ser excluída.',
       deleteError: 'Não foi possível excluir a cor.',
       totalUnits: 'unidades',
     },

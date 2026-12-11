@@ -294,6 +294,10 @@ export async function deleteVariantAction(
     .maybeSingle();
 
   if (error || !data) {
+    if (error?.code === '23503') {
+      return { error: ptBR.inventory.colors.salesPreventDelete };
+    }
+
     return { error: ptBR.inventory.colors.deleteRequiresZero };
   }
 
