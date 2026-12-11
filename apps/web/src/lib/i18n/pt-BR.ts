@@ -449,6 +449,7 @@ export const ptBR = {
       customer: 'Cliente',
       filter: 'Filtrar',
       clear: 'Limpar',
+      inactiveSuffix: ' (inativo)',
     },
     fields: {
       name: 'Nome',

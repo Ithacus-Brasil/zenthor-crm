@@ -186,9 +186,6 @@ export default async function ContactsPage({
   const productsById = new Map(
     products.map((product) => [product.id, product]),
   );
-  const activeProfiles = profiles.filter((profile) => profile.active);
-  const activeDetails = details.filter((detail) => detail.active);
-  const activeProducts = products.filter((product) => product.active);
   const count = contactsResult?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / 50));
   const loadError = [
@@ -268,9 +265,12 @@ export default async function ContactsPage({
                   {ptBR.contacts.filters.noAssignee}
                 </option>
                 <option value="ia">{ptBR.contacts.filters.ai}</option>
-                {activeProfiles.map((profile) => (
+                {profiles.map((profile) => (
                   <option key={profile.id} value={profile.id}>
                     {profile.full_name}
+                    {!profile.active
+                      ? ptBR.contacts.filters.inactiveSuffix
+                      : ''}
                   </option>
                 ))}
               </select>
@@ -302,10 +302,11 @@ export default async function ContactsPage({
                 name="detalhe"
               >
                 <option value="">{ptBR.contacts.filters.all}</option>
-                {activeDetails.map((detail) => (
+                {details.map((detail) => (
                   <option key={detail.id} value={detail.id}>
                     {ptBR.settings.sources.groups[detail.source_type]} ·{' '}
                     {detail.label}
+                    {!detail.active ? ptBR.contacts.filters.inactiveSuffix : ''}
                   </option>
                 ))}
               </select>
@@ -318,11 +319,14 @@ export default async function ContactsPage({
                 name="modelo"
               >
                 <option value="">{ptBR.contacts.filters.all}</option>
-                {activeProducts.map((product) => (
+                {products.map((product) => (
                   <option key={product.id} value={product.id}>
                     {[product.brand, product.model, product.version]
                       .filter(Boolean)
                       .join(' ')}
+                    {!product.active
+                      ? ptBR.contacts.filters.inactiveSuffix
+                      : ''}
                   </option>
                 ))}
               </select>
