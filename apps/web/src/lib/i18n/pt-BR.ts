@@ -326,6 +326,8 @@ export const ptBR = {
       deleted: 'Cor excluída.',
       error: 'Não foi possível atualizar as cores.',
       duplicate: 'Já existe uma variante desta cor para o modelo.',
+      staleStockError:
+        'O estoque desta cor foi alterado por outra pessoa. Recarregue a página e tente novamente.',
       deleteRequiresZero:
         'A cor só pode ser excluída quando o estoque for zero.',
       deleteError: 'Não foi possível excluir a cor.',

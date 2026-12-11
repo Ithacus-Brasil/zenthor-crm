@@ -43,6 +43,11 @@ function VariantEditForm({
           method="post"
           onSubmit={onSubmit}
         >
+          <input
+            name="loaded_quantity"
+            type="hidden"
+            value={variant.quantity}
+          />
           <div className="space-y-2">
             <Label htmlFor={`color-${variant.id}`}>
               {ptBR.inventory.colors.color}

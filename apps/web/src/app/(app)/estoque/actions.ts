@@ -6,6 +6,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import type { FormActionState } from '@/lib/forms';
 import {
   inventoryRecordIdSchema,
+  loadedQuantitySchema,
   productSchema,
   variantSchema,
 } from '@/lib/inventory/schemas';
@@ -188,24 +189,38 @@ export async function updateVariantAction(
 
   const product = parseRecordId(productId);
   const variant = parseRecordId(variantId);
+  const loadedQuantity = loadedQuantitySchema.safeParse(
+    formData.get('loaded_quantity'),
+  );
   const result = variantSchema.safeParse(Object.fromEntries(formData));
 
-  if (!product || !variant || !result.success) {
+  if (!product || !variant || !result.success || !loadedQuantity.success) {
     return {
-      error: result.success
-        ? ptBR.inventory.colors.error
-        : firstIssue(result.error),
+      error: !result.success
+        ? firstIssue(result.error)
+        : !loadedQuantity.success
+          ? firstIssue(loadedQuantity.error)
+          : ptBR.inventory.colors.error,
     };
   }
 
+  const quantityChanged = result.data.quantity !== loadedQuantity.data;
+  const { quantity, ...fields } = result.data;
+  const updateFields = quantityChanged ? { ...fields, quantity } : fields;
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const updateQuery = supabase
     .from('product_variants')
-    .update(result.data)
+    .update(updateFields)
     .eq('id', variant)
-    .eq('product_id', product)
-    .select('id')
-    .maybeSingle();
+    .eq('product_id', product);
+  const conditionalUpdate = quantityChanged
+    ? updateQuery.eq('quantity', loadedQuantity.data)
+    : updateQuery;
+  const { data, error } = await conditionalUpdate.select('id').maybeSingle();
+
+  if (!data && quantityChanged && !error) {
+    return { error: ptBR.inventory.colors.staleStockError };
+  }
 
   if (error || !data) {
     return {

@@ -165,6 +165,21 @@ const requiredQuantity = textInput(validation.invalidQuantity)
       .max(2147483647, { message: validation.invalidQuantity }),
   );
 
+export const loadedQuantitySchema = textInput(validation.invalidQuantity)
+  .transform((value) =>
+    /^\d+$/.test(value.trim()) ? Number(value.trim()) : Number.NaN,
+  )
+  .refine((value) => Number.isSafeInteger(value), {
+    message: validation.invalidQuantity,
+  })
+  .pipe(
+    z
+      .number()
+      .int({ message: validation.invalidQuantity })
+      .min(0, { message: validation.invalidQuantity })
+      .max(2147483647, { message: validation.invalidQuantity }),
+  );
+
 export const variantSchema = objectInput.pipe(
   z.object({
     color: requiredText(validation.colorRequired),

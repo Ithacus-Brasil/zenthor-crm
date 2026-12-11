@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { movementReasonLabel, totalUnits, variantBadges } from './helpers';
-import { productSchema, variantSchema } from './schemas';
+import { loadedQuantitySchema, productSchema, variantSchema } from './schemas';
 
 describe('inventory schemas', () => {
   it('trims product text and parses specifications, price, and included items', () => {
@@ -68,6 +68,12 @@ describe('inventory schemas', () => {
         [field]: value,
       }).success,
     ).toBe(false);
+  });
+
+  it('parses the quantity loaded by an inline stock form', () => {
+    expect(loadedQuantitySchema.parse('5')).toBe(5);
+    expect(loadedQuantitySchema.safeParse('-1').success).toBe(false);
+    expect(loadedQuantitySchema.safeParse('5.5').success).toBe(false);
   });
 
   it('normalizes variant colors and accepts empty hex and zero quantity', () => {
