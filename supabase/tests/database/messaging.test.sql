@@ -152,7 +152,7 @@ values
   );
 
 update public.conversations
-set unread_count = 5
+set unread_count = 7
 where id = 'f7210000-0000-4000-8000-000000000001';
 
 insert into public.quick_replies (id, shortcut, title, body)
