@@ -1,6 +1,6 @@
 begin;
 
-select plan(53);
+select plan(54);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -144,6 +144,46 @@ values
     '00000000-0000-0000-0000-000000000713',
     '00000000-0000-0000-0000-000000000723'
   );
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select throws_ok(
+  $$
+    insert into public.sales (
+      id,
+      contact_id,
+      product_id,
+      variant_id,
+      value,
+      reverted_at
+    )
+    values (
+      '00000000-0000-0000-0000-000000000726',
+      '00000000-0000-0000-0000-000000000716',
+      '00000000-0000-0000-0000-000000000720',
+      '00000000-0000-0000-0000-000000000721',
+      12990,
+      pg_catalog.now()
+    )
+  $$,
+  '23514',
+  'Sales must be inserted unreverted',
+  'service role cannot insert an already-reverted sale'
+);
+
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000000703',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
 
 select set_config(
   'request.jwt.claims',

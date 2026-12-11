@@ -123,6 +123,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  if new.reverted_at is not null then
+    raise exception using
+      errcode = '23514',
+      message = 'Sales must be inserted unreverted';
+  end if;
+
   if auth.uid() is not null
     and not public.has_permission('contacts.reassign')
   then
