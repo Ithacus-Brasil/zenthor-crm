@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -213,6 +213,16 @@ select throws_ok(
   '42501',
   'Only users with users.manage can change protected profile fields',
   'seller cannot change their own role'
+);
+select throws_ok(
+  $$
+    update public.profiles
+    set created_at = '2020-01-01 00:00:00+00'::timestamptz
+    where id = '00000000-0000-0000-0000-000000000001'
+  $$,
+  '42501',
+  'Only users with users.manage can change protected profile fields',
+  'seller cannot change their own creation timestamp'
 );
 update public.profiles
 set full_name = 'Unauthorized'

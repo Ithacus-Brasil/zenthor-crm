@@ -134,6 +134,7 @@ begin
       or new.rr_order is distinct from old.rr_order
       or new.email is distinct from old.email
       or new.id is distinct from old.id
+      or new.created_at is distinct from old.created_at
     )
   then
     raise exception using
