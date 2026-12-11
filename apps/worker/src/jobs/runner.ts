@@ -207,10 +207,9 @@ export class JobRunner {
 
   private async drain(): Promise<void> {
     while (!this.stopping && this.jobTypes.length > 0) {
-      await this.options.pool.query(
-        'select public.requeue_worker_jobs($1)',
-        [this.options.workerId],
-      );
+      await this.options.pool.query('select public.requeue_worker_jobs($1)', [
+        this.options.workerId,
+      ]);
       if (this.stopping) return;
 
       const { rows } = await this.options.pool.query<Job>(
@@ -219,9 +218,27 @@ export class JobRunner {
       );
       if (rows.length === 0) return;
 
-      for (const job of rows) {
-        if (this.stopping) return;
+      for (const [index, job] of rows.entries()) {
+        if (this.stopping) {
+          await this.releaseUnstartedJobs(rows.slice(index));
+          return;
+        }
         await this.processJob(job);
+      }
+    }
+  }
+
+  private async releaseUnstartedJobs(jobs: Job[]): Promise<void> {
+    for (const job of jobs) {
+      try {
+        await this.options.pool.query('select public.release_job($1)', [
+          job.id,
+        ]);
+      } catch (error) {
+        this.options.logger.error(
+          { err: error, jobId: job.id, type: job.type },
+          'Unable to release unstarted job',
+        );
       }
     }
   }

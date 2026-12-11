@@ -211,6 +211,75 @@ describe('worker job integration', () => {
     expect(retried.last_error).toBe('retry integration failure');
   });
 
+  it('releases unstarted claimed jobs on shutdown without consuming attempts', async () => {
+    const jobIds = await Promise.all(
+      Array.from({ length: 3 }, (_, index) =>
+        enqueueTestJob(`shutdown-${index}`, 'worker.integration.shutdown'),
+      ),
+    );
+    const startedJobIds: string[] = [];
+    let notifyFirstStarted!: () => void;
+    let releaseFirst!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      notifyFirstStarted = resolve;
+    });
+    const firstHandlerGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const runner = createRunner(
+      {
+        'worker.integration.shutdown': async (job) => {
+          startedJobIds.push(job.id);
+          if (startedJobIds.length === 1) {
+            notifyFirstStarted();
+            await firstHandlerGate;
+          }
+        },
+      },
+      3,
+    );
+
+    await runner.start();
+    try {
+      await firstStarted;
+      const stopPromise = runner.stop();
+      releaseFirst();
+      await stopPromise;
+    } finally {
+      releaseFirst();
+      await runner.stop();
+    }
+
+    expect(startedJobIds).toHaveLength(1);
+    const completed = await readJob(startedJobIds[0]!);
+    expect(completed?.status).toBe('done');
+    expect(completed?.attempts).toBe(1);
+
+    const unstartedIds = jobIds.filter((id) => id !== startedJobIds[0]);
+    const unstartedJobs = await Promise.all(unstartedIds.map(readJob));
+    expect(
+      unstartedJobs.map((job) => ({
+        status: job?.status,
+        attempts: job?.attempts,
+        lockedAt: job?.locked_at,
+        lockedBy: job?.locked_by,
+      })),
+    ).toEqual([
+      {
+        status: 'pending',
+        attempts: 0,
+        lockedAt: null,
+        lockedBy: null,
+      },
+      {
+        status: 'pending',
+        attempts: 0,
+        lockedAt: null,
+        lockedBy: null,
+      },
+    ]);
+  });
+
   it('marks a job failed when its handler reaches max attempts', async () => {
     const id = await enqueueTestJob(
       'max-attempts',

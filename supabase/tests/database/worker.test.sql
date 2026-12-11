@@ -1,6 +1,6 @@
 begin;
 
-select plan(13);
+select plan(16);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -48,6 +48,15 @@ select ok(
     'execute'
   ),
   'authenticated cannot execute requeue_worker_jobs'
+);
+
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'public.release_job(uuid)',
+    'execute'
+  ),
+  'authenticated cannot execute release_job'
 );
 
 select is(
@@ -176,6 +185,68 @@ select results_eq(
     values ('running'::text, 'other-worker'::text)
   $$,
   'requeue_worker_jobs leaves other workers jobs alone'
+);
+
+insert into public.jobs (
+  id,
+  type,
+  payload,
+  status,
+  attempts,
+  max_attempts,
+  locked_at,
+  locked_by,
+  idempotency_key
+)
+values
+  (
+    'f7100000-0000-4000-8000-000000000006',
+    'worker.release',
+    '{}'::jsonb,
+    'running',
+    2,
+    5,
+    pg_catalog.now(),
+    'worker-test',
+    'worker-release-attempt-test'
+  ),
+  (
+    'f7100000-0000-4000-8000-000000000007',
+    'worker.release',
+    '{}'::jsonb,
+    'running',
+    0,
+    5,
+    pg_catalog.now(),
+    'worker-test',
+    'worker-release-zero-test'
+  );
+
+select public.release_job('f7100000-0000-4000-8000-000000000006');
+select public.release_job('f7100000-0000-4000-8000-000000000007');
+
+select results_eq(
+  $$
+    select status::text, attempts, locked_at, locked_by
+    from public.jobs
+    where id = 'f7100000-0000-4000-8000-000000000006'
+  $$,
+  $$
+    values ('pending'::text, 1, null::timestamptz, null::text)
+  $$,
+  'release_job restores pending status, decrements attempts, and clears the lock'
+);
+
+select results_eq(
+  $$
+    select status::text, attempts
+    from public.jobs
+    where id = 'f7100000-0000-4000-8000-000000000007'
+  $$,
+  $$
+    values ('pending'::text, 0)
+  $$,
+  'release_job does not decrement attempts below zero'
 );
 
 insert into public.worker_heartbeats (worker_id, app_env)

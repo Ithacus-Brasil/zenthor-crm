@@ -125,6 +125,22 @@ begin
 end;
 $$;
 
+create or replace function public.release_job(p_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.jobs
+  set
+    status = 'pending'::public.job_status,
+    attempts = case when attempts > 0 then attempts - 1 else 0 end,
+    locked_at = null,
+    locked_by = null
+  where id = p_id
+    and status = 'running'::public.job_status;
+$$;
+
 create or replace function public.enqueue_job(
   p_type text,
   p_payload jsonb,
@@ -200,6 +216,8 @@ revoke all on function public.requeue_stale_jobs(timestamptz)
 from public, anon, authenticated;
 revoke all on function public.requeue_worker_jobs(text)
 from public, anon, authenticated;
+revoke all on function public.release_job(uuid)
+from public, anon, authenticated;
 revoke all on function public.enqueue_job(text, jsonb, timestamptz, text)
 from public, anon, authenticated;
 revoke all on function public.notify_pending_job()
@@ -214,6 +232,8 @@ to service_role;
 grant execute on function public.requeue_stale_jobs(timestamptz)
 to service_role;
 grant execute on function public.requeue_worker_jobs(text)
+to service_role;
+grant execute on function public.release_job(uuid)
 to service_role;
 grant execute on function public.enqueue_job(text, jsonb, timestamptz, text)
 to service_role;
