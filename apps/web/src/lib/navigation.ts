@@ -7,6 +7,7 @@ import {
   List,
   MessageCircle,
   Settings,
+  Sun,
   UsersRound,
   Bike,
 } from 'lucide-react';
@@ -20,7 +21,7 @@ export type NavItem = {
 };
 
 export const navItems: NavItem[] = [
-  { href: '/meu-dia', label: ptBR.nav.meuDia, icon: CalendarDays },
+  { href: '/meu-dia', label: ptBR.nav.meuDia, icon: Sun },
   { href: '/conversas', label: ptBR.nav.conversas, icon: MessageCircle },
   { href: '/pipeline', label: ptBR.nav.pipeline, icon: Kanban },
   { href: '/contatos', label: ptBR.nav.contatos, icon: UsersRound },

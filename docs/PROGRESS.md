@@ -8,12 +8,13 @@ _Last updated: 11/12/2026_
 - T1.2 — Supabase base schema, role permissions, audit logging, and pgTAP tests.
 - T1.3 — Authentication, protected login/home routes, and admin user creation.
 - T1.4 — Permission-filtered app shell, navigation, and protected placeholder routes.
+- T1.5 — Store settings, opening hours, holidays, and user management.
 
 ## In progress
 - None.
 
 ## Next
-- T1.5 — Settings, followed by T1.6 pipeline configuration.
+- T1.6 — Pipeline configuration.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

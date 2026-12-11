@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { navItems, visibleNavItems } from './navigation';
 
 describe('visibleNavItems', () => {
+  it('uses a distinct icon for Meu dia and Agenda', () => {
+    const meuDia = navItems.find(({ href }) => href === '/meu-dia');
+    const agenda = navItems.find(({ href }) => href === '/agenda');
+
+    expect(meuDia?.icon).not.toBe(agenda?.icon);
+  });
+
   it('shows eight items to a seller', () => {
     const items = visibleNavItems(['contacts.export']);
 

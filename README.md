@@ -59,6 +59,8 @@ Schema changes must be made through versioned SQL migrations in `supabase/migrat
 
 5. Run `pnpm dev` and sign in at <http://localhost:3000/login>. Public sign-up is disabled.
 
+After signing in, an administrator can manage store details, opening hours, and holidays under **Configurações › Loja**, and manage team access under **Configurações › Usuários**. New users receive an initial password set by the administrator; invite emails are not sent in v1.
+
 ## Scripts
 
 | Command             | Purpose                                               |

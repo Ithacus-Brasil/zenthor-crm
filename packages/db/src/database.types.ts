@@ -68,6 +68,53 @@ export type Database = {
         };
         Relationships: [];
       };
+      holidays: {
+        Row: {
+          created_at: string;
+          date: string;
+          id: string;
+          label: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          date: string;
+          id?: string;
+          label: string;
+        };
+        Update: {
+          created_at?: string;
+          date?: string;
+          id?: string;
+          label?: string;
+        };
+        Relationships: [];
+      };
+      opening_hours: {
+        Row: {
+          closed: boolean;
+          closes_at: string | null;
+          opens_at: string | null;
+          updated_at: string;
+          weekday: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed?: boolean;
+          closes_at?: string | null;
+          opens_at?: string | null;
+          updated_at?: string;
+          weekday: number;
+        };
+        Update: {
+          closed?: boolean;
+          closes_at?: string | null;
+          opens_at?: string | null;
+          updated_at?: string;
+          weekday?: number;
+        };
+        Relationships: [];
+      };
       permissions: {
         Row: {
           description: string | null;
@@ -181,6 +228,51 @@ export type Database = {
           name_pt?: string;
         };
         Relationships: [];
+      };
+      store_settings: {
+        Row: {
+          address: string | null;
+          id: number;
+          legal_name: string | null;
+          map_link: string | null;
+          phone: string | null;
+          store_name: string;
+          timezone: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: string | null;
+          id?: number;
+          legal_name?: string | null;
+          map_link?: string | null;
+          phone?: string | null;
+          store_name: string;
+          timezone?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          address?: string | null;
+          id?: number;
+          legal_name?: string | null;
+          map_link?: string | null;
+          phone?: string | null;
+          store_name?: string;
+          timezone?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'store_settings_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
     };
     Views: {

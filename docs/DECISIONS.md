@@ -21,3 +21,5 @@ Format: decision · alternatives · reason. Newest at the bottom.
 | D-15 | The CRM never sends read receipts to WhatsApp automatically; never logs out other linked devices | Mirror WhatsApp Web behaviour | Protects coexistence with the current CRM and the phone during the pilot (NFR-08). Configurable later. |
 | D-16 | Phase adjustments: basic Settings (store, users, stages, lost reasons, tags) are part of Foundation; staging deployment (T1.7) is set up as soon as credentials arrive instead of at the end | Strict brief order | Later phases depend on these tables; deploying staging early catches environment issues early. |
 | D-17 | Auth: email + password, users created by admins only (no public sign-up) | Magic links, Google SSO | 4 internal users; simplest to operate. |
+| D-21 | Administrators set initial passwords for new users; v1 sends no invite email because SMTP is not configured | Invite links or email-based password setup | Keeps user provisioning available without depending on outbound email. |
+| D-22 | Opening-hours weekdays use `0 = Sunday` through `6 = Saturday` | ISO weekday numbering | Matches JavaScript `getDay()` and PostgreSQL `extract(dow)`. |
