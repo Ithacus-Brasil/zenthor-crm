@@ -105,26 +105,20 @@ export default async function ContactsPage({
   ]);
 
   const contacts = contactsResult?.data ?? [];
-  const contactIds = contacts.map((contact) => contact.id);
-  const contactTagsResult =
-    contactIds.length > 0
-      ? await supabase
-          .from('contact_tags')
-          .select('contact_id, tag_id')
-          .in('contact_id', contactIds)
-      : { data: [], error: null };
   const tagsById = new Map((tagsResult.data ?? []).map((tag) => [tag.id, tag]));
   const tagsByContact = new Map<
     string,
     { id: string; name: string; color: string }[]
   >();
 
-  for (const row of contactTagsResult.data ?? []) {
-    const tag = tagsById.get(row.tag_id);
-    if (!tag) continue;
-    const currentTags = tagsByContact.get(row.contact_id) ?? [];
-    currentTags.push(tag);
-    tagsByContact.set(row.contact_id, currentTags);
+  for (const contact of contacts) {
+    for (const { tag_id } of contact.contact_tags) {
+      const tag = tagsById.get(tag_id);
+      if (!tag) continue;
+      const currentTags = tagsByContact.get(contact.id) ?? [];
+      currentTags.push(tag);
+      tagsByContact.set(contact.id, currentTags);
+    }
   }
 
   const stages = stagesResult.data ?? [];
@@ -148,7 +142,6 @@ export default async function ContactsPage({
     detailsResult.error,
     productsResult.error,
     tagsResult.error,
-    contactTagsResult.error,
   ].some(Boolean);
 
   return (

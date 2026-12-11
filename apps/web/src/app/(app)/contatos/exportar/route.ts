@@ -24,7 +24,9 @@ type ExportContact = Pick<
   | 'notes'
   | 'created_at'
   | 'updated_at'
->;
+> & {
+  contact_tags: { tag_id: string }[];
+};
 
 const headers = [
   ptBR.contacts.fields.name,
@@ -75,7 +77,6 @@ export async function GET(request: Request) {
   const filters = parseContactFilters(new URL(request.url).searchParams);
   const queryFilters = { ...filters, currentUserId: user.id };
   const contacts: ExportContact[] = [];
-  const tagIdsByContact = new Map<string, string[]>();
   const pageSize = 1000;
 
   for (let offset = 0; ; offset += pageSize) {
@@ -90,33 +91,6 @@ export async function GET(request: Request) {
 
     const page = data ?? [];
     contacts.push(...page);
-
-    if (page.length > 0) {
-      for (let tagOffset = 0; ; tagOffset += pageSize) {
-        const { data: contactTags, error: tagError } = await supabase
-          .from('contact_tags')
-          .select('contact_id, tag_id')
-          .in(
-            'contact_id',
-            page.map((contact) => contact.id),
-          )
-          .range(tagOffset, tagOffset + pageSize - 1);
-
-        if (tagError) {
-          return serverError();
-        }
-
-        for (const { contact_id, tag_id } of contactTags ?? []) {
-          const currentTags = tagIdsByContact.get(contact_id) ?? [];
-          currentTags.push(tag_id);
-          tagIdsByContact.set(contact_id, currentTags);
-        }
-
-        if ((contactTags ?? []).length < pageSize) {
-          break;
-        }
-      }
-    }
 
     if (page.length < pageSize) {
       break;
@@ -176,9 +150,6 @@ export async function GET(request: Request) {
     const source = contact.source_type
       ? ptBR.settings.sources.groups[contact.source_type]
       : '';
-    const tags = (tagIdsByContact.get(contact.id) ?? [])
-      .map((tagId) => tagsById.get(tagId))
-      .filter((tag): tag is string => Boolean(tag));
 
     return [
       contact.name ?? '',
@@ -196,7 +167,10 @@ export async function GET(request: Request) {
       contact.model_interest_id
         ? (productsById.get(contact.model_interest_id) ?? '')
         : '',
-      tags.join(', '),
+      contact.contact_tags
+        .map(({ tag_id }) => tagsById.get(tag_id))
+        .filter((tag): tag is string => Boolean(tag))
+        .join(', '),
       contact.opt_out ? ptBR.contacts.filters.yes : ptBR.contacts.filters.no,
       contact.notes ?? '',
       formatDateTimeBR(contact.created_at),
