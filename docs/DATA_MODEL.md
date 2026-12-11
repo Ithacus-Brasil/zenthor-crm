@@ -1,0 +1,145 @@
+# Data model — Zenthor EV CRM
+
+Postgres (Supabase). All tables in schema `public` unless noted, `id uuid primary key default gen_random_uuid()`, `created_at timestamptz default now()`, `updated_at` maintained by trigger. Timestamps are `timestamptz`; "day" logic uses `America/Sao_Paulo`. Changes only through `supabase/migrations`.
+
+Legend: **PK** primary key · **FK** foreign key · **U** unique.
+
+## 1. Identity, roles and permissions (brief §6)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `roles` | `key text PK` (`seller`, `manager`, `admin`), `name_pt`, `is_system bool` | Roles are data so configurable roles can be added later. |
+| `permissions` | `key text PK`, `description` | e.g. `contacts.view_all`, `contacts.reassign`, `inventory.edit`, `prices.edit`, `settings.edit`, `users.manage`, `whatsapp.manage`, `ai.configure`, `targets.edit`, `templates.edit`, `dashboard.view_all`, `stages.edit`. |
+| `role_permissions` | `role_key FK`, `permission_key FK`, PK(both) | Seeded per the role table in §6. |
+| `profiles` | `id uuid PK FK auth.users`, `full_name`, `email`, `role_key FK roles`, `active bool`, `phone`, `rr_enabled bool` (takes part in round-robin), `rr_order int` | One row per CRM user. |
+
+Helper SQL functions (`security definer`, `stable`, `search_path` pinned):
+- `current_role_key()` → role of `auth.uid()`.
+- `has_permission(p text)` → bool.
+- `can_see_contact(contact_id uuid)` → `has_permission('contacts.view_all') OR assignee_user_id = auth.uid() OR assignee_user_id IS NULL`.
+
+The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'` with `assignee_user_id = null`. Sellers see AI-handled leads as "unassigned" ones (they are visible to everyone, per "own + unassigned").
+
+## 2. Store settings (SET-01, AI-30, MSG-11)
+
+| Table | Columns |
+|---|---|
+| `store_settings` (singleton, `id = 1`) | `store_name`, `legal_name`, `address`, `map_link`, `phone`, `timezone default 'America/Sao_Paulo'` |
+| `opening_hours` | `weekday smallint 0–6 U`, `opens_at time`, `closes_at time`, `closed bool` |
+| `holidays` | `date date U`, `label` |
+| `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8` |
+| `monthly_targets` | `month date U` (1st day), `sales_target int`, `revenue_target numeric(12,2)`, `updated_by` (DASH-05) |
+
+## 3. Inventory (INV-01…05)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `products` | `brand`, `model`, `version`, `year`, `power_w`, `top_speed_kmh`, `range_km`, `battery_voltage_v`, `battery_capacity_ah`, `battery_type`, `battery_removable bool`, `wheel_size`, `brakes`, `dashboard`, `included_items text[]`, `description`, `video_url`, `price numeric(12,2)`, `default_payment_condition text`, `active bool`, `position int` | One row per model (ZTR, ZTX, ZWS…). |
+| `product_variants` | `product_id FK`, `color`, `color_hex`, `quantity int check (>=0)`, U(`product_id`,`color`) | INV-02. |
+| `product_media` | `product_id FK`, `variant_id FK null`, `storage_path`, `mime`, `kind` (`image`/`video`), `position` | INV-03. Null variant = model-level photo. Bucket `inventory` (private, signed URLs). |
+| `stock_movements` | `variant_id FK`, `before int`, `after int`, `delta int`, `reason` (`manual`, `sale`, `sale_reverted`, `initial`), `sale_id FK null`, `actor_id FK profiles null`, `created_at` | INV-05. Written by trigger on `product_variants.quantity` change (actor from `auth.uid()` or set by function). |
+
+Trigger `on_variant_restock`: when `quantity` goes `0 → >0`, enqueue `jobs(type='inventory.back_in_stock')` (LIST-03).
+
+## 4. Contacts and pipeline (CONT-*, PIPE-*)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `source_details` | `source_type` enum `seeds/nets/spears`, `label`, `active`, U(type,label) | Seeded: Nets → Meta Ads, Instagram, Mercado Livre, Site, WhatsApp direto; Seeds → Indicação de cliente, Indicação de amigo; Spears → Prospecção ativa. |
+| `pipeline_stages` | `name`, `phase` enum `presales/sales`, `position`, `system_kind` enum null (`new_lead`, `ai_handling`, `qualified`, `negotiating`, `visit_scheduled`, `attended`, `won`, `lost`), `active` | PIPE-01. Code refers to `system_kind`, never to names, so admins can rename/reorder and add custom stages; system stages cannot be deleted. |
+| `lost_reasons` | `label`, `system_kind` null (`price`, `payment`, `bought_elsewhere`, `lives_far`, `stopped_responding`, `unavailable`, `just_browsing`, `other`), `recovery_delay_days int null`, `active`, `position` | PIPE-04, LIST-02, section 8 defaults. |
+| `tags` | `name U`, `color` | SET-07. |
+| `contacts` | `name`, `phone_e164 U`, `wa_jid U`, `city`, `model_interest_id FK products null`, `source_type`, `source_detail_id FK null`, `ad_referral jsonb` (CONT-04), `status` enum `lead/customer`, `stage_id FK null` (null = outside the pipeline, D-13), `stage_entered_at`, `assignee_kind` enum `none/ai/user`, `assignee_user_id FK profiles null`, `qualification_incomplete bool`, `lost_reason_id FK null`, `lost_comment`, `lost_at`, `lost_variant_id FK null` (for back-in-stock), `opt_out bool`, `opt_out_at`, `automations_paused bool` (MSG-15), `notes text`, `first_inbound_at`, `first_response_at` (DASH-02), `last_inbound_at`, `last_outbound_at`, `handoff_at` | CONT-01/02. One row per person. Index on `stage_id`, `assignee_user_id`, `lost_reason_id`, `city`, trigram on `name`. |
+| `contact_tags` | `contact_id FK`, `tag_id FK`, PK(both) | |
+| `activities` | `contact_id FK`, `type` (`stage_changed`, `assigned`, `visit_scheduled`, `visit_attended`, `visit_no_show`, `visit_cancelled`, `task_created`, `task_done`, `won`, `lost`, `note`, `opt_out`, `ai_handoff`, `field_changed`), `payload jsonb`, `actor_kind` (`user/ai/system`), `actor_id null`, `created_at` | CONT-05. Written by DB functions/triggers, insert-only. |
+| `sales` | `contact_id FK`, `product_id FK`, `variant_id FK`, `value numeric(12,2)`, `seller_id FK profiles`, `sold_at`, `reverted_at null` | PIPE-05, DASH-05. Supports repeat purchases. |
+
+### Key DB functions (transactional, `security invoker` unless noted so RLS still applies)
+- `move_contact_stage(contact, stage)` — guards: target `won`/`lost` must use the functions below.
+- `mark_lost(contact, reason, comment, variant?)` — requires a reason (PIPE-04); schedules recovery task at `now() + recovery_delay_days` if set (LIST-02); cancels pending `scheduled_messages` and cadences.
+- `mark_won(contact, product, variant, value)` — inserts `sales`, `quantity = quantity - 1` (error if 0), sets status `customer` (PIPE-05).
+- `schedule_visit(contact, starts_at, seller, product?, actor_kind)` / `reschedule_visit(visit, starts_at)` / `cancel_visit(visit)` / `mark_visit_attended(visit)` / `mark_visit_no_show(visit)` — VIS-01…03, MSG-01/02/04.
+- `assign_contact(contact, user)` (reassign, requires `contacts.reassign`), `handoff_contact(contact, summary, reason, qualification_complete)` (`security definer`, round-robin, AI-12).
+
+## 5. Conversations and messages (CHAT-*, NFR-03/04/05)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `channels` | `provider` (`baileys`, later `meta_cloud`), `label`, `phone_e164`, `status`, `qr_code text null`, `qr_expires_at`, `last_connected_at`, `last_error` | One row per environment in v1. |
+| `channel_auth_state` | `channel_id FK`, `key text`, `value jsonb`, PK(channel_id,key) | Baileys creds/keys. **No RLS policies → service role only.** |
+| `channel_commands` | `channel_id`, `command` (`connect`, `reconnect`, `logout`), `status`, `requested_by` | Admin → worker. |
+| `conversations` | `channel_id FK`, `contact_id FK U(channel,contact)`, `inbox` enum `sales/other` (CHAT-13), `unread_count int`, `last_message_at`, `last_message_preview`, `last_message_direction`, `ai_paused bool` (CHAT-12), `ai_summary text`, `ai_summary_at` | Visibility inherited from contact. Index (`inbox`, `last_message_at desc`). |
+| `messages` | `conversation_id FK`, `direction` (`in/out`), `sender_kind` (`contact/user/ai/automation/system`), `sender_user_id null`, `type` (`text/image/video/audio/document/location/sticker/reaction/unsupported`), `body text`, `caption`, `media_path`, `media_mime`, `media_size`, `media_status` (`none/pending/ready/failed`), `media_duration_s`, `location jsonb`, `transcript text` (AI-21), `provider_message_id`, U(`channel_id`,`provider_message_id`), `client_id uuid U` (optimistic UI / idempotency), `status` (`queued/sending/sent/delivered/read/failed/received`), `error`, `attempts int`, `next_attempt_at`, `edited_at`, `edited_body_history jsonb`, `quoted_message_id FK null`, `ad_referral jsonb`, `source_media_id FK product_media null` (CHAT-08), `wa_timestamp`, `created_at` | Index (`conversation_id`, `created_at desc`) for NFR-11/12; partial index on `status='queued'`; `pg_trgm` GIN on `body` for search (CHAT-03). |
+| `quick_replies` | `shortcut U`, `title`, `body`, `kind` (`quick_reply/follow_up`), `media_ids uuid[]`, `active` | CHAT-10, SET-06. Variables `{name}`, `{model}`, `{store_name}`. |
+
+Triggers: on `messages` insert → update `conversations` preview/unread/last times, `contacts.last_inbound_at`, compute `first_response_at`, stop active cadences when `direction='in'` (MSG-10), `NOTIFY outbound` when `status='queued'`.
+
+Storage buckets: `media` (private; path `conversation_id/message_id.ext`), `inventory` (private).
+
+## 6. Visits, tasks, automation (VIS-*, TASK-*, MSG-*)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `visits` | `contact_id FK`, `seller_id FK profiles`, `product_id FK null`, `starts_at`, `duration_min default 60`, `status` (`scheduled/attended/no_show/cancelled/rescheduled`), `rescheduled_to FK visits null`, `created_by_kind` (`user/ai`), `created_by FK null`, `notes` | Calendar (VIS-04) is a query on this table. |
+| `tasks` | `title`, `type` (`call/whatsapp/visit/other`), `contact_id FK null`, `assignee_id FK profiles`, `due_at`, `priority` (`low/normal/high`), `status` (`open/done/cancelled`), `suggested_message text null`, `origin` (`manual/post_visit/no_show/cadence/recovery/back_in_stock/reschedule`), `visit_id FK null`, `cadence_run_id FK null`, `dedupe_key text U null`, `completed_at` | TASK-01…03. `dedupe_key` makes scheduler-generated tasks idempotent. |
+| `automation_messages` | `code` U (`M5`,`M6`,`M7`,`M8`,`M9`,`M10`,`M11`), `name_pt`, `enabled bool`, `template text`, `timing jsonb` (e.g. M5 `{"at":"08:00"}`, M6 `{"minutes_before":30}`, M7 `{"days_after":1}`), `send_mode` (`automatic` for M5/M6, `assisted` for others) | SET-05, MSG-17. |
+| `cadences` | `key U` (`negotiation`), `name_pt`, `enabled`, `steps jsonb` (`[{"days":1},{"days":3},{"days":7}]`), `template_ids uuid[]` | Section 8 default 1/3/7 days. |
+| `cadence_runs` | `contact_id FK`, `cadence_id FK`, `current_step int`, `status` (`active/stopped/completed`), `next_due_at`, `last_step_at`, `stopped_reason` | Started when contact enters "Em negociação"; stopped by inbound reply (MSG-10) or stage change; after last step + `auto_lost_days` → `mark_lost('stopped_responding')` (MSG-13). |
+| `scheduled_messages` | `contact_id FK`, `conversation_id FK`, `visit_id FK null`, `code`, `scheduled_for`, `status` (`scheduled/sent/skipped/cancelled/failed`), `skip_reason`, `message_id FK null` | Automatic sends (M5/M6). Rules re-checked at send time. |
+| `notifications` | `user_id FK`, `type` (`handoff`, `back_in_stock`, `whatsapp_down`, `task_due`, `visit_today`), `title`, `body`, `link`, `read_at` | In-app, Realtime. |
+
+## 7. Lists (LIST-*)
+
+| Table | Columns |
+|---|---|
+| `saved_lists` | `name`, `owner_id FK`, `shared bool`, `filters jsonb` (`lost_reason_ids`, `date_field`, `from`, `to`, `relative_days`, `product_ids`, `cities`, `source_types`, `source_detail_ids`, `assignee_ids`, `tag_ids`, `stage_ids`) |
+| `assisted_send_sessions` | `list_id FK`, `user_id`, `template_id`, `contact_ids uuid[]` (snapshot), `position int`, `status` |
+
+Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security invoker → RLS applies) which **always excludes `opt_out = true`** (MSG-14, LIST-04).
+
+## 8. AI (AI-*)
+
+| Table | Columns | Notes |
+|---|---|---|
+| `ai_settings` (singleton) | `enabled bool` (AI-42), `payment jsonb` (AI-31), `forbidden_rules text[]` (AI-32), `faq jsonb` (AI-33: `[{q,a}]`), `cities jsonb` (AI-34: `{visit_cities:[], other_city_instructions}`), `qualification jsonb` (AI-35), `handoff jsonb` (AI-36: triggers, round-robin pool), `tone jsonb` (AI-37: `formality`, `emojis`, `max_chars`), `instructions text` (AI-38), `updated_by` | Store info comes from `store_settings`/`opening_hours` (AI-30, shared with SET-01). |
+| `round_robin_state` (singleton) | `last_user_id FK profiles null` | SET-08, AI-12. |
+| `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb`, `output jsonb`, `tool_calls jsonb`, `handoff_reason text null`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `error`, `created_at` | AI-41. |
+
+## 9. Infrastructure tables
+
+| Table | Columns |
+|---|---|
+| `jobs` | `type`, `payload jsonb`, `run_at`, `status` (`pending/running/done/failed`), `attempts`, `max_attempts`, `last_error`, `idempotency_key U null`, `locked_at`, `locked_by` |
+| `worker_heartbeats` | `worker_id PK`, `env`, `last_beat_at`, `info jsonb` |
+| `audit_log` | `table_name`, `record_id`, `action`, `old jsonb`, `new jsonb`, `actor_id`, `created_at` (NFR-23) |
+
+`jobs`, `channel_auth_state`, `worker_heartbeats`: no client policies (service role only); admins read heartbeats through a `security definer` view.
+
+## 10. RLS policies
+
+Every table has RLS enabled. `anon` has no access to anything. Summary for the `authenticated` role:
+
+| Table group | SELECT | INSERT / UPDATE / DELETE |
+|---|---|---|
+| `contacts` | `can_see_contact(id)` | insert: any user (sellers' new contacts default to themselves); update: `can_see_contact(id)`; changing `assignee_user_id` to someone else requires `contacts.reassign` (enforced by trigger, since RLS cannot compare old/new); delete: `users.manage` only (LGPD anonymisation function). |
+| `conversations`, `messages`, `contact_tags`, `activities`, `visits`, `sales`, `scheduled_messages`, `cadence_runs` | via parent contact: `can_see_contact(contact_id)` | insert/update via same check; `messages` insert only `direction='out'`, `sender_kind='user'`, `sender_user_id = auth.uid()`, `status='queued'`; status/provider fields updated only by service role. `activities` insert-only (no update/delete). |
+| `tasks` | `has_permission('contacts.view_all') OR assignee_id = auth.uid()` | insert by any user; update by assignee or `contacts.view_all`. |
+| `products`, `product_variants`, `product_media` | all authenticated | `inventory.edit` (managers, admins); `price` changes additionally require `prices.edit` (trigger). |
+| `stock_movements`, `audit_log` | `inventory.edit` / `settings.edit` | written only by triggers (`security definer`). |
+| Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated | `settings.edit` (admin) — tags and quick replies: `templates.edit` (manager+). |
+| `quick_replies`, `automation_messages`, `cadences` | all authenticated | `templates.edit` (manager+) |
+| `monthly_targets` | all authenticated | `targets.edit` (manager+) |
+| `profiles` | all authenticated (names needed for assignee pickers) | own `full_name`/`phone`; everything else `users.manage` |
+| `roles`, `permissions`, `role_permissions` | all authenticated | none (migrations only) |
+| `channels`, `channel_commands` | all authenticated read `channels.status` via view; full row (QR) `whatsapp.manage` | `whatsapp.manage` |
+| `ai_settings`, `ai_turns` | `ai.configure` (admin) | `ai.configure` |
+| `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
+| `notifications` | `user_id = auth.uid()` | update own (`read_at`) |
+
+Dashboard (DASH-10): metrics are SQL functions `security invoker`, so a seller automatically only aggregates rows they can see; additionally, seller-scoped functions filter to `seller_id = auth.uid()` when the caller lacks `dashboard.view_all`.
+
+RLS is covered by pgTAP tests in `supabase/tests/` that impersonate each role (`set local role authenticated; set local request.jwt.claims …`).
+
+## 11. Seed data (brief §8)
+
+`supabase/seed.sql` and an idempotent migration `…_seed_defaults.sql` (so staging/prod get defaults too): roles + permissions, pipeline stages (pt-BR labels), lost reasons with recovery delays (Preço/Forma de pagamento → 30, Parou de responder → 15, Só pesquisando → 45), opening hours (Mon–Fri 08–18, Sat 08–12, Sun closed), automation messages (M5 08:00, M6 30 min before, M7 next day), negotiation cadence (1/3/7 days), `auto_lost_days = 7`, source details, default AI settings ("Nunca mencionar financiamento", etc.).
