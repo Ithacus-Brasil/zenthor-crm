@@ -3,7 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { inventoryRecordIdSchema } from '@/lib/inventory/schemas';
-import { isAllowedMediaMime, mediaKindFromMime } from '@/lib/inventory/media';
+import {
+  isAllowedMediaMime,
+  isValidStoredMediaObject,
+  mediaKindFromMime,
+} from '@/lib/inventory/media';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -78,6 +82,24 @@ export async function registerProductMediaAction(
   }
 
   const supabase = await createClient();
+  const storage = supabase.storage.from('inventory');
+  const { data: storedObject, error: infoError } = await storage.info(
+    input.storagePath,
+  );
+
+  if (infoError || !isValidStoredMediaObject(storedObject, input.mime)) {
+    const { error: cleanupError } = await storage.remove([input.storagePath]);
+
+    if (cleanupError) {
+      console.error('Failed to remove invalid inventory media object', {
+        storagePath: input.storagePath,
+        error: cleanupError,
+      });
+    }
+
+    return { ok: false, error: ptBR.inventory.media.registerError };
+  }
+
   const positionQuery = supabase
     .from('product_media')
     .select('position')

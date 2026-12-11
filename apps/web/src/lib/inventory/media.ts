@@ -78,6 +78,24 @@ export function maxBytesFor(mime: string) {
   return normalizedMime === 'video/mp4' ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
 }
 
+export function isValidStoredMediaObject(
+  info: { size?: number; contentType?: string } | null,
+  mime: string,
+) {
+  if (!info || !isAllowedMediaMime(mime)) {
+    return false;
+  }
+
+  return (
+    typeof info.size === 'number' &&
+    Number.isFinite(info.size) &&
+    info.size >= 0 &&
+    info.size <= maxBytesFor(mime) &&
+    typeof info.contentType === 'string' &&
+    info.contentType.toLowerCase() === mime.toLowerCase()
+  );
+}
+
 export function buildMediaPath(
   productId: string,
   fileName: string | Pick<File, 'name' | 'type'>,

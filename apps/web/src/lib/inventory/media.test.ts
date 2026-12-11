@@ -3,6 +3,7 @@ import {
   buildMediaPath,
   groupMedia,
   isAllowedMediaMime,
+  isValidStoredMediaObject,
   maxBytesFor,
   mediaForGroup,
   mediaKindFromMime,
@@ -41,6 +42,28 @@ describe('inventory media helpers', () => {
     expect(mediaKindFromMime('video/mp4')).toBe('video');
     expect(maxBytesFor('image/jpeg')).toBe(10 * 1024 * 1024);
     expect(maxBytesFor('video/mp4')).toBe(50 * 1024 * 1024);
+  });
+
+  it('validates stored object presence, size, and MIME', () => {
+    expect(
+      isValidStoredMediaObject(
+        { size: 10 * 1024 * 1024, contentType: 'image/jpeg' },
+        'image/jpeg',
+      ),
+    ).toBe(true);
+    expect(
+      isValidStoredMediaObject(
+        { size: 10 * 1024 * 1024 + 1, contentType: 'image/jpeg' },
+        'image/jpeg',
+      ),
+    ).toBe(false);
+    expect(
+      isValidStoredMediaObject(
+        { size: 100, contentType: 'image/png' },
+        'image/jpeg',
+      ),
+    ).toBe(false);
+    expect(isValidStoredMediaObject(null, 'image/jpeg')).toBe(false);
   });
 
   it('builds a randomized path with an extension derived from MIME', () => {
