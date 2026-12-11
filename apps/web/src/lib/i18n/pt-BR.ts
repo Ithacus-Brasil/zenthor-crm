@@ -509,6 +509,8 @@ export const ptBR = {
       loadHistory: 'Não foi possível carregar o histórico do contato.',
       create: 'Não foi possível criar o contato.',
       save: 'Não foi possível salvar o contato.',
+      invalidOriginal:
+        'Não foi possível validar os dados carregados. Recarregue a página.',
       stage: 'Não foi possível atualizar a etapa.',
       assignee: 'Não foi possível atualizar o responsável.',
       tag: 'Não foi possível atualizar as etiquetas.',

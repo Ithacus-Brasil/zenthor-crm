@@ -103,6 +103,7 @@ export function ContactForm({
   canReassign = false,
   showWorkflowFields = false,
   showTags = false,
+  editing = false,
   submitLabel = ptBR.contacts.fields.save,
 }: {
   action: ContactFormAction;
@@ -115,6 +116,7 @@ export function ContactForm({
   canReassign?: boolean;
   showWorkflowFields?: boolean;
   showTags?: boolean;
+  editing?: boolean;
   submitLabel?: string;
 }) {
   const router = useRouter();
@@ -127,6 +129,18 @@ export function ContactForm({
     sourceType === 'none'
       ? []
       : sourceDetails.filter((detail) => detail.source_type === sourceType);
+  const originalSnapshot = initial
+    ? JSON.stringify({
+        name: initial.name ?? null,
+        phone_e164: initial.phone_e164 ?? null,
+        city: initial.city ?? null,
+        model_interest_id: initial.model_interest_id ?? null,
+        source_type: initial.source_type ?? null,
+        source_detail_id: initial.source_detail_id ?? null,
+        notes: initial.notes ?? null,
+        opt_out: initial.opt_out ?? false,
+      })
+    : null;
 
   useEffect(() => {
     if (state?.ok) {
@@ -136,6 +150,9 @@ export function ContactForm({
 
   return (
     <form className="space-y-5" method="post" onSubmit={onSubmit}>
+      {editing && originalSnapshot ? (
+        <input name="original" type="hidden" value={originalSnapshot} />
+      ) : null}
       <FieldGroup title={ptBR.contacts.fields.data}>
         <div className="space-y-2">
           <Label htmlFor="name">{ptBR.contacts.fields.name}</Label>

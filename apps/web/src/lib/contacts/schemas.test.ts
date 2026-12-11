@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createContactSchema, contactEditSchema } from './schemas';
+import {
+  contactOriginalSchema,
+  createContactSchema,
+  contactEditSchema,
+} from './schemas';
 
 const uuid = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -70,5 +74,9 @@ describe('contact schemas', () => {
 
     expect(result.source_type).toBeNull();
     expect(result.source_detail_id).toBeNull();
+  });
+
+  it('rejects missing edit snapshots', () => {
+    expect(contactOriginalSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -190,6 +190,7 @@ export default async function ContactPage({ params }: ContactPageProps) {
         <div className="space-y-5">
           <ContactForm
             action={updateContactAction.bind(null, contact.id)}
+            editing
             initial={contact}
             products={activeProducts}
             profiles={activeProfiles}

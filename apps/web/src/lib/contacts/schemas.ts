@@ -87,6 +87,28 @@ const contactFieldsSchema = z.object(contactFields);
 export const contactEditSchema =
   contactFieldsSchema.superRefine(validateSourceDetail);
 
+export const contactOriginalSchema = z
+  .object({
+    name: z.string().nullable(),
+    phone_e164: z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/)
+      .nullable(),
+    city: z.string().nullable(),
+    model_interest_id: z
+      .string()
+      .regex(uuidPattern, { message: validation.invalidId })
+      .nullable(),
+    source_type: z.enum(sourceTypes).nullable(),
+    source_detail_id: z
+      .string()
+      .regex(uuidPattern, { message: validation.invalidId })
+      .nullable(),
+    notes: z.string().nullable(),
+    opt_out: z.boolean(),
+  })
+  .strict();
+
 export const createContactSchema = z
   .object({
     ...contactFields,
@@ -116,4 +138,5 @@ export const contactRecordIdSchema = z.string().regex(uuidPattern, {
 });
 
 export type ContactEditInput = z.infer<typeof contactEditSchema>;
+export type ContactOriginalValues = z.infer<typeof contactOriginalSchema>;
 export type CreateContactInput = z.infer<typeof createContactSchema>;

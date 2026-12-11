@@ -9,11 +9,13 @@ import {
   contactAssigneeSchema,
   contactEditSchema,
   contactNoteSchema,
+  contactOriginalSchema,
   contactRecordIdSchema,
   contactStageSchema,
   contactTagSchema,
   createContactSchema,
 } from '@/lib/contacts/schemas';
+import { diffContactUpdates } from '@/lib/contacts/diff';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -125,64 +127,45 @@ export async function updateContactAction(
   const id = parseContactId(contactId);
   const result = contactEditSchema.safeParse(contactFormValues(formData));
 
-  if (!id || !result.success) {
+  if (!id) {
+    return { error: ptBR.contacts.errors.save };
+  }
+
+  if (!result.success) {
     return {
-      error: result.success
-        ? ptBR.contacts.errors.save
-        : firstIssue(result.error),
+      error: firstIssue(result.error),
     };
   }
 
-  const supabase = await createClient();
-  const { data: current, error: loadError } = await supabase
-    .from('contacts')
-    .select(
-      'name, phone_e164, city, model_interest_id, source_type, source_detail_id, notes, opt_out',
-    )
-    .eq('id', id)
-    .maybeSingle();
+  const originalValue = formData.get('original');
 
-  if (loadError || !current) {
-    return { error: ptBR.contacts.errors.notFound };
+  if (typeof originalValue !== 'string') {
+    return { error: ptBR.contacts.errors.invalidOriginal };
   }
 
-  const updates: Database['public']['Tables']['contacts']['Update'] = {};
-  const fields: Array<
-    [
-      keyof Pick<
-        Database['public']['Tables']['contacts']['Row'],
-        | 'name'
-        | 'phone_e164'
-        | 'city'
-        | 'model_interest_id'
-        | 'source_type'
-        | 'source_detail_id'
-        | 'notes'
-        | 'opt_out'
-      >,
-      unknown,
-    ]
-  > = [
-    ['name', result.data.name],
-    ['phone_e164', result.data.phone],
-    ['city', result.data.city],
-    ['model_interest_id', result.data.model_interest_id],
-    ['source_type', result.data.source_type],
-    ['source_detail_id', result.data.source_detail_id],
-    ['notes', result.data.notes],
-    ['opt_out', result.data.opt_out],
-  ];
+  let originalJson: unknown;
 
-  for (const [field, value] of fields) {
-    if (current[field] !== value) {
-      Object.assign(updates, { [field]: value });
-    }
+  try {
+    originalJson = JSON.parse(originalValue);
+  } catch {
+    return { error: ptBR.contacts.errors.invalidOriginal };
   }
+
+  const original = contactOriginalSchema.safeParse(originalJson);
+
+  if (!original.success) {
+    return {
+      error: ptBR.contacts.errors.invalidOriginal,
+    };
+  }
+
+  const updates = diffContactUpdates(original.data, result.data);
 
   if (Object.keys(updates).length === 0) {
     return { ok: true };
   }
 
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from('contacts')
     .update(updates)
