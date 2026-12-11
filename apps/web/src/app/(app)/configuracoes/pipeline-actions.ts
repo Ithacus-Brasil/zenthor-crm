@@ -34,10 +34,10 @@ function getFormString(formData: FormData, name: string) {
 }
 
 function getFirstIssue(
-  error: { issues: { message: string }[] },
+  error: { issues: { message: string }[] } | undefined,
   fallback: string,
 ) {
-  return error.issues[0]?.message ?? fallback;
+  return error?.issues[0]?.message ?? fallback;
 }
 
 export async function addPipelineStageAction(
@@ -127,10 +127,7 @@ export async function updatePipelineStageAction(
     return {
       error: !idResult.success
         ? getFirstIssue(idResult.error, ptBR.settings.pipeline.stageError)
-        : getFirstIssue(
-            stageResult.error,
-            ptBR.settings.pipeline.stageError,
-          ),
+        : getFirstIssue(stageResult.error, ptBR.settings.pipeline.stageError),
     };
   }
 
@@ -173,10 +170,7 @@ export async function setPipelineStageActiveAction(
     return {
       error: !idResult.success
         ? getFirstIssue(idResult.error, ptBR.settings.pipeline.stageError)
-        : getFirstIssue(
-            activeResult.error,
-            ptBR.settings.pipeline.stageError,
-          ),
+        : getFirstIssue(activeResult.error, ptBR.settings.pipeline.stageError),
     };
   }
 
@@ -272,8 +266,7 @@ export async function movePipelineStageAction(
   }
 
   const currentIndex = stages.findIndex(({ id }) => id === idResult.data);
-  const nextIndex =
-    currentIndex + (directionResult.data === 'up' ? -1 : 1);
+  const nextIndex = currentIndex + (directionResult.data === 'up' ? -1 : 1);
 
   if (currentIndex < 0) {
     return { error: ptBR.settings.pipeline.stageOrderError };
@@ -284,7 +277,15 @@ export async function movePipelineStageAction(
   }
 
   const ids = stages.map(({ id }) => id);
-  [ids[currentIndex], ids[nextIndex]] = [ids[nextIndex], ids[currentIndex]];
+  const currentStageId = ids[currentIndex];
+  const nextStageId = ids[nextIndex];
+
+  if (!currentStageId || !nextStageId) {
+    return { error: ptBR.settings.pipeline.stageOrderError };
+  }
+
+  ids[currentIndex] = nextStageId;
+  ids[nextIndex] = currentStageId;
 
   const { error } = await supabase.rpc('reorder_pipeline_stages', {
     p_phase: phaseResult.data,
@@ -316,10 +317,7 @@ export async function saveAutoLostDaysAction(
 
   if (!result.success) {
     return {
-      error: getFirstIssue(
-        result.error,
-        ptBR.settings.pipeline.settingsError,
-      ),
+      error: getFirstIssue(result.error, ptBR.settings.pipeline.settingsError),
     };
   }
 
@@ -406,10 +404,7 @@ export async function updateLostReasonAction(
   if (!idResult.success || !result.success) {
     return {
       error: !idResult.success
-        ? getFirstIssue(
-            idResult.error,
-            ptBR.settings.lostReasons.saveError,
-          )
+        ? getFirstIssue(idResult.error, ptBR.settings.lostReasons.saveError)
         : getFirstIssue(result.error, ptBR.settings.lostReasons.saveError),
     };
   }

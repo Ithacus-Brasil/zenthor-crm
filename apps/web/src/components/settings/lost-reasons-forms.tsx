@@ -34,12 +34,12 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
   const [saveState, saveOnSubmit, savePending] = useSettingsFormAction(
     updateLostReasonAction.bind(null, reason.id),
   );
-  const [activeState, activeOnSubmit, activePending] =
-    useSettingsFormAction(
-      setLostReasonActiveAction.bind(null, reason.id),
-    );
-  const [deleteState, deleteOnSubmit, deletePending] =
-    useSettingsFormAction(deleteLostReasonAction.bind(null, reason.id));
+  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+    setLostReasonActiveAction.bind(null, reason.id),
+  );
+  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+    deleteLostReasonAction.bind(null, reason.id),
+  );
 
   return (
     <li className="rounded-lg border border-neutral-200 bg-white p-4">
@@ -135,8 +135,7 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
 }
 
 export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
-  const [state, onSubmit, pending] =
-    useSettingsFormAction(addLostReasonAction);
+  const [state, onSubmit, pending] = useSettingsFormAction(addLostReasonAction);
 
   return (
     <Card>
@@ -150,10 +149,7 @@ export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
         {reasons.length > 0 ? (
           <ul className="space-y-3">
             {reasons.map((reason) => (
-              <LostReasonRow
-                key={JSON.stringify(reason)}
-                reason={reason}
-              />
+              <LostReasonRow key={JSON.stringify(reason)} reason={reason} />
             ))}
           </ul>
         ) : (

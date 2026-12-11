@@ -30,9 +30,7 @@ export default async function SourcesPage() {
         <h1 className="text-3xl font-semibold text-neutral-950">
           {ptBR.settings.sources.title}
         </h1>
-        <p className="text-neutral-600">
-          {ptBR.settings.sources.description}
-        </p>
+        <p className="text-neutral-600">{ptBR.settings.sources.description}</p>
       </header>
       {error ? (
         <p aria-live="polite" className="text-sm text-red-700">

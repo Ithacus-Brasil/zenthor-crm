@@ -40,9 +40,7 @@ export default async function PipelinePage() {
         <h1 className="text-3xl font-semibold text-neutral-950">
           {ptBR.settings.pipeline.title}
         </h1>
-        <p className="text-neutral-600">
-          {ptBR.settings.pipeline.description}
-        </p>
+        <p className="text-neutral-600">{ptBR.settings.pipeline.description}</p>
       </header>
       {stagesError || settingsError ? (
         <p aria-live="polite" className="text-sm text-red-700">

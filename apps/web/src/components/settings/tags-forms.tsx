@@ -31,8 +31,9 @@ function TagRow({ tag }: { tag: Tag }) {
   const [state, onSubmit, pending] = useSettingsFormAction(
     updateTagAction.bind(null, tag.id),
   );
-  const [deleteState, deleteOnSubmit, deletePending] =
-    useSettingsFormAction(deleteTagAction.bind(null, tag.id));
+  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+    deleteTagAction.bind(null, tag.id),
+  );
 
   return (
     <li className="rounded-lg border border-neutral-200 bg-white p-4">
@@ -83,11 +84,7 @@ function TagRow({ tag }: { tag: Tag }) {
           </div>
         </form>
         <form method="post" onSubmit={deleteOnSubmit}>
-          <Button
-            disabled={deletePending}
-            type="submit"
-            variant="destructive"
-          >
+          <Button disabled={deletePending} type="submit" variant="destructive">
             {ptBR.settings.tags.delete}
           </Button>
           <SettingsActionMessage
@@ -118,7 +115,9 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-600">{ptBR.settings.tags.noTags}</p>
+          <p className="text-sm text-neutral-600">
+            {ptBR.settings.tags.noTags}
+          </p>
         )}
         <form
           className="grid gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[2fr_auto_auto]"

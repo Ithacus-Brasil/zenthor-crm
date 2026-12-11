@@ -66,7 +66,8 @@ export const ptBR = {
     },
     lostReasons: {
       title: 'Motivos de perda',
-      description: 'Configure os motivos usados ao marcar um contato como perdido.',
+      description:
+        'Configure os motivos usados ao marcar um contato como perdido.',
       label: 'Motivo',
       recoveryDelay: 'Recuperar após (dias)',
       active: 'Ativo',

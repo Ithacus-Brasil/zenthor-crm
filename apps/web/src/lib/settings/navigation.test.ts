@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  canAccessSettingsTab,
-  visibleSettingsTabs,
-} from './navigation';
+import { canAccessSettingsTab, visibleSettingsTabs } from './navigation';
 
 describe('visibleSettingsTabs', () => {
   it('shows Loja and Usuários to users managers', () => {
@@ -41,8 +38,8 @@ describe('visibleSettingsTabs', () => {
     expect(
       canAccessSettingsTab('/configuracoes/usuarios', ['templates.edit']),
     ).toBe(false);
-    expect(
-      canAccessSettingsTab('/configuracoes/loja', ['settings.edit']),
-    ).toBe(true);
+    expect(canAccessSettingsTab('/configuracoes/loja', ['settings.edit'])).toBe(
+      true,
+    );
   });
 });

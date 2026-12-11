@@ -157,12 +157,12 @@ describe('settings schemas', () => {
     expect(autoLostDaysSchema.parse({ auto_lost_days: '90' })).toEqual({
       auto_lost_days: 90,
     });
-    expect(
-      autoLostDaysSchema.safeParse({ auto_lost_days: '0' }).success,
-    ).toBe(false);
-    expect(
-      autoLostDaysSchema.safeParse({ auto_lost_days: '91' }).success,
-    ).toBe(false);
+    expect(autoLostDaysSchema.safeParse({ auto_lost_days: '0' }).success).toBe(
+      false,
+    );
+    expect(autoLostDaysSchema.safeParse({ auto_lost_days: '91' }).success).toBe(
+      false,
+    );
   });
 
   it('treats an empty lost-reason recovery delay as no recovery', () => {
@@ -196,9 +196,9 @@ describe('settings schemas', () => {
   });
 
   it('validates tag names and six-digit hex colors', () => {
-    expect(tagSchema.parse({ name: ' Lead quente ', color: '#Aa11fF' })).toEqual(
-      { name: 'Lead quente', color: '#Aa11fF' },
-    );
+    expect(
+      tagSchema.parse({ name: ' Lead quente ', color: '#Aa11fF' }),
+    ).toEqual({ name: 'Lead quente', color: '#Aa11fF' });
     expect(
       tagSchema.safeParse({ name: 'Lead quente', color: 'red' }).success,
     ).toBe(false);

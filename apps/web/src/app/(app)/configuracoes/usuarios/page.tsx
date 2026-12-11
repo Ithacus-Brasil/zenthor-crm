@@ -9,9 +9,7 @@ import { canAccessSettingsTab } from '@/lib/settings/navigation';
 export default async function UsuariosPage() {
   const user = await requireAccess('/configuracoes');
 
-  if (
-    !canAccessSettingsTab('/configuracoes/usuarios', user.permissions)
-  ) {
+  if (!canAccessSettingsTab('/configuracoes/usuarios', user.permissions)) {
     notFound();
   }
 

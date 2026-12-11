@@ -49,14 +49,12 @@ function PipelineStageRow({
   const [renameState, renameOnSubmit, renamePending] = useSettingsFormAction(
     updatePipelineStageAction.bind(null, stage.id),
   );
-  const [activeState, activeOnSubmit, activePending] =
-    useSettingsFormAction(
-      setPipelineStageActiveAction.bind(null, stage.id),
-    );
-  const [deleteState, deleteOnSubmit, deletePending] =
-    useSettingsFormAction(
-      deletePipelineStageAction.bind(null, stage.id),
-    );
+  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+    setPipelineStageActiveAction.bind(null, stage.id),
+  );
+  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+    deletePipelineStageAction.bind(null, stage.id),
+  );
   const [moveState, moveOnSubmit, movePending] = useSettingsFormAction(
     movePipelineStageAction.bind(null, phase, stage.id),
   );
@@ -233,12 +231,7 @@ function PipelineStageSection({
             <Label htmlFor={`new-stage-${phase}`}>
               {ptBR.settings.pipeline.stageName}
             </Label>
-            <Input
-              id={`new-stage-${phase}`}
-              name="name"
-              required
-              type="text"
-            />
+            <Input id={`new-stage-${phase}`} name="name" required type="text" />
           </div>
           <Button disabled={pending} type="submit">
             {ptBR.settings.pipeline.addStage}
@@ -324,9 +317,7 @@ export function PipelineSettings({
   canEditStages: boolean;
   canEditSettings: boolean;
 }) {
-  const presalesStages = stages.filter(
-    (stage) => stage.phase === 'presales',
-  );
+  const presalesStages = stages.filter((stage) => stage.phase === 'presales');
   const salesStages = stages.filter((stage) => stage.phase === 'sales');
 
   return (

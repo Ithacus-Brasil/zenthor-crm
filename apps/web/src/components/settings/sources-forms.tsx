@@ -32,10 +32,9 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
   const [state, onSubmit, pending] = useSettingsFormAction(
     updateSourceDetailAction.bind(null, source.id),
   );
-  const [activeState, activeOnSubmit, activePending] =
-    useSettingsFormAction(
-      setSourceDetailActiveAction.bind(null, source.id),
-    );
+  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+    setSourceDetailActiveAction.bind(null, source.id),
+  );
 
   return (
     <li className="rounded-lg border border-neutral-200 bg-white p-4">
@@ -116,10 +115,7 @@ function SourceGroup({
       {sources.length > 0 ? (
         <ul className="space-y-3">
           {sources.map((source) => (
-            <SourceDetailRow
-              key={JSON.stringify(source)}
-              source={source}
-            />
+            <SourceDetailRow key={JSON.stringify(source)} source={source} />
           ))}
         </ul>
       ) : (
@@ -166,9 +162,7 @@ export function SourcesForm({ sources }: { sources: SourceDetail[] }) {
     <Card>
       <CardHeader>
         <CardTitle>{ptBR.settings.sources.title}</CardTitle>
-        <CardDescription>
-          {ptBR.settings.sources.description}
-        </CardDescription>
+        <CardDescription>{ptBR.settings.sources.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
         {groups.map((group) => (

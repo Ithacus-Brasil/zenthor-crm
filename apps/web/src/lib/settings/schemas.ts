@@ -202,18 +202,10 @@ const integerField = (min: number, max: number, message: string) =>
     .refine((value) => /^\d+$/.test(value), { message })
     .transform(Number)
     .pipe(
-      z
-        .number()
-        .int({ message })
-        .min(min, { message })
-        .max(max, { message }),
+      z.number().int({ message }).min(min, { message }).max(max, { message }),
     );
 
-const optionalIntegerField = (
-  min: number,
-  max: number,
-  message: string,
-) =>
+const optionalIntegerField = (min: number, max: number, message: string) =>
   z
     .custom<string>((value): value is string => typeof value === 'string', {
       message,
@@ -224,11 +216,7 @@ const optionalIntegerField = (
     .pipe(
       z.union([
         z.null(),
-        z
-          .number()
-          .int({ message })
-          .min(min, { message })
-          .max(max, { message }),
+        z.number().int({ message }).min(min, { message }).max(max, { message }),
       ]),
     );
 
@@ -257,11 +245,7 @@ export const stageMoveDirectionSchema = z.custom<'up' | 'down'>(
 
 export const autoLostDaysSchema = objectInput.pipe(
   z.object({
-    auto_lost_days: integerField(
-      1,
-      90,
-      validation.autoLostDaysInvalid,
-    ),
+    auto_lost_days: integerField(1, 90, validation.autoLostDaysInvalid),
   }),
 );
 
