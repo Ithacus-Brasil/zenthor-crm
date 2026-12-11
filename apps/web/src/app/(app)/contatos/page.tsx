@@ -29,8 +29,6 @@ const selectClassName =
   'h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200';
 const contactFields =
   'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at';
-const contactFieldsWithTagFilter =
-  'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at,contact_tags!inner(tag_id)';
 
 function pageHref(filters: ContactFilters, page: number) {
   const params = new URLSearchParams();
@@ -62,15 +60,15 @@ export default async function ContactsPage({
   const filters = parseContactFilters(rawParams);
   const page = filters.pagina ?? 1;
   const supabase = await createClient();
-  let contactsQuery = supabase
-    .from('contacts')
-    .select(filters.etiqueta ? contactFieldsWithTagFilter : contactFields, {
-      count: 'exact',
-    });
-
-  if (filters.etiqueta) {
-    contactsQuery = contactsQuery.eq('contact_tags.tag_id', filters.etiqueta);
-  }
+  let contactsQuery = filters.etiqueta
+    ? supabase
+        .from('contacts')
+        .select(
+          'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at,contact_tags!inner(tag_id)',
+          { count: 'exact' },
+        )
+        .eq('contact_tags.tag_id', filters.etiqueta)
+    : supabase.from('contacts').select(contactFields, { count: 'exact' });
 
   if (filters.q) {
     contactsQuery = contactsQuery.or(buildSearchClauses(filters.q).join(','));
