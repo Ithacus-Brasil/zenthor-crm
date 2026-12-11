@@ -9,6 +9,9 @@ describe('safeNextPath', () => {
     'https://example.com',
     '//example.com',
     '/\\example.com',
+    '/\t/example.com',
+    '/\n/example.com',
+    '/\\/example.com',
   ])('returns the home path for unsafe input %s', (next) => {
     expect(safeNextPath(next)).toBe('/');
   });

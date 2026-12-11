@@ -1,13 +1,19 @@
+const INTERNAL_ORIGIN = 'http://internal.invalid';
+
 export function safeNextPath(next: string | null | undefined): string {
-  if (
-    next?.startsWith('/') &&
-    !next.startsWith('//') &&
-    !next.startsWith('/\\')
-  ) {
-    return next;
+  if (!next?.startsWith('/')) {
+    return '/';
   }
 
-  return '/';
+  try {
+    const url = new URL(next, INTERNAL_ORIGIN);
+    if (url.origin !== INTERNAL_ORIGIN) {
+      return '/';
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/';
+  }
 }
 
 type AuthRedirectInput = {
