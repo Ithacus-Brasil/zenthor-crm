@@ -3,13 +3,13 @@
   "private": true,
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "dev": "corepack pnpm --filter @zenthor/web dev",
-    "build": "corepack pnpm --filter @zenthor/web build",
-    "lint": "corepack pnpm -r lint",
-    "typecheck": "corepack pnpm -r typecheck",
-    "test": "corepack pnpm -r test",
-    "format": "corepack pnpm -r format && corepack pnpm exec prettier --write .",
-    "format:check": "corepack pnpm exec prettier --check . && corepack pnpm -r format:check"
+    "dev": "pnpm --filter @zenthor/web dev",
+    "build": "pnpm --filter @zenthor/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "pnpm -r format && pnpm exec prettier --write .",
+    "format:check": "pnpm exec prettier --check . && pnpm -r format:check"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
