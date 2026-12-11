@@ -411,6 +411,7 @@ export const ptBR = {
     title: 'Contatos',
     description: 'Gerencie os contatos e acompanhe o histórico de atendimento.',
     newContact: 'Novo contato',
+    exportCsv: 'Exportar CSV',
     createDescription:
       'Cadastre os dados do contato e as informações de atendimento.',
     noContacts: 'Nenhum contato encontrado.',
@@ -483,6 +484,8 @@ export const ptBR = {
       cancel: 'Cancelar',
       previous: 'Anterior',
       next: 'Próxima',
+      createdAt: 'Criado em',
+      updatedAt: 'Atualizado em',
       updated: 'Atualizado',
       nameOrPhone: 'Nome ou telefone',
       noCity: '—',

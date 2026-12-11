@@ -13,11 +13,10 @@ import {
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
-  buildCityPattern,
-  buildSearchClauses,
   type ContactFilters,
   parseContactFilters,
 } from '@/lib/contacts/filters';
+import { buildContactsQuery } from '@/lib/contacts/query';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -27,10 +26,8 @@ type ContactsPageProps = {
 
 const selectClassName =
   'h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200';
-const contactFields =
-  'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at';
 
-function pageHref(filters: ContactFilters, page: number) {
+function filterParams(filters: ContactFilters) {
   const params = new URLSearchParams();
 
   if (filters.q) params.set('q', filters.q);
@@ -45,9 +42,21 @@ function pageHref(filters: ContactFilters, page: number) {
     params.set('optout', filters.optout ? 'sim' : 'nao');
   }
   if (filters.status) params.set('status', filters.status);
+
+  return params;
+}
+
+function pageHref(filters: ContactFilters, page: number) {
+  const params = filterParams(filters);
   if (page > 1) params.set('pagina', String(page));
 
   return `/contatos?${params.toString()}`;
+}
+
+function exportHref(filters: ContactFilters) {
+  const query = filterParams(filters).toString();
+
+  return query ? `/contatos/exportar?${query}` : '/contatos/exportar';
 }
 
 export default async function ContactsPage({
@@ -60,64 +69,10 @@ export default async function ContactsPage({
   const filters = parseContactFilters(rawParams);
   const page = filters.pagina ?? 1;
   const supabase = await createClient();
-  let contactsQuery = filters.etiqueta
-    ? supabase
-        .from('contacts')
-        .select(
-          'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at,contact_tags!inner(tag_id)',
-          { count: 'exact' },
-        )
-        .eq('contact_tags.tag_id', filters.etiqueta)
-    : supabase.from('contacts').select(contactFields, { count: 'exact' });
-
-  if (filters.q) {
-    contactsQuery = contactsQuery.or(buildSearchClauses(filters.q).join(','));
-  }
-
-  if (filters.etapa === 'fora') {
-    contactsQuery = contactsQuery.is('stage_id', null);
-  } else if (filters.etapa) {
-    contactsQuery = contactsQuery.eq('stage_id', filters.etapa);
-  }
-
-  if (filters.responsavel === 'eu') {
-    contactsQuery = contactsQuery.eq('assignee_user_id', user.id);
-  } else if (filters.responsavel === 'nenhum') {
-    contactsQuery = contactsQuery.eq('assignee_kind', 'none');
-  } else if (filters.responsavel === 'ia') {
-    contactsQuery = contactsQuery.eq('assignee_kind', 'ai');
-  } else if (filters.responsavel) {
-    contactsQuery = contactsQuery.eq('assignee_user_id', filters.responsavel);
-  }
-
-  if (filters.origem) {
-    contactsQuery = contactsQuery.eq('source_type', filters.origem);
-  }
-  if (filters.detalhe) {
-    contactsQuery = contactsQuery.eq('source_detail_id', filters.detalhe);
-  }
-  if (filters.modelo) {
-    contactsQuery = contactsQuery.eq('model_interest_id', filters.modelo);
-  }
-  if (filters.cidade) {
-    contactsQuery = contactsQuery.ilike(
-      'city',
-      buildCityPattern(filters.cidade),
-    );
-  }
-  if (filters.optout !== undefined) {
-    contactsQuery = contactsQuery.eq('opt_out', filters.optout);
-  }
-  if (filters.status) {
-    contactsQuery = contactsQuery.eq(
-      'status',
-      filters.status === 'cliente' ? 'customer' : 'lead',
-    );
-  }
-
-  contactsQuery = contactsQuery
-    .order('updated_at', { ascending: false })
-    .range((page - 1) * 50, page * 50 - 1);
+  const contactsQuery = buildContactsQuery(supabase, {
+    ...filters,
+    currentUserId: user.id,
+  }).range((page - 1) * 50, page * 50 - 1);
 
   const [
     contactsResult,
@@ -205,9 +160,14 @@ export default async function ContactsPage({
           </h1>
           <p className="text-neutral-600">{ptBR.contacts.description}</p>
         </div>
-        <Button asChild>
-          <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={exportHref(filters)}>{ptBR.contacts.exportCsv}</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
+          </Button>
+        </div>
       </header>
 
       {loadError ? (
