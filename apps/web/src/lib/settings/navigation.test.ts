@@ -34,10 +34,22 @@ describe('visibleSettingsTabs', () => {
     ]);
   });
 
+  it('shows WhatsApp only to users who can manage the connection', () => {
+    expect(
+      visibleSettingsTabs(['whatsapp.manage']).map(({ href }) => href),
+    ).toEqual(['/configuracoes/loja', '/configuracoes/whatsapp']);
+  });
+
   it('does not allow a page whose tab is hidden', () => {
     expect(
       canAccessSettingsTab('/configuracoes/usuarios', ['templates.edit']),
     ).toBe(false);
+    expect(
+      canAccessSettingsTab('/configuracoes/whatsapp', ['templates.edit']),
+    ).toBe(false);
+    expect(
+      canAccessSettingsTab('/configuracoes/whatsapp', ['whatsapp.manage']),
+    ).toBe(true);
     expect(canAccessSettingsTab('/configuracoes/loja', ['settings.edit'])).toBe(
       true,
     );

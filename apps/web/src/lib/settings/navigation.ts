@@ -2,6 +2,7 @@ import {
   CircleX,
   Kanban,
   Megaphone,
+  MessageCircle,
   Store,
   Tags,
   UsersRound,
@@ -44,6 +45,12 @@ export const settingsTabs: NavItem[] = [
     label: ptBR.settings.nav.sources,
     icon: Megaphone,
     anyOf: ['settings.edit'],
+  },
+  {
+    href: '/configuracoes/whatsapp',
+    label: ptBR.settings.nav.whatsapp,
+    icon: MessageCircle,
+    anyOf: ['whatsapp.manage'],
   },
 ];
 

@@ -1,0 +1,233 @@
+import { proto } from '@whiskeysockets/baileys';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { Pool } from 'pg';
+import pino from 'pino';
+import { usePostgresAuthState } from '../../src/channel/baileys/auth-state.js';
+import { ChannelService } from '../../src/channel/service.js';
+
+const pool = new Pool({
+  connectionString:
+    process.env.DATABASE_URL ??
+    'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
+});
+const commandIds: string[] = [];
+let channelId = '';
+
+async function waitFor(
+  predicate: () => Promise<boolean>,
+  timeoutMs = 5000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('WhatsApp channel did not reach the expected state.');
+}
+
+async function readChannel() {
+  const { rows } = await pool.query<{
+    status: string;
+    qr_code: string | null;
+  }>(
+    `select status::text as status, qr_code
+     from public.channels
+     where id = $1`,
+    [channelId],
+  );
+  return rows[0];
+}
+
+async function enqueueCommand(command: 'connect' | 'reconnect' | 'logout') {
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into public.channel_commands (channel_id, command)
+     values ($1, $2)
+     returning id`,
+    [channelId, command],
+  );
+  const id = rows[0]!.id;
+  commandIds.push(id);
+  return id;
+}
+
+async function enqueueProcessingCommand() {
+  const { rows } = await pool.query<{ id: string }>(
+    `insert into public.channel_commands (channel_id, command, status)
+     values ($1, 'connect', 'processing')
+     returning id`,
+    [channelId],
+  );
+  const id = rows[0]!.id;
+  commandIds.push(id);
+  return id;
+}
+
+async function readCommand(id: string) {
+  const { rows } = await pool.query<{ status: string; error: string | null }>(
+    `select status::text as status, error
+     from public.channel_commands
+     where id = $1`,
+    [id],
+  );
+  return rows[0];
+}
+
+beforeAll(async () => {
+  await pool.query('select 1');
+  const { rows } = await pool.query<{ id: string }>(
+    `select id
+     from public.channels
+     order by created_at, id
+     limit 1`,
+  );
+  if (!rows[0])
+    throw new Error('The messaging migration did not seed a channel.');
+  channelId = rows[0].id;
+});
+
+afterEach(async () => {
+  if (!channelId) return;
+  await pool.query(
+    'delete from public.channel_commands where id = any($1::uuid[])',
+    [commandIds.splice(0)],
+  );
+  await pool.query(
+    `delete from public.channel_auth_state
+     where channel_id = $1`,
+    [channelId],
+  );
+  await pool.query(
+    `update public.channels
+     set
+       status = 'disconnected',
+       qr_code = null,
+       qr_expires_at = null,
+       phone_e164 = null,
+       last_error = null,
+       last_connected_at = null
+     where id = $1`,
+    [channelId],
+  );
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe('WhatsApp channel integration', () => {
+  it('round-trips Buffer auth values, deletes null keys, and clears state', async () => {
+    const auth = await usePostgresAuthState(pool, channelId);
+    auth.state.creds.noiseKey.public = Buffer.from([1, 2, 3]);
+    auth.state.creds.registered = true;
+    await auth.saveCreds();
+
+    await auth.state.keys.set({
+      'pre-key': {
+        buffer: {
+          public: Buffer.from([4, 5]),
+          private: Buffer.from([6, 7]),
+        },
+      },
+      'app-state-sync-key': {
+        sync: {
+          keyData: Buffer.from([8, 9]),
+        },
+      },
+    });
+
+    const restored = await usePostgresAuthState(pool, channelId);
+    expect(Buffer.isBuffer(restored.state.creds.noiseKey.public)).toBe(true);
+    expect(restored.state.creds.noiseKey.public).toEqual(
+      Buffer.from([1, 2, 3]),
+    );
+    expect(await restored.isRegistered()).toBe(true);
+
+    const keys = await restored.state.keys.get('pre-key', ['buffer']);
+    expect(Buffer.isBuffer(keys.buffer?.public)).toBe(true);
+    expect(keys.buffer?.public).toEqual(Buffer.from([4, 5]));
+
+    const appStateKeys = await restored.state.keys.get('app-state-sync-key', [
+      'sync',
+    ]);
+    expect(appStateKeys.sync).toBeInstanceOf(proto.Message.AppStateSyncKeyData);
+    expect(Buffer.isBuffer(appStateKeys.sync?.keyData)).toBe(true);
+
+    await restored.state.keys.set({
+      'pre-key': { buffer: null },
+    });
+    expect(await restored.state.keys.get('pre-key', ['buffer'])).toEqual({});
+
+    await restored.clear();
+    const { rows } = await pool.query(
+      'select key from public.channel_auth_state where channel_id = $1',
+      [channelId],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('marks stale processing commands as interrupted on startup', async () => {
+    const commandId = await enqueueProcessingCommand();
+    const service = new ChannelService({
+      pool,
+      providerType: 'fake',
+      channelId,
+      fakeConnectDelayMs: 40,
+      pollIntervalMs: 20,
+      logger: pino({ enabled: false }),
+    });
+
+    await service.start();
+
+    try {
+      expect(await readCommand(commandId)).toEqual({
+        status: 'failed',
+        error: 'interrompido',
+      });
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it('processes connect through QR to connected and then logs out', async () => {
+    const createService = () =>
+      new ChannelService({
+        pool,
+        providerType: 'fake',
+        channelId,
+        fakeConnectDelayMs: 40,
+        pollIntervalMs: 20,
+        logger: pino({ enabled: false }),
+      });
+    let service = createService();
+    await service.start();
+
+    try {
+      expect(service.getStatus()).toBe('disconnected');
+      expect((await readChannel())?.qr_code).toBeNull();
+
+      const connectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+      expect((await readChannel())?.qr_code).toBe('zenthor-fake-qr');
+
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      expect((await readCommand(connectId))?.status).toBe('done');
+
+      await service.stop();
+      service = createService();
+      await service.start();
+      expect(service.getStatus()).toBe('connecting');
+      await waitFor(
+        async () =>
+          service.getStatus() === 'connected' &&
+          (await readChannel())?.status === 'connected',
+      );
+
+      const logoutId = await enqueueCommand('logout');
+      await waitFor(async () => (await readChannel())?.status === 'logged_out');
+      expect((await readChannel())?.qr_code).toBeNull();
+      expect((await readCommand(logoutId))?.status).toBe('done');
+    } finally {
+      await service.stop();
+    }
+  });
+});

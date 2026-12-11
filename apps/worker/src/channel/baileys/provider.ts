@@ -1,0 +1,262 @@
+import makeWASocket, {
+  DisconnectReason,
+  makeCacheableSignalKeyStore,
+  type WASocket,
+} from '@whiskeysockets/baileys';
+import type { Readable } from 'node:stream';
+import type { Logger } from 'pino';
+import type { Pool } from 'pg';
+import { NotImplementedError } from '../not-implemented-error.js';
+import { TypedEmitter } from '../typed-emitter.js';
+import type {
+  ChannelEvents,
+  ChannelProvider,
+  ConnectionState,
+  OutboundContent,
+  ProviderMediaRef,
+} from '../types.js';
+import { usePostgresAuthState as createPostgresAuthState } from './auth-state.js';
+import { mapConnectionUpdate } from './connection-update.js';
+import { computeReconnectDelay } from './reconnect-backoff.js';
+
+type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
+
+export type BaileysProviderOptions = {
+  pool: Pool;
+  channelId: string;
+  logger: Logger;
+};
+
+export class BaileysProvider implements ChannelProvider {
+  private readonly events = new TypedEmitter<ChannelEvents>();
+  private authState: BaileysAuthState | null = null;
+  private socket: WASocket | null = null;
+  private connectionState: ConnectionState = 'disconnected';
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectAttempt = 0;
+  private stopping = false;
+
+  constructor(private readonly options: BaileysProviderOptions) {}
+
+  async isRegistered(): Promise<boolean> {
+    const authState = await this.ensureAuthState();
+    return authState.isRegistered();
+  }
+
+  async connect(): Promise<void> {
+    this.stopping = false;
+    this.clearReconnectTimer();
+    if (this.socket) return;
+
+    const authState = await this.ensureAuthState();
+    this.openSocket(authState);
+  }
+
+  async disconnect(options?: { logout?: boolean }): Promise<void> {
+    this.stopping = true;
+    this.clearReconnectTimer();
+    this.reconnectAttempt = 0;
+
+    const authState = options?.logout
+      ? await this.ensureAuthState()
+      : this.authState;
+    const socket = this.socket;
+    this.socket = null;
+
+    if (options?.logout) {
+      try {
+        if (socket) await socket.logout();
+      } finally {
+        try {
+          await authState?.clear();
+        } finally {
+          this.authState = null;
+          this.setConnectionState('logged_out');
+        }
+      }
+      return;
+    }
+
+    socket?.end(undefined);
+    this.setConnectionState('disconnected');
+  }
+
+  getPhoneNumber(): string | null {
+    const id = this.socket?.user?.id;
+    if (!id) return null;
+
+    const phone = id.split('@')[0]?.split(':')[0];
+    return phone ? `+${phone}` : null;
+  }
+
+  async sendMessage(
+    _to: string,
+    _content: OutboundContent,
+    _options: { idempotencyKey: string },
+  ): Promise<{ providerMessageId: string }> {
+    throw new NotImplementedError('T4.4/T4.6');
+  }
+
+  async editMessage(
+    _to: string,
+    _providerMessageId: string,
+    _newText: string,
+  ): Promise<void> {
+    throw new NotImplementedError('T4.4/T4.6');
+  }
+
+  async sendPresence(
+    _to: string,
+    _state: 'composing' | 'paused',
+  ): Promise<void> {
+    throw new NotImplementedError('T4.4/T4.6');
+  }
+
+  async markRead(_to: string, _providerMessageIds: string[]): Promise<void> {
+    throw new NotImplementedError('T4.4/T4.6');
+  }
+
+  async downloadMedia(_ref: ProviderMediaRef): Promise<Readable> {
+    throw new NotImplementedError('T4.4/T4.6');
+  }
+
+  getStatus(): ConnectionState {
+    return this.connectionState;
+  }
+
+  on<K extends keyof ChannelEvents>(
+    event: K,
+    callback: (payload: ChannelEvents[K]) => void,
+  ): void {
+    this.events.on(event, callback);
+  }
+
+  private async ensureAuthState(): Promise<BaileysAuthState> {
+    this.authState ??= await createPostgresAuthState(
+      this.options.pool,
+      this.options.channelId,
+    );
+    return this.authState;
+  }
+
+  private openSocket(authState: BaileysAuthState): void {
+    const logger = this.options.logger.child(
+      { component: 'baileys' },
+      { level: 'warn' },
+    );
+    const socket = makeWASocket({
+      auth: {
+        creds: authState.state.creds,
+        keys: makeCacheableSignalKeyStore(authState.state.keys, logger),
+      },
+      browser: ['Zenthor CRM', 'Chrome', '1.0.0'],
+      logger,
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+    });
+    this.socket = socket;
+
+    socket.ev.on('creds.update', () => {
+      void authState.saveCreds().catch((error: unknown) => {
+        this.reportError(error, 'Unable to save WhatsApp credentials');
+      });
+    });
+    socket.ev.on('connection.update', (update) => {
+      void this.handleConnectionUpdate(socket, authState, update).catch(
+        (error: unknown) => {
+          this.reportError(
+            error,
+            'Unable to process WhatsApp connection update',
+          );
+        },
+      );
+    });
+  }
+
+  private async handleConnectionUpdate(
+    socket: WASocket,
+    authState: BaileysAuthState,
+    update: Parameters<typeof mapConnectionUpdate>[0],
+  ): Promise<void> {
+    if (this.socket !== socket) return;
+
+    const result = mapConnectionUpdate(update, {
+      isRegistered: authState.state.creds.registered,
+      currentStatus: this.connectionState,
+    });
+
+    if (result.qr) this.events.emit('qr', result.qr);
+    if (result.clearAuth) {
+      await authState.clear();
+      this.authState = null;
+    }
+
+    if (result.status === 'connected') this.reconnectAttempt = 0;
+    if (update.connection === 'close') this.socket = null;
+    this.setConnectionState(result.status);
+
+    const disconnectError = update.lastDisconnect?.error;
+    if (disconnectError) {
+      this.events.emit(
+        'error',
+        disconnectError instanceof Error
+          ? disconnectError.message
+          : String(disconnectError),
+      );
+    }
+
+    if (result.shouldReconnect && !this.stopping) {
+      this.scheduleReconnect();
+    }
+
+    if (result.status === 'logged_out') {
+      this.reconnectAttempt = 0;
+      this.clearReconnectTimer();
+    }
+
+    if (update.connection === 'close' && !result.shouldReconnect) {
+      this.socket = null;
+    }
+
+    if (result.clearAuth && update.lastDisconnect?.error) {
+      this.options.logger.warn(
+        { statusCode: DisconnectReason.loggedOut },
+        'WhatsApp session logged out',
+      );
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopping || this.reconnectTimer) return;
+
+    this.reconnectAttempt += 1;
+    const delayMs = computeReconnectDelay(this.reconnectAttempt);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.stopping) return;
+
+      void this.ensureAuthState()
+        .then((authState) => this.openSocket(authState))
+        .catch((error: unknown) => {
+          this.reportError(error, 'Unable to reconnect WhatsApp');
+          this.scheduleReconnect();
+        });
+    }, delayMs);
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+  }
+
+  private setConnectionState(status: ConnectionState): void {
+    this.connectionState = status;
+    this.events.emit('connection', status);
+  }
+
+  private reportError(error: unknown, message: string): void {
+    const text = error instanceof Error ? error.message : String(error);
+    this.options.logger.error({ err: error }, message);
+    this.events.emit('error', text);
+  }
+}

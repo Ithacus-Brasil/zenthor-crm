@@ -54,6 +54,7 @@ export type HistoryUpdate = {
 
 export type ChannelEvents = {
   qr: string;
+  error: string;
   message: InboundMessage;
   'status-update': StatusUpdate;
   presence: PresenceUpdate;
@@ -62,8 +63,10 @@ export type ChannelEvents = {
 };
 
 export interface ChannelProvider {
+  isRegistered(): Promise<boolean>;
   connect(): Promise<void>;
   disconnect(options?: { logout?: boolean }): Promise<void>;
+  getPhoneNumber(): string | null;
   sendMessage(
     to: string,
     content: OutboundContent,

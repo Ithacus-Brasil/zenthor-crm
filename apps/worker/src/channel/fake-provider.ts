@@ -23,14 +23,40 @@ export class FakeChannelProvider implements ChannelProvider {
   private readonly events = new TypedEmitter<ChannelEvents>();
   private readonly messageIds = new Map<string, string>();
   private connectionState: ConnectionState = 'disconnected';
+  private connectTimer: NodeJS.Timeout | null = null;
+  private registered: boolean;
+
+  constructor(
+    private readonly connectDelayMs = 5000,
+    registered = false,
+  ) {
+    this.registered = registered;
+  }
+
+  async isRegistered() {
+    return this.registered;
+  }
 
   async connect() {
-    this.events.emit('qr', 'zenthor-fake-qr');
-    this.setConnectionState('connecting');
-    this.setConnectionState('connected');
+    if (this.connectionState === 'qr_pending') return;
+
+    if (this.registered) {
+      this.setConnectionState('connecting');
+    } else {
+      this.events.emit('qr', 'zenthor-fake-qr');
+      this.setConnectionState('qr_pending');
+    }
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      this.registered = true;
+      this.setConnectionState('connected');
+    }, this.connectDelayMs);
   }
 
   async disconnect(options?: { logout?: boolean }) {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
+    if (options?.logout) this.registered = false;
     this.setConnectionState(options?.logout ? 'logged_out' : 'disconnected');
   }
 
@@ -86,6 +112,10 @@ export class FakeChannelProvider implements ChannelProvider {
 
   getStatus() {
     return this.connectionState;
+  }
+
+  getPhoneNumber() {
+    return null;
   }
 
   on<K extends keyof ChannelEvents>(

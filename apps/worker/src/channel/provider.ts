@@ -1,13 +1,21 @@
 import type { WorkerConfig } from '../config.js';
+import type { Pool } from 'pg';
+import type { Logger } from 'pino';
+import { BaileysProvider } from './baileys/provider.js';
 import { FakeChannelProvider } from './fake-provider.js';
 import type { ChannelProvider } from './types.js';
 
 export function createChannelProvider(
   provider: WorkerConfig['CHANNEL_PROVIDER'],
+  pool: Pool,
+  channelId: string,
+  logger: Logger,
+  fakeConnectDelayMs: number,
+  fakeRegistered = false,
 ): ChannelProvider {
   if (provider === 'baileys') {
-    throw new Error('not implemented yet');
+    return new BaileysProvider({ pool, channelId, logger });
   }
 
-  return new FakeChannelProvider();
+  return new FakeChannelProvider(fakeConnectDelayMs, fakeRegistered);
 }

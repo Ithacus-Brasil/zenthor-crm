@@ -12,6 +12,8 @@ const configSchema = z.object({
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
   HEARTBEAT_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
   CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
+  CHANNEL_ID: z.string().uuid().optional(),
+  FAKE_CONNECT_DELAY_MS: z.coerce.number().int().nonnegative().default(5000),
 });
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env) {

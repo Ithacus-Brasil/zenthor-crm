@@ -1,7 +1,6 @@
 import { Pool } from 'pg';
 import pino from 'pino';
-import { createChannelProvider } from './channel/provider.js';
-import type { ConnectionState } from './channel/types.js';
+import { ChannelService } from './channel/service.js';
 import { parseConfig } from './config.js';
 import { WorkerHeartbeat } from './heartbeat.js';
 import { WorkerHealthServer } from './health.js';
@@ -12,10 +11,17 @@ import { WorkerSingleton } from './singleton.js';
 async function main(): Promise<void> {
   const config = parseConfig();
   const logger = pino({ level: config.LOG_LEVEL });
-  const provider = createChannelProvider(config.CHANNEL_PROVIDER);
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
     connectionTimeoutMillis: 5_000,
+  });
+  const channelService = new ChannelService({
+    pool,
+    providerType: config.CHANNEL_PROVIDER,
+    channelId: config.CHANNEL_ID,
+    fakeConnectDelayMs: config.FAKE_CONNECT_DELAY_MS,
+    pollIntervalMs: 5000,
+    logger,
   });
   const runner = new JobRunner({
     pool,
@@ -33,7 +39,7 @@ async function main(): Promise<void> {
     intervalMs: config.HEARTBEAT_INTERVAL_MS,
     logger,
     hasLock: () => singleton?.hasLock ?? false,
-    channelStatus: () => provider.getStatus(),
+    channelStatus: () => channelService.getStatus(),
   });
   const health = new WorkerHealthServer({
     pool,
@@ -43,12 +49,8 @@ async function main(): Promise<void> {
     state: () => ({
       hasLock: singleton?.hasLock ?? false,
       lastBeatAt: heartbeat.lastBeatAt,
-      channelStatus: provider.getStatus(),
+      channelStatus: channelService.getStatus(),
     }),
-  });
-
-  provider.on('connection', (status: ConnectionState) => {
-    logger.info({ channelStatus: status }, 'Channel status changed');
   });
 
   let shutdownPromise: Promise<void> | null = null;
@@ -65,9 +67,9 @@ async function main(): Promise<void> {
         return;
       }
 
-      await provider.connect();
+      await channelService.start();
       if (shutdownPromise) {
-        await provider.disconnect();
+        await channelService.stop();
         await runner.stop();
         return;
       }
@@ -82,7 +84,7 @@ async function main(): Promise<void> {
     logger.info({ signal }, 'Graceful worker shutdown started');
     shutdownPromise = (async () => {
       const actions: [string, () => Promise<void>][] = [
-        ['channel provider', () => provider.disconnect()],
+        ['channel service', () => channelService.stop()],
         ['job runner', () => runner.stop()],
         ['singleton lock', () => singleton?.stop() ?? Promise.resolve()],
         ['health server', () => health.stop()],

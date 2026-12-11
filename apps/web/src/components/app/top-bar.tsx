@@ -3,18 +3,19 @@ import { Button } from '@/components/ui/button';
 import { signOutAction } from '@/app/actions';
 import type { CurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { WhatsappStatusBadge } from './whatsapp-status-badge';
 
 type TopBarProps = {
-  user: Pick<CurrentUser, 'fullName' | 'roleName'>;
+  user: Pick<CurrentUser, 'fullName' | 'roleName' | 'permissions'>;
 };
 
 export function TopBar({ user }: TopBarProps) {
   return (
     <header className="sticky top-0 z-20 flex min-h-16 items-center justify-end border-b border-neutral-200 bg-white px-4 pl-14 md:px-6">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-        <span className="hidden rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs text-neutral-600 sm:inline-flex">
-          {ptBR.shell.whatsappNotConnected}
-        </span>
+        <WhatsappStatusBadge
+          canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
+        />
         <Button
           aria-label={ptBR.shell.notifications}
           size="icon"

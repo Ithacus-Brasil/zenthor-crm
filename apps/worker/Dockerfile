@@ -19,14 +19,23 @@ FROM dependencies AS build
 COPY . .
 
 RUN pnpm --filter @zenthor/worker build
-RUN pnpm --filter @zenthor/worker deploy --prod --legacy /out
+
+FROM dependencies AS production-dependencies
+
+RUN CI=true pnpm install --offline --frozen-lockfile --prod --filter @zenthor/worker...
 
 FROM node:22-slim AS runtime
 
 ENV NODE_ENV="production"
-WORKDIR /app
+WORKDIR /workspace
 
-COPY --from=build --chown=node:node /out/ ./
+COPY --from=production-dependencies --chown=node:node /workspace/node_modules ./node_modules
+COPY --from=production-dependencies --chown=node:node /workspace/apps/worker/node_modules ./apps/worker/node_modules
+COPY --from=build --chown=node:node /workspace/apps/worker/package.json ./apps/worker/package.json
+COPY --from=build --chown=node:node /workspace/apps/worker/dist ./apps/worker/dist
+
+WORKDIR /workspace/apps/worker
+
 
 USER node
 EXPOSE 8081

@@ -45,6 +45,7 @@ export const navItems: NavItem[] = [
       'stages.edit',
       'templates.edit',
       'targets.edit',
+      'whatsapp.manage',
     ],
   },
 ];

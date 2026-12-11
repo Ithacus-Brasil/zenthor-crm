@@ -38,4 +38,10 @@ describe('visibleNavItems', () => {
     expect(items).toHaveLength(10);
     expect(items).toHaveLength(navItems.length);
   });
+
+  it('shows settings to users who can manage WhatsApp', () => {
+    expect(
+      visibleNavItems(['whatsapp.manage']).map(({ href }) => href),
+    ).toContain('/configuracoes');
+  });
 });

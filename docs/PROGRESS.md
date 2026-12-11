@@ -23,9 +23,10 @@ _Last updated: 11/12/2026_
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
+- T4.3 — Code is complete. Live acceptance is blocked until the owner provides the test number.
 
 ## Next
-- T4.3 — Baileys provider: QR flow, persisted auth, reconnect, status, and commands.
+- T4.3 live acceptance — waiting for the owner-provided test number; then proceed to T4.4.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
@@ -35,7 +36,7 @@ _Last updated: 11/12/2026_
 | São Paulo VM for the WhatsApp worker (cloud account or SSH access) | T1.7, T4.3+, T11.2 | Asked |
 | Domain name and DNS access | T1.7 | Asked |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
-| Test WhatsApp number + someone to scan the QR code | T4.3+ (staging) | Asked |
+| Test WhatsApp number + someone to scan the QR code | T4.3 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |
 | Initial users (names, emails, roles) | T1.7 | Asked |
 

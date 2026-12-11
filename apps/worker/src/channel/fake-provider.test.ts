@@ -1,18 +1,30 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeChannelProvider } from './fake-provider.js';
-import { createChannelProvider } from './provider.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('FakeChannelProvider', () => {
-  it('emits a QR code and the connection states in order', async () => {
-    const provider = new FakeChannelProvider();
+  it('emits a QR code before connecting after the configured delay', async () => {
+    vi.useFakeTimers();
+    const provider = new FakeChannelProvider(5000);
     const events: string[] = [];
     provider.on('qr', () => events.push('qr'));
     provider.on('connection', (state) => events.push(state));
 
+    expect(await provider.isRegistered()).toBe(false);
     await provider.connect();
 
-    expect(events).toEqual(['qr', 'connecting', 'connected']);
+    expect(events).toEqual(['qr', 'qr_pending']);
+    expect(provider.getStatus()).toBe('qr_pending');
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(events).toEqual(['qr', 'qr_pending', 'connected']);
     expect(provider.getStatus()).toBe('connected');
+    expect(await provider.isRegistered()).toBe(true);
+    vi.useRealTimers();
   });
 
   it('returns a stable id and records only one message per idempotency key', async () => {
@@ -83,9 +95,16 @@ describe('FakeChannelProvider', () => {
     });
   });
 
-  it('rejects the unimplemented Baileys provider', () => {
-    expect(() => createChannelProvider('baileys')).toThrow(
-      'not implemented yet',
-    );
+  it('cancels the pending fake connection when disconnected', async () => {
+    vi.useFakeTimers();
+    const provider = new FakeChannelProvider(5000);
+
+    await provider.connect();
+    await provider.disconnect();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(provider.getStatus()).toBe('disconnected');
+    expect(await provider.isRegistered()).toBe(false);
+    vi.useRealTimers();
   });
 });
