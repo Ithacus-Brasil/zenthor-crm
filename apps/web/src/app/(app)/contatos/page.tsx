@@ -161,9 +161,11 @@ export default async function ContactsPage({
           <p className="text-neutral-600">{ptBR.contacts.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={exportHref(filters)}>{ptBR.contacts.exportCsv}</Link>
-          </Button>
+          {user.permissions.includes('contacts.export') ? (
+            <Button asChild variant="outline">
+              <Link href={exportHref(filters)}>{ptBR.contacts.exportCsv}</Link>
+            </Button>
+          ) : null}
           <Button asChild>
             <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
           </Button>

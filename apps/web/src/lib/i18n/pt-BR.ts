@@ -529,6 +529,7 @@ export const ptBR = {
       invalidOptions: 'Uma das opções selecionadas não está mais disponível.',
       assignedElsewhere:
         'Este contato já foi assumido por outra pessoa. Recarregue a página.',
+      exportPermission: 'Você não tem permissão para exportar contatos.',
     },
     activity: {
       created: 'Contato criado',

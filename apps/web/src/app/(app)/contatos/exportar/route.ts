@@ -64,6 +64,13 @@ function serverError() {
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
+
+  if (!user.permissions.includes('contacts.export')) {
+    return new Response(ptBR.contacts.errors.exportPermission, {
+      status: 403,
+    });
+  }
+
   const supabase = await createClient();
   const filters = parseContactFilters(new URL(request.url).searchParams);
   const queryFilters = { ...filters, currentUserId: user.id };
