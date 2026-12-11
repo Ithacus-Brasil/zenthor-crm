@@ -563,8 +563,8 @@ select throws_ok(
       'Other sellers contact'
     )
   $$,
-  '42501',
-  'new row violates row-level security policy for table "messages"',
+  '23503',
+  'Conversation does not exist',
   'seller cannot insert on another sellers conversation'
 );
 
@@ -777,7 +777,6 @@ select results_eq(
 );
 
 insert into public.messages (
-  id,
   conversation_id,
   direction,
   sender_kind,
@@ -963,6 +962,7 @@ select is(
 );
 
 insert into public.messages (
+  id,
   conversation_id,
   direction,
   sender_kind,
@@ -972,7 +972,7 @@ insert into public.messages (
   wa_timestamp
 )
 values (
-  'f7220000-0000-4000-8000-000000000001',
+  'f7260000-0000-4000-8000-000000000001',
   'f7210000-0000-4000-8000-000000000005',
   'out',
   'ai',
@@ -994,7 +994,7 @@ select is(
 
 update public.messages
 set status = 'sent'
-where id = 'f7220000-0000-4000-8000-000000000001';
+where id = 'f7260000-0000-4000-8000-000000000001';
 
 select is(
   (
@@ -1007,7 +1007,6 @@ select is(
 );
 
 insert into public.messages (
-  id,
   conversation_id,
   direction,
   sender_kind,
@@ -1039,6 +1038,7 @@ select is(
 );
 
 insert into public.messages (
+  id,
   conversation_id,
   direction,
   sender_kind,
@@ -1048,7 +1048,7 @@ insert into public.messages (
   wa_timestamp
 )
 values (
-  'f7220000-0000-4000-8000-000000000002',
+  'f7260000-0000-4000-8000-000000000002',
   'f7210000-0000-4000-8000-000000000006',
   'out',
   'user',
@@ -1060,7 +1060,7 @@ values (
 
 update public.messages
 set status = 'failed'
-where id = 'f7220000-0000-4000-8000-000000000002';
+where id = 'f7260000-0000-4000-8000-000000000002';
 
 select is(
   (
@@ -1074,7 +1074,7 @@ select is(
 
 update public.messages
 set status = 'sent'
-where id = 'f7220000-0000-4000-8000-000000000002';
+where id = 'f7260000-0000-4000-8000-000000000002';
 
 select is(
   (
