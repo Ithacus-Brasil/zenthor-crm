@@ -330,7 +330,7 @@ export const ptBR = {
       staleStockError:
         'O estoque desta cor foi alterado por outra pessoa. Recarregue a página e tente novamente.',
       confirmDelete:
-        'Excluir a cor {color}? O histórico de estoque desta cor também será apagado.',
+        'Excluir a cor {color}? O histórico de estoque e as fotos desta cor também serão apagados.',
       deleteRequiresZero:
         'A cor só pode ser excluída quando o estoque for zero.',
       deleteError: 'Não foi possível excluir a cor.',

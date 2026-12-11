@@ -274,6 +274,16 @@ export async function deleteVariantAction(
     return { error: ptBR.inventory.colors.deleteRequiresZero };
   }
 
+  const { data: mediaRows, error: mediaError } = await supabase
+    .from('product_media')
+    .select('storage_path')
+    .eq('product_id', product)
+    .eq('variant_id', variant);
+
+  if (mediaError) {
+    return { error: ptBR.inventory.colors.deleteError };
+  }
+
   const { data, error } = await supabase
     .from('product_variants')
     .delete()
@@ -285,6 +295,21 @@ export async function deleteVariantAction(
 
   if (error || !data) {
     return { error: ptBR.inventory.colors.deleteRequiresZero };
+  }
+
+  const storagePaths = (mediaRows ?? []).map((media) => media.storage_path);
+
+  if (storagePaths.length > 0) {
+    const { error: storageError } = await supabase.storage
+      .from('inventory')
+      .remove(storagePaths);
+
+    if (storageError) {
+      console.error('Failed to remove inventory media for deleted variant', {
+        variantId: variant,
+        error: storageError,
+      });
+    }
   }
 
   revalidatePath('/estoque');
