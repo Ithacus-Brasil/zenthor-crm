@@ -2,9 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { visibleNavItems, type NavItem } from '@/lib/navigation';
@@ -17,15 +23,20 @@ type NavigationLinksProps = {
   items: NavItem[];
   pathname: string;
   onNavigate?: () => void;
+  className?: string;
 };
 
 function NavigationLinks({
   items,
   pathname,
   onNavigate,
+  className,
 }: NavigationLinksProps) {
   return (
-    <nav aria-label={ptBR.shell.primaryNavigation} className="flex-1 p-3">
+    <nav
+      aria-label={ptBR.shell.primaryNavigation}
+      className={cn('flex-1 p-3', className)}
+    >
       <ul className="space-y-1">
         {items.map((item) => {
           const Icon = item.icon;
@@ -60,6 +71,10 @@ export function AppSidebar({ permissions }: AppSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const items = visibleNavItems(permissions);
 
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
+
   return (
     <>
       <aside className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-white md:flex">
@@ -69,56 +84,34 @@ export function AppSidebar({ permissions }: AppSidebarProps) {
         <NavigationLinks items={items} pathname={pathname} />
       </aside>
 
-      <Button
-        aria-controls="mobile-app-sidebar"
-        aria-expanded={isOpen}
-        aria-label={ptBR.shell.openMenu}
-        className="fixed left-3 top-3 z-40 md:hidden"
-        onClick={() => setIsOpen(true)}
-        size="icon"
-        type="button"
-        variant="outline"
-      >
-        <Menu aria-hidden="true" />
-      </Button>
-
-      {isOpen ? (
-        <div
-          aria-label={ptBR.shell.primaryNavigation}
-          aria-modal="true"
-          className="fixed inset-0 z-50 md:hidden"
-          role="dialog"
-        >
-          <button
-            aria-label={ptBR.shell.closeMenu}
-            className="absolute inset-0 size-full bg-black/30"
-            onClick={() => setIsOpen(false)}
+      <Sheet open={isOpen} onOpenChange={setIsOpen}>
+        <SheetTrigger asChild>
+          <Button
+            aria-label={ptBR.shell.openMenu}
+            className="fixed left-3 top-3 z-30 md:hidden"
+            size="icon"
             type="button"
-          />
-          <aside
-            className="relative flex h-full w-72 max-w-[calc(100%-3rem)] flex-col border-r border-neutral-200 bg-white shadow-xl"
-            id="mobile-app-sidebar"
+            variant="outline"
           >
-            <div className="flex h-16 items-center justify-between px-5 text-lg font-semibold text-neutral-950">
-              {ptBR.shell.brand}
-              <Button
-                aria-label={ptBR.shell.closeMenu}
-                onClick={() => setIsOpen(false)}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </div>
-            <NavigationLinks
-              items={items}
-              onNavigate={() => setIsOpen(false)}
-              pathname={pathname}
-            />
-          </aside>
-        </div>
-      ) : null}
+            <Menu aria-hidden="true" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent
+          closeLabel={ptBR.shell.closeMenu}
+          className="flex min-h-0 flex-col gap-0 p-0"
+          side="left"
+        >
+          <div className="flex h-16 shrink-0 items-center px-5">
+            <SheetTitle>{ptBR.shell.brand}</SheetTitle>
+          </div>
+          <NavigationLinks
+            className="min-h-0 overflow-y-auto"
+            items={items}
+            onNavigate={() => setIsOpen(false)}
+            pathname={pathname}
+          />
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
