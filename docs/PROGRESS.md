@@ -19,12 +19,13 @@ _Last updated: 11/12/2026_
 - T3.3 — CSV export of contacts using the current filters.
 - Phase 3 — Contacts complete.
 - T4.1 — Worker scaffold, Postgres job queue, and fake channel provider.
+- T4.2 — Channel persistence, messaging schema, and seller-scoped RLS.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T4.2 — Channel persistence and the first production job handlers.
+- T4.3 — Baileys provider: QR flow, persisted auth, reconnect, status, and commands.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

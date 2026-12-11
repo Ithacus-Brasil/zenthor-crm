@@ -153,6 +153,142 @@ export type Database = {
         };
         Relationships: [];
       };
+      channel_auth_state: {
+        Row: {
+          channel_id: string;
+          key: string;
+          updated_at: string;
+          value: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_id: string;
+          key: string;
+          updated_at?: string;
+          value: NonNullable<Json>;
+        };
+        Update: {
+          channel_id?: string;
+          key?: string;
+          updated_at?: string;
+          value?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'channel_auth_state_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'channel_auth_state_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels_public';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      channel_commands: {
+        Row: {
+          channel_id: string;
+          command: Database['public']['Enums']['channel_command'];
+          created_at: string;
+          error: string | null;
+          id: string;
+          processed_at: string | null;
+          requested_by: string | null;
+          status: Database['public']['Enums']['command_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_id: string;
+          command: Database['public']['Enums']['channel_command'];
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          processed_at?: string | null;
+          requested_by?: string | null;
+          status?: Database['public']['Enums']['command_status'];
+        };
+        Update: {
+          channel_id?: string;
+          command?: Database['public']['Enums']['channel_command'];
+          created_at?: string;
+          error?: string | null;
+          id?: string;
+          processed_at?: string | null;
+          requested_by?: string | null;
+          status?: Database['public']['Enums']['command_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'channel_commands_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'channel_commands_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'channel_commands_requested_by_fkey';
+            columns: ['requested_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      channels: {
+        Row: {
+          created_at: string;
+          id: string;
+          label: string;
+          last_connected_at: string | null;
+          last_error: string | null;
+          phone_e164: string | null;
+          provider: Database['public']['Enums']['channel_provider'];
+          qr_code: string | null;
+          qr_expires_at: string | null;
+          status: Database['public']['Enums']['channel_status'];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          label: string;
+          last_connected_at?: string | null;
+          last_error?: string | null;
+          phone_e164?: string | null;
+          provider?: Database['public']['Enums']['channel_provider'];
+          qr_code?: string | null;
+          qr_expires_at?: string | null;
+          status?: Database['public']['Enums']['channel_status'];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          label?: string;
+          last_connected_at?: string | null;
+          last_error?: string | null;
+          phone_e164?: string | null;
+          provider?: Database['public']['Enums']['channel_provider'];
+          qr_code?: string | null;
+          qr_expires_at?: string | null;
+          status?: Database['public']['Enums']['channel_status'];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       contact_tags: {
         Row: {
           contact_id: string;
@@ -330,6 +466,80 @@ export type Database = {
           },
         ];
       };
+      conversations: {
+        Row: {
+          ai_paused: boolean;
+          ai_summary: string | null;
+          ai_summary_at: string | null;
+          channel_id: string;
+          contact_id: string;
+          created_at: string;
+          id: string;
+          inbox: Database['public']['Enums']['inbox_kind'];
+          last_message_at: string | null;
+          last_message_direction:
+            Database['public']['Enums']['message_direction'] | null;
+          last_message_preview: string | null;
+          unread_count: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_paused?: boolean;
+          ai_summary?: string | null;
+          ai_summary_at?: string | null;
+          channel_id: string;
+          contact_id: string;
+          created_at?: string;
+          id?: string;
+          inbox?: Database['public']['Enums']['inbox_kind'];
+          last_message_at?: string | null;
+          last_message_direction?:
+            Database['public']['Enums']['message_direction'] | null;
+          last_message_preview?: string | null;
+          unread_count?: number;
+          updated_at?: string;
+        };
+        Update: {
+          ai_paused?: boolean;
+          ai_summary?: string | null;
+          ai_summary_at?: string | null;
+          channel_id?: string;
+          contact_id?: string;
+          created_at?: string;
+          id?: string;
+          inbox?: Database['public']['Enums']['inbox_kind'];
+          last_message_at?: string | null;
+          last_message_direction?:
+            Database['public']['Enums']['message_direction'] | null;
+          last_message_preview?: string | null;
+          unread_count?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'conversations_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'conversations_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'conversations_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       holidays: {
         Row: {
           created_at: string;
@@ -434,6 +644,149 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      messages: {
+        Row: {
+          ad_referral: Json | null;
+          attempts: number;
+          body: string | null;
+          caption: string | null;
+          channel_id: string;
+          client_id: string | null;
+          conversation_id: string;
+          created_at: string;
+          direction: Database['public']['Enums']['message_direction'];
+          edited_at: string | null;
+          edited_body_history: NonNullable<Json>;
+          error: string | null;
+          id: string;
+          location: Json | null;
+          media_duration_s: number | null;
+          media_mime: string | null;
+          media_path: string | null;
+          media_size: number | null;
+          media_status: Database['public']['Enums']['media_status'];
+          next_attempt_at: string | null;
+          provider_message_id: string | null;
+          quoted_message_id: string | null;
+          sender_kind: Database['public']['Enums']['sender_kind'];
+          sender_user_id: string | null;
+          source_media_id: string | null;
+          status: Database['public']['Enums']['message_status'];
+          transcript: string | null;
+          type: Database['public']['Enums']['message_type'];
+          updated_at: string;
+          wa_timestamp: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ad_referral?: Json | null;
+          attempts?: number;
+          body?: string | null;
+          caption?: string | null;
+          channel_id: string;
+          client_id?: string | null;
+          conversation_id: string;
+          created_at?: string;
+          direction: Database['public']['Enums']['message_direction'];
+          edited_at?: string | null;
+          edited_body_history?: NonNullable<Json>;
+          error?: string | null;
+          id?: string;
+          location?: Json | null;
+          media_duration_s?: number | null;
+          media_mime?: string | null;
+          media_path?: string | null;
+          media_size?: number | null;
+          media_status?: Database['public']['Enums']['media_status'];
+          next_attempt_at?: string | null;
+          provider_message_id?: string | null;
+          quoted_message_id?: string | null;
+          sender_kind: Database['public']['Enums']['sender_kind'];
+          sender_user_id?: string | null;
+          source_media_id?: string | null;
+          status?: Database['public']['Enums']['message_status'];
+          transcript?: string | null;
+          type?: Database['public']['Enums']['message_type'];
+          updated_at?: string;
+          wa_timestamp?: string | null;
+        };
+        Update: {
+          ad_referral?: Json | null;
+          attempts?: number;
+          body?: string | null;
+          caption?: string | null;
+          channel_id?: string;
+          client_id?: string | null;
+          conversation_id?: string;
+          created_at?: string;
+          direction?: Database['public']['Enums']['message_direction'];
+          edited_at?: string | null;
+          edited_body_history?: NonNullable<Json>;
+          error?: string | null;
+          id?: string;
+          location?: Json | null;
+          media_duration_s?: number | null;
+          media_mime?: string | null;
+          media_path?: string | null;
+          media_size?: number | null;
+          media_status?: Database['public']['Enums']['media_status'];
+          next_attempt_at?: string | null;
+          provider_message_id?: string | null;
+          quoted_message_id?: string | null;
+          sender_kind?: Database['public']['Enums']['sender_kind'];
+          sender_user_id?: string | null;
+          source_media_id?: string | null;
+          status?: Database['public']['Enums']['message_status'];
+          transcript?: string | null;
+          type?: Database['public']['Enums']['message_type'];
+          updated_at?: string;
+          wa_timestamp?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'messages_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels_public';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_quoted_message_id_fkey';
+            columns: ['quoted_message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_user_id_fkey';
+            columns: ['sender_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_source_media_id_fkey';
+            columns: ['source_media_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_media';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       opening_hours: {
         Row: {
@@ -727,6 +1080,46 @@ export type Database = {
             referencedColumns: ['key'];
           },
         ];
+      };
+      quick_replies: {
+        Row: {
+          active: boolean;
+          body: string;
+          created_at: string;
+          id: string;
+          kind: Database['public']['Enums']['quick_reply_kind'];
+          media_ids: string[];
+          position: number;
+          shortcut: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          body: string;
+          created_at?: string;
+          id?: string;
+          kind?: Database['public']['Enums']['quick_reply_kind'];
+          media_ids?: string[];
+          position?: number;
+          shortcut: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          kind?: Database['public']['Enums']['quick_reply_kind'];
+          media_ids?: string[];
+          position?: number;
+          shortcut?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       role_permissions: {
         Row: {
@@ -1046,7 +1439,31 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      channels_public: {
+        Row: {
+          id: string;
+          label: string;
+          last_connected_at: string | null;
+          provider: Database['public']['Enums']['channel_provider'];
+          status: Database['public']['Enums']['channel_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string | null;
+          label?: string | null;
+          last_connected_at?: string | null;
+          provider?: Database['public']['Enums']['channel_provider'] | null;
+          status?: Database['public']['Enums']['channel_status'] | null;
+        };
+        Update: {
+          id?: string | null;
+          label?: string | null;
+          last_connected_at?: string | null;
+          provider?: Database['public']['Enums']['channel_provider'] | null;
+          status?: Database['public']['Enums']['channel_status'] | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       activity_actor: {
@@ -1057,6 +1474,10 @@ export type Database = {
         }[];
       };
       can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
+      can_see_conversation: {
+        Args: { p_conversation_id: string };
+        Returns: boolean;
+      };
       claim_jobs: {
         Args: { p_limit: number; p_types: string[]; p_worker: string };
         Returns: {
@@ -1127,7 +1548,17 @@ export type Database = {
         | 'field_changed';
       actor_kind: 'user' | 'ai' | 'system';
       assignee_kind: 'none' | 'ai' | 'user';
+      channel_command: 'connect' | 'reconnect' | 'logout';
+      channel_provider: 'baileys' | 'meta_cloud';
+      channel_status:
+        | 'disconnected'
+        | 'qr_pending'
+        | 'connecting'
+        | 'connected'
+        | 'logged_out';
+      command_status: 'pending' | 'processing' | 'done' | 'failed';
       contact_status: 'lead' | 'customer';
+      inbox_kind: 'sales' | 'other';
       job_status: 'pending' | 'running' | 'done' | 'failed';
       lost_reason_kind:
         | 'price'
@@ -1139,7 +1570,29 @@ export type Database = {
         | 'just_browsing'
         | 'other';
       media_kind: 'image' | 'video';
+      media_status: 'none' | 'pending' | 'ready' | 'failed';
+      message_direction: 'in' | 'out';
+      message_status:
+        | 'queued'
+        | 'sending'
+        | 'sent'
+        | 'delivered'
+        | 'read'
+        | 'failed'
+        | 'received';
+      message_type:
+        | 'text'
+        | 'image'
+        | 'video'
+        | 'audio'
+        | 'document'
+        | 'location'
+        | 'sticker'
+        | 'reaction'
+        | 'unsupported';
       pipeline_phase: 'presales' | 'sales';
+      quick_reply_kind: 'quick_reply' | 'follow_up';
+      sender_kind: 'contact' | 'user' | 'ai' | 'automation' | 'system';
       source_type: 'seeds' | 'nets' | 'spears';
       stage_system_kind:
         | 'new_lead'
@@ -1300,7 +1753,18 @@ export const Constants = {
       ],
       actor_kind: ['user', 'ai', 'system'],
       assignee_kind: ['none', 'ai', 'user'],
+      channel_command: ['connect', 'reconnect', 'logout'],
+      channel_provider: ['baileys', 'meta_cloud'],
+      channel_status: [
+        'disconnected',
+        'qr_pending',
+        'connecting',
+        'connected',
+        'logged_out',
+      ],
+      command_status: ['pending', 'processing', 'done', 'failed'],
       contact_status: ['lead', 'customer'],
+      inbox_kind: ['sales', 'other'],
       job_status: ['pending', 'running', 'done', 'failed'],
       lost_reason_kind: [
         'price',
@@ -1313,7 +1777,31 @@ export const Constants = {
         'other',
       ],
       media_kind: ['image', 'video'],
+      media_status: ['none', 'pending', 'ready', 'failed'],
+      message_direction: ['in', 'out'],
+      message_status: [
+        'queued',
+        'sending',
+        'sent',
+        'delivered',
+        'read',
+        'failed',
+        'received',
+      ],
+      message_type: [
+        'text',
+        'image',
+        'video',
+        'audio',
+        'document',
+        'location',
+        'sticker',
+        'reaction',
+        'unsupported',
+      ],
       pipeline_phase: ['presales', 'sales'],
+      quick_reply_kind: ['quick_reply', 'follow_up'],
+      sender_kind: ['contact', 'user', 'ai', 'automation', 'system'],
       source_type: ['seeds', 'nets', 'spears'],
       stage_system_kind: [
         'new_lead',
