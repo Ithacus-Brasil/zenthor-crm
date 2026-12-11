@@ -29,6 +29,8 @@ const selectClassName =
   'h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200';
 const contactFields =
   'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at';
+const contactFieldsWithTagFilter =
+  'id,name,phone_e164,city,stage_id,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,opt_out,status,updated_at,contact_tags!inner(tag_id)';
 
 function pageHref(filters: ContactFilters, page: number) {
   const params = new URLSearchParams();
@@ -60,16 +62,15 @@ export default async function ContactsPage({
   const filters = parseContactFilters(rawParams);
   const page = filters.pagina ?? 1;
   const supabase = await createClient();
-  const tagFilterResult = filters.etiqueta
-    ? await supabase
-        .from('contacts')
-        .select('id,contact_tags!inner(tag_id)')
-        .eq('contact_tags.tag_id', filters.etiqueta)
-    : null;
-  const taggedContactIds = tagFilterResult?.data?.map(({ id }) => id) ?? [];
   let contactsQuery = supabase
     .from('contacts')
-    .select(contactFields, { count: 'exact' });
+    .select(filters.etiqueta ? contactFieldsWithTagFilter : contactFields, {
+      count: 'exact',
+    });
+
+  if (filters.etiqueta) {
+    contactsQuery = contactsQuery.eq('contact_tags.tag_id', filters.etiqueta);
+  }
 
   if (filters.q) {
     contactsQuery = contactsQuery.or(buildSearchClauses(filters.q).join(','));
@@ -119,11 +120,6 @@ export default async function ContactsPage({
   contactsQuery = contactsQuery
     .order('updated_at', { ascending: false })
     .range((page - 1) * 50, page * 50 - 1);
-  if (filters.etiqueta && taggedContactIds.length > 0) {
-    contactsQuery = contactsQuery.in('id', taggedContactIds);
-  }
-  const contactsQueryPromise =
-    filters.etiqueta && taggedContactIds.length === 0 ? null : contactsQuery;
 
   const [
     contactsResult,
@@ -133,7 +129,7 @@ export default async function ContactsPage({
     productsResult,
     tagsResult,
   ] = await Promise.all([
-    contactsQueryPromise,
+    contactsQuery,
     supabase
       .from('pipeline_stages')
       .select('id, name, phase, position')
@@ -196,8 +192,7 @@ export default async function ContactsPage({
   const count = contactsResult?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / 50));
   const loadError = [
-    contactsResult?.error,
-    tagFilterResult?.error,
+    contactsResult.error,
     stagesResult.error,
     profilesResult.error,
     detailsResult.error,
