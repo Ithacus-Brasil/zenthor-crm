@@ -51,6 +51,8 @@ async function main(): Promise<void> {
     logger.info({ channelStatus: status }, 'Channel status changed');
   });
 
+  let shutdownPromise: Promise<void> | null = null;
+
   singleton = new WorkerSingleton({
     pool,
     workerId: config.WORKER_ID,
@@ -58,12 +60,23 @@ async function main(): Promise<void> {
     retryIntervalMs: 10_000,
     onAcquired: async () => {
       await runner.start();
+      if (shutdownPromise) {
+        await runner.stop();
+        return;
+      }
+
       await provider.connect();
+      if (shutdownPromise) {
+        await provider.disconnect();
+        await runner.stop();
+        return;
+      }
+
       await heartbeat.beatNow();
+      if (shutdownPromise) await heartbeat.stop();
     },
   });
 
-  let shutdownPromise: Promise<void> | null = null;
   const shutdown = (signal: string): Promise<void> => {
     if (shutdownPromise) return shutdownPromise;
     logger.info({ signal }, 'Graceful worker shutdown started');
@@ -103,8 +116,23 @@ async function main(): Promise<void> {
 
   try {
     await heartbeat.start();
+    if (shutdownPromise) {
+      await heartbeat.stop();
+      return;
+    }
+
     await health.start();
+    if (shutdownPromise) {
+      await health.stop();
+      return;
+    }
+
     await singleton.start();
+    if (shutdownPromise) {
+      await singleton.stop();
+      return;
+    }
+
     logger.info({ workerId: config.WORKER_ID }, 'Worker started');
   } catch (error) {
     logger.fatal({ err: error }, 'Worker startup failed');

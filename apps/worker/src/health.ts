@@ -18,13 +18,17 @@ export type WorkerHealthServerOptions = {
 
 export class WorkerHealthServer {
   private server: Server | null = null;
+  private startPromise: Promise<void> | null = null;
+  private stopPromise: Promise<void> | null = null;
+  private stopped = false;
 
   constructor(private readonly options: WorkerHealthServerOptions) {}
 
   async start(): Promise<void> {
-    if (this.server) return;
+    if (this.stopped) return;
+    if (this.startPromise) return this.startPromise;
 
-    this.server = createServer((request, response) => {
+    const server = createServer((request, response) => {
       if (request.method !== 'GET' || request.url !== '/health') {
         response.writeHead(404).end();
         return;
@@ -32,16 +36,13 @@ export class WorkerHealthServer {
 
       void this.respond(response);
     });
+    this.server = server;
 
-    await new Promise<void>((resolve, reject) => {
-      const server = this.server;
-      if (!server) {
-        reject(new Error('Health server was not created'));
-        return;
-      }
-
+    this.startPromise = new Promise<void>((resolve, reject) => {
       const onError = (error: Error) => {
         server.removeListener('listening', onListening);
+        if (this.server === server) this.server = null;
+        this.startPromise = null;
         reject(error);
       };
       const onListening = () => {
@@ -53,19 +54,37 @@ export class WorkerHealthServer {
       server.once('listening', onListening);
       server.listen(this.options.port, '0.0.0.0');
     });
+
+    return this.startPromise;
   }
 
   async stop(): Promise<void> {
+    if (this.stopPromise) return this.stopPromise;
+
+    this.stopped = true;
     const server = this.server;
-    this.server = null;
     if (!server) return;
 
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => {
-        if (error) reject(error);
-        else resolve();
+    this.stopPromise = (async () => {
+      try {
+        await this.startPromise;
+      } catch {
+        return;
+      }
+
+      if (!server.listening) return;
+
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => {
+          if (error) reject(error);
+          else resolve();
+        });
       });
-    });
+
+      if (this.server === server) this.server = null;
+    })();
+
+    return this.stopPromise;
   }
 
   private async respond(response: ServerResponse): Promise<void> {
