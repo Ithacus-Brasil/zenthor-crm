@@ -1,6 +1,6 @@
 begin;
 
-select plan(27);
+select plan(29);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -34,6 +34,32 @@ values
     '{"role":"not-a-role"}',
     '{"full_name":"Invalid Role"}'
   );
+
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+values (
+  '00000000-0000-0000-0000-000000000006',
+  'metadata-sync@example.test',
+  '{}',
+  '{"full_name":"Metadata Sync User"}'
+);
+
+update auth.users
+set raw_app_meta_data = '{"role":"admin"}'
+where id = '00000000-0000-0000-0000-000000000006';
+select is(
+  (select role_key from public.profiles where id = '00000000-0000-0000-0000-000000000006'),
+  'admin',
+  'valid app metadata role updates the profile'
+);
+
+update auth.users
+set raw_app_meta_data = '{"role":"invalid-role"}'
+where id = '00000000-0000-0000-0000-000000000006';
+select is(
+  (select role_key from public.profiles where id = '00000000-0000-0000-0000-000000000006'),
+  'admin',
+  'invalid app metadata role leaves the profile unchanged'
+);
 
 update public.profiles
 set active = false

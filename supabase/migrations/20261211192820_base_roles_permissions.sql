@@ -118,6 +118,44 @@ after insert on auth.users
 for each row
 execute function public.handle_new_user();
 
+create or replace function public.sync_profile_role_from_app_metadata()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  requested_role text;
+begin
+  requested_role := new.raw_app_meta_data ->> 'role';
+
+  if exists (
+    select 1
+    from public.roles
+    where key = requested_role
+  ) then
+    update public.profiles
+    set role_key = requested_role
+    where id = new.id;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_profile_role_from_app_metadata()
+from public, anon, authenticated;
+
+create trigger on_auth_user_app_metadata_updated
+after update of raw_app_meta_data on auth.users
+for each row
+when (
+  (old.raw_app_meta_data ->> 'role')
+  is distinct from
+  (new.raw_app_meta_data ->> 'role')
+)
+execute function public.sync_profile_role_from_app_metadata();
+
 create or replace function public.guard_profile_access_fields()
 returns trigger
 language plpgsql
