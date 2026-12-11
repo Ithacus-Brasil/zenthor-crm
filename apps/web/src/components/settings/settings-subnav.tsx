@@ -1,28 +1,16 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { visibleSettingsTabs } from '@/lib/settings/navigation';
 
 export function SettingsSubnav({
   activeHref,
-  showUsers,
+  permissions,
 }: {
   activeHref: string;
-  showUsers: boolean;
+  permissions: string[];
 }) {
-  const links = [
-    {
-      href: '/configuracoes/loja',
-      label: ptBR.settings.nav.store,
-    },
-    ...(showUsers
-      ? [
-          {
-            href: '/configuracoes/usuarios',
-            label: ptBR.settings.nav.users,
-          },
-        ]
-      : []),
-  ];
+  const links = visibleSettingsTabs(permissions);
 
   return (
     <nav

@@ -4,11 +4,14 @@ import { SettingsSubnav } from '@/components/settings/settings-subnav';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { canAccessSettingsTab } from '@/lib/settings/navigation';
 
 export default async function UsuariosPage() {
   const user = await requireAccess('/configuracoes');
 
-  if (!user.permissions.includes('users.manage')) {
+  if (
+    !canAccessSettingsTab('/configuracoes/usuarios', user.permissions)
+  ) {
     notFound();
   }
 
@@ -22,7 +25,7 @@ export default async function UsuariosPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <SettingsSubnav
         activeHref="/configuracoes/usuarios"
-        showUsers={user.permissions.includes('users.manage')}
+        permissions={user.permissions}
       />
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold text-neutral-950">

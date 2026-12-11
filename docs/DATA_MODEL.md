@@ -126,7 +126,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `tasks` | `has_permission('contacts.view_all') OR assignee_id = auth.uid()` | insert by any user; update by assignee or `contacts.view_all`. |
 | `products`, `product_variants`, `product_media` | all authenticated | `inventory.edit` (managers, admins); `price` changes additionally require `prices.edit` (trigger). |
 | `stock_movements`, `audit_log` | `inventory.edit` / `settings.edit` | written only by triggers (`security definer`). |
-| Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated | `settings.edit` (admin) — tags and quick replies: `templates.edit` (manager+). |
+| Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated with an active role | `pipeline_stages`: `stages.edit`; `tags`: `templates.edit` (manager+); all other listed tables: `settings.edit` (admin). `app_settings` has no user insert/delete. |
 | `quick_replies`, `automation_messages`, `cadences` | all authenticated | `templates.edit` (manager+) |
 | `monthly_targets` | all authenticated | `targets.edit` (manager+) |
 | `profiles` | all authenticated (names needed for assignee pickers) | own `full_name`/`phone`; everything else `users.manage` |

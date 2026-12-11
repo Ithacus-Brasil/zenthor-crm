@@ -23,3 +23,4 @@ Format: decision · alternatives · reason. Newest at the bottom.
 | D-17 | Auth: email + password, users created by admins only (no public sign-up) | Magic links, Google SSO | 4 internal users; simplest to operate. |
 | D-21 | Administrators set initial passwords for new users; v1 sends no invite email because SMTP is not configured | Invite links or email-based password setup | Keeps user provisioning available without depending on outbound email. |
 | D-22 | Opening-hours weekdays use `0 = Sunday` through `6 = Saturday` | ISO weekday numbering | Matches JavaScript `getDay()` and PostgreSQL `extract(dow)`. |
+| D-23 | Settings writes use table-specific permissions: `stages.edit` for pipeline stages, `templates.edit` for tags, and `settings.edit` for other settings tables | One generic `settings.edit` permission | Aligns database RLS with separate pipeline and template permissions while retaining admin-only control of store settings. |

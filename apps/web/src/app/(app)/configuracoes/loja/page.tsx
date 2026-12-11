@@ -54,7 +54,7 @@ export default async function LojaPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <SettingsSubnav
         activeHref="/configuracoes/loja"
-        showUsers={user.permissions.includes('users.manage')}
+        permissions={user.permissions}
       />
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold text-neutral-950">

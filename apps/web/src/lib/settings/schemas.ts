@@ -3,7 +3,11 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 const validation = ptBR.settings.validation;
 const roles = ['admin', 'manager', 'seller'] as const;
+const pipelinePhases = ['presales', 'sales'] as const;
+const sourceTypes = ['seeds', 'nets', 'spears'] as const;
 export type UserRole = (typeof roles)[number];
+export type PipelinePhase = (typeof pipelinePhases)[number];
+export type SourceType = (typeof sourceTypes)[number];
 const objectInput = z.custom<Record<string, unknown>>(
   (value): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value),
@@ -173,7 +177,137 @@ export const createUserSchema = objectInput.pipe(
   }),
 );
 
+export const pipelinePhaseSchema = z.custom<PipelinePhase>(
+  (value): value is PipelinePhase =>
+    typeof value === 'string' &&
+    (pipelinePhases as readonly string[]).includes(value),
+  { message: validation.invalidPipelinePhase },
+);
+
+export const settingsRecordIdSchema = z.custom<string>(
+  (value): value is string =>
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value,
+    ),
+  { message: validation.invalidSettingsId },
+);
+
+const integerField = (min: number, max: number, message: string) =>
+  z
+    .custom<string>((value): value is string => typeof value === 'string', {
+      message,
+    })
+    .transform((value) => value.trim())
+    .refine((value) => /^\d+$/.test(value), { message })
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .int({ message })
+        .min(min, { message })
+        .max(max, { message }),
+    );
+
+const optionalIntegerField = (
+  min: number,
+  max: number,
+  message: string,
+) =>
+  z
+    .custom<string>((value): value is string => typeof value === 'string', {
+      message,
+    })
+    .transform((value) => value.trim())
+    .refine((value) => value === '' || /^\d+$/.test(value), { message })
+    .transform((value) => (value === '' ? null : Number(value)))
+    .pipe(
+      z.union([
+        z.null(),
+        z
+          .number()
+          .int({ message })
+          .min(min, { message })
+          .max(max, { message }),
+      ]),
+    );
+
+export const pipelineStageNameSchema = objectInput.pipe(
+  z.object({
+    name: requiredText(validation.stageNameRequired),
+  }),
+);
+
+export const activeStatusSchema = objectInput.pipe(
+  z.object({
+    active: z
+      .custom<string>(
+        (value): value is string => value === 'true' || value === 'false',
+        { message: validation.invalidActive },
+      )
+      .optional()
+      .transform((value) => value === 'true'),
+  }),
+);
+
+export const stageMoveDirectionSchema = z.custom<'up' | 'down'>(
+  (value): value is 'up' | 'down' => value === 'up' || value === 'down',
+  { message: validation.invalidDirection },
+);
+
+export const autoLostDaysSchema = objectInput.pipe(
+  z.object({
+    auto_lost_days: integerField(
+      1,
+      90,
+      validation.autoLostDaysInvalid,
+    ),
+  }),
+);
+
+export const lostReasonSchema = objectInput.pipe(
+  z.object({
+    label: requiredText(validation.lostReasonRequired),
+    recovery_delay_days: optionalIntegerField(
+      1,
+      365,
+      validation.recoveryDelayInvalid,
+    ),
+  }),
+);
+
+export const tagSchema = objectInput.pipe(
+  z.object({
+    name: requiredText(validation.tagNameRequired),
+    color: z
+      .custom<string>((value): value is string => typeof value === 'string', {
+        message: validation.invalidTagColor,
+      })
+      .refine((value) => /^#[0-9a-fA-F]{6}$/.test(value), {
+        message: validation.invalidTagColor,
+      }),
+  }),
+);
+
+export const sourceTypeSchema = z.custom<SourceType>(
+  (value): value is SourceType =>
+    typeof value === 'string' &&
+    (sourceTypes as readonly string[]).includes(value),
+  { message: validation.invalidSourceType },
+);
+
+export const sourceDetailSchema = objectInput.pipe(
+  z.object({
+    label: requiredText(validation.sourceLabelRequired),
+  }),
+);
+
 export type StoreInfoInput = z.infer<typeof storeInfoSchema>;
 export type OpeningHoursInput = z.infer<typeof openingHoursSchema>;
 export type HolidayInput = z.infer<typeof holidaySchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type PipelineStageNameInput = z.infer<typeof pipelineStageNameSchema>;
+export type AutoLostDaysInput = z.infer<typeof autoLostDaysSchema>;
+export type LostReasonInput = z.infer<typeof lostReasonSchema>;
+export type TagInput = z.infer<typeof tagSchema>;
+export type SourceDetailInput = z.infer<typeof sourceDetailSchema>;

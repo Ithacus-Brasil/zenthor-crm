@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeStatusSchema,
+  autoLostDaysSchema,
   createUserSchema,
   holidaySchema,
+  lostReasonSchema,
   openingHoursSchema,
+  pipelinePhaseSchema,
+  pipelineStageNameSchema,
+  sourceDetailSchema,
+  sourceTypeSchema,
   storeInfoSchema,
+  tagSchema,
 } from './schemas';
 
 const validHours = Array.from({ length: 7 }, (_, weekday) => ({
@@ -129,5 +137,84 @@ describe('settings schemas', () => {
         password: 'short',
       }).success,
     ).toBe(false);
+  });
+
+  it('validates pipeline phases and trims stage names', () => {
+    expect(pipelinePhaseSchema.parse('presales')).toBe('presales');
+    expect(pipelinePhaseSchema.safeParse('other').success).toBe(false);
+    expect(pipelineStageNameSchema.parse({ name: ' Novo lead ' })).toEqual({
+      name: 'Novo lead',
+    });
+    expect(pipelineStageNameSchema.safeParse({ name: '  ' }).success).toBe(
+      false,
+    );
+  });
+
+  it('limits automatic loss settings to one through ninety days', () => {
+    expect(autoLostDaysSchema.parse({ auto_lost_days: '1' })).toEqual({
+      auto_lost_days: 1,
+    });
+    expect(autoLostDaysSchema.parse({ auto_lost_days: '90' })).toEqual({
+      auto_lost_days: 90,
+    });
+    expect(
+      autoLostDaysSchema.safeParse({ auto_lost_days: '0' }).success,
+    ).toBe(false);
+    expect(
+      autoLostDaysSchema.safeParse({ auto_lost_days: '91' }).success,
+    ).toBe(false);
+  });
+
+  it('treats an empty lost-reason recovery delay as no recovery', () => {
+    expect(
+      lostReasonSchema.parse({
+        label: ' Comprou em outro lugar ',
+        recovery_delay_days: '',
+      }),
+    ).toEqual({
+      label: 'Comprou em outro lugar',
+      recovery_delay_days: null,
+    });
+    expect(
+      lostReasonSchema.safeParse({
+        label: 'Preço',
+        recovery_delay_days: '0',
+      }).success,
+    ).toBe(false);
+    expect(
+      lostReasonSchema.safeParse({
+        label: 'Preço',
+        recovery_delay_days: '366',
+      }).success,
+    ).toBe(false);
+    expect(
+      lostReasonSchema.parse({
+        label: 'Outro',
+        recovery_delay_days: '365',
+      }).recovery_delay_days,
+    ).toBe(365);
+  });
+
+  it('validates tag names and six-digit hex colors', () => {
+    expect(tagSchema.parse({ name: ' Lead quente ', color: '#Aa11fF' })).toEqual(
+      { name: 'Lead quente', color: '#Aa11fF' },
+    );
+    expect(
+      tagSchema.safeParse({ name: 'Lead quente', color: 'red' }).success,
+    ).toBe(false);
+  });
+
+  it('validates active status and source type inputs', () => {
+    expect(activeStatusSchema.parse({ active: 'true' })).toEqual({
+      active: true,
+    });
+    expect(activeStatusSchema.parse({})).toEqual({ active: false });
+    expect(activeStatusSchema.safeParse({ active: 'yes' }).success).toBe(false);
+    expect(sourceTypeSchema.parse('seeds')).toBe('seeds');
+    expect(sourceTypeSchema.safeParse('other').success).toBe(false);
+    expect(sourceDetailSchema.parse({ label: ' Site ' })).toEqual({
+      label: 'Site',
+    });
+    expect(sourceDetailSchema.safeParse({ label: '  ' }).success).toBe(false);
   });
 });

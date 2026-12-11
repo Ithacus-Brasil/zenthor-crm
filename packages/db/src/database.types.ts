@@ -34,6 +34,45 @@ export type Database = {
   };
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          ai_debounce_seconds: number;
+          auto_lost_days: number;
+          automations_enabled: boolean;
+          id: number;
+          read_receipts_enabled: boolean;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_debounce_seconds?: number;
+          auto_lost_days?: number;
+          automations_enabled?: boolean;
+          id?: number;
+          read_receipts_enabled?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          ai_debounce_seconds?: number;
+          auto_lost_days?: number;
+          automations_enabled?: boolean;
+          id?: number;
+          read_receipts_enabled?: boolean;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'app_settings_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       audit_log: {
         Row: {
           action: string;
@@ -90,6 +129,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      lost_reasons: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          label: string;
+          position: number;
+          recovery_delay_days: number | null;
+          system_kind: Database['public']['Enums']['lost_reason_kind'] | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          label: string;
+          position: number;
+          recovery_delay_days?: number | null;
+          system_kind?: Database['public']['Enums']['lost_reason_kind'] | null;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          label?: string;
+          position?: number;
+          recovery_delay_days?: number | null;
+          system_kind?: Database['public']['Enums']['lost_reason_kind'] | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       opening_hours: {
         Row: {
           closed: boolean;
@@ -128,6 +201,40 @@ export type Database = {
         Update: {
           description?: string | null;
           key?: string;
+        };
+        Relationships: [];
+      };
+      pipeline_stages: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          name: string;
+          phase: Database['public']['Enums']['pipeline_phase'];
+          position: number;
+          system_kind: Database['public']['Enums']['stage_system_kind'] | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          name: string;
+          phase: Database['public']['Enums']['pipeline_phase'];
+          position: number;
+          system_kind?: Database['public']['Enums']['stage_system_kind'] | null;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          phase?: Database['public']['Enums']['pipeline_phase'];
+          position?: number;
+          system_kind?: Database['public']['Enums']['stage_system_kind'] | null;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -229,6 +336,34 @@ export type Database = {
         };
         Relationships: [];
       };
+      source_details: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          label: string;
+          source_type: Database['public']['Enums']['source_type'];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          label: string;
+          source_type: Database['public']['Enums']['source_type'];
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          label?: string;
+          source_type?: Database['public']['Enums']['source_type'];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       store_settings: {
         Row: {
           address: string | null;
@@ -274,6 +409,31 @@ export type Database = {
           },
         ];
       };
+      tags: {
+        Row: {
+          color: string;
+          created_at: string;
+          id: string;
+          name: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          color?: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          color?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -281,9 +441,35 @@ export type Database = {
     Functions: {
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       has_permission: { Args: { p: string }; Returns: boolean };
+      reorder_pipeline_stages: {
+        Args: {
+          p_ids: string[];
+          p_phase: Database['public']['Enums']['pipeline_phase'];
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
-      [_ in never]: never;
+      lost_reason_kind:
+        | 'price'
+        | 'payment'
+        | 'bought_elsewhere'
+        | 'lives_far'
+        | 'stopped_responding'
+        | 'unavailable'
+        | 'just_browsing'
+        | 'other';
+      pipeline_phase: 'presales' | 'sales';
+      source_type: 'seeds' | 'nets' | 'spears';
+      stage_system_kind:
+        | 'new_lead'
+        | 'ai_handling'
+        | 'qualified'
+        | 'negotiating'
+        | 'visit_scheduled'
+        | 'attended'
+        | 'won'
+        | 'lost';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -413,6 +599,29 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      lost_reason_kind: [
+        'price',
+        'payment',
+        'bought_elsewhere',
+        'lives_far',
+        'stopped_responding',
+        'unavailable',
+        'just_browsing',
+        'other',
+      ],
+      pipeline_phase: ['presales', 'sales'],
+      source_type: ['seeds', 'nets', 'spears'],
+      stage_system_kind: [
+        'new_lead',
+        'ai_handling',
+        'qualified',
+        'negotiating',
+        'visit_scheduled',
+        'attended',
+        'won',
+        'lost',
+      ],
+    },
   },
 } as const;

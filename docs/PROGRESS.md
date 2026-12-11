@@ -9,19 +9,21 @@ _Last updated: 11/12/2026_
 - T1.3 — Authentication, protected login/home routes, and admin user creation.
 - T1.4 — Permission-filtered app shell, navigation, and protected placeholder routes.
 - T1.5 — Store settings, opening hours, holidays, and user management.
+- T1.6 — Pipeline stages, lost reasons, tags, source details, and app settings.
 
 ## In progress
-- None.
+- T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T1.6 — Pipeline configuration.
+- T2.1 — Inventory schema, triggers, RLS, and pgTAP tests (first Phase 2 task in PLAN.md).
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
 |---|---|---|
 | Supabase account access (2 projects, São Paulo; production on Pro plan for backups) | T1.7, T11.4 | Partially resolved: staging project `zenthor-crm-staging` (`hpsqkcpljqrixylxevmy`) created in `sa-east-1` under Free org "Zenthor Staging" with public sign-ups disabled; production org "Zenthor Produção" remains on Free and must be upgraded to Pro before T11.4. |
 | Vercel account access | T1.7, T11.4 | Asked |
-| São Paulo VM for the WhatsApp worker (cloud account or SSH access) | T4.3+, T11.2 | Asked |
+| São Paulo VM for the WhatsApp worker (cloud account or SSH access) | T1.7, T4.3+, T11.2 | Asked |
+| Domain name and DNS access | T1.7 | Asked |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
 | Test WhatsApp number + someone to scan the QR code | T4.3+ (staging) | Asked |
 | Sentry DSN (optional) | T11.1 | Asked |
