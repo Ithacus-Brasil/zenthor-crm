@@ -1,5 +1,7 @@
 import { formatCurrencyBRL, formatDateBR } from '@zenthor/core';
 
+export const dynamic = 'force-dynamic';
+
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-3 p-8 text-center">
