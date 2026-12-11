@@ -10,6 +10,7 @@
     "test": "pnpm -r test",
     "format": "pnpm -r format && pnpm exec prettier --write .",
     "format:check": "pnpm exec prettier --check . && pnpm -r format:check",
+    "worker:dev": "pnpm --filter @zenthor/worker dev",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",

@@ -1,0 +1,30 @@
+import { hostname } from 'node:os';
+import { z } from 'zod';
+
+const configSchema = z.object({
+  DATABASE_URL: z.string().url(),
+  WORKER_ID: z.string().trim().min(1).optional(),
+  APP_ENV: z.enum(['local', 'staging', 'production']).default('local'),
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
+  HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(8081),
+  POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
+  HEARTBEAT_INTERVAL_MS: z
+    .coerce.number()
+    .int()
+    .positive()
+    .default(30_000),
+  CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
+});
+
+export function parseConfig(env: NodeJS.ProcessEnv = process.env) {
+  const config = configSchema.parse(env);
+
+  return {
+    ...config,
+    WORKER_ID: config.WORKER_ID ?? hostname(),
+  };
+}
+
+export type WorkerConfig = ReturnType<typeof parseConfig>;

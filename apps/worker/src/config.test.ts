@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { hostname } from 'node:os';
+import { parseConfig } from './config.js';
+
+const databaseUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+
+describe('parseConfig', () => {
+  it('parses required config and applies defaults', () => {
+    expect(parseConfig({ DATABASE_URL: databaseUrl })).toEqual({
+      DATABASE_URL: databaseUrl,
+      WORKER_ID: hostname(),
+      APP_ENV: 'local',
+      LOG_LEVEL: 'info',
+      HEALTH_PORT: 8081,
+      POLL_INTERVAL_MS: 5000,
+      HEARTBEAT_INTERVAL_MS: 30_000,
+      CHANNEL_PROVIDER: 'fake',
+    });
+  });
+
+  it('accepts explicit worker settings', () => {
+    expect(
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        WORKER_ID: 'worker-test',
+        APP_ENV: 'staging',
+        LOG_LEVEL: 'debug',
+        HEALTH_PORT: '9081',
+        POLL_INTERVAL_MS: '2500',
+        HEARTBEAT_INTERVAL_MS: '15000',
+        CHANNEL_PROVIDER: 'baileys',
+      }),
+    ).toMatchObject({
+      WORKER_ID: 'worker-test',
+      APP_ENV: 'staging',
+      LOG_LEVEL: 'debug',
+      HEALTH_PORT: 9081,
+      POLL_INTERVAL_MS: 2500,
+      HEARTBEAT_INTERVAL_MS: 15_000,
+      CHANNEL_PROVIDER: 'baileys',
+    });
+  });
+
+  it('rejects missing or invalid configuration', () => {
+    expect(() => parseConfig({})).toThrow();
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        APP_ENV: 'preview',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        HEALTH_PORT: '70000',
+      }),
+    ).toThrow();
+  });
+});

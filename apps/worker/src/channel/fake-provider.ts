@@ -1,0 +1,104 @@
+import { Readable } from 'node:stream';
+import type {
+  ChannelEvents,
+  ChannelProvider,
+  ConnectionState,
+  InboundMessage,
+  OutboundContent,
+  ProviderMediaRef,
+  StatusUpdate,
+} from './types.js';
+import { TypedEmitter } from './typed-emitter.js';
+
+export type SentMessage = {
+  to: string;
+  content: OutboundContent;
+  idempotencyKey: string;
+  providerMessageId: string;
+};
+
+export class FakeChannelProvider implements ChannelProvider {
+  readonly sentMessages: SentMessage[] = [];
+  private readonly events = new TypedEmitter<ChannelEvents>();
+  private readonly messageIds = new Map<string, string>();
+  private connectionState: ConnectionState = 'disconnected';
+
+  async connect() {
+    this.events.emit('qr', 'zenthor-fake-qr');
+    this.setConnectionState('connecting');
+    this.setConnectionState('connected');
+  }
+
+  async disconnect(options?: { logout?: boolean }) {
+    this.setConnectionState(options?.logout ? 'logged_out' : 'disconnected');
+  }
+
+  async sendMessage(
+    to: string,
+    content: OutboundContent,
+    options: { idempotencyKey: string },
+  ) {
+    const existingId = this.messageIds.get(options.idempotencyKey);
+    if (existingId) {
+      return { providerMessageId: existingId };
+    }
+
+    const providerMessageId = `fake-${this.sentMessages.length + 1}`;
+    this.messageIds.set(options.idempotencyKey, providerMessageId);
+    this.sentMessages.push({
+      to,
+      content,
+      idempotencyKey: options.idempotencyKey,
+      providerMessageId,
+    });
+
+    return { providerMessageId };
+  }
+
+  async editMessage(
+    _to: string,
+    providerMessageId: string,
+    newText: string,
+  ) {
+    const message = this.sentMessages.find(
+      (item) => item.providerMessageId === providerMessageId,
+    );
+    if (message) {
+      message.content = { type: 'text', text: newText };
+    }
+  }
+
+  async sendPresence(to: string, state: 'composing' | 'paused') {
+    this.events.emit('presence', { chatId: to, state });
+  }
+
+  async markRead(_to: string, _providerMessageIds: string[]) {}
+
+  async downloadMedia(ref: ProviderMediaRef) {
+    return Readable.from(ref.buffer ? [ref.buffer] : []);
+  }
+
+  getStatus() {
+    return this.connectionState;
+  }
+
+  on<K extends keyof ChannelEvents>(
+    event: K,
+    callback: (payload: ChannelEvents[K]) => void,
+  ) {
+    this.events.on(event, callback);
+  }
+
+  simulateInbound(message: InboundMessage) {
+    this.events.emit('message', message);
+  }
+
+  simulateStatus(update: StatusUpdate) {
+    this.events.emit('status-update', update);
+  }
+
+  private setConnectionState(state: ConnectionState) {
+    this.connectionState = state;
+    this.events.emit('connection', state);
+  }
+}
