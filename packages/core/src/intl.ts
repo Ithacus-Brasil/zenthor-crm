@@ -46,14 +46,26 @@ export function parseBRL(input: string): number | null {
 }
 
 export function normalizePhoneBR(input: string): string | null {
-  const digits = input.replace(/\D/g, '');
-  const normalized = input.trimStart().startsWith('+')
-    ? `+${digits}`
-    : digits.length === 10 || digits.length === 11
-      ? `+55${digits}`
-      : digits.length === 12 || digits.length === 13
-        ? `+${digits}`
-        : null;
+  if (/\p{L}/u.test(input)) {
+    return null;
+  }
+
+  const trimmed = input.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  let normalized: string | null = null;
+
+  if (trimmed.startsWith('+')) {
+    if (digits.length >= 8 && digits.length <= 15) {
+      normalized = `+${digits}`;
+    }
+  } else if (digits.length === 10 || digits.length === 11) {
+    normalized = `+55${digits}`;
+  } else if (
+    (digits.length === 12 || digits.length === 13) &&
+    digits.startsWith('55')
+  ) {
+    normalized = `+${digits}`;
+  }
 
   return normalized && /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null;
 }

@@ -41,17 +41,27 @@ describe('international formatting', () => {
     { input: '(62) 99999-0000', expected: '+5562999990000' },
     { input: '62 3232-0000', expected: '+556232320000' },
     { input: '5562999990000', expected: '+5562999990000' },
+    { input: '552199999000', expected: '+552199999000' },
     { input: '+55 (62) 99999-0000', expected: '+5562999990000' },
+    { input: '+12345678', expected: '+12345678' },
+    { input: '+123456789012345', expected: '+123456789012345' },
   ])('normalizes $input to a Brazilian E.164 number', ({ input, expected }) => {
     expect(normalizePhoneBR(input)).toBe(expected);
   });
 
-  it.each(['', '123456789', '+00000000000', 'abc'])(
-    'rejects invalid phone input %s',
-    (input) => {
-      expect(normalizePhoneBR(input)).toBeNull();
-    },
-  );
+  it.each([
+    '',
+    '123456789',
+    '+00000000000',
+    'abc',
+    '62 3232-0000 ramal 123',
+    '123456789012',
+    '1234567890123',
+    '+1234567',
+    '+1234567890123456',
+  ])('rejects invalid phone input %s', (input) => {
+    expect(normalizePhoneBR(input)).toBeNull();
+  });
 
   it.each([
     { input: '+5562999990000', expected: '(62) 99999-0000' },
