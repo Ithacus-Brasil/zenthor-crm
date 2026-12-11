@@ -283,6 +283,7 @@ set search_path = ''
 as $$
 declare
   message_ts timestamptz := coalesce(new.wa_timestamp, new.created_at);
+  response_ts timestamptz := coalesce(new.wa_timestamp, pg_catalog.now());
   conversation_contact_id uuid;
   preview text;
 begin
@@ -359,18 +360,47 @@ begin
       else contact.last_outbound_at
     end,
     first_response_at = case
-      when new.direction = 'out'
+      when new.status in ('sent', 'delivered', 'read')
+        and new.direction = 'out'
         and new.sender_kind in ('user', 'ai')
         and contact.first_inbound_at is not null
         and contact.first_response_at is null
-        and message_ts >= contact.first_inbound_at
-        then message_ts
+        and response_ts >= contact.first_inbound_at
+        then response_ts
       else contact.first_response_at
     end
   where contact.id = conversation_contact_id;
 
   if new.status = 'queued' then
     perform pg_catalog.pg_notify('outbound', new.id::text);
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.record_message_status_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  response_ts timestamptz := coalesce(new.wa_timestamp, pg_catalog.now());
+begin
+  if old.status in ('queued', 'sending', 'failed')
+    and new.status in ('sent', 'delivered', 'read')
+    and new.direction = 'out'
+    and new.sender_kind in ('user', 'ai')
+  then
+    update public.contacts as contact
+    set first_response_at = response_ts
+    from public.conversations as conversation
+    where conversation.id = new.conversation_id
+      and contact.id = conversation.contact_id
+      and contact.first_inbound_at is not null
+      and contact.first_response_at is null
+      and response_ts >= contact.first_inbound_at;
   end if;
 
   return new;
@@ -438,6 +468,15 @@ create trigger messages_record_insert
 after insert on public.messages
 for each row
 execute function public.record_message_insert();
+
+create trigger messages_record_status_update
+after update of status on public.messages
+for each row
+when (
+  old.status in ('queued', 'sending', 'failed')
+  and new.status in ('sent', 'delivered', 'read')
+)
+execute function public.record_message_status_update();
 
 create trigger messages_notify_queued
 after update of status on public.messages
@@ -671,6 +710,8 @@ from public, anon, authenticated;
 revoke all on function public.prepare_message_insert()
 from public, anon, authenticated;
 revoke all on function public.record_message_insert()
+from public, anon, authenticated;
+revoke all on function public.record_message_status_update()
 from public, anon, authenticated;
 revoke all on function public.notify_queued_message()
 from public, anon, authenticated;

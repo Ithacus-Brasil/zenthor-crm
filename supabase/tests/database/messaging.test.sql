@@ -1,6 +1,6 @@
 begin;
 
-select plan(59);
+select plan(61);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -777,6 +777,7 @@ select results_eq(
 );
 
 insert into public.messages (
+  id,
   conversation_id,
   direction,
   sender_kind,
@@ -961,12 +962,13 @@ insert into public.messages (
   wa_timestamp
 )
 values (
+  'f7220000-0000-4000-8000-000000000001',
   'f7210000-0000-4000-8000-000000000005',
   'out',
   'ai',
   'text',
-  'AI first response',
-  'sent',
+  'AI queued response',
+  'queued',
   pg_catalog.now() - interval '8 minutes'
 );
 
@@ -976,11 +978,26 @@ select is(
     from public.contacts
     where id = 'f7200000-0000-4000-8000-000000000105'
   ),
+  null::timestamptz,
+  'queued AI reply does not set the first response timestamp'
+);
+
+update public.messages
+set status = 'sent'
+where id = 'f7220000-0000-4000-8000-000000000001';
+
+select is(
+  (
+    select first_response_at
+    from public.contacts
+    where id = 'f7200000-0000-4000-8000-000000000105'
+  ),
   pg_catalog.now() - interval '8 minutes',
-  'AI reply sets the first response timestamp'
+  'accepted AI reply sets the first response timestamp'
 );
 
 insert into public.messages (
+  id,
   conversation_id,
   direction,
   sender_kind,
@@ -1021,14 +1038,33 @@ insert into public.messages (
   wa_timestamp
 )
 values (
+  'f7220000-0000-4000-8000-000000000002',
   'f7210000-0000-4000-8000-000000000006',
   'out',
   'user',
   'text',
-  'User first response',
-  'sent',
+  'User reply',
+  'queued',
   pg_catalog.now() - interval '4 minutes'
 );
+
+update public.messages
+set status = 'failed'
+where id = 'f7220000-0000-4000-8000-000000000002';
+
+select is(
+  (
+    select first_response_at
+    from public.contacts
+    where id = 'f7200000-0000-4000-8000-000000000106'
+  ),
+  null::timestamptz,
+  'queued then failed reply does not set the first response timestamp'
+);
+
+update public.messages
+set status = 'sent'
+where id = 'f7220000-0000-4000-8000-000000000002';
 
 select is(
   (
@@ -1037,7 +1073,7 @@ select is(
     where id = 'f7200000-0000-4000-8000-000000000106'
   ),
   pg_catalog.now() - interval '4 minutes',
-  'user reply sets the first response timestamp'
+  'successful retry sets the first response timestamp'
 );
 
 insert into public.messages (
