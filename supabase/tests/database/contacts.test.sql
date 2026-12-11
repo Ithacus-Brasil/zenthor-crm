@@ -671,8 +671,7 @@ select lives_ok(
       contact_id,
       product_id,
       variant_id,
-      value,
-      seller_id
+      value
     )
     values (
       '00000000-0000-0000-0000-000000000724',
