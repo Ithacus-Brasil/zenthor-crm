@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export type LoginActionState = {
   error: 'invalid' | 'inactive' | null;
+  email: string;
 };
 
 export async function loginAction(
@@ -17,14 +18,14 @@ export async function loginAction(
   const next = formData.get('next');
 
   if (typeof email !== 'string' || typeof password !== 'string') {
-    return { error: 'invalid' };
+    return { error: 'invalid', email: typeof email === 'string' ? email : '' };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: 'invalid' };
+    return { error: 'invalid', email };
   }
 
   const {
@@ -32,7 +33,7 @@ export async function loginAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: 'invalid' };
+    return { error: 'invalid', email };
   }
 
   const { data: profile } = await supabase
@@ -43,7 +44,7 @@ export async function loginAction(
 
   if (!profile?.active) {
     await supabase.auth.signOut();
-    return { error: 'inactive' };
+    return { error: 'inactive', email };
   }
 
   redirect(safeNextPath(typeof next === 'string' ? next : null));

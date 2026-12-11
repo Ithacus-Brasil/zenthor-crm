@@ -18,7 +18,7 @@ type LoginFormProps = {
   showInactiveError: boolean;
 };
 
-const initialState: LoginActionState = { error: null };
+const initialState: LoginActionState = { error: null, email: '' };
 
 export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(
@@ -50,6 +50,7 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
                 autoComplete="email"
                 id="email"
                 name="email"
+                defaultValue={state.email}
                 required
                 type="email"
               />
