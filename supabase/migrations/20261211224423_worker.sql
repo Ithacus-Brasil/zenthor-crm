@@ -191,3 +191,5 @@ grant execute on function public.requeue_stale_jobs(timestamptz)
 to service_role;
 grant execute on function public.enqueue_job(text, jsonb, timestamptz, text)
 to service_role;
+grant execute on function public.notify_pending_job()
+to service_role;

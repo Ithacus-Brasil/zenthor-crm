@@ -110,10 +110,12 @@ Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security inv
 | Table | Columns |
 |---|---|
 | `jobs` | `id uuid`, `type`, `payload jsonb`, `run_at`, `status` (`pending/running/done/failed`), `attempts`, `max_attempts`, `last_error`, `idempotency_key U null`, `locked_at`, `locked_by`, `created_at`, `updated_at` |
-| `worker_heartbeats` | `worker_id PK`, `env`, `last_beat_at`, `info jsonb` |
+| `worker_heartbeats` | `worker_id PK`, `app_env`, `started_at`, `last_beat_at`, `has_lock`, `queue_depth`, `loop_lag_ms`, `channel_status null`, `details jsonb` |
 | `audit_log` | `table_name`, `record_id`, `action`, `old jsonb`, `new jsonb`, `actor_id`, `created_at` (NFR-23) |
 
-`jobs` is created in T2.1 for the inventory restock hook and has a partial index on `run_at` for pending jobs. `jobs`, `channel_auth_state`, `worker_heartbeats`: no client policies (service role only); admins read heartbeats through a `security definer` view.
+`jobs` is created in T2.1 for the inventory restock hook and has a partial index on `run_at` for pending jobs. `claim_jobs` atomically claims due jobs of registered types; `complete_job` marks success; `fail_job` retries with a caller-supplied delay or marks the job failed at `max_attempts`; `requeue_stale_jobs` returns running jobs to pending; and `enqueue_job` deduplicates by idempotency key. Inserts and updates setting a job to pending notify the `jobs` channel.
+
+`jobs` and `channel_auth_state` are service-role only. `worker_heartbeats` writes are service-role only; authenticated reads require `whatsapp.manage`.
 
 ## 10. RLS policies
 

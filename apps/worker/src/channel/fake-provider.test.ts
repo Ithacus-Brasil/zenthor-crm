@@ -56,6 +56,33 @@ describe('FakeChannelProvider', () => {
     expect(onStatus).toHaveBeenCalledWith(status);
   });
 
+  it('records read receipts and emits presence and status events', async () => {
+    const provider = new FakeChannelProvider();
+    const presenceUpdates: { chatId: string; state: 'composing' | 'paused' }[] =
+      [];
+    const statusUpdates: {
+      providerMessageId: string;
+      status: string;
+    }[] = [];
+    provider.on('presence', (update) => presenceUpdates.push(update));
+    provider.on('status-update', (update) => statusUpdates.push(update));
+
+    await provider.sendPresence('55119999', 'composing');
+    await provider.markRead('55119999', ['message-1']);
+
+    expect(presenceUpdates).toEqual([
+      { chatId: '55119999', state: 'composing' },
+    ]);
+    expect(provider.readMessages).toEqual([
+      { to: '55119999', providerMessageId: 'message-1' },
+    ]);
+    expect(statusUpdates).toHaveLength(1);
+    expect(statusUpdates[0]).toMatchObject({
+      providerMessageId: 'message-1',
+      status: 'read',
+    });
+  });
+
   it('rejects the unimplemented Baileys provider', () => {
     expect(() => createChannelProvider('baileys')).toThrow(
       'not implemented yet',

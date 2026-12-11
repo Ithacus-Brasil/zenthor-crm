@@ -1,0 +1,123 @@
+import { Pool } from 'pg';
+import pino from 'pino';
+import { createChannelProvider } from './channel/provider.js';
+import type { ConnectionState } from './channel/types.js';
+import { parseConfig } from './config.js';
+import { WorkerHeartbeat } from './heartbeat.js';
+import { WorkerHealthServer } from './health.js';
+import { handlers } from './jobs/handlers.js';
+import { JobRunner } from './jobs/runner.js';
+import { WorkerSingleton } from './singleton.js';
+
+async function main(): Promise<void> {
+  const config = parseConfig();
+  const logger = pino({ level: config.LOG_LEVEL });
+  const provider = createChannelProvider(config.CHANNEL_PROVIDER);
+  const pool = new Pool({
+    connectionString: config.DATABASE_URL,
+    connectionTimeoutMillis: 5_000,
+  });
+  const runner = new JobRunner({
+    pool,
+    workerId: config.WORKER_ID,
+    handlers,
+    batchSize: 10,
+    pollIntervalMs: config.POLL_INTERVAL_MS,
+    logger,
+  });
+  let singleton: WorkerSingleton | null = null;
+  const heartbeat = new WorkerHeartbeat({
+    pool,
+    workerId: config.WORKER_ID,
+    appEnv: config.APP_ENV,
+    intervalMs: config.HEARTBEAT_INTERVAL_MS,
+    logger,
+    hasLock: () => singleton?.hasLock ?? false,
+    channelStatus: () => provider.getStatus(),
+  });
+  const health = new WorkerHealthServer({
+    pool,
+    workerId: config.WORKER_ID,
+    port: config.HEALTH_PORT,
+    heartbeatIntervalMs: config.HEARTBEAT_INTERVAL_MS,
+    state: () => ({
+      hasLock: singleton?.hasLock ?? false,
+      lastBeatAt: heartbeat.lastBeatAt,
+      channelStatus: provider.getStatus(),
+    }),
+  });
+
+  provider.on('connection', (status: ConnectionState) => {
+    logger.info({ channelStatus: status }, 'Channel status changed');
+  });
+
+  singleton = new WorkerSingleton({
+    pool,
+    workerId: config.WORKER_ID,
+    logger,
+    retryIntervalMs: 10_000,
+    onAcquired: async () => {
+      await runner.start();
+      await provider.connect();
+      await heartbeat.beatNow();
+    },
+  });
+
+  let shutdownPromise: Promise<void> | null = null;
+  const shutdown = (signal: string): Promise<void> => {
+    if (shutdownPromise) return shutdownPromise;
+    logger.info({ signal }, 'Graceful worker shutdown started');
+    shutdownPromise = (async () => {
+      const actions: [string, () => Promise<void>][] = [
+        ['channel provider', () => provider.disconnect()],
+        ['job runner', () => runner.stop()],
+        ['singleton lock', () => singleton?.stop() ?? Promise.resolve()],
+        ['health server', () => health.stop()],
+        ['heartbeat', () => heartbeat.stop()],
+        ['database pool', () => pool.end()],
+      ];
+
+      for (const [name, action] of actions) {
+        try {
+          await action();
+        } catch (error) {
+          logger.warn({ err: error, component: name }, 'Shutdown step failed');
+        }
+      }
+      logger.info('Worker shutdown complete');
+    })();
+
+    return shutdownPromise;
+  };
+
+  process.once('SIGTERM', () => {
+    void shutdown('SIGTERM').then(() => {
+      process.exitCode = 0;
+    });
+  });
+  process.once('SIGINT', () => {
+    void shutdown('SIGINT').then(() => {
+      process.exitCode = 0;
+    });
+  });
+
+  try {
+    await heartbeat.start();
+    await health.start();
+    await singleton.start();
+    logger.info({ workerId: config.WORKER_ID }, 'Worker started');
+  } catch (error) {
+    logger.fatal({ err: error }, 'Worker startup failed');
+    await shutdown('startup failure');
+    process.exitCode = 1;
+  }
+}
+
+void main().catch((error: unknown) => {
+  const logger = pino({ level: 'error' });
+  logger.fatal(
+    { errorName: error instanceof Error ? error.name : 'unknown' },
+    'Worker startup failed before initialization',
+  );
+  process.exitCode = 1;
+});

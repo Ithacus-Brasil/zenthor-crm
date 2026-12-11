@@ -19,6 +19,7 @@ export type SentMessage = {
 
 export class FakeChannelProvider implements ChannelProvider {
   readonly sentMessages: SentMessage[] = [];
+  readonly readMessages: { to: string; providerMessageId: string }[] = [];
   private readonly events = new TypedEmitter<ChannelEvents>();
   private readonly messageIds = new Map<string, string>();
   private connectionState: ConnectionState = 'disconnected';
@@ -55,11 +56,7 @@ export class FakeChannelProvider implements ChannelProvider {
     return { providerMessageId };
   }
 
-  async editMessage(
-    _to: string,
-    providerMessageId: string,
-    newText: string,
-  ) {
+  async editMessage(_to: string, providerMessageId: string, newText: string) {
     const message = this.sentMessages.find(
       (item) => item.providerMessageId === providerMessageId,
     );
@@ -72,7 +69,16 @@ export class FakeChannelProvider implements ChannelProvider {
     this.events.emit('presence', { chatId: to, state });
   }
 
-  async markRead(_to: string, _providerMessageIds: string[]) {}
+  async markRead(to: string, providerMessageIds: string[]) {
+    for (const providerMessageId of providerMessageIds) {
+      this.readMessages.push({ to, providerMessageId });
+      this.events.emit('status-update', {
+        providerMessageId,
+        status: 'read',
+        timestamp: new Date(),
+      });
+    }
+  }
 
   async downloadMedia(ref: ProviderMediaRef) {
     return Readable.from(ref.buffer ? [ref.buffer] : []);

@@ -1,11 +1,7 @@
 import type { Readable } from 'node:stream';
 
 export type ConnectionState =
-  | 'disconnected'
-  | 'qr_pending'
-  | 'connecting'
-  | 'connected'
-  | 'logged_out';
+  'disconnected' | 'qr_pending' | 'connecting' | 'connected' | 'logged_out';
 
 export type ProviderMediaRef = {
   buffer?: Buffer;

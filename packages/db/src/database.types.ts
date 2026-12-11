@@ -1007,6 +1007,43 @@ export type Database = {
         };
         Relationships: [];
       };
+      worker_heartbeats: {
+        Row: {
+          app_env: string;
+          channel_status: string | null;
+          details: NonNullable<Json>;
+          has_lock: boolean;
+          last_beat_at: string;
+          loop_lag_ms: number;
+          queue_depth: number;
+          started_at: string;
+          worker_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          app_env: string;
+          channel_status?: string | null;
+          details?: NonNullable<Json>;
+          has_lock?: boolean;
+          last_beat_at?: string;
+          loop_lag_ms?: number;
+          queue_depth?: number;
+          started_at?: string;
+          worker_id: string;
+        };
+        Update: {
+          app_env?: string;
+          channel_status?: string | null;
+          details?: NonNullable<Json>;
+          has_lock?: boolean;
+          last_beat_at?: string;
+          loop_lag_ms?: number;
+          queue_depth?: number;
+          started_at?: string;
+          worker_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1020,7 +1057,45 @@ export type Database = {
         }[];
       };
       can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
+      claim_jobs: {
+        Args: { p_limit: number; p_types: string[]; p_worker: string };
+        Returns: {
+          attempts: number;
+          created_at: string;
+          id: string;
+          idempotency_key: string | null;
+          last_error: string | null;
+          locked_at: string | null;
+          locked_by: string | null;
+          max_attempts: number;
+          payload: NonNullable<Json>;
+          run_at: string;
+          status: Database['public']['Enums']['job_status'];
+          type: string;
+          updated_at: string;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'jobs';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      complete_job: { Args: { p_id: string }; Returns: undefined };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
+      enqueue_job: {
+        Args: {
+          p_idempotency_key?: string;
+          p_payload: Json;
+          p_run_at?: string;
+          p_type: string;
+        };
+        Returns: string;
+      };
+      fail_job: {
+        Args: { p_error: string; p_id: string; p_retry_delay: string };
+        Returns: undefined;
+      };
       has_permission: { Args: { p: string }; Returns: boolean };
       reorder_pipeline_stages: {
         Args: {
@@ -1029,6 +1104,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      requeue_stale_jobs: { Args: { p_cutoff: string }; Returns: number };
     };
     Enums: {
       activity_type:

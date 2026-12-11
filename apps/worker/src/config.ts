@@ -10,11 +10,7 @@ const configSchema = z.object({
     .default('info'),
   HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(8081),
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
-  HEARTBEAT_INTERVAL_MS: z
-    .coerce.number()
-    .int()
-    .positive()
-    .default(30_000),
+  HEARTBEAT_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
   CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
 });
 

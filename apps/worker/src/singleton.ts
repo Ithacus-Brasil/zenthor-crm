@@ -1,0 +1,179 @@
+import type { Pool, PoolClient } from 'pg';
+import type { Logger } from 'pino';
+
+export type WorkerSingletonOptions = {
+  pool: Pool;
+  workerId: string;
+  logger: Logger;
+  retryIntervalMs?: number;
+  onAcquired: () => Promise<void>;
+};
+
+export class WorkerSingleton {
+  private lockClient: PoolClient | null = null;
+  private retryTimer: NodeJS.Timeout | null = null;
+  private acquiring = false;
+  private stopped = false;
+  private lockErrorHandler: ((error: Error) => void) | null = null;
+  private lockEndHandler: (() => void) | null = null;
+
+  constructor(private readonly options: WorkerSingletonOptions) {}
+
+  get hasLock(): boolean {
+    return this.lockClient !== null;
+  }
+
+  async start(): Promise<void> {
+    if (this.stopped) return;
+    await this.tryAcquire();
+  }
+
+  async stop(): Promise<void> {
+    if (this.stopped) return;
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+
+    const client = this.lockClient;
+    if (!client) return;
+
+    this.detachLockClient(client);
+    try {
+      await client.query(
+        "select pg_advisory_unlock(hashtext('zenthor-worker'))",
+      );
+    } catch (error) {
+      this.options.logger.warn(
+        { err: error, workerId: this.options.workerId },
+        'Unable to release worker singleton lock cleanly',
+      );
+    } finally {
+      client.release();
+    }
+  }
+
+  private async tryAcquire(): Promise<void> {
+    if (this.stopped || this.lockClient || this.acquiring) return;
+    this.acquiring = true;
+
+    let client: PoolClient | null = null;
+    try {
+      client = await this.options.pool.connect();
+      if (this.stopped) {
+        client.release();
+        return;
+      }
+
+      const { rows } = await client.query<{ acquired: boolean }>(
+        "select pg_try_advisory_lock(hashtext('zenthor-worker')) as acquired",
+      );
+      if (this.stopped) {
+        if (rows[0]?.acquired) {
+          await client.query(
+            "select pg_advisory_unlock(hashtext('zenthor-worker'))",
+          );
+        }
+        client.release();
+        return;
+      }
+
+      if (!rows[0]?.acquired) {
+        client.release();
+        this.options.logger.info(
+          { workerId: this.options.workerId },
+          'standby',
+        );
+        this.scheduleRetry();
+        return;
+      }
+
+      this.lockClient = client;
+      this.attachLockClient(client);
+      const { rows: staleRows } = await client.query<{ requeued: number }>(
+        'select public.requeue_stale_jobs(pg_catalog.now()) as requeued',
+      );
+      this.options.logger.info(
+        {
+          workerId: this.options.workerId,
+          requeuedJobs: staleRows[0]?.requeued ?? 0,
+        },
+        'Worker singleton lock acquired',
+      );
+      await this.options.onAcquired();
+    } catch (error) {
+      if (client && this.lockClient === client) {
+        this.options.logger.fatal(
+          { err: error, workerId: this.options.workerId },
+          'Worker startup failed while holding the singleton lock',
+        );
+        process.exit(1);
+        return;
+      }
+
+      if (client) {
+        try {
+          client.release(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+        } catch {
+          this.options.logger.warn(
+            { workerId: this.options.workerId },
+            'Unable to release an unsuccessful lock connection',
+          );
+        }
+      }
+      this.options.logger.warn(
+        { err: error, workerId: this.options.workerId },
+        'Unable to acquire worker singleton lock; retrying',
+      );
+      this.scheduleRetry();
+    } finally {
+      this.acquiring = false;
+    }
+  }
+
+  private attachLockClient(client: PoolClient): void {
+    const errorHandler = (error: Error) => {
+      if (this.lockClient !== client) return;
+      this.options.logger.fatal(
+        { err: error, workerId: this.options.workerId },
+        'Worker singleton lock connection failed',
+      );
+      process.exit(1);
+    };
+    const endHandler = () => {
+      if (this.lockClient !== client) return;
+      this.options.logger.fatal(
+        { workerId: this.options.workerId },
+        'Worker singleton lock connection ended',
+      );
+      process.exit(1);
+    };
+
+    this.lockErrorHandler = errorHandler;
+    this.lockEndHandler = endHandler;
+    client.on('error', errorHandler);
+    client.on('end', endHandler);
+  }
+
+  private detachLockClient(client: PoolClient): void {
+    if (this.lockErrorHandler) {
+      client.removeListener('error', this.lockErrorHandler);
+    }
+    if (this.lockEndHandler) {
+      client.removeListener('end', this.lockEndHandler);
+    }
+    this.lockClient = null;
+    this.lockErrorHandler = null;
+    this.lockEndHandler = null;
+  }
+
+  private scheduleRetry(): void {
+    if (this.stopped || this.retryTimer) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.tryAcquire();
+    }, this.options.retryIntervalMs ?? 10_000);
+    this.retryTimer.unref();
+  }
+}
