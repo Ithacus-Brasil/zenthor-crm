@@ -116,6 +116,32 @@ create table public.sales (
     references public.product_variants (id, product_id) on delete restrict
 );
 
+create or replace function public.prepare_sale_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null
+    and not public.has_permission('contacts.reassign')
+  then
+    if new.seller_id is null then
+      new.seller_id := auth.uid();
+    elsif new.seller_id is distinct from auth.uid() then
+      raise exception using
+        errcode = '42501',
+        message = 'Sellers can only attribute sales to themselves';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.prepare_sale_insert()
+from public, anon, authenticated;
+
 alter table public.stock_movements
   add column sale_id uuid references public.sales (id) on delete set null;
 
@@ -670,6 +696,11 @@ create trigger sales_set_updated_at
 before update on public.sales
 for each row
 execute function public.set_updated_at();
+
+create trigger sales_prepare_insert
+before insert on public.sales
+for each row
+execute function public.prepare_sale_insert();
 
 create trigger sales_guard_update
 before update on public.sales

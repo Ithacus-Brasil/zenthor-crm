@@ -1,6 +1,6 @@
 begin;
 
-select plan(51);
+select plan(53);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -600,6 +600,30 @@ select set_config(
   true
 );
 
+select throws_ok(
+  $$
+    insert into public.sales (
+      id,
+      contact_id,
+      product_id,
+      variant_id,
+      value,
+      seller_id
+    )
+    values (
+      '00000000-0000-0000-0000-000000000725',
+      '00000000-0000-0000-0000-000000000716',
+      '00000000-0000-0000-0000-000000000720',
+      '00000000-0000-0000-0000-000000000721',
+      12990,
+      '00000000-0000-0000-0000-000000000702'
+    )
+  $$,
+  '42501',
+  'Sellers can only attribute sales to themselves',
+  'seller cannot attribute a sale to another user'
+);
+
 select lives_ok(
   $$
     insert into public.sales (
@@ -615,11 +639,19 @@ select lives_ok(
       '00000000-0000-0000-0000-000000000716',
       '00000000-0000-0000-0000-000000000720',
       '00000000-0000-0000-0000-000000000721',
-      12990,
-      auth.uid()
+      12990
     )
   $$,
   'seller can create a sale for a visible contact'
+);
+select is(
+  (
+    select seller_id
+    from public.sales
+    where id = '00000000-0000-0000-0000-000000000724'
+  ),
+  '00000000-0000-0000-0000-000000000701'::uuid,
+  'seller sale defaults to the current user'
 );
 select is(
   (
