@@ -45,6 +45,29 @@ export function parseBRL(input: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+export function normalizePhoneBR(input: string): string | null {
+  const digits = input.replace(/\D/g, '');
+  const normalized = input.trimStart().startsWith('+')
+    ? `+${digits}`
+    : digits.length === 10 || digits.length === 11
+      ? `+55${digits}`
+      : digits.length === 12 || digits.length === 13
+        ? `+${digits}`
+        : null;
+
+  return normalized && /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null;
+}
+
+export function formatPhoneBR(e164: string): string {
+  const match = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(e164);
+
+  if (!match) {
+    return e164;
+  }
+
+  return `(${match[1]}) ${match[2]}-${match[3]}`;
+}
+
 export function formatDateBR(value: Date | string): string {
   return new Intl.DateTimeFormat('pt-BR', {
     timeZone: TIMEZONE,

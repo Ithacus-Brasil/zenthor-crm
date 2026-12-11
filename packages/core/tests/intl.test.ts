@@ -4,6 +4,8 @@ import {
   formatCurrencyBRL,
   formatDateBR,
   formatDateTimeBR,
+  formatPhoneBR,
+  normalizePhoneBR,
   parseBRL,
   zonedDayKey,
 } from '../src/index.js';
@@ -34,6 +36,30 @@ describe('international formatting', () => {
       expect(parseBRL(input)).toBeNull();
     },
   );
+
+  it.each([
+    { input: '(62) 99999-0000', expected: '+5562999990000' },
+    { input: '62 3232-0000', expected: '+556232320000' },
+    { input: '5562999990000', expected: '+5562999990000' },
+    { input: '+55 (62) 99999-0000', expected: '+5562999990000' },
+  ])('normalizes $input to a Brazilian E.164 number', ({ input, expected }) => {
+    expect(normalizePhoneBR(input)).toBe(expected);
+  });
+
+  it.each(['', '123456789', '+00000000000', 'abc'])(
+    'rejects invalid phone input %s',
+    (input) => {
+      expect(normalizePhoneBR(input)).toBeNull();
+    },
+  );
+
+  it.each([
+    { input: '+5562999990000', expected: '(62) 99999-0000' },
+    { input: '+556232320000', expected: '(62) 3232-0000' },
+    { input: '+14155552671', expected: '+14155552671' },
+  ])('formats $input as a Brazilian phone', ({ input, expected }) => {
+    expect(formatPhoneBR(input)).toBe(expected);
+  });
 
   it('formats dates using the São Paulo calendar day', () => {
     const instant = '2024-03-01T01:30:00.000Z';
