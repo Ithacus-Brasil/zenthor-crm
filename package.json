@@ -14,7 +14,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts && prettier --write packages/db/src/database.types.ts"
+    "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts.tmp && mv packages/db/src/database.types.ts.tmp packages/db/src/database.types.ts && prettier --write packages/db/src/database.types.ts"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
