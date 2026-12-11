@@ -1,5 +1,6 @@
 'use client';
 
+import type { FormEvent } from 'react';
 import type { Tables } from '@zenthor/db';
 import { useFormAction } from '@/components/forms/use-form-action';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
@@ -29,6 +30,20 @@ function VariantEditForm({
   const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
     deleteVariantAction.bind(null, productId, variant.id),
   );
+
+  function onDeleteSubmit(event: FormEvent<HTMLFormElement>) {
+    const message = ptBR.inventory.colors.confirmDelete.replace(
+      '{color}',
+      () => variant.color,
+    );
+
+    if (!window.confirm(message)) {
+      event.preventDefault();
+      return;
+    }
+
+    deleteOnSubmit(event);
+  }
 
   return (
     <div className="space-y-3 rounded-lg border border-neutral-200 p-4">
@@ -99,7 +114,7 @@ function VariantEditForm({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {variant.quantity === 0 ? (
-          <form method="post" onSubmit={deleteOnSubmit}>
+          <form method="post" onSubmit={onDeleteSubmit}>
             <Button
               disabled={deletePending}
               type="submit"
