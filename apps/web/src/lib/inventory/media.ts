@@ -114,10 +114,13 @@ export function reorderPositions(
   const nextIndex = currentIndex + (direction === 'left' ? -1 : 1);
 
   if (nextIndex >= 0 && nextIndex < reordered.length) {
-    [reordered[currentIndex], reordered[nextIndex]] = [
-      reordered[nextIndex],
-      reordered[currentIndex],
-    ];
+    const currentItem = reordered[currentIndex];
+    const nextItem = reordered[nextIndex];
+
+    if (currentItem && nextItem) {
+      reordered[currentIndex] = nextItem;
+      reordered[nextIndex] = currentItem;
+    }
   }
 
   return reordered.flatMap((item, index) =>
