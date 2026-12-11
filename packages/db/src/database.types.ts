@@ -129,6 +129,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      jobs: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          id: string;
+          idempotency_key: string | null;
+          last_error: string | null;
+          locked_at: string | null;
+          locked_by: string | null;
+          max_attempts: number;
+          payload: NonNullable<Json>;
+          run_at: string;
+          status: Database['public']['Enums']['job_status'];
+          type: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string | null;
+          last_error?: string | null;
+          locked_at?: string | null;
+          locked_by?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          run_at?: string;
+          status?: Database['public']['Enums']['job_status'];
+          type: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          id?: string;
+          idempotency_key?: string | null;
+          last_error?: string | null;
+          locked_at?: string | null;
+          locked_by?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          run_at?: string;
+          status?: Database['public']['Enums']['job_status'];
+          type?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       lost_reasons: {
         Row: {
           active: boolean;
@@ -235,6 +284,176 @@ export type Database = {
           position?: number;
           system_kind?: Database['public']['Enums']['stage_system_kind'] | null;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      product_media: {
+        Row: {
+          created_at: string;
+          id: string;
+          kind: Database['public']['Enums']['media_kind'];
+          mime: string;
+          position: number;
+          product_id: string;
+          storage_path: string;
+          variant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kind: Database['public']['Enums']['media_kind'];
+          mime: string;
+          position?: number;
+          product_id: string;
+          storage_path: string;
+          variant_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kind?: Database['public']['Enums']['media_kind'];
+          mime?: string;
+          position?: number;
+          product_id?: string;
+          storage_path?: string;
+          variant_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'product_media_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'product_media_variant_product_fkey';
+            columns: ['variant_id', 'product_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
+            referencedColumns: ['id', 'product_id'];
+          },
+        ];
+      };
+      product_variants: {
+        Row: {
+          color: string;
+          color_hex: string | null;
+          created_at: string;
+          id: string;
+          product_id: string;
+          quantity: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          color: string;
+          color_hex?: string | null;
+          created_at?: string;
+          id?: string;
+          product_id: string;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Update: {
+          color?: string;
+          color_hex?: string | null;
+          created_at?: string;
+          id?: string;
+          product_id?: string;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'product_variants_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      products: {
+        Row: {
+          active: boolean;
+          battery_capacity_ah: number | null;
+          battery_removable: boolean | null;
+          battery_type: string | null;
+          battery_voltage_v: number | null;
+          brakes: string | null;
+          brand: string;
+          created_at: string;
+          dashboard: string | null;
+          default_payment_condition: string | null;
+          description: string | null;
+          id: string;
+          included_items: string[];
+          model: string;
+          position: number;
+          power_w: number | null;
+          price: number | null;
+          range_km: number | null;
+          top_speed_kmh: number | null;
+          updated_at: string;
+          version: string | null;
+          video_url: string | null;
+          wheel_size: string | null;
+          year: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          battery_capacity_ah?: number | null;
+          battery_removable?: boolean | null;
+          battery_type?: string | null;
+          battery_voltage_v?: number | null;
+          brakes?: string | null;
+          brand: string;
+          created_at?: string;
+          dashboard?: string | null;
+          default_payment_condition?: string | null;
+          description?: string | null;
+          id?: string;
+          included_items?: string[];
+          model: string;
+          position?: number;
+          power_w?: number | null;
+          price?: number | null;
+          range_km?: number | null;
+          top_speed_kmh?: number | null;
+          updated_at?: string;
+          version?: string | null;
+          video_url?: string | null;
+          wheel_size?: string | null;
+          year?: number | null;
+        };
+        Update: {
+          active?: boolean;
+          battery_capacity_ah?: number | null;
+          battery_removable?: boolean | null;
+          battery_type?: string | null;
+          battery_voltage_v?: number | null;
+          brakes?: string | null;
+          brand?: string;
+          created_at?: string;
+          dashboard?: string | null;
+          default_payment_condition?: string | null;
+          description?: string | null;
+          id?: string;
+          included_items?: string[];
+          model?: string;
+          position?: number;
+          power_w?: number | null;
+          price?: number | null;
+          range_km?: number | null;
+          top_speed_kmh?: number | null;
+          updated_at?: string;
+          version?: string | null;
+          video_url?: string | null;
+          wheel_size?: string | null;
+          year?: number | null;
         };
         Relationships: [];
       };
@@ -364,6 +583,58 @@ export type Database = {
         };
         Relationships: [];
       };
+      stock_movements: {
+        Row: {
+          actor_id: string | null;
+          after: number;
+          before: number;
+          created_at: string;
+          delta: number | null;
+          id: number;
+          note: string | null;
+          reason: Database['public']['Enums']['stock_movement_reason'];
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          after: number;
+          before: number;
+          created_at?: string;
+          delta?: never;
+          id?: never;
+          note?: string | null;
+          reason: Database['public']['Enums']['stock_movement_reason'];
+          variant_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          after?: number;
+          before?: number;
+          created_at?: string;
+          delta?: never;
+          id?: never;
+          note?: string | null;
+          reason?: Database['public']['Enums']['stock_movement_reason'];
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'stock_movements_actor_id_fkey';
+            columns: ['actor_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'stock_movements_variant_id_fkey';
+            columns: ['variant_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       store_settings: {
         Row: {
           address: string | null;
@@ -450,6 +721,7 @@ export type Database = {
       };
     };
     Enums: {
+      job_status: 'pending' | 'running' | 'done' | 'failed';
       lost_reason_kind:
         | 'price'
         | 'payment'
@@ -459,6 +731,7 @@ export type Database = {
         | 'unavailable'
         | 'just_browsing'
         | 'other';
+      media_kind: 'image' | 'video';
       pipeline_phase: 'presales' | 'sales';
       source_type: 'seeds' | 'nets' | 'spears';
       stage_system_kind:
@@ -470,6 +743,7 @@ export type Database = {
         | 'attended'
         | 'won'
         | 'lost';
+      stock_movement_reason: 'initial' | 'manual' | 'sale' | 'sale_reverted';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -600,6 +874,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      job_status: ['pending', 'running', 'done', 'failed'],
       lost_reason_kind: [
         'price',
         'payment',
@@ -610,6 +885,7 @@ export const Constants = {
         'just_browsing',
         'other',
       ],
+      media_kind: ['image', 'video'],
       pipeline_phase: ['presales', 'sales'],
       source_type: ['seeds', 'nets', 'spears'],
       stage_system_kind: [
@@ -622,6 +898,7 @@ export const Constants = {
         'won',
         'lost',
       ],
+      stock_movement_reason: ['initial', 'manual', 'sale', 'sale_reverted'],
     },
   },
 } as const;

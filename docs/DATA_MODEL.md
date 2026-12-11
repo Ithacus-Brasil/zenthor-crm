@@ -34,12 +34,12 @@ The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'
 
 | Table | Columns | Notes |
 |---|---|---|
-| `products` | `brand`, `model`, `version`, `year`, `power_w`, `top_speed_kmh`, `range_km`, `battery_voltage_v`, `battery_capacity_ah`, `battery_type`, `battery_removable bool`, `wheel_size`, `brakes`, `dashboard`, `included_items text[]`, `description`, `video_url`, `price numeric(12,2)`, `default_payment_condition text`, `active bool`, `position int` | One row per model (ZTR, ZTX, ZWS…). |
-| `product_variants` | `product_id FK`, `color`, `color_hex`, `quantity int check (>=0)`, U(`product_id`,`color`) | INV-02. |
-| `product_media` | `product_id FK`, `variant_id FK null`, `storage_path`, `mime`, `kind` (`image`/`video`), `position` | INV-03. Null variant = model-level photo. Bucket `inventory` (private, signed URLs). |
-| `stock_movements` | `variant_id FK`, `before int`, `after int`, `delta int`, `reason` (`manual`, `sale`, `sale_reverted`, `initial`), `sale_id FK null`, `actor_id FK profiles null`, `created_at` | INV-05. Written by trigger on `product_variants.quantity` change (actor from `auth.uid()` or set by function). |
+| `products` | `brand`, `model`, `version`, `year smallint`, `power_w`, `top_speed_kmh`, `range_km`, `battery_voltage_v numeric(6,1)`, `battery_capacity_ah numeric(6,1)`, `battery_type`, `battery_removable bool`, `wheel_size`, `brakes`, `dashboard`, `included_items text[]`, `description`, `video_url`, `price numeric(12,2)`, `default_payment_condition text`, `active bool`, `position int` | INV-01. One row per model (ZTR, ZTX, ZWS…). Unique by brand/model/version, treating null versions as equal. |
+| `product_variants` | `product_id FK`, `color`, `color_hex`, `quantity int check (>=0)` | INV-02. Colors are unique case-insensitively per product; `(id, product_id)` supports the media ownership FK. |
+| `product_media` | `product_id FK`, `variant_id FK null`, `storage_path text unique`, `mime`, `kind` (`image`/`video`), `position` | INV-03. Null variant = model-level media; variant must belong to the same product. The private `inventory` bucket and signed URLs are set up in T2.3. |
+| `stock_movements` | `id bigint identity`, `variant_id FK`, `before int`, `after int`, `delta int generated as (after - before)`, `reason` (`manual`, `sale`, `sale_reverted`, `initial`), `actor_id FK profiles null`, `note`, `created_at` | INV-05. Written by trigger on `product_variants.quantity` change (actor from `auth.uid()`). `sale_id` is deferred until the sales table exists. |
 
-Trigger `on_variant_restock`: when `quantity` goes `0 → >0`, enqueue `jobs(type='inventory.back_in_stock')` (LIST-03).
+Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(type='inventory.back_in_stock')` (created in T2.1; LIST-03). Sale functions tag stock movements through the transaction-local `app.stock_reason` setting (D-24).
 
 ## 4. Contacts and pipeline (CONT-*, PIPE-*)
 
@@ -109,11 +109,11 @@ Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security inv
 
 | Table | Columns |
 |---|---|
-| `jobs` | `type`, `payload jsonb`, `run_at`, `status` (`pending/running/done/failed`), `attempts`, `max_attempts`, `last_error`, `idempotency_key U null`, `locked_at`, `locked_by` |
+| `jobs` | `id uuid`, `type`, `payload jsonb`, `run_at`, `status` (`pending/running/done/failed`), `attempts`, `max_attempts`, `last_error`, `idempotency_key U null`, `locked_at`, `locked_by`, `created_at`, `updated_at` |
 | `worker_heartbeats` | `worker_id PK`, `env`, `last_beat_at`, `info jsonb` |
 | `audit_log` | `table_name`, `record_id`, `action`, `old jsonb`, `new jsonb`, `actor_id`, `created_at` (NFR-23) |
 
-`jobs`, `channel_auth_state`, `worker_heartbeats`: no client policies (service role only); admins read heartbeats through a `security definer` view.
+`jobs` is created in T2.1 for the inventory restock hook and has a partial index on `run_at` for pending jobs. `jobs`, `channel_auth_state`, `worker_heartbeats`: no client policies (service role only); admins read heartbeats through a `security definer` view.
 
 ## 10. RLS policies
 
@@ -124,8 +124,10 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `contacts` | `can_see_contact(id)` | insert: any user (sellers' new contacts default to themselves); update: `can_see_contact(id)`; changing `assignee_user_id` to someone else requires `contacts.reassign` (enforced by trigger, since RLS cannot compare old/new); delete: `users.manage` only (LGPD anonymisation function). |
 | `conversations`, `messages`, `contact_tags`, `activities`, `visits`, `sales`, `scheduled_messages`, `cadence_runs` | via parent contact: `can_see_contact(contact_id)` | insert/update via same check; `messages` insert only `direction='out'`, `sender_kind='user'`, `sender_user_id = auth.uid()`, `status='queued'`; status/provider fields updated only by service role. `activities` insert-only (no update/delete). |
 | `tasks` | `has_permission('contacts.view_all') OR assignee_id = auth.uid()` | insert by any user; update by assignee or `contacts.view_all`. |
-| `products`, `product_variants`, `product_media` | all authenticated | `inventory.edit` (managers, admins); `price` changes additionally require `prices.edit` (trigger). |
-| `stock_movements`, `audit_log` | `inventory.edit` / `settings.edit` | written only by triggers (`security definer`). |
+| `products`, `product_variants`, `product_media` | `current_role_key() is not null` | `inventory.edit` (managers, admins); product price changes additionally require `prices.edit` (trigger). |
+| `stock_movements` | `has_permission('inventory.edit')` | No authenticated write grant; written by a trigger (`security definer`). |
+| `audit_log` | `has_permission('audit.view')` | Written only by triggers (`security definer`). |
+| `jobs` | no client access | service role only; no authenticated or anon grants or policies. |
 | Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated with an active role | `pipeline_stages`: `stages.edit`; `tags`: `templates.edit` (manager+); all other listed tables: `settings.edit` (admin). `app_settings` has no user insert/delete. |
 | `quick_replies`, `automation_messages`, `cadences` | all authenticated | `templates.edit` (manager+) |
 | `monthly_targets` | all authenticated | `targets.edit` (manager+) |

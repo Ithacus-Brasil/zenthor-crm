@@ -10,12 +10,13 @@ _Last updated: 11/12/2026_
 - T1.4 — Permission-filtered app shell, navigation, and protected placeholder routes.
 - T1.5 — Store settings, opening hours, holidays, and user management.
 - T1.6 — Pipeline stages, lost reasons, tags, source details, and app settings.
+- T2.1 — Inventory schema, stock movements, restock jobs, RLS, and pgTAP tests.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T2.1 — Inventory schema, triggers, RLS, and pgTAP tests (first Phase 2 task in PLAN.md).
+- T2.2 — Inventory UI: model list, model form, variants, and stock history.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
