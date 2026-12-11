@@ -1,10 +1,10 @@
-import type { SettingsActionState } from '@/app/(app)/configuracoes/actions';
+import type { FormActionState } from '@/lib/forms';
 
 export function SettingsActionMessage({
   state,
   successMessage,
 }: {
-  state: SettingsActionState;
+  state: FormActionState;
   successMessage: string;
 }) {
   if (state?.ok) {

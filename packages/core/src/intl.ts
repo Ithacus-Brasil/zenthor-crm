@@ -30,6 +30,21 @@ export function formatCurrencyBRL(value: number): string {
   }).format(value);
 }
 
+export function parseBRL(input: string): number | null {
+  const value = input
+    .trim()
+    .replace(/^R\$\s*/i, '')
+    .trim();
+
+  if (!value || !/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value)) {
+    return null;
+  }
+
+  const parsed = Number(value.replace(/\./g, '').replace(',', '.'));
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function formatDateBR(value: Date | string): string {
   return new Intl.DateTimeFormat('pt-BR', {
     timeZone: TIMEZONE,

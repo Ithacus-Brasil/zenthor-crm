@@ -11,12 +11,13 @@ _Last updated: 11/12/2026_
 - T1.5 — Store settings, opening hours, holidays, and user management.
 - T1.6 — Pipeline stages, lost reasons, tags, source details, and app settings.
 - T2.1 — Inventory schema, stock movements, restock jobs, RLS, and pgTAP tests.
+- T2.2 — Inventory model list, product forms, color variants, and stock history.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 
 ## Next
-- T2.2 — Inventory UI: model list, model form, variants, and stock history.
+- T2.3 — Inventory media storage and uploads.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

@@ -4,6 +4,7 @@ import {
   formatCurrencyBRL,
   formatDateBR,
   formatDateTimeBR,
+  parseBRL,
   zonedDayKey,
 } from '../src/index.js';
 
@@ -17,6 +18,22 @@ describe('international formatting', () => {
 
     expect(normalized).toMatch(/^R\$\s13\.990,00$/);
   });
+
+  it.each([
+    { input: '12.990,00', expected: 12990 },
+    { input: '12990', expected: 12990 },
+    { input: '12990,5', expected: 12990.5 },
+    { input: 'R$ 1.234,56', expected: 1234.56 },
+  ])('parses $input as BRL', ({ input, expected }) => {
+    expect(parseBRL(input)).toBe(expected);
+  });
+
+  it.each(['', 'abc', '1.234,567', '-12990', 'R$ -1,00'])(
+    'rejects invalid BRL input %s',
+    (input) => {
+      expect(parseBRL(input)).toBeNull();
+    },
+  );
 
   it('formats dates using the São Paulo calendar day', () => {
     const instant = '2024-03-01T01:30:00.000Z';

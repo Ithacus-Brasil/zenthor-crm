@@ -17,7 +17,7 @@ import {
   updateSourceDetailAction,
 } from '@/app/(app)/configuracoes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useSettingsFormAction } from '@/components/settings/use-settings-form-action';
+import { useFormAction } from '@/components/forms/use-form-action';
 import type { SourceType } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -29,10 +29,10 @@ type SourceDetail = {
 };
 
 function SourceDetailRow({ source }: { source: SourceDetail }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(
+  const [state, onSubmit, pending] = useFormAction(
     updateSourceDetailAction.bind(null, source.id),
   );
-  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+  const [activeState, activeOnSubmit, activePending] = useFormAction(
     setSourceDetailActiveAction.bind(null, source.id),
   );
 
@@ -105,7 +105,7 @@ function SourceGroup({
   label: string;
   sources: SourceDetail[];
 }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(
+  const [state, onSubmit, pending] = useFormAction(
     addSourceDetailAction.bind(null, sourceType),
     { resetOnSuccess: true },
   );

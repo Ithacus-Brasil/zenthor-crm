@@ -20,7 +20,7 @@ import {
   updatePipelineStageAction,
 } from '@/app/(app)/configuracoes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useSettingsFormAction } from '@/components/settings/use-settings-form-action';
+import { useFormAction } from '@/components/forms/use-form-action';
 import type { PipelinePhase } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -46,16 +46,16 @@ function PipelineStageRow({
   stageCount: number;
   editable: boolean;
 }) {
-  const [renameState, renameOnSubmit, renamePending] = useSettingsFormAction(
+  const [renameState, renameOnSubmit, renamePending] = useFormAction(
     updatePipelineStageAction.bind(null, stage.id),
   );
-  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+  const [activeState, activeOnSubmit, activePending] = useFormAction(
     setPipelineStageActiveAction.bind(null, stage.id),
   );
-  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
     deletePipelineStageAction.bind(null, stage.id),
   );
-  const [moveState, moveOnSubmit, movePending] = useSettingsFormAction(
+  const [moveState, moveOnSubmit, movePending] = useFormAction(
     movePipelineStageAction.bind(null, phase, stage.id),
   );
 
@@ -192,7 +192,7 @@ function PipelineStageSection({
   stages: PipelineStage[];
   editable: boolean;
 }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(
+  const [state, onSubmit, pending] = useFormAction(
     addPipelineStageAction.bind(null, phase),
     { resetOnSuccess: true },
   );
@@ -256,9 +256,7 @@ function AutoLostDaysCard({
   autoLostDays: number;
   editable: boolean;
 }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(
-    saveAutoLostDaysAction,
-  );
+  const [state, onSubmit, pending] = useFormAction(saveAutoLostDaysAction);
 
   return (
     <Card>

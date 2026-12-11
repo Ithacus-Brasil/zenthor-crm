@@ -18,7 +18,7 @@ import {
   updateLostReasonAction,
 } from '@/app/(app)/configuracoes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useSettingsFormAction } from '@/components/settings/use-settings-form-action';
+import { useFormAction } from '@/components/forms/use-form-action';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type LostReason = {
@@ -31,13 +31,13 @@ type LostReason = {
 };
 
 function LostReasonRow({ reason }: { reason: LostReason }) {
-  const [saveState, saveOnSubmit, savePending] = useSettingsFormAction(
+  const [saveState, saveOnSubmit, savePending] = useFormAction(
     updateLostReasonAction.bind(null, reason.id),
   );
-  const [activeState, activeOnSubmit, activePending] = useSettingsFormAction(
+  const [activeState, activeOnSubmit, activePending] = useFormAction(
     setLostReasonActiveAction.bind(null, reason.id),
   );
-  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
     deleteLostReasonAction.bind(null, reason.id),
   );
 
@@ -135,10 +135,9 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
 }
 
 export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
-  const [state, onSubmit, pending] = useSettingsFormAction(
-    addLostReasonAction,
-    { resetOnSuccess: true },
-  );
+  const [state, onSubmit, pending] = useFormAction(addLostReasonAction, {
+    resetOnSuccess: true,
+  });
 
   return (
     <Card>

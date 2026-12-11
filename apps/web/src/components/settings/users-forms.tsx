@@ -21,10 +21,10 @@ import {
   createUserAction,
   updateUserActiveAction,
   updateUserRoleAction,
-  type SettingsActionState,
 } from '@/app/(app)/configuracoes/actions';
 import type { UserRole } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import type { FormActionState } from '@/lib/forms';
 import {
   Table,
   TableBody,
@@ -33,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useSettingsFormAction } from './use-settings-form-action';
+import { useFormAction } from '@/components/forms/use-form-action';
 
 type Profile = {
   id: string;
@@ -57,7 +57,7 @@ function ActionMessage({
   state,
   successMessage,
 }: {
-  state: SettingsActionState;
+  state: FormActionState;
   successMessage: string;
 }) {
   if (state?.ok) {
@@ -80,7 +80,7 @@ function ActionMessage({
 }
 
 function RoleSelectForm({ profile }: { profile: Profile }) {
-  const [state, onSubmit, isPending] = useSettingsFormAction(
+  const [state, onSubmit, isPending] = useFormAction(
     updateUserRoleAction.bind(null, profile.id),
   );
 
@@ -123,7 +123,7 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
 }
 
 function UserStatusAction({ profile }: { profile: Profile }) {
-  const [state, onSubmit, isPending] = useSettingsFormAction(
+  const [state, onSubmit, isPending] = useFormAction(
     updateUserActiveAction.bind(null, profile.id, !profile.active),
   );
 
@@ -234,7 +234,7 @@ export function UsersTable({
 }
 
 export function NewUserForm() {
-  const [state, onSubmit, isPending] = useSettingsFormAction(createUserAction, {
+  const [state, onSubmit, isPending] = useFormAction(createUserAction, {
     resetOnSuccess: true,
   });
 

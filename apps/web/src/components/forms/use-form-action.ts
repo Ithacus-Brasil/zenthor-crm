@@ -2,20 +2,20 @@
 
 import { startTransition, useActionState, useEffect, useRef } from 'react';
 import type { FormEvent } from 'react';
-import type { SettingsActionState } from '@/app/(app)/configuracoes/actions';
+import type { FormActionState } from '@/lib/forms';
 
-type SettingsFormAction = (
-  previousState: SettingsActionState,
+type FormAction = (
+  previousState: FormActionState,
   formData: FormData,
-) => Promise<SettingsActionState>;
+) => Promise<FormActionState>;
 
-type SettingsFormOptions = {
+type FormActionOptions = {
   resetOnSuccess?: boolean;
 };
 
-export function useSettingsFormAction(
-  action: SettingsFormAction,
-  options: SettingsFormOptions = {},
+export function useFormAction(
+  action: FormAction,
+  options: FormActionOptions = {},
 ) {
   const [state, formAction, pending] = useActionState(action, null);
   const formRef = useRef<HTMLFormElement | null>(null);

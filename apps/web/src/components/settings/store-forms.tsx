@@ -17,11 +17,11 @@ import {
   removeHolidayAction,
   saveOpeningHoursAction,
   saveStoreInfoAction,
-  type SettingsActionState,
 } from '@/app/(app)/configuracoes/actions';
 import type { StoreInfoInput } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { useSettingsFormAction } from './use-settings-form-action';
+import type { FormActionState } from '@/lib/forms';
+import { useFormAction } from '@/components/forms/use-form-action';
 
 type StoreFormValues = Pick<
   StoreInfoInput,
@@ -45,7 +45,7 @@ function ActionMessage({
   state,
   successMessage,
 }: {
-  state: SettingsActionState;
+  state: FormActionState;
   successMessage: string;
 }) {
   if (state?.ok) {
@@ -74,8 +74,7 @@ export function StoreInfoForm({
   store: StoreFormValues;
   editable: boolean;
 }) {
-  const [state, onSubmit, isPending] =
-    useSettingsFormAction(saveStoreInfoAction);
+  const [state, onSubmit, isPending] = useFormAction(saveStoreInfoAction);
   const fields = [
     {
       name: 'store_name',
@@ -154,9 +153,7 @@ export function OpeningHoursForm({
   hours: OpeningHour[];
   editable: boolean;
 }) {
-  const [state, onSubmit, isPending] = useSettingsFormAction(
-    saveOpeningHoursAction,
-  );
+  const [state, onSubmit, isPending] = useFormAction(saveOpeningHoursAction);
 
   return (
     <Card>
@@ -244,7 +241,7 @@ export function OpeningHoursForm({
 }
 
 function RemoveHolidayButton({ holiday }: { holiday: Holiday }) {
-  const [state, onSubmit, isPending] = useSettingsFormAction(
+  const [state, onSubmit, isPending] = useFormAction(
     removeHolidayAction.bind(null, holiday.id),
   );
 
@@ -276,7 +273,7 @@ export function HolidaysPanel({
   holidays: Holiday[];
   editable: boolean;
 }) {
-  const [state, onSubmit, isPending] = useSettingsFormAction(addHolidayAction, {
+  const [state, onSubmit, isPending] = useFormAction(addHolidayAction, {
     resetOnSuccess: true,
   });
 

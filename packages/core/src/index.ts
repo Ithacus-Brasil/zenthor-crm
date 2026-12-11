@@ -3,5 +3,6 @@ export {
   formatCurrencyBRL,
   formatDateBR,
   formatDateTimeBR,
+  parseBRL,
   zonedDayKey,
 } from './intl';

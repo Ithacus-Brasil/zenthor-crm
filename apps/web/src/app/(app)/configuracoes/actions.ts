@@ -13,8 +13,9 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import type { FormActionState } from '@/lib/forms';
 
-export type SettingsActionState = { ok?: true; error?: string } | null;
+export type SettingsActionState = FormActionState;
 
 async function checkPermission(permission: string, message: string) {
   const user = await getCurrentUser();

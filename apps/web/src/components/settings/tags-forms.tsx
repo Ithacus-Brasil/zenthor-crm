@@ -17,7 +17,7 @@ import {
   updateTagAction,
 } from '@/app/(app)/configuracoes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useSettingsFormAction } from '@/components/settings/use-settings-form-action';
+import { useFormAction } from '@/components/forms/use-form-action';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type Tag = {
@@ -28,10 +28,10 @@ type Tag = {
 
 function TagRow({ tag }: { tag: Tag }) {
   const [color, setColor] = useState(tag.color);
-  const [state, onSubmit, pending] = useSettingsFormAction(
+  const [state, onSubmit, pending] = useFormAction(
     updateTagAction.bind(null, tag.id),
   );
-  const [deleteState, deleteOnSubmit, deletePending] = useSettingsFormAction(
+  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
     deleteTagAction.bind(null, tag.id),
   );
 
@@ -99,7 +99,7 @@ function TagRow({ tag }: { tag: Tag }) {
 
 export function TagsForm({ tags }: { tags: Tag[] }) {
   const [addColor, setAddColor] = useState('#64748b');
-  const [state, onSubmit, pending] = useSettingsFormAction(addTagAction, {
+  const [state, onSubmit, pending] = useFormAction(addTagAction, {
     resetOnSuccess: true,
   });
 
