@@ -1,6 +1,6 @@
 begin;
 
-select plan(57);
+select plan(59);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -566,6 +566,54 @@ select throws_ok(
   '42501',
   'new row violates row-level security policy for table "messages"',
   'seller cannot insert on another sellers conversation'
+);
+
+select throws_ok(
+  $$
+    insert into public.messages (
+      conversation_id,
+      direction,
+      sender_kind,
+      sender_user_id,
+      status,
+      body
+    )
+    values (
+      'f7210000-0000-4000-8000-000000000002',
+      'out',
+      'user',
+      'f7200000-0000-4000-8000-000000000001',
+      'queued',
+      'Private conversation'
+    )
+  $$,
+  '23503',
+  'Conversation does not exist',
+  'private conversations use the missing-conversation error'
+);
+
+select throws_ok(
+  $$
+    insert into public.messages (
+      conversation_id,
+      direction,
+      sender_kind,
+      sender_user_id,
+      status,
+      body
+    )
+    values (
+      'f7250000-0000-4000-8000-000000000001',
+      'out',
+      'user',
+      'f7200000-0000-4000-8000-000000000001',
+      'queued',
+      'Missing conversation'
+    )
+  $$,
+  '23503',
+  'Conversation does not exist',
+  'random missing conversations use the same error'
 );
 
 select throws_ok(

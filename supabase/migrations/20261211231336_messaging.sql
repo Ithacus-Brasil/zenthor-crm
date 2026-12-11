@@ -248,7 +248,12 @@ begin
   from public.conversations as conversation
   where conversation.id = new.conversation_id;
 
-  if not found then
+  if not found
+    or (
+      auth.uid() is not null
+      and not public.can_see_conversation(new.conversation_id)
+    )
+  then
     raise exception using
       errcode = '23503',
       message = 'Conversation does not exist';
