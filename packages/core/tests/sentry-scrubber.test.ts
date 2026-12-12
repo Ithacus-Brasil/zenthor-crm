@@ -189,4 +189,22 @@ describe('Sentry scrubbing', () => {
       },
     });
   });
+
+  it('strips query strings and hashes from navigation breadcrumb paths', () => {
+    expect(
+      scrubSentryBreadcrumb({
+        category: 'navigation',
+        data: {
+          from: '/contatos?q=Maria',
+          to: '/pipeline?name=Maria#contact',
+        },
+      }),
+    ).toEqual({
+      category: 'navigation',
+      data: {
+        from: '/contatos',
+        to: '/pipeline',
+      },
+    });
+  });
 });

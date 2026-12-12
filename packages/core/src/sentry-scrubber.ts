@@ -99,6 +99,11 @@ function stripQueryString(value: string): string {
   return index === -1 ? value : value.slice(0, index);
 }
 
+function stripQueryAndHash(value: string): string {
+  const index = value.search(/[?#]/);
+  return index === -1 ? value : value.slice(0, index);
+}
+
 function scrubRequest(value: unknown): unknown {
   if (!isRecord(value)) return value;
 
@@ -260,8 +265,18 @@ export function scrubSentryBreadcrumb<T extends object>(
   }
 
   if (typeof scrubbed.category === 'string') {
-    if (scrubbed.category.toLowerCase() === 'console') return null;
-    if (['http', 'fetch'].includes(scrubbed.category.toLowerCase())) {
+    const category = scrubbed.category.toLowerCase();
+    if (category === 'console') return null;
+
+    if (category === 'navigation' && isRecord(scrubbed.data)) {
+      for (const key of ['from', 'to']) {
+        if (typeof scrubbed.data[key] === 'string') {
+          scrubbed.data[key] = stripQueryAndHash(scrubbed.data[key]);
+        }
+      }
+    }
+
+    if (['http', 'fetch'].includes(category)) {
       if (isRecord(scrubbed.data) && typeof scrubbed.data.url === 'string') {
         scrubbed.data.url = stripQueryString(scrubbed.data.url);
       }
