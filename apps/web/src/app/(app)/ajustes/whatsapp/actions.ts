@@ -8,9 +8,16 @@ import { createClient } from '@/lib/supabase/server';
 
 const channelIdSchema = z.string().uuid();
 
-async function requestChannelCommand(
+type ChannelCommand = 'connect' | 'reconnect' | 'logout';
+
+type ChannelCommandRequest = {
+  command: ChannelCommand;
+  createdAt?: Date;
+};
+
+async function requestChannelCommands(
   channelId: string,
-  command: 'connect' | 'reconnect' | 'logout',
+  commands: ChannelCommandRequest[],
 ) {
   const user = await getCurrentUser();
   if (!user.permissions.includes('whatsapp.manage')) {
@@ -33,15 +40,26 @@ async function requestChannelCommand(
     throw new Error(ptBR.settings.whatsapp.commandError);
   }
 
-  const { error } = await supabase
-    .from('channel_commands')
-    .insert({ channel_id: channel.id, command });
+  const { error } = await supabase.from('channel_commands').insert(
+    commands.map(({ command, createdAt }) => ({
+      channel_id: channel.id,
+      command,
+      ...(createdAt ? { created_at: createdAt.toISOString() } : {}),
+    })),
+  );
 
   if (error) {
     throw new Error(ptBR.settings.whatsapp.commandError);
   }
 
   revalidatePath('/ajustes/whatsapp');
+}
+
+async function requestChannelCommand(
+  channelId: string,
+  command: ChannelCommand,
+) {
+  await requestChannelCommands(channelId, [{ command }]);
 }
 
 export async function connectChannelAction(
@@ -63,4 +81,18 @@ export async function logoutChannelAction(
   _formData: FormData,
 ) {
   await requestChannelCommand(channelId, 'logout');
+}
+
+export async function switchChannelNumberAction(
+  channelId: string,
+  _formData: FormData,
+) {
+  void _formData;
+  const logoutCreatedAt = new Date();
+  const connectCreatedAt = new Date(logoutCreatedAt.getTime() + 1);
+
+  await requestChannelCommands(channelId, [
+    { command: 'logout', createdAt: logoutCreatedAt },
+    { command: 'connect', createdAt: connectCreatedAt },
+  ]);
 }

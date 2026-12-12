@@ -83,6 +83,8 @@ export const ptBR = {
       today: 'hoje',
       yesterday: 'ontem',
       changeNumber: 'Trocar número',
+      switchNumberConfirmation:
+        'O número atual será desconectado do CRM e um novo QR code será gerado para conectar outro número.',
       metricsLoadError: 'Não foi possível carregar todos os indicadores.',
       connect: 'Conectar',
       reconnect: 'Reconectar',

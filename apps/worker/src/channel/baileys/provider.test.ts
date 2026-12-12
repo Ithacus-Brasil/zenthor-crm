@@ -51,6 +51,36 @@ describe('BaileysProvider', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
+  it('clears persisted auth before finishing logout', async () => {
+    const provider = new BaileysProvider({
+      pool: {} as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    const calls: string[] = [];
+    const logout = vi.fn(async () => {
+      calls.push('logout');
+    });
+    const clear = vi.fn(async () => {
+      calls.push('clear');
+    });
+    const internals = provider as unknown as {
+      authState: { clear: () => Promise<void> };
+      socket: WASocket;
+    };
+    internals.authState = { clear };
+    internals.socket = {
+      logout,
+      ws: { isOpen: true },
+    } as unknown as WASocket;
+
+    await provider.disconnect({ logout: true });
+
+    expect(calls).toEqual(['logout', 'clear']);
+    expect(clear).toHaveBeenCalledOnce();
+    expect(provider.getStatus()).toBe('logged_out');
+  });
+
   it('requires a connected socket for send operations', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,

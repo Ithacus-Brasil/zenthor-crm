@@ -270,6 +270,77 @@ describe('WhatsApp channel integration', () => {
     }
   });
 
+  it('logs out before reconnecting and requests a fresh QR', async () => {
+    const fakeConnectDelayMs = 1000;
+    await pool.query(
+      `update public.channels
+       set
+         status = 'connected',
+         last_connected_at = pg_catalog.now(),
+         phone_e164 = $2
+       where id = $1`,
+      [channelId, '+5511999999999'],
+    );
+    const service = new ChannelService({
+      pool,
+      providerType: 'fake',
+      channelId,
+      fakeConnectDelayMs,
+      pollIntervalMs: 20,
+      logger: pino({ enabled: false }),
+      onFatal: async () => undefined,
+    });
+
+    await service.start();
+
+    try {
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      const provider = service.getProvider();
+      if (!provider)
+        throw new Error('The fake channel provider was not created.');
+      expect(await provider.isRegistered()).toBe(true);
+
+      const logoutCreatedAt = new Date();
+      const connectCreatedAt = new Date(logoutCreatedAt.getTime() + 1);
+      const { rows } = await pool.query<{
+        id: string;
+        command: 'connect' | 'logout';
+      }>(
+        `insert into public.channel_commands (channel_id, command, created_at)
+         values
+           ($1, 'logout', $2),
+           ($1, 'connect', $3)
+         returning id, command::text as command`,
+        [channelId, logoutCreatedAt, connectCreatedAt],
+      );
+      commandIds.push(...rows.map(({ id }) => id));
+      const logoutId = rows.find(({ command }) => command === 'logout')?.id;
+      const connectId = rows.find(({ command }) => command === 'connect')?.id;
+      if (!logoutId || !connectId) {
+        throw new Error('The logout/connect command pair was not inserted.');
+      }
+
+      await waitFor(async () => {
+        const [channel, logout, connect] = await Promise.all([
+          readChannel(),
+          readCommand(logoutId),
+          readCommand(connectId),
+        ]);
+        return (
+          channel?.status === 'qr_pending' &&
+          channel.qr_code === 'zenthor-fake-qr' &&
+          logout?.status === 'done' &&
+          connect?.status === 'done'
+        );
+      });
+
+      expect(await provider.isRegistered()).toBe(false);
+      expect((await readChannel())?.qr_code).toBe('zenthor-fake-qr');
+    } finally {
+      await service.stop();
+    }
+  });
+
   it('starts outbound sending when connected and stops after logout', async () => {
     const digits = `1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
     const chatJid = `${digits}@s.whatsapp.net`;

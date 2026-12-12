@@ -7,13 +7,14 @@ import QRCode from 'qrcode';
 import { formatPhoneBR } from '@zenthor/core';
 import { Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { channelStatusLabel } from '@/lib/i18n/channel-status';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/client';
 import {
   connectChannelAction,
   logoutChannelAction,
-  reconnectChannelAction,
+  switchChannelNumberAction,
 } from '@/app/(app)/ajustes/whatsapp/actions';
 
 type WhatsappConnectionProps = {
@@ -44,6 +45,9 @@ export function WhatsappConnection({
   const router = useRouter();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState(false);
+  const [switchNumberOpen, setSwitchNumberOpen] = useState(false);
+  const [switchNumberPending, setSwitchNumberPending] = useState(false);
+  const [switchNumberError, setSwitchNumberError] = useState(false);
   const [commandPollingUntil, setCommandPollingUntil] = useState<number | null>(
     null,
   );
@@ -170,6 +174,19 @@ export function WhatsappConnection({
     setCommandPollingUntil(Date.now() + 60_000);
   };
 
+  const confirmNumberSwitch = async () => {
+    setSwitchNumberPending(true);
+    setSwitchNumberError(false);
+    try {
+      await startPollingAfterSuccess(switchChannelNumberAction, new FormData());
+      setSwitchNumberOpen(false);
+    } catch {
+      setSwitchNumberError(true);
+    } finally {
+      setSwitchNumberPending(false);
+    }
+  };
+
   return (
     <section className="rounded-card border border-fio bg-branco px-5 py-[18px]">
       <div className="flex flex-wrap items-center gap-4">
@@ -191,15 +208,16 @@ export function WhatsappConnection({
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {status === 'connected' ? (
             <>
-              <form
-                action={(formData) =>
-                  startPollingAfterSuccess(reconnectChannelAction, formData)
-                }
+              <Button
+                onClick={() => {
+                  setSwitchNumberError(false);
+                  setSwitchNumberOpen(true);
+                }}
+                type="button"
+                variant="secondary"
               >
-                <Button type="submit" variant="secondary">
-                  {ptBR.settings.whatsapp.changeNumber}
-                </Button>
-              </form>
+                {ptBR.settings.whatsapp.changeNumber}
+              </Button>
               <form
                 action={(formData) =>
                   startPollingAfterSuccess(logoutChannelAction, formData)
@@ -257,6 +275,23 @@ export function WhatsappConnection({
           <p className="text-meta">{ptBR.settings.whatsapp.qrExpires}</p>
         </div>
       ) : null}
+      <Modal
+        confirmDisabled={switchNumberPending}
+        confirmLabel={ptBR.settings.whatsapp.changeNumber}
+        onConfirm={() => void confirmNumberSwitch()}
+        onOpenChange={setSwitchNumberOpen}
+        open={switchNumberOpen}
+        title={ptBR.settings.whatsapp.changeNumber}
+      >
+        <p className="text-[13px] text-texto2">
+          {ptBR.settings.whatsapp.switchNumberConfirmation}
+        </p>
+        {switchNumberError ? (
+          <p className="text-[13px] text-alerta" role="alert">
+            {ptBR.settings.whatsapp.commandError}
+          </p>
+        ) : null}
+      </Modal>
     </section>
   );
 }
