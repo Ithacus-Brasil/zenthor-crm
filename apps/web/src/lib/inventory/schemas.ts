@@ -122,35 +122,38 @@ const colorHex = optionalText(validation.invalidText).refine(
   { message: validation.invalidColorHex },
 );
 
-export const productSchema = objectInput.pipe(
-  z.object({
-    brand: requiredText(validation.brandRequired),
-    model: requiredText(validation.modelRequired),
-    version: optionalText(validation.invalidText),
-    year: optionalInteger(2000, 2100, validation.invalidYear),
-    power_w: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
-    top_speed_kmh: optionalInteger(
-      1,
-      2147483647,
-      validation.invalidPositiveInteger,
-    ),
-    range_km: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
-    battery_voltage_v: optionalDecimal(validation.invalidPositiveNumber),
-    battery_capacity_ah: optionalDecimal(validation.invalidPositiveNumber),
-    battery_type: optionalText(validation.invalidText),
-    battery_removable: optionalNullableBoolean,
-    charge_time: optionalText(validation.invalidText),
-    wheel_size: optionalText(validation.invalidText),
-    brakes: optionalText(validation.invalidText),
-    suspension: optionalText(validation.invalidText),
-    dashboard: optionalText(validation.invalidText),
-    included_items: includedItems,
-    description: optionalText(validation.invalidText),
-    video_url: videoUrl,
-    price: optionalPrice,
-    default_payment_condition: optionalText(validation.invalidText),
-    active: optionalCheckbox,
-  }),
+const productFieldsSchema = z.object({
+  brand: requiredText(validation.brandRequired),
+  model: requiredText(validation.modelRequired),
+  version: optionalText(validation.invalidText),
+  year: optionalInteger(2000, 2100, validation.invalidYear),
+  power_w: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
+  top_speed_kmh: optionalInteger(
+    1,
+    2147483647,
+    validation.invalidPositiveInteger,
+  ),
+  range_km: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
+  battery_voltage_v: optionalDecimal(validation.invalidPositiveNumber),
+  battery_capacity_ah: optionalDecimal(validation.invalidPositiveNumber),
+  battery_type: optionalText(validation.invalidText),
+  battery_removable: optionalNullableBoolean,
+  charge_time: optionalText(validation.invalidText),
+  wheel_size: optionalText(validation.invalidText),
+  brakes: optionalText(validation.invalidText),
+  suspension: optionalText(validation.invalidText),
+  dashboard: optionalText(validation.invalidText),
+  included_items: includedItems,
+  description: optionalText(validation.invalidText),
+  video_url: videoUrl,
+  price: optionalPrice,
+  default_payment_condition: optionalText(validation.invalidText),
+  active: optionalCheckbox,
+});
+
+export const productSchema = objectInput.pipe(productFieldsSchema);
+export const productUpdateSchema = objectInput.pipe(
+  productFieldsSchema.omit({ price: true }),
 );
 
 export const productPriceSchema = objectInput.pipe(
@@ -198,7 +201,7 @@ export const reorderMediaSchema = objectInput.pipe(
   z
     .object({
       productId: z.string().uuid(validation.invalidId),
-      variantId: z.string().uuid(validation.invalidId),
+      variantId: z.string().uuid(validation.invalidId).nullable(),
       mediaIds: z.array(z.string().uuid(validation.invalidId)).min(1).max(100),
     })
     .superRefine((value, context) => {

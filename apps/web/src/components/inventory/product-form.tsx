@@ -350,19 +350,7 @@ export function ProductForm({
         compactLast={compactSections}
         title={ptBR.inventory.groups.pricePayment}
       >
-        {hidePrice ? (
-          canEditPrice ? (
-            <input
-              name="price"
-              type="hidden"
-              value={
-                product?.price === null || product?.price === undefined
-                  ? ''
-                  : formatCurrencyBRL(product.price)
-              }
-            />
-          ) : null
-        ) : (
+        {hidePrice ? null : (
           <div className="space-y-2">
             <Label htmlFor="price">{ptBR.inventory.fields.price}</Label>
             <Input

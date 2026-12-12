@@ -9,6 +9,7 @@ import {
   loadedQuantitySchema,
   productSchema,
   productPriceSchema,
+  productUpdateSchema,
   variantSchema,
 } from '@/lib/inventory/schemas';
 import { createClient } from '@/lib/supabase/server';
@@ -92,14 +93,14 @@ export async function updateProductAction(
   _previousState: FormActionState,
   formData: FormData,
 ): Promise<FormActionState> {
-  const { user, error: permissionError } = await checkInventoryPermission();
+  const { error: permissionError } = await checkInventoryPermission();
 
   if (permissionError) {
     return { error: permissionError };
   }
 
   const id = parseRecordId(productId);
-  const result = productSchema.safeParse(Object.fromEntries(formData));
+  const result = productUpdateSchema.safeParse(Object.fromEntries(formData));
 
   if (!id || !result.success) {
     return {
@@ -109,14 +110,10 @@ export async function updateProductAction(
     };
   }
 
-  const { price, ...fields } = result.data;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('products')
-    .update({
-      ...fields,
-      ...(user.permissions.includes('prices.edit') ? { price } : {}),
-    })
+    .update(result.data)
     .eq('id', id)
     .select('id')
     .maybeSingle();
