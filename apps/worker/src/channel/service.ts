@@ -11,6 +11,7 @@ import type {
   ConnectionState,
   HistoryBatch,
   InboundMessage,
+  PresenceUpdate,
 } from './types.js';
 
 type ChannelRow = {
@@ -93,6 +94,17 @@ export class ChannelService {
       return false;
     }
     this.provider.simulateHistory(batch);
+    return true;
+  }
+
+  simulatePresence(update: PresenceUpdate): boolean {
+    if (
+      this.options.providerType !== 'fake' ||
+      !(this.provider instanceof FakeChannelProvider)
+    ) {
+      return false;
+    }
+    this.provider.simulatePresence(update);
     return true;
   }
 
@@ -294,8 +306,33 @@ export class ChannelService {
 
   private attachProviderEvents(provider: ChannelProvider): void {
     provider.on('message', (message) => {
-      if (!this.inboundProcessor) return;
-      void this.inboundProcessor.handle(message);
+      const processor = this.inboundProcessor;
+      if (!processor) return;
+      void processor
+        .handle(message)
+        .then(() => {
+          if (!message.fromMe) {
+            return this.clearTypingForRecordedInbound(
+              message.chatJid,
+              message.providerMessageId,
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          this.options.logger.error(
+            { err: error, channelId: this.channelId },
+            'Unable to clear contact typing state after inbound message',
+          );
+        });
+    });
+    provider.on('presence', (update) => {
+      if (this.stopped || !this.channelId) return;
+      void this.persistContactTyping(update).catch((error: unknown) => {
+        this.options.logger.warn(
+          { err: error, channelId: this.channelId },
+          'Unable to persist WhatsApp contact presence',
+        );
+      });
     });
     provider.on('status-update', (update) => {
       if (!this.inboundProcessor) return;
@@ -342,6 +379,60 @@ export class ChannelService {
       );
       this.persistError(error);
     });
+  }
+
+  private async persistContactTyping(update: PresenceUpdate): Promise<void> {
+    if (!this.channelId) return;
+    await this.options.pool.query(
+      `update public.conversations as conversation
+       set contact_typing_at = case
+         when $3 = 'composing' then pg_catalog.now()
+         else null
+       end
+       from public.contacts as contact
+       where conversation.contact_id = contact.id
+         and conversation.channel_id = $1
+         and contact.wa_jid = $2
+         and (
+           (
+             $3 = 'composing'
+             and (
+               conversation.contact_typing_at is null
+               or conversation.contact_typing_at
+                 < pg_catalog.now() - interval '5 seconds'
+             )
+           )
+           or (
+             $3 = 'paused'
+             and conversation.contact_typing_at is not null
+           )
+         )`,
+      [this.channelId, update.chatId, update.state],
+    );
+  }
+
+  private async clearTypingForRecordedInbound(
+    chatId: string,
+    providerMessageId: string,
+  ): Promise<void> {
+    if (!this.channelId) return;
+    await this.options.pool.query(
+      `update public.conversations as conversation
+       set contact_typing_at = null
+       from public.contacts as contact
+       where conversation.contact_id = contact.id
+         and conversation.channel_id = $1
+         and contact.wa_jid = $2
+         and conversation.contact_typing_at is not null
+         and exists (
+           select 1
+           from public.messages as message
+           where message.conversation_id = conversation.id
+             and message.provider_message_id = $3
+             and message.direction = 'in'
+         )`,
+      [this.channelId, chatId, providerMessageId],
+    );
   }
 
   private startOutboundSender(): void {

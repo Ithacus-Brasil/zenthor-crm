@@ -169,6 +169,10 @@ export class FakeChannelProvider implements ChannelProvider {
     this.events.emit('message', message);
   }
 
+  simulatePresence(update: PresenceUpdate) {
+    this.events.emit('presence', update);
+  }
+
   simulateHistory(batch: HistoryBatch) {
     this.events.emit('history', {
       messages: batch.messages.filter((message) =>

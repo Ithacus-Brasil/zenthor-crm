@@ -29,6 +29,7 @@ import {
   normalizeBaileysHistory,
   normalizeBaileysMessage,
 } from './normalize.js';
+import { createPresenceSubscriptionThrottle } from './presence-subscriptions.js';
 import { computeReconnectDelay } from './reconnect-backoff.js';
 import { resolveBaileysVersion } from './version.js';
 import { validateBaileysMediaPath } from './media-ref.js';
@@ -106,6 +107,7 @@ export function attachBaileysInboundEvents(
   socketEvents: WASocket['ev'],
   events: TypedEmitter<ChannelEvents>,
   logger: Pick<Logger, 'debug'>,
+  onInboundChat?: (chatId: string) => void,
 ): void {
   socketEvents.on('messages.upsert', ({ messages }) => {
     for (const message of messages) {
@@ -116,8 +118,19 @@ export function attachBaileysInboundEvents(
         );
       }
       const normalized = normalizeBaileysMessage(message);
-      if (normalized) events.emit('message', normalized);
+      if (normalized) {
+        if (!normalized.fromMe) onInboundChat?.(normalized.chatJid);
+        events.emit('message', normalized);
+      }
     }
+  });
+  socketEvents.on('presence.update', ({ id, presences }) => {
+    const state = Object.values(presences).some(
+      (presence) => presence.lastKnownPresence === 'composing',
+    )
+      ? 'composing'
+      : 'paused';
+    events.emit('presence', { chatId: id, state });
   });
   socketEvents.on('messaging-history.set', ({ chats, contacts, messages }) => {
     events.emit(
@@ -169,6 +182,18 @@ export type BaileysProviderOptions = {
 
 export class BaileysProvider implements ChannelProvider {
   private readonly events = new TypedEmitter<ChannelEvents>();
+  private readonly subscribeToPresence = createPresenceSubscriptionThrottle(
+    (chatId) =>
+      this.socket ? this.socket.presenceSubscribe(chatId) : Promise.resolve(),
+    {
+      onError: (error, chatId) => {
+        this.options.logger.warn(
+          { err: error, chatId },
+          'Unable to subscribe to WhatsApp contact presence',
+        );
+      },
+    },
+  );
   private authState: BaileysAuthState | null = null;
   private socket: WASocket | null = null;
   private connectionState: ConnectionState = 'disconnected';
@@ -405,7 +430,12 @@ export class BaileysProvider implements ChannelProvider {
         },
       );
     });
-    attachBaileysInboundEvents(socket.ev, this.events, this.options.logger);
+    attachBaileysInboundEvents(
+      socket.ev,
+      this.events,
+      this.options.logger,
+      (chatId) => this.subscribeToPresence(chatId),
+    );
   }
 
   private async handleConnectionUpdate(

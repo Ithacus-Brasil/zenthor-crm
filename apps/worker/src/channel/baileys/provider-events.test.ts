@@ -17,7 +17,7 @@ function fixture(id: string, message: Record<string, unknown>): WAMessage {
   } as unknown as WAMessage;
 }
 
-function eventHarness() {
+function eventHarness(onInboundChat?: (chatId: string) => void) {
   const handlers = new Map<string, (payload: unknown) => void>();
   const socketEvents = {
     on: (event: string, callback: (payload: unknown) => void) => {
@@ -30,6 +30,7 @@ function eventHarness() {
     socketEvents,
     events,
     logger as unknown as Pick<Logger, 'debug'>,
+    onInboundChat,
   );
   const emit = (event: string, payload: unknown) => {
     handlers.get(event)?.(payload);
@@ -61,6 +62,36 @@ describe('Baileys inbound provider events', () => {
       { providerMessageId: 'protocol-1' },
       'Ignoring WhatsApp protocol message',
     );
+  });
+
+  it('subscribes to inbound chats and maps presence updates', () => {
+    const onInboundChat = vi.fn();
+    const { emit, events } = eventHarness(onInboundChat);
+    const updates: unknown[] = [];
+    events.on('presence', (update) => updates.push(update));
+
+    emit('messages.upsert', {
+      type: 'notify',
+      messages: [fixture('inbound-1', { conversation: 'Oi' })],
+    });
+    emit('presence.update', {
+      id: '5511991234567@s.whatsapp.net',
+      presences: {
+        '5511991234567@s.whatsapp.net': { lastKnownPresence: 'composing' },
+      },
+    });
+    emit('presence.update', {
+      id: '5511991234567@s.whatsapp.net',
+      presences: {
+        '5511991234567@s.whatsapp.net': { lastKnownPresence: 'available' },
+      },
+    });
+
+    expect(onInboundChat).toHaveBeenCalledWith('5511991234567@s.whatsapp.net');
+    expect(updates).toEqual([
+      { chatId: '5511991234567@s.whatsapp.net', state: 'composing' },
+      { chatId: '5511991234567@s.whatsapp.net', state: 'paused' },
+    ]);
   });
 
   it('normalizes messaging history into a provider history batch', () => {
