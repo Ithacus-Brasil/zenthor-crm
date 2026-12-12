@@ -1,5 +1,6 @@
+import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
-import { withSentryConfig } from '@sentry/nextjs';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 const clientSentryEnv: Record<string, string> = {};
 const sentryEnvironment = process.env.SENTRY_ENVIRONMENT ?? process.env.APP_ENV;
@@ -9,6 +10,8 @@ if (process.env.SENTRY_RELEASE) {
 }
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  outputFileTracingRoot: resolve(process.cwd(), '../..'),
   transpilePackages: ['@zenthor/core', '@zenthor/db'],
   env: clientSentryEnv,
   webpack(config) {

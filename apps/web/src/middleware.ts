@@ -3,6 +3,10 @@ import { resolveAuthRedirect } from './lib/auth/redirect';
 import { updateSession } from './lib/supabase/middleware';
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === '/api/health') {
+    return NextResponse.next();
+  }
+
   const session = await updateSession(request);
   let isActive = false;
 

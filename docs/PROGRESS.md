@@ -26,7 +26,7 @@ _Last updated: 12/12/2026_
 - Sentry SDKs — Web, edge, client, and worker error capture with LGPD-focused scrubbing; the Sistema page and alerting remain in T11.1.
 
 ## In progress
-- T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
+- T1.7 — Deployment workflow, VPS Compose stack, and runbook are implemented. The live staging rollout is still pending; DNS is not live, GitHub Actions is currently unavailable, and secure staging credential provisioning remains open.
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 - T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
 - T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.
@@ -38,9 +38,7 @@ _Last updated: 12/12/2026_
 | Item | Needed for | Status |
 |---|---|---|
 | Supabase account access (2 projects, São Paulo; production on Pro plan for backups) | T1.7, T11.4 | Partially resolved: staging project `zenthor-crm-staging` (`hpsqkcpljqrixylxevmy`) created in `sa-east-1` under Free org "Zenthor Staging" with public sign-ups disabled; production org "Zenthor Produção" remains on Free and must be upgraded to Pro before T11.4. |
-| Vercel account access | T1.7, T11.4 | Asked |
-| São Paulo VM for the WhatsApp worker (cloud account or SSH access) | T1.7, T4.3+, T11.2 | Asked |
-| Domain name and DNS access | T1.7 | Asked |
+| VPS, domain, and DNS | T1.7, T4.3+, T11.2 | Hostinger VPS in Campinas and staging domain are provisioned; DNS A records are not live. GitHub Actions is currently unavailable, so the manual deploy fallback is documented. Secure staging environment files and database password provisioning remain to be completed. |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
 | Test WhatsApp number + someone to scan the QR code | T4.3/T4.4 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |

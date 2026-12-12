@@ -1,0 +1,121 @@
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - app
+      - egress
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:2019/config/ >/dev/null']
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  web-staging:
+    image: ${WEB_STAGING_IMAGE:?deploy.sh must set WEB_STAGING_IMAGE}
+    restart: unless-stopped
+    mem_limit: 768m
+    env_file:
+      - /opt/zenthor/env/staging.web.env
+    networks:
+      - app
+      - egress
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  worker-staging:
+    image: ${WORKER_IMAGE:?deploy.sh must set WORKER_IMAGE}
+    restart: unless-stopped
+    mem_limit: 1g
+    env_file:
+      - /opt/zenthor/env/staging.worker.env
+    networks:
+      - app
+      - egress
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8081/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
+  web-production:
+    image: ${WEB_PRODUCTION_IMAGE:?deploy.sh must set WEB_PRODUCTION_IMAGE}
+    profiles: ['production']
+    restart: unless-stopped
+    mem_limit: 768m
+    env_file:
+      - /opt/zenthor/env/production.web.env
+    networks:
+      - app
+      - egress
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+
+  worker-production:
+    image: ${WORKER_IMAGE:?deploy.sh must set WORKER_IMAGE}
+    profiles: ['production']
+    restart: unless-stopped
+    mem_limit: 1g
+    env_file:
+      - /opt/zenthor/env/production.worker.env
+    networks:
+      - app
+      - egress
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8081/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
+networks:
+  app:
+    internal: true
+  egress:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

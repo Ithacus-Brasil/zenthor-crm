@@ -17,7 +17,7 @@ Status: v1 plan. Decisions referenced as `D-xx` live in [`DECISIONS.md`](./DECIS
                 │ Tables are also the job queues (outbox pattern, see §5)              │
                 └──────────────▲───────────────────────────────────────────────────────┘
                                │ direct Postgres connection (service role)
-                ┌──────────────┴────── Worker VM (São Paulo, always on, Docker) ───────┐
+                ┌──────────────┴──── VPS in Brazil (Hostinger, Campinas, Docker) ─────┐
                 │ apps/worker — one Node.js process, several loops:                    │
                 │   • Channel provider (Baileys, QR-code WhatsApp)  ⇄  WhatsApp         │
                 │   • Outbound sender (queue, pacing, retries, idempotency)            │
@@ -41,7 +41,7 @@ Three deployables, two environments (`staging`, `production`), each with its own
 | `packages/db` | Generated Supabase TypeScript types + small typed query helpers shared by web and worker. |
 | `supabase/` | `migrations/` (versioned SQL, the only way to change the schema), `seed.sql` (default values, section 8 of the brief), `tests/` (pgTAP RLS and trigger tests). |
 | `docs/` | Architecture, data model, plan, progress, decisions. |
-| `.github/workflows/` | CI (lint, typecheck, unit tests, DB tests), deploy of migrations and worker image. |
+| `.github/workflows/` | CI (lint, typecheck, unit tests, DB tests), build/deploy of web and worker images, and transfer of migrations to the VPS. |
 
 ## 3. Web app (`apps/web`)
 
@@ -122,8 +122,8 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 | Worker | Docker container `worker-staging` on the VM | Docker container `worker-prod` on the same VM (separate env file, separate WhatsApp session) |
 | WhatsApp | test number | store's real number — **only after explicit human approval** |
 
-- **Worker VM:** small Linux VM in São Paulo (e.g. AWS Lightsail / EC2 `sa-east-1`, 2 GB RAM), Docker Compose, images built in GitHub Actions and pushed to GHCR, deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
-- **Migrations:** `supabase db push` from GitHub Actions — staging automatically on merge to `main`, production via a manual workflow (`workflow_dispatch`) approval.
+- **App VPS:** Hostinger KVM 2 in Campinas, Brazil, with Ubuntu 24.04, 2 vCPU, 8 GB RAM, and 100 GB NVMe. Docker Compose hosts the web app and worker; images are built in GitHub Actions, pushed to GHCR, and deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
+- **Migrations:** `supabase db push` from the VPS during deployment, using that environment's database URL. Staging deploys automatically on merge to `main`; production uses an approved manual workflow (`workflow_dispatch`). CI transfers migrations with the release but holds no database credentials.
 - **Local development:** `supabase start` (Docker) + `pnpm dev`; the worker can run with a `FakeChannelProvider` (no WhatsApp) and a fake LLM provider so everything is testable offline.
 
 ## 9. Observability and operations (NFR-21…23)

@@ -1,0 +1,66 @@
+# VPS runbook
+
+## Provisioning
+
+The server is a Hostinger KVM 2 in Campinas, Brazil (about 100 km from São Paulo), provisioned 12/12/2026 with Ubuntu 24.04, 2 vCPU, 8 GB RAM, and 100 GB NVMe. D-18 sizing guidance remains a minimum of 2 vCPU, 2 GB RAM plus 2 GB swap, and 40 GB SSD; 4 GB RAM is recommended.
+
+## Access
+
+SSH to the server only as `deploy`. The account is in the `sudo` group and uses a password for sudo; it is also in the `docker` group. Its `authorized_keys` contains two ed25519 keys: Devin admin and GitHub Actions. The organization secrets are `VPS_HOST`, `VPS_DEPLOY_SSH_KEY`, `VPS_GHA_DEPLOY_SSH_KEY`, and `VPS_DEPLOY_SUDO_PASSWORD`. Root login and SSH password login are disabled.
+
+## SSH hardening
+
+`/etc/ssh/sshd_config.d/00-zenthor-hardening.conf` contains:
+
+```text
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+MaxAuthTries 3
+X11Forwarding no
+AllowUsers deploy
+```
+
+The `00-` prefix is required because sshd uses the first matching value and `50-cloud-init.conf` enables passwords.
+
+## Firewall, updates, and Docker
+
+UFW defaults to denying incoming traffic and allows only `22/tcp`, `80/tcp`, and `443/tcp`. Unattended upgrades use `/etc/apt/apt.conf.d/20auto-upgrades`; fail2ban's `sshd` jail bans an address for one hour after five retries.
+
+Docker CE 29 and the Compose v5 plugin are installed from the official Docker apt repository. `/etc/docker/daemon.json` configures `json-file` logs at 10 MB per file with five files and enables `live-restore`. The application directory is `/opt/zenthor`, owned by `deploy`.
+
+Docker-published ports bypass UFW. Only Caddy publishes `80/tcp`, `443/tcp`, and `443/udp`; web and worker containers have no published ports and use the application network.
+
+## First-time setup
+
+As `deploy`, create `/opt/zenthor/releases` and `/opt/zenthor/env`. Copy the matching `deploy/env/*.example` file to `/opt/zenthor/env/<environment>.<service>.env`, fill in the environment-specific values, and set ownership to `deploy:deploy` and mode `600`. `DATABASE_URL` must use the Supabase session pooler on port 5432 or the direct connection, never the transaction pooler. `SUPABASE_SERVICE_ROLE_KEY` is required by the web app's admin user-creation path and by the Baileys worker.
+
+The deploy workflow copies `deploy/`, `supabase/config.toml`, and `supabase/migrations/` to `/opt/zenthor/releases/<sha>/`, then updates `/opt/zenthor/current`. It logs in to GHCR with the job's `GITHUB_TOKEN`; no long-lived registry PAT is stored on the VPS.
+
+## Manual staging deploy fallback
+
+When GitHub Actions is unavailable, build the worker as `ghcr.io/ithacus-brasil/zenthor-crm-worker:<sha>` and the web app as `ghcr.io/ithacus-brasil/zenthor-crm-web:<sha>-staging` using the staging Supabase URL/anon key, staging Sentry DSN, `APP_ENV=staging`, and `SENTRY_RELEASE=<sha>`. Transfer both images with `docker save ... | ssh deploy@<host> docker load`.
+
+Copy `deploy/`, `supabase/config.toml`, and `supabase/migrations/` into `/opt/zenthor/releases/<sha>/`, update `/opt/zenthor/current`, and run:
+
+```sh
+cd /opt/zenthor/current/deploy
+SKIP_IMAGE_PULL=1 ./scripts/deploy.sh staging <sha>
+```
+
+This applies migrations through Supabase CLI 2.122.1 from the VPS, waits for the Caddy, web, and worker healthchecks, and prunes dangling images. The worker starts with `CHANNEL_PROVIDER=baileys` and `WA_SYNC_FULL_HISTORY=false`; do not issue a WhatsApp connect command during staging setup.
+
+## Health, logs, rollback, and DNS
+
+```sh
+cd /opt/zenthor/current/deploy
+docker compose --project-name zenthor --env-file .env -f compose.yml ps
+docker compose --project-name zenthor --env-file .env -f compose.yml logs -f caddy web-staging worker-staging
+docker compose --project-name zenthor --env-file .env -f compose.yml exec caddy wget -qO- http://web-staging:3000/api/health
+```
+
+Rollback by copying the previous release if needed, updating `/opt/zenthor/current` to it, then rerunning `deploy.sh staging <previous-sha>`. For production, use the `production` GitHub environment or `deploy.sh production <sha>` only after approval.
+
+DNS is not live yet, so Caddy may log ACME issuance errors until the staging and production A records point to this VPS. Certificates should issue automatically after DNS propagates. If SSH access is lost, use the Hostinger hPanel browser terminal.

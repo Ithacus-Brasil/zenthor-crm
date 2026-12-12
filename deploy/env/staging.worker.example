@@ -1,0 +1,10 @@
+# Use a session pooler on port 5432 or the direct connection; never use the transaction pooler.
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+CHANNEL_PROVIDER=baileys
+APP_ENV=staging
+WA_SYNC_FULL_HISTORY=false
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=staging
+OPENAI_API_KEY=
