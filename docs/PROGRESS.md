@@ -32,6 +32,7 @@ _Last updated: 12/12/2026_
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 - T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
 - T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.
+- T4.7 — Conversas implementation and local verification are complete. WhatsApp read receipts are out of scope and remain a follow-up.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
