@@ -310,7 +310,10 @@ export class JobRunner {
           [job.id, message, `${retryDelayMs} milliseconds`],
         );
         if (job.attempts >= job.max_attempts) {
-          captureFinalJobFailure(job.type);
+          captureFinalJobFailure(
+            error instanceof Error ? error : new Error(message),
+            job.type,
+          );
         }
         this.options.logger.error(
           {

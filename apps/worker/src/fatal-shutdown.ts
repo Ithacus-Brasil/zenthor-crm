@@ -30,7 +30,7 @@ export function createFatalConnectionHandler({
       error ? { component, err: error } : { component },
       'Critical worker database connection lost',
     );
-    captureFatalConnectionError(component);
+    captureFatalConnectionError(component, error);
     const flushPromise = flushWorkerSentry(2_000).catch(
       (flushError: unknown) => {
         logger.warn({ err: flushError }, 'Unable to flush fatal Sentry event');

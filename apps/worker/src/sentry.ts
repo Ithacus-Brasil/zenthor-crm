@@ -38,21 +38,30 @@ export function initWorkerSentry(): void {
   Sentry.init(options);
 }
 
-export function captureFatalConnectionError(component: string): void {
+export function captureFatalConnectionError(
+  component: string,
+  cause?: Error,
+): void {
   Sentry.captureException(
-    new Error('Critical worker database connection lost'),
+    new Error(
+      'Critical worker database connection lost',
+      cause ? { cause } : undefined,
+    ),
     { tags: { component } },
   );
 }
 
-export function captureFinalJobFailure(jobType: string): void {
-  Sentry.captureException(new Error('Background job failed'), {
+export function captureFinalJobFailure(error: Error, jobType: string): void {
+  Sentry.captureException(error, {
     tags: { jobType },
   });
 }
 
-export function capturePermanentOutboundFailure(errorCode: string): void {
-  Sentry.captureException(new Error('Outbound message permanently failed'), {
+export function capturePermanentOutboundFailure(
+  error: Error,
+  errorCode: string,
+): void {
+  Sentry.captureException(error, {
     tags: { errorCode: normalizeOutboundErrorCode(errorCode) },
   });
 }

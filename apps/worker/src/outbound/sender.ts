@@ -441,7 +441,13 @@ export class OutboundSender {
       );
       const failure = this.validationFailure(message, context, recipient);
       if (failure) {
-        await this.recordFailure(message, failure, null, failure);
+        await this.recordFailure(
+          message,
+          failure,
+          null,
+          failure,
+          new Error(failure),
+        );
         return;
       }
 
@@ -452,6 +458,7 @@ export class OutboundSender {
           'missing_provider_message_id',
           null,
           'missing_provider_message_id',
+          new Error('missing_provider_message_id'),
         );
         return;
       }
@@ -485,7 +492,13 @@ export class OutboundSender {
               throw new Error('WhatsApp is not connected.');
             }
             if (context && (await this.isContactOptedOut(context.contact_id))) {
-              await this.recordFailure(message, 'opt_out', null, 'opt_out');
+              await this.recordFailure(
+                message,
+                'opt_out',
+                null,
+                'opt_out',
+                new Error('opt_out'),
+              );
               return false;
             }
             sendPromise = this.options.provider.sendMessage(
@@ -530,6 +543,7 @@ export class OutboundSender {
         errorMessage(error),
         retryAt,
         retryAt === null ? outboundErrorCode(error) : undefined,
+        error instanceof Error ? error : new Error(errorMessage(error)),
       );
     } finally {
       clearInterval(heartbeat);
@@ -627,6 +641,7 @@ export class OutboundSender {
     error: string,
     retryAt: string | null,
     errorCode = 'provider_error',
+    sentryError?: Error,
   ): Promise<void> {
     try {
       await this.options.pool.query(
@@ -634,7 +649,10 @@ export class OutboundSender {
         [message.id, error, retryAt],
       );
       if (retryAt === null) {
-        capturePermanentOutboundFailure(errorCode);
+        capturePermanentOutboundFailure(
+          sentryError ?? new Error(error),
+          errorCode,
+        );
       }
       this.options.logger.error(
         {
