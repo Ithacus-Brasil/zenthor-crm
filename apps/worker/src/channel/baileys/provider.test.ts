@@ -1,9 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import type { Pool } from 'pg';
-import { BaileysProvider } from './provider.js';
+import type { WAMessage } from '@whiskeysockets/baileys';
+import { BaileysProvider, remapPtvMessage } from './provider.js';
 
 describe('BaileysProvider', () => {
+  it('remaps PTV content to the video message type', () => {
+    const ptvMessage = {
+      directPath: '/video',
+    } as NonNullable<NonNullable<WAMessage['message']>['ptvMessage']>;
+
+    const remapped = remapPtvMessage(
+      { ptvMessage } as NonNullable<WAMessage['message']>,
+    );
+
+    expect(remapped?.videoMessage).toBe(ptvMessage);
+    expect(remapped?.ptvMessage).toBeUndefined();
+  });
+
+  it('remaps PTV content inside an ephemeral message', () => {
+    const ptvMessage = {
+      directPath: '/video',
+    } as NonNullable<NonNullable<WAMessage['message']>['ptvMessage']>;
+
+    const remapped = remapPtvMessage({
+      ephemeralMessage: { message: { ptvMessage } },
+    } as NonNullable<WAMessage['message']>);
+
+    expect(remapped?.ephemeralMessage?.message?.videoMessage).toBe(ptvMessage);
+  });
+
   it('keeps auth and status when logout is requested without an open socket', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     const provider = new BaileysProvider({

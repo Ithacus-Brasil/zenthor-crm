@@ -31,6 +31,49 @@ import { computeReconnectDelay } from './reconnect-backoff.js';
 import { resolveBaileysVersion } from './version.js';
 import { validateBaileysMediaPath } from './media-ref.js';
 
+export function remapPtvMessage(
+  message: WAMessage['message'],
+): WAMessage['message'] {
+  if (!message || typeof message !== 'object') return message;
+  const content = message as Record<string, unknown>;
+  const ptvMessage = content.ptvMessage;
+  if (ptvMessage && typeof ptvMessage === 'object') {
+    const { ptvMessage: videoMessage, ...rest } = content;
+    return { ...rest, videoMessage } as WAMessage['message'];
+  }
+
+  for (const wrapper of [
+    'ephemeralMessage',
+    'viewOnceMessage',
+    'viewOnceMessageV2',
+    'viewOnceMessageV2Extension',
+    'documentWithCaptionMessage',
+  ]) {
+    const wrapped = content[wrapper];
+    if (!wrapped || typeof wrapped !== 'object' || !('message' in wrapped)) {
+      continue;
+    }
+    const wrappedContent = wrapped as Record<string, unknown>;
+    if (
+      !wrappedContent.message ||
+      typeof wrappedContent.message !== 'object'
+    ) {
+      continue;
+    }
+    return {
+      ...content,
+      [wrapper]: {
+        ...wrappedContent,
+        message: remapPtvMessage(
+          wrappedContent.message as WAMessage['message'],
+        ),
+      },
+    } as WAMessage['message'];
+  }
+
+  return message;
+}
+
 type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
 
 export function attachBaileysInboundEvents(
@@ -195,10 +238,12 @@ export class BaileysProvider implements ChannelProvider {
       throw new Error('Invalid Baileys media reference.');
     }
 
-    const message = JSON.parse(
-      JSON.stringify(ref.message),
-      BufferJSON.reviver,
-    ) as WAMessage['message'];
+    const message = remapPtvMessage(
+      JSON.parse(
+        JSON.stringify(ref.message),
+        BufferJSON.reviver,
+      ) as WAMessage['message'],
+    );
     validateBaileysMediaPath(message);
     const key = JSON.parse(
       JSON.stringify(ref.key),
