@@ -61,6 +61,12 @@ export class WorkerHeartbeat {
     await this.inFlight;
   }
 
+  abort(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.eventLoopDelay.disable();
+  }
+
   private async writeHeartbeat(): Promise<void> {
     const { rows: queueRows } = await this.options.pool.query<{
       queue_depth: number;

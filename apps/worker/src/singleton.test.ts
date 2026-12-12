@@ -74,4 +74,31 @@ describe('WorkerSingleton', () => {
       'Unable to release worker singleton lock cleanly',
     );
   });
+
+  it('exits after the fatal shutdown timeout when teardown hangs', async () => {
+    vi.useFakeTimers();
+    const logger = {
+      fatal: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    } as unknown as Logger;
+    const exit = vi.fn();
+    const onFatal = createFatalConnectionHandler({
+      logger,
+      shutdown: () => new Promise<void>(() => undefined),
+      exit,
+    });
+
+    void onFatal('hung teardown');
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(exit).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      { component: 'hung teardown', timeoutMs: 10_000 },
+      'Fatal worker shutdown timed out',
+    );
+    vi.useRealTimers();
+  });
 });

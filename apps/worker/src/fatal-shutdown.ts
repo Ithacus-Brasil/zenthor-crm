@@ -11,6 +11,8 @@ export type FatalConnectionHandlerOptions = {
   exit: (code: number) => void;
 };
 
+export const FATAL_SHUTDOWN_TIMEOUT_MS = 10_000;
+
 export function createFatalConnectionHandler({
   logger,
   shutdown,
@@ -25,6 +27,21 @@ export function createFatalConnectionHandler({
       error ? { component, err: error } : { component },
       'Critical worker database connection lost',
     );
+    let exited = false;
+    const exitOnce = () => {
+      if (exited) return;
+      exited = true;
+      clearTimeout(timeout);
+      exit(1);
+    };
+    const timeout = setTimeout(() => {
+      logger.error(
+        { component, timeoutMs: FATAL_SHUTDOWN_TIMEOUT_MS },
+        'Fatal worker shutdown timed out',
+      );
+      exitOnce();
+    }, FATAL_SHUTDOWN_TIMEOUT_MS);
+
     shutdownPromise = (async () => {
       try {
         await shutdown();
@@ -33,8 +50,9 @@ export function createFatalConnectionHandler({
           { component, err: shutdownError },
           'Best-effort worker shutdown failed',
         );
+      } finally {
+        exitOnce();
       }
-      exit(1);
     })();
 
     return shutdownPromise;

@@ -49,8 +49,10 @@ export class ChannelService {
   private commandPromise: Promise<void> | null = null;
   private persistencePromise: Promise<void> = Promise.resolve();
   private stopPromise: Promise<void> | null = null;
+  private abortPromise: Promise<void> | null = null;
   private started = false;
   private stopped = false;
+  private aborted = false;
   private lastStatus: ConnectionState = 'disconnected';
 
   constructor(private readonly options: ChannelServiceOptions) {}
@@ -156,6 +158,7 @@ export class ChannelService {
   }
 
   async stop(): Promise<void> {
+    if (this.abortPromise) return this.abortPromise;
     if (this.stopPromise) return this.stopPromise;
     this.stopped = true;
     if (this.pollTimer) clearInterval(this.pollTimer);
@@ -168,10 +171,11 @@ export class ChannelService {
     this.stopPromise = (async () => {
       await this.commandPromise;
       await this.provider?.disconnect();
+      if (this.aborted) return;
       await this.inboundProcessor?.flush();
       await this.closeListener();
       await this.persistencePromise;
-      if (this.channelId && this.lastStatus !== 'logged_out') {
+      if (!this.aborted && this.channelId && this.lastStatus !== 'logged_out') {
         this.lastStatus = 'disconnected';
         await this.options.pool.query(
           `update public.channels
@@ -186,6 +190,39 @@ export class ChannelService {
       }
     })();
     return this.stopPromise;
+  }
+
+  async abort(): Promise<void> {
+    if (this.abortPromise) return this.abortPromise;
+    this.aborted = true;
+    this.stopped = true;
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    if (this.listenerRetryTimer) clearTimeout(this.listenerRetryTimer);
+    this.pollTimer = null;
+    this.recoveryTimer = null;
+    this.listenerRetryTimer = null;
+
+    const droppedInboundEvents = this.inboundProcessor?.abort() ?? 0;
+    this.inboundProcessor = null;
+    this.options.logger.warn(
+      { droppedInboundEvents },
+      'Aborting WhatsApp channel without draining inbound events',
+    );
+
+    this.abortPromise = (async () => {
+      try {
+        await this.provider?.disconnect();
+      } catch (error) {
+        this.options.logger.warn(
+          { err: error },
+          'Unable to close WhatsApp provider during fatal abort',
+        );
+      } finally {
+        this.closeListenerWithoutUnlisten();
+      }
+    })();
+    return this.abortPromise;
   }
 
   private async loadChannel(): Promise<ChannelRow> {
@@ -377,6 +414,20 @@ export class ChannelService {
     client.release();
   }
 
+  private closeListenerWithoutUnlisten(): void {
+    const client = this.listenerClient;
+    if (!client) return;
+    this.detachListener(client);
+    try {
+      client.release(new Error('WhatsApp worker abort after fatal failure'));
+    } catch (error) {
+      this.options.logger.warn(
+        { err: error },
+        'Unable to release WhatsApp listener during fatal abort',
+      );
+    }
+  }
+
   private detachListener(client: PoolClient): void {
     if (this.listenerClient !== client) return;
     if (this.listenerNotificationHandler) {
@@ -446,12 +497,14 @@ export class ChannelService {
   private async drainCommands(): Promise<void> {
     while (!this.stopped) {
       const command = await this.claimCommand();
-      if (!command) return;
+      if (!command || this.aborted) return;
 
       try {
         await this.runCommand(command.command);
+        if (this.aborted) return;
         await this.setCommandStatus(command.id, 'done', null);
       } catch (error) {
+        if (this.aborted) return;
         const message =
           error instanceof Error ? error.message : 'Falha desconhecida.';
         this.persistError(message);
@@ -511,7 +564,7 @@ export class ChannelService {
 
   private enqueuePersistence(write: () => Promise<void>): void {
     this.persistencePromise = this.persistencePromise
-      .then(write)
+      .then(() => (this.aborted ? undefined : write()))
       .catch((error: unknown) => {
         this.options.logger.error(
           { err: error, channelId: this.channelId },

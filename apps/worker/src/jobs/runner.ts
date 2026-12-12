@@ -102,6 +102,26 @@ export class JobRunner {
     await this.drainPromise;
   }
 
+  abort(): void {
+    this.stopping = true;
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.listenerRetryTimer) clearTimeout(this.listenerRetryTimer);
+    this.pollTimer = null;
+    this.listenerRetryTimer = null;
+
+    const client = this.listenerClient;
+    if (!client) return;
+    this.detachListener(client);
+    try {
+      client.release(new Error('Worker abort after fatal connection loss'));
+    } catch (error) {
+      this.options.logger.warn(
+        { err: error },
+        'Unable to release job listener during fatal abort',
+      );
+    }
+  }
+
   private async connectListener(): Promise<void> {
     if (this.stopping || this.listenerClient) return;
 

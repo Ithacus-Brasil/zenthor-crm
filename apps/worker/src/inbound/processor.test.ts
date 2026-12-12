@@ -289,6 +289,58 @@ describe('InboundProcessor', () => {
     );
   });
 
+  it('drops queued events when aborted and ignores later events', async () => {
+    let resolveClient: (client: PoolClient) => void = () => undefined;
+    const clientPromise = new Promise<PoolClient>((resolve) => {
+      resolveClient = resolve;
+    });
+    const clientQuery = vi.fn(async (text: string) => {
+      if (text.includes('ingest_inbound_message')) {
+        return {
+          rows: [
+            {
+              message_id: 'message-1',
+              conversation_id: 'conversation-1',
+              contact_id: 'contact-1',
+              inserted: true,
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const client = {
+      query: clientQuery,
+      release: vi.fn(),
+    } as unknown as PoolClient;
+    const pool = {
+      connect: vi.fn(() => clientPromise),
+      query: vi.fn(),
+    } as unknown as Pool;
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+    });
+
+    const active = processor.handle(message('active'));
+    await vi.waitFor(() => expect(pool.connect).toHaveBeenCalledOnce());
+    const queued = processor.handle(message('queued'));
+
+    expect(processor.abort()).toBe(1);
+    expect(processor.abort()).toBe(0);
+    await processor.handle(message('after-abort'));
+
+    resolveClient(client);
+    await Promise.all([active, queued]);
+
+    expect(
+      clientQuery.mock.calls.filter(([text]) =>
+        text.includes('ingest_inbound_message'),
+      ),
+    ).toHaveLength(1);
+  });
+
   it('applies delivery status updates through the database function', async () => {
     const status: StatusUpdate = {
       providerMessageId: 'out-1',

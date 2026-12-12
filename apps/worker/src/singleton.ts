@@ -55,6 +55,24 @@ export class WorkerSingleton {
     }
   }
 
+  abort(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+
+    const client = this.lockClient;
+    if (!client) return;
+    this.detachLockClient(client);
+    try {
+      client.release(new Error('Worker abort after fatal connection loss'));
+    } catch (error) {
+      this.options.logger.warn(
+        { err: error, workerId: this.options.workerId },
+        'Unable to release worker lock connection during fatal abort',
+      );
+    }
+  }
+
   private async tryAcquire(): Promise<void> {
     if (this.stopped || this.lockClient || this.acquiring) return;
     this.acquiring = true;

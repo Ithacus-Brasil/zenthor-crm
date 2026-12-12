@@ -126,7 +126,27 @@ async function main(): Promise<void> {
 
   fatalHandler = createFatalConnectionHandler({
     logger,
-    shutdown: () => shutdown('critical database connection loss'),
+    shutdown: async () => {
+      logger.info('Fatal worker abort started');
+      const actions: [string, () => Promise<void> | void][] = [
+        ['channel service', () => channelService.abort()],
+        ['job runner', () => runner.abort()],
+        ['singleton lock', () => singleton?.abort()],
+        ['health server', () => health.stop()],
+        ['heartbeat', () => heartbeat.abort()],
+      ];
+
+      for (const [name, action] of actions) {
+        try {
+          await action();
+        } catch (error) {
+          logger.warn(
+            { err: error, component: name },
+            'Fatal worker abort step failed',
+          );
+        }
+      }
+    },
     exit: (code) => process.exit(code),
   });
 

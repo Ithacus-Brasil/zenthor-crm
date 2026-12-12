@@ -38,6 +38,8 @@ function retryLogPayload(payload: InboundMessage | StatusUpdate): unknown {
 
 export class InboundProcessor {
   private chain: Promise<void> = Promise.resolve();
+  private queuedOperations = 0;
+  private aborted = false;
   private readonly retryDelaysMs: number[];
   private readonly sleep: (delayMs: number) => Promise<void>;
 
@@ -121,13 +123,29 @@ export class InboundProcessor {
     await this.chain;
   }
 
+  abort(): number {
+    if (this.aborted) return 0;
+    this.aborted = true;
+    const dropped = this.queuedOperations;
+    this.queuedOperations = 0;
+    return dropped;
+  }
+
   private enqueue(operation: () => Promise<void>): Promise<void> {
-    const next = this.chain.then(operation).catch((error: unknown) => {
-      this.options.logger.error(
-        { err: error },
-        'Unexpected inbound queue failure',
-      );
-    });
+    if (this.aborted) return Promise.resolve();
+    this.queuedOperations += 1;
+    const next = this.chain
+      .then(async () => {
+        if (this.aborted) return;
+        this.queuedOperations -= 1;
+        await operation();
+      })
+      .catch((error: unknown) => {
+        this.options.logger.error(
+          { err: error },
+          'Unexpected inbound queue failure',
+        );
+      });
     this.chain = next;
     return next;
   }

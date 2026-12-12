@@ -1,5 +1,13 @@
 import { proto } from '@whiskeysockets/baileys';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Pool } from 'pg';
 import pino from 'pino';
 import { usePostgresAuthState } from '../../src/channel/baileys/auth-state.js';
@@ -240,6 +248,37 @@ describe('WhatsApp channel integration', () => {
       expect((await readCommand(logoutId))?.status).toBe('done');
     } finally {
       await service.stop();
+    }
+  });
+
+  it('aborts without writing channel status', async () => {
+    const service = new ChannelService({
+      pool,
+      providerType: 'fake',
+      channelId,
+      fakeConnectDelayMs: 40,
+      pollIntervalMs: 20,
+      logger: pino({ enabled: false }),
+      onFatal: async () => undefined,
+    });
+    await service.start();
+
+    try {
+      await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+
+      const querySpy = vi.spyOn(pool, 'query');
+      await service.abort();
+
+      expect(
+        querySpy.mock.calls.filter(([query]) =>
+          String(query).includes('update public.channels'),
+        ),
+      ).toHaveLength(0);
+      querySpy.mockRestore();
+      expect((await readChannel())?.status).toBe('connected');
+    } finally {
+      await service.abort();
     }
   });
 });
