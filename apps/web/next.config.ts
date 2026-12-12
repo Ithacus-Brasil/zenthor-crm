@@ -11,6 +11,13 @@ if (process.env.SENTRY_RELEASE) {
 const nextConfig: NextConfig = {
   transpilePackages: ['@zenthor/core', '@zenthor/db'],
   env: clientSentryEnv,
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      '.js': ['.ts', '.tsx', '.js'],
+    };
+    return config;
+  },
 };
 
 export default process.env.SENTRY_AUTH_TOKEN
