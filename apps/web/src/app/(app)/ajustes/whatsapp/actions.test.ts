@@ -46,15 +46,18 @@ describe('switchChannelNumberAction', () => {
     insert.mockResolvedValue({ error: null });
   });
 
-  it('inserts logout followed by connect with ordered timestamps', async () => {
+  it('inserts logout then connect in separate requests without client timestamps', async () => {
     await switchChannelNumberAction(channelId, new FormData());
 
-    expect(insert).toHaveBeenCalledOnce();
-    const commands = insert.mock.calls[0]?.[0] as {
-      channel_id: string;
-      command: string;
-      created_at: string;
-    }[];
+    expect(insert).toHaveBeenCalledTimes(2);
+    const commands = insert.mock.calls.map(
+      ([payload]) =>
+        payload as {
+          channel_id: string;
+          command: string;
+          created_at?: string;
+        },
+    );
     expect(commands.map(({ command }) => command)).toEqual([
       'logout',
       'connect',
@@ -62,8 +65,8 @@ describe('switchChannelNumberAction', () => {
     expect(commands.every(({ channel_id }) => channel_id === channelId)).toBe(
       true,
     );
-    expect(Date.parse(commands[0]!.created_at)).toBeLessThan(
-      Date.parse(commands[1]!.created_at),
+    expect(commands.every(({ created_at }) => created_at === undefined)).toBe(
+      true,
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/ajustes/whatsapp');
   });

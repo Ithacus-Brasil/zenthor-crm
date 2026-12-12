@@ -12,7 +12,6 @@ type ChannelCommand = 'connect' | 'reconnect' | 'logout';
 
 type ChannelCommandRequest = {
   command: ChannelCommand;
-  createdAt?: Date;
 };
 
 async function requestChannelCommands(
@@ -40,16 +39,14 @@ async function requestChannelCommands(
     throw new Error(ptBR.settings.whatsapp.commandError);
   }
 
-  const { error } = await supabase.from('channel_commands').insert(
-    commands.map(({ command, createdAt }) => ({
-      channel_id: channel.id,
-      command,
-      ...(createdAt ? { created_at: createdAt.toISOString() } : {}),
-    })),
-  );
+  for (const { command } of commands) {
+    const { error } = await supabase
+      .from('channel_commands')
+      .insert({ channel_id: channel.id, command });
 
-  if (error) {
-    throw new Error(ptBR.settings.whatsapp.commandError);
+    if (error) {
+      throw new Error(ptBR.settings.whatsapp.commandError);
+    }
   }
 
   revalidatePath('/ajustes/whatsapp');
@@ -88,11 +85,8 @@ export async function switchChannelNumberAction(
   _formData: FormData,
 ) {
   void _formData;
-  const logoutCreatedAt = new Date();
-  const connectCreatedAt = new Date(logoutCreatedAt.getTime() + 1);
-
   await requestChannelCommands(channelId, [
-    { command: 'logout', createdAt: logoutCreatedAt },
-    { command: 'connect', createdAt: connectCreatedAt },
+    { command: 'logout' },
+    { command: 'connect' },
   ]);
 }
