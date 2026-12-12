@@ -1,10 +1,21 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageComposer } from './message-composer';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const noopSendMedia = vi.fn().mockResolvedValue(undefined);
 
 describe('MessageComposer', () => {
   it('does not submit Enter while an IME composition is active', () => {
@@ -14,6 +25,7 @@ describe('MessageComposer', () => {
         conversationId="conversation-1"
         disabled={false}
         onSend={onSend}
+        onSendMedia={noopSendMedia}
       />,
     );
     const textarea = screen.getByRole('textbox');
@@ -36,6 +48,7 @@ describe('MessageComposer', () => {
         conversationId="conversation-1"
         disabled={false}
         onSend={onSend}
+        onSendMedia={noopSendMedia}
       />,
     );
     const textarea = screen.getByRole('textbox');
@@ -58,6 +71,7 @@ describe('MessageComposer', () => {
         conversationId="conversation-1"
         disabled={false}
         onSend={onSend}
+        onSendMedia={noopSendMedia}
       />,
     );
     const textarea = screen.getByRole('textbox');
@@ -71,5 +85,205 @@ describe('MessageComposer', () => {
     });
 
     expect(onSend).toHaveBeenCalledWith('Mensagem');
+  });
+
+  it('opens the attachment tray and sends files with one caption', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={onSendMedia}
+      />,
+    );
+
+    const first = new File(['one'], 'one.jpg', { type: 'image/jpeg' });
+    const second = new File(['two'], 'two.png', { type: 'image/png' });
+    const picker = document.querySelector('input[type="file"]');
+    expect(picker).not.toBeNull();
+    fireEvent.change(picker!, { target: { files: [first, second] } });
+    fireEvent.change(screen.getByLabelText('Legenda (opcional)'), {
+      target: { value: 'Legenda comum' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar 2 fotos' }));
+
+    expect(onSendMedia).toHaveBeenCalledTimes(1);
+    expect(onSendMedia).toHaveBeenCalledWith(
+      [
+        { file: first, type: 'image' },
+        { file: second, type: 'image' },
+      ],
+      'Legenda comum',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('rejects unsupported formats and oversized files with a toast', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+
+    const picker = document.querySelector('input[type="file"]');
+    fireEvent.change(picker!, {
+      target: {
+        files: [new File(['gif'], 'animacao.gif', { type: 'image/gif' })],
+      },
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'animacao.gif: formato não suportado',
+    );
+
+    fireEvent.change(picker!, {
+      target: {
+        files: [
+          new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'grande.jpg', {
+            type: 'image/jpeg',
+          }),
+        ],
+      },
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'grande.jpg: maior que 10 MB',
+    );
+  });
+
+  it('shows the microphone permission toast when access is denied', async () => {
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(new DOMException('', 'NotAllowedError')),
+      },
+    });
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={noopSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Permita o acesso ao microfone para gravar áudio.',
+      );
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('records a voice note with the preferred MIME and sends its duration', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    const stopTrack = vi.fn();
+    const getUserMedia = vi.fn().mockResolvedValue({
+      getTracks: () => [{ stop: stopTrack }],
+    });
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+
+    let recorderOptions: MediaRecorderOptions | undefined;
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(
+        (mimeType: string) => mimeType === 'audio/ogg;codecs=opus',
+      );
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/ogg;codecs=opus';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor(_stream: MediaStream, options?: MediaRecorderOptions) {
+        recorderOptions = options;
+      }
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice data'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={onSend}
+          onSendMedia={onSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await screen.findByText('Gravando áudio');
+      expect(getUserMedia).toHaveBeenCalledWith({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      expect(recorderOptions).toEqual({
+        audioBitsPerSecond: 32_000,
+        mimeType: 'audio/ogg;codecs=opus',
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+      await waitFor(() => expect(onSendMedia).toHaveBeenCalledOnce());
+      const [attachments, caption] = onSendMedia.mock.calls[0] as [
+        { file: File; type: string; durationS: number }[],
+        string,
+      ];
+      expect(attachments[0]?.type).toBe('audio');
+      expect(attachments[0]?.file.type).toBe('audio/ogg;codecs=opus');
+      expect(attachments[0]?.durationS).toBeGreaterThanOrEqual(0);
+      expect(caption).toBe('');
+      expect(stopTrack).toHaveBeenCalledOnce();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
   });
 });

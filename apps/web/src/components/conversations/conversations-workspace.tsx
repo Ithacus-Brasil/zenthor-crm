@@ -15,6 +15,7 @@ import {
   fetchConversationMessages,
   fetchConversationPage,
   fetchUnreadConversationCount,
+  signConversationMessageMedia,
 } from '@/lib/conversations/query';
 import type {
   ConversationCursor,
@@ -30,6 +31,18 @@ import type {
   ConversationStageOption,
 } from '@/lib/conversations/page-data';
 import { mergeRealtimeMessage } from '@/lib/conversations/message-reducer';
+import {
+  conversationMediaStoragePath,
+  insertUploadedInOrder,
+  maxConcurrentMediaUploads,
+  updateMediaUploadProgress,
+  uploadWithConcurrency,
+  type MediaAttachment,
+} from '@/lib/conversations/media';
+import {
+  MediaObjectConflictError,
+  uploadConversationMedia,
+} from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -161,6 +174,45 @@ function localMessage(
   };
 }
 
+function localMediaMessage(
+  conversation: ConversationListRow,
+  currentUserId: string,
+  currentUserName: string,
+  attachment: MediaAttachment,
+  caption: string,
+  clientId: string,
+  index: number,
+): ConversationMessageView {
+  return {
+    id: clientId,
+    conversation_id: conversation.id,
+    direction: 'out',
+    sender_kind: 'user',
+    sender_user_id: currentUserId,
+    type: attachment.type,
+    status: 'sending',
+    created_at: new Date(Date.now() + index).toISOString(),
+    client_id: clientId,
+    body: null,
+    caption: index === 0 ? caption || null : null,
+    sender: { id: currentUserId, full_name: currentUserName },
+    media_path: conversationMediaStoragePath(
+      conversation.id,
+      clientId,
+      attachment.file.name,
+      attachment.file.type,
+    ),
+    media_mime: attachment.file.type || 'application/octet-stream',
+    media_size: attachment.file.size,
+    media_status: 'pending',
+    media_duration_s: attachment.durationS ?? null,
+    optimistic: true,
+    localFile: attachment.file,
+    uploadProgress: 0,
+    uploadError: false,
+  };
+}
+
 export function ConversationsWorkspace({
   filters,
   currentUserId,
@@ -200,6 +252,7 @@ export function ConversationsWorkspace({
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [now, setNow] = useState(0);
   const scrollDistanceFromBottomRef = useRef(0);
+  const mediaRefreshAttemptsRef = useRef(new Set<string>());
   const selectedId = selectedConversation?.id ?? null;
   const activeConversation =
     activeConversationState?.id === selectedId
@@ -225,22 +278,40 @@ export function ConversationsWorkspace({
   }, [selectedConversation, selectedId]);
 
   useEffect(() => {
+    let active = true;
     setMessages(initialMessages);
     setMessageCursor(initialMessageCursor);
     setHasMoreMessages(initialHasMoreMessages);
     setMessageLoadError(initialMessageLoadError);
     setIsReconnecting(false);
+    void signConversationMessageMedia(supabase, initialMessages).then(
+      (signedMessages) => {
+        if (!active) return;
+        setMessages((current) =>
+          signedMessages.reduce(
+            (next, message) =>
+              mergeRealtimeMessage(next, message as ConversationMessageView),
+            current,
+          ),
+        );
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, [
     initialHasMoreMessages,
     initialMessageCursor,
     initialMessageLoadError,
     initialMessages,
     selectedId,
+    supabase,
   ]);
 
   useEffect(() => {
     scrollDistanceFromBottomRef.current = 0;
     setNewMessagesCount(0);
+    mediaRefreshAttemptsRef.current.clear();
   }, [selectedId]);
 
   useEffect(() => {
@@ -393,10 +464,17 @@ export function ConversationsWorkspace({
       if (typeof messageId !== 'string') return;
 
       void fetchConversationMessageById(supabase, messageId)
-        .then((message) => {
+        .then(async (message) => {
           if (!message || message.conversation_id !== selectedId) return;
+          const [signedMessage] = await signConversationMessageMedia(supabase, [
+            message,
+          ]);
+          if (!signedMessage) return;
           setMessages((current) =>
-            mergeRealtimeMessage(current, message as ConversationMessageView),
+            mergeRealtimeMessage(
+              current,
+              signedMessage as ConversationMessageView,
+            ),
           );
 
           if (message.direction === 'in') {
@@ -476,9 +554,13 @@ export function ConversationsWorkspace({
         selectedId,
         messageCursor,
       );
+      const signedRows = await signConversationMessageMedia(
+        supabase,
+        page.rows,
+      );
       setMessages((current) => {
         let next = current;
-        for (const message of page.rows) {
+        for (const message of signedRows) {
           next = mergeRealtimeMessage(next, message as ConversationMessageView);
         }
         return next;
@@ -491,6 +573,29 @@ export function ConversationsWorkspace({
       return false;
     }
   }, [messageCursor, selectedId, supabase]);
+
+  const refreshMediaUrl = useCallback(
+    async (message: ConversationMessageView) => {
+      const attemptKey = `${message.id}:${message.media_signed_url ?? 'initial'}`;
+      if (
+        !message.media_path ||
+        message.conversation_id !== selectedId ||
+        mediaRefreshAttemptsRef.current.has(attemptKey)
+      ) {
+        return;
+      }
+      mediaRefreshAttemptsRef.current.add(attemptKey);
+
+      const [signedMessage] = await signConversationMessageMedia(supabase, [
+        message as ConversationMessageRow,
+      ]);
+      if (!signedMessage) return;
+      setMessages((current) =>
+        mergeRealtimeMessage(current, signedMessage as ConversationMessageView),
+      );
+    },
+    [selectedId, supabase],
+  );
 
   const persistOutboundMessage = useCallback(
     async (message: ConversationMessageView) => {
@@ -540,6 +645,90 @@ export function ConversationsWorkspace({
     [activeConversation, currentUserId, supabase],
   );
 
+  const persistOutboundMediaMessage = useCallback(
+    async (message: ConversationMessageView, attachment: MediaAttachment) => {
+      const clientId = message.client_id;
+      const mediaPath = message.media_path;
+      if (!clientId || !mediaPath) {
+        throw new Error('Media message is missing its upload metadata');
+      }
+
+      const insert: OutboundMessageInsert = {
+        conversation_id: message.conversation_id,
+        direction: 'out',
+        sender_kind: 'user',
+        sender_user_id: currentUserId,
+        type: attachment.type,
+        client_id: clientId,
+        caption: message.caption ?? null,
+        media_path: mediaPath,
+        media_mime: attachment.file.type || 'application/octet-stream',
+        media_size: attachment.file.size,
+        media_status: 'ready',
+        media_duration_s: attachment.durationS ?? null,
+        status: 'queued',
+      };
+      const { data, error } = await supabase
+        .from('messages')
+        .insert(insert as Database['public']['Tables']['messages']['Insert'])
+        .select('id')
+        .single();
+      let messageId = data?.id;
+
+      if (error) {
+        const { data: existing, error: lookupError } = await supabase
+          .from('messages')
+          .select('id')
+          .eq('conversation_id', message.conversation_id)
+          .eq('client_id', clientId)
+          .maybeSingle();
+        if (lookupError || !existing) throw error;
+        messageId = existing.id;
+      }
+
+      if (!messageId) throw new Error('Media message was not saved');
+      const savedMessage = await fetchConversationMessageById(
+        supabase,
+        messageId,
+      );
+      if (!savedMessage) throw new Error('Media message was not found');
+      return savedMessage as ConversationMessageView;
+    },
+    [currentUserId, supabase],
+  );
+
+  const uploadOrReuseMedia = useCallback(
+    async (
+      file: File,
+      path: string,
+      accessToken: string,
+      signal: AbortSignal,
+      onProgress: (progress: number) => void,
+    ) => {
+      try {
+        await uploadConversationMedia(
+          file,
+          path,
+          accessToken,
+          signal,
+          onProgress,
+        );
+      } catch (error) {
+        if (!(error instanceof MediaObjectConflictError) || signal.aborted) {
+          throw error;
+        }
+        const { data, error: signedUrlError } = await supabase.storage
+          .from('media')
+          .createSignedUrl(path, 60);
+        if (signedUrlError || !data?.signedUrl) {
+          throw signedUrlError ?? error;
+        }
+        onProgress(100);
+      }
+    },
+    [supabase],
+  );
+
   const sendMessage = useCallback(
     async (body: string) => {
       if (
@@ -582,8 +771,229 @@ export function ConversationsWorkspace({
     ],
   );
 
+  const sendMedia = useCallback(
+    async (
+      attachments: readonly MediaAttachment[],
+      caption: string,
+      signal: AbortSignal,
+    ) => {
+      if (
+        !activeConversation ||
+        activeConversation.contact?.opt_out ||
+        attachments.length === 0
+      ) {
+        return;
+      }
+
+      const clientIds = attachments.map(() => crypto.randomUUID());
+      const optimisticMessages = attachments.map((attachment, index) =>
+        localMediaMessage(
+          activeConversation,
+          currentUserId,
+          currentUserName,
+          attachment,
+          caption,
+          clientIds[index]!,
+          index,
+        ),
+      );
+      setMessages((current) =>
+        optimisticMessages.reduce(
+          (next, message) => mergeRealtimeMessage(next, message),
+          current,
+        ),
+      );
+
+      const removeOptimisticMessages = () => {
+        setMessages((current) =>
+          current.filter(
+            (message) =>
+              !message.optimistic ||
+              !clientIds.includes(message.client_id ?? ''),
+          ),
+        );
+      };
+      const failOptimisticMessages = () => {
+        setMessages((current) =>
+          optimisticMessages.reduce(
+            (next, message) =>
+              mergeRealtimeMessage(next, {
+                ...message,
+                status: 'failed',
+                uploadError: true,
+              }),
+            current,
+          ),
+        );
+      };
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        const accessToken = data.session?.access_token;
+        if (error || !accessToken) throw new Error('Session unavailable');
+
+        const uploaded = await uploadWithConcurrency(
+          attachments,
+          maxConcurrentMediaUploads,
+          async (attachment, index) => {
+            if (signal.aborted) {
+              throw new DOMException('Upload cancelled', 'AbortError');
+            }
+            const message = optimisticMessages[index]!;
+            const mediaPath = message.media_path!;
+            await uploadOrReuseMedia(
+              attachment.file,
+              mediaPath,
+              accessToken,
+              signal,
+              (progress) => {
+                setMessages((current) =>
+                  updateMediaUploadProgress(
+                    current,
+                    message.client_id!,
+                    progress,
+                  ),
+                );
+              },
+            );
+            return { message, attachment };
+          },
+        );
+
+        if (signal.aborted) {
+          removeOptimisticMessages();
+          return;
+        }
+
+        const inserted = await insertUploadedInOrder(
+          uploaded,
+          async ({ message, attachment }, index) => {
+            if (signal.aborted) {
+              throw new DOMException('Upload cancelled', 'AbortError');
+            }
+            const savedMessage = await persistOutboundMediaMessage(
+              message,
+              attachment,
+            );
+            setMessages((current) =>
+              mergeRealtimeMessage(current, {
+                ...savedMessage,
+                localFile: undefined,
+                uploadProgress: undefined,
+                uploadError: false,
+              }),
+            );
+            return index;
+          },
+        );
+
+        if (signal.aborted) {
+          removeOptimisticMessages();
+          return;
+        }
+
+        setMessages((current) =>
+          optimisticMessages.reduce((next, message, index) => {
+            if (inserted[index]?.status !== 'rejected') return next;
+            return mergeRealtimeMessage(next, {
+              ...message,
+              status: 'failed',
+              uploadError: true,
+            });
+          }, current),
+        );
+      } catch {
+        if (signal.aborted) {
+          removeOptimisticMessages();
+        } else {
+          failOptimisticMessages();
+        }
+      }
+    },
+    [
+      activeConversation,
+      currentUserId,
+      currentUserName,
+      persistOutboundMediaMessage,
+      uploadOrReuseMedia,
+      supabase,
+    ],
+  );
+
+  const retryMediaMessage = useCallback(
+    async (message: ConversationMessageView) => {
+      const file = message.localFile;
+      if (!file) return;
+      const clientId = message.client_id ?? message.id;
+      const attachment: MediaAttachment = {
+        file,
+        type: message.type as MediaAttachment['type'],
+        ...(message.media_duration_s == null
+          ? {}
+          : { durationS: message.media_duration_s }),
+      };
+      const retrying = {
+        ...message,
+        status: 'queued' as const,
+        uploadProgress: 0,
+        uploadError: false,
+      };
+      setMessages((current) => mergeRealtimeMessage(current, retrying));
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        const accessToken = data.session?.access_token;
+        if (error || !accessToken) throw new Error('Session unavailable');
+        const controller = new AbortController();
+        await uploadOrReuseMedia(
+          file,
+          message.media_path ??
+            conversationMediaStoragePath(
+              message.conversation_id,
+              clientId,
+              file.name,
+              file.type,
+            ),
+          accessToken,
+          controller.signal,
+          (progress) => {
+            setMessages((current) =>
+              updateMediaUploadProgress(current, clientId, progress),
+            );
+          },
+        );
+        const savedMessage = await persistOutboundMediaMessage(
+          retrying,
+          attachment,
+        );
+        setMessages((current) =>
+          mergeRealtimeMessage(current, {
+            ...savedMessage,
+            localFile: undefined,
+            uploadProgress: undefined,
+            uploadError: false,
+          }),
+        );
+      } catch {
+        setMessages((current) =>
+          mergeRealtimeMessage(current, {
+            ...message,
+            status: 'failed',
+            uploadError: true,
+          }),
+        );
+      }
+    },
+    [persistOutboundMediaMessage, supabase, uploadOrReuseMedia],
+  );
+
   const retryMessage = useCallback(
     async (message: ConversationMessageView) => {
+      if (message.uploadError && message.localFile) {
+        await retryMediaMessage(message);
+        return;
+      }
+
       setMessages((current) =>
         mergeRealtimeMessage(current, {
           ...message,
@@ -613,7 +1023,7 @@ export function ConversationsWorkspace({
         );
       }
     },
-    [persistOutboundMessage, supabase],
+    [persistOutboundMessage, retryMediaMessage, supabase],
   );
 
   return (
@@ -673,9 +1083,11 @@ export function ConversationsWorkspace({
             now={now}
             onLoadOlder={loadOlderMessages}
             onReachedBottom={handleThreadReachedBottom}
+            onRefreshMedia={refreshMediaUrl}
             onRetry={retryMessage}
             onScrollDistanceChange={handleThreadScrollDistanceChange}
             onSend={sendMessage}
+            onSendMedia={sendMedia}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-fundo text-[13px] text-texto2">

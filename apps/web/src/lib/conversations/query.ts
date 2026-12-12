@@ -69,11 +69,18 @@ export type ConversationMessageRow = Pick<
   | 'media_size'
   | 'media_status'
   | 'media_duration_s'
+  | 'location'
   | 'transcript'
   | 'quoted_message_id'
   | 'quoted_provider_message_id'
 > & {
   sender: Pick<ProfileRow, 'id' | 'full_name'> | null;
+};
+
+export type ConversationMessageWithSignedMedia = ConversationMessageRow & {
+  media_signed_url?: string | null;
+  media_signed_expires_at?: number;
+  media_unavailable?: boolean;
 };
 
 export type ConversationPage = {
@@ -137,6 +144,7 @@ const messageFields = `
   media_size,
   media_status,
   media_duration_s,
+  location,
   transcript,
   quoted_message_id,
   quoted_provider_message_id,
@@ -246,6 +254,53 @@ export async function fetchConversationMessages(
     hasMore,
     cursor: oldest ? { createdAt: oldest.created_at, seq: oldest.seq } : null,
   };
+}
+
+export async function signConversationMessageMedia(
+  supabase: SupabaseClient<Database>,
+  messages: readonly ConversationMessageRow[],
+): Promise<ConversationMessageWithSignedMedia[]> {
+  const paths = Array.from(
+    new Set(
+      messages.flatMap((message) =>
+        message.media_status === 'ready' && message.media_path
+          ? [message.media_path]
+          : [],
+      ),
+    ),
+  );
+  const expiresAt = Date.now() + 60 * 60 * 1000;
+  let signedUrls = new Map<string, string>();
+
+  if (paths.length > 0) {
+    try {
+      const { data, error } = await supabase.storage
+        .from('media')
+        .createSignedUrls(paths, 3600);
+      if (error) throw error;
+      signedUrls = new Map(
+        (data ?? []).flatMap((item) =>
+          item.path && item.signedUrl
+            ? ([[item.path, item.signedUrl]] as const)
+            : [],
+        ),
+      );
+    } catch {
+      signedUrls = new Map();
+    }
+  }
+
+  return messages.map((message) => {
+    const signedUrl = message.media_path
+      ? (signedUrls.get(message.media_path) ?? null)
+      : null;
+    return {
+      ...message,
+      media_signed_url: signedUrl,
+      media_signed_expires_at: signedUrl ? expiresAt : undefined,
+      media_unavailable: message.media_status === 'ready' && !signedUrl,
+    };
+  });
 }
 
 export async function fetchConversationMessageById(

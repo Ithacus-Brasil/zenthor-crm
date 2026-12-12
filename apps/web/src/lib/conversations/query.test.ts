@@ -1,0 +1,85 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@zenthor/db';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  signConversationMessageMedia,
+  type ConversationMessageRow,
+} from './query';
+
+describe('signConversationMessageMedia', () => {
+  it('signs unique ready paths in one one-hour batch per page', async () => {
+    const createSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        { path: 'conversation-1/one.jpg', signedUrl: 'signed-one' },
+        { path: 'conversation-1/two.mp4', signedUrl: 'signed-two' },
+      ],
+      error: null,
+    });
+    const supabase = {
+      storage: {
+        from: vi.fn(() => ({ createSignedUrls })),
+      },
+    } as unknown as SupabaseClient<Database>;
+    const messages = [
+      {
+        id: 'message-1',
+        media_path: 'conversation-1/one.jpg',
+        media_status: 'ready',
+      },
+      {
+        id: 'message-2',
+        media_path: 'conversation-1/two.mp4',
+        media_status: 'ready',
+      },
+      {
+        id: 'message-3',
+        media_path: 'conversation-1/one.jpg',
+        media_status: 'ready',
+      },
+      {
+        id: 'message-4',
+        media_path: 'conversation-1/pending.jpg',
+        media_status: 'pending',
+      },
+    ] as ConversationMessageRow[];
+
+    const signed = await signConversationMessageMedia(supabase, messages);
+
+    expect(createSignedUrls).toHaveBeenCalledOnce();
+    expect(createSignedUrls).toHaveBeenCalledWith(
+      ['conversation-1/one.jpg', 'conversation-1/two.mp4'],
+      3600,
+    );
+    expect(signed.map((message) => message.media_signed_url)).toEqual([
+      'signed-one',
+      'signed-two',
+      'signed-one',
+      null,
+    ]);
+    expect(signed[0]?.media_signed_expires_at).toBeGreaterThan(Date.now());
+    expect(signed[3]?.media_unavailable).toBe(false);
+  });
+
+  it('marks a ready media row unavailable when signing fails', async () => {
+    const createSignedUrls = vi.fn().mockResolvedValue({
+      data: null,
+      error: new Error('Storage signing failed'),
+    });
+    const supabase = {
+      storage: {
+        from: vi.fn(() => ({ createSignedUrls })),
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const [message] = await signConversationMessageMedia(supabase, [
+      {
+        id: 'message-1',
+        media_path: 'conversation-1/one.jpg',
+        media_status: 'ready',
+      } as ConversationMessageRow,
+    ]);
+
+    expect(message?.media_signed_url).toBeNull();
+    expect(message?.media_unavailable).toBe(true);
+  });
+});

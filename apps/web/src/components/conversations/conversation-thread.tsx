@@ -1,6 +1,13 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { formatPhoneBR } from '@zenthor/core';
 import {
   Bot,
@@ -10,22 +17,37 @@ import {
   Clock,
   FileText,
   Image,
+  ImageOff,
   MapPin,
   Mic,
+  Pause,
+  Play,
   Smile,
   Video,
 } from 'lucide-react';
+import NextImage from 'next/image';
 import { Avatar } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tag } from '@/components/ui/tag';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
 import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
 import { isContactTyping } from '@/lib/conversations/typing';
+import {
+  createWaveformBars,
+  formatMediaDuration,
+  formatMediaSize,
+  formatUploadProgress,
+  type MediaAttachment,
+} from '@/lib/conversations/media';
 import type {
   ConversationListRow,
   ConversationMessageRow,
 } from '@/lib/conversations/query';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { MessageComposer } from './message-composer';
+import {
+  MessageComposer,
+  type MessageComposerHandle,
+} from './message-composer';
 
 export type ConversationMessageView = Pick<
   ConversationMessageRow,
@@ -54,6 +76,12 @@ export type ConversationMessageView = Pick<
     >
   > & {
     optimistic?: boolean;
+    localFile?: File;
+    uploadProgress?: number;
+    uploadError?: boolean;
+    media_signed_url?: string | null;
+    media_signed_expires_at?: number;
+    media_unavailable?: boolean;
   };
 
 type ConversationThreadProps = {
@@ -68,6 +96,12 @@ type ConversationThreadProps = {
   onReachedBottom: (distanceFromBottom: number) => void;
   onScrollDistanceChange: (distanceFromBottom: number) => void;
   onSend: (body: string) => Promise<void>;
+  onSendMedia: (
+    attachments: readonly MediaAttachment[],
+    caption: string,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
 };
 
@@ -187,6 +221,329 @@ function DaySeparator({ label }: { label: string }) {
   );
 }
 
+function locationDetails(value: unknown) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const location = value as Record<string, unknown>;
+  const latitude =
+    typeof location.lat === 'number'
+      ? location.lat
+      : typeof location.latitude === 'number'
+        ? location.latitude
+        : null;
+  const longitude =
+    typeof location.lng === 'number'
+      ? location.lng
+      : typeof location.longitude === 'number'
+        ? location.longitude
+        : null;
+
+  return {
+    latitude,
+    longitude,
+    name: typeof location.name === 'string' ? location.name : null,
+    address: typeof location.address === 'string' ? location.address : null,
+  };
+}
+
+function LocationCard({ message }: { message: ConversationMessageView }) {
+  const location = locationDetails(message.location);
+  const details = [location?.name, location?.address].filter(Boolean);
+  const mapQuery =
+    location?.latitude !== null &&
+    location?.latitude !== undefined &&
+    location.longitude !== null &&
+    location.longitude !== undefined
+      ? `${location.latitude},${location.longitude}`
+      : null;
+
+  return (
+    <div className="flex w-[280px] max-w-full items-start gap-3 rounded-control bg-fundo p-3">
+      <MapPin
+        aria-hidden="true"
+        className="mt-0.5 shrink-0 text-texto2"
+        size={20}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium text-marinho">
+          {details[0] ?? ptBR.conversations.message.location}
+        </p>
+        {details[1] ? (
+          <p className="mt-0.5 text-[12px] text-texto2">{details[1]}</p>
+        ) : null}
+        {mapQuery ? (
+          <a
+            className="mt-2 inline-block text-[12px] font-medium text-marinho hover:underline"
+            href={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}`}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {ptBR.conversations.message.openMap}
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MediaSkeleton() {
+  return (
+    <div
+      aria-label={ptBR.conversations.message.mediaLoadPending}
+      className="flex h-36 w-[280px] max-w-full flex-col items-center justify-center gap-3 rounded-control bg-fundo"
+      role="status"
+    >
+      <span className="h-5 w-32 animate-pulse rounded bg-faixa" />
+      <span className="text-[12px] text-texto2">
+        {ptBR.conversations.message.mediaLoadPending}
+      </span>
+    </div>
+  );
+}
+
+function AudioMessagePlayer({
+  message,
+  onError,
+}: {
+  message: ConversationMessageView;
+  onError: () => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(message.media_duration_s ?? 0);
+  const bars = useMemo(() => createWaveformBars(message.id), [message.id]);
+  const totalDuration = duration || message.media_duration_s || 0;
+  const playedBars =
+    totalDuration > 0
+      ? Math.floor((currentTime / totalDuration) * bars.length)
+      : 0;
+
+  useEffect(() => {
+    audioRef.current?.load();
+  }, [message.media_signed_url]);
+
+  async function togglePlayback() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+      } catch {
+        onError();
+      }
+    } else {
+      audio.pause();
+    }
+  }
+
+  return (
+    <div className="flex w-[280px] max-w-full items-center gap-3">
+      <button
+        aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'}
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marinho text-branco"
+        onClick={() => void togglePlayback()}
+        type="button"
+      >
+        {playing ? (
+          <Pause aria-hidden="true" size={16} fill="currentColor" />
+        ) : (
+          <Play aria-hidden="true" size={16} fill="currentColor" />
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div aria-hidden="true" className="flex h-8 items-center gap-[3px]">
+          {bars.map((height, index) => (
+            <span
+              className={`w-[3px] shrink-0 rounded-full ${
+                index < playedBars ? 'bg-marinho' : 'bg-texto2'
+              }`}
+              key={`${message.id}-${index}`}
+              style={{ height: `${height}%` }}
+            />
+          ))}
+        </div>
+        <p className="text-right text-[11px] text-texto2">
+          {formatMediaDuration(currentTime)} /{' '}
+          {formatMediaDuration(totalDuration)}
+        </p>
+      </div>
+      <audio
+        className="hidden"
+        onDurationChange={(event) => {
+          if (Number.isFinite(event.currentTarget.duration)) {
+            setDuration(event.currentTarget.duration);
+          }
+        }}
+        onEnded={() => setPlaying(false)}
+        onError={onError}
+        onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)}
+        onTimeUpdate={(event) =>
+          setCurrentTime(event.currentTarget.currentTime)
+        }
+        preload="none"
+        ref={audioRef}
+        src={message.media_signed_url ?? undefined}
+      />
+    </div>
+  );
+}
+
+function ConversationMediaContent({
+  message,
+  onOpenImage,
+  onRefresh,
+}: {
+  message: ConversationMessageView;
+  onOpenImage: (message: ConversationMessageView) => void;
+  onRefresh: (message: ConversationMessageView) => Promise<void>;
+}) {
+  const [refreshing, setRefreshing] = useState(false);
+  const [localError, setLocalError] = useState(false);
+  const unavailableRef = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setLocalError(true);
+    try {
+      await onRefresh(message);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [message, onRefresh, refreshing]);
+
+  useEffect(() => {
+    if (message.media_signed_url) {
+      setLocalError(false);
+      unavailableRef.current = false;
+    }
+  }, [message.media_signed_url]);
+
+  useEffect(() => {
+    if (
+      message.media_unavailable &&
+      message.media_status === 'ready' &&
+      !unavailableRef.current
+    ) {
+      unavailableRef.current = true;
+      void refresh();
+    }
+  }, [message.media_status, message.media_unavailable, refresh]);
+
+  useEffect(() => {
+    if (!message.media_signed_url || !message.media_signed_expires_at) return;
+    const timeout = window.setTimeout(
+      () => void refresh(),
+      Math.max(0, message.media_signed_expires_at - Date.now() + 250),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [
+    message.media_signed_expires_at,
+    message.media_signed_url,
+    message.id,
+    refresh,
+  ]);
+
+  function handleMediaError() {
+    void refresh();
+  }
+
+  if (message.media_status === 'failed' || (localError && !refreshing)) {
+    return (
+      <div className="flex items-center gap-2 rounded-control bg-fundo px-3 py-3 text-[12px] text-texto2">
+        <ImageOff aria-hidden="true" size={17} />
+        {ptBR.conversations.message.mediaUnavailable}
+      </div>
+    );
+  }
+  if (
+    message.media_status === 'pending' ||
+    refreshing ||
+    !message.media_signed_url
+  ) {
+    return <MediaSkeleton />;
+  }
+
+  if (message.type === 'image' || message.type === 'sticker') {
+    const sticker = message.type === 'sticker';
+    const size = sticker ? 120 : 280;
+    return (
+      <button
+        aria-label="Abrir imagem"
+        className={`block overflow-hidden ${sticker ? 'size-[120px]' : 'w-[280px] max-w-full'}`}
+        onClick={() => onOpenImage(message)}
+        type="button"
+      >
+        <NextImage
+          alt={message.caption ?? ''}
+          className={`object-cover ${sticker ? 'size-[120px]' : 'h-[280px] w-full rounded-[8px]'}`}
+          height={size}
+          onError={handleMediaError}
+          src={message.media_signed_url}
+          unoptimized
+          width={size}
+        />
+      </button>
+    );
+  }
+
+  if (message.type === 'video') {
+    return (
+      <video
+        className="max-h-[280px] w-[280px] max-w-full rounded-[8px] bg-marinho"
+        controls
+        onError={handleMediaError}
+        preload="metadata"
+        src={message.media_signed_url}
+      />
+    );
+  }
+
+  if (message.type === 'audio') {
+    return <AudioMessagePlayer message={message} onError={handleMediaError} />;
+  }
+
+  if (message.type === 'document') {
+    const filename =
+      message.media_path?.split('/').at(-1) ??
+      message.caption ??
+      ptBR.conversations.message.document;
+    return (
+      <div className="flex w-[280px] max-w-full items-center gap-3 rounded-control bg-fundo p-3">
+        <FileText
+          aria-hidden="true"
+          className="shrink-0 text-texto2"
+          size={22}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium text-marinho">
+            {filename}
+          </p>
+          <p className="text-[11px] text-texto2">
+            {message.media_size === null || message.media_size === undefined
+              ? '—'
+              : formatMediaSize(message.media_size)}
+          </p>
+        </div>
+        <a
+          className="shrink-0 text-[12px] font-medium text-marinho hover:underline"
+          download={filename}
+          href={message.media_signed_url}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {ptBR.conversations.message.download}
+        </a>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 export function ConversationThread({
   conversation,
   messages,
@@ -199,12 +556,20 @@ export function ConversationThread({
   onReachedBottom,
   onScrollDistanceChange,
   onSend,
+  onSendMedia,
+  onRefreshMedia,
   onRetry,
 }: ConversationThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<MessageComposerHandle>(null);
   const pendingAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const stickToBottomRef = useRef(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(
+    null,
+  );
+  const lightboxMessage =
+    messages.find(({ id }) => id === lightboxMessageId) ?? null;
   const contact = conversation.contact;
   const name =
     contact?.name ??
@@ -264,6 +629,16 @@ export function ConversationThread({
     <section
       aria-label="Conversa"
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-fundo"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        if (event.dataTransfer.files.length === 0) return;
+        event.preventDefault();
+        composerRef.current?.addFiles(Array.from(event.dataTransfer.files));
+      }}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
         <Avatar name={name} size={40} />
@@ -353,6 +728,14 @@ export function ConversationThread({
               const kind = messageKind(message);
               const KindIcon = kind?.icon;
               const label = senderLabel(message, currentUserName);
+              const hasMedia = [
+                'image',
+                'video',
+                'audio',
+                'document',
+                'sticker',
+              ].includes(message.type);
+              const sticker = message.type === 'sticker';
 
               return (
                 <div key={message.id}>
@@ -363,10 +746,14 @@ export function ConversationThread({
                     }`}
                   >
                     <article
-                      className={`max-w-[65%] rounded-xl px-3 py-2.5 ${
-                        outgoing
-                          ? 'bg-faixa text-marinho'
-                          : 'border border-fio bg-branco text-marinho'
+                      className={`max-w-[65%] ${
+                        sticker
+                          ? 'bg-transparent p-0'
+                          : `rounded-xl px-3 py-2.5 ${
+                              outgoing
+                                ? 'bg-faixa text-marinho'
+                                : 'border border-fio bg-branco text-marinho'
+                            }`
                       }`}
                     >
                       {label ? (
@@ -374,7 +761,45 @@ export function ConversationThread({
                           {label}
                         </p>
                       ) : null}
-                      {kind && KindIcon ? (
+                      {message.localFile ? (
+                        <div className="min-w-48">
+                          <p className="max-w-64 truncate text-[13px]">
+                            {message.localFile.name}
+                          </p>
+                          <div
+                            aria-label="Progresso do envio"
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={message.uploadProgress ?? 0}
+                            className="mt-2 h-1.5 overflow-hidden rounded-full bg-fio"
+                            role="progressbar"
+                          >
+                            <div
+                              className="h-full bg-marinho transition-[width]"
+                              style={{
+                                width: `${message.uploadProgress ?? 0}%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[11px] text-texto2">
+                            {message.uploadError
+                              ? ptBR.conversations.message.failed
+                              : formatUploadProgress(
+                                  message.uploadProgress ?? 0,
+                                )}
+                          </p>
+                        </div>
+                      ) : message.type === 'location' ? (
+                        <LocationCard message={message} />
+                      ) : hasMedia ? (
+                        <ConversationMediaContent
+                          message={message}
+                          onOpenImage={(imageMessage) =>
+                            setLightboxMessageId(imageMessage.id)
+                          }
+                          onRefresh={onRefreshMedia}
+                        />
+                      ) : kind && KindIcon ? (
                         <div className="flex items-center gap-2 text-[14px]">
                           <KindIcon
                             aria-hidden="true"
@@ -388,7 +813,8 @@ export function ConversationThread({
                           {message.body}
                         </p>
                       )}
-                      {kind && message.caption ? (
+                      {(message.type === 'image' || message.type === 'video') &&
+                      message.caption ? (
                         <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">
                           {message.caption}
                         </p>
@@ -420,6 +846,41 @@ export function ConversationThread({
         ) : null}
       </div>
 
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) setLightboxMessageId(null);
+        }}
+        open={Boolean(lightboxMessage)}
+      >
+        {lightboxMessage?.media_signed_url ? (
+          <DialogContent className="flex max-h-[90vh] max-w-[calc(100vw-32px)] flex-col items-center justify-center gap-3 border-0 bg-transparent p-3 shadow-none">
+            <DialogTitle className="sr-only">
+              Visualização da imagem
+            </DialogTitle>
+            <NextImage
+              alt={lightboxMessage.caption ?? ''}
+              className="max-h-[78vh] w-auto max-w-full object-contain"
+              height={1200}
+              onError={() => void onRefreshMedia(lightboxMessage)}
+              src={lightboxMessage.media_signed_url}
+              unoptimized
+              width={1200}
+            />
+            <a
+              className="rounded-control bg-branco px-4 py-2 text-[13px] font-medium text-marinho"
+              download={
+                lightboxMessage.media_path?.split('/').at(-1) ?? 'imagem'
+              }
+              href={lightboxMessage.media_signed_url}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {ptBR.conversations.message.download}
+            </a>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
       {contact?.opt_out ? (
         <p
           className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-[13px] text-texto2"
@@ -432,6 +893,8 @@ export function ConversationThread({
         conversationId={conversation.id}
         disabled={Boolean(contact?.opt_out)}
         onSend={onSend}
+        onSendMedia={onSendMedia}
+        ref={composerRef}
       />
     </section>
   );
