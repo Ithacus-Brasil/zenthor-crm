@@ -61,7 +61,10 @@ else
 fi
 
 if [[ "${SKIP_IMAGE_PULL:-0}" != 1 ]]; then
+  trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
   "${compose[@]}" pull "${services[@]}"
+  docker logout ghcr.io
+  trap - EXIT
 fi
 
 "${compose[@]}" up --detach --wait --wait-timeout 180 "${services[@]}"

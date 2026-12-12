@@ -39,6 +39,41 @@ As `deploy`, create `/opt/zenthor/releases` and `/opt/zenthor/env`. Copy the mat
 
 The deploy workflow copies `deploy/`, `supabase/config.toml`, and `supabase/migrations/` to `/opt/zenthor/releases/<sha>/`, then updates `/opt/zenthor/current`. It logs in to GHCR with the job's `GITHUB_TOKEN`; no long-lived registry PAT is stored on the VPS.
 
+## Worker image smoke test
+
+Run this after building the worker image. It starts the worker with an unreachable database, waits for the expected connection refusal, and always stops the container. This is suitable for a CI step and fails if the image still has an unresolved module import or does not reach the database check. The worker retries database failures, so the smoke check runs it detached and stops it after the error appears.
+
+```sh
+set -euo pipefail
+image="${WORKER_IMAGE:?set WORKER_IMAGE to the image under test}"
+container_id="$(docker run --rm --detach \
+  -e DATABASE_URL=postgresql://x:y@127.0.0.1:1/x \
+  -e APP_ENV=staging \
+  "$image")"
+
+cleanup() {
+  docker stop --time 1 "$container_id" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+for _ in $(seq 1 40); do
+  logs="$(docker logs "$container_id" 2>&1 || true)"
+  if printf '%s\n' "$logs" | grep -q 'ERR_MODULE_NOT_FOUND'; then
+    printf '%s\n' "$logs"
+    exit 1
+  fi
+  if printf '%s\n' "$logs" | grep -q 'ECONNREFUSED'; then
+    printf '%s\n' "$logs"
+    echo 'Expected database connection refusal observed.'
+    exit 0
+  fi
+  sleep 0.25
+done
+
+printf '%s\n' "$logs"
+exit 1
+```
+
 ## Manual staging deploy fallback
 
 When GitHub Actions is unavailable, build the worker as `ghcr.io/ithacus-brasil/zenthor-crm-worker:<sha>` and the web app as `ghcr.io/ithacus-brasil/zenthor-crm-web:<sha>-staging` using the staging Supabase URL/anon key, staging Sentry DSN, `APP_ENV=staging`, and `SENTRY_RELEASE=<sha>`. Transfer both images with `docker save ... | ssh deploy@<host> docker load`.
