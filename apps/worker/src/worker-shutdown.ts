@@ -32,11 +32,11 @@ export function createWorkerShutdown({
   return async (signal) => {
     logger.info({ signal }, 'Graceful worker shutdown started');
     const actions: [string, () => Promise<void>][] = [
+      ['job runner', () => runner.stop()],
       [
         'channel service',
         () => channelService.stop({ deferStatusWrite: true }),
       ],
-      ['job runner', () => runner.stop()],
       ['channel status', () => channelService.persistStoppedStatus()],
       ['singleton lock', () => singleton()?.stop() ?? Promise.resolve()],
       ['health server', () => health.stop()],

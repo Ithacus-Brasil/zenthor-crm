@@ -4,7 +4,7 @@ import { createFatalConnectionHandler } from './fatal-shutdown.js';
 import { createWorkerShutdown } from './worker-shutdown.js';
 
 describe('createWorkerShutdown', () => {
-  it('stops jobs and writes channel status before releasing the lock', async () => {
+  it('stops jobs before the channel service and releases the lock last', async () => {
     const order: string[] = [];
     const logger = {
       error: vi.fn(),
@@ -64,8 +64,8 @@ describe('createWorkerShutdown', () => {
     await onFatal('jobs LISTEN connection');
 
     expect(order).toEqual([
-      'channel',
       'runner',
+      'channel',
       'channel-status',
       'lock',
       'health',
