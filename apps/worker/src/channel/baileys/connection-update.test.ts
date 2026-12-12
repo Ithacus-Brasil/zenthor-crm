@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DisconnectReason } from '@whiskeysockets/baileys';
 import { mapConnectionUpdate } from './connection-update.js';
 
 const context = {
@@ -12,6 +13,7 @@ describe('mapConnectionUpdate', () => {
       status: 'qr_pending',
       qr: 'qr-token',
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: false,
     });
   });
@@ -20,6 +22,7 @@ describe('mapConnectionUpdate', () => {
     expect(mapConnectionUpdate({ connection: 'open' }, context)).toEqual({
       status: 'connected',
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: false,
     });
   });
@@ -30,7 +33,9 @@ describe('mapConnectionUpdate', () => {
         {
           connection: 'close',
           lastDisconnect: {
-            error: { output: { statusCode: 401 } } as unknown as Error,
+            error: {
+              output: { statusCode: DisconnectReason.loggedOut },
+            } as unknown as Error,
             date: new Date(),
           },
         },
@@ -39,14 +44,46 @@ describe('mapConnectionUpdate', () => {
     ).toEqual({
       status: 'logged_out',
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: true,
     });
   });
 
-  it('does not reconnect when a session is not registered', () => {
+  it('reconnects immediately after restartRequired before registration', () => {
     expect(
       mapConnectionUpdate(
-        { connection: 'close' },
+        {
+          connection: 'close',
+          lastDisconnect: {
+            error: {
+              output: { statusCode: DisconnectReason.restartRequired },
+            } as unknown as Error,
+            date: new Date(),
+          },
+        },
+        {
+          ...context,
+          isRegistered: false,
+        },
+      ),
+    ).toEqual({
+      status: 'connecting',
+      shouldReconnect: true,
+      reconnectImmediately: true,
+      clearAuth: false,
+    });
+  });
+
+  it('does not reconnect after a QR timeout before registration', () => {
+    expect(
+      mapConnectionUpdate(
+        {
+          connection: 'close',
+          lastDisconnect: {
+            error: { output: { statusCode: 408 } } as unknown as Error,
+            date: new Date(),
+          },
+        },
         {
           ...context,
           isRegistered: false,
@@ -55,14 +92,36 @@ describe('mapConnectionUpdate', () => {
     ).toEqual({
       status: 'disconnected',
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: false,
     });
   });
 
-  it('reconnects after other disconnects', () => {
+  it('reconnects after a disconnect for a registered session', () => {
     expect(mapConnectionUpdate({ connection: 'close' }, context)).toEqual({
       status: 'connecting',
       shouldReconnect: true,
+      reconnectImmediately: false,
+      clearAuth: false,
+    });
+  });
+
+  it('reconnects after other disconnects for a registered session', () => {
+    expect(
+      mapConnectionUpdate(
+        {
+          connection: 'close',
+          lastDisconnect: {
+            error: { output: { statusCode: 500 } } as unknown as Error,
+            date: new Date(),
+          },
+        },
+        context,
+      ),
+    ).toEqual({
+      status: 'connecting',
+      shouldReconnect: true,
+      reconnectImmediately: false,
       clearAuth: false,
     });
   });

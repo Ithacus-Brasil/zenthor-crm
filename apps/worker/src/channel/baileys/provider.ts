@@ -181,7 +181,7 @@ export class BaileysProvider implements ChannelProvider {
     if (this.socket !== socket) return;
 
     const result = mapConnectionUpdate(update, {
-      isRegistered: authState.state.creds.registered,
+      isRegistered: await authState.isRegistered(),
       currentStatus: this.connectionState,
     });
 
@@ -206,7 +206,7 @@ export class BaileysProvider implements ChannelProvider {
     }
 
     if (result.shouldReconnect && !this.stopping) {
-      this.scheduleReconnect();
+      this.scheduleReconnect(result.reconnectImmediately);
     }
 
     if (result.status === 'logged_out') {
@@ -226,11 +226,13 @@ export class BaileysProvider implements ChannelProvider {
     }
   }
 
-  private scheduleReconnect(): void {
+  private scheduleReconnect(immediate = false): void {
     if (this.stopping || this.reconnectTimer) return;
 
     this.reconnectAttempt += 1;
-    const delayMs = computeReconnectDelay(this.reconnectAttempt);
+    const delayMs = immediate
+      ? 0
+      : computeReconnectDelay(this.reconnectAttempt);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (this.stopping) return;

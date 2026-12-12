@@ -118,7 +118,9 @@ describe('WhatsApp channel integration', () => {
   it('round-trips Buffer auth values, deletes null keys, and clears state', async () => {
     const auth = await usePostgresAuthState(pool, channelId);
     auth.state.creds.noiseKey.public = Buffer.from([1, 2, 3]);
-    auth.state.creds.registered = true;
+    auth.state.creds.me = { id: '5511999999999@s.whatsapp.net' };
+    auth.state.creds.registered = false;
+    expect(await auth.isRegistered()).toBe(true);
     await auth.saveCreds();
 
     await auth.state.keys.set({

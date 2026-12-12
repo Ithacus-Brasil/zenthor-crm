@@ -138,6 +138,7 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
         [channelId],
       );
     },
-    isRegistered: async () => state.creds.registered,
+    isRegistered: async () =>
+      Boolean(state.creds.me?.id) || state.creds.registered,
   };
 }

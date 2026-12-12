@@ -8,6 +8,7 @@ export type ConnectionUpdateResult = {
   status: ConnectionState;
   qr?: string;
   shouldReconnect: boolean;
+  reconnectImmediately: boolean;
   clearAuth: boolean;
 };
 
@@ -27,6 +28,7 @@ export function mapConnectionUpdate(
       status: 'qr_pending',
       qr: update.qr,
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: false,
     };
   }
@@ -35,6 +37,7 @@ export function mapConnectionUpdate(
     return {
       status: 'connected',
       shouldReconnect: false,
+      reconnectImmediately: false,
       clearAuth: false,
     };
   }
@@ -48,7 +51,17 @@ export function mapConnectionUpdate(
       return {
         status: 'logged_out',
         shouldReconnect: false,
+        reconnectImmediately: false,
         clearAuth: true,
+      };
+    }
+
+    if (statusCode === DisconnectReason.restartRequired) {
+      return {
+        status: 'connecting',
+        shouldReconnect: true,
+        reconnectImmediately: true,
+        clearAuth: false,
       };
     }
 
@@ -56,6 +69,7 @@ export function mapConnectionUpdate(
       return {
         status: 'disconnected',
         shouldReconnect: false,
+        reconnectImmediately: false,
         clearAuth: false,
       };
     }
@@ -63,6 +77,7 @@ export function mapConnectionUpdate(
     return {
       status: 'connecting',
       shouldReconnect: true,
+      reconnectImmediately: false,
       clearAuth: false,
     };
   }
@@ -71,6 +86,7 @@ export function mapConnectionUpdate(
     status:
       update.connection === 'connecting' ? 'connecting' : ctx.currentStatus,
     shouldReconnect: false,
+    reconnectImmediately: false,
     clearAuth: false,
   };
 }
