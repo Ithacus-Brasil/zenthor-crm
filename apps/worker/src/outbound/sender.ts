@@ -28,6 +28,7 @@ export type ClaimedOutboundMessage = {
 };
 
 type SendContext = {
+  contact_id: string;
   wa_jid: string | null;
   phone_e164: string | null;
   opt_out: boolean;
@@ -459,6 +460,14 @@ export class OutboundSender {
       if (!this.options.isConnected()) {
         throw new Error('WhatsApp is not connected.');
       }
+      if (
+        paced &&
+        context &&
+        (await this.isContactOptedOut(context.contact_id))
+      ) {
+        await this.recordFailure(message, 'opt_out', null);
+        return;
+      }
       const sent = await this.options.provider.sendMessage(
         recipient!,
         { type: 'text', text: body },
@@ -509,6 +518,7 @@ export class OutboundSender {
   private async loadContext(messageId: string): Promise<SendContext | null> {
     const { rows } = await this.options.pool.query<SendContext>(
       `select
+         contact.id as contact_id,
          contact.wa_jid,
          contact.phone_e164,
          contact.opt_out,
@@ -528,6 +538,16 @@ export class OutboundSender {
       [messageId],
     );
     return rows[0] ?? null;
+  }
+
+  private async isContactOptedOut(contactId: string): Promise<boolean> {
+    const { rows } = await this.options.pool.query<{ opt_out: boolean }>(
+      `select opt_out
+       from public.contacts
+       where id = $1`,
+      [contactId],
+    );
+    return rows[0]?.opt_out === true;
   }
 
   private validationFailure(

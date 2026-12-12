@@ -416,6 +416,40 @@ describe('outbound sender integration', () => {
     expect(human.status).toBe('sent');
   });
 
+  it('rechecks opt-out after pacing and skips the provider send', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId, {
+      senderKind: 'automation',
+      body: 'Paced automation',
+    });
+    let now = 0;
+    let optedOutDuringSleep = false;
+    const sender = createSender(channelId, provider, {
+      now: () => now,
+      sleep: async (delayMs) => {
+        now += delayMs;
+        if (!optedOutDuringSleep) {
+          optedOutDuringSleep = true;
+          await pool.query(
+            'update public.contacts set opt_out = true where id = $1',
+            [contact.id],
+          );
+        }
+      },
+      random: () => 0,
+    });
+
+    await sender.start();
+    const failed = await waitForMessage(messageId, (row) => row.status === 'failed');
+
+    expect(failed.error).toBe('opt_out');
+    expect(optedOutDuringSleep).toBe(true);
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
   it('applies composing presence and per-conversation pacing to AI messages', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
