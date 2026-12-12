@@ -12,9 +12,10 @@ export function createChannelProvider(
   logger: Logger,
   fakeConnectDelayMs: number,
   fakeRegistered = false,
+  waVersion?: string,
 ): ChannelProvider {
   if (provider === 'baileys') {
-    return new BaileysProvider({ pool, channelId, logger });
+    return new BaileysProvider({ pool, channelId, logger, waVersion });
   }
 
   return new FakeChannelProvider(fakeConnectDelayMs, fakeRegistered);

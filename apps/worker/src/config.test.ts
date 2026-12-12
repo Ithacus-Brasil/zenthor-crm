@@ -30,6 +30,7 @@ describe('parseConfig', () => {
         POLL_INTERVAL_MS: '2500',
         HEARTBEAT_INTERVAL_MS: '15000',
         CHANNEL_PROVIDER: 'baileys',
+        WA_VERSION: '2.3000.1058448691',
         CHANNEL_ID: 'f7200000-0000-4000-8000-000000000001',
         FAKE_CONNECT_DELAY_MS: '750',
       }),
@@ -41,6 +42,7 @@ describe('parseConfig', () => {
       POLL_INTERVAL_MS: 2500,
       HEARTBEAT_INTERVAL_MS: 15_000,
       CHANNEL_PROVIDER: 'baileys',
+      WA_VERSION: '2.3000.1058448691',
       CHANNEL_ID: 'f7200000-0000-4000-8000-000000000001',
       FAKE_CONNECT_DELAY_MS: 750,
     });
@@ -58,6 +60,12 @@ describe('parseConfig', () => {
       parseConfig({
         DATABASE_URL: databaseUrl,
         HEALTH_PORT: '70000',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        WA_VERSION: '2.3000.latest',
       }),
     ).toThrow();
   });

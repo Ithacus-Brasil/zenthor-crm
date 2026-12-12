@@ -19,6 +19,7 @@ export type ChannelServiceOptions = {
   pool: Pool;
   providerType: WorkerConfig['CHANNEL_PROVIDER'];
   channelId?: string;
+  waVersion?: WorkerConfig['WA_VERSION'];
   fakeConnectDelayMs: number;
   pollIntervalMs?: number;
   logger: Logger;
@@ -61,6 +62,7 @@ export class ChannelService {
       this.options.providerType === 'fake' &&
         channel.status !== 'logged_out' &&
         channel.last_connected_at !== null,
+      this.options.waVersion,
     );
     this.attachProviderEvents(this.provider);
 

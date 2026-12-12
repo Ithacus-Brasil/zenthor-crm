@@ -1,5 +1,7 @@
 import makeWASocket, {
+  DEFAULT_CONNECTION_CONFIG,
   DisconnectReason,
+  fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
   type WASocket,
 } from '@whiskeysockets/baileys';
@@ -18,6 +20,7 @@ import type {
 import { usePostgresAuthState as createPostgresAuthState } from './auth-state.js';
 import { mapConnectionUpdate } from './connection-update.js';
 import { computeReconnectDelay } from './reconnect-backoff.js';
+import { resolveBaileysVersion } from './version.js';
 
 type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
 
@@ -25,6 +28,7 @@ export type BaileysProviderOptions = {
   pool: Pool;
   channelId: string;
   logger: Logger;
+  waVersion?: string;
 };
 
 export class BaileysProvider implements ChannelProvider {
@@ -33,6 +37,7 @@ export class BaileysProvider implements ChannelProvider {
   private socket: WASocket | null = null;
   private connectionState: ConnectionState = 'disconnected';
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private socketOpening: Promise<void> | null = null;
   private reconnectAttempt = 0;
   private stopping = false;
 
@@ -49,7 +54,7 @@ export class BaileysProvider implements ChannelProvider {
     if (this.socket) return;
 
     const authState = await this.ensureAuthState();
-    this.openSocket(authState);
+    await this.openSocket(authState);
   }
 
   async disconnect(options?: { logout?: boolean }): Promise<void> {
@@ -139,7 +144,36 @@ export class BaileysProvider implements ChannelProvider {
     return this.authState;
   }
 
-  private openSocket(authState: BaileysAuthState): void {
+  private openSocket(authState: BaileysAuthState): Promise<void> {
+    if (this.socket) return Promise.resolve();
+    if (this.socketOpening) return this.socketOpening;
+
+    const opening = this.createSocket(authState).finally(() => {
+      if (this.socketOpening === opening) this.socketOpening = null;
+    });
+    this.socketOpening = opening;
+    return opening;
+  }
+
+  private async createSocket(authState: BaileysAuthState): Promise<void> {
+    const resolvedVersion = await resolveBaileysVersion({
+      override: this.options.waVersion,
+      bundled: DEFAULT_CONNECTION_CONFIG.version,
+      fetchLatest: async (timeoutMs) => {
+        const result = await fetchLatestBaileysVersion({ timeout: timeoutMs });
+        if (result.error) throw result.error;
+        return result.version;
+      },
+    });
+    this.options.logger.info(
+      {
+        version: resolvedVersion.version,
+        source: resolvedVersion.source,
+      },
+      'Resolved WhatsApp Web version',
+    );
+    if (this.stopping) return;
+
     const logger = this.options.logger.child(
       { component: 'baileys' },
       { level: 'warn' },
@@ -153,6 +187,7 @@ export class BaileysProvider implements ChannelProvider {
       logger,
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      version: resolvedVersion.version,
     });
     this.socket = socket;
 

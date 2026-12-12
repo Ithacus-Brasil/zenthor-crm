@@ -19,6 +19,7 @@ async function main(): Promise<void> {
     pool,
     providerType: config.CHANNEL_PROVIDER,
     channelId: config.CHANNEL_ID,
+    waVersion: config.WA_VERSION,
     fakeConnectDelayMs: config.FAKE_CONNECT_DELAY_MS,
     pollIntervalMs: 5000,
     logger,

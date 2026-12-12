@@ -1,5 +1,6 @@
 import { hostname } from 'node:os';
 import { z } from 'zod';
+import { parseBaileysVersion } from './channel/baileys/version.js';
 
 const configSchema = z.object({
   DATABASE_URL: z.string().url(),
@@ -12,6 +13,12 @@ const configSchema = z.object({
   POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
   HEARTBEAT_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
   CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
+  WA_VERSION: z
+    .string()
+    .refine((value) => parseBaileysVersion(value) !== null, {
+      message: 'WA_VERSION must use the format major.minor.patch.',
+    })
+    .optional(),
   CHANNEL_ID: z.string().uuid().optional(),
   FAKE_CONNECT_DELAY_MS: z.coerce.number().int().nonnegative().default(5000),
 });
