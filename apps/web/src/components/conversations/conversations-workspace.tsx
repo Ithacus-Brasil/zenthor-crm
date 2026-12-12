@@ -180,6 +180,8 @@ export function ConversationsWorkspace({
 }: ConversationsWorkspaceProps) {
   const supabase = useMemo(() => createClient(), []);
   const [rows, setRows] = useState(initialRows);
+  const [activeConversationState, setActiveConversationState] =
+    useState(selectedConversation);
   const [rowCursor, setRowCursor] = useState(initialRowCursor);
   const [hasMoreRows, setHasMoreRows] = useState(initialHasMoreRows);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
@@ -200,7 +202,9 @@ export function ConversationsWorkspace({
   const scrollDistanceFromBottomRef = useRef(0);
   const selectedId = selectedConversation?.id ?? null;
   const activeConversation =
-    rows.find(({ id }) => id === selectedId) ?? selectedConversation;
+    activeConversationState?.id === selectedId
+      ? activeConversationState
+      : (rows.find(({ id }) => id === selectedId) ?? selectedConversation);
 
   useEffect(() => {
     setRows(initialRows);
@@ -215,6 +219,10 @@ export function ConversationsWorkspace({
     initialRows,
     initialUnreadCount,
   ]);
+
+  useEffect(() => {
+    setActiveConversationState(selectedConversation);
+  }, [selectedConversation, selectedId]);
 
   useEffect(() => {
     setMessages(initialMessages);
@@ -292,6 +300,10 @@ export function ConversationsWorkspace({
           supabase,
           conversationId,
         );
+        if (conversationId === selectedId) {
+          setActiveConversationState(conversation);
+        }
+
         if (
           !conversation ||
           !matchesContactFilters(conversation, filters, currentUserId)
@@ -371,7 +383,7 @@ export function ConversationsWorkspace({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [currentUserId, filters, supabase]);
+  }, [currentUserId, filters, selectedId, supabase]);
 
   useEffect(() => {
     if (!selectedId) return;
