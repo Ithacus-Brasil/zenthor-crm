@@ -86,13 +86,34 @@ export function DesignTokensPreview() {
   const [values, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const styles = getComputedStyle(document.documentElement);
-    const tokens = [...colors, ...radii].map(({ token }) => [
-      token,
-      styles.getPropertyValue(token).trim(),
-    ]);
+    let frameId: number;
+    let attempts = 0;
+    let cancelled = false;
 
-    setValues(Object.fromEntries(tokens));
+    const readValues = () => {
+      if (cancelled) return;
+
+      const styles = getComputedStyle(document.documentElement);
+      const entries = [...colors, ...radii].map(
+        ({ token }) => [token, styles.getPropertyValue(token).trim()] as const,
+      );
+      const nextValues = Object.fromEntries(entries);
+
+      if (entries.every(([, value]) => value.length > 0) || attempts >= 60) {
+        setValues(nextValues);
+        return;
+      }
+
+      attempts += 1;
+      frameId = requestAnimationFrame(readValues);
+    };
+
+    frameId = requestAnimationFrame(readValues);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frameId);
+    };
   }, []);
 
   return (
