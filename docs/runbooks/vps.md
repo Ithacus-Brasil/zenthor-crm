@@ -41,37 +41,28 @@ The deploy workflow copies `deploy/`, `supabase/config.toml`, and `supabase/migr
 
 ## Worker image smoke test
 
-Run this after building the worker image. It starts the worker with an unreachable database, waits for the expected connection refusal, and always stops the container. This is suitable for a CI step and fails if the image still has an unresolved module import or does not reach the database check. The worker retries database failures, so the smoke check runs it detached and stops it after the error appears.
+Run this after building the worker image. It starts the worker with an unreachable database and requires a nonzero exit caused by the expected connection refusal. The timeout keeps CI bounded; the check fails if the image has an unresolved module import or does not reach the database check.
 
 ```sh
 set -euo pipefail
 image="${WORKER_IMAGE:?set WORKER_IMAGE to the image under test}"
-container_id="$(docker run --rm --detach \
+set +e
+output="$(timeout --kill-after=2s 15s docker run --rm \
   -e DATABASE_URL=postgresql://x:y@127.0.0.1:1/x \
   -e APP_ENV=staging \
-  "$image")"
+  "$image" 2>&1)"
+status=$?
+set -e
+printf '%s\n' "$output"
 
-cleanup() {
-  docker stop --time 1 "$container_id" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-
-for _ in $(seq 1 40); do
-  logs="$(docker logs "$container_id" 2>&1 || true)"
-  if printf '%s\n' "$logs" | grep -q 'ERR_MODULE_NOT_FOUND'; then
-    printf '%s\n' "$logs"
-    exit 1
-  fi
-  if printf '%s\n' "$logs" | grep -q 'ECONNREFUSED'; then
-    printf '%s\n' "$logs"
-    echo 'Expected database connection refusal observed.'
-    exit 0
-  fi
-  sleep 0.25
-done
-
-printf '%s\n' "$logs"
-exit 1
+if [[ "$status" -eq 0 || "$status" -eq 124 || "$status" -eq 137 ]]; then
+  echo "Expected a bounded database connection failure, got exit status $status." >&2
+  exit 1
+fi
+if [[ "$output" == *ERR_MODULE_NOT_FOUND* || "$output" != *ECONNREFUSED* ]]; then
+  echo 'Expected ECONNREFUSED without ERR_MODULE_NOT_FOUND.' >&2
+  exit 1
+fi
 ```
 
 ## Manual staging deploy fallback
