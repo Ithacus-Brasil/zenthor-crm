@@ -670,6 +670,7 @@ export type Database = {
           next_attempt_at: string | null;
           provider_message_id: string | null;
           quoted_message_id: string | null;
+          quoted_provider_message_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
           source_media_id: string | null;
@@ -704,6 +705,7 @@ export type Database = {
           next_attempt_at?: string | null;
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
+          quoted_provider_message_id?: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
           source_media_id?: string | null;
@@ -737,6 +739,7 @@ export type Database = {
           next_attempt_at?: string | null;
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
+          quoted_provider_message_id?: string | null;
           sender_kind?: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
           source_media_id?: string | null;
