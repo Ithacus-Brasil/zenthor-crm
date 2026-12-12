@@ -343,7 +343,10 @@ begin
       from public.messages as quoted
       where quoted.channel_id = p_channel_id
         and quoted.provider_message_id =
-          p_message ->> 'quotedProviderMessageId'
+          coalesce(
+            p_message ->> 'quotedProviderMessageId',
+            p_message ->> 'reactionTargetId'
+          )
       limit 1
     ),
     v_ad_referral,

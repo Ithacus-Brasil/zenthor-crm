@@ -1,6 +1,6 @@
 begin;
 
-select plan(57);
+select plan(58);
 
 insert into public.channels (id, provider, label)
 values (
@@ -537,6 +537,40 @@ select is(
     where provider_message_id = 'in-001'
   ),
   'quoted provider message resolves within the channel'
+);
+
+select public.ingest_inbound_message(
+  'f7220000-0000-4000-8000-000000000001',
+  '{
+    "providerMessageId":"reaction-001",
+    "chatJid":"5511991111111@s.whatsapp.net",
+    "phoneE164":"+5511991111111",
+    "fromMe":false,
+    "timestamp":"2026-12-12T12:02:15Z",
+    "pushName":"Inbound Lead",
+    "type":"reaction",
+    "body":"❤️",
+    "caption":null,
+    "media":null,
+    "location":null,
+    "quotedProviderMessageId":null,
+    "reactionTargetId":"in-001",
+    "adReferral":null
+  }'::jsonb
+);
+
+select is(
+  (
+    select quoted_message_id
+    from public.messages
+    where provider_message_id = 'reaction-001'
+  ),
+  (
+    select id
+    from public.messages
+    where provider_message_id = 'in-001'
+  ),
+  'reaction target resolves into quoted_message_id'
 );
 
 select is(
