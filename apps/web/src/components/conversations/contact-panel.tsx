@@ -78,25 +78,27 @@ export function ContactPanel({ conversation }: ContactPanelProps) {
       className="flex h-full min-h-0 flex-col border-l border-fio bg-branco"
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
-        <div className="flex flex-col items-center text-center">
+        <div className="flex items-center gap-3">
           <Avatar className="text-[15px]" name={name} size={48} />
-          <h2 className="mt-3 max-w-full break-words text-[18px] font-semibold text-marinho">
-            {name}
-          </h2>
-          <p className="mt-1 text-[12px] text-texto2">
-            {[
-              contact.city,
-              sinceDate
-                ? `${ptBR.conversations.contactPanel.since} ${sinceDate}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <div className="min-w-0 flex-1">
+            <h2 className="break-words text-[18px] font-semibold text-marinho">
+              {name}
+            </h2>
+            <p className="mt-1 text-[12px] text-texto2">
+              {[
+                contact.city,
+                sinceDate
+                  ? `${ptBR.conversations.contactPanel.since} ${sinceDate}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
         </div>
 
         <section className="mt-7 border-t border-fio pt-4">
-          <h3 className="text-section-title">
+          <h3 className="text-[12px] font-medium text-texto2">
             {ptBR.conversations.contactPanel.business}
           </h3>
           <div className="mt-2">
@@ -120,7 +122,7 @@ export function ContactPanel({ conversation }: ContactPanelProps) {
         </section>
 
         <section className="mt-6 border-t border-fio pt-4">
-          <h3 className="text-section-title">
+          <h3 className="text-[12px] font-medium text-texto2">
             {ptBR.conversations.contactPanel.interest}
           </h3>
           <div className="mt-2">

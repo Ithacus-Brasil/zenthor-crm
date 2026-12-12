@@ -174,6 +174,83 @@ export function ConversationFiltersToolbar({
     ({ key }) => key === selectedFilter,
   );
 
+  const filterMenu = (
+    <div className="relative shrink-0">
+      <button
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        className="inline-flex h-7 items-center text-[12px] font-medium text-marinho hover:underline"
+        onClick={() => {
+          setIsOpen((open) => !open);
+          setSelectedFilter(null);
+        }}
+        type="button"
+      >
+        {ptBR.conversations.addFilter}
+      </button>
+      {isOpen ? (
+        <>
+          <button
+            aria-label={ptBR.contacts.filters.close}
+            className="fixed inset-0 z-40 cursor-default"
+            onClick={() => setIsOpen(false)}
+            type="button"
+          />
+          <div
+            aria-label={ptBR.conversations.addFilter}
+            className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-2 shadow-floating"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setIsOpen(false);
+            }}
+            role="dialog"
+          >
+            {selectedDefinition ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1">
+                  <button
+                    className="rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-fundo"
+                    onClick={() => setSelectedFilter(null)}
+                    type="button"
+                  >
+                    {ptBR.contacts.filters.back}
+                  </button>
+                  <h2 className="px-2 py-2 text-section-title">
+                    {selectedDefinition.label}
+                  </h2>
+                </div>
+                {selectedDefinition.options.map((option) => (
+                  <button
+                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                    key={option.value}
+                    onClick={() =>
+                      applyFilter(selectedDefinition.key, option.value)
+                    }
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {definitions.map((definition) => (
+                  <button
+                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                    key={definition.key}
+                    onClick={() => setSelectedFilter(definition.key)}
+                    type="button"
+                  >
+                    {definition.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="space-y-2 border-b border-fio px-3 py-3">
       <form className="relative" onSubmit={applySearch}>
@@ -192,7 +269,7 @@ export function ConversationFiltersToolbar({
         />
       </form>
 
-      <div className="flex min-w-0 gap-1 overflow-x-auto pb-0.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 pb-0.5">
         <Chip
           className="h-7 shrink-0 px-2 text-[11px]"
           onClick={() => setFocus('all')}
@@ -221,6 +298,7 @@ export function ConversationFiltersToolbar({
         >
           {ptBR.conversations.aiAttending}
         </Chip>
+        {filterMenu}
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -236,81 +314,6 @@ export function ConversationFiltersToolbar({
             <X aria-hidden="true" className="shrink-0" size={13} />
           </button>
         ))}
-
-        <div className="relative">
-          <button
-            aria-expanded={isOpen}
-            aria-haspopup="dialog"
-            className="inline-flex h-7 items-center rounded-full px-2 text-[12px] font-medium text-marinho hover:bg-faixa"
-            onClick={() => {
-              setIsOpen((open) => !open);
-              setSelectedFilter(null);
-            }}
-            type="button"
-          >
-            {ptBR.conversations.addFilter}
-          </button>
-          {isOpen ? (
-            <>
-              <button
-                aria-label={ptBR.contacts.filters.close}
-                className="fixed inset-0 z-40 cursor-default"
-                onClick={() => setIsOpen(false)}
-                type="button"
-              />
-              <div
-                aria-label={ptBR.conversations.addFilter}
-                className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-2 shadow-floating"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setIsOpen(false);
-                }}
-                role="dialog"
-              >
-                {selectedDefinition ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1">
-                      <button
-                        className="rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-fundo"
-                        onClick={() => setSelectedFilter(null)}
-                        type="button"
-                      >
-                        {ptBR.contacts.filters.back}
-                      </button>
-                      <h2 className="px-2 py-2 text-section-title">
-                        {selectedDefinition.label}
-                      </h2>
-                    </div>
-                    {selectedDefinition.options.map((option) => (
-                      <button
-                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
-                        key={option.value}
-                        onClick={() =>
-                          applyFilter(selectedDefinition.key, option.value)
-                        }
-                        type="button"
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {definitions.map((definition) => (
-                      <button
-                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
-                        key={definition.key}
-                        onClick={() => setSelectedFilter(definition.key)}
-                        type="button"
-                      >
-                        {definition.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : null}
-        </div>
       </div>
     </div>
   );
