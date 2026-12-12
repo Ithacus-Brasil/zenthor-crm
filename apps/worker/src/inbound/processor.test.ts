@@ -419,4 +419,24 @@ describe('InboundProcessor', () => {
       [channelId, 'out-1', 'read'],
     );
   });
+
+  it('marks provider error acknowledgements as failed', async () => {
+    const status: StatusUpdate = {
+      providerMessageId: 'out-rejected',
+      status: 'error',
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const processor = new InboundProcessor({
+      pool: { query } as unknown as Pool,
+      channelId,
+      logger: pino({ enabled: false }),
+    });
+
+    await processor.handleStatusUpdate(status);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('public.fail_outbound_ack'),
+      [channelId, 'out-rejected'],
+    );
+  });
 });

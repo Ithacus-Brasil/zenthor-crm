@@ -101,7 +101,7 @@ export type InboundMessage = {
 
 export type StatusUpdate = {
   providerMessageId: string;
-  status: 'sent' | 'delivered' | 'read';
+  status: 'sent' | 'delivered' | 'read' | 'error';
 };
 
 export type PresenceUpdate = {

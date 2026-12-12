@@ -185,6 +185,22 @@ describe('normalizeBaileysMessage', () => {
     });
   });
 
+  it('does not attach error acknowledgements to ingested fromMe messages', () => {
+    const message = fixture(
+      { conversation: 'Rejeitada' },
+      {
+        key: {
+          remoteJid: '5511991234567@s.whatsapp.net',
+          fromMe: true,
+          id: 'outbound-rejected-1',
+        },
+        status: 0,
+      },
+    );
+
+    expect(normalizeBaileysMessage(message)).not.toHaveProperty('status');
+  });
+
   it('maps image and video messages with captions and media metadata', () => {
     const image = normalizeBaileysMessage(
       fixture({
@@ -540,11 +556,11 @@ describe('normalizeBaileysHistory', () => {
 
 describe('mapBaileysStatus', () => {
   it.each([
+    [0, 'error'],
     [2, 'sent'],
     [3, 'delivered'],
     [4, 'read'],
     [5, 'read'],
-    [0, null],
     [1, null],
     [6, null],
   ] as const)('maps Baileys status %s to %s', (status, expected) => {

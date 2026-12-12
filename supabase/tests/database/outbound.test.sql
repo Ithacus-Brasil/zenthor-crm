@@ -1,6 +1,6 @@
 begin;
 
-select plan(32);
+select plan(41);
 
 insert into public.channels (id, provider, label)
 values (
@@ -184,6 +184,10 @@ select ok(
     is not null,
   'fail_outbound exists'
 );
+select ok(
+  to_regprocedure('public.fail_outbound_ack(uuid,text)') is not null,
+  'fail_outbound_ack exists'
+);
 
 select ok(
   not has_function_privilege(
@@ -217,6 +221,14 @@ select ok(
   ),
   'authenticated cannot fail outbound messages'
 );
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'public.fail_outbound_ack(uuid,text)',
+    'execute'
+  ),
+  'authenticated cannot fail outbound acknowledgements'
+);
 
 select ok(
   has_function_privilege(
@@ -249,6 +261,14 @@ select ok(
     'execute'
   ),
   'service role can fail outbound messages'
+);
+select ok(
+  has_function_privilege(
+    'service_role',
+    'public.fail_outbound_ack(uuid,text)',
+    'execute'
+  ),
+  'service role can fail outbound acknowledgements'
 );
 
 select is(
@@ -391,6 +411,73 @@ select is(
   ),
   'read',
   'complete_outbound does not downgrade read receipts'
+);
+
+select public.fail_outbound_ack(
+  'f7300000-0000-4000-8000-000000000001',
+  'provider-complete'
+);
+select is(
+  (
+    select status::text
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000205'
+  ),
+  'failed',
+  'error acknowledgement fails a sent outbound message'
+);
+select is(
+  (
+    select error
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000205'
+  ),
+  'provider_rejected',
+  'error acknowledgement stores a generic provider rejection'
+);
+select public.fail_outbound_ack(
+  'f7300000-0000-4000-8000-000000000001',
+  'provider-delivered'
+);
+select is(
+  (
+    select status::text
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000206'
+  ),
+  'delivered',
+  'error acknowledgement does not downgrade delivered messages'
+);
+select is(
+  (
+    select error
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000206'
+  ),
+  null,
+  'error acknowledgement leaves delivered message errors unchanged'
+);
+select public.fail_outbound_ack(
+  'f7300000-0000-4000-8000-000000000001',
+  'provider-read'
+);
+select is(
+  (
+    select status::text
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000207'
+  ),
+  'read',
+  'error acknowledgement does not downgrade read messages'
+);
+select is(
+  (
+    select error
+    from public.messages
+    where id = 'f7300000-0000-4000-8000-000000000207'
+  ),
+  null,
+  'error acknowledgement leaves read message errors unchanged'
 );
 
 select public.fail_outbound(

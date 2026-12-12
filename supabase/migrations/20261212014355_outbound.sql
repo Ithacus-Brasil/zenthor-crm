@@ -127,6 +127,29 @@ begin
 end;
 $$;
 
+create or replace function public.fail_outbound_ack(
+  p_channel_id uuid,
+  p_provider_message_id text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.messages as message
+  set
+    status = 'failed',
+    error = 'provider_rejected',
+    next_attempt_at = null,
+    updated_at = pg_catalog.now()
+  where message.channel_id = p_channel_id
+    and message.provider_message_id = p_provider_message_id
+    and message.direction = 'out'
+    and message.status in ('sending', 'sent');
+end;
+$$;
+
 revoke all on function public.claim_outbound_messages(uuid, integer)
 from public, anon, authenticated;
 grant execute on function public.claim_outbound_messages(uuid, integer)
@@ -145,4 +168,9 @@ to service_role;
 revoke all on function public.fail_outbound(uuid, text, timestamptz)
 from public, anon, authenticated;
 grant execute on function public.fail_outbound(uuid, text, timestamptz)
+to service_role;
+
+revoke all on function public.fail_outbound_ack(uuid, text)
+from public, anon, authenticated;
+grant execute on function public.fail_outbound_ack(uuid, text)
 to service_role;

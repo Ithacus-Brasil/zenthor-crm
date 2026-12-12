@@ -107,6 +107,7 @@ describe('Baileys inbound provider events', () => {
 
     emit('messages.update', [
       { key: { fromMe: true, id: 'sent-1' }, update: { status: 2 } },
+      { key: { fromMe: true, id: 'error-1' }, update: { status: 0 } },
       { key: { fromMe: false, id: 'ignored-1' }, update: { status: 4 } },
       { key: { fromMe: true, id: 'ignored-2' }, update: { status: 1 } },
     ]);
@@ -124,6 +125,7 @@ describe('Baileys inbound provider events', () => {
 
     expect(updates).toEqual([
       { providerMessageId: 'sent-1', status: 'sent' },
+      { providerMessageId: 'error-1', status: 'error' },
       { providerMessageId: 'delivered-1', status: 'delivered' },
       { providerMessageId: 'read-1', status: 'read' },
     ]);

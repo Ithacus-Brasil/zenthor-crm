@@ -284,7 +284,8 @@ export function normalizeBaileysMessage(
     (fromMe
       ? null
       : (jidPhone(keyObject?.senderPn) ?? jidPhone(keyObject?.participantPn)));
-  const status = fromMe ? mapBaileysStatus(waMessage.status) : null;
+  const mappedStatus = fromMe ? mapBaileysStatus(waMessage.status) : null;
+  const status = mappedStatus === 'error' ? null : mappedStatus;
   const message: InboundMessage = {
     providerMessageId,
     chatJid,
@@ -406,6 +407,7 @@ export function mapBaileysStatus(
   status: unknown,
 ): StatusUpdate['status'] | null {
   const value = numberValue(status);
+  if (value === 0) return 'error';
   if (value === 2) return 'sent';
   if (value === 3) return 'delivered';
   if (value === 4 || value === 5) return 'read';
