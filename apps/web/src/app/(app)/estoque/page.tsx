@@ -9,6 +9,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   buildInventoryCardMetadata,
   buildInventorySummary,
+  canViewStockHistory,
   formatInventoryPhotoCount,
   totalUnits,
 } from '@/lib/inventory/helpers';
@@ -128,6 +129,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
     })),
   );
   const canManageInventory = user.permissions.includes('inventory.edit');
+  const canViewHistory = canViewStockHistory(user.permissions);
   const noModelsMessage =
     !showInactive && allProducts?.some((product) => !product.active)
       ? ptBR.inventory.noActiveModels
@@ -138,7 +140,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
         <div className="flex flex-wrap gap-2">
-          {canManageInventory ? (
+          {canViewHistory ? (
             <Button asChild variant="secondary">
               <Link href="/estoque/historico">
                 {ptBR.inventory.historyLink}

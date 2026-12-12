@@ -779,43 +779,47 @@ export function ProductDetails({
             <p className="mt-3 text-meta">{ptBR.inventory.price.info}</p>
           </Card>
 
-          <Card className="rounded-card border-fio bg-branco p-4">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-section-title text-marinho">
-                {ptBR.inventory.history.detailTitle}
-              </h2>
-              <Link
-                className="inline-flex items-center gap-1 text-[13px] font-semibold text-marinho hover:underline"
-                href={`/estoque/${product.id}?tab=historico`}
-              >
-                {ptBR.inventory.history.viewAll}
-                <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
-              </Link>
-            </div>
-            {historyError ? (
-              <p className="rounded-control bg-alerta/8 px-3 py-2 text-sm text-alerta">
-                {ptBR.inventory.history.loadError}
-              </p>
-            ) : movements.length > 0 ? (
-              <div className="space-y-3">
-                {movements.slice(0, 5).map((movement) => (
-                  <div key={movement.id} className="space-y-1">
-                    <p className="text-[13px] font-semibold text-marinho">
-                      {movement.color}: {movement.before} → {movement.after}
-                    </p>
-                    <p className="text-meta">
-                      {movement.note?.trim() ||
-                        movementReasonLabel(movement.reason)}{' '}
-                      · {movement.actorName || ptBR.inventory.history.system} ·{' '}
-                      {shortDate(movement.createdAt)}
-                    </p>
-                  </div>
-                ))}
+          {editable ? (
+            <Card className="rounded-card border-fio bg-branco p-4">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-section-title text-marinho">
+                  {ptBR.inventory.history.detailTitle}
+                </h2>
+                <Link
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-marinho hover:underline"
+                  href={`/estoque/${product.id}?tab=historico`}
+                >
+                  {ptBR.inventory.history.viewAll}
+                  <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
+                </Link>
               </div>
-            ) : (
-              <p className="text-meta">{ptBR.inventory.history.noMovements}</p>
-            )}
-          </Card>
+              {historyError ? (
+                <p className="rounded-control bg-alerta/8 px-3 py-2 text-sm text-alerta">
+                  {ptBR.inventory.history.loadError}
+                </p>
+              ) : movements.length > 0 ? (
+                <div className="space-y-3">
+                  {movements.slice(0, 5).map((movement) => (
+                    <div key={movement.id} className="space-y-1">
+                      <p className="text-[13px] font-semibold text-marinho">
+                        {movement.color}: {movement.before} → {movement.after}
+                      </p>
+                      <p className="text-meta">
+                        {movement.note?.trim() ||
+                          movementReasonLabel(movement.reason)}{' '}
+                        · {movement.actorName || ptBR.inventory.history.system}{' '}
+                        · {shortDate(movement.createdAt)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-meta">
+                  {ptBR.inventory.history.noMovements}
+                </p>
+              )}
+            </Card>
+          ) : null}
         </aside>
       </div>
     </div>

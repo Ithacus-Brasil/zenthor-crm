@@ -39,6 +39,10 @@ export function parseInventoryPrice(value: string) {
   return parseBRL(value);
 }
 
+export function canViewStockHistory(permissions: readonly string[]) {
+  return permissions.includes('inventory.edit');
+}
+
 export function buildInventoryCardMetadata({
   battery_removable,
   battery_type,

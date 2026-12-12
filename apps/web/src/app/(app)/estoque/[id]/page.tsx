@@ -21,7 +21,10 @@ import {
   type InventoryMedia,
   type MediaGroup,
 } from '@/lib/inventory/media';
-import { movementReasonLabel } from '@/lib/inventory/helpers';
+import {
+  canViewStockHistory,
+  movementReasonLabel,
+} from '@/lib/inventory/helpers';
 import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -155,7 +158,7 @@ export default async function InventoryModelPage({
 
   const variantRows = variants ?? [];
   const variantIds = variantRows.map((variant) => variant.id);
-  const editable = user.permissions.includes('inventory.edit');
+  const editable = canViewStockHistory(user.permissions);
   const canEditPrice = user.permissions.includes('prices.edit');
   let mediaRows: InventoryMedia[] = [];
   let mediaError = false;

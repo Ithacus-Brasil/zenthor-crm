@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildInventoryCardMetadata,
   buildInventorySummary,
+  canViewStockHistory,
   formatInventoryPrice,
   formatInventoryPhotoCount,
   movementReasonLabel,
@@ -178,6 +179,12 @@ describe('inventory schemas', () => {
 });
 
 describe('inventory helpers', () => {
+  it('requires inventory.edit to view stock history', () => {
+    expect(canViewStockHistory(['inventory.edit'])).toBe(true);
+    expect(canViewStockHistory(['prices.edit'])).toBe(false);
+    expect(canViewStockHistory([])).toBe(false);
+  });
+
   const variants = [
     { color: 'Cinza', quantity: 3 },
     { color: 'Branco', quantity: 5 },

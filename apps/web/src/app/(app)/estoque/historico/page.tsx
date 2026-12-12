@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { formatDateTimeBR } from '@zenthor/core';
-import { notFound } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -11,15 +11,18 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
-import { movementReasonLabel } from '@/lib/inventory/helpers';
+import {
+  canViewStockHistory,
+  movementReasonLabel,
+} from '@/lib/inventory/helpers';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 export default async function StockHistoryPage() {
   const user = await getCurrentUser();
 
-  if (!user.permissions.includes('inventory.edit')) {
-    notFound();
+  if (!canViewStockHistory(user.permissions)) {
+    redirect('/estoque');
   }
 
   const supabase = await createClient();
