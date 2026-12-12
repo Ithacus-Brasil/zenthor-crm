@@ -37,7 +37,7 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
   );
 
   return (
-    <li className="rounded-lg border border-neutral-200 bg-white p-4">
+    <li className="rounded-lg border border-fio bg-white p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <form
           className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
@@ -112,7 +112,7 @@ function SourceGroup({
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold text-neutral-950">{label}</h2>
+      <h2 className="text-xl font-semibold text-marinho">{label}</h2>
       {sources.length > 0 ? (
         <ul className="space-y-3">
           {sources.map((source) => (
@@ -120,9 +120,7 @@ function SourceGroup({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-neutral-600">
-          {ptBR.settings.sources.noSources}
-        </p>
+        <p className="text-sm text-texto2">{ptBR.settings.sources.noSources}</p>
       )}
       <form
         className="flex flex-col gap-3 sm:flex-row sm:items-end"

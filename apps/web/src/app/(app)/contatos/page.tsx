@@ -25,7 +25,7 @@ type ContactsPageProps = {
 };
 
 const selectClassName =
-  'h-10 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200';
+  'h-10 w-full rounded-md border border-fio bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio';
 
 function filterParams(filters: ContactFilters) {
   const params = new URLSearchParams();
@@ -148,10 +148,10 @@ export default async function ContactsPage({
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-neutral-950">
+          <h1 className="text-3xl font-semibold text-marinho">
             {ptBR.contacts.title}
           </h1>
-          <p className="text-neutral-600">{ptBR.contacts.description}</p>
+          <p className="text-texto2">{ptBR.contacts.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {user.permissions.includes('contacts.export') ? (
@@ -166,7 +166,7 @@ export default async function ContactsPage({
       </header>
 
       {loadError ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.contacts.errors.load}
         </Card>
       ) : null}
@@ -355,7 +355,7 @@ export default async function ContactsPage({
       </Card>
 
       {contacts.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-neutral-600">
+        <Card className="p-8 text-center text-sm text-texto2">
           {ptBR.contacts.noContacts}
         </Card>
       ) : (
@@ -412,7 +412,7 @@ export default async function ContactsPage({
                     <TableCell className="min-w-36">
                       <div className="flex flex-col items-start gap-1">
                         <Link
-                          className="font-medium text-neutral-950 underline-offset-4 hover:underline"
+                          className="font-medium text-marinho underline-offset-4 hover:underline"
                           href={`/contatos/${contact.id}`}
                         >
                           {name}
@@ -437,7 +437,7 @@ export default async function ContactsPage({
                     <TableCell className="min-w-36">
                       <div className="flex flex-col">
                         <span>{sourceType}</span>
-                        <span className="text-xs text-neutral-500">
+                        <span className="text-xs text-texto2">
                           {sourceDetail}
                         </span>
                       </div>
@@ -474,7 +474,7 @@ export default async function ContactsPage({
         aria-label={ptBR.contacts.pagination.page}
         className="flex items-center justify-between gap-3"
       >
-        <span className="text-sm text-neutral-600">
+        <span className="text-sm text-texto2">
           {ptBR.contacts.pagination.page} {page} {ptBR.contacts.pagination.of}{' '}
           {totalPages} · {count} {ptBR.contacts.pagination.contacts}
         </span>

@@ -60,10 +60,10 @@ export default async function StockPage({ searchParams }: StockPageProps) {
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-neutral-950">
+          <h1 className="text-3xl font-semibold text-marinho">
             {ptBR.inventory.title}
           </h1>
-          <p className="text-neutral-600">{ptBR.inventory.description}</p>
+          <p className="text-texto2">{ptBR.inventory.description}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant={showInactive ? 'secondary' : 'outline'}>
@@ -85,13 +85,13 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       </header>
 
       {productsError || variantsError ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.inventory.loadError}
         </Card>
       ) : null}
 
       {products.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-neutral-600">
+        <Card className="p-8 text-center text-sm text-texto2">
           {noModelsMessage}
         </Card>
       ) : (
@@ -102,18 +102,18 @@ export default async function StockPage({ searchParams }: StockPageProps) {
             return (
               <Card key={product.id} className="p-5">
                 <Link
-                  className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+                  className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-marinho"
                   href={`/estoque/${product.id}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <h2 className="text-lg font-semibold text-neutral-950">
+                      <h2 className="text-lg font-semibold text-marinho">
                         {[product.brand, product.model, product.version]
                           .filter(Boolean)
                           .join(' ')}
                       </h2>
                       {product.year ? (
-                        <p className="text-sm text-neutral-600">
+                        <p className="text-sm text-texto2">
                           {ptBR.inventory.yearLabel} {product.year}
                         </p>
                       ) : null}
@@ -131,7 +131,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
                       </Badge>
                     </div>
                   </div>
-                  <p className="mt-3 text-sm text-neutral-600">
+                  <p className="mt-3 text-sm text-texto2">
                     {totalUnits(variants)} {ptBR.inventory.colors.totalUnits}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">

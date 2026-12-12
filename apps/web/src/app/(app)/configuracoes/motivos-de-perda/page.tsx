@@ -28,15 +28,13 @@ export default async function LostReasonsPage() {
         permissions={user.permissions}
       />
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-neutral-950">
+        <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.lostReasons.title}
         </h1>
-        <p className="text-neutral-600">
-          {ptBR.settings.lostReasons.description}
-        </p>
+        <p className="text-texto2">{ptBR.settings.lostReasons.description}</p>
       </header>
       {error ? (
-        <p aria-live="polite" className="text-sm text-red-700">
+        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
           {ptBR.settings.lostReasons.loadError}
         </p>
       ) : null}

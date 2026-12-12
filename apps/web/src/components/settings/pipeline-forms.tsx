@@ -60,7 +60,7 @@ function PipelineStageRow({
   );
 
   return (
-    <li className="rounded-lg border border-neutral-200 bg-white p-4">
+    <li className="rounded-lg border border-fio bg-white p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <form
           className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-end"
@@ -86,7 +86,7 @@ function PipelineStageRow({
             </Button>
           ) : null}
           {stage.system_kind ? (
-            <span className="inline-flex h-10 items-center rounded-full bg-neutral-100 px-3 text-sm text-neutral-700">
+            <span className="inline-flex h-10 items-center rounded-full bg-faixa px-3 text-sm text-marinho">
               {ptBR.settings.pipeline.system}
             </span>
           ) : null}
@@ -203,7 +203,7 @@ function PipelineStageSection({
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold text-neutral-950">{title}</h2>
+      <h2 className="text-xl font-semibold text-marinho">{title}</h2>
       {stages.length > 0 ? (
         <ol className="space-y-3">
           {stages.map((stage, index) => (
@@ -218,9 +218,7 @@ function PipelineStageSection({
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-neutral-600">
-          {ptBR.settings.pipeline.noStages}
-        </p>
+        <p className="text-sm text-texto2">{ptBR.settings.pipeline.noStages}</p>
       )}
       {editable ? (
         <form

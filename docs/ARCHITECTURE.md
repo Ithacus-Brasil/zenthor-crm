@@ -50,6 +50,7 @@ Three deployables, two environments (`staging`, `production`), each with its own
 - **Realtime:** client components subscribe to Supabase Realtime `postgres_changes` (RLS-filtered) for `messages`, `conversations`, `contacts`, `notifications`, and to a Broadcast channel for typing indicators and WhatsApp connection status (NFR-10).
 - **i18n:** UI strings in pt-BR, kept in `apps/web/src/i18n/pt-BR.ts` (single locale, but centralised). Dates `DD/MM/YYYY`, `R$` via `Intl` with `pt-BR`, timezone `America/Sao_Paulo` for all rendering and for every "day" computation (D-09).
 - **Main areas (navigation):** Meu dia · Conversas · Pipeline · Contatos · Agenda · Listas · Estoque · Dashboard · Agente IA · Configurações.
+- **Design tokens (T1.8):** color, typography, radius, and floating-layer tokens live in `apps/web/src/app/globals.css`.
 
 ## 4. WhatsApp connector (`apps/worker`, channel layer)
 

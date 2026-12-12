@@ -46,12 +46,12 @@ function VariantEditForm({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-neutral-200 p-4">
+    <div className="space-y-3 rounded-lg border border-fio p-4">
       <div className="flex items-start gap-4">
         <span
           aria-hidden="true"
-          className="mt-8 size-8 shrink-0 rounded-full border border-neutral-200"
-          style={{ backgroundColor: variant.color_hex ?? '#e5e5e5' }}
+          className="mt-8 size-8 shrink-0 rounded-full border border-fio"
+          style={{ backgroundColor: variant.color_hex ?? 'var(--color-faixa)' }}
         />
         <form
           className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3"
@@ -135,14 +135,14 @@ function VariantEditForm({
 
 function VariantReadOnly({ variant }: { variant: Variant }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-4">
+    <div className="flex items-center gap-3 rounded-lg border border-fio p-4">
       <span
         aria-hidden="true"
-        className="size-8 shrink-0 rounded-full border border-neutral-200"
-        style={{ backgroundColor: variant.color_hex ?? '#e5e5e5' }}
+        className="size-8 shrink-0 rounded-full border border-fio"
+        style={{ backgroundColor: variant.color_hex ?? 'var(--color-faixa)' }}
       />
       <span className="min-w-0 flex-1 font-medium">{variant.color}</span>
-      <span className="text-sm text-neutral-600">
+      <span className="text-sm text-texto2">
         {variant.quantity} {ptBR.inventory.colors.totalUnits}
       </span>
     </div>
@@ -224,7 +224,7 @@ export function VariantList({
     <Card>
       <CardHeader>
         <CardTitle>{ptBR.inventory.colors.title}</CardTitle>
-        <p className="text-sm text-neutral-600">
+        <p className="text-sm text-texto2">
           {ptBR.inventory.colors.description}
         </p>
       </CardHeader>
@@ -244,7 +244,7 @@ export function VariantList({
             )}
           </div>
         ) : (
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-texto2">
             {ptBR.inventory.colors.noVariants}
           </p>
         )}

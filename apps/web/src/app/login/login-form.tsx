@@ -33,7 +33,7 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
         : null;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-fundo p-6">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Entrar</CardTitle>
@@ -66,7 +66,7 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
               />
             </div>
             {errorMessage ? (
-              <p aria-live="polite" className="text-sm text-red-700">
+              <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
                 {errorMessage}
               </p>
             ) : null}

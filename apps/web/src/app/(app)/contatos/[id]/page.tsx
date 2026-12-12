@@ -163,7 +163,7 @@ export default async function ContactPage({
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-neutral-950">
+          <h1 className="text-3xl font-semibold text-marinho">
             {contact.name ??
               (contact.phone_e164
                 ? formatPhoneBR(contact.phone_e164)
@@ -171,7 +171,7 @@ export default async function ContactPage({
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             {contact.phone_e164 ? (
-              <span className="text-sm text-neutral-600">
+              <span className="text-sm text-texto2">
                 {formatPhoneBR(contact.phone_e164)}
               </span>
             ) : null}
@@ -190,7 +190,7 @@ export default async function ContactPage({
 
       {aviso === 'etiquetas' ? (
         <Card
-          className="border-amber-300 p-4 text-sm text-amber-950"
+          className="border-atencao/20 p-4 text-sm text-atencao bg-atencao/8"
           role="status"
         >
           {ptBR.contacts.notices.tagsNotAdded}
@@ -198,7 +198,7 @@ export default async function ContactPage({
       ) : null}
 
       {loadError ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.contacts.errors.loadHistory}
         </Card>
       ) : null}
@@ -261,9 +261,7 @@ export default async function ContactPage({
           <CardContent className="space-y-5">
             <ContactNoteForm contactId={contact.id} />
             {(activitiesResult.data ?? []).length === 0 ? (
-              <p className="text-sm text-neutral-600">
-                {ptBR.contacts.noHistory}
-              </p>
+              <p className="text-sm text-texto2">{ptBR.contacts.noHistory}</p>
             ) : (
               <ol className="space-y-4">
                 {(activitiesResult.data ?? []).map((activity) => {
@@ -274,26 +272,26 @@ export default async function ContactPage({
 
                   return (
                     <li
-                      className="border-l-2 border-neutral-200 pl-4"
+                      className="border-l-2 border-fio pl-4"
                       key={activity.id}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <h3 className="font-medium text-neutral-950">
+                        <h3 className="font-medium text-marinho">
                           {description.title}
                         </h3>
                         <time
-                          className="text-xs text-neutral-500"
+                          className="text-xs text-texto2"
                           dateTime={activity.created_at}
                         >
                           {formatDateTimeBR(activity.created_at)}
                         </time>
                       </div>
                       {description.detail ? (
-                        <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-700">
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-marinho">
                           {description.detail}
                         </p>
                       ) : null}
-                      <p className="mt-1 text-xs text-neutral-500">
+                      <p className="mt-1 text-xs text-texto2">
                         {ptBR.contacts.fields.actor}:{' '}
                         {actorLabel(activity, activityLookups)}
                       </p>

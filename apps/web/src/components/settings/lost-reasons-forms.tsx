@@ -42,7 +42,7 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
   );
 
   return (
-    <li className="rounded-lg border border-neutral-200 bg-white p-4">
+    <li className="rounded-lg border border-fio bg-white p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <form
           className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr_auto]"
@@ -155,12 +155,12 @@ export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-texto2">
             {ptBR.settings.lostReasons.noReasons}
           </p>
         )}
         <form
-          className="grid gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[2fr_1fr_auto]"
+          className="grid gap-4 border-t border-fio pt-5 sm:grid-cols-[2fr_1fr_auto]"
           method="post"
           onSubmit={onSubmit}
         >

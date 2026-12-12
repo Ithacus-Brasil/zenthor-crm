@@ -26,13 +26,13 @@ export default async function UsuariosPage() {
         permissions={user.permissions}
       />
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-neutral-950">
+        <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.users.title}
         </h1>
-        <p className="text-neutral-600">{ptBR.settings.users.description}</p>
+        <p className="text-texto2">{ptBR.settings.users.description}</p>
       </header>
       {error ? (
-        <p aria-live="polite" className="text-sm text-red-700">
+        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
           {ptBR.settings.users.loadError}
         </p>
       ) : null}

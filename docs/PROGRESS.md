@@ -26,13 +26,14 @@ _Last updated: 12/12/2026_
 - Sentry SDKs — Web, edge, client, and worker error capture with LGPD-focused scrubbing; the Sistema page and alerting remain in T11.1.
 
 ## In progress
-- T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions; the next phase is Phase 1B after the owner reviews the updated plan.
+- T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
+- T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 - T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
 - T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.
 
 ## Next
-- Phase 1B — Design system + app shell, after the owner reviews the updated plan.
+- T1.9 — Shared design-system components for Phase 1B.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

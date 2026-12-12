@@ -26,9 +26,9 @@ type WhatsappConnectionProps = {
 };
 
 const toneClasses = {
-  green: 'border-green-200 bg-green-50 text-green-800',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800',
-  red: 'border-red-200 bg-red-50 text-red-800',
+  green: 'border-fio bg-fundo text-marinho',
+  amber: 'border-atencao/20 bg-atencao/8 text-atencao',
+  red: 'border-alerta/20 bg-alerta/8 text-alerta',
 };
 
 export function WhatsappConnection({
@@ -168,7 +168,7 @@ export function WhatsappConnection({
   };
 
   return (
-    <section className="space-y-6 rounded-lg border border-neutral-200 bg-white p-5">
+    <section className="space-y-6 rounded-lg border border-fio bg-white p-5">
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={`inline-flex rounded-full border px-3 py-1 text-sm font-medium ${toneClasses[statusLabel.tone]}`}
@@ -179,16 +179,16 @@ export function WhatsappConnection({
 
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <div>
-          <dt className="text-neutral-500">{ptBR.settings.whatsapp.phone}</dt>
-          <dd className="mt-1 font-medium text-neutral-900">
+          <dt className="text-texto2">{ptBR.settings.whatsapp.phone}</dt>
+          <dd className="mt-1 font-medium text-marinho">
             {phone ?? ptBR.settings.whatsapp.noPhone}
           </dd>
         </div>
         <div>
-          <dt className="text-neutral-500">
+          <dt className="text-texto2">
             {ptBR.settings.whatsapp.lastConnected}
           </dt>
-          <dd className="mt-1 font-medium text-neutral-900">
+          <dd className="mt-1 font-medium text-marinho">
             {lastConnectedAt
               ? formatDateTimeBR(lastConnectedAt)
               : ptBR.settings.whatsapp.neverConnected}
@@ -197,7 +197,7 @@ export function WhatsappConnection({
       </dl>
 
       {lastError ? (
-        <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+        <p className="rounded-md bg-alerta/8 p-3 text-sm text-alerta bg-alerta/8">
           <span className="font-medium">
             {ptBR.settings.whatsapp.lastError}:{' '}
           </span>
@@ -210,18 +210,18 @@ export function WhatsappConnection({
           {qrDataUrl ? (
             <Image
               alt="QR code para conectar o WhatsApp"
-              className="h-64 w-64 border border-neutral-200"
+              className="h-64 w-64 border border-fio"
               height={256}
               src={qrDataUrl}
               unoptimized
               width={256}
             />
           ) : qrError ? (
-            <p className="text-sm text-red-700">
+            <p className="text-sm text-alerta bg-alerta/8">
               {ptBR.settings.whatsapp.loadError}
             </p>
           ) : null}
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-texto2">
             {ptBR.settings.whatsapp.qrExpires}
           </p>
         </div>
@@ -262,7 +262,7 @@ export function WhatsappConnection({
         </form>
       </div>
 
-      <p className="text-sm text-neutral-600">{ptBR.settings.whatsapp.help}</p>
+      <p className="text-sm text-texto2">{ptBR.settings.whatsapp.help}</p>
     </section>
   );
 }

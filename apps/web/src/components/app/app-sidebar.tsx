@@ -49,8 +49,8 @@ function NavigationLinks({
                 className={cn(
                   'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors',
                   isActive
-                    ? 'bg-neutral-100 font-medium text-neutral-950'
-                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-950',
+                    ? 'bg-faixa font-medium text-marinho'
+                    : 'text-texto2 hover:bg-fundo hover:text-marinho',
                 )}
                 href={item.href}
                 onClick={onNavigate}
@@ -77,8 +77,8 @@ export function AppSidebar({ permissions }: AppSidebarProps) {
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-white md:flex">
-        <div className="flex h-16 items-center px-6 text-lg font-semibold text-neutral-950">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-fio bg-white md:flex">
+        <div className="flex h-16 items-center px-6 text-lg font-semibold text-marinho">
           {ptBR.shell.brand}
         </div>
         <NavigationLinks items={items} pathname={pathname} />

@@ -62,7 +62,7 @@ function ActionMessage({
 }) {
   if (state?.ok) {
     return (
-      <p aria-live="polite" className="text-xs text-green-700">
+      <p aria-live="polite" className="text-xs text-marinho">
         {successMessage}
       </p>
     );
@@ -70,7 +70,7 @@ function ActionMessage({
 
   if (state?.error) {
     return (
-      <p aria-live="polite" className="text-xs text-red-700">
+      <p aria-live="polite" className="text-xs text-alerta bg-alerta/8">
         {state.error}
       </p>
     );
@@ -132,8 +132,8 @@ function UserStatusAction({ profile }: { profile: Profile }) {
       <span
         className={
           profile.active
-            ? 'text-sm font-medium text-green-700'
-            : 'text-sm font-medium text-neutral-500'
+            ? 'text-sm font-medium text-marinho'
+            : 'text-sm font-medium text-texto2'
         }
       >
         {profile.active
@@ -170,7 +170,7 @@ export function UsersTable({
   currentUserId: string;
 }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white">
+    <div className="rounded-lg border border-fio bg-white">
       <Table>
         <TableHeader>
           <TableRow>
@@ -203,8 +203,8 @@ export function UsersTable({
                     <span
                       className={
                         profile.active
-                          ? 'text-sm font-medium text-green-700'
-                          : 'text-sm font-medium text-neutral-500'
+                          ? 'text-sm font-medium text-marinho'
+                          : 'text-sm font-medium text-texto2'
                       }
                     >
                       {profile.active
@@ -222,7 +222,7 @@ export function UsersTable({
             ))
           ) : (
             <TableRow>
-              <TableCell className="text-center text-neutral-500" colSpan={4}>
+              <TableCell className="text-center text-texto2" colSpan={4}>
                 {ptBR.settings.users.noUsers}
               </TableCell>
             </TableRow>

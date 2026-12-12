@@ -15,9 +15,9 @@ type StatusResponse = {
 };
 
 const toneClasses = {
-  green: 'border-green-200 bg-green-50 text-green-800',
-  amber: 'border-amber-200 bg-amber-50 text-amber-800',
-  red: 'border-red-200 bg-red-50 text-red-800',
+  green: 'border-fio bg-fundo text-marinho',
+  amber: 'border-atencao/20 bg-atencao/8 text-atencao',
+  red: 'border-alerta/20 bg-alerta/8 text-alerta',
 };
 
 export function WhatsappStatusBadge({
@@ -56,6 +56,12 @@ export function WhatsappStatusBadge({
       aria-live="polite"
       className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${toneClasses[label.tone]}`}
     >
+      {label.tone === 'green' ? (
+        <span
+          aria-hidden="true"
+          className="mr-2 size-2 rounded-full bg-verde"
+        />
+      ) : null}
       {label.label}
     </span>
   );
@@ -63,7 +69,7 @@ export function WhatsappStatusBadge({
   return canManageWhatsapp ? (
     <Link
       aria-label={`${label.label}. ${ptBR.shell.whatsappSettingsLink}`}
-      className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marinho"
       href="/configuracoes/whatsapp"
     >
       {badge}

@@ -25,7 +25,7 @@ function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
 function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   return (
     <tfoot
-      className={cn('border-t bg-neutral-50 font-medium', className)}
+      className={cn('border-t bg-muted font-medium', className)}
       {...props}
     />
   );
@@ -34,10 +34,7 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
 function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
-      className={cn(
-        'border-b transition-colors hover:bg-neutral-50',
-        className,
-      )}
+      className={cn('border-b transition-colors hover:bg-muted', className)}
       {...props}
     />
   );
@@ -47,7 +44,7 @@ function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-11 px-3 text-left align-middle font-medium text-neutral-500',
+        'h-11 px-3 text-left align-middle font-medium text-muted-foreground',
         className,
       )}
       {...props}
@@ -70,7 +67,7 @@ function TableCell({ className, ...props }: ComponentProps<'td'>) {
 function TableCaption({ className, ...props }: ComponentProps<'caption'>) {
   return (
     <caption
-      className={cn('mt-4 text-sm text-neutral-500', className)}
+      className={cn('mt-4 text-sm text-muted-foreground', className)}
       {...props}
     />
   );

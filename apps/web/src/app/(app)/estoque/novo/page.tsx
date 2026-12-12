@@ -19,10 +19,10 @@ export default async function NewProductPage() {
           <Link href="/estoque">{ptBR.inventory.cancel}</Link>
         </Button>
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-neutral-950">
+          <h1 className="text-3xl font-semibold text-marinho">
             {ptBR.inventory.createTitle}
           </h1>
-          <p className="text-neutral-600">{ptBR.inventory.createDescription}</p>
+          <p className="text-texto2">{ptBR.inventory.createDescription}</p>
         </div>
       </header>
       <ProductForm

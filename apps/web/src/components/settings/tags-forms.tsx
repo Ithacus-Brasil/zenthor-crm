@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -36,7 +36,7 @@ function TagRow({ tag }: { tag: Tag }) {
   );
 
   return (
-    <li className="rounded-lg border border-neutral-200 bg-white p-4">
+    <li className="rounded-lg border border-fio bg-white p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <form
           className="grid flex-1 gap-4 sm:grid-cols-[2fr_auto_auto]"
@@ -70,7 +70,7 @@ function TagRow({ tag }: { tag: Tag }) {
           </div>
           <span
             aria-hidden="true"
-            className="h-10 w-10 self-end rounded-md border border-neutral-300"
+            className="h-10 w-10 self-end rounded-md border border-fio"
             style={{ backgroundColor: color }}
           />
           <Button disabled={pending} type="submit" variant="outline">
@@ -98,10 +98,18 @@ function TagRow({ tag }: { tag: Tag }) {
 }
 
 export function TagsForm({ tags }: { tags: Tag[] }) {
-  const [addColor, setAddColor] = useState('#64748b');
+  const [addColor, setAddColor] = useState('');
   const [state, onSubmit, pending] = useFormAction(addTagAction, {
     resetOnSuccess: true,
   });
+
+  useEffect(() => {
+    setAddColor(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--color-marinho')
+        .trim(),
+    );
+  }, []);
 
   return (
     <Card>
@@ -117,12 +125,10 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-600">
-            {ptBR.settings.tags.noTags}
-          </p>
+          <p className="text-sm text-texto2">{ptBR.settings.tags.noTags}</p>
         )}
         <form
-          className="grid gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[2fr_auto_auto]"
+          className="grid gap-4 border-t border-fio pt-5 sm:grid-cols-[2fr_auto_auto]"
           method="post"
           onSubmit={onSubmit}
         >
@@ -133,18 +139,18 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
           <div className="flex flex-col gap-2">
             <Label htmlFor="new-tag-color">{ptBR.settings.tags.color}</Label>
             <Input
-              defaultValue="#64748b"
-              id="new-tag-color"
-              name="color"
               onChange={(event) => setAddColor(event.target.value)}
               required
+              id="new-tag-color"
+              name="color"
+              value={addColor}
               type="color"
             />
           </div>
           <span
             aria-hidden="true"
-            className="h-10 w-10 self-end rounded-md border border-neutral-300"
-            style={{ backgroundColor: addColor }}
+            className="h-10 w-10 self-end rounded-md border border-fio"
+            style={{ backgroundColor: addColor || 'var(--color-marinho)' }}
           />
           <Button disabled={pending} type="submit">
             {ptBR.settings.tags.add}

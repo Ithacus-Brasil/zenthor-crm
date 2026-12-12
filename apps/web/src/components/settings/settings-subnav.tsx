@@ -15,7 +15,7 @@ export function SettingsSubnav({
   return (
     <nav
       aria-label={ptBR.settings.nav.subnavLabel}
-      className="flex gap-2 border-b border-neutral-200"
+      className="flex gap-2 border-b border-fio"
     >
       {links.map((link) => {
         const isActive = activeHref === link.href;
@@ -26,8 +26,8 @@ export function SettingsSubnav({
             className={cn(
               'border-b-2 px-3 py-2 text-sm font-medium transition-colors',
               isActive
-                ? 'border-neutral-900 text-neutral-950'
-                : 'border-transparent text-neutral-500 hover:text-neutral-900',
+                ? 'border-marinho text-marinho'
+                : 'border-transparent text-texto2 hover:text-marinho',
             )}
             href={link.href}
             key={link.href}

@@ -28,7 +28,7 @@ function SheetOverlay({
 }: ComponentProps<typeof SheetPrimitive.Overlay>) {
   return (
     <SheetPrimitive.Overlay
-      className={cn('fixed inset-0 z-40 bg-black/30', className)}
+      className={cn('fixed inset-0 z-40 bg-backdrop', className)}
       data-slot="sheet-overlay"
       {...props}
     />
@@ -36,7 +36,7 @@ function SheetOverlay({
 }
 
 const sheetContentVariants = cva(
-  'fixed z-50 bg-white shadow-xl outline-none transition-transform duration-200 ease-in-out',
+  'fixed z-50 bg-card shadow-floating outline-none transition-transform duration-200 ease-in-out',
   {
     variants: {
       side: {
@@ -76,7 +76,7 @@ function SheetContent({
       >
         {children}
         <SheetPrimitive.Close
-          className="absolute right-4 top-4 rounded-sm text-neutral-500 transition-colors hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-950"
+          className="absolute right-4 top-4 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-slot="sheet-close-button"
         >
           <X aria-hidden="true" size={18} />
@@ -90,7 +90,7 @@ function SheetContent({
 function SheetTitle(props: ComponentProps<typeof SheetPrimitive.Title>) {
   return (
     <SheetPrimitive.Title
-      className="text-lg font-semibold text-neutral-950"
+      className="text-lg font-semibold text-foreground"
       data-slot="sheet-title"
       {...props}
     />
@@ -102,7 +102,7 @@ function SheetDescription(
 ) {
   return (
     <SheetPrimitive.Description
-      className="text-sm text-neutral-600"
+      className="text-sm text-muted-foreground"
       data-slot="sheet-description"
       {...props}
     />

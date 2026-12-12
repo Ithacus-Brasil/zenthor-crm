@@ -9,7 +9,7 @@ export function SettingsActionMessage({
 }) {
   if (state?.ok) {
     return (
-      <p aria-live="polite" className="text-sm text-green-700">
+      <p aria-live="polite" className="text-sm text-marinho">
         {successMessage}
       </p>
     );
@@ -17,7 +17,7 @@ export function SettingsActionMessage({
 
   if (state?.error) {
     return (
-      <p aria-live="polite" className="text-sm text-red-700">
+      <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
         {state.error}
       </p>
     );

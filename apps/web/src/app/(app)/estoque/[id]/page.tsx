@@ -170,13 +170,13 @@ export default async function ProductPage({
         </Button>
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-semibold text-neutral-950">
+            <h1 className="text-3xl font-semibold text-marinho">
               {[product.brand, product.model, product.version]
                 .filter(Boolean)
                 .join(' ')}
             </h1>
             {product.year ? (
-              <p className="mt-1 text-neutral-600">
+              <p className="mt-1 text-texto2">
                 {ptBR.inventory.yearLabel} {product.year}
               </p>
             ) : null}
@@ -189,7 +189,7 @@ export default async function ProductPage({
 
       <nav
         aria-label={ptBR.inventory.tabs.ariaLabel}
-        className="flex flex-wrap gap-2 border-b border-neutral-200 pb-3"
+        className="flex flex-wrap gap-2 border-b border-fio pb-3"
       >
         {tabs.map((item) => (
           <Button
@@ -218,7 +218,7 @@ export default async function ProductPage({
 
       {activeTab === 'cores' ? (
         variantsError ? (
-          <p aria-live="polite" className="text-sm text-red-700">
+          <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
             {ptBR.inventory.colors.error}
           </p>
         ) : (
@@ -232,7 +232,7 @@ export default async function ProductPage({
 
       {activeTab === 'fotos' ? (
         mediaLoadError ? (
-          <p aria-live="polite" className="text-sm text-red-700">
+          <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
             {ptBR.inventory.media.loadError}
           </p>
         ) : (
@@ -246,15 +246,15 @@ export default async function ProductPage({
 
       {activeTab === 'historico' ? (
         <section className="space-y-4">
-          <h2 className="text-xl font-semibold text-neutral-950">
+          <h2 className="text-xl font-semibold text-marinho">
             {ptBR.inventory.history.title}
           </h2>
           {historyError ? (
-            <p aria-live="polite" className="text-sm text-red-700">
+            <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
               {ptBR.inventory.history.loadError}
             </p>
           ) : movements.length === 0 ? (
-            <p className="rounded-xl border border-neutral-200 bg-white p-6 text-sm text-neutral-600">
+            <p className="rounded-xl border border-fio bg-white p-6 text-sm text-texto2">
               {ptBR.inventory.history.noMovements}
             </p>
           ) : (

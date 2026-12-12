@@ -197,7 +197,7 @@ export function ProductForm({
             {ptBR.inventory.fields.batteryRemovable}
           </Label>
           <select
-            className="flex h-10 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-10 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
             defaultValue={removableValue}
             disabled={fieldsDisabled}
             id="battery_removable"
@@ -237,7 +237,7 @@ export function ProductForm({
             {ptBR.inventory.fields.includedItems}
           </Label>
           <textarea
-            className="min-h-28 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-28 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
             defaultValue={product?.included_items.join('\n') ?? ''}
             disabled={fieldsDisabled}
             id="included_items"
@@ -252,7 +252,7 @@ export function ProductForm({
             {ptBR.inventory.fields.description}
           </Label>
           <textarea
-            className="min-h-32 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-32 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
             defaultValue={product?.description ?? ''}
             disabled={fieldsDisabled}
             id="description"
@@ -284,7 +284,7 @@ export function ProductForm({
             type="text"
           />
           {!canEditPrice ? (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-texto2">
               {ptBR.inventory.pricePermissionHint}
             </p>
           ) : null}

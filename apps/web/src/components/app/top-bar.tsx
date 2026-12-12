@@ -11,7 +11,7 @@ type TopBarProps = {
 
 export function TopBar({ user }: TopBarProps) {
   return (
-    <header className="sticky top-0 z-20 flex min-h-16 items-center justify-end border-b border-neutral-200 bg-white px-4 pl-14 md:px-6">
+    <header className="sticky top-0 z-20 flex min-h-16 items-center justify-end border-b border-fio bg-white px-4 pl-14 md:px-6">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         <WhatsappStatusBadge
           canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
@@ -25,10 +25,10 @@ export function TopBar({ user }: TopBarProps) {
           <Bell aria-hidden="true" />
         </Button>
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-medium text-neutral-950">
+          <p className="truncate text-sm font-medium text-marinho">
             {user.fullName}
           </p>
-          <p className="truncate text-xs text-neutral-500">{user.roleName}</p>
+          <p className="truncate text-xs text-texto2">{user.roleName}</p>
         </div>
         <form action={signOutAction}>
           <Button size="sm" type="submit" variant="outline">

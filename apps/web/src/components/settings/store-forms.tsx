@@ -50,7 +50,7 @@ function ActionMessage({
 }) {
   if (state?.ok) {
     return (
-      <p aria-live="polite" className="text-sm text-green-700">
+      <p aria-live="polite" className="text-sm text-marinho">
         {successMessage}
       </p>
     );
@@ -58,7 +58,7 @@ function ActionMessage({
 
   if (state?.error) {
     return (
-      <p aria-live="polite" className="text-sm text-red-700">
+      <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
         {state.error}
       </p>
     );
@@ -165,7 +165,7 @@ export function OpeningHoursForm({
       </CardHeader>
       <CardContent>
         <form className="space-y-5" method="post" onSubmit={onSubmit}>
-          <div className="divide-y divide-neutral-200">
+          <div className="divide-y divide-fio">
             {hours.map((hour) => (
               <fieldset
                 className="grid gap-3 py-4 sm:grid-cols-[minmax(10rem,1fr)_auto_1fr_1fr]"
@@ -179,7 +179,7 @@ export function OpeningHoursForm({
                   type="hidden"
                   value={hour.weekday}
                 />
-                <span className="font-medium text-neutral-900">
+                <span className="font-medium text-marinho">
                   {ptBR.settings.store.weekdays[hour.weekday]}
                 </span>
                 <div className="flex items-center gap-2">
@@ -287,7 +287,7 @@ export function HolidaysPanel({
       </CardHeader>
       <CardContent className="space-y-5">
         {holidays.length > 0 ? (
-          <ul className="divide-y divide-neutral-200">
+          <ul className="divide-y divide-fio">
             {holidays.map((holiday) => (
               <li
                 className="flex items-center justify-between gap-4 py-3"
@@ -297,20 +297,20 @@ export function HolidaysPanel({
                   <time dateTime={holiday.date}>
                     {formatDate(`${holiday.date}T12:00:00Z`)}
                   </time>
-                  <p className="text-sm text-neutral-600">{holiday.label}</p>
+                  <p className="text-sm text-texto2">{holiday.label}</p>
                 </div>
                 {editable ? <RemoveHolidayButton holiday={holiday} /> : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-texto2">
             {ptBR.settings.store.noHolidays}
           </p>
         )}
         {editable ? (
           <form
-            className="grid items-end gap-4 border-t border-neutral-200 pt-5 sm:grid-cols-[1fr_2fr_auto]"
+            className="grid items-end gap-4 border-t border-fio pt-5 sm:grid-cols-[1fr_2fr_auto]"
             method="post"
             onSubmit={onSubmit}
           >

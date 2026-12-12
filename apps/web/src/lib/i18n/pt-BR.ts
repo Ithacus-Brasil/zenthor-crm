@@ -341,7 +341,7 @@ export const ptBR = {
       add: 'Adicionar cor',
       color: 'Cor',
       colorHex: 'Código hexadecimal',
-      colorHexPlaceholder: '#FFFFFF',
+      colorHexPlaceholder: '#RRGGBB',
       quantity: 'Quantidade',
       save: 'Salvar cor e estoque',
       saving: 'Salvando...',

@@ -314,7 +314,7 @@ export function ContactForm({
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="notes">{ptBR.contacts.fields.notes}</Label>
           <textarea
-            className="min-h-24 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+            className="min-h-24 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio"
             defaultValue={initial?.notes ?? ''}
             id="notes"
             maxLength={4000}
@@ -344,9 +344,7 @@ export function ContactForm({
               </div>
             ))
           ) : (
-            <p className="text-sm text-neutral-600">
-              {ptBR.contacts.fields.noTags}
-            </p>
+            <p className="text-sm text-texto2">{ptBR.contacts.fields.noTags}</p>
           )}
         </FieldGroup>
       ) : null}

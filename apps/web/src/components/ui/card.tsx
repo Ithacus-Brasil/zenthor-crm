@@ -5,10 +5,7 @@ function Card({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
-      className={cn(
-        'rounded-xl border border-neutral-200 bg-white shadow-sm',
-        className,
-      )}
+      className={cn('rounded-xl border border-border bg-card', className)}
       {...props}
     />
   );
@@ -38,7 +35,7 @@ function CardDescription({ className, ...props }: ComponentProps<'p'>) {
   return (
     <p
       data-slot="card-description"
-      className={cn('text-sm text-neutral-600', className)}
+      className={cn('text-sm text-muted-foreground', className)}
       {...props}
     />
   );

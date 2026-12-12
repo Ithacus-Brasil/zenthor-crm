@@ -173,11 +173,11 @@ export function InventoryGallery({
 
   return (
     <section className="space-y-5">
-      <h2 className="text-xl font-semibold text-neutral-950">
+      <h2 className="text-xl font-semibold text-marinho">
         {ptBR.inventory.media.title}
       </h2>
       {error ? (
-        <p aria-live="polite" className="text-sm text-red-700">
+        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
           {error}
         </p>
       ) : null}
@@ -185,11 +185,11 @@ export function InventoryGallery({
         <section
           key={group.key}
           aria-labelledby={`media-group-${group.key}`}
-          className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4"
+          className="space-y-4 rounded-xl border border-fio bg-white p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3
-              className="text-lg font-semibold text-neutral-950"
+              className="text-lg font-semibold text-marinho"
               id={`media-group-${group.key}`}
             >
               {group.label}
@@ -197,7 +197,7 @@ export function InventoryGallery({
             {editable ? (
               <div className="flex items-center gap-3">
                 <Label
-                  className="cursor-pointer rounded-md border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-100"
+                  className="cursor-pointer rounded-md border border-fio px-3 py-2 text-sm font-medium hover:bg-faixa"
                   htmlFor={`media-upload-${productId}-${group.key}`}
                 >
                   {ptBR.inventory.media.addPhotos}
@@ -216,7 +216,7 @@ export function InventoryGallery({
                   type="file"
                 />
                 {progress?.groupKey === group.key ? (
-                  <span aria-live="polite" className="text-sm text-neutral-600">
+                  <span aria-live="polite" className="text-sm text-texto2">
                     {ptBR.inventory.media.uploading
                       .replace('{current}', String(progress.current))
                       .replace('{total}', String(progress.total))}
@@ -226,7 +226,7 @@ export function InventoryGallery({
             ) : null}
           </div>
           {group.items.length === 0 ? (
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-texto2">
               {ptBR.inventory.media.noPhotos}
             </p>
           ) : (
@@ -234,7 +234,7 @@ export function InventoryGallery({
               {group.items.map((item, index) => (
                 <div
                   key={item.id}
-                  className="overflow-hidden rounded-lg border border-neutral-200"
+                  className="overflow-hidden rounded-lg border border-fio"
                 >
                   {item.kind === 'image' ? (
                     <Image
@@ -248,7 +248,7 @@ export function InventoryGallery({
                   ) : (
                     <video
                       aria-label={`${ptBR.inventory.media.thumbnailAlt} ${group.label}`}
-                      className="aspect-[4/3] w-full bg-neutral-100 object-cover"
+                      className="aspect-[4/3] w-full bg-faixa object-cover"
                       controls
                       preload="metadata"
                       src={item.signedUrl}

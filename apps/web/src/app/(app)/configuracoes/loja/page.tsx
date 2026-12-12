@@ -57,13 +57,13 @@ export default async function LojaPage() {
         permissions={user.permissions}
       />
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-neutral-950">
+        <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.store.title}
         </h1>
-        <p className="text-neutral-600">{ptBR.settings.store.description}</p>
+        <p className="text-texto2">{ptBR.settings.store.description}</p>
       </header>
       {storeError || hoursError || holidaysError ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.settings.store.loadError}
         </Card>
       ) : null}

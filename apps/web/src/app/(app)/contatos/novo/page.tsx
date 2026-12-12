@@ -62,15 +62,15 @@ export default async function NewContactPage() {
           <Link href="/contatos">{ptBR.contacts.fields.cancel}</Link>
         </Button>
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-neutral-950">
+          <h1 className="text-3xl font-semibold text-marinho">
             {ptBR.contacts.newContact}
           </h1>
-          <p className="text-neutral-600">{ptBR.contacts.createDescription}</p>
+          <p className="text-texto2">{ptBR.contacts.createDescription}</p>
         </div>
       </header>
 
       {loadError ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.contacts.errors.loadOptions}
         </Card>
       ) : null}

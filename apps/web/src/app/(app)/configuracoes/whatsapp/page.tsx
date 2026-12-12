@@ -27,13 +27,13 @@ export default async function WhatsappSettingsPage() {
         permissions={user.permissions}
       />
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-neutral-950">
+        <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.whatsapp.title}
         </h1>
-        <p className="text-neutral-600">{ptBR.settings.whatsapp.description}</p>
+        <p className="text-texto2">{ptBR.settings.whatsapp.description}</p>
       </header>
       {error || !channel ? (
-        <Card className="border-red-200 p-4 text-sm text-red-700">
+        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
           {ptBR.settings.whatsapp.loadError}
         </Card>
       ) : (

@@ -119,7 +119,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
           </div>
         </DialogHeader>
         {library.length === 0 ? (
-          <p className="rounded-lg border border-neutral-200 p-4 text-sm text-neutral-600">
+          <p className="rounded-lg border border-fio p-4 text-sm text-texto2">
             {ptBR.inventory.media.noProducts}
           </p>
         ) : (
@@ -195,7 +195,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                       return (
                         <button
                           aria-label={`${ptBR.inventory.media.selectMedia}: ${modelLabel(selectedProduct)}, ${selectedGroup.label} ${index + 1}`}
-                          className="group relative overflow-hidden rounded-lg border border-neutral-200 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-70"
+                          className="group relative overflow-hidden rounded-lg border border-fio text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho disabled:cursor-not-allowed disabled:opacity-70"
                           disabled={outOfStock}
                           key={item.id}
                           onClick={() => selectMedia(item, selectedProduct.id)}
@@ -213,7 +213,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                           ) : (
                             <video
                               aria-label={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label}`}
-                              className="aspect-[4/3] w-full bg-neutral-100 object-cover"
+                              className="aspect-[4/3] w-full bg-faixa object-cover"
                               preload="metadata"
                               src={item.signedUrl}
                             />
@@ -231,7 +231,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                     })}
                   </div>
                 ) : (
-                  <p className="rounded-lg border border-neutral-200 p-4 text-sm text-neutral-600">
+                  <p className="rounded-lg border border-fio p-4 text-sm text-texto2">
                     {ptBR.inventory.media.noMedia}
                   </p>
                 )}

@@ -11,7 +11,7 @@ export default async function AppLayout({
   const user = await getCurrentUser();
 
   return (
-    <div className="flex min-h-screen bg-neutral-50">
+    <div className="flex min-h-screen bg-fundo">
       <AppSidebar permissions={user.permissions} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar user={user} />

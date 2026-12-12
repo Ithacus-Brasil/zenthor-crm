@@ -196,7 +196,7 @@ export function ContactAssigneeControl({
     return <ClaimContactForm contactId={contactId} />;
   }
 
-  return <p className="text-sm text-neutral-700">{assigneeLabel}</p>;
+  return <p className="text-sm text-marinho">{assigneeLabel}</p>;
 }
 
 function RemoveTagForm({
@@ -334,7 +334,7 @@ export function ContactTagEditor({
             </div>
           ))}
           {currentTags.length === 0 ? (
-            <p className="text-sm text-neutral-600">
+            <p className="text-sm text-texto2">
               {ptBR.contacts.fields.noCurrentTags}
             </p>
           ) : null}
@@ -365,7 +365,7 @@ export function ContactNoteForm({ contactId }: { contactId: string }) {
           {ptBR.contacts.fields.notePlaceholder}
         </Label>
         <textarea
-          className="min-h-24 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-neutral-200"
+          className="min-h-24 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio"
           id="contact-note"
           maxLength={4000}
           name="text"
