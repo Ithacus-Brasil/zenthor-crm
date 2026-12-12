@@ -150,7 +150,8 @@ describe('InboundProcessor', () => {
   });
 
   it('logs the normalized message after exhausting database retries', async () => {
-    const messageValue = message('exhausted');
+    const messageValue = message('exhausted', true);
+    const { media: _media, ...messageWithoutMedia } = messageValue;
     const errorLogger = { error: vi.fn(), warn: vi.fn() };
     const { pool } = fakeClient(async (text) => {
       if (text === 'begin' || text === 'rollback') return { rows: [] };
@@ -170,7 +171,13 @@ describe('InboundProcessor', () => {
     await processor.handle(messageValue);
 
     expect(errorLogger.error).toHaveBeenCalledWith(
-      { err: expect.any(Error), message: messageValue },
+      {
+        err: expect.any(Error),
+        message: {
+          ...messageWithoutMedia,
+          media: { mime: 'image/png', size: null, fileName: null },
+        },
+      },
       'Unable to process inbound WhatsApp event after retries',
     );
   });

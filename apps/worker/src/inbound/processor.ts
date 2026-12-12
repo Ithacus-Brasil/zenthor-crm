@@ -18,6 +18,20 @@ type IngestResult = {
   inserted: boolean;
 };
 
+function retryLogPayload(
+  payload: InboundMessage | StatusUpdate,
+): InboundMessage | StatusUpdate {
+  if (!('media' in payload) || !payload.media) return payload;
+  return {
+    ...payload,
+    media: {
+      mime: payload.media.mime,
+      size: payload.media.size,
+      fileName: payload.media.fileName,
+    },
+  };
+}
+
 export class InboundProcessor {
   private chain: Promise<void> = Promise.resolve();
   private readonly retryDelaysMs: number[];
@@ -70,7 +84,7 @@ export class InboundProcessor {
         } catch (error) {
           if (attempt === this.retryDelaysMs.length) {
             this.options.logger.error(
-              { err: error, message: payload },
+              { err: error, message: retryLogPayload(payload) },
               'Unable to process inbound WhatsApp event after retries',
             );
             return;
