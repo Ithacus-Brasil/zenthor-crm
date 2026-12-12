@@ -191,15 +191,49 @@ function isDirectJid(jid: unknown): jid is string {
   );
 }
 
+function isPhoneJid(jid: unknown): jid is string {
+  return typeof jid === 'string' && jid.endsWith('@s.whatsapp.net');
+}
+
+function phoneAlternatives(
+  chats: Chat[],
+  contacts: Contact[],
+): Map<string, string> {
+  const phonesByLid = new Map<string, string>();
+  const addMapping = (values: unknown[]) => {
+    const lid = values.find(
+      (value): value is string =>
+        typeof value === 'string' && value.endsWith('@lid'),
+    );
+    const phoneJid = values.find(isPhoneJid);
+    const phone = jidPhone(phoneJid);
+    if (lid && phone) phonesByLid.set(lid, phone);
+  };
+
+  for (const chat of chats) {
+    addMapping([chat.id, chat.lidJid, chat.pnJid]);
+  }
+  for (const contact of contacts) {
+    addMapping([contact.id, contact.lid, contact.jid]);
+  }
+  return phonesByLid;
+}
+
 export function normalizeBaileysHistory(history: {
   chats: Chat[];
   contacts: Contact[];
   messages: WAMessage[];
 }): HistoryBatch {
+  const phonesByLid = phoneAlternatives(history.chats, history.contacts);
   return {
     messages: history.messages
       .map(normalizeBaileysMessage)
-      .filter((message): message is InboundMessage => message !== null),
+      .filter((message): message is InboundMessage => message !== null)
+      .map((message) => {
+        if (message.fromMe || !message.chatJid.endsWith('@lid')) return message;
+        const phoneE164 = phonesByLid.get(message.chatJid);
+        return phoneE164 ? { ...message, phoneE164 } : message;
+      }),
     contacts: history.contacts.flatMap((contact) => {
       const jid = [contact.id, contact.jid, contact.lid].find(isDirectJid);
       const name = contact.name ?? contact.notify ?? contact.verifiedName;

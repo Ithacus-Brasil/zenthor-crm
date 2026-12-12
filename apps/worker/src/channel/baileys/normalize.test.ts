@@ -479,6 +479,63 @@ describe('normalizeBaileysHistory', () => {
       ],
     });
   });
+
+  it('uses history PN alternatives for inbound LID messages only', () => {
+    const lid = '123456789@lid';
+    const pn = '5511991234567@s.whatsapp.net';
+    const inbound = fixture(
+      { conversation: 'Mensagem histórica' },
+      {
+        key: {
+          remoteJid: lid,
+          fromMe: false,
+          id: 'lid-history-inbound',
+        },
+      },
+    );
+    const fromMe = fixture(
+      { conversation: 'Mensagem enviada' },
+      {
+        key: {
+          remoteJid: lid,
+          fromMe: true,
+          id: 'lid-history-from-me',
+        },
+      },
+    );
+
+    const history = normalizeBaileysHistory({
+      chats: [
+        {
+          id: lid,
+          lidJid: lid,
+          pnJid: pn,
+          unreadCount: 1,
+        },
+      ] as never,
+      contacts: [
+        {
+          id: lid,
+          lid,
+          jid: pn,
+        },
+      ] as never,
+      messages: [inbound, fromMe],
+    });
+
+    expect(history.messages).toEqual([
+      expect.objectContaining({
+        providerMessageId: 'lid-history-inbound',
+        chatJid: lid,
+        phoneE164: '+5511991234567',
+      }),
+      expect.objectContaining({
+        providerMessageId: 'lid-history-from-me',
+        chatJid: lid,
+        phoneE164: null,
+      }),
+    ]);
+  });
 });
 
 describe('mapBaileysStatus', () => {
