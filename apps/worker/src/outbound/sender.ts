@@ -454,28 +454,46 @@ export class OutboundSender {
         } finally {
           await this.options.provider.sendPresence(recipient!, 'paused');
         }
-        await this.reservePacedSend(message.conversation_id);
       }
 
-      if (!this.options.isConnected()) {
-        throw new Error('WhatsApp is not connected.');
+      const sendOptions = {
+        idempotencyKey: providerMessageId,
+        ...(quoted ? { quoted } : {}),
+      };
+      let sent: Awaited<ReturnType<ChannelProvider['sendMessage']>>;
+      if (paced) {
+        let sendPromise: ReturnType<ChannelProvider['sendMessage']> | null =
+          null;
+        const shouldSend = await this.reservePacedSend(
+          message.conversation_id,
+          async () => {
+            if (!this.options.isConnected()) {
+              throw new Error('WhatsApp is not connected.');
+            }
+            if (context && (await this.isContactOptedOut(context.contact_id))) {
+              await this.recordFailure(message, 'opt_out', null);
+              return false;
+            }
+            sendPromise = this.options.provider.sendMessage(
+              recipient!,
+              { type: 'text', text: body },
+              sendOptions,
+            );
+            return true;
+          },
+        );
+        if (!shouldSend || !sendPromise) return;
+        sent = await sendPromise;
+      } else {
+        if (!this.options.isConnected()) {
+          throw new Error('WhatsApp is not connected.');
+        }
+        sent = await this.options.provider.sendMessage(
+          recipient!,
+          { type: 'text', text: body },
+          sendOptions,
+        );
       }
-      if (
-        paced &&
-        context &&
-        (await this.isContactOptedOut(context.contact_id))
-      ) {
-        await this.recordFailure(message, 'opt_out', null);
-        return;
-      }
-      const sent = await this.options.provider.sendMessage(
-        recipient!,
-        { type: 'text', text: body },
-        {
-          idempotencyKey: providerMessageId,
-          ...(quoted ? { quoted } : {}),
-        },
-      );
       if (sent.providerMessageId !== providerMessageId) {
         throw new Error('Provider returned an unexpected message id.');
       }
@@ -635,7 +653,10 @@ export class OutboundSender {
     }
   }
 
-  private async reservePacedSend(conversationId: string): Promise<void> {
+  private async reservePacedSend(
+    conversationId: string,
+    beforeSend: () => Promise<boolean>,
+  ): Promise<boolean> {
     let release!: () => void;
     const previous = this.pacingQueue;
     this.pacingQueue = new Promise<void>((resolve) => {
@@ -665,9 +686,12 @@ export class OutboundSender {
       );
       if (delay > 0) await this.sleep(delay);
 
+      if (!(await beforeSend())) return false;
+
       const sentAt = this.now();
       this.lastPacedByConversation.set(conversationId, sentAt);
       this.lastGlobalPacedAt = sentAt;
+      return true;
     } finally {
       release();
     }
