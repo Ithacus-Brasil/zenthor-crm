@@ -79,7 +79,7 @@ export async function getOutboundMessageForRetry(
   pool: Pool,
   channelId: string,
   providerMessageId: string | undefined,
-): Promise<WAMessage['message'] | undefined> {
+): Promise<NonNullable<WAMessage['message']> | undefined> {
   if (!providerMessageId) return undefined;
 
   const { rows } = await pool.query<{

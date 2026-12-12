@@ -443,7 +443,10 @@ describe('outbound sender integration', () => {
     });
 
     await sender.start();
-    const failed = await waitForMessage(messageId, (row) => row.status === 'failed');
+    const failed = await waitForMessage(
+      messageId,
+      (row) => row.status === 'failed',
+    );
 
     expect(failed.error).toBe('opt_out');
     expect(optedOutDuringSleep).toBe(true);

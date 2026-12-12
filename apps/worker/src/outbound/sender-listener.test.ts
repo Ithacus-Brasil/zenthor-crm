@@ -7,19 +7,16 @@ import { OutboundSender } from './sender.js';
 
 describe('OutboundSender listener teardown', () => {
   it('keeps an error listener attached through unlisten and release', async () => {
-    let client!: EventEmitter & {
-      query: ReturnType<typeof vi.fn>;
-      release: ReturnType<typeof vi.fn>;
-    };
-    client = Object.assign(new EventEmitter(), {
+    const emitter = new EventEmitter();
+    const client = Object.assign(emitter, {
       query: vi.fn(async (query: string) => {
         if (query === 'UNLISTEN outbound') {
-          client.emit('error', new Error('during unlisten'));
+          emitter.emit('error', new Error('during unlisten'));
         }
         return { rows: [] };
       }),
       release: vi.fn(() => {
-        client.emit('error', new Error('during release'));
+        emitter.emit('error', new Error('during release'));
       }),
     });
     const pool = {

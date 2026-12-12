@@ -63,28 +63,25 @@ export class InboundProcessor {
 
   handleStatusUpdate(update: StatusUpdate): Promise<void> {
     return this.enqueue(async () => {
-      await this.withRetries(
-        () => {
-          if (update.status === 'error') {
-            return this.options.pool.query(
-              `select public.fail_outbound_ack(
+      await this.withRetries(() => {
+        if (update.status === 'error') {
+          return this.options.pool.query(
+            `select public.fail_outbound_ack(
                 $1::uuid,
                 $2::text
               )`,
-              [this.options.channelId, update.providerMessageId],
-            );
-          }
-          return this.options.pool.query(
-            `select public.apply_message_status(
+            [this.options.channelId, update.providerMessageId],
+          );
+        }
+        return this.options.pool.query(
+          `select public.apply_message_status(
               $1::uuid,
               $2::text,
               $3::public.message_status
             )`,
-            [this.options.channelId, update.providerMessageId, update.status],
-          );
-        },
-        update,
-      );
+          [this.options.channelId, update.providerMessageId, update.status],
+        );
+      }, update);
     });
   }
 
