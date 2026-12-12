@@ -1,9 +1,26 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import type { Pool } from 'pg';
 import { BaileysProvider } from './provider.js';
 
 describe('BaileysProvider', () => {
+  it('keeps auth and status when logout is requested without an open socket', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const provider = new BaileysProvider({
+      pool: { query } as unknown as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    await provider.isRegistered();
+
+    await expect(provider.disconnect({ logout: true })).rejects.toThrow(
+      'WhatsApp offline: não foi possível desconectar o aparelho. Tente novamente quando estiver conectado.',
+    );
+
+    expect(provider.getStatus()).toBe('disconnected');
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it('defers messaging operations to T4.4/T4.6', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,

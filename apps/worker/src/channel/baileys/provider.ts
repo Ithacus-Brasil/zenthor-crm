@@ -58,6 +58,12 @@ export class BaileysProvider implements ChannelProvider {
   }
 
   async disconnect(options?: { logout?: boolean }): Promise<void> {
+    if (options?.logout && !this.socket?.ws.isOpen) {
+      throw new Error(
+        'WhatsApp offline: não foi possível desconectar o aparelho. Tente novamente quando estiver conectado.',
+      );
+    }
+
     this.stopping = true;
     this.clearReconnectTimer();
     this.reconnectAttempt = 0;
