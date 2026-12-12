@@ -44,6 +44,10 @@ export function WhatsappConnection({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState(false);
   const statusLabel = channelStatusLabel(status);
+  const connectDisabled = ['connected', 'connecting', 'qr_pending'].includes(
+    status,
+  );
+  const disconnectDisabled = ['disconnected', 'logged_out'].includes(status);
 
   useEffect(() => {
     const supabase = createClient();
@@ -161,7 +165,9 @@ export function WhatsappConnection({
 
       <div className="flex flex-wrap gap-3">
         <form action={connectChannelAction.bind(null, channelId)}>
-          <Button type="submit">{ptBR.settings.whatsapp.connect}</Button>
+          <Button disabled={connectDisabled} type="submit">
+            {ptBR.settings.whatsapp.connect}
+          </Button>
         </form>
         <form action={reconnectChannelAction.bind(null, channelId)}>
           <Button type="submit" variant="outline">
@@ -176,7 +182,7 @@ export function WhatsappConnection({
             }
           }}
         >
-          <Button type="submit" variant="outline">
+          <Button disabled={disconnectDisabled} type="submit" variant="outline">
             {ptBR.settings.whatsapp.disconnect}
           </Button>
         </form>
