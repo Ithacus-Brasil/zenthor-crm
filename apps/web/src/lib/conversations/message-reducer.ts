@@ -7,6 +7,7 @@ export type MessageMergeRecord = {
   id: string;
   client_id: string | null;
   created_at: string;
+  seq?: number;
   status: ConversationMessageStatus;
   optimistic?: boolean;
 };
@@ -33,9 +34,14 @@ function compareMessages(
   first: MessageMergeRecord,
   second: MessageMergeRecord,
 ) {
+  const firstSequence = first.seq ?? Number.POSITIVE_INFINITY;
+  const secondSequence = second.seq ?? Number.POSITIVE_INFINITY;
+
   return (
     first.created_at.localeCompare(second.created_at) ||
-    first.id.localeCompare(second.id)
+    (firstSequence === secondSequence
+      ? first.id.localeCompare(second.id)
+      : firstSequence - secondSequence)
   );
 }
 

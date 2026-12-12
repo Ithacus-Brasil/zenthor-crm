@@ -1,6 +1,6 @@
 begin;
 
-select plan(64);
+select plan(66);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -686,6 +686,16 @@ select ok(
   'seller cannot update the conversation preview column'
 );
 
+select ok(
+  not has_column_privilege(
+    'authenticated',
+    'public.messages',
+    'seq',
+    'INSERT'
+  ),
+  'authenticated users cannot insert message sequence values'
+);
+
 select lives_ok(
   $$
     insert into public.conversations (channel_id, contact_id)
@@ -1225,6 +1235,59 @@ select is(
   ),
   pg_catalog.now(),
   'outbound user message keeps the database insert timestamp'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  status,
+  provider_message_id,
+  wa_timestamp
+)
+values
+  (
+    'f7220000-0000-4000-8000-000000000006',
+    'f7210000-0000-4000-8000-000000000004',
+    'in',
+    'contact',
+    'text',
+    'Same-second first',
+    'received',
+    'same-second-first',
+    '2001-01-01T00:00:00Z'
+  ),
+  (
+    'f7220000-0000-4000-8000-000000000007',
+    'f7210000-0000-4000-8000-000000000004',
+    'in',
+    'contact',
+    'text',
+    'Same-second second',
+    'received',
+    'same-second-second',
+    '2001-01-01T00:00:00Z'
+  );
+
+select results_eq(
+  $$
+    select body
+    from public.messages
+    where id in (
+      'f7220000-0000-4000-8000-000000000006',
+      'f7220000-0000-4000-8000-000000000007'
+    )
+    order by seq
+  $$,
+  $$
+    values
+      ('Same-second first'::text),
+      ('Same-second second'::text)
+  $$,
+  'same-second inbound messages retain insertion order by sequence'
 );
 
 reset role;

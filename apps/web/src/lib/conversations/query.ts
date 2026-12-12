@@ -51,6 +51,7 @@ export type ConversationListRow = Pick<
 export type ConversationMessageRow = Pick<
   MessageRow,
   | 'id'
+  | 'seq'
   | 'conversation_id'
   | 'direction'
   | 'sender_kind'
@@ -84,7 +85,7 @@ export type ConversationPage = {
 export type MessagePage = {
   rows: ConversationMessageRow[];
   hasMore: boolean;
-  cursor: { createdAt: string; id: string } | null;
+  cursor: { createdAt: string; seq: number } | null;
 };
 
 const conversationFields = `
@@ -118,6 +119,7 @@ const conversationFields = `
 
 const messageFields = `
   id,
+  seq,
   conversation_id,
   direction,
   sender_kind,
@@ -214,7 +216,7 @@ export async function fetchUnreadConversationCount(
 export async function fetchConversationMessages(
   supabase: SupabaseClient<Database>,
   conversationId: string,
-  cursor: { createdAt: string; id: string } | null = null,
+  cursor: { createdAt: string; seq: number } | null = null,
   pageSize = 50,
 ): Promise<MessagePage> {
   let query = supabase
@@ -224,13 +226,13 @@ export async function fetchConversationMessages(
 
   if (cursor) {
     query = query.or(
-      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},seq.lt.${cursor.seq})`,
     );
   }
 
   const { data, error } = await query
     .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
+    .order('seq', { ascending: false })
     .limit(pageSize + 1)
     .returns<ConversationMessageRow[]>();
   if (error) throw error;
@@ -242,7 +244,7 @@ export async function fetchConversationMessages(
   return {
     rows,
     hasMore,
-    cursor: oldest ? { createdAt: oldest.created_at, id: oldest.id } : null,
+    cursor: oldest ? { createdAt: oldest.created_at, seq: oldest.seq } : null,
   };
 }
 

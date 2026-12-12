@@ -6,6 +6,7 @@ function message(
   overrides: Partial<{
     client_id: string | null;
     created_at: string;
+    seq: number;
     status: 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
     optimistic: boolean;
     body: string;
@@ -59,6 +60,19 @@ describe('mergeRealtimeMessage', () => {
         body: 'Persisted',
       }),
     ]);
+  });
+
+  it('orders tied messages by sequence and optimistic rows last', () => {
+    const messages = [
+      message('sequence-2', { seq: 2 }),
+      message('optimistic', { optimistic: true }),
+    ];
+
+    expect(
+      mergeRealtimeMessage(messages, message('sequence-1', { seq: 1 })).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['sequence-1', 'sequence-2', 'optimistic']);
   });
 
   it('keeps status monotonic except when a failed message is requeued', () => {

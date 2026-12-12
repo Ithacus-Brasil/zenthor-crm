@@ -46,7 +46,7 @@ type ConversationsWorkspaceProps = {
   profiles: ConversationProfileOption[];
   selectedConversation: ConversationListRow | null;
   initialMessages: ConversationMessageRow[];
-  initialMessageCursor: { createdAt: string; id: string } | null;
+  initialMessageCursor: { createdAt: string; seq: number } | null;
   hasMoreMessages: boolean;
   loadError: boolean;
   messageLoadError: boolean;
