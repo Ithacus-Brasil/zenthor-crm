@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConversationFiltersToolbar } from '@/components/conversations/conversation-filters';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { ContactPanel } from '@/components/conversations/contact-panel';
@@ -30,6 +30,7 @@ import type {
   ConversationStageOption,
 } from '@/lib/conversations/page-data';
 import { mergeRealtimeMessage } from '@/lib/conversations/message-reducer';
+import { shouldMarkConversationRead } from '@/lib/conversations/unread';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -194,7 +195,9 @@ export function ConversationsWorkspace({
   );
   const [loadingRows, setLoadingRows] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [now, setNow] = useState(0);
+  const scrollDistanceFromBottomRef = useRef(0);
   const selectedId = selectedConversation?.id ?? null;
   const activeConversation =
     rows.find(({ id }) => id === selectedId) ?? selectedConversation;
@@ -228,6 +231,11 @@ export function ConversationsWorkspace({
   ]);
 
   useEffect(() => {
+    scrollDistanceFromBottomRef.current = 0;
+    setNewMessagesCount(0);
+  }, [selectedId]);
+
+  useEffect(() => {
     setNow(Date.now());
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
@@ -247,6 +255,31 @@ export function ConversationsWorkspace({
     if (!selectedId) return;
     void markConversationRead(selectedId);
   }, [markConversationRead, selectedId]);
+
+  const handleThreadScrollDistanceChange = useCallback(
+    (distanceFromBottom: number) => {
+      scrollDistanceFromBottomRef.current = distanceFromBottom;
+    },
+    [],
+  );
+
+  const handleThreadReachedBottom = useCallback(
+    (distanceFromBottom: number) => {
+      if (
+        !selectedId ||
+        !shouldMarkConversationRead(
+          distanceFromBottom,
+          document.visibilityState,
+        )
+      ) {
+        return;
+      }
+
+      setNewMessagesCount(0);
+      void markConversationRead(selectedId);
+    },
+    [markConversationRead, selectedId],
+  );
 
   useEffect(() => {
     async function syncConversation(conversationId: string) {
@@ -349,17 +382,23 @@ export function ConversationsWorkspace({
 
       void fetchConversationMessageById(supabase, messageId)
         .then((message) => {
-          if (!message) return;
+          if (!message || message.conversation_id !== selectedId) return;
           setMessages((current) =>
             mergeRealtimeMessage(current, message as ConversationMessageView),
           );
 
-          if (
-            message.direction === 'in' &&
-            document.visibilityState === 'visible' &&
-            document.hasFocus()
-          ) {
-            void markConversationRead(message.conversation_id);
+          if (message.direction === 'in') {
+            if (
+              shouldMarkConversationRead(
+                scrollDistanceFromBottomRef.current,
+                document.visibilityState,
+              )
+            ) {
+              setNewMessagesCount(0);
+              void markConversationRead(message.conversation_id);
+            } else {
+              setNewMessagesCount((count) => count + 1);
+            }
           }
         })
         .catch(() => setMessageLoadError(true));
@@ -618,9 +657,12 @@ export function ConversationsWorkspace({
             isReconnecting={isReconnecting}
             key={activeConversation.id}
             messages={messages}
+            newMessagesCount={newMessagesCount}
             now={now}
             onLoadOlder={loadOlderMessages}
+            onReachedBottom={handleThreadReachedBottom}
             onRetry={retryMessage}
+            onScrollDistanceChange={handleThreadScrollDistanceChange}
             onSend={sendMessage}
           />
         ) : (

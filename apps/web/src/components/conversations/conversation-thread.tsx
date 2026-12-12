@@ -18,6 +18,7 @@ import {
 import { Avatar } from '@/components/ui/avatar';
 import { Tag } from '@/components/ui/tag';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
+import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
 import { isContactTyping } from '@/lib/conversations/typing';
 import type {
   ConversationListRow,
@@ -61,8 +62,11 @@ type ConversationThreadProps = {
   hasMoreMessages: boolean;
   isReconnecting: boolean;
   currentUserName: string;
+  newMessagesCount: number;
   now: number;
   onLoadOlder: () => Promise<boolean>;
+  onReachedBottom: (distanceFromBottom: number) => void;
+  onScrollDistanceChange: (distanceFromBottom: number) => void;
   onSend: (body: string) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
 };
@@ -189,8 +193,11 @@ export function ConversationThread({
   hasMoreMessages,
   isReconnecting,
   currentUserName,
+  newMessagesCount,
   now,
   onLoadOlder,
+  onReachedBottom,
+  onScrollDistanceChange,
   onSend,
   onRetry,
 }: ConversationThreadProps) {
@@ -235,6 +242,16 @@ export function ConversationThread({
     setLoadingOlder(false);
   }
 
+  function jumpToLatest() {
+    const scrollElement = scrollRef.current;
+    if (!scrollElement) return;
+
+    stickToBottomRef.current = true;
+    onScrollDistanceChange(0);
+    scrollElement.scrollTop = scrollElement.scrollHeight;
+    onReachedBottom(0);
+  }
+
   const stage = contact?.stage?.name;
   const phoneAndOrigin = [
     contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : null,
@@ -276,9 +293,18 @@ export function ConversationThread({
         className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
         onScroll={(event) => {
           const element = event.currentTarget;
-          stickToBottomRef.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight <
-            80;
+          const distanceFromBottom = Math.max(
+            0,
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+          );
+          const wasAtBottom = stickToBottomRef.current;
+          const isAtBottom =
+            distanceFromBottom <= conversationReadBottomThresholdPx;
+          stickToBottomRef.current = isAtBottom;
+          onScrollDistanceChange(distanceFromBottom);
+          if (isAtBottom && !wasAtBottom) {
+            onReachedBottom(distanceFromBottom);
+          }
           if (element.scrollTop < 60 && hasMoreMessages) {
             void loadOlder();
           }
@@ -381,6 +407,15 @@ export function ConversationThread({
             );
           })
         )}
+        {newMessagesCount > 0 ? (
+          <button
+            className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-marinho px-4 py-2 text-[12px] font-medium text-branco shadow-md"
+            onClick={jumpToLatest}
+            type="button"
+          >
+            {newMessagesCount} novas mensagens ↓
+          </button>
+        ) : null}
       </div>
 
       {contact?.opt_out ? (
