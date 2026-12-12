@@ -1,7 +1,13 @@
 'use client';
 
 import Image from 'next/image';
-import { GripVertical, Image as ImageIcon, Upload, X } from 'lucide-react';
+import {
+  GripVertical,
+  Image as ImageIcon,
+  Play,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -43,9 +49,11 @@ export function InventoryGallery({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const visibleGroups = useMemo(
     () =>
-      groups.filter(
-        (group) => group.key !== 'general' || group.items.length > 0,
-      ),
+      groups
+        .filter((group) => group.key !== 'general' || group.items.length > 0)
+        .sort((left, right) =>
+          left.key === 'general' ? 1 : right.key === 'general' ? -1 : 0,
+        ),
     [groups],
   );
   const defaultGroupKey = visibleGroups[0]?.key ?? '';
@@ -100,7 +108,8 @@ export function InventoryGallery({
 
         const result = await registerProductMediaAction({
           productId,
-          variantId: selectedGroup.key,
+          variantId:
+            selectedGroup.key === 'general' ? null : selectedGroup.key,
           storagePath,
           mime: file.type,
         });
@@ -158,6 +167,31 @@ export function InventoryGallery({
     }
   }
 
+  async function persistOrder(mediaIds: string[]) {
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await reorderProductMediaAction({
+        productId,
+        variantId:
+          selectedGroup?.key === 'general'
+            ? null
+            : (selectedGroup?.key ?? null),
+        mediaIds,
+      });
+      if (!result.ok) {
+        setError(result.error);
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError(ptBR.inventory.media.moveError);
+    } finally {
+      setBusy(false);
+      setDraggedPhotoId(null);
+    }
+  }
+
   async function reorderMedia(targetId: string) {
     if (
       busy ||
@@ -180,27 +214,7 @@ export function InventoryGallery({
 
     mediaIds.splice(fromIndex, 1);
     mediaIds.splice(toIndex, 0, draggedPhotoId);
-    setError(null);
-    setBusy(true);
-
-    try {
-      const result = await reorderProductMediaAction({
-        productId,
-        variantId: selectedGroup.key,
-        mediaIds,
-      });
-
-      if (!result.ok) {
-        setError(result.error);
-      } else {
-        router.refresh();
-      }
-    } catch {
-      setError(ptBR.inventory.media.moveError);
-    } finally {
-      setBusy(false);
-      setDraggedPhotoId(null);
-    }
+    await persistOrder(mediaIds);
   }
 
   return (
@@ -332,7 +346,15 @@ export function InventoryGallery({
                   void reorderMedia(item.id);
                 }}
               >
-                {item.signedUrl && !unavailablePhotoIds.has(item.id) ? (
+                {item.kind === 'video' ? (
+                  <div className="flex h-full w-full items-center justify-center bg-fundo">
+                    <Play
+                      aria-hidden="true"
+                      className="text-texto2"
+                      size={20}
+                    />
+                  </div>
+                ) : item.signedUrl && !unavailablePhotoIds.has(item.id) ? (
                   <Image
                     alt={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label} ${index + 1}`}
                     className="h-full w-full object-cover"

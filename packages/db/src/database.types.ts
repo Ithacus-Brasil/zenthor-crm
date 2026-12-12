@@ -1619,7 +1619,7 @@ export type Database = {
         Args: {
           p_media_ids: string[];
           p_product_id: string;
-          p_variant_id: string;
+          p_variant_id: string | null;
         };
         Returns: undefined;
       };

@@ -1,6 +1,6 @@
 begin;
 
-select plan(5);
+select plan(7);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -33,13 +33,13 @@ insert into public.products (id, brand, model)
 values
   (
     '10000000-0000-4000-8000-000000000801',
-    'Zenthor',
-    'ZTX'
+    'Reorder Zenthor',
+    'Reorder ZTX'
   ),
   (
     '10000000-0000-4000-8000-000000000802',
-    'Zenthor',
-    'ZWS'
+    'Reorder Zenthor',
+    'Reorder ZWS'
   );
 
 insert into public.product_variants (id, product_id, color)
@@ -91,6 +91,24 @@ values
     'image/png',
     'image',
     0
+  ),
+  (
+    '10000000-0000-4000-8000-000000000824',
+    '10000000-0000-4000-8000-000000000801',
+    null,
+    'products/ztx/general-1.png',
+    'image/png',
+    'image',
+    0
+  ),
+  (
+    '10000000-0000-4000-8000-000000000825',
+    '10000000-0000-4000-8000-000000000801',
+    null,
+    'products/ztx/general-2.mp4',
+    'video/mp4',
+    'video',
+    1
   );
 
 select lives_ok(
@@ -165,6 +183,42 @@ select results_eq(
       )
   $$,
   'failed reorder leaves photo positions unchanged'
+);
+
+select lives_ok(
+  $$
+    select public.reorder_product_media(
+      '10000000-0000-4000-8000-000000000801',
+      null,
+      array[
+        '10000000-0000-4000-8000-000000000825',
+        '10000000-0000-4000-8000-000000000824'
+      ]::uuid[]
+    )
+  $$,
+  'manager can reorder the general group with video and photo'
+);
+
+select results_eq(
+  $$
+    select id, position
+    from public.product_media
+    where product_id = '10000000-0000-4000-8000-000000000801'
+      and variant_id is null
+    order by position
+  $$,
+  $$
+    values
+      (
+        '10000000-0000-4000-8000-000000000825'::uuid,
+        0::integer
+      ),
+      (
+        '10000000-0000-4000-8000-000000000824'::uuid,
+        1::integer
+      )
+  $$,
+  'reorder updates mixed general media positions'
 );
 
 select set_config(

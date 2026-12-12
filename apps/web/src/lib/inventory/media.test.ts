@@ -108,7 +108,7 @@ describe('inventory media helpers', () => {
         items: group.items.map((item) => item.id),
       })),
     ).toEqual([
-      { key: 'general', label: 'Geral', items: ['general-1'] },
+      { key: 'general', label: 'Gerais', items: ['general-1'] },
       { key: 'variant-gray', label: 'Cinza', items: ['gray-1'] },
       { key: 'variant-white', label: 'Branco', items: ['white-1', 'white-2'] },
     ]);
@@ -140,7 +140,7 @@ describe('inventory media helpers', () => {
         ],
       ),
     ).toEqual([
-      { key: 'general', label: 'Geral', items: [] },
+      { key: 'general', label: 'Gerais', items: [] },
       { key: 'variant-white', label: 'Branco', items: [] },
     ]);
   });

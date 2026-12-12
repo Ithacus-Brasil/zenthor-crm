@@ -161,13 +161,11 @@ export default async function InventoryModelPage({
   let mediaError = false;
   let signedMedia: InventoryMedia[] = [];
 
-  if (variantIds.length > 0) {
+  {
     const mediaResult = await supabase
       .from('product_media')
       .select('*')
       .eq('product_id', id)
-      .eq('kind', 'image')
-      .not('variant_id', 'is', null)
       .order('position')
       .order('created_at')
       .order('id');
@@ -264,7 +262,7 @@ export default async function InventoryModelPage({
       color_hex,
       quantity,
     })),
-  ).filter((group) => group.key !== 'general');
+  );
   const modelName = [product.model, product.version].filter(Boolean).join(' ');
 
   if (query.tab === 'historico' && editable) {

@@ -416,6 +416,7 @@ export const ptBR = {
       save: 'Salvar cor e estoque',
       saving: 'Salvando...',
       delete: 'Excluir cor',
+      edit: 'Editar cor',
       noVariants: 'Nenhuma cor cadastrada.',
       added: 'Cor adicionada.',
       saved: 'Cor e estoque atualizados.',
@@ -458,7 +459,7 @@ export const ptBR = {
       title: 'Fotos e vídeos',
       photosTitle: 'Fotos',
       selectColor: 'Selecionar cor',
-      general: 'Geral',
+      general: 'Gerais',
       addPhotos: 'Adicionar fotos',
       uploadDropzone:
         'Arraste as fotos da {model} {color} aqui ou clique para escolher',
