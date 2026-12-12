@@ -33,8 +33,7 @@ describe('createPresenceSubscriptionThrottle', () => {
     });
 
     expect(() => subscribeToPresence('contact@s.whatsapp.net')).not.toThrow();
-    await vi.waitFor(() =>
-      expect(onError).toHaveBeenCalledWith(error, 'contact@s.whatsapp.net'),
-    );
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });

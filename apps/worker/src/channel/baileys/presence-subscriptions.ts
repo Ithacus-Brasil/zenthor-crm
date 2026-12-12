@@ -4,7 +4,7 @@ export function createPresenceSubscriptionThrottle(
   subscribe: (chatId: string) => Promise<void>,
   options: {
     now?: () => number;
-    onError?: (error: unknown, chatId: string) => void;
+    onError?: (error: unknown) => void;
   } = {},
 ) {
   const now = options.now ?? Date.now;
@@ -28,7 +28,7 @@ export function createPresenceSubscriptionThrottle(
 
     subscribedAt.set(chatId, currentTime);
     void subscribe(chatId).catch((error: unknown) => {
-      options.onError?.(error, chatId);
+      options.onError?.(error);
     });
   };
 }

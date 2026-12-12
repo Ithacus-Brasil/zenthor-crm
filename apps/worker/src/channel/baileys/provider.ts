@@ -186,9 +186,9 @@ export class BaileysProvider implements ChannelProvider {
     (chatId) =>
       this.socket ? this.socket.presenceSubscribe(chatId) : Promise.resolve(),
     {
-      onError: (error, chatId) => {
+      onError: (error) => {
         this.options.logger.warn(
-          { err: error, chatId },
+          { err: error },
           'Unable to subscribe to WhatsApp contact presence',
         );
       },
