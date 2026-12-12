@@ -43,6 +43,9 @@ export function WhatsappConnection({
   const router = useRouter();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState(false);
+  const [commandPollingUntil, setCommandPollingUntil] = useState<number | null>(
+    null,
+  );
   const statusLabel = channelStatusLabel(status);
   const connectDisabled = ['connected', 'connecting', 'qr_pending'].includes(
     status,
@@ -51,30 +54,84 @@ export function WhatsappConnection({
 
   useEffect(() => {
     const supabase = createClient();
-    const channel = supabase
-      .channel(`whatsapp-channel-${channelId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'channels',
-          filter: `id=eq.${channelId}`,
-        },
-        () => router.refresh(),
-      )
-      .subscribe();
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const subscribe = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (!active) return;
+      if (error) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('Unable to get session for WhatsApp Realtime', error);
+        }
+        return;
+      }
+      if (!data.session?.access_token) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('No session available for WhatsApp Realtime');
+        }
+        return;
+      }
+
+      supabase.realtime.setAuth(data.session.access_token);
+      channel = supabase
+        .channel(`whatsapp-channel-${channelId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'channels',
+            filter: `id=eq.${channelId}`,
+          },
+          () => router.refresh(),
+        )
+        .subscribe((status, subscribeError) => {
+          if (
+            process.env.NODE_ENV === 'development' &&
+            (subscribeError ||
+              status === 'CHANNEL_ERROR' ||
+              status === 'TIMED_OUT')
+          ) {
+            console.error('WhatsApp Realtime subscription failed', {
+              status,
+              error: subscribeError,
+            });
+          }
+        });
+    };
+
+    void subscribe().catch((error: unknown) => {
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Unable to subscribe to WhatsApp Realtime', error);
+      }
+    });
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [channelId, router]);
 
   useEffect(() => {
-    if (status !== 'qr_pending' && status !== 'connecting') return;
-    const timer = setInterval(() => router.refresh(), 5000);
+    const statusRequiresPolling =
+      status === 'qr_pending' || status === 'connecting';
+    const commandPolling =
+      commandPollingUntil !== null && commandPollingUntil > Date.now();
+    if (!statusRequiresPolling && !commandPolling) return;
+
+    const timer = setInterval(
+      () => {
+        if (commandPollingUntil !== null && Date.now() >= commandPollingUntil) {
+          setCommandPollingUntil(null);
+          if (!statusRequiresPolling) return;
+        }
+        router.refresh();
+      },
+      commandPolling ? 2000 : 5000,
+    );
     return () => clearInterval(timer);
-  }, [router, status]);
+  }, [commandPollingUntil, router, status]);
 
   useEffect(() => {
     let active = true;
@@ -102,6 +159,13 @@ export function WhatsappConnection({
 
   const qrIsCurrent =
     qrExpiresAt !== null && Date.parse(qrExpiresAt) > Date.now();
+  const startPollingAfterSuccess = async (
+    action: typeof connectChannelAction,
+    formData: FormData,
+  ) => {
+    await action(channelId, formData);
+    setCommandPollingUntil(Date.now() + 60_000);
+  };
 
   return (
     <section className="space-y-6 rounded-lg border border-neutral-200 bg-white p-5">
@@ -164,18 +228,28 @@ export function WhatsappConnection({
       ) : null}
 
       <div className="flex flex-wrap gap-3">
-        <form action={connectChannelAction.bind(null, channelId)}>
+        <form
+          action={(formData) =>
+            startPollingAfterSuccess(connectChannelAction, formData)
+          }
+        >
           <Button disabled={connectDisabled} type="submit">
             {ptBR.settings.whatsapp.connect}
           </Button>
         </form>
-        <form action={reconnectChannelAction.bind(null, channelId)}>
+        <form
+          action={(formData) =>
+            startPollingAfterSuccess(reconnectChannelAction, formData)
+          }
+        >
           <Button type="submit" variant="outline">
             {ptBR.settings.whatsapp.reconnect}
           </Button>
         </form>
         <form
-          action={logoutChannelAction.bind(null, channelId)}
+          action={(formData) =>
+            startPollingAfterSuccess(logoutChannelAction, formData)
+          }
           onSubmit={(event) => {
             if (!window.confirm(ptBR.settings.whatsapp.logoutConfirmation)) {
               event.preventDefault();
