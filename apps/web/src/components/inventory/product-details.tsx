@@ -575,7 +575,7 @@ export function ProductDetails({
   const modelName = [product.model, product.version].filter(Boolean).join(' ');
   const initialPrice = formatInventoryPrice(product.price);
   const [price, setPrice] = useState(initialPrice);
-  const [savedPrice, setSavedPrice] = useState(initialPrice);
+  const savedPrice = product.price;
   const [priceState, setPriceState] = useState<{
     ok?: boolean;
     error?: string;
@@ -607,7 +607,6 @@ export function ProductDetails({
       setPriceState(result);
 
       if (result?.ok) {
-        setSavedPrice(price);
         router.refresh();
       }
     } catch {
@@ -645,7 +644,11 @@ export function ProductDetails({
             <ProductFichaDialog canEditPrice={canEditPrice} product={product} />
           ) : null}
           <Button
-            disabled={!canEditPrice || price === savedPrice || pricePending}
+            disabled={
+              !canEditPrice ||
+              parseInventoryPrice(price) === savedPrice ||
+              pricePending
+            }
             form="product-price-form"
             type="submit"
             variant="primary"
