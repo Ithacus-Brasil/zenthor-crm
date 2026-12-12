@@ -1473,6 +1473,14 @@ export type Database = {
           actor_kind: Database['public']['Enums']['actor_kind'];
         }[];
       };
+      apply_message_status: {
+        Args: {
+          p_channel_id: string;
+          p_provider_message_id: string;
+          p_status: Database['public']['Enums']['message_status'];
+        };
+        Returns: boolean;
+      };
       can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
       can_see_conversation: {
         Args: { p_conversation_id: string };
@@ -1518,6 +1526,15 @@ export type Database = {
         Returns: undefined;
       };
       has_permission: { Args: { p: string }; Returns: boolean };
+      ingest_inbound_message: {
+        Args: { p_channel_id: string; p_message: Json };
+        Returns: {
+          contact_id: string;
+          conversation_id: string;
+          inserted: boolean;
+          message_id: string;
+        }[];
+      };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {

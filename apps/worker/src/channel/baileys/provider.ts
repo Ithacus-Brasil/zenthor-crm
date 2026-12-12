@@ -1,8 +1,11 @@
 import makeWASocket, {
+  BufferJSON,
   DEFAULT_CONNECTION_CONFIG,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
+  type WAMessage,
   type WASocket,
 } from '@whiskeysockets/baileys';
 import type { Readable } from 'node:stream';
@@ -19,10 +22,66 @@ import type {
 } from '../types.js';
 import { usePostgresAuthState as createPostgresAuthState } from './auth-state.js';
 import { mapConnectionUpdate } from './connection-update.js';
+import {
+  isBaileysProtocolMessage,
+  mapBaileysStatus,
+  normalizeBaileysMessage,
+} from './normalize.js';
 import { computeReconnectDelay } from './reconnect-backoff.js';
 import { resolveBaileysVersion } from './version.js';
 
 type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
+
+export function attachBaileysInboundEvents(
+  socketEvents: WASocket['ev'],
+  events: TypedEmitter<ChannelEvents>,
+  logger: Pick<Logger, 'debug'>,
+): void {
+  socketEvents.on('messages.upsert', ({ messages }) => {
+    for (const message of messages) {
+      if (isBaileysProtocolMessage(message)) {
+        logger.debug(
+          { providerMessageId: message.key.id },
+          'Ignoring WhatsApp protocol message',
+        );
+      }
+      const normalized = normalizeBaileysMessage(message);
+      if (normalized) events.emit('message', normalized);
+    }
+  });
+  socketEvents.on('messages.update', (updates) => {
+    for (const { key, update } of updates) {
+      if (!key.fromMe || !key.id) continue;
+      const status = mapBaileysStatus(update.status);
+      if (status) {
+        events.emit('status-update', {
+          providerMessageId: key.id,
+          status,
+        });
+      }
+    }
+  });
+  socketEvents.on('message-receipt.update', (updates) => {
+    for (const { key, receipt } of updates) {
+      if (!key.fromMe || !key.id) continue;
+      const statusCode =
+        receipt.playedTimestamp != null
+          ? 5
+          : receipt.readTimestamp != null
+            ? 4
+            : receipt.receiptTimestamp != null
+              ? 3
+              : null;
+      const status = mapBaileysStatus(statusCode);
+      if (status) {
+        events.emit('status-update', {
+          providerMessageId: key.id,
+          status,
+        });
+      }
+    }
+  });
+}
 
 export type BaileysProviderOptions = {
   pool: Pool;
@@ -127,8 +186,32 @@ export class BaileysProvider implements ChannelProvider {
     throw new NotImplementedError('T4.4/T4.6');
   }
 
-  async downloadMedia(_ref: ProviderMediaRef): Promise<Readable> {
-    throw new NotImplementedError('T4.4/T4.6');
+  async downloadMedia(ref: ProviderMediaRef): Promise<Readable> {
+    const socket = this.socket;
+    if (!socket)
+      throw new Error('WhatsApp is not connected to download media.');
+    if (ref.provider !== 'baileys') {
+      throw new Error('Invalid Baileys media reference.');
+    }
+
+    const message = JSON.parse(
+      JSON.stringify(ref.message),
+      BufferJSON.reviver,
+    ) as WAMessage['message'];
+    const key = JSON.parse(
+      JSON.stringify(ref.key),
+      BufferJSON.reviver,
+    ) as WAMessage['key'];
+
+    return downloadMediaMessage(
+      { message, key } as WAMessage,
+      'stream',
+      {},
+      {
+        reuploadRequest: socket.updateMediaMessage,
+        logger: this.options.logger,
+      },
+    );
   }
 
   getStatus(): ConnectionState {
@@ -212,6 +295,7 @@ export class BaileysProvider implements ChannelProvider {
         },
       );
     });
+    attachBaileysInboundEvents(socket.ev, this.events, this.options.logger);
   }
 
   private async handleConnectionUpdate(

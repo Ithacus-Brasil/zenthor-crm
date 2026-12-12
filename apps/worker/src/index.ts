@@ -31,6 +31,8 @@ async function main(): Promise<void> {
     batchSize: 10,
     pollIntervalMs: config.POLL_INTERVAL_MS,
     logger,
+    provider: () => channelService.getProvider(),
+    config,
   });
   let singleton: WorkerSingleton | null = null;
   const heartbeat = new WorkerHeartbeat({
@@ -47,6 +49,10 @@ async function main(): Promise<void> {
     workerId: config.WORKER_ID,
     port: config.HEALTH_PORT,
     heartbeatIntervalMs: config.HEARTBEAT_INTERVAL_MS,
+    appEnv: config.APP_ENV,
+    providerType: config.CHANNEL_PROVIDER,
+    onDevInbound: (message, mediaBuffer) =>
+      channelService.simulateInbound(message, mediaBuffer),
     state: () => ({
       hasLock: singleton?.hasLock ?? false,
       lastBeatAt: heartbeat.lastBeatAt,
@@ -62,16 +68,16 @@ async function main(): Promise<void> {
     logger,
     retryIntervalMs: 10_000,
     onAcquired: async () => {
-      await runner.start();
-      if (shutdownPromise) {
-        await runner.stop();
-        return;
-      }
-
       await channelService.start();
       if (shutdownPromise) {
         await channelService.stop();
+        return;
+      }
+
+      await runner.start();
+      if (shutdownPromise) {
         await runner.stop();
+        await channelService.stop();
         return;
       }
 

@@ -3,7 +3,15 @@ import type { Readable } from 'node:stream';
 export type ConnectionState =
   'disconnected' | 'qr_pending' | 'connecting' | 'connected' | 'logged_out';
 
-export type ProviderMediaRef = {
+export type ProviderMediaRef =
+  | {
+      provider: 'baileys';
+      message: Record<string, unknown>;
+      key: Record<string, unknown>;
+    }
+  | { provider: 'fake'; id: string };
+
+export type OutboundMediaRef = {
   buffer?: Buffer;
   fileName?: string;
   mimeType: string;
@@ -15,7 +23,7 @@ export type OutboundContent =
   | { type: 'text'; text: string }
   | {
       type: 'image' | 'video' | 'audio' | 'document';
-      media: ProviderMediaRef;
+      media: OutboundMediaRef;
       caption?: string;
     }
   | {
@@ -26,19 +34,62 @@ export type OutboundContent =
       address?: string;
     };
 
+export type MessageType =
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'document'
+  | 'location'
+  | 'sticker'
+  | 'reaction'
+  | 'unsupported';
+
+export type InboundMedia = {
+  ref: ProviderMediaRef;
+  mime: string;
+  size: number | null;
+  durationS: number | null;
+  fileName: string | null;
+};
+
+export type InboundLocation = {
+  lat: number;
+  lng: number;
+  name?: string;
+  address?: string;
+};
+
+export type AdReferral = {
+  title?: string;
+  body?: string;
+  sourceUrl?: string;
+  sourceId?: string;
+  sourceType?: string;
+  ctwaClid?: string;
+  mediaUrl?: string;
+};
+
 export type InboundMessage = {
   providerMessageId: string;
-  from: string;
-  to: string;
-  content: OutboundContent;
+  chatJid: string;
+  phoneE164: string | null;
+  fromMe: boolean;
   timestamp: Date;
+  pushName: string | null;
+  type: MessageType;
+  body: string | null;
+  caption: string | null;
+  media?: InboundMedia;
+  location?: InboundLocation;
+  quotedProviderMessageId: string | null;
+  reactionTargetId: string | null;
+  adReferral: AdReferral | null;
 };
 
 export type StatusUpdate = {
   providerMessageId: string;
-  status: 'sent' | 'delivered' | 'read' | 'failed';
-  timestamp: Date;
-  error?: string;
+  status: 'sent' | 'delivered' | 'read';
 };
 
 export type PresenceUpdate = {

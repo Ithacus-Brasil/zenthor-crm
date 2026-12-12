@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
+import type { WorkerConfig } from '../config.js';
+import type { ChannelProvider } from '../channel/types.js';
 import { computeBackoff } from './backoff.js';
 
 export type Job = {
@@ -7,17 +9,19 @@ export type Job = {
   type: string;
   payload: unknown;
   attempts: number;
+  max_attempts: number;
 };
 
-export type JobHandlerContext = {
+export type JobContext = {
   logger: Logger;
   pool: Pool;
+  provider: ChannelProvider | null;
+  config: WorkerConfig | null;
 };
 
-export type JobHandler = (
-  job: Job,
-  context: JobHandlerContext,
-) => Promise<void>;
+export type JobHandlerContext = JobContext;
+
+export type JobHandler = (job: Job, context: JobContext) => Promise<void>;
 
 export type JobRunnerOptions = {
   pool: Pool;
@@ -26,6 +30,8 @@ export type JobRunnerOptions = {
   batchSize: number;
   pollIntervalMs: number;
   logger: Logger;
+  provider?: () => ChannelProvider | null;
+  config?: WorkerConfig;
 };
 
 type NotificationMessage = {
@@ -251,6 +257,8 @@ export class JobRunner {
       await handler(job, {
         logger: this.options.logger,
         pool: this.options.pool,
+        provider: this.options.provider?.() ?? null,
+        config: this.options.config ?? null,
       });
       await this.options.pool.query('select public.complete_job($1)', [job.id]);
       this.options.logger.info(

@@ -1,0 +1,197 @@
+import pino from 'pino';
+import type { Logger } from 'pino';
+import type { Pool, PoolClient } from 'pg';
+import { describe, expect, it, vi } from 'vitest';
+import { InboundProcessor } from './processor.js';
+import type { InboundMessage, StatusUpdate } from '../channel/types.js';
+
+const channelId = 'f7200000-0000-4000-8000-000000000001';
+
+function message(providerMessageId: string, withMedia = false): InboundMessage {
+  return {
+    providerMessageId,
+    chatJid: '5511991234567@s.whatsapp.net',
+    phoneE164: '+5511991234567',
+    fromMe: false,
+    timestamp: new Date('2026-12-12T12:00:00Z'),
+    pushName: 'Lead',
+    type: withMedia ? 'image' : 'text',
+    body: withMedia ? null : 'Oi',
+    caption: null,
+    ...(withMedia
+      ? {
+          media: {
+            ref: { provider: 'fake', id: 'image-1' },
+            mime: 'image/png',
+            size: null,
+            durationS: null,
+            fileName: null,
+          },
+        }
+      : {}),
+    quotedProviderMessageId: null,
+    reactionTargetId: null,
+    adReferral: null,
+  };
+}
+
+function fakeClient(
+  query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>,
+) {
+  const queryMock = vi.fn(query);
+  const client = {
+    query: queryMock,
+    release: vi.fn(),
+  } as unknown as PoolClient;
+  const pool = {
+    connect: vi.fn().mockResolvedValue(client),
+    query: vi.fn(),
+  } as unknown as Pool;
+  return { pool, client, queryMock };
+}
+
+describe('InboundProcessor', () => {
+  it('serializes arrival order and enqueues media refs with an idempotency key', async () => {
+    const order: string[] = [];
+    let resolveFirstStarted: () => void = () => undefined;
+    let releaseFirst: () => void = () => undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      resolveFirstStarted = resolve;
+    });
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const { pool, queryMock } = fakeClient(async (text, values) => {
+      if (text === 'begin' || text === 'commit' || text === 'rollback') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        const payload = JSON.parse(String(values?.[1])) as InboundMessage;
+        order.push(`ingest:${payload.providerMessageId}`);
+        if (payload.providerMessageId === 'first') {
+          resolveFirstStarted();
+          await firstGate;
+        }
+        return {
+          rows: [
+            { message_id: `id-${payload.providerMessageId}`, inserted: true },
+          ],
+        };
+      }
+      if (text.includes('public.enqueue_job')) {
+        order.push(`enqueue:${values?.[0]}`);
+        return { rows: [{ id: 'job-1' }] };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+    });
+
+    const first = processor.handle(message('first', true));
+    await firstStarted;
+    const second = processor.handle(message('second'));
+    releaseFirst();
+    await Promise.all([first, second]);
+
+    expect(order).toEqual([
+      'ingest:first',
+      'enqueue:media.download',
+      'ingest:second',
+    ]);
+    const enqueue = queryMock.mock.calls.find(([text]) =>
+      String(text).includes('public.enqueue_job'),
+    );
+    const payload = JSON.parse(String(enqueue?.[1]?.[1])) as {
+      messageId: string;
+      ref: unknown;
+      mime: string;
+    };
+    expect(payload).toEqual({
+      messageId: 'id-first',
+      ref: { provider: 'fake', id: 'image-1' },
+      mime: 'image/png',
+    });
+    expect(enqueue?.[1]?.[3]).toBe('media:id-first');
+  });
+
+  it('retries database errors with exponential delays and logs the full message', async () => {
+    const messageValue = message('retry-me');
+    const errorLogger = { error: vi.fn(), warn: vi.fn() };
+    let ingestAttempts = 0;
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const { pool } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'rollback' || text === 'commit') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        ingestAttempts += 1;
+        if (ingestAttempts <= 5) throw new Error('temporary database error');
+        return { rows: [{ message_id: 'message-1', inserted: true }] };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: errorLogger as unknown as Logger,
+      sleep,
+    });
+
+    await processor.handle(messageValue);
+
+    expect(ingestAttempts).toBe(6);
+    expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([
+      1000, 2000, 4000, 8000, 16000,
+    ]);
+    expect(errorLogger.error).not.toHaveBeenCalled();
+  });
+
+  it('logs the normalized message after exhausting database retries', async () => {
+    const messageValue = message('exhausted');
+    const errorLogger = { error: vi.fn(), warn: vi.fn() };
+    const { pool } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'rollback') return { rows: [] };
+      if (text.includes('ingest_inbound_message')) {
+        throw new Error('database unavailable');
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: errorLogger as unknown as Logger,
+      retryDelaysMs: [1, 2],
+      sleep: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await processor.handle(messageValue);
+
+    expect(errorLogger.error).toHaveBeenCalledWith(
+      { err: expect.any(Error), message: messageValue },
+      'Unable to process inbound WhatsApp event after retries',
+    );
+  });
+
+  it('applies delivery status updates through the database function', async () => {
+    const status: StatusUpdate = {
+      providerMessageId: 'out-1',
+      status: 'read',
+    };
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const processor = new InboundProcessor({
+      pool: { query } as unknown as Pool,
+      channelId,
+      logger: pino({ enabled: false }),
+    });
+
+    await processor.handleStatusUpdate(status);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('public.apply_message_status'),
+      [channelId, 'out-1', 'read'],
+    );
+  });
+});

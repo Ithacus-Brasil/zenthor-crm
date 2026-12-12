@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 export type EnqueueJobInput = {
   type: string;
@@ -8,7 +8,7 @@ export type EnqueueJobInput = {
 };
 
 export async function enqueueJob(
-  pool: Pool,
+  pool: Pool | PoolClient,
   { type, payload, runAt, idempotencyKey }: EnqueueJobInput,
 ): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeChannelProvider } from './fake-provider.js';
+import type { InboundMessage } from './types.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -44,17 +45,23 @@ describe('FakeChannelProvider', () => {
 
   it('emits simulated inbound messages and status updates', () => {
     const provider = new FakeChannelProvider();
-    const message = {
+    const message: InboundMessage = {
       providerMessageId: 'inbound-1',
-      from: '55119999',
-      to: '55118888',
-      content: { type: 'text' as const, text: 'Oi' },
+      chatJid: '55119999@s.whatsapp.net',
+      phoneE164: '+55119999',
+      fromMe: false,
       timestamp: new Date('2026-01-01T00:00:00Z'),
+      pushName: 'Contato',
+      type: 'text',
+      body: 'Oi',
+      caption: null,
+      quotedProviderMessageId: null,
+      reactionTargetId: null,
+      adReferral: null,
     };
     const status = {
       providerMessageId: 'outbound-1',
       status: 'delivered' as const,
-      timestamp: new Date('2026-01-01T00:00:00Z'),
     };
     const onMessage = vi.fn();
     const onStatus = vi.fn();
@@ -66,6 +73,19 @@ describe('FakeChannelProvider', () => {
 
     expect(onMessage).toHaveBeenCalledWith(message);
     expect(onStatus).toHaveBeenCalledWith(status);
+  });
+
+  it('returns its configured download buffer', async () => {
+    const provider = new FakeChannelProvider();
+    const ref = { provider: 'fake' as const, id: 'media-1' };
+    const expected = Buffer.from('fake media');
+    provider.setDownloadBuffer(expected, ref);
+
+    const stream = await provider.downloadMedia(ref);
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+
+    expect(Buffer.concat(chunks)).toEqual(expected);
   });
 
   it('records read receipts and emits presence and status events', async () => {

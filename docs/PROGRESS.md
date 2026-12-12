@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 11/12/2026_
+_Last updated: 12/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -20,13 +20,15 @@ _Last updated: 11/12/2026_
 - Phase 3 — Contacts complete.
 - T4.1 — Worker scaffold, Postgres job queue, and fake channel provider.
 - T4.2 — Channel persistence, messaging schema, and seller-scoped RLS.
+- T4.3 — WhatsApp connection settings, Baileys auth persistence, and status badge.
+- T4.4 — Inbound WhatsApp ingestion and media Storage pipeline.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
-- T4.3 — Code is complete. Live acceptance is blocked until the owner provides the test number.
+- T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 
 ## Next
-- T4.3 live acceptance — waiting for the owner-provided test number; then proceed to T4.4.
+- T4.5 — WhatsApp history sync.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
@@ -36,7 +38,7 @@ _Last updated: 11/12/2026_
 | São Paulo VM for the WhatsApp worker (cloud account or SSH access) | T1.7, T4.3+, T11.2 | Asked |
 | Domain name and DNS access | T1.7 | Asked |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
-| Test WhatsApp number + someone to scan the QR code | T4.3 live acceptance | Required; waiting on the owner |
+| Test WhatsApp number + someone to scan the QR code | T4.3/T4.4 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |
 | Initial users (names, emails, roles) | T1.7 | Asked |
 

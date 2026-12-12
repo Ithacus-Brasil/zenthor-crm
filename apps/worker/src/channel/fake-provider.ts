@@ -10,6 +10,20 @@ import type {
 } from './types.js';
 import { TypedEmitter } from './typed-emitter.js';
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableJson).join(',')}]`;
+  }
+  if (typeof value === 'object' && value !== null) {
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(object[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
 export type SentMessage = {
   to: string;
   content: OutboundContent;
@@ -22,6 +36,8 @@ export class FakeChannelProvider implements ChannelProvider {
   readonly readMessages: { to: string; providerMessageId: string }[] = [];
   private readonly events = new TypedEmitter<ChannelEvents>();
   private readonly messageIds = new Map<string, string>();
+  private readonly downloadBuffers = new Map<string, Buffer>();
+  private defaultDownloadBuffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   private connectionState: ConnectionState = 'disconnected';
   private connectTimer: NodeJS.Timeout | null = null;
   private registered: boolean;
@@ -101,13 +117,15 @@ export class FakeChannelProvider implements ChannelProvider {
       this.events.emit('status-update', {
         providerMessageId,
         status: 'read',
-        timestamp: new Date(),
       });
     }
   }
 
   async downloadMedia(ref: ProviderMediaRef) {
-    return Readable.from(ref.buffer ? [ref.buffer] : []);
+    const buffer =
+      this.downloadBuffers.get(stableJson(ref)) ?? this.defaultDownloadBuffer;
+    this.downloadBuffers.delete(stableJson(ref));
+    return Readable.from(buffer.length > 0 ? [buffer] : []);
   }
 
   getStatus() {
@@ -127,6 +145,14 @@ export class FakeChannelProvider implements ChannelProvider {
 
   simulateInbound(message: InboundMessage) {
     this.events.emit('message', message);
+  }
+
+  setDownloadBuffer(buffer: Buffer, ref?: ProviderMediaRef) {
+    if (ref) {
+      this.downloadBuffers.set(stableJson(ref), buffer);
+    } else {
+      this.defaultDownloadBuffer = buffer;
+    }
   }
 
   simulateStatus(update: StatusUpdate) {

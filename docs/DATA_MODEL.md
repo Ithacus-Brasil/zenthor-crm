@@ -74,7 +74,9 @@ Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(
 
 Triggers: before message insert, derive `channel_id` from the conversation and set timestamps; a supplied mismatching channel is rejected. After insert, update conversation preview/direction only for the newest message timestamp, update last-message times, and increment inbound unread count unless `app.message_import = 'on'` (T4.5 history sync). Contact inbound/outbound timestamps use greatest/coalesce semantics; `first_response_at` is set by the first outbound user or AI reply at or after the first inbound message only when WhatsApp accepts it (`sent`, `delivered`, or `read`), including a later status transition from `queued`, `sending`, or `failed`. These timestamp-only contact updates do not create `field_changed` activities. `NOTIFY outbound` fires for queued inserts and transitions to `queued`. Inbound cadence stopping remains MSG-10.
 
-Storage buckets: `media` (private; path `conversation_id/message_id.ext`), `inventory` (private).
+Inbound processing: `ingest_inbound_message(channel_id, message)` is service-role-only and transactionally matches contacts by WhatsApp JID then phone, creates new leads in `Novo lead` with source `WhatsApp direto` by default, and upserts the conversation/message idempotently. Messages received from another linked device are stored as `out`/`user` with a null user ID. Phone-less LIDs remain valid contacts. The opaque provider media reference is kept in the service-role `media.download` job payload, not the message row. `apply_message_status(channel_id, provider_message_id, status)` is service-role-only and applies monotonic `sent → delivered → read` upgrades without changing `failed` or `received` messages.
+
+Storage buckets: `media` (private, 64 MiB limit, unrestricted MIME types; path `<conversation_id>/<message_id>.<ext>`) and `inventory` (private). Authenticated media reads and inserts require visibility of the conversation named by the first path folder; authenticated update/delete are not permitted. The worker uploads media with the service role.
 
 ## 6. Visits, tasks, automation (VIS-*, TASK-*, MSG-*)
 

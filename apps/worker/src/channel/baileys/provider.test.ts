@@ -21,14 +21,13 @@ describe('BaileysProvider', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it('defers messaging operations to T4.4/T4.6', async () => {
+  it('defers outbound operations to T4.4/T4.6', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,
       channelId: 'f7200000-0000-4000-8000-000000000001',
       logger: pino({ enabled: false }),
     });
     const content = { type: 'text' as const, text: 'Olá' };
-    const media = { mimeType: 'image/png' };
 
     await expect(
       provider.sendMessage('55119999', content, {
@@ -44,6 +43,5 @@ describe('BaileysProvider', () => {
     await expect(provider.markRead('55119999', ['message-1'])).rejects.toThrow(
       'T4.4/T4.6',
     );
-    await expect(provider.downloadMedia(media)).rejects.toThrow('T4.4/T4.6');
   });
 });

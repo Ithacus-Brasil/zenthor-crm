@@ -1,8 +1,14 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { WorkerConfig } from '../config.js';
+import { InboundProcessor } from '../inbound/processor.js';
+import { FakeChannelProvider } from './fake-provider.js';
 import { createChannelProvider } from './provider.js';
-import type { ChannelProvider, ConnectionState } from './types.js';
+import type {
+  ChannelProvider,
+  ConnectionState,
+  InboundMessage,
+} from './types.js';
 
 type ChannelRow = {
   id: string;
@@ -28,6 +34,7 @@ export type ChannelServiceOptions = {
 export class ChannelService {
   private channelId: string | null = null;
   private provider: ChannelProvider | null = null;
+  private inboundProcessor: InboundProcessor | null = null;
   private listenerClient: PoolClient | null = null;
   private listenerRetryTimer: NodeJS.Timeout | null = null;
   private pollTimer: NodeJS.Timeout | null = null;
@@ -45,6 +52,28 @@ export class ChannelService {
     return this.channelId ? this.lastStatus : null;
   }
 
+  getProvider(): ChannelProvider | null {
+    return this.provider;
+  }
+
+  async flushInbound(): Promise<void> {
+    await this.inboundProcessor?.flush();
+  }
+
+  simulateInbound(message: InboundMessage, mediaBuffer?: Buffer): boolean {
+    if (
+      this.options.providerType !== 'fake' ||
+      !(this.provider instanceof FakeChannelProvider)
+    ) {
+      return false;
+    }
+    if (mediaBuffer && message.media) {
+      this.provider.setDownloadBuffer(mediaBuffer, message.media.ref);
+    }
+    this.provider.simulateInbound(message);
+    return true;
+  }
+
   async start(): Promise<void> {
     if (this.started || this.stopped) return;
     this.started = true;
@@ -53,6 +82,11 @@ export class ChannelService {
     if (this.stopped) return;
     this.channelId = channel.id;
     this.lastStatus = channel.status;
+    this.inboundProcessor = new InboundProcessor({
+      pool: this.options.pool,
+      channelId: channel.id,
+      logger: this.options.logger,
+    });
     this.provider = createChannelProvider(
       this.options.providerType,
       this.options.pool,
@@ -72,7 +106,9 @@ export class ChannelService {
          status = 'failed',
          error = 'interrompido',
          processed_at = pg_catalog.now()
-       where status = 'processing'`,
+       where channel_id = $1
+         and status = 'processing'`,
+      [channel.id],
     );
     if (this.stopped) return;
 
@@ -113,6 +149,7 @@ export class ChannelService {
     this.stopPromise = (async () => {
       await this.closeListener();
       await this.commandPromise;
+      await this.inboundProcessor?.flush();
       await this.provider?.disconnect();
       await this.persistencePromise;
       if (this.channelId && this.lastStatus !== 'logged_out') {
@@ -152,6 +189,14 @@ export class ChannelService {
   }
 
   private attachProviderEvents(provider: ChannelProvider): void {
+    provider.on('message', (message) => {
+      if (this.stopped || !this.inboundProcessor) return;
+      void this.inboundProcessor.handle(message);
+    });
+    provider.on('status-update', (update) => {
+      if (this.stopped || !this.inboundProcessor) return;
+      void this.inboundProcessor.handleStatusUpdate(update);
+    });
     provider.on('qr', (qr) => {
       if (this.stopped || !this.channelId) return;
       this.enqueuePersistence(async () => {

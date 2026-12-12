@@ -1,0 +1,94 @@
+import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
+import type { Logger } from 'pino';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChannelEvents } from '../types.js';
+import { TypedEmitter } from '../typed-emitter.js';
+import { attachBaileysInboundEvents } from './provider.js';
+
+function fixture(id: string, message: Record<string, unknown>): WAMessage {
+  return {
+    key: {
+      remoteJid: '5511991234567@s.whatsapp.net',
+      fromMe: false,
+      id,
+    },
+    messageTimestamp: 1_765_534_800,
+    message,
+  } as unknown as WAMessage;
+}
+
+function eventHarness() {
+  const handlers = new Map<string, (payload: unknown) => void>();
+  const socketEvents = {
+    on: (event: string, callback: (payload: unknown) => void) => {
+      handlers.set(event, callback);
+    },
+  } as unknown as WASocket['ev'];
+  const events = new TypedEmitter<ChannelEvents>();
+  const logger = { debug: vi.fn() };
+  attachBaileysInboundEvents(
+    socketEvents,
+    events,
+    logger as unknown as Pick<Logger, 'debug'>,
+  );
+  const emit = (event: string, payload: unknown) => {
+    handlers.get(event)?.(payload);
+  };
+  return { emit, events, logger };
+}
+
+describe('Baileys inbound provider events', () => {
+  it('normalizes notify and append upserts and debug-logs protocol messages', () => {
+    const { emit, events, logger } = eventHarness();
+    const messages: string[] = [];
+    events.on('message', (message) => messages.push(message.providerMessageId));
+
+    emit('messages.upsert', {
+      type: 'notify',
+      messages: [fixture('notify-1', { conversation: 'Oi' })],
+    });
+    emit('messages.upsert', {
+      type: 'append',
+      messages: [fixture('append-1', { conversation: 'Histórico' })],
+    });
+    emit('messages.upsert', {
+      type: 'notify',
+      messages: [fixture('protocol-1', { protocolMessage: { type: 0 } })],
+    });
+
+    expect(messages).toEqual(['notify-1', 'append-1']);
+    expect(logger.debug).toHaveBeenCalledWith(
+      { providerMessageId: 'protocol-1' },
+      'Ignoring WhatsApp protocol message',
+    );
+  });
+
+  it('emits message status updates and own-message receipts only', () => {
+    const { emit, events } = eventHarness();
+    const updates: { providerMessageId: string; status: string }[] = [];
+    events.on('status-update', (update) => updates.push(update));
+
+    emit('messages.update', [
+      { key: { fromMe: true, id: 'sent-1' }, update: { status: 2 } },
+      { key: { fromMe: false, id: 'ignored-1' }, update: { status: 4 } },
+      { key: { fromMe: true, id: 'ignored-2' }, update: { status: 1 } },
+    ]);
+    emit('message-receipt.update', [
+      {
+        key: { fromMe: true, id: 'delivered-1' },
+        receipt: { receiptTimestamp: 1 },
+      },
+      { key: { fromMe: true, id: 'read-1' }, receipt: { readTimestamp: 1 } },
+      {
+        key: { fromMe: false, id: 'ignored-3' },
+        receipt: { receiptTimestamp: 1 },
+      },
+    ]);
+
+    expect(updates).toEqual([
+      { providerMessageId: 'sent-1', status: 'sent' },
+      { providerMessageId: 'delivered-1', status: 'delivered' },
+      { providerMessageId: 'read-1', status: 'read' },
+    ]);
+  });
+});

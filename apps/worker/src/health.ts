@@ -1,6 +1,11 @@
-import { createServer, type Server, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import type { Pool } from 'pg';
-import type { ConnectionState } from './channel/types.js';
+import type { ConnectionState, InboundMessage } from './channel/types.js';
 
 export type WorkerHealthState = {
   hasLock: boolean;
@@ -14,7 +19,15 @@ export type WorkerHealthServerOptions = {
   port: number;
   heartbeatIntervalMs: number;
   state: () => WorkerHealthState;
+  appEnv?: 'local' | 'staging' | 'production';
+  providerType?: 'fake' | 'baileys';
+  onDevInbound?: (
+    message: InboundMessage,
+    mediaBuffer?: Buffer,
+  ) => boolean | Promise<boolean>;
 };
+
+const MAX_DEV_INBOUND_BYTES = 90 * 1024 * 1024;
 
 export class WorkerHealthServer {
   private server: Server | null = null;
@@ -29,6 +42,17 @@ export class WorkerHealthServer {
     if (this.startPromise) return this.startPromise;
 
     const server = createServer((request, response) => {
+      if (
+        request.method === 'POST' &&
+        request.url === '/dev/inbound' &&
+        this.options.appEnv === 'local' &&
+        this.options.providerType === 'fake' &&
+        this.options.onDevInbound
+      ) {
+        void this.receiveDevInbound(request, response);
+        return;
+      }
+
       if (request.method !== 'GET' || request.url !== '/health') {
         response.writeHead(404).end();
         return;
@@ -117,5 +141,68 @@ export class WorkerHealthServer {
       'Content-Type': 'application/json; charset=utf-8',
     });
     response.end(body);
+  }
+
+  private async receiveDevInbound(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of request) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_DEV_INBOUND_BYTES) {
+          response.writeHead(413).end();
+          return;
+        }
+        chunks.push(buffer);
+      }
+
+      const payload = JSON.parse(
+        Buffer.concat(chunks, size).toString('utf8'),
+      ) as Record<string, unknown>;
+      const { mediaBase64, ...messageValue } = payload;
+      if (
+        typeof messageValue.providerMessageId !== 'string' ||
+        typeof messageValue.chatJid !== 'string' ||
+        typeof messageValue.fromMe !== 'boolean' ||
+        typeof messageValue.timestamp !== 'string' ||
+        typeof messageValue.type !== 'string' ||
+        (mediaBase64 !== undefined && typeof mediaBase64 !== 'string')
+      ) {
+        response.writeHead(400).end();
+        return;
+      }
+
+      const timestamp = new Date(messageValue.timestamp);
+      if (!Number.isFinite(timestamp.getTime())) {
+        response.writeHead(400).end();
+        return;
+      }
+
+      const message = {
+        ...messageValue,
+        timestamp,
+      } as unknown as InboundMessage;
+      const mediaBuffer =
+        typeof mediaBase64 === 'string'
+          ? Buffer.from(mediaBase64, 'base64')
+          : undefined;
+      const accepted = await this.options.onDevInbound?.(message, mediaBuffer);
+      if (!accepted) {
+        response.writeHead(503).end();
+        return;
+      }
+
+      response.writeHead(202, {
+        'Content-Type': 'application/json; charset=utf-8',
+      });
+      response.end(JSON.stringify({ accepted: true }));
+    } catch {
+      if (!response.headersSent) response.writeHead(400);
+      response.end();
+    }
   }
 }

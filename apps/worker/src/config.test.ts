@@ -30,6 +30,8 @@ describe('parseConfig', () => {
         POLL_INTERVAL_MS: '2500',
         HEARTBEAT_INTERVAL_MS: '15000',
         CHANNEL_PROVIDER: 'baileys',
+        SUPABASE_URL: 'http://127.0.0.1:54321',
+        SUPABASE_SERVICE_ROLE_KEY: 'local-test-service-role',
         WA_VERSION: '2.3000.1058448691',
         CHANNEL_ID: 'f7200000-0000-4000-8000-000000000001',
         FAKE_CONNECT_DELAY_MS: '750',
@@ -42,6 +44,8 @@ describe('parseConfig', () => {
       POLL_INTERVAL_MS: 2500,
       HEARTBEAT_INTERVAL_MS: 15_000,
       CHANNEL_PROVIDER: 'baileys',
+      SUPABASE_URL: 'http://127.0.0.1:54321',
+      SUPABASE_SERVICE_ROLE_KEY: 'local-test-service-role',
       WA_VERSION: '2.3000.1058448691',
       CHANNEL_ID: 'f7200000-0000-4000-8000-000000000001',
       FAKE_CONNECT_DELAY_MS: 750,
@@ -66,6 +70,12 @@ describe('parseConfig', () => {
       parseConfig({
         DATABASE_URL: databaseUrl,
         WA_VERSION: '2.3000.latest',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        CHANNEL_PROVIDER: 'baileys',
       }),
     ).toThrow();
   });
