@@ -512,6 +512,7 @@ export class OutboundSender {
          on contact.id = conversation.contact_id
        left join public.messages as quoted
          on quoted.id = message.quoted_message_id
+        and quoted.conversation_id = message.conversation_id
        where message.id = $1`,
       [messageId],
     );

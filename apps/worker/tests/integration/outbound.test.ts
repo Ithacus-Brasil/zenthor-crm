@@ -542,6 +542,38 @@ describe('outbound sender integration', () => {
     });
   });
 
+  it('does not quote text from another conversation', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const recipient = await createContact(channelId);
+    const conversationId = await createConversation(channelId, recipient.id);
+    const otherContact = await createContact(channelId);
+    const otherConversationId = await createConversation(
+      channelId,
+      otherContact.id,
+    );
+    const quotedId = await createQuotedMessage(
+      channelId,
+      otherConversationId,
+      'cross-conversation-quoted-id',
+      'Private text from another conversation',
+    );
+    const messageId = await createMessage(channelId, conversationId, {
+      quotedMessageId: quotedId,
+      body: 'Safe reply',
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    await waitForMessage(messageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'text',
+      text: 'Safe reply',
+    });
+    expect(provider.sentMessages[0]?.quoted).toBeUndefined();
+  });
+
   it('processes at most four conversations concurrently', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
