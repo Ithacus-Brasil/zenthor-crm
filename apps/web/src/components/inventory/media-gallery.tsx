@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { GripVertical, Upload, X } from 'lucide-react';
+import { GripVertical, Image as ImageIcon, Upload, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -48,14 +48,14 @@ export function InventoryGallery({
       ),
     [groups],
   );
-  const defaultGroupKey =
-    visibleGroups.find((group) => group.items.length > 0)?.key ??
-    visibleGroups[0]?.key ??
-    '';
+  const defaultGroupKey = visibleGroups[0]?.key ?? '';
   const [selectedKey, setSelectedKey] = useState(defaultGroupKey);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
+  const [unavailablePhotoIds, setUnavailablePhotoIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const selectedGroup =
@@ -64,11 +64,7 @@ export function InventoryGallery({
 
   useEffect(() => {
     if (!visibleGroups.some((group) => group.key === selectedKey)) {
-      setSelectedKey(
-        visibleGroups.find((group) => group.items.length > 0)?.key ??
-          visibleGroups[0]?.key ??
-          '',
-      );
+      setSelectedKey(visibleGroups[0]?.key ?? '');
     }
   }, [selectedKey, visibleGroups]);
 
@@ -267,7 +263,7 @@ export function InventoryGallery({
             type="file"
           />
           <button
-            className={`flex min-h-[124px] w-full flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-4 py-4 text-center transition-colors ${
+            className={`flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed px-4 py-3 text-left transition-colors ${
               dragOver
                 ? 'border-marinho bg-faixa/45'
                 : 'border-fio bg-fundo hover:bg-faixa'
@@ -292,23 +288,27 @@ export function InventoryGallery({
           >
             <Upload
               aria-hidden="true"
-              className="text-marinho"
+              className="shrink-0 text-marinho"
               size={22}
               strokeWidth={2}
             />
-            <span className="text-[13px] font-semibold text-marinho">
-              {ptBR.inventory.media.uploadDropzone
-                .replace('{model}', productModel)
-                .replace('{color}', selectedGroup.label)}
-            </span>
-            <span className="text-meta">{ptBR.inventory.media.uploadMeta}</span>
-            {progress ? (
-              <span aria-live="polite" className="text-meta">
-                {ptBR.inventory.media.uploading
-                  .replace('{current}', String(progress.current))
-                  .replace('{total}', String(progress.total))}
+            <span className="min-w-0 space-y-1 text-left">
+              <span className="block text-[13px] font-semibold text-marinho">
+                {ptBR.inventory.media.uploadDropzone
+                  .replace('{model}', productModel)
+                  .replace('{color}', selectedGroup.label)}
               </span>
-            ) : null}
+              <span className="block text-meta">
+                {ptBR.inventory.media.uploadMeta}
+              </span>
+              {progress ? (
+                <span aria-live="polite" className="block text-meta">
+                  {ptBR.inventory.media.uploading
+                    .replace('{current}', String(progress.current))
+                    .replace('{total}', String(progress.total))}
+                </span>
+              ) : null}
+            </span>
           </button>
         </div>
       ) : visibleGroups.length === 0 ? (
@@ -319,11 +319,11 @@ export function InventoryGallery({
 
       {selectedGroup?.items.length ? (
         <div className="space-y-3">
-          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))] gap-3">
+          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(112px,1fr))] gap-3">
             {selectedGroup.items.map((item, index) => (
               <div
                 key={item.id}
-                className={`group relative aspect-[15/11] overflow-hidden rounded-control border border-fio bg-fundo ${
+                className={`group relative aspect-[4/3] overflow-hidden rounded-control border border-fio bg-fundo ${
                   draggedPhotoId === item.id ? 'opacity-50' : ''
                 }`}
                 onDragOver={(event) => event.preventDefault()}
@@ -332,14 +332,28 @@ export function InventoryGallery({
                   void reorderMedia(item.id);
                 }}
               >
-                <Image
-                  alt={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label} ${index + 1}`}
-                  className="object-cover"
-                  fill
-                  sizes="120px"
-                  src={item.signedUrl}
-                  unoptimized
-                />
+                {item.signedUrl && !unavailablePhotoIds.has(item.id) ? (
+                  <Image
+                    alt={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label} ${index + 1}`}
+                    className="h-full w-full object-cover"
+                    fill
+                    onError={() =>
+                      setUnavailablePhotoIds((current) =>
+                        new Set(current).add(item.id),
+                      )
+                    }
+                    sizes="120px"
+                    src={item.signedUrl}
+                    unoptimized
+                  />
+                ) : (
+                  <ImageIcon
+                    aria-hidden="true"
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-texto2"
+                    size={24}
+                    strokeWidth={2}
+                  />
+                )}
                 {editable ? (
                   <Button
                     aria-label={ptBR.inventory.media.dragPhoto.replace(

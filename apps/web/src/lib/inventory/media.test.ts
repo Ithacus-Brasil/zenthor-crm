@@ -79,7 +79,7 @@ describe('inventory media helpers', () => {
     expect(buildMediaPath(productId, 'bike.JPEG')).toMatch(/\.jpg$/);
   });
 
-  it('groups general and color media with ordered items and sorted colors', () => {
+  it('groups general and color media while preserving variant order', () => {
     const media = [
       createMedia('white-2', 'variant-white', 2),
       createMedia('general-1', null, 1),
@@ -109,8 +109,8 @@ describe('inventory media helpers', () => {
       })),
     ).toEqual([
       { key: 'general', label: 'Geral', items: ['general-1'] },
-      { key: 'variant-white', label: 'Branco', items: ['white-1', 'white-2'] },
       { key: 'variant-gray', label: 'Cinza', items: ['gray-1'] },
+      { key: 'variant-white', label: 'Branco', items: ['white-1', 'white-2'] },
     ]);
   });
 

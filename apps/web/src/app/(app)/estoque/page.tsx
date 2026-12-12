@@ -134,7 +134,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       : ptBR.inventory.noModels;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
         <div className="flex flex-wrap gap-2">
@@ -212,11 +212,11 @@ export default async function StockPage({ searchParams }: StockPageProps) {
                   className="block bg-fundo outline-none focus-visible:ring-2 focus-visible:ring-marinho"
                   href={`/estoque/${product.id}`}
                 >
-                  <div className="relative h-[180px]">
+                  <div className="relative h-[180px] w-full">
                     {coverUrlByProduct.get(product.id) ? (
                       <Image
                         alt={product.model}
-                        className="object-cover"
+                        className="h-full w-full object-cover"
                         fill
                         sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
                         src={coverUrlByProduct.get(product.id) ?? ''}
@@ -233,7 +233,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
                   </div>
                 </Link>
                 <div className="space-y-3 px-5 py-[18px]">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <h2 className="text-xl font-bold text-marinho">
                         {[product.model, product.version]

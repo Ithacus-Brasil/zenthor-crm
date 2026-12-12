@@ -64,7 +64,31 @@ function Field({
 function Group({
   title,
   children,
-}: Readonly<{ title: string; children: ReactNode }>) {
+  compact = false,
+  compactLast = false,
+}: Readonly<{
+  title: string;
+  children: ReactNode;
+  compact?: boolean;
+  compactLast?: boolean;
+}>) {
+  if (compact) {
+    return (
+      <section
+        className={
+          compactLast
+            ? 'space-y-3 pb-0 pt-2 first:pt-0'
+            : 'space-y-3 border-b border-fio py-2 first:pt-0'
+        }
+      >
+        <h2 className="text-section-title font-semibold text-marinho">
+          {title}
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      </section>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -81,6 +105,7 @@ export function ProductForm({
   product,
   editable,
   canEditPrice,
+  compactSections = false,
   formRef,
   hidePrice = false,
   onPendingChange,
@@ -90,6 +115,7 @@ export function ProductForm({
   product?: Product;
   editable: boolean;
   canEditPrice: boolean;
+  compactSections?: boolean;
   formRef?: RefObject<HTMLFormElement | null>;
   hidePrice?: boolean;
   onPendingChange?: (pending: boolean) => void;
@@ -116,8 +142,16 @@ export function ProductForm({
   }, [onSaved, state]);
 
   return (
-    <form ref={formRef} className="space-y-5" method="post" onSubmit={onSubmit}>
-      <Group title={ptBR.inventory.groups.identification}>
+    <form
+      ref={formRef}
+      className={compactSections ? 'space-y-0' : 'space-y-5'}
+      method="post"
+      onSubmit={onSubmit}
+    >
+      <Group
+        compact={compactSections}
+        title={ptBR.inventory.groups.identification}
+      >
         <Field
           defaultValue={product?.brand}
           disabled={fieldsDisabled}
@@ -151,7 +185,10 @@ export function ProductForm({
         />
       </Group>
 
-      <Group title={ptBR.inventory.groups.performance}>
+      <Group
+        compact={compactSections}
+        title={ptBR.inventory.groups.performance}
+      >
         <Field
           defaultValue={product?.power_w}
           disabled={fieldsDisabled}
@@ -184,7 +221,7 @@ export function ProductForm({
         />
       </Group>
 
-      <Group title={ptBR.inventory.groups.battery}>
+      <Group compact={compactSections} title={ptBR.inventory.groups.battery}>
         <Field
           defaultValue={product?.battery_voltage_v}
           disabled={fieldsDisabled}
@@ -235,7 +272,10 @@ export function ProductForm({
         </div>
       </Group>
 
-      <Group title={ptBR.inventory.groups.construction}>
+      <Group
+        compact={compactSections}
+        title={ptBR.inventory.groups.construction}
+      >
         <Field
           defaultValue={product?.wheel_size}
           disabled={fieldsDisabled}
@@ -262,7 +302,10 @@ export function ProductForm({
         />
       </Group>
 
-      <Group title={ptBR.inventory.groups.includedItems}>
+      <Group
+        compact={compactSections}
+        title={ptBR.inventory.groups.includedItems}
+      >
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="included_items">
             {ptBR.inventory.fields.includedItems}
@@ -277,7 +320,10 @@ export function ProductForm({
         </div>
       </Group>
 
-      <Group title={ptBR.inventory.groups.descriptionVideo}>
+      <Group
+        compact={compactSections}
+        title={ptBR.inventory.groups.descriptionVideo}
+      >
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="description">
             {ptBR.inventory.fields.description}
@@ -299,7 +345,11 @@ export function ProductForm({
         />
       </Group>
 
-      <Group title={ptBR.inventory.groups.pricePayment}>
+      <Group
+        compact={compactSections}
+        compactLast={compactSections}
+        title={ptBR.inventory.groups.pricePayment}
+      >
         {hidePrice ? (
           canEditPrice ? (
             <input
@@ -351,8 +401,7 @@ export function ProductForm({
           <Label htmlFor="active">{ptBR.inventory.fields.active}</Label>
         </div>
       </Group>
-
-      <div className="space-y-2">
+      <div className={`space-y-2 ${compactSections ? 'pt-4' : ''}`}>
         {showActions && editable ? (
           <Button disabled={pending} type="submit">
             {pending ? ptBR.inventory.saving : ptBR.inventory.save}

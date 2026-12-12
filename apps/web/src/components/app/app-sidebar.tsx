@@ -22,7 +22,7 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'relative flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-1 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-branco',
+        'relative flex h-12 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-control px-0 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-branco',
         isActive
           ? 'bg-branco/12 text-branco'
           : 'text-faixa/75 hover:text-faixa',

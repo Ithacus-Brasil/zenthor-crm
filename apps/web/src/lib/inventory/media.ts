@@ -187,17 +187,13 @@ export function groupMedia(
   media: readonly InventoryMedia[],
   variants: readonly MediaVariant[],
 ): MediaGroup[] {
-  const sortedVariants = [...variants].sort((left, right) =>
-    left.color.localeCompare(right.color, 'pt-BR'),
-  );
-
   return [
     {
       key: 'general',
       label: ptBR.inventory.media.general,
       items: mediaForGroup(media, 'general'),
     },
-    ...sortedVariants.map((variant) => ({
+    ...variants.map((variant) => ({
       key: variant.id,
       label: variant.color,
       items: mediaForGroup(media, variant.id),

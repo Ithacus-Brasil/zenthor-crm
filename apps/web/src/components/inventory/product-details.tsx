@@ -114,11 +114,13 @@ function ProductFichaDialog({
         onConfirm={() => formRef.current?.requestSubmit()}
         onOpenChange={setOpen}
         open={open}
+        scrollableBody
         subtitle={ptBR.inventory.productEdit.subtitle}
         title={ptBR.inventory.productEdit.title}
       >
         <ProductForm
           canEditPrice={canEditPrice}
+          compactSections
           editable
           formRef={formRef}
           hidePrice
@@ -337,8 +339,8 @@ function VariantStockRow({
     : null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio py-2 last:border-b-0">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio py-2 last:border-b-0 xl:grid xl:grid-cols-[110px_96px_56px_minmax(0,1fr)_32px]">
+      <div className="flex min-w-0 items-center gap-2 xl:w-[110px]">
         <span
           aria-hidden="true"
           className={`size-3.5 shrink-0 rounded-full ${
@@ -386,17 +388,19 @@ function VariantStockRow({
             +
           </Button>
         ) : null}
-        {editable ? (
-          <VariantOverflowMenu productId={productId} variant={variant} />
-        ) : null}
       </div>
-      <span className="shrink-0 whitespace-nowrap text-meta">
+      <span className="shrink-0 whitespace-nowrap text-meta xl:w-[56px]">
         {formatInventoryPhotoCount(photoCount)}
       </span>
       {lastChange ? (
-        <span className="ml-auto min-w-0 truncate text-right text-meta">
+        <span className="ml-auto min-w-0 truncate text-right text-meta xl:ml-0">
           {ptBR.inventory.colors.lastChange}: {lastChange}
         </span>
+      ) : (
+        <span aria-hidden="true" className="hidden xl:block" />
+      )}
+      {editable ? (
+        <VariantOverflowMenu productId={productId} variant={variant} />
       ) : null}
       {error ? (
         <p

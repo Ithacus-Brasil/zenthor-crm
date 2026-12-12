@@ -103,6 +103,7 @@ type ModalProps = {
   onOpenChange: (open: boolean) => void;
   open: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
+  scrollableBody?: boolean;
   subtitle?: string;
   title: string;
 };
@@ -117,6 +118,7 @@ function Modal({
   onOpenChange,
   open,
   returnFocusRef,
+  scrollableBody = false,
   subtitle,
   title,
 }: ModalProps) {
@@ -125,6 +127,11 @@ function Modal({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
+        className={
+          scrollableBody
+            ? 'flex max-h-[90vh] flex-col overflow-hidden'
+            : undefined
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           const preferredTarget = returnFocusRef?.current;
@@ -140,15 +147,28 @@ function Modal({
             activeElement instanceof HTMLElement ? activeElement : null;
         }}
       >
-        <ModalHeader subtitle={subtitle} title={title} />
-        {info ? <InfoStrip>{info}</InfoStrip> : null}
-        {children}
-        <ModalFooter
-          cancelLabel={cancelLabel}
-          confirmDisabled={confirmDisabled}
-          confirmLabel={confirmLabel}
-          onConfirm={onConfirm}
-        />
+        <div className={scrollableBody ? 'shrink-0' : undefined}>
+          <ModalHeader subtitle={subtitle} title={title} />
+        </div>
+        {scrollableBody ? (
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+            {info ? <InfoStrip>{info}</InfoStrip> : null}
+            {children}
+          </div>
+        ) : (
+          <>
+            {info ? <InfoStrip>{info}</InfoStrip> : null}
+            {children}
+          </>
+        )}
+        <div className={scrollableBody ? 'shrink-0' : undefined}>
+          <ModalFooter
+            cancelLabel={cancelLabel}
+            confirmDisabled={confirmDisabled}
+            confirmLabel={confirmLabel}
+            onConfirm={onConfirm}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );
