@@ -256,9 +256,30 @@ describe('InboundProcessor', () => {
     expect(errorLogger.error).not.toHaveBeenCalled();
   });
 
-  it('logs the normalized message after exhausting database retries', async () => {
+  it('logs allowlisted metadata after exhausting inbound retries', async () => {
     const messageValue = message('exhausted', true);
-    const { media: _media, ...messageWithoutMedia } = messageValue;
+    messageValue.body = 'Private message body';
+    messageValue.caption = 'Private caption';
+    messageValue.pushName = 'Private push name';
+    messageValue.media = {
+      ...messageValue.media!,
+      size: 2048,
+      fileName: 'private-file.png',
+    };
+    messageValue.location = {
+      lat: 37.7749,
+      lng: -122.4194,
+      name: 'Private location',
+      address: 'Private address',
+    };
+    messageValue.quotedProviderMessageId = 'private-quoted-message-id';
+    messageValue.reactionTargetId = 'private-reaction-target-id';
+    messageValue.adReferral = {
+      title: 'Private referral title',
+      body: 'Private referral body',
+      sourceUrl: 'https://private.example.test',
+      ctwaClid: 'private-click-id',
+    };
     const errorLogger = { error: vi.fn(), warn: vi.fn() };
     const { pool } = fakeClient(async (text) => {
       if (text === 'begin' || text === 'rollback') return { rows: [] };
@@ -281,8 +302,40 @@ describe('InboundProcessor', () => {
       {
         err: expect.any(Error),
         message: {
-          ...messageWithoutMedia,
-          media: { mime: 'image/png', size: null, fileName: null },
+          providerMessageId: 'exhausted',
+          type: 'image',
+          fromMe: false,
+          timestamp: '2026-12-12T12:00:00.000Z',
+          media: { mime: 'image/png', size: 2048 },
+        },
+      },
+      'Unable to process inbound WhatsApp event after retries',
+    );
+  });
+
+  it('logs only provider id and status for failed status updates', async () => {
+    const errorLogger = { error: vi.fn(), warn: vi.fn() };
+    const { pool, poolQuery } = fakeClient(async () => ({ rows: [] }));
+    poolQuery.mockRejectedValue(new Error('database unavailable'));
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: errorLogger as unknown as Logger,
+      retryDelaysMs: [],
+    });
+
+    const update: StatusUpdate = {
+      providerMessageId: 'status-1',
+      status: 'delivered',
+    };
+    await processor.handleStatusUpdate(update);
+
+    expect(errorLogger.error).toHaveBeenCalledWith(
+      {
+        err: expect.any(Error),
+        message: {
+          providerMessageId: 'status-1',
+          status: 'delivered',
         },
       },
       'Unable to process inbound WhatsApp event after retries',

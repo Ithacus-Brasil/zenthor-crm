@@ -24,15 +24,29 @@ type IngestResult = {
   inserted: boolean;
 };
 
-function retryLogPayload(payload: InboundMessage | StatusUpdate): unknown {
-  if (!('media' in payload) || !payload.media) return payload;
+function retryLogPayload(
+  payload: InboundMessage | StatusUpdate,
+): Record<string, unknown> {
+  if (!('fromMe' in payload)) {
+    return {
+      providerMessageId: payload.providerMessageId,
+      status: payload.status,
+    };
+  }
+
   return {
-    ...payload,
-    media: {
-      mime: payload.media.mime,
-      size: payload.media.size,
-      fileName: payload.media.fileName,
-    },
+    providerMessageId: payload.providerMessageId,
+    type: payload.type,
+    fromMe: payload.fromMe,
+    timestamp: payload.timestamp.toISOString(),
+    ...(payload.media
+      ? {
+          media: {
+            mime: payload.media.mime,
+            size: payload.media.size,
+          },
+        }
+      : {}),
   };
 }
 
