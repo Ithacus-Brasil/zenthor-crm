@@ -1,6 +1,6 @@
 begin;
 
-select plan(53);
+select plan(55);
 
 insert into public.channels (id, provider, label)
 values (
@@ -711,6 +711,45 @@ select is(
   ),
   'Filled Name',
   'inbound pushName fills an existing null contact name'
+);
+
+insert into public.contacts (name, wa_jid, status)
+values ('LID contact', '123456789@lid', 'lead');
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7220000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"lid-phone-001",
+        "chatJid":"123456789@lid",
+        "phoneE164":"+5511998888888",
+        "fromMe":false,
+        "timestamp":"2026-12-12T12:05:00Z",
+        "pushName":"LID contact",
+        "type":"text",
+        "body":"Olá",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "adReferral":null
+      }'::jsonb
+    )
+  ),
+  true,
+  'LID-matched contact accepts an unclaimed phone number'
+);
+
+select is(
+  (
+    select phone_e164
+    from public.contacts
+    where wa_jid = '123456789@lid'
+  ),
+  '+5511998888888',
+  'phone number is attached to the existing LID contact'
 );
 
 select is(

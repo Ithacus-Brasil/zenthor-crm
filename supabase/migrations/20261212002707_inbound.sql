@@ -210,6 +210,18 @@ begin
   else
     update public.contacts as contact
     set
+      phone_e164 = case
+        when contact.phone_e164 is null
+          and v_phone_e164 is not null
+          and not exists (
+            select 1
+            from public.contacts as other_contact
+            where other_contact.phone_e164 = v_phone_e164
+              and other_contact.id <> contact.id
+          )
+          then v_phone_e164
+        else contact.phone_e164
+      end,
       wa_jid = case
         when v_matched_by_phone and contact.wa_jid is null
           then v_chat_jid
