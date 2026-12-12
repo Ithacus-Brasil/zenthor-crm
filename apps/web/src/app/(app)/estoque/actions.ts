@@ -8,6 +8,7 @@ import {
   inventoryRecordIdSchema,
   loadedQuantitySchema,
   productSchema,
+  productPriceSchema,
   variantSchema,
 } from '@/lib/inventory/schemas';
 import { createClient } from '@/lib/supabase/server';
@@ -131,6 +132,93 @@ export async function updateProductAction(
 
   revalidatePath('/estoque');
   revalidatePath(`/estoque/${id}`);
+  return { ok: true };
+}
+
+export async function updateProductPriceAction(
+  productId: string,
+  formData: FormData,
+): Promise<FormActionState> {
+  const user = await getCurrentUser();
+
+  if (!user.permissions.includes('prices.edit')) {
+    return { error: ptBR.inventory.noPricePermission };
+  }
+
+  const id = parseRecordId(productId);
+  const result = productPriceSchema.safeParse(Object.fromEntries(formData));
+
+  if (!id || !result.success) {
+    return {
+      error: result.success
+        ? ptBR.inventory.productSaveError
+        : firstIssue(result.error),
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('products')
+    .update({ price: result.data.price })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: ptBR.inventory.productSaveError };
+  }
+
+  revalidatePath('/estoque');
+  revalidatePath(`/estoque/${id}`);
+  return { ok: true };
+}
+
+export async function adjustVariantQuantityAction(
+  productId: string,
+  variantId: string,
+  loadedQuantity: number,
+  delta: number,
+): Promise<FormActionState> {
+  const { error: permissionError } = await checkInventoryPermission();
+
+  if (permissionError) {
+    return { error: permissionError };
+  }
+
+  const product = parseRecordId(productId);
+  const variant = parseRecordId(variantId);
+  const loaded = loadedQuantitySchema.safeParse(String(loadedQuantity));
+
+  if (
+    !product ||
+    !variant ||
+    !loaded.success ||
+    (delta !== -1 && delta !== 1) ||
+    loaded.data + delta < 0
+  ) {
+    return { error: ptBR.inventory.colors.error };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('product_variants')
+    .update({ quantity: loaded.data + delta })
+    .eq('id', variant)
+    .eq('product_id', product)
+    .eq('quantity', loaded.data)
+    .select('id')
+    .maybeSingle();
+
+  if (!data && !error) {
+    return { error: ptBR.inventory.colors.staleStockError };
+  }
+
+  if (error || !data) {
+    return { error: ptBR.inventory.colors.error };
+  }
+
+  revalidatePath('/estoque');
+  revalidatePath(`/estoque/${product}`);
   return { ok: true };
 }
 

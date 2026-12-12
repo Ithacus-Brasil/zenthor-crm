@@ -71,6 +71,24 @@ export function mediaKindFromMime(mime: string): MediaKind {
   return normalizedMime === 'video/mp4' ? 'video' : 'image';
 }
 
+export function validateInventoryPhotoFiles(
+  files: readonly Pick<File, 'size' | 'type'>[],
+) {
+  if (
+    files.some(
+      (file) => !['image/jpeg', 'image/png'].includes(file.type.toLowerCase()),
+    )
+  ) {
+    return ptBR.inventory.media.photoTypeRequired;
+  }
+
+  if (files.some((file) => file.size > 10 * 1024 * 1024)) {
+    return ptBR.inventory.media.imageTooLarge;
+  }
+
+  return null;
+}
+
 export function maxBytesFor(mime: string) {
   const normalizedMime = mime.toLowerCase();
 

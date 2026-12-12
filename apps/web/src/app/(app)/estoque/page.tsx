@@ -1,15 +1,32 @@
 import Link from 'next/link';
-import { formatCurrencyBRL } from '@zenthor/core';
-import { Badge } from '@/components/ui/badge';
+import Image from 'next/image';
+import { ArrowRight, Image as ImageIcon } from 'lucide-react';
+import { InactiveFilterChip } from '@/components/inventory/inactive-filter-chip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Tag } from '@/components/ui/tag';
 import { getCurrentUser } from '@/lib/auth/current-user';
-import { totalUnits, variantBadges } from '@/lib/inventory/helpers';
+import {
+  buildInventoryCardMetadata,
+  buildInventorySummary,
+  formatInventoryPhotoCount,
+  totalUnits,
+} from '@/lib/inventory/helpers';
+import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type StockPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+type StockVariant = {
+  color: string;
+  color_hex: string | null;
+  created_at: string;
+  id: string;
+  product_id: string;
+  quantity: number;
 };
 
 export default async function StockPage({ searchParams }: StockPageProps) {
@@ -21,26 +38,30 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   const supabase = await createClient();
   const { data: allProducts, error: productsError } = await supabase
     .from('products')
-    .select('id, brand, model, version, year, price, active, position')
+    .select(
+      'id, model, version, range_km, battery_type, battery_removable, active, position',
+    )
     .order('position')
-    .order('brand')
     .order('model');
   const products = (allProducts ?? []).filter(
     (product) => showInactive || product.active,
   );
   const productIds = products.map((product) => product.id);
-  const variantsByProduct = new Map<
-    string,
-    { color: string; color_hex: string | null; quantity: number }[]
-  >();
+  const variantsByProduct = new Map<string, StockVariant[]>();
+  const mediaByVariant = new Map<string, string[]>();
+  const photoCounts = new Map<string, number>();
+  const coverPathByProduct = new Map<string, string>();
+  const coverUrlByProduct = new Map<string, string>();
   let variantsError = false;
+  let mediaError = false;
 
   if (productIds.length > 0) {
     const { data: variants, error } = await supabase
       .from('product_variants')
-      .select('product_id, color, color_hex, quantity')
+      .select('id, product_id, color, color_hex, quantity, created_at')
       .in('product_id', productIds)
-      .order('color');
+      .order('created_at')
+      .order('id');
 
     variantsError = Boolean(error);
     for (const variant of variants ?? []) {
@@ -48,9 +69,65 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       current.push(variant);
       variantsByProduct.set(variant.product_id, current);
     }
+
+    const { data: media, error: mediaQueryError } = await supabase
+      .from('product_media')
+      .select('id, product_id, variant_id, storage_path, position, created_at')
+      .in('product_id', productIds)
+      .eq('kind', 'image')
+      .order('position')
+      .order('created_at')
+      .order('id');
+
+    mediaError = Boolean(mediaQueryError);
+
+    for (const item of media ?? []) {
+      photoCounts.set(
+        item.product_id,
+        (photoCounts.get(item.product_id) ?? 0) + 1,
+      );
+
+      if (item.variant_id) {
+        const current = mediaByVariant.get(item.variant_id) ?? [];
+        current.push(item.storage_path);
+        mediaByVariant.set(item.variant_id, current);
+      }
+    }
+
+    for (const product of products) {
+      const firstPhoto = (variantsByProduct.get(product.id) ?? [])
+        .flatMap((variant) => mediaByVariant.get(variant.id)?.slice(0, 1) ?? [])
+        .at(0);
+
+      if (firstPhoto) {
+        coverPathByProduct.set(product.id, firstPhoto);
+      }
+    }
+
+    try {
+      const signedUrls = await getSignedMediaUrls(supabase, [
+        ...coverPathByProduct.values(),
+      ]);
+
+      for (const [productId, storagePath] of coverPathByProduct) {
+        const signedUrl = signedUrls.get(storagePath);
+
+        if (signedUrl) {
+          coverUrlByProduct.set(productId, signedUrl);
+        }
+      }
+    } catch {
+      mediaError = true;
+    }
   }
 
-  const canCreate = user.permissions.includes('inventory.edit');
+  const summary = buildInventorySummary(
+    (allProducts ?? []).map((product) => ({
+      active: product.active,
+      variants: variantsByProduct.get(product.id) ?? [],
+    })),
+  );
+  const canManageInventory = user.permissions.includes('inventory.edit');
   const noModelsMessage =
     !showInactive && allProducts?.some((product) => !product.active)
       ? ptBR.inventory.noActiveModels
@@ -58,95 +135,165 @@ export default async function StockPage({ searchParams }: StockPageProps) {
 
   return (
     <div className="w-full space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-marinho">
-            {ptBR.inventory.title}
-          </h1>
-          <p className="text-texto2">{ptBR.inventory.description}</p>
-        </div>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant={showInactive ? 'secondary' : 'outline'}>
-            <Link
-              aria-current={showInactive ? 'page' : undefined}
-              href={showInactive ? '/estoque' : '/estoque?inativos=1'}
-            >
-              {showInactive
-                ? ptBR.inventory.hideInactive
-                : ptBR.inventory.showInactive}
-            </Link>
-          </Button>
-          {canCreate ? (
-            <Button asChild>
+          {canManageInventory ? (
+            <Button asChild variant="secondary">
+              <Link href="/estoque/historico">
+                {ptBR.inventory.historyLink}
+              </Link>
+            </Button>
+          ) : null}
+          {canManageInventory ? (
+            <Button asChild variant="primary">
               <Link href="/estoque/novo">{ptBR.inventory.newModel}</Link>
             </Button>
           ) : null}
         </div>
       </header>
 
-      {productsError || variantsError ? (
-        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
+      <nav
+        aria-label={ptBR.inventory.modelsTab}
+        className="border-b border-fio"
+      >
+        <Link
+          aria-current="page"
+          className="inline-flex border-b-2 border-marinho px-1 py-3 text-[14px] font-semibold text-marinho"
+          href="/estoque"
+        >
+          {ptBR.inventory.modelsTab}
+        </Link>
+      </nav>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-texto2">
+          <span className="font-semibold text-marinho">{summary.models}</span>{' '}
+          {ptBR.inventory.summary.models}
+          <span className="mx-2 text-fio">·</span>
+          <span className="font-semibold text-marinho">
+            {summary.units}
+          </span>{' '}
+          {ptBR.inventory.summary.units}
+          <span className="mx-2 text-fio">·</span>
+          <span className="font-semibold text-marinho">
+            {summary.emptyColors}
+          </span>{' '}
+          {ptBR.inventory.summary.emptyColors}
+        </p>
+        <InactiveFilterChip selected={showInactive} />
+      </div>
+
+      {productsError || variantsError || mediaError ? (
+        <Card className="border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
           {ptBR.inventory.loadError}
         </Card>
       ) : null}
 
       {products.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-texto2">
+        <Card className="rounded-card bg-branco p-8 text-center text-sm text-texto2">
           {noModelsMessage}
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
           {products.map((product) => {
             const variants = variantsByProduct.get(product.id) ?? [];
+            const metadata = buildInventoryCardMetadata(product);
 
             return (
-              <Card key={product.id} className="p-5">
+              <Card
+                key={product.id}
+                className={`overflow-hidden rounded-card border-fio bg-branco p-0 ${
+                  product.active ? '' : 'opacity-60'
+                }`}
+              >
                 <Link
-                  className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                  aria-label={`${ptBR.inventory.openModel} ${product.model}`}
+                  className="block bg-fundo outline-none focus-visible:ring-2 focus-visible:ring-marinho"
                   href={`/estoque/${product.id}`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <h2 className="text-lg font-semibold text-marinho">
-                        {[product.brand, product.model, product.version]
+                  <div className="relative h-[180px]">
+                    {coverUrlByProduct.get(product.id) ? (
+                      <Image
+                        alt={product.model}
+                        className="object-cover"
+                        fill
+                        sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        src={coverUrlByProduct.get(product.id) ?? ''}
+                        unoptimized
+                      />
+                    ) : (
+                      <ImageIcon
+                        aria-hidden="true"
+                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-texto2"
+                        size={32}
+                        strokeWidth={2}
+                      />
+                    )}
+                  </div>
+                </Link>
+                <div className="space-y-3 px-5 py-[18px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h2 className="text-xl font-bold text-marinho">
+                        {[product.model, product.version]
                           .filter(Boolean)
                           .join(' ')}
                       </h2>
-                      {product.year ? (
-                        <p className="text-sm text-texto2">
-                          {ptBR.inventory.yearLabel} {product.year}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
                       {!product.active ? (
-                        <Badge variant="outline">
-                          {ptBR.inventory.inactive}
-                        </Badge>
+                        <Tag>{ptBR.inventory.inactive}</Tag>
                       ) : null}
-                      <Badge variant="secondary">
-                        {product.price === null
-                          ? ptBR.inventory.noPrice
-                          : formatCurrencyBRL(product.price)}
-                      </Badge>
                     </div>
+                    <span className="shrink-0 text-[13px] font-semibold text-marinho">
+                      {totalUnits(variants)} {ptBR.inventory.summary.units}
+                    </span>
                   </div>
-                  <p className="mt-3 text-sm text-texto2">
-                    {totalUnits(variants)} {ptBR.inventory.colors.totalUnits}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {variantBadges(variants).map((badge) => (
-                      <Badge
-                        key={badge.label}
-                        variant={
-                          badge.tone === 'empty' ? 'secondary' : 'default'
-                        }
-                      >
-                        {badge.label}
-                      </Badge>
-                    ))}
-                  </div>
-                </Link>
+
+                  {metadata ? <p className="text-meta">{metadata}</p> : null}
+
+                  {variants.length > 0 ? (
+                    <div className="divide-y divide-fio border-y border-fio">
+                      {variants.map((variant) => (
+                        <div
+                          key={variant.id}
+                          className="flex items-center justify-between gap-3 py-2"
+                        >
+                          <span className="text-[13px] text-marinho">
+                            {variant.color}
+                          </span>
+                          {variant.quantity === 0 ? (
+                            <Tag className="bg-alerta/8 text-alerta">
+                              {ptBR.inventory.media.outOfStock}
+                            </Tag>
+                          ) : (
+                            <span className="text-[13px] font-semibold text-marinho">
+                              {variant.quantity}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <footer className="flex items-center justify-between gap-3">
+                    <span className="text-meta">
+                      {formatInventoryPhotoCount(
+                        photoCounts.get(product.id) ?? 0,
+                      )}
+                    </span>
+                    <Link
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold text-marinho hover:underline"
+                      href={`/estoque/${product.id}`}
+                    >
+                      {ptBR.inventory.openModel}
+                      <ArrowRight
+                        aria-hidden="true"
+                        size={14}
+                        strokeWidth={2}
+                      />
+                    </Link>
+                  </footer>
+                </div>
               </Card>
             );
           })}

@@ -983,6 +983,8 @@ export type Database = {
           video_url: string | null;
           wheel_size: string | null;
           year: number | null;
+          charge_time: string | null;
+          suspension: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1010,6 +1012,8 @@ export type Database = {
           video_url?: string | null;
           wheel_size?: string | null;
           year?: number | null;
+          charge_time?: string | null;
+          suspension?: string | null;
         };
         Update: {
           active?: boolean;
@@ -1036,6 +1040,8 @@ export type Database = {
           video_url?: string | null;
           wheel_size?: string | null;
           year?: number | null;
+          charge_time?: string | null;
+          suspension?: string | null;
         };
         Relationships: [];
       };
@@ -1606,6 +1612,14 @@ export type Database = {
         Args: {
           p_ids: string[];
           p_phase: Database['public']['Enums']['pipeline_phase'];
+        };
+        Returns: undefined;
+      };
+      reorder_product_media: {
+        Args: {
+          p_media_ids: string[];
+          p_product_id: string;
+          p_variant_id: string;
         };
         Returns: undefined;
       };

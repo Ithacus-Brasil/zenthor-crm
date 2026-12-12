@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { formatDateTimeBR } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
 import { notFound } from 'next/navigation';
-import { InventoryGallery } from '@/components/inventory/media-gallery';
-import { ProductForm } from '@/components/inventory/product-form';
-import { VariantList } from '@/components/inventory/variant-forms';
-import { Badge } from '@/components/ui/badge';
+import {
+  ProductDetails,
+  type InventoryMovementSummary,
+} from '@/components/inventory/product-details';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -16,12 +16,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { getCurrentUser } from '@/lib/auth/current-user';
-import { movementReasonLabel } from '@/lib/inventory/helpers';
 import {
   groupMedia,
   type InventoryMedia,
   type MediaGroup,
 } from '@/lib/inventory/media';
+import { movementReasonLabel } from '@/lib/inventory/helpers';
 import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -31,280 +31,265 @@ type ProductPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type InventoryTab = 'dados' | 'cores' | 'fotos' | 'historico';
 type StockMovement = Pick<
   Tables<'stock_movements'>,
   | 'id'
   | 'variant_id'
   | 'before'
   | 'after'
-  | 'delta'
   | 'reason'
+  | 'note'
   | 'actor_id'
   | 'created_at'
 >;
 
-export default async function ProductPage({
+function ProductHistoryView({
+  historyError,
+  modelName,
+  movements,
+  productId,
+}: {
+  historyError: boolean;
+  modelName: string;
+  movements: InventoryMovementSummary[];
+  productId: string;
+}) {
+  return (
+    <div className="w-full space-y-6">
+      <nav
+        aria-label={ptBR.inventory.breadcrumb}
+        className="flex items-center gap-2 text-[13px] text-texto2"
+      >
+        <Link className="hover:text-marinho hover:underline" href="/estoque">
+          {ptBR.inventory.title}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link
+          className="hover:text-marinho hover:underline"
+          href={`/estoque/${productId}`}
+        >
+          {modelName}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span>{ptBR.inventory.history.title}</span>
+      </nav>
+
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-page-title text-marinho">
+          {ptBR.inventory.history.title}
+        </h1>
+        <Button asChild variant="secondary">
+          <Link href={`/estoque/${productId}`}>
+            {ptBR.inventory.history.backToModel}
+          </Link>
+        </Button>
+      </header>
+
+      {historyError ? (
+        <p className="rounded-card border border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
+          {ptBR.inventory.history.loadError}
+        </p>
+      ) : movements.length === 0 ? (
+        <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
+          {ptBR.inventory.history.noMovements}
+        </p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{ptBR.inventory.history.date}</TableHead>
+              <TableHead>{ptBR.inventory.history.color}</TableHead>
+              <TableHead>{ptBR.inventory.history.before}</TableHead>
+              <TableHead>{ptBR.inventory.history.after}</TableHead>
+              <TableHead>{ptBR.inventory.history.reason}</TableHead>
+              <TableHead>{ptBR.inventory.history.user}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {movements.map((movement) => (
+              <TableRow key={movement.id}>
+                <TableCell>{formatDateTimeBR(movement.createdAt)}</TableCell>
+                <TableCell>{movement.color}</TableCell>
+                <TableCell>{movement.before}</TableCell>
+                <TableCell>{movement.after}</TableCell>
+                <TableCell>
+                  {movement.note?.trim() ||
+                    movementReasonLabel(movement.reason)}
+                </TableCell>
+                <TableCell>
+                  {movement.actorName || ptBR.inventory.history.system}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </div>
+  );
+}
+
+export default async function InventoryModelPage({
   params,
   searchParams,
 }: ProductPageProps) {
-  const [{ id }, { tab }, user] = await Promise.all([
+  const [{ id }, query, user] = await Promise.all([
     params,
     searchParams,
     getCurrentUser(),
   ]);
   const supabase = await createClient();
-  const [{ data: product }, { data: variants, error: variantsError }] =
+  const [{ data: product }, { data: variants, error: variantsResultError }] =
     await Promise.all([
       supabase.from('products').select('*').eq('id', id).maybeSingle(),
       supabase
         .from('product_variants')
         .select('*')
         .eq('product_id', id)
-        .order('color'),
+        .order('created_at')
+        .order('id'),
     ]);
 
   if (!product) {
     notFound();
   }
 
+  const variantRows = variants ?? [];
+  const variantIds = variantRows.map((variant) => variant.id);
   const editable = user.permissions.includes('inventory.edit');
-  const requestedTab =
-    typeof tab === 'string' &&
-    ['dados', 'cores', 'fotos', 'historico'].includes(tab)
-      ? (tab as InventoryTab)
-      : 'dados';
-  const activeTab =
-    requestedTab === 'historico' && !editable ? 'dados' : requestedTab;
-  const productVariants = variants ?? [];
-  let mediaGroups: MediaGroup[] = [];
-  let mediaLoadError = Boolean(variantsError);
-  let movements: StockMovement[] = [];
-  let historyError = Boolean(variantsError);
-  let actorNames = new Map<string, string>();
+  const canEditPrice = user.permissions.includes('prices.edit');
+  let mediaRows: InventoryMedia[] = [];
+  let mediaError = false;
+  let signedMedia: InventoryMedia[] = [];
 
-  if (activeTab === 'fotos') {
-    const { data: mediaRows, error: mediaQueryError } = await supabase
+  if (variantIds.length > 0) {
+    const mediaResult = await supabase
       .from('product_media')
       .select('*')
       .eq('product_id', id)
-      .order('position');
+      .eq('kind', 'image')
+      .not('variant_id', 'is', null)
+      .order('position')
+      .order('created_at')
+      .order('id');
 
-    mediaLoadError ||= Boolean(mediaQueryError);
+    mediaRows = (mediaResult.data ?? []) as InventoryMedia[];
+    mediaError = Boolean(mediaResult.error);
 
-    if (!mediaQueryError) {
+    if (mediaRows.length > 0 && !mediaError) {
       try {
-        const rows = mediaRows ?? [];
         const signedUrls = await getSignedMediaUrls(
           supabase,
-          rows.map((media) => media.storage_path),
+          mediaRows.map((item) => item.storage_path),
         );
-        const signedMedia: InventoryMedia[] = rows.flatMap((media) => {
-          const signedUrl = signedUrls.get(media.storage_path);
-
-          return signedUrl ? [{ ...media, signedUrl }] : [];
+        signedMedia = mediaRows.flatMap((item) => {
+          const signedUrl = signedUrls.get(item.storage_path);
+          return signedUrl ? [{ ...item, signedUrl }] : [];
         });
-
-        mediaGroups = groupMedia(signedMedia, productVariants);
       } catch {
-        mediaLoadError = true;
+        mediaError = true;
       }
     }
   }
 
-  if (activeTab === 'historico' && productVariants.length > 0) {
-    const { data, error } = await supabase
+  let movementRows: StockMovement[] = [];
+  let historyError = false;
+
+  if (editable && variantIds.length > 0) {
+    const movementResult = await supabase
       .from('stock_movements')
       .select(
-        'id, variant_id, before, after, delta, reason, actor_id, created_at',
+        'id, variant_id, before, after, reason, note, actor_id, created_at',
       )
-      .in(
-        'variant_id',
-        productVariants.map((variant) => variant.id),
-      )
+      .in('variant_id', variantIds)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(100);
 
-    historyError ||= Boolean(error);
-    movements = data ?? [];
-    const actorIds = [
-      ...new Set(
-        movements.flatMap((movement) =>
-          movement.actor_id ? [movement.actor_id] : [],
-        ),
+    movementRows = movementResult.data ?? [];
+    historyError = Boolean(movementResult.error);
+  }
+
+  const actorIds = [
+    ...new Set(
+      movementRows.flatMap((movement) =>
+        movement.actor_id ? [movement.actor_id] : [],
       ),
-    ];
+    ),
+  ];
+  let actorNameById = new Map<string, string>();
 
-    if (actorIds.length > 0) {
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('id, full_name')
-        .in('id', actorIds);
+  if (actorIds.length > 0) {
+    const { data: profiles, error } = await supabase
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', actorIds);
 
-      historyError ||= Boolean(profilesError);
-      actorNames = new Map(
-        (profiles ?? []).map(
-          (profile) => [profile.id, profile.full_name] as const,
-        ),
-      );
-    }
+    historyError ||= Boolean(error);
+    actorNameById = new Map(
+      (profiles ?? []).map(
+        (profile) => [profile.id, profile.full_name] as const,
+      ),
+    );
   }
 
   const variantById = new Map(
-    productVariants.map((variant) => [variant.id, variant] as const),
+    variantRows.map((variant) => [variant.id, variant] as const),
   );
-  const tabs: { id: InventoryTab; label: string }[] = [
-    { id: 'dados', label: ptBR.inventory.tabs.details },
-    { id: 'cores', label: ptBR.inventory.tabs.colors },
-    { id: 'fotos', label: ptBR.inventory.tabs.photos },
-    ...(editable
-      ? [{ id: 'historico' as const, label: ptBR.inventory.tabs.history }]
-      : []),
-  ];
+  const movementSummaries: InventoryMovementSummary[] = movementRows.map(
+    (movement) => {
+      const actorName = movement.actor_id
+        ? (actorNameById.get(movement.actor_id)?.trim().split(/\s+/)[0] ?? null)
+        : null;
+
+      return {
+        actorName,
+        after: movement.after,
+        before: movement.before,
+        color:
+          variantById.get(movement.variant_id)?.color ??
+          ptBR.inventory.history.unknownColor,
+        createdAt: movement.created_at,
+        id: movement.id,
+        note: movement.note,
+        reason: movement.reason,
+        variantId: movement.variant_id,
+      };
+    },
+  );
+  const groups: MediaGroup[] = groupMedia(
+    signedMedia,
+    variantRows.map(({ id: variantId, color, color_hex, quantity }) => ({
+      id: variantId,
+      color,
+      color_hex,
+      quantity,
+    })),
+  ).filter((group) => group.key !== 'general');
+  const modelName = [product.model, product.version].filter(Boolean).join(' ');
+
+  if (query.tab === 'historico' && editable) {
+    return (
+      <ProductHistoryView
+        historyError={historyError}
+        modelName={modelName}
+        movements={movementSummaries}
+        productId={id}
+      />
+    );
+  }
 
   return (
-    <div className="w-full space-y-6">
-      <div className="space-y-4">
-        <Button asChild variant="link">
-          <Link href="/estoque">{ptBR.inventory.cancel}</Link>
-        </Button>
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-semibold text-marinho">
-              {[product.brand, product.model, product.version]
-                .filter(Boolean)
-                .join(' ')}
-            </h1>
-            {product.year ? (
-              <p className="mt-1 text-texto2">
-                {ptBR.inventory.yearLabel} {product.year}
-              </p>
-            ) : null}
-          </div>
-          {!product.active ? (
-            <Badge variant="outline">{ptBR.inventory.inactive}</Badge>
-          ) : null}
-        </header>
-      </div>
-
-      <nav
-        aria-label={ptBR.inventory.tabs.ariaLabel}
-        className="flex flex-wrap gap-2 border-b border-fio pb-3"
-      >
-        {tabs.map((item) => (
-          <Button
-            key={item.id}
-            asChild
-            variant={activeTab === item.id ? 'default' : 'ghost'}
-          >
-            <Link
-              aria-current={activeTab === item.id ? 'page' : undefined}
-              href={`/estoque/${id}?tab=${item.id}`}
-            >
-              {item.label}
-            </Link>
-          </Button>
-        ))}
-      </nav>
-
-      {activeTab === 'dados' ? (
-        <ProductForm
-          canEditPrice={user.permissions.includes('prices.edit')}
-          editable={editable}
-          key={JSON.stringify(product)}
-          product={product}
-        />
-      ) : null}
-
-      {activeTab === 'cores' ? (
-        variantsError ? (
-          <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
-            {ptBR.inventory.colors.error}
-          </p>
-        ) : (
-          <VariantList
-            editable={editable}
-            productId={id}
-            variants={productVariants}
-          />
-        )
-      ) : null}
-
-      {activeTab === 'fotos' ? (
-        mediaLoadError ? (
-          <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
-            {ptBR.inventory.media.loadError}
-          </p>
-        ) : (
-          <InventoryGallery
-            editable={editable}
-            groups={mediaGroups}
-            productId={id}
-          />
-        )
-      ) : null}
-
-      {activeTab === 'historico' ? (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold text-marinho">
-            {ptBR.inventory.history.title}
-          </h2>
-          {historyError ? (
-            <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
-              {ptBR.inventory.history.loadError}
-            </p>
-          ) : movements.length === 0 ? (
-            <p className="rounded-xl border border-fio bg-white p-6 text-sm text-texto2">
-              {ptBR.inventory.history.noMovements}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{ptBR.inventory.history.date}</TableHead>
-                  <TableHead>{ptBR.inventory.history.color}</TableHead>
-                  <TableHead>{ptBR.inventory.history.before}</TableHead>
-                  <TableHead>{ptBR.inventory.history.after}</TableHead>
-                  <TableHead>{ptBR.inventory.history.variation}</TableHead>
-                  <TableHead>{ptBR.inventory.history.reason}</TableHead>
-                  <TableHead>{ptBR.inventory.history.user}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {movements.map((movement) => {
-                  const delta =
-                    movement.delta ?? movement.after - movement.before;
-
-                  return (
-                    <TableRow key={movement.id}>
-                      <TableCell>
-                        {formatDateTimeBR(movement.created_at)}
-                      </TableCell>
-                      <TableCell>
-                        {variantById.get(movement.variant_id)?.color ??
-                          ptBR.inventory.history.unknownColor}
-                      </TableCell>
-                      <TableCell>{movement.before}</TableCell>
-                      <TableCell>{movement.after}</TableCell>
-                      <TableCell>
-                        {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
-                      </TableCell>
-                      <TableCell>
-                        {movementReasonLabel(movement.reason)}
-                      </TableCell>
-                      <TableCell>
-                        {(movement.actor_id &&
-                          actorNames.get(movement.actor_id)) ||
-                          ptBR.inventory.history.system}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </section>
-      ) : null}
-    </div>
+    <ProductDetails
+      key={product.id}
+      canEditPrice={canEditPrice}
+      editable={editable}
+      historyError={historyError}
+      mediaError={mediaError}
+      mediaGroups={groups}
+      movements={movementSummaries}
+      product={product}
+      variantsError={Boolean(variantsResultError)}
+      variants={variantRows}
+    />
   );
 }

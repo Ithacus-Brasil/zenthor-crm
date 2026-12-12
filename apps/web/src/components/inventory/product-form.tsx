@@ -2,7 +2,8 @@
 
 import { formatCurrencyBRL } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
-import type { ReactNode } from 'react';
+import { useEffect } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -80,10 +81,20 @@ export function ProductForm({
   product,
   editable,
   canEditPrice,
+  formRef,
+  hidePrice = false,
+  onPendingChange,
+  onSaved,
+  showActions = true,
 }: {
   product?: Product;
   editable: boolean;
   canEditPrice: boolean;
+  formRef?: RefObject<HTMLFormElement | null>;
+  hidePrice?: boolean;
+  onPendingChange?: (pending: boolean) => void;
+  onSaved?: () => void;
+  showActions?: boolean;
 }) {
   const action = product
     ? updateProductAction.bind(null, product.id)
@@ -96,8 +107,16 @@ export function ProductForm({
       ? ''
       : String(product.battery_removable);
 
+  useEffect(() => {
+    onPendingChange?.(pending);
+  }, [onPendingChange, pending]);
+
+  useEffect(() => {
+    if (state?.ok) onSaved?.();
+  }, [onSaved, state]);
+
   return (
-    <form className="space-y-5" method="post" onSubmit={onSubmit}>
+    <form ref={formRef} className="space-y-5" method="post" onSubmit={onSubmit}>
       <Group title={ptBR.inventory.groups.identification}>
         <Field
           defaultValue={product?.brand}
@@ -192,6 +211,12 @@ export function ProductForm({
           label={ptBR.inventory.fields.batteryType}
           name="battery_type"
         />
+        <Field
+          defaultValue={product?.charge_time}
+          disabled={fieldsDisabled}
+          label={ptBR.inventory.fields.chargeTime}
+          name="charge_time"
+        />
         <div className="space-y-2">
           <Label htmlFor="battery_removable">
             {ptBR.inventory.fields.batteryRemovable}
@@ -222,6 +247,12 @@ export function ProductForm({
           disabled={fieldsDisabled}
           label={ptBR.inventory.fields.brakes}
           name="brakes"
+        />
+        <Field
+          defaultValue={product?.suspension}
+          disabled={fieldsDisabled}
+          label={ptBR.inventory.fields.suspension}
+          name="suspension"
         />
         <Field
           defaultValue={product?.dashboard}
@@ -269,26 +300,40 @@ export function ProductForm({
       </Group>
 
       <Group title={ptBR.inventory.groups.pricePayment}>
-        <div className="space-y-2">
-          <Label htmlFor="price">{ptBR.inventory.fields.price}</Label>
-          <Input
-            defaultValue={
-              product?.price === null || product?.price === undefined
-                ? ''
-                : formatCurrencyBRL(product.price)
-            }
-            disabled={!editable || !canEditPrice}
-            id="price"
-            inputMode="decimal"
-            name="price"
-            type="text"
-          />
-          {!canEditPrice ? (
-            <p className="text-xs text-texto2">
-              {ptBR.inventory.pricePermissionHint}
-            </p>
-          ) : null}
-        </div>
+        {hidePrice ? (
+          canEditPrice ? (
+            <input
+              name="price"
+              type="hidden"
+              value={
+                product?.price === null || product?.price === undefined
+                  ? ''
+                  : formatCurrencyBRL(product.price)
+              }
+            />
+          ) : null
+        ) : (
+          <div className="space-y-2">
+            <Label htmlFor="price">{ptBR.inventory.fields.price}</Label>
+            <Input
+              defaultValue={
+                product?.price === null || product?.price === undefined
+                  ? ''
+                  : formatCurrencyBRL(product.price)
+              }
+              disabled={!editable || !canEditPrice}
+              id="price"
+              inputMode="decimal"
+              name="price"
+              type="text"
+            />
+            {!canEditPrice ? (
+              <p className="text-xs text-texto2">
+                {ptBR.inventory.pricePermissionHint}
+              </p>
+            ) : null}
+          </div>
+        )}
         <Field
           defaultValue={product?.default_payment_condition}
           disabled={fieldsDisabled}
@@ -308,7 +353,7 @@ export function ProductForm({
       </Group>
 
       <div className="space-y-2">
-        {editable ? (
+        {showActions && editable ? (
           <Button disabled={pending} type="submit">
             {pending ? ptBR.inventory.saving : ptBR.inventory.save}
           </Button>

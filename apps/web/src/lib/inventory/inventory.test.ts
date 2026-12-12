@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { movementReasonLabel, totalUnits, variantBadges } from './helpers';
-import { loadedQuantitySchema, productSchema, variantSchema } from './schemas';
+import {
+  buildInventoryCardMetadata,
+  buildInventorySummary,
+  formatInventoryPrice,
+  formatInventoryPhotoCount,
+  movementReasonLabel,
+  parseInventoryPrice,
+  totalUnits,
+  variantBadges,
+} from './helpers';
+import { validateInventoryPhotoFiles } from './media';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  loadedQuantitySchema,
+  productPriceSchema,
+  productSchema,
+  reorderMediaSchema,
+  variantSchema,
+} from './schemas';
 
 describe('inventory schemas', () => {
   it('trims product text and parses specifications, price, and included items', () => {
@@ -14,7 +31,9 @@ describe('inventory schemas', () => {
         range_km: '80',
         battery_voltage_v: '72.0',
         battery_capacity_ah: '30,5',
+        charge_time: '6 a 8 horas',
         battery_removable: 'true',
+        suspension: 'Dianteiro e traseiro',
         included_items: ' Capacete \n\n Carregador ',
         video_url: 'https://video.example.test/ztx',
         price: '12.990,00',
@@ -29,7 +48,9 @@ describe('inventory schemas', () => {
       range_km: 80,
       battery_voltage_v: 72,
       battery_capacity_ah: 30.5,
+      charge_time: '6 a 8 horas',
       battery_removable: true,
+      suspension: 'Dianteiro e traseiro',
       included_items: ['Capacete', 'Carregador'],
       price: 12990,
       active: true,
@@ -44,10 +65,43 @@ describe('inventory schemas', () => {
       year: null,
       battery_type: null,
       battery_removable: null,
+      charge_time: null,
+      suspension: null,
       included_items: [],
       price: null,
       active: false,
     });
+  });
+
+  it('parses BRL prices for the price card', () => {
+    expect(productPriceSchema.parse({ price: 'R$ 12.990,00' })).toEqual({
+      price: 12990,
+    });
+    expect(productPriceSchema.parse({ price: '' })).toEqual({ price: null });
+  });
+
+  it('validates a unique, non-empty media reorder request', () => {
+    const productId = '00000000-0000-4000-8000-000000000001';
+    const variantId = '00000000-0000-4000-8000-000000000002';
+    const mediaId = '00000000-0000-4000-8000-000000000003';
+
+    expect(
+      reorderMediaSchema.parse({ productId, variantId, mediaIds: [mediaId] }),
+    ).toEqual({ productId, variantId, mediaIds: [mediaId] });
+    expect(
+      reorderMediaSchema.safeParse({
+        productId,
+        variantId,
+        mediaIds: [mediaId, mediaId],
+      }).success,
+    ).toBe(false);
+    expect(
+      reorderMediaSchema.safeParse({
+        productId,
+        variantId,
+        mediaIds: [],
+      }).success,
+    ).toBe(false);
   });
 
   it.each([
@@ -120,6 +174,85 @@ describe('inventory helpers', () => {
   it('sums stock across variants', () => {
     expect(totalUnits(variants)).toBe(8);
     expect(totalUnits([])).toBe(0);
+  });
+
+  it('builds card metadata from range and battery values', () => {
+    expect(
+      buildInventoryCardMetadata({
+        range_km: 75,
+        battery_type: 'lítio',
+        battery_removable: true,
+      }),
+    ).toBe('Autonomia média de 75 km · bateria de lítio removível');
+    expect(
+      buildInventoryCardMetadata({
+        range_km: null,
+        battery_type: 'chumbo',
+        battery_removable: null,
+      }),
+    ).toBe('bateria de chumbo');
+    expect(
+      buildInventoryCardMetadata({
+        range_km: 60,
+        battery_type: null,
+        battery_removable: null,
+      }),
+    ).toBe('Autonomia média de 60 km');
+    expect(
+      buildInventoryCardMetadata({
+        range_km: null,
+        battery_type: null,
+        battery_removable: null,
+      }),
+    ).toBe('');
+  });
+
+  it('counts active models, their units, and their zero-stock colors', () => {
+    expect(
+      buildInventorySummary([
+        {
+          active: true,
+          variants: [{ quantity: 3 }, { quantity: 0 }],
+        },
+        {
+          active: true,
+          variants: [{ quantity: 4 }],
+        },
+        {
+          active: false,
+          variants: [{ quantity: 0 }, { quantity: 2 }],
+        },
+      ]),
+    ).toEqual({ models: 2, units: 7, emptyColors: 1 });
+  });
+
+  it('formats and parses BRL prices', () => {
+    expect(formatInventoryPrice(12990)).toContain('12.990,00');
+    expect(parseInventoryPrice('R$ 12.990,00')).toBe(12990);
+    expect(parseInventoryPrice('')).toBeNull();
+  });
+
+  it('formats photo counts with pt-BR singular and plural forms', () => {
+    expect(formatInventoryPhotoCount(0)).toBe('0 fotos');
+    expect(formatInventoryPhotoCount(1)).toBe('1 foto');
+    expect(formatInventoryPhotoCount(3)).toBe('3 fotos');
+  });
+
+  it('validates inventory photo upload type and size', () => {
+    expect(
+      validateInventoryPhotoFiles([
+        { type: 'image/jpeg', size: 10 * 1024 * 1024 },
+        { type: 'image/png', size: 128 },
+      ]),
+    ).toBeNull();
+    expect(
+      validateInventoryPhotoFiles([{ type: 'image/webp', size: 128 }]),
+    ).toBe(ptBR.inventory.media.photoTypeRequired);
+    expect(
+      validateInventoryPhotoFiles([
+        { type: 'image/png', size: 10 * 1024 * 1024 + 1 },
+      ]),
+    ).toBe(ptBR.inventory.media.imageTooLarge);
   });
 
   it('labels stock movement reasons in pt-BR', () => {

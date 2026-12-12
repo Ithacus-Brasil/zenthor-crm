@@ -2,7 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth/current-user';
-import { inventoryRecordIdSchema } from '@/lib/inventory/schemas';
+import {
+  inventoryRecordIdSchema,
+  reorderMediaSchema,
+} from '@/lib/inventory/schemas';
 import {
   isAllowedMediaMime,
   isValidStoredMediaObject,
@@ -238,5 +241,33 @@ export async function moveProductMediaAction(
     revalidateInventory(current.product_id);
   }
 
+  return { ok: true };
+}
+
+export async function reorderProductMediaAction(
+  input: unknown,
+): Promise<MediaActionResult> {
+  if (!(await canEditInventory())) {
+    return { ok: false, error: ptBR.inventory.noInventoryPermission };
+  }
+
+  const result = reorderMediaSchema.safeParse(input);
+
+  if (!result.success) {
+    return { ok: false, error: ptBR.inventory.media.moveError };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('reorder_product_media', {
+    p_product_id: result.data.productId,
+    p_variant_id: result.data.variantId,
+    p_media_ids: result.data.mediaIds,
+  });
+
+  if (error) {
+    return { ok: false, error: ptBR.inventory.media.moveError };
+  }
+
+  revalidateInventory(result.data.productId);
   return { ok: true };
 }

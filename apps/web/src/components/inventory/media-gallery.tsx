@@ -1,27 +1,27 @@
 'use client';
 
 import Image from 'next/image';
+import { GripVertical, Upload, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   deleteProductMediaAction,
-  moveProductMediaAction,
   registerProductMediaAction,
+  reorderProductMediaAction,
 } from '@/app/(app)/estoque/media-actions';
+import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
+import { Input } from '@/components/ui/input';
+import { Tag } from '@/components/ui/tag';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   buildMediaPath,
-  isAllowedMediaMime,
-  maxBytesFor,
   type MediaGroup,
+  validateInventoryPhotoFiles,
 } from '@/lib/inventory/media';
 import { createClient } from '@/lib/supabase/client';
 
 type UploadProgress = {
-  groupKey: string;
   current: number;
   total: number;
 };
@@ -29,55 +29,69 @@ type UploadProgress = {
 export function InventoryGallery({
   editable,
   groups,
+  loadError = false,
   productId,
+  productModel,
 }: {
   editable: boolean;
   groups: MediaGroup[];
+  loadError?: boolean;
   productId: string;
+  productModel: string;
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const visibleGroups = useMemo(
+    () =>
+      groups.filter(
+        (group) => group.key !== 'general' || group.items.length > 0,
+      ),
+    [groups],
+  );
+  const defaultGroupKey =
+    visibleGroups.find((group) => group.items.length > 0)?.key ??
+    visibleGroups[0]?.key ??
+    '';
+  const [selectedKey, setSelectedKey] = useState(defaultGroupKey);
   const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const selectedGroup =
+    visibleGroups.find((group) => group.key === selectedKey) ??
+    visibleGroups[0];
 
-  async function uploadFiles(files: File[], group: MediaGroup) {
-    if (files.length === 0 || busy) {
+  useEffect(() => {
+    if (!visibleGroups.some((group) => group.key === selectedKey)) {
+      setSelectedKey(
+        visibleGroups.find((group) => group.items.length > 0)?.key ??
+          visibleGroups[0]?.key ??
+          '',
+      );
+    }
+  }, [selectedKey, visibleGroups]);
+
+  async function uploadFiles(files: File[]) {
+    if (files.length === 0 || busy || !selectedGroup) {
       return;
     }
 
     setError(null);
+    const validationError = validateInventoryPhotoFiles(files);
 
-    if (files.some((file) => !isAllowedMediaMime(file.type))) {
-      setError(ptBR.inventory.media.invalidType);
-      return;
-    }
-
-    const oversizedFile = files.find(
-      (file) => file.size > maxBytesFor(file.type),
-    );
-
-    if (oversizedFile) {
-      setError(
-        oversizedFile.type.startsWith('video/')
-          ? ptBR.inventory.media.videoTooLarge
-          : ptBR.inventory.media.imageTooLarge,
-      );
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
     const supabase = createClient();
-    const variantId = group.key === 'general' ? null : group.key;
     let changed = false;
     setBusy(true);
 
     try {
       for (const [index, file] of files.entries()) {
-        setProgress({
-          groupKey: group.key,
-          current: index + 1,
-          total: files.length,
-        });
-
+        setProgress({ current: index + 1, total: files.length });
         const storagePath = buildMediaPath(productId, file);
         const { error: uploadError } = await supabase.storage
           .from('inventory')
@@ -90,7 +104,7 @@ export function InventoryGallery({
 
         const result = await registerProductMediaAction({
           productId,
-          variantId,
+          variantId: selectedGroup.key,
           storagePath,
           mime: file.type,
         });
@@ -148,16 +162,37 @@ export function InventoryGallery({
     }
   }
 
-  async function moveMedia(id: string, direction: 'left' | 'right') {
-    if (busy) {
+  async function reorderMedia(targetId: string) {
+    if (
+      busy ||
+      !selectedGroup ||
+      !draggedPhotoId ||
+      draggedPhotoId === targetId
+    ) {
+      setDraggedPhotoId(null);
       return;
     }
 
+    const mediaIds = selectedGroup.items.map((item) => item.id);
+    const fromIndex = mediaIds.indexOf(draggedPhotoId);
+    const toIndex = mediaIds.indexOf(targetId);
+
+    if (fromIndex < 0 || toIndex < 0) {
+      setDraggedPhotoId(null);
+      return;
+    }
+
+    mediaIds.splice(fromIndex, 1);
+    mediaIds.splice(toIndex, 0, draggedPhotoId);
     setError(null);
     setBusy(true);
 
     try {
-      const result = await moveProductMediaAction(id, direction);
+      const result = await reorderProductMediaAction({
+        productId,
+        variantId: selectedGroup.key,
+        mediaIds,
+      });
 
       if (!result.ok) {
         setError(result.error);
@@ -168,130 +203,197 @@ export function InventoryGallery({
       setError(ptBR.inventory.media.moveError);
     } finally {
       setBusy(false);
+      setDraggedPhotoId(null);
     }
   }
 
   return (
-    <section className="space-y-5">
-      <h2 className="text-xl font-semibold text-marinho">
-        {ptBR.inventory.media.title}
-      </h2>
+    <section className="space-y-4 rounded-card border border-fio bg-branco p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-section-title text-marinho">
+          {ptBR.inventory.media.photosTitle}
+        </h2>
+        {visibleGroups.length > 0 ? (
+          <div
+            aria-label={ptBR.inventory.media.selectColor}
+            className="flex flex-wrap gap-2"
+            role="group"
+          >
+            {visibleGroups.map((group) => (
+              <Chip
+                key={group.key}
+                disabled={busy}
+                onSelectedChange={() => setSelectedKey(group.key)}
+                selected={selectedGroup?.key === group.key}
+              >
+                {group.label}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {loadError ? (
+        <p
+          aria-live="polite"
+          className="rounded-control bg-alerta/8 px-3 py-2 text-sm text-alerta"
+        >
+          {ptBR.inventory.media.loadError}
+        </p>
+      ) : null}
       {error ? (
-        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
+        <p
+          aria-live="polite"
+          className="rounded-control bg-alerta/8 px-3 py-2 text-sm text-alerta"
+        >
           {error}
         </p>
       ) : null}
-      {groups.map((group) => (
-        <section
-          key={group.key}
-          aria-labelledby={`media-group-${group.key}`}
-          className="space-y-4 rounded-xl border border-fio bg-white p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3
-              className="text-lg font-semibold text-marinho"
-              id={`media-group-${group.key}`}
-            >
-              {group.label}
-            </h3>
-            {editable ? (
-              <div className="flex items-center gap-3">
-                <Label
-                  className="cursor-pointer rounded-md border border-fio px-3 py-2 text-sm font-medium hover:bg-faixa"
-                  htmlFor={`media-upload-${productId}-${group.key}`}
-                >
-                  {ptBR.inventory.media.addPhotos}
-                </Label>
-                <Input
-                  accept={ptBR.inventory.media.accept}
-                  className="sr-only"
-                  disabled={busy}
-                  id={`media-upload-${productId}-${group.key}`}
-                  multiple
-                  onChange={(event) => {
-                    const files = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = '';
-                    void uploadFiles(files, group);
-                  }}
-                  type="file"
+
+      {editable && selectedGroup ? (
+        <div className="space-y-2">
+          <Input
+            ref={fileInputRef}
+            accept="image/jpeg,image/png"
+            aria-label={ptBR.inventory.media.addPhotos}
+            className="sr-only"
+            disabled={busy}
+            multiple
+            onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = '';
+              void uploadFiles(files);
+            }}
+            type="file"
+          />
+          <button
+            className={`flex min-h-[124px] w-full flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-4 py-4 text-center transition-colors ${
+              dragOver
+                ? 'border-marinho bg-faixa/45'
+                : 'border-fio bg-fundo hover:bg-faixa'
+            }`}
+            disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+            onDragEnter={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              setDragOver(false);
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragOver(false);
+              void uploadFiles(Array.from(event.dataTransfer.files));
+            }}
+            type="button"
+          >
+            <Upload
+              aria-hidden="true"
+              className="text-marinho"
+              size={22}
+              strokeWidth={2}
+            />
+            <span className="text-[13px] font-semibold text-marinho">
+              {ptBR.inventory.media.uploadDropzone
+                .replace('{model}', productModel)
+                .replace('{color}', selectedGroup.label)}
+            </span>
+            <span className="text-meta">{ptBR.inventory.media.uploadMeta}</span>
+            {progress ? (
+              <span aria-live="polite" className="text-meta">
+                {ptBR.inventory.media.uploading
+                  .replace('{current}', String(progress.current))
+                  .replace('{total}', String(progress.total))}
+              </span>
+            ) : null}
+          </button>
+        </div>
+      ) : visibleGroups.length === 0 ? (
+        <p className="text-sm text-texto2">
+          {ptBR.inventory.colors.noVariants}
+        </p>
+      ) : null}
+
+      {selectedGroup?.items.length ? (
+        <div className="space-y-3">
+          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))] gap-3">
+            {selectedGroup.items.map((item, index) => (
+              <div
+                key={item.id}
+                className={`group relative aspect-[15/11] overflow-hidden rounded-control border border-fio bg-fundo ${
+                  draggedPhotoId === item.id ? 'opacity-50' : ''
+                }`}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  void reorderMedia(item.id);
+                }}
+              >
+                <Image
+                  alt={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label} ${index + 1}`}
+                  className="object-cover"
+                  fill
+                  sizes="120px"
+                  src={item.signedUrl}
+                  unoptimized
                 />
-                {progress?.groupKey === group.key ? (
-                  <span aria-live="polite" className="text-sm text-texto2">
-                    {ptBR.inventory.media.uploading
-                      .replace('{current}', String(progress.current))
-                      .replace('{total}', String(progress.total))}
-                  </span>
+                {editable ? (
+                  <Button
+                    aria-label={ptBR.inventory.media.dragPhoto.replace(
+                      '{position}',
+                      String(index + 1),
+                    )}
+                    className="absolute right-1 top-1 size-7 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
+                    draggable
+                    onDragEnd={() => setDraggedPhotoId(null)}
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', item.id);
+                      setDraggedPhotoId(item.id);
+                    }}
+                    size="icon"
+                    type="button"
+                    variant="secondary"
+                  >
+                    <GripVertical
+                      aria-hidden="true"
+                      size={14}
+                      strokeWidth={2}
+                    />
+                  </Button>
+                ) : null}
+                {index === 0 ? (
+                  <Tag className="absolute left-1 top-1 bg-marinho text-branco">
+                    {ptBR.inventory.media.principal}
+                  </Tag>
+                ) : null}
+                {editable ? (
+                  <Button
+                    aria-label={ptBR.inventory.media.deletePhoto.replace(
+                      '{position}',
+                      String(index + 1),
+                    )}
+                    className="absolute bottom-1 right-1 size-7 p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    disabled={busy}
+                    onClick={() => void deleteMedia(item.id)}
+                    size="icon"
+                    type="button"
+                    variant="destructive"
+                  >
+                    <X aria-hidden="true" size={14} strokeWidth={2} />
+                  </Button>
                 ) : null}
               </div>
-            ) : null}
+            ))}
           </div>
-          {group.items.length === 0 ? (
-            <p className="text-sm text-texto2">
-              {ptBR.inventory.media.noPhotos}
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {group.items.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="overflow-hidden rounded-lg border border-fio"
-                >
-                  {item.kind === 'image' ? (
-                    <Image
-                      alt={`${ptBR.inventory.media.thumbnailAlt} ${group.label}`}
-                      className="aspect-[4/3] h-auto w-full object-cover"
-                      height={360}
-                      src={item.signedUrl}
-                      unoptimized
-                      width={480}
-                    />
-                  ) : (
-                    <video
-                      aria-label={`${ptBR.inventory.media.thumbnailAlt} ${group.label}`}
-                      className="aspect-[4/3] w-full bg-faixa object-cover"
-                      controls
-                      preload="metadata"
-                      src={item.signedUrl}
-                    />
-                  )}
-                  {editable ? (
-                    <div className="flex items-center justify-between gap-1 p-2">
-                      <Button
-                        aria-label={ptBR.inventory.media.moveLeft}
-                        disabled={busy || index === 0}
-                        onClick={() => void moveMedia(item.id, 'left')}
-                        size="icon"
-                        type="button"
-                        variant="ghost"
-                      >
-                        ←
-                      </Button>
-                      <Button
-                        aria-label={ptBR.inventory.media.moveRight}
-                        disabled={busy || index === group.items.length - 1}
-                        onClick={() => void moveMedia(item.id, 'right')}
-                        size="icon"
-                        type="button"
-                        variant="ghost"
-                      >
-                        →
-                      </Button>
-                      <Button
-                        disabled={busy}
-                        onClick={() => void deleteMedia(item.id)}
-                        type="button"
-                        variant="destructive"
-                      >
-                        {ptBR.inventory.media.delete}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      ))}
+          <p className="text-meta">{ptBR.inventory.media.reorderHint}</p>
+        </div>
+      ) : selectedGroup ? (
+        <p className="text-sm text-texto2">{ptBR.inventory.media.noPhotos}</p>
+      ) : null}
     </section>
   );
 }

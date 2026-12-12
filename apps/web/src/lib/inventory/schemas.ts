@@ -139,8 +139,10 @@ export const productSchema = objectInput.pipe(
     battery_capacity_ah: optionalDecimal(validation.invalidPositiveNumber),
     battery_type: optionalText(validation.invalidText),
     battery_removable: optionalNullableBoolean,
+    charge_time: optionalText(validation.invalidText),
     wheel_size: optionalText(validation.invalidText),
     brakes: optionalText(validation.invalidText),
+    suspension: optionalText(validation.invalidText),
     dashboard: optionalText(validation.invalidText),
     included_items: includedItems,
     description: optionalText(validation.invalidText),
@@ -149,6 +151,10 @@ export const productSchema = objectInput.pipe(
     default_payment_condition: optionalText(validation.invalidText),
     active: optionalCheckbox,
   }),
+);
+
+export const productPriceSchema = objectInput.pipe(
+  z.object({ price: optionalPrice }),
 );
 
 const requiredQuantity = textInput(validation.invalidQuantity)
@@ -186,6 +192,24 @@ export const variantSchema = objectInput.pipe(
     color_hex: colorHex,
     quantity: requiredQuantity,
   }),
+);
+
+export const reorderMediaSchema = objectInput.pipe(
+  z
+    .object({
+      productId: z.string().uuid(validation.invalidId),
+      variantId: z.string().uuid(validation.invalidId),
+      mediaIds: z.array(z.string().uuid(validation.invalidId)).min(1).max(100),
+    })
+    .superRefine((value, context) => {
+      if (new Set(value.mediaIds).size !== value.mediaIds.length) {
+        context.addIssue({
+          code: 'custom',
+          message: validation.invalidMediaOrder,
+          path: ['mediaIds'],
+        });
+      }
+    }),
 );
 
 export const inventoryRecordIdSchema = z.custom<string>(
