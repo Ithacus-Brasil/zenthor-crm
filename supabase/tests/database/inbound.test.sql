@@ -1,6 +1,6 @@
 begin;
 
-select plan(55);
+select plan(57);
 
 insert into public.channels (id, provider, label)
 values (
@@ -270,6 +270,46 @@ select is(
   ),
   1,
   'duplicate does not increment unread count'
+);
+
+update public.contacts
+set stage_id = null, stage_entered_at = null
+where wa_jid = '5511991111111@s.whatsapp.net';
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7220000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"in-001",
+        "chatJid":"5511991111111@s.whatsapp.net",
+        "phoneE164":"+5511991111111",
+        "fromMe":false,
+        "timestamp":"2026-12-12T12:00:00Z",
+        "pushName":"Inbound Lead",
+        "type":"text",
+        "body":"Oi!",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "adReferral":null
+      }'::jsonb
+    )
+  ),
+  false,
+  'replayed provider message remains a duplicate after its contact changes'
+);
+
+select is(
+  (
+    select stage_id
+    from public.contacts
+    where wa_jid = '5511991111111@s.whatsapp.net'
+  ),
+  null::uuid,
+  'replaying a duplicate does not restore a cleared pipeline stage'
 );
 
 select is(

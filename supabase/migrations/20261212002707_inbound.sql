@@ -146,6 +146,26 @@ begin
       message = 'Inbound message requires providerMessageId and chatJid';
   end if;
 
+  select
+    existing_message.id,
+    existing_message.conversation_id,
+    existing_conversation.contact_id
+  into
+    v_message_id,
+    v_conversation_id,
+    v_contact_id
+  from public.messages as existing_message
+  join public.conversations as existing_conversation
+    on existing_conversation.id = existing_message.conversation_id
+  where existing_message.channel_id = p_channel_id
+    and existing_message.provider_message_id = v_provider_message_id;
+
+  if found then
+    return query
+    select v_message_id, v_conversation_id, v_contact_id, false;
+    return;
+  end if;
+
   perform pg_catalog.set_config('app.actor_kind', 'system', true);
 
   select stage.id
