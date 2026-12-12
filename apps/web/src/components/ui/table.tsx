@@ -3,9 +3,12 @@ import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: ComponentProps<'table'>) {
   return (
-    <div className="relative w-full overflow-auto">
+    <div className="relative w-full overflow-auto rounded-card border border-fio bg-branco">
       <table
-        className={cn('w-full caption-bottom text-sm', className)}
+        className={cn(
+          'w-full caption-bottom text-[13px] text-marinho',
+          className,
+        )}
         {...props}
       />
     </div>
@@ -13,7 +16,15 @@ function Table({ className, ...props }: ComponentProps<'table'>) {
 }
 
 function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
-  return <thead className={cn('[&_tr]:border-b', className)} {...props} />;
+  return (
+    <thead
+      className={cn(
+        '[&_tr]:border-b border-fio bg-fundo text-[12px] font-medium text-texto2',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
@@ -25,7 +36,7 @@ function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
 function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
   return (
     <tfoot
-      className={cn('border-t bg-muted font-medium', className)}
+      className={cn('border-t border-fio bg-fundo font-medium', className)}
       {...props}
     />
   );
@@ -34,7 +45,10 @@ function TableFooter({ className, ...props }: ComponentProps<'tfoot'>) {
 function TableRow({ className, ...props }: ComponentProps<'tr'>) {
   return (
     <tr
-      className={cn('border-b transition-colors hover:bg-muted', className)}
+      className={cn(
+        'border-b border-fio transition-colors hover:bg-fundo',
+        className,
+      )}
       {...props}
     />
   );
@@ -44,7 +58,7 @@ function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-11 px-3 text-left align-middle font-medium text-muted-foreground',
+        'h-10 px-3 text-left align-middle text-[12px] font-medium text-texto2',
         className,
       )}
       {...props}
@@ -56,7 +70,7 @@ function TableCell({ className, ...props }: ComponentProps<'td'>) {
   return (
     <td
       className={cn(
-        'p-3 align-middle [&:has([role=checkbox])]:pr-0',
+        'px-3 py-2.5 align-middle text-[13px] font-normal text-marinho [&:has([role=checkbox])]:pr-0',
         className,
       )}
       {...props}
@@ -65,12 +79,7 @@ function TableCell({ className, ...props }: ComponentProps<'td'>) {
 }
 
 function TableCaption({ className, ...props }: ComponentProps<'caption'>) {
-  return (
-    <caption
-      className={cn('mt-4 text-sm text-muted-foreground', className)}
-      {...props}
-    />
-  );
+  return <caption className={cn('mt-4 text-meta', className)} {...props} />;
 }
 
 export {

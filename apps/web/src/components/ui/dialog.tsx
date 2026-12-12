@@ -43,7 +43,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-border bg-card p-6 shadow-floating outline-none',
+          'fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] max-w-[600px] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-modal border border-fio bg-branco px-6 py-7 shadow-floating outline-none',
           className,
         )}
         data-slot="dialog-content"
@@ -68,10 +68,7 @@ function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
 function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn(
-        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
-        className,
-      )}
+      className={cn('flex flex-row justify-end gap-2', className)}
       data-slot="dialog-footer"
       {...props}
     />
@@ -81,7 +78,7 @@ function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 function DialogTitle(props: ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className="text-lg font-semibold text-foreground"
+      className="text-xl font-bold text-marinho"
       data-slot="dialog-title"
       {...props}
     />
@@ -93,7 +90,7 @@ function DialogDescription(
 ) {
   return (
     <DialogPrimitive.Description
-      className="text-sm text-muted-foreground"
+      className="text-[13px] text-texto2"
       data-slot="dialog-description"
       {...props}
     />

@@ -1,0 +1,57 @@
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/utils';
+
+type AvatarSize = 26 | 36 | 40 | 52 | 60;
+
+const sizeClasses: Record<AvatarSize, string> = {
+  26: 'size-[26px] text-[9px]',
+  36: 'size-9 text-[11px]',
+  40: 'size-10 text-xs',
+  52: 'size-[52px] text-sm',
+  60: 'size-[60px] text-base',
+};
+
+function initialsFromName(name: string) {
+  const words = name.trim().split(/\s+/u).filter(Boolean);
+
+  if (words.length === 0) return '';
+
+  if (words.length === 1) {
+    return Array.from(words[0] ?? '')
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+  }
+
+  return words
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('')
+    .toUpperCase();
+}
+
+type AvatarProps = Omit<ComponentProps<'span'>, 'children'> & {
+  name: string;
+  size?: AvatarSize;
+};
+
+function Avatar({ className, name, size = 36, ...props }: AvatarProps) {
+  return (
+    <span
+      aria-label={name}
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center rounded-full bg-faixa font-semibold text-marinho',
+        sizeClasses[size],
+        className,
+      )}
+      data-slot="avatar"
+      role="img"
+      title={name}
+      {...props}
+    >
+      {initialsFromName(name)}
+    </span>
+  );
+}
+
+export { Avatar };

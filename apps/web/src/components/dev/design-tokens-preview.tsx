@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ComponentGallery } from '@/components/dev/component-gallery';
 
 const colors = [
   { label: 'Marinho', name: 'marinho', token: '--color-marinho' },
@@ -221,6 +222,8 @@ export function DesignTokensPreview() {
           </article>
         </div>
       </section>
+
+      <ComponentGallery />
     </div>
   );
 }

@@ -4,27 +4,27 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-label font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho focus-visible:ring-offset-2 focus-visible:ring-offset-branco disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        outline: 'border border-input bg-background hover:bg-accent',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-accent',
-        ghost: 'hover:bg-accent',
-        destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        link: 'text-foreground underline-offset-4 hover:underline',
+        primary: 'bg-marinho text-branco hover:bg-marinho/90',
+        default: 'bg-marinho text-branco hover:bg-marinho/90',
+        secondary: 'border border-fio bg-branco text-marinho hover:bg-fundo',
+        outline: 'border border-fio bg-branco text-marinho hover:bg-fundo',
+        ghost: 'text-marinho hover:bg-faixa',
+        destructive: 'bg-alerta/8 text-alerta hover:bg-alerta/12',
+        link: 'text-marinho underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-9 rounded-md px-3',
-        lg: 'h-11 rounded-md px-8',
-        icon: 'size-10',
+        default: 'px-4 py-2.5',
+        sm: 'px-3 py-1.5 text-[13px]',
+        lg: 'px-8 py-3',
+        icon: 'size-10 p-0',
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: 'primary',
       size: 'default',
     },
   },

@@ -1,0 +1,137 @@
+'use client';
+
+import { Info, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter as DialogFooterBase,
+  DialogHeader as DialogHeaderBase,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+type ModalHeaderProps = {
+  subtitle?: string;
+  title: string;
+};
+
+function ModalHeader({ subtitle, title }: ModalHeaderProps) {
+  return (
+    <DialogHeaderBase className="relative pr-10">
+      <DialogTitle>{title}</DialogTitle>
+      {subtitle ? <DialogDescription>{subtitle}</DialogDescription> : null}
+      <DialogClose asChild>
+        <Button
+          aria-label="Fechar"
+          className="absolute right-0 top-0 size-8"
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <X aria-hidden="true" size={16} strokeWidth={2} />
+        </Button>
+      </DialogClose>
+    </DialogHeaderBase>
+  );
+}
+
+type ModalFooterProps = {
+  cancelLabel?: string;
+  confirmDisabled?: boolean;
+  confirmLabel?: string;
+  onConfirm?: () => void;
+};
+
+function ModalFooter({
+  cancelLabel = 'Cancelar',
+  confirmDisabled = false,
+  confirmLabel = 'Salvar',
+  onConfirm,
+}: ModalFooterProps) {
+  return (
+    <DialogFooterBase>
+      <DialogClose asChild>
+        <Button type="button" variant="secondary">
+          {cancelLabel}
+        </Button>
+      </DialogClose>
+      <Button
+        disabled={confirmDisabled}
+        onClick={onConfirm}
+        type="button"
+        variant="primary"
+      >
+        {confirmLabel}
+      </Button>
+    </DialogFooterBase>
+  );
+}
+
+type InfoStripProps = {
+  children: ReactNode;
+};
+
+function InfoStrip({ children }: InfoStripProps) {
+  return (
+    <div
+      className="flex items-start gap-2 rounded-control bg-faixa p-3 text-[13px] text-marinho"
+      data-slot="info-strip"
+      role="note"
+    >
+      <Info
+        aria-hidden="true"
+        className="mt-0.5 shrink-0"
+        size={16}
+        strokeWidth={2}
+      />
+      <div>{children}</div>
+    </div>
+  );
+}
+
+type ModalProps = {
+  cancelLabel?: string;
+  children: ReactNode;
+  confirmDisabled?: boolean;
+  confirmLabel?: string;
+  info?: ReactNode;
+  onConfirm?: () => void;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+  subtitle?: string;
+  title: string;
+};
+
+function Modal({
+  cancelLabel,
+  children,
+  confirmDisabled,
+  confirmLabel,
+  info,
+  onConfirm,
+  onOpenChange,
+  open,
+  subtitle,
+  title,
+}: ModalProps) {
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent>
+        <ModalHeader subtitle={subtitle} title={title} />
+        {info ? <InfoStrip>{info}</InfoStrip> : null}
+        {children}
+        <ModalFooter
+          cancelLabel={cancelLabel}
+          confirmDisabled={confirmDisabled}
+          confirmLabel={confirmLabel}
+          onConfirm={onConfirm}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export { InfoStrip, Modal, ModalFooter, ModalHeader };
