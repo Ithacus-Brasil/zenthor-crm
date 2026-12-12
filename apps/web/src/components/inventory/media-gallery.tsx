@@ -110,8 +110,7 @@ export function InventoryGallery({
 
         const result = await registerProductMediaAction({
           productId,
-          variantId:
-            selectedGroup.key === 'general' ? null : selectedGroup.key,
+          variantId: selectedGroup.key === 'general' ? null : selectedGroup.key,
           storagePath,
           mime: file.type,
         });
@@ -404,10 +403,9 @@ export function InventoryGallery({
                       if (element) handleRefs.current.set(item.id, element);
                       else handleRefs.current.delete(item.id);
                     }}
-                    aria-label={ptBR.inventory.media.dragPhoto.replace(
-                      '{position}',
-                      String(index + 1),
-                    ).replace('{total}', String(selectedGroup.items.length))}
+                    aria-label={ptBR.inventory.media.dragPhoto
+                      .replace('{position}', String(index + 1))
+                      .replace('{total}', String(selectedGroup.items.length))}
                     className="absolute right-1 top-1 size-7 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
                     draggable
                     onDragEnd={() => setDraggedPhotoId(null)}
