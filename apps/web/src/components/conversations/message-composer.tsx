@@ -54,10 +54,15 @@ type MessageComposerProps = {
 
 type ActiveRecording = {
   chunks: BlobPart[];
-  intent: 'cancel' | 'send';
+  intent: 'cancel' | 'ready' | 'send';
   recorder: MediaRecorder;
   startedAt: number;
   stream: MediaStream;
+};
+
+type ReadyVoiceNote = {
+  file: File;
+  durationS: number;
 };
 
 const MAX_RECORDING_MS = 5 * 60 * 1000;
@@ -87,6 +92,7 @@ export const MessageComposer = forwardRef<
   const [trayOpen, setTrayOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
+  const [readyVoice, setReadyVoice] = useState<ReadyVoiceNote | null>(null);
   const [activeMediaBatches, setActiveMediaBatches] = useState<
     Map<string, MediaSendKind>
   >(() => new Map());
@@ -209,6 +215,7 @@ export const MessageComposer = forwardRef<
     abortAllMediaBatches();
     setRecording(false);
     setRecordingMs(0);
+    setReadyVoice(null);
     clearTray();
     setTrayOpen(false);
     const active = recordingRef.current;
@@ -249,10 +256,10 @@ export const MessageComposer = forwardRef<
       setRecordingMs(elapsed);
       if (
         elapsed >= MAX_RECORDING_MS &&
-        active.intent !== 'send' &&
+        active.intent === 'cancel' &&
         active.recorder.state !== 'inactive'
       ) {
-        active.intent = 'send';
+        active.intent = 'ready';
         active.recorder.stop();
       }
     }, 250);
@@ -373,7 +380,6 @@ export const MessageComposer = forwardRef<
         );
         setRecordingMs(durationS * 1000);
 
-        if (active.intent !== 'send') return;
         const firstChunk = active.chunks.find(
           (chunk): chunk is Blob => chunk instanceof Blob,
         );
@@ -382,7 +388,9 @@ export const MessageComposer = forwardRef<
         const file = new File(active.chunks, `audio.${extension}`, {
           type: mimeType,
         });
-        if (active.intent === 'send') {
+        if (active.intent === 'ready') {
+          setReadyVoice({ file, durationS });
+        } else if (active.intent === 'send') {
           sendVoiceFile(file, durationS);
         }
       };
@@ -404,6 +412,13 @@ export const MessageComposer = forwardRef<
   }
 
   function sendRecording() {
+    if (readyVoice) {
+      const ready = readyVoice;
+      setReadyVoice(null);
+      sendVoiceFile(ready.file, ready.durationS);
+      return;
+    }
+
     const active = recordingRef.current;
     if (!active || active.recorder.state === 'inactive') return;
     active.intent = 'send';
@@ -419,6 +434,7 @@ export const MessageComposer = forwardRef<
       recordingRef.current = null;
     }
     abortMediaBatch('voice');
+    setReadyVoice(null);
     setRecording(false);
     setRecordingMs(0);
   }
@@ -537,7 +553,7 @@ export const MessageComposer = forwardRef<
         </section>
       ) : null}
 
-      {recording || sendingVoice ? (
+      {recording || sendingVoice || readyVoice ? (
         <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">
           <span
             aria-hidden="true"
@@ -551,7 +567,11 @@ export const MessageComposer = forwardRef<
           >
             {formatMediaDuration(recordingMs / 1000)}
           </span>
-          {sendingVoice ? (
+          {readyVoice ? (
+            <span className="flex-1 text-[13px] text-texto2">
+              Limite de 5 min atingido
+            </span>
+          ) : sendingVoice ? (
             <span className="flex-1 text-[13px] text-texto2">Enviando…</span>
           ) : (
             <span className="flex-1 text-[13px] text-texto2">
@@ -569,7 +589,7 @@ export const MessageComposer = forwardRef<
             <Trash2 aria-hidden="true" size={17} />
           </Button>
           <Button
-            disabled={disabled || !recording}
+            disabled={disabled || (!recording && !readyVoice)}
             onClick={sendRecording}
             type="button"
           >

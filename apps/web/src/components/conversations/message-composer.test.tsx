@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,6 +14,7 @@ import { MessageComposer } from './message-composer';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const noopSendMedia = vi.fn().mockResolvedValue(undefined);
@@ -274,6 +276,84 @@ describe('MessageComposer', () => {
       expect(attachments[0]?.durationS).toBeGreaterThanOrEqual(0);
       expect(caption).toBe('');
       expect(stopTrack).toHaveBeenCalledOnce();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('keeps a five-minute voice note ready until explicitly sent', async () => {
+    vi.useFakeTimers();
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor() {}
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice data'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={onSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await act(async () => {});
+      expect(screen.getByText('Gravando áudio')).not.toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      });
+
+      expect(screen.getByText('Limite de 5 min atingido')).not.toBeNull();
+      expect(screen.getByLabelText('Duração da gravação').textContent).toBe(
+        '5:00',
+      );
+      expect(screen.getByRole('button', { name: 'Cancelar' })).not.toBeNull();
+      expect(onSendMedia).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+      expect(onSendMedia).toHaveBeenCalledOnce();
     } finally {
       if (mediaDevicesDescriptor) {
         Object.defineProperty(
