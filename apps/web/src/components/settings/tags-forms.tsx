@@ -104,12 +104,14 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
   });
 
   useEffect(() => {
-    setAddColor(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--color-marinho')
-        .trim(),
-    );
-  }, []);
+    if (!state || state.ok) {
+      setAddColor(
+        getComputedStyle(document.documentElement)
+          .getPropertyValue('--color-marinho')
+          .trim(),
+      );
+    }
+  }, [state]);
 
   return (
     <Card>
