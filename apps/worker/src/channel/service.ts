@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { WorkerConfig } from '../config.js';
+import type { FatalConnectionHandler } from '../fatal-shutdown.js';
 import { InboundProcessor } from '../inbound/processor.js';
 import { FakeChannelProvider } from './fake-provider.js';
 import { createChannelProvider } from './provider.js';
@@ -31,6 +32,7 @@ export type ChannelServiceOptions = {
   fakeConnectDelayMs: number;
   pollIntervalMs?: number;
   logger: Logger;
+  onFatal: FatalConnectionHandler;
 };
 
 export class ChannelService {
@@ -38,6 +40,9 @@ export class ChannelService {
   private provider: ChannelProvider | null = null;
   private inboundProcessor: InboundProcessor | null = null;
   private listenerClient: PoolClient | null = null;
+  private listenerNotificationHandler: (() => void) | null = null;
+  private listenerErrorHandler: ((error: Error) => void) | null = null;
+  private listenerEndHandler: (() => void) | null = null;
   private listenerRetryTimer: NodeJS.Timeout | null = null;
   private pollTimer: NodeJS.Timeout | null = null;
   private recoveryTimer: NodeJS.Timeout | null = null;
@@ -323,24 +328,32 @@ export class ChannelService {
         return;
       }
       this.listenerClient = client;
-      client.on('notification', () => void this.processCommands());
-      client.on('error', (error: Error) => {
-        this.options.logger.warn(
-          { err: error },
-          'WhatsApp command listener disconnected; polling continues',
+      const notificationHandler = () => void this.processCommands();
+      const errorHandler = (error: Error) => {
+        this.failListener(client!, error);
+      };
+      const endHandler = () => {
+        this.failListener(
+          client!,
+          new Error('WhatsApp command listener connection ended'),
         );
-        if (this.listenerClient === client) {
-          this.listenerClient = null;
-          client?.release(true);
-          this.scheduleListenerRetry();
-        }
-      });
+      };
+      this.listenerNotificationHandler = notificationHandler;
+      this.listenerErrorHandler = errorHandler;
+      this.listenerEndHandler = endHandler;
+      client.on('notification', notificationHandler);
+      client.on('error', errorHandler);
+      client.on('end', endHandler);
       await client.query('listen channel_commands');
     } catch (error) {
       if (client && this.listenerClient === client) {
-        this.listenerClient = null;
-        client.release(true);
+        this.failListener(
+          client,
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        return;
       }
+      if (this.stopped || client) return;
       this.options.logger.warn(
         { err: error },
         'Unable to listen for WhatsApp commands; polling continues',
@@ -351,7 +364,7 @@ export class ChannelService {
 
   private async closeListener(): Promise<void> {
     const client = this.listenerClient;
-    this.listenerClient = null;
+    if (client) this.detachListener(client);
     if (this.listenerRetryTimer) clearTimeout(this.listenerRetryTimer);
     this.listenerRetryTimer = null;
     if (!client) return;
@@ -362,6 +375,44 @@ export class ChannelService {
       return;
     }
     client.release();
+  }
+
+  private detachListener(client: PoolClient): void {
+    if (this.listenerClient !== client) return;
+    if (this.listenerNotificationHandler) {
+      client.removeListener('notification', this.listenerNotificationHandler);
+    }
+    if (this.listenerErrorHandler) {
+      client.removeListener('error', this.listenerErrorHandler);
+    }
+    if (this.listenerEndHandler) {
+      client.removeListener('end', this.listenerEndHandler);
+    }
+    this.listenerClient = null;
+    this.listenerNotificationHandler = null;
+    this.listenerErrorHandler = null;
+    this.listenerEndHandler = null;
+  }
+
+  private failListener(client: PoolClient, error: Error): void {
+    if (this.listenerClient !== client) return;
+    this.detachListener(client);
+    try {
+      client.release(error);
+    } catch (releaseError) {
+      this.options.logger.warn(
+        { err: releaseError },
+        'Unable to release the failed WhatsApp command listener',
+      );
+    }
+    void this.options
+      .onFatal('channel commands LISTEN connection', error)
+      .catch((fatalError: unknown) => {
+        this.options.logger.error(
+          { err: fatalError },
+          'Unable to run fatal worker shutdown',
+        );
+      });
   }
 
   private scheduleListenerRetry(): void {

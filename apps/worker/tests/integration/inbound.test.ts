@@ -110,6 +110,7 @@ async function startService(): Promise<ChannelService> {
     fakeConnectDelayMs: 0,
     pollIntervalMs: 20,
     logger,
+    onFatal: async () => undefined,
   });
   service = nextService;
   await nextService.start();
@@ -661,6 +662,7 @@ describe('inbound WhatsApp pipeline integration', () => {
         logger,
         provider: () => activeService.getProvider(),
         config,
+        onFatal: async () => undefined,
       });
       await runner.start();
       await waitFor(async () => {

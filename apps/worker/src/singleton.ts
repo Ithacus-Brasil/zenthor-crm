@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
+import type { FatalConnectionHandler } from './fatal-shutdown.js';
 
 export type WorkerSingletonOptions = {
   pool: Pool;
@@ -7,6 +8,7 @@ export type WorkerSingletonOptions = {
   logger: Logger;
   retryIntervalMs?: number;
   onAcquired: () => Promise<void>;
+  onFatal: FatalConnectionHandler;
 };
 
 export class WorkerSingleton {
@@ -16,6 +18,7 @@ export class WorkerSingleton {
   private stopped = false;
   private lockErrorHandler: ((error: Error) => void) | null = null;
   private lockEndHandler: (() => void) | null = null;
+  private fatalPromise: Promise<void> | null = null;
 
   constructor(private readonly options: WorkerSingletonOptions) {}
 
@@ -102,11 +105,10 @@ export class WorkerSingleton {
       await this.options.onAcquired();
     } catch (error) {
       if (client && this.lockClient === client) {
-        this.options.logger.fatal(
-          { err: error, workerId: this.options.workerId },
-          'Worker startup failed while holding the singleton lock',
+        await this.reportFatal(
+          'singleton lock startup',
+          error instanceof Error ? error : new Error(String(error)),
         );
-        process.exit(1);
         return;
       }
 
@@ -135,25 +137,30 @@ export class WorkerSingleton {
   private attachLockClient(client: PoolClient): void {
     const errorHandler = (error: Error) => {
       if (this.lockClient !== client) return;
-      this.options.logger.fatal(
-        { err: error, workerId: this.options.workerId },
-        'Worker singleton lock connection failed',
-      );
-      process.exit(1);
+      void this.reportFatal('singleton lock', error);
     };
     const endHandler = () => {
       if (this.lockClient !== client) return;
-      this.options.logger.fatal(
-        { workerId: this.options.workerId },
-        'Worker singleton lock connection ended',
-      );
-      process.exit(1);
+      void this.reportFatal('singleton lock');
     };
 
     this.lockErrorHandler = errorHandler;
     this.lockEndHandler = endHandler;
     client.on('error', errorHandler);
     client.on('end', endHandler);
+  }
+
+  private reportFatal(component: string, error?: Error): Promise<void> {
+    if (this.fatalPromise) return this.fatalPromise;
+    this.fatalPromise = this.options
+      .onFatal(component, error)
+      .catch((fatalError: unknown) => {
+        this.options.logger.error(
+          { err: fatalError, workerId: this.options.workerId },
+          'Unable to run fatal worker shutdown',
+        );
+      });
+    return this.fatalPromise;
   }
 
   private detachLockClient(client: PoolClient): void {

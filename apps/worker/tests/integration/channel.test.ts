@@ -177,6 +177,7 @@ describe('WhatsApp channel integration', () => {
       fakeConnectDelayMs: 40,
       pollIntervalMs: 20,
       logger: pino({ enabled: false }),
+      onFatal: async () => undefined,
     });
 
     await service.start();
@@ -200,6 +201,7 @@ describe('WhatsApp channel integration', () => {
         fakeConnectDelayMs: 40,
         pollIntervalMs: 20,
         logger: pino({ enabled: false }),
+        onFatal: async () => undefined,
       });
     let service = createService();
     await service.start();

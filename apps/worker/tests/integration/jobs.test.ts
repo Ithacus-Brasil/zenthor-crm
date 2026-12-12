@@ -39,6 +39,7 @@ function createRunner(
     batchSize,
     pollIntervalMs,
     logger,
+    onFatal: async () => undefined,
   });
   testRunners.push(runner);
 

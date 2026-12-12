@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { WorkerConfig } from '../config.js';
 import type { ChannelProvider } from '../channel/types.js';
+import type { FatalConnectionHandler } from '../fatal-shutdown.js';
 import { computeBackoff } from './backoff.js';
 
 export type Job = {
@@ -32,6 +33,7 @@ export type JobRunnerOptions = {
   logger: Logger;
   provider?: () => ChannelProvider | null;
   config?: WorkerConfig;
+  onFatal: FatalConnectionHandler;
 };
 
 type NotificationMessage = {
@@ -111,33 +113,20 @@ export class JobRunner {
         return;
       }
 
-      await client.query('LISTEN jobs');
-      if (this.stopping) {
-        client.release();
-        return;
-      }
-
       const listeningClient = client;
       const notificationHandler = (message: NotificationMessage) => {
         if (message.channel === 'jobs') this.wake();
       };
       const errorHandler = (error: Error) => {
         if (this.listenerClient !== listeningClient) return;
-        this.options.logger.warn(
-          { err: error },
-          'Job notification connection failed; polling continues',
-        );
-        this.detachListener(listeningClient);
-        listeningClient.release(error);
-        this.scheduleListenerRetry();
+        this.failListener(listeningClient, error);
       };
       const endHandler = () => {
         if (this.listenerClient !== listeningClient) return;
-        this.options.logger.warn(
-          'Job notification connection ended; polling continues',
+        this.failListener(
+          listeningClient,
+          new Error('Job notification connection ended'),
         );
-        this.detachListener(listeningClient);
-        this.scheduleListenerRetry();
       };
 
       this.listenerClient = listeningClient;
@@ -147,16 +136,20 @@ export class JobRunner {
       listeningClient.on('notification', notificationHandler);
       listeningClient.on('error', errorHandler);
       listeningClient.on('end', endHandler);
-    } catch (error) {
-      if (client) {
-        try {
-          client.release(
-            error instanceof Error ? error : new Error(String(error)),
-          );
-        } catch {
-          this.options.logger.warn('Unable to release the job listener client');
-        }
+      await client.query('LISTEN jobs');
+      if (this.stopping && this.listenerClient === client) {
+        this.detachListener(client);
+        client.release();
       }
+    } catch (error) {
+      if (client && this.listenerClient === client) {
+        this.failListener(
+          client,
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        return;
+      }
+      if (this.stopping || client) return;
       this.options.logger.warn(
         { err: error },
         'Unable to listen for jobs; polling continues',
@@ -180,6 +173,27 @@ export class JobRunner {
     this.listenerNotificationHandler = null;
     this.listenerErrorHandler = null;
     this.listenerEndHandler = null;
+  }
+
+  private failListener(client: PoolClient, error: Error): void {
+    if (this.listenerClient !== client) return;
+    this.detachListener(client);
+    try {
+      client.release(error);
+    } catch (releaseError) {
+      this.options.logger.warn(
+        { err: releaseError },
+        'Unable to release the failed job listener connection',
+      );
+    }
+    void this.options
+      .onFatal('jobs LISTEN connection', error)
+      .catch((fatalError: unknown) => {
+        this.options.logger.error(
+          { err: fatalError },
+          'Unable to run fatal worker shutdown',
+        );
+      });
   }
 
   private scheduleListenerRetry(): void {

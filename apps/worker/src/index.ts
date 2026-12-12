@@ -6,11 +6,18 @@ import { WorkerHeartbeat } from './heartbeat.js';
 import { WorkerHealthServer } from './health.js';
 import { handlers } from './jobs/handlers.js';
 import { JobRunner } from './jobs/runner.js';
+import {
+  createFatalConnectionHandler,
+  type FatalConnectionHandler,
+} from './fatal-shutdown.js';
 import { WorkerSingleton } from './singleton.js';
 
 async function main(): Promise<void> {
   const config = parseConfig();
   const logger = pino({ level: config.LOG_LEVEL });
+  let fatalHandler: FatalConnectionHandler = async () => undefined;
+  const onFatal: FatalConnectionHandler = (component, error) =>
+    fatalHandler(component, error);
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
     connectionTimeoutMillis: 5_000,
@@ -24,6 +31,7 @@ async function main(): Promise<void> {
     fakeConnectDelayMs: config.FAKE_CONNECT_DELAY_MS,
     pollIntervalMs: 5000,
     logger,
+    onFatal,
   });
   const runner = new JobRunner({
     pool,
@@ -34,6 +42,7 @@ async function main(): Promise<void> {
     logger,
     provider: () => channelService.getProvider(),
     config,
+    onFatal,
   });
   let singleton: WorkerSingleton | null = null;
   const heartbeat = new WorkerHeartbeat({
@@ -69,6 +78,7 @@ async function main(): Promise<void> {
     workerId: config.WORKER_ID,
     logger,
     retryIntervalMs: 10_000,
+    onFatal,
     onAcquired: async () => {
       await channelService.start();
       if (shutdownPromise) {
@@ -113,6 +123,12 @@ async function main(): Promise<void> {
 
     return shutdownPromise;
   };
+
+  fatalHandler = createFatalConnectionHandler({
+    logger,
+    shutdown: () => shutdown('critical database connection loss'),
+    exit: (code) => process.exit(code),
+  });
 
   process.once('SIGTERM', () => {
     void shutdown('SIGTERM').then(() => {
