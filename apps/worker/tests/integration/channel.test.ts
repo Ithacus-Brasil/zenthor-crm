@@ -29,8 +29,9 @@ async function readChannel() {
   const { rows } = await pool.query<{
     status: string;
     qr_code: string | null;
+    phone_e164: string | null;
   }>(
-    `select status::text as status, qr_code
+    `select status::text as status, qr_code, phone_e164
      from public.channels
      where id = $1`,
     [channelId],
@@ -224,9 +225,16 @@ describe('WhatsApp channel integration', () => {
           (await readChannel())?.status === 'connected',
       );
 
+      await pool.query(
+        `update public.channels
+         set phone_e164 = $2
+         where id = $1`,
+        [channelId, '+5511999999999'],
+      );
       const logoutId = await enqueueCommand('logout');
       await waitFor(async () => (await readChannel())?.status === 'logged_out');
       expect((await readChannel())?.qr_code).toBeNull();
+      expect((await readChannel())?.phone_e164).toBeNull();
       expect((await readCommand(logoutId))?.status).toBe('done');
     } finally {
       await service.stop();

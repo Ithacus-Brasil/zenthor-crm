@@ -209,6 +209,7 @@ export class ChannelService {
              else last_connected_at
            end,
            phone_e164 = case
+             when $2 = 'logged_out' then null
              when $2 = 'connected' and $3::text is not null then $3::text
              else phone_e164
            end,
