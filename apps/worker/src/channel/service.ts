@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import type { WorkerConfig } from '../config.js';
 import type { FatalConnectionHandler } from '../fatal-shutdown.js';
 import { InboundProcessor } from '../inbound/processor.js';
+import { OutboundSender } from '../outbound/sender.js';
 import { FakeChannelProvider } from './fake-provider.js';
 import { createChannelProvider } from './provider.js';
 import type {
@@ -39,6 +40,7 @@ export class ChannelService {
   private channelId: string | null = null;
   private provider: ChannelProvider | null = null;
   private inboundProcessor: InboundProcessor | null = null;
+  private outboundSender: OutboundSender | null = null;
   private listenerClient: PoolClient | null = null;
   private listenerNotificationHandler: (() => void) | null = null;
   private listenerErrorHandler: ((error: Error) => void) | null = null;
@@ -169,6 +171,7 @@ export class ChannelService {
     this.listenerRetryTimer = null;
 
     this.stopPromise = (async () => {
+      await this.outboundSender?.stop();
       const pendingCommand = this.commandPromise;
       await this.provider?.disconnect();
       if (pendingCommand) {
@@ -223,6 +226,7 @@ export class ChannelService {
     this.listenerRetryTimer = null;
 
     const processor = this.inboundProcessor;
+    this.outboundSender?.abort();
 
     this.abortPromise = (async () => {
       const disconnectPromise =
@@ -323,9 +327,11 @@ export class ChannelService {
       if (status === 'connected') {
         if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
         this.recoveryTimer = null;
+        this.startOutboundSender();
       } else if (wasConnected && status !== 'logged_out') {
         this.scheduleRecoveryTimeout();
       }
+      if (status !== 'connected') this.stopOutboundSender();
       this.persistStatus(status);
     });
     provider.on('error', (error) => {
@@ -335,6 +341,43 @@ export class ChannelService {
         'WhatsApp channel error',
       );
       this.persistError(error);
+    });
+  }
+
+  private startOutboundSender(): void {
+    if (
+      this.stopped ||
+      this.lastStatus !== 'connected' ||
+      !this.channelId ||
+      !this.provider
+    ) {
+      return;
+    }
+    this.outboundSender ??= new OutboundSender({
+      pool: this.options.pool,
+      channelId: this.channelId,
+      provider: this.provider,
+      logger: this.options.logger,
+      isConnected: () =>
+        this.lastStatus === 'connected' &&
+        this.provider?.getStatus() === 'connected',
+      onFatal: this.options.onFatal,
+    });
+    void this.outboundSender.start().catch((error: unknown) => {
+      this.options.logger.error(
+        { err: error, channelId: this.channelId },
+        'Unable to start outbound sender',
+      );
+    });
+  }
+
+  private stopOutboundSender(): void {
+    if (!this.outboundSender) return;
+    void this.outboundSender.stop().catch((error: unknown) => {
+      this.options.logger.error(
+        { err: error, channelId: this.channelId },
+        'Unable to stop outbound sender',
+      );
     });
   }
 

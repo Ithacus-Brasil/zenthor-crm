@@ -1,0 +1,660 @@
+import { randomUUID } from 'node:crypto';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { Pool } from 'pg';
+import pino from 'pino';
+import { FakeChannelProvider } from '../../src/channel/fake-provider.js';
+import {
+  OutboundSender,
+  providerMessageIdFor,
+} from '../../src/outbound/sender.js';
+import type { OutboundSenderOptions } from '../../src/outbound/sender.js';
+
+type ContactOptions = {
+  phoneE164?: string | null;
+  waJid?: string | null;
+  optOut?: boolean;
+};
+
+type MessageOptions = {
+  senderKind?: 'user' | 'ai' | 'automation';
+  type?: 'text' | 'image';
+  body?: string | null;
+  quotedMessageId?: string | null;
+  createdAt?: Date;
+};
+
+type OutboundRow = {
+  id: string;
+  status: string;
+  attempts: number;
+  error: string | null;
+  provider_message_id: string | null;
+};
+
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const pool = new Pool({ connectionString: databaseUrl });
+const logger = pino({ level: 'silent' });
+const createdChannels: string[] = [];
+const contactsByChannel = new Map<string, string[]>();
+const senders: OutboundSender[] = [];
+
+function digits(): string {
+  return `1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
+}
+
+async function createChannel(): Promise<string> {
+  const channelId = randomUUID();
+  await pool.query(
+    `insert into public.channels (id, provider, label, status)
+     values ($1, 'baileys', 'Outbound integration', 'connected')`,
+    [channelId],
+  );
+  createdChannels.push(channelId);
+  contactsByChannel.set(channelId, []);
+  return channelId;
+}
+
+async function createContact(
+  channelId: string,
+  options: ContactOptions = {},
+): Promise<{ id: string; phoneE164: string; waJid: string }> {
+  const id = randomUUID();
+  const phoneDigits = digits();
+  const phoneE164 =
+    options.phoneE164 === undefined ? `+${phoneDigits}` : options.phoneE164;
+  const waJid =
+    options.waJid === undefined
+      ? `${phoneDigits}@s.whatsapp.net`
+      : options.waJid;
+  await pool.query(
+    `insert into public.contacts (
+       id, name, phone_e164, wa_jid, opt_out, assignee_kind
+     )
+     values ($1, 'Outbound contact', $2, $3, $4, 'none')`,
+    [id, phoneE164, waJid, options.optOut ?? false],
+  );
+  contactsByChannel.get(channelId)?.push(id);
+  return { id, phoneE164: phoneE164 ?? '', waJid: waJid ?? '' };
+}
+
+async function createConversation(
+  channelId: string,
+  contactId: string,
+): Promise<string> {
+  const conversationId = randomUUID();
+  await pool.query(
+    `insert into public.conversations (id, channel_id, contact_id)
+     values ($1, $2, $3)`,
+    [conversationId, channelId, contactId],
+  );
+  return conversationId;
+}
+
+async function createMessage(
+  channelId: string,
+  conversationId: string,
+  options: MessageOptions = {},
+): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into public.messages (
+       id,
+       channel_id,
+       conversation_id,
+       direction,
+       sender_kind,
+       type,
+       body,
+       quoted_message_id,
+       status,
+       created_at
+     )
+     values (
+       $1, $2, $3, 'out', $4::public.sender_kind, $5::public.message_type,
+       $6, $7, 'queued', coalesce($8::timestamptz, pg_catalog.now())
+     )`,
+    [
+      id,
+      channelId,
+      conversationId,
+      options.senderKind ?? 'user',
+      options.type ?? 'text',
+      options.body ?? 'Hello from integration',
+      options.quotedMessageId ?? null,
+      options.createdAt ?? null,
+    ],
+  );
+  return id;
+}
+
+async function createQuotedMessage(
+  channelId: string,
+  conversationId: string,
+  providerMessageId: string,
+  body: string,
+): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into public.messages (
+       id,
+       channel_id,
+       conversation_id,
+       direction,
+       sender_kind,
+       type,
+       body,
+       provider_message_id,
+       status
+     )
+     values ($1, $2, $3, 'in', 'contact', 'text', $4, $5, 'received')`,
+    [id, channelId, conversationId, body, providerMessageId],
+  );
+  return id;
+}
+
+function createSender(
+  channelId: string,
+  provider: FakeChannelProvider,
+  options: Partial<
+    Pick<
+      OutboundSenderOptions,
+      | 'isConnected'
+      | 'now'
+      | 'sleep'
+      | 'random'
+      | 'pollIntervalMs'
+      | 'staleSweepIntervalMs'
+      | 'maxConcurrentConversations'
+      | 'retryDelaysMs'
+    >
+  > = {},
+): OutboundSender {
+  const sender = new OutboundSender({
+    pool,
+    channelId,
+    provider,
+    logger,
+    isConnected: options.isConnected ?? (() => true),
+    onFatal: async () => undefined,
+    pollIntervalMs: options.pollIntervalMs ?? 2_000,
+    staleSweepIntervalMs: options.staleSweepIntervalMs ?? 60_000,
+    ...options,
+  });
+  senders.push(sender);
+  return sender;
+}
+
+async function readMessage(id: string): Promise<OutboundRow | null> {
+  const { rows } = await pool.query<OutboundRow>(
+    `select
+       id,
+       status::text as status,
+       attempts,
+       error,
+       provider_message_id
+     from public.messages
+     where id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+async function waitForMessage(
+  id: string,
+  predicate: (message: OutboundRow) => boolean,
+  timeoutMs = 5_000,
+): Promise<OutboundRow> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const message = await readMessage(id);
+    if (message && predicate(message)) return message;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Outbound message ${id} did not reach the expected state.`);
+}
+
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs = 5_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Outbound sender did not reach the expected state.');
+}
+
+beforeAll(async () => {
+  await pool.query('select 1');
+});
+
+afterEach(async () => {
+  const runningSenders = senders.splice(0);
+  await Promise.all(runningSenders.map((sender) => sender.stop()));
+
+  for (const channelId of createdChannels.splice(0)) {
+    await pool.query('delete from public.messages where channel_id = $1', [
+      channelId,
+    ]);
+    await pool.query('delete from public.conversations where channel_id = $1', [
+      channelId,
+    ]);
+    await pool.query('delete from public.contacts where id = any($1::uuid[])', [
+      contactsByChannel.get(channelId) ?? [],
+    ]);
+    contactsByChannel.delete(channelId);
+    await pool.query('delete from public.channels where id = $1', [channelId]);
+  }
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe('outbound sender integration', () => {
+  it('sends a queued human message promptly with its deterministic id', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const sender = createSender(channelId, provider);
+    await sender.start();
+    const startedAt = Date.now();
+    const messageId = await createMessage(channelId, conversationId);
+
+    const message = await waitForMessage(
+      messageId,
+      (row) => row.status === 'sent',
+      1_000,
+    );
+
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+    expect(message.attempts).toBe(1);
+    expect(message.provider_message_id).toBe(providerMessageIdFor(messageId));
+    expect(provider.sentMessages).toHaveLength(1);
+    expect(provider.sentMessages[0]?.to).toBe(contact.waJid);
+    expect(provider.presenceUpdates).toHaveLength(0);
+  });
+
+  it('requeues a send interrupted after provider acceptance without duplicating it', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId);
+    let markStarted!: () => void;
+    const firstSendStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let releaseFirstSend!: () => void;
+    const holdFirstSend = new Promise<void>((resolve) => {
+      releaseFirstSend = resolve;
+    });
+    const send = provider.sendMessage.bind(provider);
+    let sendCount = 0;
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        const result = await send(to, content, options);
+        if (sendCount++ === 0) {
+          markStarted();
+          await holdFirstSend;
+        }
+        return result;
+      },
+    );
+    const firstSender = createSender(channelId, provider);
+    await firstSender.start();
+    await firstSendStarted;
+    const firstStop = firstSender.stop();
+
+    expect((await readMessage(messageId))?.status).toBe('sending');
+    await pool.query(
+      `select public.requeue_stale_sending($1, interval '0 seconds')`,
+      [channelId],
+    );
+
+    const secondSender = createSender(channelId, provider);
+    await secondSender.start();
+    const sent = await waitForMessage(
+      messageId,
+      (row) => row.status === 'sent',
+    );
+
+    expect(sent.attempts).toBe(2);
+    expect(provider.sentMessages).toHaveLength(1);
+    expect(provider.sentMessages[0]?.providerMessageId).toBe(
+      sent.provider_message_id,
+    );
+
+    releaseFirstSend();
+    await firstStop;
+    vi.restoreAllMocks();
+  });
+
+  it('retries a transient provider failure and then succeeds', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    provider.failNextSends(1);
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId);
+    const sender = createSender(channelId, provider, {
+      pollIntervalMs: 20,
+      retryDelaysMs: [0, 0, 0, 0],
+    });
+
+    await sender.start();
+    const message = await waitForMessage(
+      messageId,
+      (row) => row.status === 'sent',
+    );
+
+    expect(message.attempts).toBe(2);
+    expect(provider.sentMessages).toHaveLength(1);
+  });
+
+  it('marks a message failed after five send attempts', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    provider.failNextSends(5);
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId);
+    const sender = createSender(channelId, provider, {
+      pollIntervalMs: 20,
+      retryDelaysMs: [0, 0, 0, 0],
+    });
+
+    await sender.start();
+    const message = await waitForMessage(
+      messageId,
+      (row) => row.status === 'failed',
+    );
+
+    expect(message.attempts).toBe(5);
+    expect(message.error).toBe('fake send failure');
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
+  it('blocks automation for opted-out contacts but allows a human message', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId, { optOut: true });
+    const conversationId = await createConversation(channelId, contact.id);
+    const automationId = await createMessage(channelId, conversationId, {
+      senderKind: 'automation',
+      body: 'Automated',
+    });
+    const humanId = await createMessage(channelId, conversationId, {
+      senderKind: 'user',
+      body: 'Human reply',
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    const automation = await waitForMessage(
+      automationId,
+      (row) => row.status === 'failed',
+    );
+    const human = await waitForMessage(humanId, (row) => row.status === 'sent');
+
+    expect(automation.error).toBe('opt_out');
+    expect(provider.sentMessages.map((message) => message.content)).toEqual([
+      { type: 'text', text: 'Human reply' },
+    ]);
+    expect(human.status).toBe('sent');
+  });
+
+  it('applies composing presence and per-conversation pacing to AI messages', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const createdAt = Date.now();
+    const firstId = await createMessage(channelId, conversationId, {
+      senderKind: 'ai',
+      body: 'A',
+      createdAt: new Date(createdAt),
+    });
+    const secondId = await createMessage(channelId, conversationId, {
+      senderKind: 'ai',
+      body: 'B',
+      createdAt: new Date(createdAt + 1000),
+    });
+    let now = 0;
+    const sendTimes: number[] = [];
+    const send = provider.sendMessage.bind(provider);
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        sendTimes.push(now);
+        return send(to, content, options);
+      },
+    );
+    const sender = createSender(channelId, provider, {
+      now: () => now,
+      sleep: async (delayMs) => {
+        now += delayMs;
+      },
+      random: () => 0,
+    });
+
+    await sender.start();
+    await waitForMessage(firstId, (row) => row.status === 'sent');
+    await waitForMessage(secondId, (row) => row.status === 'sent');
+
+    expect(sendTimes).toHaveLength(2);
+    expect(sendTimes[1]! - sendTimes[0]!).toBeGreaterThanOrEqual(3_000);
+    expect(
+      provider.sentMessages.map((message) =>
+        message.content.type === 'text' ? message.content.text : '',
+      ),
+    ).toEqual(['A', 'B']);
+    expect(provider.presenceUpdates.map((update) => update.state)).toEqual([
+      'composing',
+      'paused',
+      'composing',
+      'paused',
+    ]);
+  });
+
+  it('keeps paced sends one second apart across conversations', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const sendTimes: number[] = [];
+    let now = 0;
+    const messageIds: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      const contact = await createContact(channelId);
+      const conversationId = await createConversation(channelId, contact.id);
+      messageIds.push(
+        await createMessage(channelId, conversationId, {
+          senderKind: 'ai',
+          body: `AI ${index}`,
+        }),
+      );
+    }
+    const send = provider.sendMessage.bind(provider);
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        sendTimes.push(now);
+        return send(to, content, options);
+      },
+    );
+    const sender = createSender(channelId, provider, {
+      now: () => now,
+      sleep: async (delayMs) => {
+        now += delayMs;
+      },
+      random: () => 0,
+    });
+
+    await sender.start();
+    await Promise.all(
+      messageIds.map((id) =>
+        waitForMessage(id, (row) => row.status === 'sent'),
+      ),
+    );
+
+    expect(sendTimes).toHaveLength(2);
+    expect(Math.abs(sendTimes[1]! - sendTimes[0]!)).toBeGreaterThanOrEqual(
+      1_000,
+    );
+  });
+
+  it('sends quoted text with the stored provider message key', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const quotedId = await createQuotedMessage(
+      channelId,
+      conversationId,
+      'quoted-inbound-id',
+      'Original text',
+    );
+    const messageId = await createMessage(channelId, conversationId, {
+      quotedMessageId: quotedId,
+      body: 'Reply',
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    await waitForMessage(messageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages[0]?.quoted).toEqual({
+      key: {
+        remoteJid: contact.waJid,
+        fromMe: false,
+        id: 'quoted-inbound-id',
+      },
+      message: { conversation: 'Original text' },
+    });
+  });
+
+  it('processes at most four conversations concurrently', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const messageIds: string[] = [];
+    for (let index = 0; index < 5; index += 1) {
+      const contact = await createContact(channelId);
+      const conversationId = await createConversation(channelId, contact.id);
+      messageIds.push(
+        await createMessage(channelId, conversationId, {
+          body: `Concurrent ${index}`,
+        }),
+      );
+    }
+    const releases: (() => void)[] = [];
+    let activeSends = 0;
+    let maxActiveSends = 0;
+    const send = provider.sendMessage.bind(provider);
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        const result = await send(to, content, options);
+        activeSends += 1;
+        maxActiveSends = Math.max(maxActiveSends, activeSends);
+        await new Promise<void>((resolve) => {
+          releases.push(() => {
+            activeSends -= 1;
+            resolve();
+          });
+        });
+        return result;
+      },
+    );
+    const sender = createSender(channelId, provider);
+
+    try {
+      await sender.start();
+      await waitForCondition(() => provider.sentMessages.length === 4);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(provider.sentMessages).toHaveLength(4);
+
+      releases.shift()?.();
+      await waitForCondition(() => provider.sentMessages.length === 5);
+      releases.splice(0).forEach((release) => release());
+      await Promise.all(
+        messageIds.map((id) =>
+          waitForMessage(id, (message) => message.status === 'sent'),
+        ),
+      );
+
+      expect(maxActiveSends).toBe(4);
+    } finally {
+      releases.splice(0).forEach((release) => release());
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('fails unsupported types and messages without a recipient', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const unsupportedContact = await createContact(channelId);
+    const unsupportedConversation = await createConversation(
+      channelId,
+      unsupportedContact.id,
+    );
+    const unsupportedId = await createMessage(
+      channelId,
+      unsupportedConversation,
+      { type: 'image', body: 'image payload' },
+    );
+    const noRecipientContact = await createContact(channelId, {
+      phoneE164: null,
+      waJid: null,
+    });
+    const noRecipientConversation = await createConversation(
+      channelId,
+      noRecipientContact.id,
+    );
+    const noRecipientId = await createMessage(
+      channelId,
+      noRecipientConversation,
+    );
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    const unsupported = await waitForMessage(
+      unsupportedId,
+      (row) => row.status === 'failed',
+    );
+    const noRecipient = await waitForMessage(
+      noRecipientId,
+      (row) => row.status === 'failed',
+    );
+
+    expect(unsupported.error).toBe('unsupported_type');
+    expect(noRecipient.error).toBe('no_recipient');
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
+  it('does not claim queued messages while disconnected', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId);
+    const sender = createSender(channelId, provider, {
+      isConnected: () => false,
+    });
+
+    await sender.start();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const message = await readMessage(messageId);
+
+    expect(message?.status).toBe('queued');
+    expect(message?.attempts).toBe(0);
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+});

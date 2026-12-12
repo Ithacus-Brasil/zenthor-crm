@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { proto } from '@whiskeysockets/baileys';
 import {
   afterAll,
@@ -80,6 +81,16 @@ async function readCommand(id: string) {
     [id],
   );
   return rows[0];
+}
+
+async function readMessageStatus(id: string) {
+  const { rows } = await pool.query<{ status: string }>(
+    `select status::text as status
+     from public.messages
+     where id = $1`,
+    [id],
+  );
+  return rows[0]?.status;
 }
 
 beforeAll(async () => {
@@ -254,6 +265,65 @@ describe('WhatsApp channel integration', () => {
       expect((await readChannel())?.qr_code).toBeNull();
       expect((await readChannel())?.phone_e164).toBeNull();
       expect((await readCommand(logoutId))?.status).toBe('done');
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it('starts outbound sending when connected and stops after logout', async () => {
+    const digits = `1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
+    const chatJid = `${digits}@s.whatsapp.net`;
+    const contactId = randomUUID();
+    const conversationId = randomUUID();
+    const createQueuedMessage = async (body: string) => {
+      const id = randomUUID();
+      await pool.query(
+        `insert into public.messages (
+           id, channel_id, conversation_id, direction, sender_kind, type, body, status
+         )
+         values ($1, $2, $3, 'out', 'user', 'text', $4, 'queued')`,
+        [id, channelId, conversationId, body],
+      );
+      return id;
+    };
+    testContactJids.push(chatJid);
+    await pool.query(
+      `insert into public.contacts (id, phone_e164, wa_jid, assignee_kind)
+       values ($1, $2, $3, 'none')`,
+      [contactId, `+${digits}`, chatJid],
+    );
+    await pool.query(
+      `insert into public.conversations (id, channel_id, contact_id)
+       values ($1, $2, $3)`,
+      [conversationId, channelId, contactId],
+    );
+    const firstMessageId = await createQueuedMessage('send after connect');
+    const service = new ChannelService({
+      pool,
+      providerType: 'fake',
+      channelId,
+      fakeConnectDelayMs: 40,
+      pollIntervalMs: 20,
+      logger: pino({ enabled: false }),
+      onFatal: async () => undefined,
+    });
+    await service.start();
+
+    try {
+      expect(await readMessageStatus(firstMessageId)).toBe('queued');
+      await enqueueCommand('connect');
+      await waitFor(
+        async () => (await readMessageStatus(firstMessageId)) === 'sent',
+      );
+
+      await enqueueCommand('logout');
+      await waitFor(async () => (await readChannel())?.status === 'logged_out');
+      const waitingMessageId = await createQueuedMessage(
+        'wait while logged out',
+      );
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(await readMessageStatus(waitingMessageId)).toBe('queued');
     } finally {
       await service.stop();
     }

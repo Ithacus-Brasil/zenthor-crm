@@ -1524,7 +1524,51 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      claim_outbound_messages: {
+        Args: { p_channel_id: string; p_limit: number };
+        Returns: {
+          ad_referral: Json | null;
+          attempts: number;
+          body: string | null;
+          caption: string | null;
+          channel_id: string;
+          client_id: string | null;
+          conversation_id: string;
+          created_at: string;
+          direction: Database['public']['Enums']['message_direction'];
+          edited_at: string | null;
+          edited_body_history: NonNullable<Json>;
+          error: string | null;
+          id: string;
+          imported: boolean;
+          location: Json | null;
+          media_duration_s: number | null;
+          media_mime: string | null;
+          media_path: string | null;
+          media_size: number | null;
+          media_status: Database['public']['Enums']['media_status'];
+          next_attempt_at: string | null;
+          provider_message_id: string | null;
+          quoted_message_id: string | null;
+          quoted_provider_message_id: string | null;
+          sender_kind: Database['public']['Enums']['sender_kind'];
+          sender_user_id: string | null;
+          source_media_id: string | null;
+          status: Database['public']['Enums']['message_status'];
+          transcript: string | null;
+          type: Database['public']['Enums']['message_type'];
+          updated_at: string;
+          wa_timestamp: string | null;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'messages';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       complete_job: { Args: { p_id: string }; Returns: undefined };
+      complete_outbound: { Args: { p_id: string }; Returns: undefined };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       enqueue_job: {
         Args: {
@@ -1537,6 +1581,10 @@ export type Database = {
       };
       fail_job: {
         Args: { p_error: string; p_id: string; p_retry_delay: string };
+        Returns: undefined;
+      };
+      fail_outbound: {
+        Args: { p_error: string; p_id: string; p_retry_at: string };
         Returns: undefined;
       };
       has_permission: { Args: { p: string }; Returns: boolean };
@@ -1558,6 +1606,10 @@ export type Database = {
         Returns: undefined;
       };
       requeue_stale_jobs: { Args: { p_cutoff: string }; Returns: number };
+      requeue_stale_sending: {
+        Args: { p_channel_id: string; p_older_than?: string };
+        Returns: number;
+      };
       requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
     };
     Enums: {

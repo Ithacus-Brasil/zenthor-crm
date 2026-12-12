@@ -34,6 +34,17 @@ export type OutboundContent =
       address?: string;
     };
 
+export type OutboundQuote = {
+  key: {
+    remoteJid: string;
+    fromMe: boolean;
+    id: string;
+  };
+  message: {
+    conversation: string;
+  };
+};
+
 export type MessageType =
   | 'text'
   | 'image'
@@ -122,7 +133,7 @@ export interface ChannelProvider {
   sendMessage(
     to: string,
     content: OutboundContent,
-    options: { idempotencyKey: string },
+    options: { idempotencyKey: string; quoted?: OutboundQuote },
   ): Promise<{ providerMessageId: string }>;
   editMessage(
     to: string,

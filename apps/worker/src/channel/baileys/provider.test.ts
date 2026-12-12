@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import type { Pool } from 'pg';
-import type { WAMessage } from '@whiskeysockets/baileys';
+import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
 import { BaileysProvider, remapPtvMessage } from './provider.js';
 
 describe('BaileysProvider', () => {
@@ -47,7 +47,7 @@ describe('BaileysProvider', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it('defers outbound operations to T4.4/T4.6', async () => {
+  it('requires a connected socket for send operations', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,
       channelId: 'f7200000-0000-4000-8000-000000000001',
@@ -59,12 +59,68 @@ describe('BaileysProvider', () => {
       provider.sendMessage('55119999', content, {
         idempotencyKey: 'message-1',
       }),
-    ).rejects.toThrow('T4.4/T4.6');
-    await expect(
-      provider.editMessage('55119999', 'message-1', 'Olá novamente'),
-    ).rejects.toThrow('T4.4/T4.6');
+    ).rejects.toThrow('WhatsApp is not connected');
     await expect(
       provider.sendPresence('55119999', 'composing'),
+    ).rejects.toThrow('WhatsApp is not connected');
+  });
+
+  it('passes the deterministic id, quote, and presence to Baileys', async () => {
+    const provider = new BaileysProvider({
+      pool: {} as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    const providerMessageId = '3EB0AC136E1FED8A3D1363F3';
+    const sendMessage = vi
+      .fn()
+      .mockResolvedValue({ key: { id: providerMessageId } });
+    const sendPresenceUpdate = vi.fn().mockResolvedValue(undefined);
+    const socket = {
+      sendMessage,
+      sendPresenceUpdate,
+    } as unknown as WASocket;
+    const state = provider as unknown as {
+      socket: WASocket;
+      connectionState: 'connected';
+    };
+    state.socket = socket;
+    state.connectionState = 'connected';
+    const quoted = {
+      key: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: false,
+        id: 'quoted-message',
+      },
+      message: { conversation: 'Original text' },
+    };
+
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      { type: 'text', text: 'Olá' },
+      { idempotencyKey: providerMessageId, quoted },
+    );
+    await provider.sendPresence('55119999@s.whatsapp.net', 'composing');
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      '55119999@s.whatsapp.net',
+      { text: 'Olá' },
+      { messageId: providerMessageId, quoted },
+    );
+    expect(sendPresenceUpdate).toHaveBeenCalledWith(
+      'composing',
+      '55119999@s.whatsapp.net',
+    );
+  });
+
+  it('keeps edit and read operations deferred', async () => {
+    const provider = new BaileysProvider({
+      pool: {} as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    await expect(
+      provider.editMessage('55119999', 'message-1', 'Olá novamente'),
     ).rejects.toThrow('T4.4/T4.6');
     await expect(provider.markRead('55119999', ['message-1'])).rejects.toThrow(
       'T4.4/T4.6',

@@ -28,9 +28,10 @@ _Last updated: 12/12/2026_
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 - T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
+- T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.
 
 ## Next
-- T4.6 — WhatsApp outbound sender.
+- T4.7 — WhatsApp outbound retry controls and delivery UX.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

@@ -28,8 +28,8 @@ begin
           and (earlier.created_at, earlier.id) < (message.created_at, message.id)
       )
     order by message.created_at, message.id
-    for update of message skip locked
     limit case when p_limit > 0 then p_limit else 0 end
+    for update of message skip locked
   )
   update public.messages as message
   set

@@ -18,6 +18,7 @@ import type {
   ChannelProvider,
   ConnectionState,
   OutboundContent,
+  OutboundQuote,
   ProviderMediaRef,
 } from '../types.js';
 import { usePostgresAuthState as createPostgresAuthState } from './auth-state.js';
@@ -209,11 +210,34 @@ export class BaileysProvider implements ChannelProvider {
   }
 
   async sendMessage(
-    _to: string,
-    _content: OutboundContent,
-    _options: { idempotencyKey: string },
+    to: string,
+    content: OutboundContent,
+    options: { idempotencyKey: string; quoted?: OutboundQuote },
   ): Promise<{ providerMessageId: string }> {
-    throw new NotImplementedError('T4.4/T4.6');
+    const socket = this.socket;
+    if (!socket || this.connectionState !== 'connected') {
+      throw new Error('WhatsApp is not connected to send messages.');
+    }
+    if (content.type !== 'text') {
+      throw new Error('unsupported_type');
+    }
+
+    const sent = await socket.sendMessage(
+      to,
+      { text: content.text },
+      {
+        messageId: options.idempotencyKey,
+        ...(options.quoted ? { quoted: options.quoted as WAMessage } : {}),
+      },
+    );
+    const providerMessageId = sent?.key.id;
+    if (!providerMessageId) {
+      throw new Error('WhatsApp did not return a provider message id.');
+    }
+    if (providerMessageId !== options.idempotencyKey) {
+      throw new Error('WhatsApp did not preserve the requested message id.');
+    }
+    return { providerMessageId };
   }
 
   async editMessage(
@@ -224,11 +248,12 @@ export class BaileysProvider implements ChannelProvider {
     throw new NotImplementedError('T4.4/T4.6');
   }
 
-  async sendPresence(
-    _to: string,
-    _state: 'composing' | 'paused',
-  ): Promise<void> {
-    throw new NotImplementedError('T4.4/T4.6');
+  async sendPresence(to: string, state: 'composing' | 'paused'): Promise<void> {
+    const socket = this.socket;
+    if (!socket || this.connectionState !== 'connected') {
+      throw new Error('WhatsApp is not connected to send presence.');
+    }
+    await socket.sendPresenceUpdate(state, to);
   }
 
   async markRead(_to: string, _providerMessageIds: string[]): Promise<void> {

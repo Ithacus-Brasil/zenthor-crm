@@ -6,7 +6,9 @@ import type {
   HistoryBatch,
   InboundMessage,
   OutboundContent,
+  OutboundQuote,
   ProviderMediaRef,
+  PresenceUpdate,
   StatusUpdate,
 } from './types.js';
 import { TypedEmitter } from './typed-emitter.js';
@@ -34,11 +36,13 @@ export type SentMessage = {
   content: OutboundContent;
   idempotencyKey: string;
   providerMessageId: string;
+  quoted?: OutboundQuote;
 };
 
 export class FakeChannelProvider implements ChannelProvider {
   readonly sentMessages: SentMessage[] = [];
   readonly readMessages: { to: string; providerMessageId: string }[] = [];
+  readonly presenceUpdates: PresenceUpdate[] = [];
   private readonly events = new TypedEmitter<ChannelEvents>();
   private readonly messageIds = new Map<string, string>();
   private readonly downloadBuffers = new Map<string, Buffer>();
@@ -46,6 +50,7 @@ export class FakeChannelProvider implements ChannelProvider {
   private connectionState: ConnectionState = 'disconnected';
   private connectTimer: NodeJS.Timeout | null = null;
   private registered: boolean;
+  private sendsToFail = 0;
 
   constructor(
     private readonly connectDelayMs = 5000,
@@ -84,23 +89,33 @@ export class FakeChannelProvider implements ChannelProvider {
   async sendMessage(
     to: string,
     content: OutboundContent,
-    options: { idempotencyKey: string },
+    options: { idempotencyKey: string; quoted?: OutboundQuote },
   ) {
     const existingId = this.messageIds.get(options.idempotencyKey);
     if (existingId) {
       return { providerMessageId: existingId };
     }
 
-    const providerMessageId = `fake-${this.sentMessages.length + 1}`;
+    if (this.sendsToFail > 0) {
+      this.sendsToFail -= 1;
+      throw new Error('fake send failure');
+    }
+
+    const providerMessageId = options.idempotencyKey;
     this.messageIds.set(options.idempotencyKey, providerMessageId);
     this.sentMessages.push({
       to,
       content,
       idempotencyKey: options.idempotencyKey,
       providerMessageId,
+      ...(options.quoted ? { quoted: options.quoted } : {}),
     });
 
     return { providerMessageId };
+  }
+
+  failNextSends(count: number) {
+    this.sendsToFail = Math.max(0, Math.floor(count));
   }
 
   async editMessage(_to: string, providerMessageId: string, newText: string) {
@@ -113,7 +128,9 @@ export class FakeChannelProvider implements ChannelProvider {
   }
 
   async sendPresence(to: string, state: 'composing' | 'paused') {
-    this.events.emit('presence', { chatId: to, state });
+    const update = { chatId: to, state };
+    this.presenceUpdates.push(update);
+    this.events.emit('presence', update);
   }
 
   async markRead(to: string, providerMessageIds: string[]) {

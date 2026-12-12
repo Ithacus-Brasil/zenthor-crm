@@ -40,7 +40,30 @@ describe('FakeChannelProvider', () => {
     });
 
     expect(retry).toEqual(first);
+    expect(first.providerMessageId).toBe('same-key');
     expect(provider.sentMessages).toHaveLength(1);
+  });
+
+  it('can fail controlled sends and records presence updates', async () => {
+    const provider = new FakeChannelProvider();
+    const content = { type: 'text' as const, text: 'Olá' };
+    provider.failNextSends(1);
+
+    await expect(
+      provider.sendMessage('55119999', content, {
+        idempotencyKey: 'retry-key',
+      }),
+    ).rejects.toThrow('fake send failure');
+
+    await provider.sendMessage('55119999', content, {
+      idempotencyKey: 'retry-key',
+    });
+    await provider.sendPresence('55119999', 'composing');
+
+    expect(provider.sentMessages).toHaveLength(1);
+    expect(provider.presenceUpdates).toEqual([
+      { chatId: '55119999', state: 'composing' },
+    ]);
   });
 
   it('emits simulated inbound messages and status updates', () => {
