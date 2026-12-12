@@ -473,6 +473,7 @@ export type Database = {
           ai_summary_at: string | null;
           channel_id: string;
           contact_id: string;
+          contact_typing_at: string | null;
           created_at: string;
           id: string;
           inbox: Database['public']['Enums']['inbox_kind'];
@@ -490,6 +491,7 @@ export type Database = {
           ai_summary_at?: string | null;
           channel_id: string;
           contact_id: string;
+          contact_typing_at?: string | null;
           created_at?: string;
           id?: string;
           inbox?: Database['public']['Enums']['inbox_kind'];
@@ -506,6 +508,7 @@ export type Database = {
           ai_summary_at?: string | null;
           channel_id?: string;
           contact_id?: string;
+          contact_typing_at?: string | null;
           created_at?: string;
           id?: string;
           inbox?: Database['public']['Enums']['inbox_kind'];
@@ -1607,6 +1610,24 @@ export type Database = {
           message_id: string;
         }[];
       };
+      list_conversation_page_ids: {
+        Args: {
+          p_assignee_id?: string;
+          p_assignee_mode?: string;
+          p_cursor_at?: string;
+          p_cursor_id?: string;
+          p_focus?: string;
+          p_limit?: number;
+          p_phone_digits?: string;
+          p_query?: string;
+          p_source_type?: Database['public']['Enums']['source_type'];
+          p_stage_id?: string;
+          p_stage_none?: boolean;
+        };
+        Returns: {
+          conversation_id: string;
+        }[];
+      };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {
@@ -1629,6 +1650,10 @@ export type Database = {
         Returns: number;
       };
       requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
+      retry_outbound_message: {
+        Args: { p_message_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       activity_type:
