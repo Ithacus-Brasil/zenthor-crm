@@ -75,6 +75,33 @@ export function remapPtvMessage(
 
 type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
 
+export async function getOutboundMessageForRetry(
+  pool: Pool,
+  channelId: string,
+  providerMessageId: string | undefined,
+): Promise<WAMessage['message'] | undefined> {
+  if (!providerMessageId) return undefined;
+
+  const { rows } = await pool.query<{
+    type: string;
+    body: string | null;
+    caption: string | null;
+  }>(
+    `select type::text as type, body, caption
+     from public.messages
+     where channel_id = $1
+       and provider_message_id = $2
+       and direction = 'out'
+     limit 1`,
+    [channelId, providerMessageId],
+  );
+  const row = rows[0];
+  if (!row || row.type !== 'text') return undefined;
+
+  const conversation = row.body ?? row.caption;
+  return conversation === null ? undefined : { conversation };
+}
+
 export function attachBaileysInboundEvents(
   socketEvents: WASocket['ev'],
   events: TypedEmitter<ChannelEvents>,
@@ -351,6 +378,12 @@ export class BaileysProvider implements ChannelProvider {
       },
       browser: ['Zenthor CRM', 'Chrome', '1.0.0'],
       logger,
+      getMessage: async (key) =>
+        getOutboundMessageForRetry(
+          this.options.pool,
+          this.options.channelId,
+          key.id ?? undefined,
+        ),
       markOnlineOnConnect: false,
       syncFullHistory: this.options.syncFullHistory ?? false,
       version: resolvedVersion.version,

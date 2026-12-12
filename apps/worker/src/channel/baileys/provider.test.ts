@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import type { Pool } from 'pg';
 import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
-import { BaileysProvider, remapPtvMessage } from './provider.js';
+import {
+  BaileysProvider,
+  getOutboundMessageForRetry,
+  remapPtvMessage,
+} from './provider.js';
 
 describe('BaileysProvider', () => {
   it('remaps PTV content to the video message type', () => {
@@ -63,6 +67,44 @@ describe('BaileysProvider', () => {
     await expect(
       provider.sendPresence('55119999', 'composing'),
     ).rejects.toThrow('WhatsApp is not connected');
+  });
+
+  it('loads only stored outbound text for Baileys retry requests', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({
+        rows: [{ type: 'text', body: 'Stored body', caption: 'Caption' }],
+      })
+      .mockResolvedValueOnce({
+        rows: [{ type: 'text', body: null, caption: 'Stored caption' }],
+      })
+      .mockResolvedValueOnce({
+        rows: [{ type: 'image', body: 'not text', caption: null }],
+      })
+      .mockResolvedValueOnce({ rows: [] });
+    const pool = { query } as unknown as Pool;
+    const channelId = 'f7200000-0000-4000-8000-000000000001';
+
+    await expect(
+      getOutboundMessageForRetry(pool, channelId, 'outbound-1'),
+    ).resolves.toEqual({ conversation: 'Stored body' });
+    await expect(
+      getOutboundMessageForRetry(pool, channelId, 'outbound-2'),
+    ).resolves.toEqual({ conversation: 'Stored caption' });
+    await expect(
+      getOutboundMessageForRetry(pool, channelId, 'outbound-3'),
+    ).resolves.toBeUndefined();
+    await expect(
+      getOutboundMessageForRetry(pool, channelId, 'missing'),
+    ).resolves.toBeUndefined();
+    await expect(
+      getOutboundMessageForRetry(pool, channelId, undefined),
+    ).resolves.toBeUndefined();
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("direction = 'out'"),
+      [channelId, 'outbound-1'],
+    );
   });
 
   it('passes the deterministic id, quote, and presence to Baileys', async () => {
