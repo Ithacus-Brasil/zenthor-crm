@@ -99,7 +99,6 @@ export function AppUserMenu({ user }: AppUserMenuProps) {
             <form action={signOutAction}>
               <Button
                 className="h-10 w-full justify-start px-3 text-sm"
-                onClick={() => setIsOpen(false)}
                 role="menuitem"
                 type="submit"
                 variant="ghost"

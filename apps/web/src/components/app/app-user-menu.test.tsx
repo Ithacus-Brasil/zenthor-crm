@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppUserMenu } from './app-user-menu';
+import { signOutAction } from '@/app/actions';
 import type { CurrentUser } from '@/lib/auth/current-user';
 
 vi.mock('@/app/actions', () => ({ signOutAction: vi.fn() }));
@@ -51,5 +52,19 @@ describe('AppUserMenu', () => {
     );
 
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('submits the sign-out action when selecting Sair', async () => {
+    const userEventInstance = userEvent.setup();
+    render(<AppUserMenu user={user} />);
+
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+    await userEventInstance.click(
+      screen.getByRole('menuitem', { name: 'Sair' }),
+    );
+
+    expect(signOutAction).toHaveBeenCalledOnce();
   });
 });
