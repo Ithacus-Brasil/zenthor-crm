@@ -221,6 +221,25 @@ afterAll(async () => {
 });
 
 describe('inbound WhatsApp pipeline integration', () => {
+  it('drains provider deliveries received while shutting down', async () => {
+    const activeService = await startService();
+    const identity = newIdentity();
+    createdJids.push(identity.chatJid);
+    const message = makeMessage('shutdown-race', identity);
+
+    const stopping = activeService.stop();
+    const provider = activeService.getProvider();
+    if (!(provider instanceof FakeChannelProvider)) {
+      throw new Error('Expected the fake channel provider.');
+    }
+    provider.simulateInbound(message);
+    await stopping;
+
+    expect(
+      await readInbound(message.chatJid, message.providerMessageId),
+    ).toMatchObject({ body: message.body });
+  });
+
   it('creates direct and ad leads, handles duplicates, LIDs, locations, quotes, and other-device messages', async () => {
     const activeService = await startService();
     const directIdentity = newIdentity();

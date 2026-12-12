@@ -147,10 +147,10 @@ export class ChannelService {
     this.listenerRetryTimer = null;
 
     this.stopPromise = (async () => {
-      await this.closeListener();
       await this.commandPromise;
-      await this.inboundProcessor?.flush();
       await this.provider?.disconnect();
+      await this.inboundProcessor?.flush();
+      await this.closeListener();
       await this.persistencePromise;
       if (this.channelId && this.lastStatus !== 'logged_out') {
         this.lastStatus = 'disconnected';
@@ -190,11 +190,11 @@ export class ChannelService {
 
   private attachProviderEvents(provider: ChannelProvider): void {
     provider.on('message', (message) => {
-      if (this.stopped || !this.inboundProcessor) return;
+      if (!this.inboundProcessor) return;
       void this.inboundProcessor.handle(message);
     });
     provider.on('status-update', (update) => {
-      if (this.stopped || !this.inboundProcessor) return;
+      if (!this.inboundProcessor) return;
       void this.inboundProcessor.handleStatusUpdate(update);
     });
     provider.on('qr', (qr) => {
