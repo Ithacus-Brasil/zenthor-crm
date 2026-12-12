@@ -35,7 +35,7 @@ Docker-published ports bypass UFW. Only Caddy publishes `80/tcp`, `443/tcp`, and
 
 ## First-time setup
 
-As `deploy`, create `/opt/zenthor/releases` and `/opt/zenthor/env`. Copy the matching `deploy/env/*.example` file to `/opt/zenthor/env/<environment>.<service>.env`, fill in the environment-specific values, and set ownership to `deploy:deploy` and mode `600`. `DATABASE_URL` must use the Supabase session pooler on port 5432 or the direct connection, never the transaction pooler. `SUPABASE_SERVICE_ROLE_KEY` is required by the web app's admin user-creation path and by the Baileys worker.
+As `deploy`, create `/opt/zenthor/releases` and `/opt/zenthor/env`. Copy the matching `deploy/env/*.example` file to `/opt/zenthor/env/<environment>.<service>.env`, fill in the environment-specific values, and set ownership to `deploy:deploy` and mode `600`. `DATABASE_URL` must use the Supabase session pooler or direct connection on port 5432, never the transaction pooler; use `postgresql://user:password@host:5432/postgres?sslmode=verify-full&sslrootcert=/certs/supabase-ca.crt`. The committed `deploy/certs/supabase-root-2021-ca.crt` is mounted at that path in worker and migration containers. `SUPABASE_SERVICE_ROLE_KEY` is required by the web app's admin user-creation path and by the Baileys worker.
 
 The deploy workflow copies `deploy/`, `supabase/config.toml`, and `supabase/migrations/` to `/opt/zenthor/releases/<sha>/`, then updates `/opt/zenthor/current`. It logs in to GHCR with the job's `GITHUB_TOKEN`; no long-lived registry PAT is stored on the VPS.
 

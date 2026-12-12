@@ -1,4 +1,5 @@
-# Use a session pooler on port 5432 or the direct connection; never use the transaction pooler.
+# Use the session pooler or direct host on port 5432; never the transaction pooler.
+# Example: postgresql://user:password@host:5432/postgres?sslmode=verify-full&sslrootcert=/certs/supabase-ca.crt
 DATABASE_URL=
 SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=

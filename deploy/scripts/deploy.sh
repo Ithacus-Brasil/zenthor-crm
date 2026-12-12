@@ -48,6 +48,7 @@ chmod 600 "$deploy_dir/.env"
 docker run --rm \
   --env-file "$env_dir/$environment.worker.env" \
   --volume "$release_dir/supabase:/supabase:ro" \
+  --volume "$release_dir/deploy/certs/supabase-root-2021-ca.crt:/certs/supabase-ca.crt:ro" \
   node:22-slim \
   sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir /'
 
