@@ -329,7 +329,17 @@ export class OutboundSender {
   private async closeListener(): Promise<void> {
     const client = this.listenerClient;
     if (!client) return;
+
+    const teardownErrorHandler = (error: Error) => {
+      this.options.logger.warn(
+        { err: error },
+        'Outbound listener error during teardown',
+      );
+    };
+    client.on('error', teardownErrorHandler);
     this.detachListener(client);
+
+    let releaseError: Error | boolean | undefined;
     try {
       await client.query('UNLISTEN outbound');
     } catch (error) {
@@ -337,10 +347,11 @@ export class OutboundSender {
         { err: error },
         'Unable to stop listening for outbound messages',
       );
-      this.releaseListener(client, true);
-      return;
+      releaseError = true;
+    } finally {
+      this.releaseListener(client, releaseError);
+      client.removeListener('error', teardownErrorHandler);
     }
-    this.releaseListener(client);
   }
 
   private releaseListener(client: PoolClient, error?: Error | boolean): void {
