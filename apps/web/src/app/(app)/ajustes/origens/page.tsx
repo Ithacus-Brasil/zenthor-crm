@@ -1,0 +1,38 @@
+import { notFound } from 'next/navigation';
+import { SourcesForm } from '@/components/settings/sources-forms';
+import { requireAccess } from '@/lib/auth/require-access';
+import { createClient } from '@/lib/supabase/server';
+import { canAccessSettingsTab } from '@/lib/settings/navigation';
+import { ptBR } from '@/lib/i18n/pt-BR';
+
+export default async function SourcesPage() {
+  const user = await requireAccess('/ajustes');
+
+  if (!canAccessSettingsTab('/ajustes/origens', user.permissions)) {
+    notFound();
+  }
+
+  const supabase = await createClient();
+  const { data: sources, error } = await supabase
+    .from('source_details')
+    .select('id, source_type, label, active')
+    .order('source_type')
+    .order('label');
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold text-marinho">
+          {ptBR.settings.sources.title}
+        </h1>
+        <p className="text-texto2">{ptBR.settings.sources.description}</p>
+      </header>
+      {error ? (
+        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
+          {ptBR.settings.sources.loadError}
+        </p>
+      ) : null}
+      <SourcesForm sources={sources ?? []} />
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ import {
   connectChannelAction,
   logoutChannelAction,
   reconnectChannelAction,
-} from '@/app/(app)/configuracoes/whatsapp/actions';
+} from '@/app/(app)/ajustes/whatsapp/actions';
 
 type WhatsappConnectionProps = {
   channelId: string;

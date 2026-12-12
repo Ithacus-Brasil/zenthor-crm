@@ -13,10 +13,14 @@ describe('safeNextPath', () => {
     '/\n/example.com',
     '/\\/example.com',
   ])('returns the home path for unsafe input %s', (next) => {
-    expect(safeNextPath(next)).toBe('/');
+    expect(safeNextPath(next)).toBe('/tarefas');
   });
 
-  it.each(['/', '/contacts', '/contacts?page=2'])(
+  it('uses the new landing route when the root path is requested', () => {
+    expect(safeNextPath('/')).toBe('/tarefas');
+  });
+
+  it.each(['/tarefas', '/contacts', '/contacts?page=2'])(
     'accepts the local path %s',
     (next) => {
       expect(safeNextPath(next)).toBe(next);
@@ -66,7 +70,7 @@ describe('resolveAuthRedirect', () => {
         isAuthenticated: true,
         isActive: true,
       }),
-    ).toBe('/');
+    ).toBe('/tarefas');
   });
 
   it('does not redirect active users on protected paths', () => {

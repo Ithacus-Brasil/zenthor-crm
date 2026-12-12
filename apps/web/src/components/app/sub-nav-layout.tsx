@@ -1,0 +1,63 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+import type { SubNavGroup } from '@/lib/navigation';
+
+type SubNavLayoutProps = {
+  children: ReactNode;
+  groups: SubNavGroup[];
+  navigationLabel: string;
+  title: string;
+};
+
+export function SubNavLayout({
+  children,
+  groups,
+  navigationLabel,
+  title,
+}: SubNavLayoutProps) {
+  const pathname = usePathname();
+
+  return (
+    <div className="-mx-8 -my-6 flex min-h-full min-w-0">
+      <aside className="w-[248px] shrink-0 border-r border-fio bg-branco px-3 py-6">
+        <h1 className="px-3 text-xl font-bold text-marinho">{title}</h1>
+        <nav aria-label={navigationLabel} className="mt-7 space-y-6">
+          {groups.map((group) => (
+            <section key={group.label}>
+              <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-texto2">
+                {group.label}
+              </h2>
+              <ul className="mt-2 space-y-1">
+                {group.items.map((item) => {
+                  const isActive =
+                    pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
+
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        aria-current={isActive ? 'page' : undefined}
+                        className={cn(
+                          'block rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
+                          isActive ? 'bg-faixa' : 'hover:bg-fundo',
+                        )}
+                        href={item.href}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0 flex-1 bg-fundo px-8 py-6">{children}</div>
+    </div>
+  );
+}

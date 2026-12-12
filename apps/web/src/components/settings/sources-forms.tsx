@@ -15,7 +15,7 @@ import {
   addSourceDetailAction,
   setSourceDetailActiveAction,
   updateSourceDetailAction,
-} from '@/app/(app)/configuracoes/pipeline-actions';
+} from '@/app/(app)/ajustes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { useFormAction } from '@/components/forms/use-form-action';
 import type { SourceType } from '@/lib/settings/schemas';

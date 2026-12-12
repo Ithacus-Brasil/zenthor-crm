@@ -14,6 +14,20 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: resolve(process.cwd(), '../..'),
   transpilePackages: ['@zenthor/core', '@zenthor/db'],
   env: clientSentryEnv,
+  async redirects() {
+    return [
+      { source: '/meu-dia', destination: '/tarefas', permanent: true },
+      { source: '/listas', destination: '/contatos/listas', permanent: true },
+      { source: '/dashboard', destination: '/painel', permanent: true },
+      { source: '/agente-ia', destination: '/ia', permanent: true },
+      { source: '/configuracoes', destination: '/ajustes', permanent: true },
+      {
+        source: '/configuracoes/:path+',
+        destination: '/ajustes/:path+',
+        permanent: true,
+      },
+    ];
+  },
   webpack(config) {
     config.resolve.extensionAlias = {
       ...config.resolve.extensionAlias,

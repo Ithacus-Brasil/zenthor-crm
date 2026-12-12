@@ -21,7 +21,7 @@ import {
   createUserAction,
   updateUserActiveAction,
   updateUserRoleAction,
-} from '@/app/(app)/configuracoes/actions';
+} from '@/app/(app)/ajustes/actions';
 import type { UserRole } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { FormActionState } from '@/lib/forms';

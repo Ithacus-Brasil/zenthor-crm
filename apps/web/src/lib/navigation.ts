@@ -1,15 +1,14 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Box,
   Bot,
   CalendarDays,
-  Gauge,
-  Kanban,
-  List,
+  ChartColumn,
   MessageCircle,
-  Settings,
-  Sun,
-  UsersRound,
-  Bike,
+  SlidersHorizontal,
+  SquareCheck,
+  SquareKanban,
+  Users,
 } from 'lucide-react';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -20,25 +19,35 @@ export type NavItem = {
   anyOf?: string[];
 };
 
+export type SubNavItem = {
+  href: string;
+  label: string;
+  anyOf?: string[];
+};
+
+export type SubNavGroup = {
+  label: string;
+  items: SubNavItem[];
+};
+
 export const navItems: NavItem[] = [
-  { href: '/meu-dia', label: ptBR.nav.meuDia, icon: Sun },
   { href: '/conversas', label: ptBR.nav.conversas, icon: MessageCircle },
-  { href: '/pipeline', label: ptBR.nav.pipeline, icon: Kanban },
-  { href: '/contatos', label: ptBR.nav.contatos, icon: UsersRound },
+  { href: '/contatos', label: ptBR.nav.contatos, icon: Users },
+  { href: '/pipeline', label: ptBR.nav.pipeline, icon: SquareKanban },
   { href: '/agenda', label: ptBR.nav.agenda, icon: CalendarDays },
-  { href: '/listas', label: ptBR.nav.listas, icon: List },
-  { href: '/estoque', label: ptBR.nav.estoque, icon: Bike },
-  { href: '/dashboard', label: ptBR.nav.dashboard, icon: Gauge },
+  { href: '/tarefas', label: ptBR.nav.tarefas, icon: SquareCheck },
+  { href: '/estoque', label: ptBR.nav.estoque, icon: Box },
+  { href: '/painel', label: ptBR.nav.painel, icon: ChartColumn },
   {
-    href: '/agente-ia',
-    label: ptBR.nav.agenteIa,
+    href: '/ia',
+    label: ptBR.nav.ia,
     icon: Bot,
     anyOf: ['ai.configure'],
   },
   {
-    href: '/configuracoes',
-    label: ptBR.nav.configuracoes,
-    icon: Settings,
+    href: '/ajustes',
+    label: ptBR.nav.ajustes,
+    icon: SlidersHorizontal,
     anyOf: [
       'settings.edit',
       'users.manage',
@@ -50,7 +59,10 @@ export const navItems: NavItem[] = [
   },
 ];
 
-export function canAccess(item: NavItem, permissions: string[]): boolean {
+export function canAccess(
+  item: Pick<NavItem, 'anyOf'>,
+  permissions: string[],
+): boolean {
   return (
     item.anyOf === undefined ||
     item.anyOf.some((permission) => permissions.includes(permission))

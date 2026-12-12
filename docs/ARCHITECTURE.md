@@ -49,7 +49,7 @@ Three deployables, two environments (`staging`, `production`), each with its own
 - **Data access:** Server Components and Server Actions use the user's session, so **RLS is the security boundary** (brief §6). The service-role key is never used in the web app except in the admin-only user-management action (creating Auth users), which re-checks the role server-side.
 - **Realtime:** client components subscribe to Supabase Realtime `postgres_changes` (RLS-filtered) for `messages`, `conversations`, `contacts`, `notifications`, and to a Broadcast channel for typing indicators and WhatsApp connection status (NFR-10).
 - **i18n:** UI strings in pt-BR, kept in `apps/web/src/i18n/pt-BR.ts` (single locale, but centralised). Dates `DD/MM/YYYY`, `R$` via `Intl` with `pt-BR`, timezone `America/Sao_Paulo` for all rendering and for every "day" computation (D-09).
-- **Main areas (navigation):** Meu dia · Conversas · Pipeline · Contatos · Agenda · Listas · Estoque · Dashboard · Agente IA · Configurações.
+- **Main areas (navigation):** Conversas · Contatos · Pipeline · Agenda · Tarefas · Estoque · Painel · IA · Ajustes.
 - **Design tokens (T1.8):** color, typography, radius, and floating-layer tokens live in `apps/web/src/app/globals.css`.
 
 ## 4. WhatsApp connector (`apps/worker`, channel layer)
@@ -74,7 +74,7 @@ Three deployables, two environments (`staging`, `production`), each with its own
 - **Session persistence (NFR-01):** Baileys auth state (creds + signal keys) stored in the `channel_auth_state` table (service-role only) instead of files, so a container restart or redeploy does not need a new QR scan.
 - **QR / status (CHAT-01, SET-03):** the worker writes `channels.status` (`disconnected | qr_pending | connecting | connected | logged_out`) and the current QR string (short-lived) to `channels`; the admin Settings page renders it as a QR code via Realtime. Admin actions (connect, reconnect, logout) are rows in `channel_commands` that the worker consumes.
 - **History sync (CHAT-02):** `syncFullHistory: false` until T4.5 implements controlled history import; history batches are then upserted idempotently by `(channel_id, provider_message_id)`; contacts are created for 1:1 chats only (groups ignored, D-12). Imported conversations land in the Sales inbox with stage "Novo lead" only if they have no won/lost data — see D-13.
-- **Reconnect (NFR-02):** exponential back-off reconnect; if not `connected` for 5 minutes, log an error and persist `channels.last_error`. In-app and email alerts are deferred to the notifications milestone; status remains visible in the top bar.
+- **Reconnect (NFR-02):** exponential back-off reconnect; if not `connected` for 5 minutes, log an error and persist `channels.last_error`. In-app and email alerts are deferred to the notifications milestone; disconnected status remains visible in a content alert.
 - **Linked-device coexistence (NFR-08):** we register as one extra linked device; we never log out other devices and never mark messages as read on WhatsApp automatically (read receipts are sent only when a user opens the conversation, configurable).
 - **Inbound pipeline (NFR-03):** every event is written to Postgres **before** anything else happens (message row, then contact/conversation upsert, then jobs: media download, AI turn). The CRM UI reads only from the database.
 - **Ad referral (CONT-04):** `contextInfo.externalAdReply` / referral data from click-to-WhatsApp messages stored in `contacts.ad_referral` (first touch) and on the message.

@@ -2,116 +2,72 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Menu } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import type { CurrentUser } from '@/lib/auth/current-user';
 import { cn } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { visibleNavItems, type NavItem } from '@/lib/navigation';
+import { BrandSymbol } from './brand-symbol';
+import { AppUserMenu } from './app-user-menu';
 
 type AppSidebarProps = {
-  permissions: string[];
+  user: CurrentUser;
 };
 
-type NavigationLinksProps = {
-  items: NavItem[];
-  pathname: string;
-  onNavigate?: () => void;
-  className?: string;
-};
+function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const Icon = item.icon;
+  const isActive =
+    pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-function NavigationLinks({
-  items,
-  pathname,
-  onNavigate,
-  className,
-}: NavigationLinksProps) {
   return (
-    <nav
-      aria-label={ptBR.shell.primaryNavigation}
-      className={cn('flex-1 p-3', className)}
+    <Link
+      aria-current={isActive ? 'page' : undefined}
+      className={cn(
+        'relative flex h-12 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-1 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-branco',
+        isActive
+          ? 'bg-branco/12 text-branco'
+          : 'text-faixa/75 hover:text-faixa',
+      )}
+      href={item.href}
     >
-      <ul className="space-y-1">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href;
-
-          return (
-            <li key={item.href}>
-              <Link
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors',
-                  isActive
-                    ? 'bg-faixa font-medium text-marinho'
-                    : 'text-texto2 hover:bg-fundo hover:text-marinho',
-                )}
-                href={item.href}
-                onClick={onNavigate}
-              >
-                <Icon aria-hidden="true" size={18} />
-                <span>{item.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+      {isActive ? (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-verde"
+        />
+      ) : null}
+      <Icon aria-hidden="true" size={20} strokeWidth={2} />
+      <span className="max-w-full truncate">{item.label}</span>
+    </Link>
   );
 }
 
-export function AppSidebar({ permissions }: AppSidebarProps) {
+export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-  const items = visibleNavItems(permissions);
-
-  useEffect(() => {
-    setIsOpen(false);
-  }, [pathname]);
+  const items = visibleNavItems(user.permissions);
+  const settings = items.find(({ href }) => href === '/ajustes');
+  const primaryItems = items.filter(({ href }) => href !== '/ajustes');
 
   return (
-    <>
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-fio bg-white md:flex">
-        <div className="flex h-16 items-center px-6 text-lg font-semibold text-marinho">
-          {ptBR.shell.brand}
-        </div>
-        <NavigationLinks items={items} pathname={pathname} />
-      </aside>
-
-      <Sheet open={isOpen} onOpenChange={setIsOpen}>
-        <SheetTrigger asChild>
-          <Button
-            aria-label={ptBR.shell.openMenu}
-            className="fixed left-3 top-3 z-30 md:hidden"
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <Menu aria-hidden="true" />
-          </Button>
-        </SheetTrigger>
-        <SheetContent
-          closeLabel={ptBR.shell.closeMenu}
-          className="flex min-h-0 flex-col gap-0 p-0"
-          side="left"
-        >
-          <div className="flex h-16 shrink-0 items-center px-5">
-            <SheetTitle>{ptBR.shell.brand}</SheetTitle>
-          </div>
-          <NavigationLinks
-            className="min-h-0 overflow-y-auto"
-            items={items}
-            onNavigate={() => setIsOpen(false)}
-            pathname={pathname}
-          />
-        </SheetContent>
-      </Sheet>
-    </>
+    <aside className="flex h-screen w-[88px] shrink-0 flex-col items-center bg-marinho px-3 py-5">
+      <Link
+        aria-label={ptBR.shell.brand}
+        className="mb-5 flex h-11 w-full shrink-0 items-center justify-center"
+        href="/tarefas"
+      >
+        <BrandSymbol size={44} />
+      </Link>
+      <nav
+        aria-label={ptBR.shell.primaryNavigation}
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+      >
+        {primaryItems.map((item) => (
+          <SidebarLink item={item} key={item.href} pathname={pathname} />
+        ))}
+      </nav>
+      <div className="mt-4 flex w-full shrink-0 flex-col items-center gap-3">
+        {settings ? <SidebarLink item={settings} pathname={pathname} /> : null}
+        <AppUserMenu user={user} />
+      </div>
+    </aside>
   );
 }

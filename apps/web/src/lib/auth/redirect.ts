@@ -1,18 +1,21 @@
 const INTERNAL_ORIGIN = 'http://internal.invalid';
+const DEFAULT_POST_LOGIN_PATH = '/tarefas';
 
 export function safeNextPath(next: string | null | undefined): string {
   if (!next?.startsWith('/')) {
-    return '/';
+    return DEFAULT_POST_LOGIN_PATH;
   }
 
   try {
     const url = new URL(next, INTERNAL_ORIGIN);
     if (url.origin !== INTERNAL_ORIGIN) {
-      return '/';
+      return DEFAULT_POST_LOGIN_PATH;
     }
-    return `${url.pathname}${url.search}${url.hash}`;
+    const pathname =
+      url.pathname === '/' ? DEFAULT_POST_LOGIN_PATH : url.pathname;
+    return `${pathname}${url.search}${url.hash}`;
   } catch {
-    return '/';
+    return DEFAULT_POST_LOGIN_PATH;
   }
 }
 
@@ -38,7 +41,7 @@ export function resolveAuthRedirect({
   }
 
   if (isAuthenticated && pathname === '/login') {
-    return '/';
+    return '/tarefas';
   }
 
   return null;

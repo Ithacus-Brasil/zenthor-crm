@@ -18,7 +18,7 @@ import {
   saveAutoLostDaysAction,
   setPipelineStageActiveAction,
   updatePipelineStageAction,
-} from '@/app/(app)/configuracoes/pipeline-actions';
+} from '@/app/(app)/ajustes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { useFormAction } from '@/components/forms/use-form-action';
 import type { PipelinePhase } from '@/lib/settings/schemas';

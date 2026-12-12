@@ -28,6 +28,7 @@ _Last updated: 12/12/2026_
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
 - T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
+- T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
 - T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
 - T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.

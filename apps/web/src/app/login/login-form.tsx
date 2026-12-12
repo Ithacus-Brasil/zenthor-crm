@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import { BrandSymbol } from '@/components/app/brand-symbol';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -34,10 +35,13 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-fundo p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Entrar</CardTitle>
-          <CardDescription>
+      <Card className="w-full max-w-[400px] rounded-card border border-fio bg-branco shadow-none">
+        <CardHeader className="items-center text-center">
+          <div className="mb-2 flex size-12 items-center justify-center rounded-control bg-marinho">
+            <BrandSymbol size={32} />
+          </div>
+          <CardTitle className="text-page-title">Entrar</CardTitle>
+          <CardDescription className="text-[13px] text-texto2">
             Acesse o Zenthor CRM com seu e-mail e senha.
           </CardDescription>
         </CardHeader>
@@ -70,7 +74,12 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
                 {errorMessage}
               </p>
             ) : null}
-            <Button className="w-full" disabled={isPending} type="submit">
+            <Button
+              className="w-full"
+              disabled={isPending}
+              type="submit"
+              variant="primary"
+            >
               Entrar
             </Button>
           </form>

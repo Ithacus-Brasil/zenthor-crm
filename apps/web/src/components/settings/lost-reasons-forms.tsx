@@ -16,7 +16,7 @@ import {
   deleteLostReasonAction,
   setLostReasonActiveAction,
   updateLostReasonAction,
-} from '@/app/(app)/configuracoes/pipeline-actions';
+} from '@/app/(app)/ajustes/pipeline-actions';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { useFormAction } from '@/components/forms/use-form-action';
 import { ptBR } from '@/lib/i18n/pt-BR';
