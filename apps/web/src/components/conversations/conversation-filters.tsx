@@ -1,0 +1,317 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { Search, X } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Chip } from '@/components/ui/chip';
+import { Input } from '@/components/ui/input';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import type { ConversationFilters } from '@/lib/conversations/filters';
+import type {
+  ConversationProfileOption,
+  ConversationStageOption,
+} from '@/lib/conversations/page-data';
+
+type AdditionalFilter = 'responsavel' | 'etapa' | 'origem';
+type FilterOption = { value: string; label: string };
+
+type ConversationFiltersProps = {
+  filters: ConversationFilters;
+  unreadCount: number;
+  stages: ConversationStageOption[];
+  profiles: ConversationProfileOption[];
+};
+
+function filterHref(pathname: string, params: URLSearchParams) {
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+export function ConversationFiltersToolbar({
+  filters,
+  unreadCount,
+  stages,
+  profiles,
+}: ConversationFiltersProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState(filters.q ?? '');
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedFilter, setSelectedFilter] = useState<AdditionalFilter | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setSearch(filters.q ?? '');
+  }, [filters.q]);
+
+  useEffect(() => {
+    const value = search.trim();
+    if (value === (filters.q ?? '')) return;
+
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (value) {
+        params.set('q', value);
+      } else {
+        params.delete('q');
+      }
+      router.replace(filterHref(pathname, params), { scroll: false });
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [filters.q, pathname, router, search, searchParams]);
+
+  function setFocus(focus: ConversationFilters['f']) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (focus === 'all') {
+      params.delete('f');
+    } else {
+      params.set('f', focus);
+    }
+    router.push(filterHref(pathname, params), { scroll: false });
+  }
+
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams(searchParams.toString());
+    const value = search.trim();
+    if (value) {
+      params.set('q', value);
+    } else {
+      params.delete('q');
+    }
+    router.replace(filterHref(pathname, params), { scroll: false });
+  }
+
+  const definitions: {
+    key: AdditionalFilter;
+    label: string;
+    options: FilterOption[];
+  }[] = [
+    {
+      key: 'responsavel',
+      label: ptBR.conversations.assignee,
+      options: [
+        { value: 'eu', label: ptBR.contacts.filters.me },
+        { value: 'nenhum', label: ptBR.conversations.noAssignee },
+        { value: 'ia', label: 'IA' },
+        ...profiles.map((profile) => ({
+          value: profile.id,
+          label: profile.full_name,
+        })),
+      ],
+    },
+    {
+      key: 'etapa',
+      label: ptBR.conversations.stage,
+      options: [
+        {
+          value: 'fora',
+          label: ptBR.conversations.outsidePipeline,
+        },
+        ...stages.map((stage) => ({ value: stage.id, label: stage.name })),
+      ],
+    },
+    {
+      key: 'origem',
+      label: ptBR.conversations.source,
+      options: (['seeds', 'nets', 'spears'] as const).map((source) => ({
+        value: source,
+        label: ptBR.settings.sources.groups[source],
+      })),
+    },
+  ];
+
+  function optionLabel(key: AdditionalFilter, value: string) {
+    return definitions
+      .find((definition) => definition.key === key)
+      ?.options.find((option) => option.value === value)?.label;
+  }
+
+  const activeFilters: { key: AdditionalFilter; label: string }[] = [];
+  if (filters.responsavel) {
+    activeFilters.push({
+      key: 'responsavel',
+      label: `${ptBR.conversations.assignee}: ${
+        optionLabel('responsavel', filters.responsavel) ?? ptBR.contacts.unknown
+      }`,
+    });
+  }
+  if (filters.etapa) {
+    activeFilters.push({
+      key: 'etapa',
+      label: `${ptBR.conversations.stage}: ${
+        optionLabel('etapa', filters.etapa) ?? ptBR.contacts.unknown
+      }`,
+    });
+  }
+  if (filters.origem) {
+    activeFilters.push({
+      key: 'origem',
+      label: `${ptBR.conversations.source}: ${
+        optionLabel('origem', filters.origem) ?? ptBR.contacts.unknown
+      }`,
+    });
+  }
+
+  function removeFilter(key: AdditionalFilter) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete(key);
+    router.push(filterHref(pathname, params), { scroll: false });
+  }
+
+  function applyFilter(key: AdditionalFilter, value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set(key, value);
+    router.push(filterHref(pathname, params), { scroll: false });
+    setIsOpen(false);
+    setSelectedFilter(null);
+  }
+
+  const selectedDefinition = definitions.find(
+    ({ key }) => key === selectedFilter,
+  );
+
+  return (
+    <div className="space-y-2 border-b border-fio px-3 py-3">
+      <form className="relative" onSubmit={applySearch}>
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
+          size={16}
+        />
+        <Input
+          aria-label={ptBR.conversations.search}
+          className="h-9 bg-branco pl-9 text-[13px]"
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={ptBR.conversations.search}
+          type="search"
+          value={search}
+        />
+      </form>
+
+      <div className="flex min-w-0 gap-1 overflow-x-auto pb-0.5">
+        <Chip
+          className="h-7 shrink-0 px-2 text-[11px]"
+          onClick={() => setFocus('all')}
+          selected={filters.f === 'all'}
+        >
+          {ptBR.conversations.all}
+        </Chip>
+        <Chip
+          className="h-7 shrink-0 px-2 text-[11px]"
+          onClick={() => setFocus('unread')}
+          selected={filters.f === 'unread'}
+        >
+          {ptBR.conversations.unread} · {unreadCount}
+        </Chip>
+        <Chip
+          className="h-7 shrink-0 px-2 text-[11px]"
+          onClick={() => setFocus('mine')}
+          selected={filters.f === 'mine'}
+        >
+          {ptBR.conversations.mine}
+        </Chip>
+        <Chip
+          className="h-7 shrink-0 px-2 text-[11px]"
+          onClick={() => setFocus('ai')}
+          selected={filters.f === 'ai'}
+        >
+          {ptBR.conversations.aiAttending}
+        </Chip>
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {activeFilters.map(({ key, label }) => (
+          <button
+            aria-label={`${ptBR.conversations.removeFilter} ${label}`}
+            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-[11px] font-medium text-marinho hover:bg-faixa"
+            key={key}
+            onClick={() => removeFilter(key)}
+            type="button"
+          >
+            <span className="truncate">{label}</span>
+            <X aria-hidden="true" className="shrink-0" size={13} />
+          </button>
+        ))}
+
+        <div className="relative">
+          <button
+            aria-expanded={isOpen}
+            aria-haspopup="dialog"
+            className="inline-flex h-7 items-center rounded-full px-2 text-[12px] font-medium text-marinho hover:bg-faixa"
+            onClick={() => {
+              setIsOpen((open) => !open);
+              setSelectedFilter(null);
+            }}
+            type="button"
+          >
+            {ptBR.conversations.addFilter}
+          </button>
+          {isOpen ? (
+            <>
+              <button
+                aria-label={ptBR.contacts.filters.close}
+                className="fixed inset-0 z-40 cursor-default"
+                onClick={() => setIsOpen(false)}
+                type="button"
+              />
+              <div
+                aria-label={ptBR.conversations.addFilter}
+                className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-2 shadow-floating"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setIsOpen(false);
+                }}
+                role="dialog"
+              >
+                {selectedDefinition ? (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1">
+                      <button
+                        className="rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-fundo"
+                        onClick={() => setSelectedFilter(null)}
+                        type="button"
+                      >
+                        {ptBR.contacts.filters.back}
+                      </button>
+                      <h2 className="px-2 py-2 text-section-title">
+                        {selectedDefinition.label}
+                      </h2>
+                    </div>
+                    {selectedDefinition.options.map((option) => (
+                      <button
+                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                        key={option.value}
+                        onClick={() =>
+                          applyFilter(selectedDefinition.key, option.value)
+                        }
+                        type="button"
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {definitions.map((definition) => (
+                      <button
+                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                        key={definition.key}
+                        onClick={() => setSelectedFilter(definition.key)}
+                        type="button"
+                      >
+                        {definition.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

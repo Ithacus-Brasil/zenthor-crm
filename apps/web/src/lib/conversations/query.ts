@@ -1,0 +1,261 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@zenthor/db';
+import {
+  buildConversationPageArgs,
+  type ConversationCursor,
+  type ConversationFilters,
+} from './filters';
+
+type ConversationRow = Database['public']['Tables']['conversations']['Row'];
+type ContactRow = Database['public']['Tables']['contacts']['Row'];
+type MessageRow = Database['public']['Tables']['messages']['Row'];
+type ProfileRow = Database['public']['Tables']['profiles']['Row'];
+type ProductRow = Database['public']['Tables']['products']['Row'];
+type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
+
+export type ConversationContact = Pick<
+  ContactRow,
+  | 'id'
+  | 'name'
+  | 'phone_e164'
+  | 'city'
+  | 'created_at'
+  | 'stage_id'
+  | 'assignee_kind'
+  | 'assignee_user_id'
+  | 'source_type'
+  | 'model_interest_id'
+  | 'opt_out'
+> & {
+  stage: Pick<StageRow, 'id' | 'name' | 'phase'> | null;
+  assignee: Pick<ProfileRow, 'id' | 'full_name'> | null;
+  model: Pick<ProductRow, 'id' | 'brand' | 'model' | 'version'> | null;
+};
+
+export type ConversationListRow = Pick<
+  ConversationRow,
+  | 'id'
+  | 'channel_id'
+  | 'contact_id'
+  | 'inbox'
+  | 'unread_count'
+  | 'last_message_at'
+  | 'last_message_preview'
+  | 'last_message_direction'
+  | 'ai_paused'
+  | 'contact_typing_at'
+> & {
+  contact: ConversationContact | null;
+};
+
+export type ConversationMessageRow = Pick<
+  MessageRow,
+  | 'id'
+  | 'conversation_id'
+  | 'direction'
+  | 'sender_kind'
+  | 'sender_user_id'
+  | 'type'
+  | 'body'
+  | 'caption'
+  | 'status'
+  | 'error'
+  | 'created_at'
+  | 'wa_timestamp'
+  | 'client_id'
+  | 'media_path'
+  | 'media_mime'
+  | 'media_size'
+  | 'media_status'
+  | 'media_duration_s'
+  | 'transcript'
+  | 'quoted_message_id'
+  | 'quoted_provider_message_id'
+> & {
+  sender: Pick<ProfileRow, 'id' | 'full_name'> | null;
+};
+
+export type ConversationPage = {
+  rows: ConversationListRow[];
+  hasMore: boolean;
+  cursor: ConversationCursor | null;
+};
+
+export type MessagePage = {
+  rows: ConversationMessageRow[];
+  hasMore: boolean;
+  cursor: { createdAt: string; id: string } | null;
+};
+
+const conversationFields = `
+  id,
+  channel_id,
+  contact_id,
+  inbox,
+  unread_count,
+  last_message_at,
+  last_message_preview,
+  last_message_direction,
+  ai_paused,
+  contact_typing_at,
+  contact:contacts!conversations_contact_id_fkey(
+    id,
+    name,
+    phone_e164,
+    city,
+    created_at,
+    stage_id,
+    assignee_kind,
+    assignee_user_id,
+    source_type,
+    model_interest_id,
+    opt_out,
+    stage:pipeline_stages!contacts_stage_id_fkey(id,name,phase),
+    assignee:profiles!contacts_assignee_user_id_fkey(id,full_name),
+    model:products!contacts_model_interest_id_fkey(id,brand,model,version)
+  )
+`;
+
+const messageFields = `
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  caption,
+  status,
+  error,
+  created_at,
+  wa_timestamp,
+  client_id,
+  media_path,
+  media_mime,
+  media_size,
+  media_status,
+  media_duration_s,
+  transcript,
+  quoted_message_id,
+  quoted_provider_message_id,
+  sender:profiles!messages_sender_user_id_fkey(id,full_name)
+`;
+
+export async function fetchConversationPage(
+  supabase: SupabaseClient<Database>,
+  filters: ConversationFilters,
+  cursor: ConversationCursor | null = null,
+  pageSize = 40,
+): Promise<ConversationPage> {
+  const { data: idRows, error: idError } = await supabase.rpc(
+    'list_conversation_page_ids',
+    buildConversationPageArgs(filters, cursor, pageSize),
+  );
+  if (idError) throw idError;
+
+  const hasMore = idRows.length > pageSize;
+  const pageIds = idRows.slice(0, pageSize).map(({ conversation_id }) => {
+    return conversation_id;
+  });
+  if (pageIds.length === 0) {
+    return { rows: [], hasMore: false, cursor: null };
+  }
+
+  const { data, error } = await supabase
+    .from('conversations')
+    .select(conversationFields)
+    .eq('inbox', 'sales')
+    .in('id', pageIds)
+    .returns<ConversationListRow[]>();
+  if (error) throw error;
+
+  const order = new Map(pageIds.map((id, index) => [id, index]));
+  const rows = [...data].sort(
+    (first, second) =>
+      (order.get(first.id) ?? Number.MAX_SAFE_INTEGER) -
+      (order.get(second.id) ?? Number.MAX_SAFE_INTEGER),
+  );
+  const last = rows.at(-1);
+
+  return {
+    rows,
+    hasMore,
+    cursor: last ? { lastMessageAt: last.last_message_at, id: last.id } : null,
+  };
+}
+
+export async function fetchConversationById(
+  supabase: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<ConversationListRow | null> {
+  const { data, error } = await supabase
+    .from('conversations')
+    .select(conversationFields)
+    .eq('id', conversationId)
+    .eq('inbox', 'sales')
+    .maybeSingle()
+    .returns<ConversationListRow>();
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchUnreadConversationCount(
+  supabase: SupabaseClient<Database>,
+): Promise<number> {
+  const { count, error } = await supabase
+    .from('conversations')
+    .select('id', { count: 'exact', head: true })
+    .eq('inbox', 'sales')
+    .gt('unread_count', 0);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function fetchConversationMessages(
+  supabase: SupabaseClient<Database>,
+  conversationId: string,
+  cursor: { createdAt: string; id: string } | null = null,
+  pageSize = 50,
+): Promise<MessagePage> {
+  let query = supabase
+    .from('messages')
+    .select(messageFields)
+    .eq('conversation_id', conversationId);
+
+  if (cursor) {
+    query = query.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+    );
+  }
+
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(pageSize + 1)
+    .returns<ConversationMessageRow[]>();
+  if (error) throw error;
+
+  const hasMore = data.length > pageSize;
+  const rows = data.slice(0, pageSize).reverse();
+  const oldest = rows[0];
+
+  return {
+    rows,
+    hasMore,
+    cursor: oldest ? { createdAt: oldest.created_at, id: oldest.id } : null,
+  };
+}
+
+export async function fetchConversationMessageById(
+  supabase: SupabaseClient<Database>,
+  messageId: string,
+): Promise<ConversationMessageRow | null> {
+  const { data, error } = await supabase
+    .from('messages')
+    .select(messageFields)
+    .eq('id', messageId)
+    .maybeSingle()
+    .returns<ConversationMessageRow>();
+  if (error) throw error;
+  return data;
+}

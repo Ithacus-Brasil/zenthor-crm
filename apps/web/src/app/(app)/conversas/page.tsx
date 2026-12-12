@@ -1,6 +1,39 @@
-import { PlaceholderPage } from '@/components/app/placeholder-page';
-import { ptBR } from '@/lib/i18n/pt-BR';
+import { ConversationsWorkspace } from '@/components/conversations/conversations-workspace';
+import { getCurrentUser } from '@/lib/auth/current-user';
+import { parseConversationFilters } from '@/lib/conversations/filters';
+import { loadConversationWorkspaceData } from '@/lib/conversations/page-data';
+import { createClient } from '@/lib/supabase/server';
 
-export default function ConversasPage() {
-  return <PlaceholderPage title={ptBR.nav.conversas} />;
+type ConversasPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function ConversasPage({
+  searchParams,
+}: ConversasPageProps) {
+  const [rawParams, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const filters = parseConversationFilters(rawParams);
+  const supabase = await createClient();
+  const data = await loadConversationWorkspaceData(supabase, filters, user.id);
+
+  return (
+    <ConversationsWorkspace
+      key="conversation-list"
+      currentUserId={user.id}
+      currentUserName={user.fullName}
+      filters={filters}
+      hasMoreMessages={false}
+      hasMoreRows={data.hasMore}
+      initialMessageCursor={null}
+      initialMessages={[]}
+      loadError={data.loadError}
+      messageLoadError={false}
+      profiles={data.profiles}
+      rowCursor={data.cursor}
+      rows={data.rows}
+      selectedConversation={null}
+      stages={data.stages}
+      unreadCount={data.unreadCount}
+    />
+  );
 }

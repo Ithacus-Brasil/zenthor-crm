@@ -1,12 +1,13 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
-type AvatarSize = 26 | 36 | 40 | 52 | 60;
+type AvatarSize = 26 | 36 | 40 | 48 | 52 | 60;
 
 const sizeClasses: Record<AvatarSize, string> = {
   26: 'size-[26px] text-[9px]',
   36: 'size-9 text-[11px]',
   40: 'size-10 text-xs',
+  48: 'size-12 text-sm',
   52: 'size-[52px] text-sm',
   60: 'size-[60px] text-base',
 };

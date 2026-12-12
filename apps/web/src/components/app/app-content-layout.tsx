@@ -14,11 +14,21 @@ export function AppContentLayout({
   children,
 }: AppContentLayoutProps) {
   const pathname = usePathname();
+  const isConversations =
+    pathname === '/conversas' || pathname.startsWith('/conversas/');
   const hasSubNavigation =
     pathname === '/ajustes' ||
     pathname.startsWith('/ajustes/') ||
     pathname === '/contatos' ||
     pathname.startsWith('/contatos/');
+
+  if (isConversations) {
+    return (
+      <div className="h-full min-h-0 min-w-0 w-full flex-1 overflow-hidden">
+        {children}
+      </div>
+    );
+  }
 
   if (hasSubNavigation) {
     return (
