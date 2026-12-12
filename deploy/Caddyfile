@@ -2,7 +2,7 @@
 	email ulisses@ithacusbrasil.com
 }
 
-staging.crm.ithacusbrasil.com {
+staging.crm.zenthorev.com.br {
 	encode zstd gzip
 	header {
 		X-Robots-Tag "noindex"
@@ -14,7 +14,7 @@ staging.crm.ithacusbrasil.com {
 	reverse_proxy web-staging:3000
 }
 
-crm.ithacusbrasil.com {
+crm.zenthorev.com.br {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"

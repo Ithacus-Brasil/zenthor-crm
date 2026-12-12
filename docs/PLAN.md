@@ -109,7 +109,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 | T11.1 | Sentry (web + worker), worker `/health`, "Sistema" admin page (heartbeats, queue depth, WhatsApp status), disconnect alerts by email + in-app | NFR-22, NFR-02 | Simulated disconnect >5 min alerts admins. |
 | T11.2 | Production compose profile and deploy hardening (staging stack built in T1.7) | NFR-06, §1.2 | Worker redeploys from CI without new QR scan. |
 | T11.3 | Backups (Supabase daily + weekly `pg_dump` action), performance pass with 50k seeded messages (indexes, query plans), LGPD anonymise contact action | NFR-21, NFR-12, NFR-20 | Chat list and thread load < 1 s on seeded data. |
-| T11.4 | Production environment (Supabase prod on Pro, web + worker prod containers on the same VPS) — **real number linked only after explicit approval** | §13.4, NFR-08 | Production deployed and documented; real number not linked until approved. |
+| T11.4 | Production environment (Supabase prod on Pro, web + worker prod containers on the same VPS) — deploy manually with `workflow_dispatch` from `main`; **real number linked only after explicit approval** | §13.4, NFR-08 | Production deployed and documented via manual dispatch from `main`; real number not linked until approved. |
 | T11.5 | Staging end-to-end run of the Definition-of-done scenario, final README/runbook | §13.3 | Inbound → AI → handoff → visit → confirmations → attended → won → dashboard verified on staging. |
 
 ## Requirement coverage

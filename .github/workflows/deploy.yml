@@ -28,7 +28,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Guard production deploys
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TARGET_REF: ${{ inputs.ref }}
+        shell: bash
+        run: |
+          if [[ "$TARGET_ENVIRONMENT" == "production" ]]; then
+            if [[ "$EVENT_NAME" != "workflow_dispatch" || "$TARGET_REF" != "main" ]]; then
+              echo "::error::Production deploys must be dispatched manually from main."
+              exit 1
+            fi
+          fi
+
   build:
+    needs: validate
     runs-on: ubuntu-latest
     permissions:
       contents: read

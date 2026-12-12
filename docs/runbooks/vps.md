@@ -93,6 +93,6 @@ For rollback, point `/opt/zenthor/current` to the previous release if needed, th
 SKIP_MIGRATIONS=1 SKIP_IMAGE_PULL=<0|1> /opt/zenthor/releases/<previous sha>/deploy/scripts/deploy.sh <env> <previous sha>
 ```
 
-Migrations are forward-only; a schema rollback requires a new forward migration. For production, use the `production` GitHub environment or `deploy.sh production <sha>` only after approval.
+Migrations are forward-only; a schema rollback requires a new forward migration. Pushes to `main` deploy staging only. Production deploys must use the Deploy GitHub Actions `workflow_dispatch` from `main` with `inputs.ref=main`; the current GitHub plan does not provide required environment reviewers.
 
-DNS is not live yet, so Caddy may log ACME issuance errors until the staging and production A records point to this VPS. Certificates should issue automatically after DNS propagates. If SSH access is lost, use the Hostinger hPanel browser terminal.
+The CRM domains `staging.crm.zenthorev.com.br` and `crm.zenthorev.com.br` use Registro.br for DNS and DNSSEC. DNS A records are not live yet, so Caddy may log ACME issuance errors until both records point to this VPS. Certificates should issue automatically after DNS propagates. If SSH access is lost, use the Hostinger hPanel browser terminal.

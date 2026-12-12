@@ -124,7 +124,7 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 | WhatsApp | test number | store's real number — **only after explicit human approval** |
 
 - **App VPS:** Hostinger KVM 2 in Campinas, Brazil, with Ubuntu 24.04, 2 vCPU, 8 GB RAM, and 100 GB NVMe. Docker Compose hosts the web app and worker; images are built in GitHub Actions, pushed to GHCR, and deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
-- **Migrations:** `supabase db push` from the VPS during deployment, using that environment's database URL. Staging deploys automatically on merge to `main`; production uses an approved manual workflow (`workflow_dispatch`). CI transfers migrations with the release but holds no database credentials.
+- **Migrations:** `supabase db push` from the VPS during deployment, using that environment's database URL. Pushes to `main` deploy staging only; production deploys require `workflow_dispatch` with `inputs.ref=main` because the GitHub plan does not provide required environment reviewers. CI transfers migrations with the release but holds no database credentials.
 - **Local development:** `supabase start` (Docker) + `pnpm dev`; the worker can run with a `FakeChannelProvider` (no WhatsApp) and a fake LLM provider so everything is testable offline.
 
 ## 9. Observability and operations (NFR-21…23)

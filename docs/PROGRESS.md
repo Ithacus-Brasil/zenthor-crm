@@ -40,7 +40,7 @@ _Last updated: 12/12/2026_
 | Item | Needed for | Status |
 |---|---|---|
 | Supabase account access (2 projects, São Paulo; production on Pro plan for backups) | T1.7, T11.4 | Partially resolved: staging project `zenthor-crm-staging` (`hpsqkcpljqrixylxevmy`) created in `sa-east-1` under Free org "Zenthor Staging" with public sign-ups disabled; production org "Zenthor Produção" remains on Free and must be upgraded to Pro before T11.4. |
-| VPS, domain, and DNS | T1.7, T4.3+, T11.2 | Hostinger VPS and staging domain are provisioned; DNS A records are not live. GitHub Actions is currently unavailable, so the manual deploy fallback is documented. |
+| VPS, domain, and DNS | T1.7, T4.3+, T11.2 | Hostinger VPS is provisioned; `crm.zenthorev.com.br` and `staging.crm.zenthorev.com.br` use Registro.br for DNS and DNSSEC. DNS A records are not live. Pushes to `main` deploy staging only; production requires `workflow_dispatch` from `main` because required environment reviewers are unavailable on the GitHub plan. |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
 | Test WhatsApp number + someone to scan the QR code | T4.3/T4.4 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |
