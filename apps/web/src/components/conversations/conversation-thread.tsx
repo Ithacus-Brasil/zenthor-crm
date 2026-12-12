@@ -288,125 +288,127 @@ export function ConversationThread({
         </p>
       ) : null}
 
-      <div
-        aria-label="Mensagens"
-        className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          const distanceFromBottom = Math.max(
-            0,
-            element.scrollHeight - element.scrollTop - element.clientHeight,
-          );
-          const wasAtBottom = stickToBottomRef.current;
-          const isAtBottom =
-            distanceFromBottom <= conversationReadBottomThresholdPx;
-          stickToBottomRef.current = isAtBottom;
-          onScrollDistanceChange(distanceFromBottom);
-          if (isAtBottom && !wasAtBottom) {
-            onReachedBottom(distanceFromBottom);
-          }
-          if (element.scrollTop < 60 && hasMoreMessages) {
-            void loadOlder();
-          }
-        }}
-        ref={scrollRef}
-        role="log"
-      >
-        {loadingOlder ? (
-          <p className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-branco px-3 py-1 text-[11px] text-texto2 shadow-sm">
-            {ptBR.conversations.message.loadingOlder}
-          </p>
-        ) : null}
-        {messages.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-[13px] text-texto2">
-            {ptBR.conversations.noMessages}
-          </div>
-        ) : (
-          messages.map((message, index) => {
-            if (message.type === 'reaction') return null;
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          aria-label="Mensagens"
+          className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            const distanceFromBottom = Math.max(
+              0,
+              element.scrollHeight - element.scrollTop - element.clientHeight,
+            );
+            const wasAtBottom = stickToBottomRef.current;
+            const isAtBottom =
+              distanceFromBottom <= conversationReadBottomThresholdPx;
+            stickToBottomRef.current = isAtBottom;
+            onScrollDistanceChange(distanceFromBottom);
+            if (isAtBottom && !wasAtBottom) {
+              onReachedBottom(distanceFromBottom);
+            }
+            if (element.scrollTop < 60 && hasMoreMessages) {
+              void loadOlder();
+            }
+          }}
+          ref={scrollRef}
+          role="log"
+        >
+          {loadingOlder ? (
+            <p className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-branco px-3 py-1 text-[11px] text-texto2 shadow-sm">
+              {ptBR.conversations.message.loadingOlder}
+            </p>
+          ) : null}
+          {messages.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-[13px] text-texto2">
+              {ptBR.conversations.noMessages}
+            </div>
+          ) : (
+            messages.map((message, index) => {
+              if (message.type === 'reaction') return null;
 
-            const day = formatMessageDay(message.created_at, new Date(now));
-            const previousDay =
-              index > 0
-                ? formatMessageDay(
-                    messages[index - 1]?.created_at,
-                    new Date(now),
-                  )
-                : null;
-            const showDay = day !== previousDay;
+              const day = formatMessageDay(message.created_at, new Date(now));
+              const previousDay =
+                index > 0
+                  ? formatMessageDay(
+                      messages[index - 1]?.created_at,
+                      new Date(now),
+                    )
+                  : null;
+              const showDay = day !== previousDay;
 
-            if (message.sender_kind === 'system') {
+              if (message.sender_kind === 'system') {
+                return (
+                  <div key={message.id}>
+                    {showDay ? <DaySeparator label={day} /> : null}
+                    <div className="flex justify-center py-1">
+                      <p className="max-w-[80%] rounded-full bg-faixa px-3 py-1.5 text-center text-[12px] text-texto2">
+                        {message.body}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              const outgoing = message.direction === 'out';
+              const kind = messageKind(message);
+              const KindIcon = kind?.icon;
+              const label = senderLabel(message, currentUserName);
+
               return (
                 <div key={message.id}>
                   {showDay ? <DaySeparator label={day} /> : null}
-                  <div className="flex justify-center py-1">
-                    <p className="max-w-[80%] rounded-full bg-faixa px-3 py-1.5 text-center text-[12px] text-texto2">
-                      {message.body}
-                    </p>
+                  <div
+                    className={`flex py-1 ${
+                      outgoing ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    <article
+                      className={`max-w-[65%] rounded-xl px-3 py-2.5 ${
+                        outgoing
+                          ? 'bg-faixa text-marinho'
+                          : 'border border-fio bg-branco text-marinho'
+                      }`}
+                    >
+                      {label ? (
+                        <p className="mb-1 text-[11px] font-medium text-texto2">
+                          {label}
+                        </p>
+                      ) : null}
+                      {kind && KindIcon ? (
+                        <div className="flex items-center gap-2 text-[14px]">
+                          <KindIcon
+                            aria-hidden="true"
+                            className="shrink-0 text-texto2"
+                            size={17}
+                          />
+                          <span>{kind.label}</span>
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-[14px]">
+                          {message.body}
+                        </p>
+                      )}
+                      {kind && message.caption ? (
+                        <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">
+                          {message.caption}
+                        </p>
+                      ) : null}
+                      <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-texto2">
+                        <time>{formatMessageTime(message.created_at)}</time>
+                        {outgoing ? (
+                          <MessageStatus
+                            message={message}
+                            onRetry={() => void onRetry(message)}
+                          />
+                        ) : null}
+                      </div>
+                    </article>
                   </div>
                 </div>
               );
-            }
-
-            const outgoing = message.direction === 'out';
-            const kind = messageKind(message);
-            const KindIcon = kind?.icon;
-            const label = senderLabel(message, currentUserName);
-
-            return (
-              <div key={message.id}>
-                {showDay ? <DaySeparator label={day} /> : null}
-                <div
-                  className={`flex py-1 ${
-                    outgoing ? 'justify-end' : 'justify-start'
-                  }`}
-                >
-                  <article
-                    className={`max-w-[65%] rounded-xl px-3 py-2.5 ${
-                      outgoing
-                        ? 'bg-faixa text-marinho'
-                        : 'border border-fio bg-branco text-marinho'
-                    }`}
-                  >
-                    {label ? (
-                      <p className="mb-1 text-[11px] font-medium text-texto2">
-                        {label}
-                      </p>
-                    ) : null}
-                    {kind && KindIcon ? (
-                      <div className="flex items-center gap-2 text-[14px]">
-                        <KindIcon
-                          aria-hidden="true"
-                          className="shrink-0 text-texto2"
-                          size={17}
-                        />
-                        <span>{kind.label}</span>
-                      </div>
-                    ) : (
-                      <p className="whitespace-pre-wrap break-words text-[14px]">
-                        {message.body}
-                      </p>
-                    )}
-                    {kind && message.caption ? (
-                      <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">
-                        {message.caption}
-                      </p>
-                    ) : null}
-                    <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-texto2">
-                      <time>{formatMessageTime(message.created_at)}</time>
-                      {outgoing ? (
-                        <MessageStatus
-                          message={message}
-                          onRetry={() => void onRetry(message)}
-                        />
-                      ) : null}
-                    </div>
-                  </article>
-                </div>
-              </div>
-            );
-          })
-        )}
+            })
+          )}
+        </div>
         {newMessagesCount > 0 ? (
           <button
             className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-marinho px-4 py-2 text-[12px] font-medium text-branco shadow-md"
