@@ -1,6 +1,7 @@
 'use client';
 
 import { Info, X } from 'lucide-react';
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -117,9 +118,23 @@ function Modal({
   subtitle,
   title,
 }: ModalProps) {
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const returnFocusTarget = returnFocusRef.current;
+          returnFocusRef.current = null;
+          if (returnFocusTarget?.isConnected) returnFocusTarget.focus();
+        }}
+        onOpenAutoFocus={() => {
+          const activeElement = document.activeElement;
+          returnFocusRef.current =
+            activeElement instanceof HTMLElement ? activeElement : null;
+        }}
+      >
         <ModalHeader subtitle={subtitle} title={title} />
         {info ? <InfoStrip>{info}</InfoStrip> : null}
         {children}

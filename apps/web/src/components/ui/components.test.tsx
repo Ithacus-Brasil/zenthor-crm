@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -162,6 +162,37 @@ describe('shared UI components', () => {
     render(<ModalFixture />);
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('restores focus to the opener after closing with Escape', async () => {
+    function ModalWithOpener() {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <>
+          <button onClick={() => setOpen(true)} type="button">
+            Abrir motivo
+          </button>
+          <Modal onOpenChange={setOpen} open={open} title="Motivo da perda">
+            <p>Selecione um motivo.</p>
+          </Modal>
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+
+    render(<ModalWithOpener />);
+    const opener = screen.getByRole('button', { name: 'Abrir motivo' });
+    opener.focus();
+    await user.click(opener);
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    });
   });
 
   it('hides the unread badge when there are no unread messages', () => {
