@@ -1587,6 +1587,10 @@ export type Database = {
         Args: { p_error: string; p_id: string; p_retry_at: string };
         Returns: undefined;
       };
+      fail_outbound_ack: {
+        Args: { p_channel_id: string; p_provider_message_id: string };
+        Returns: undefined;
+      };
       has_permission: { Args: { p: string }; Returns: boolean };
       ingest_inbound_message: {
         Args: { p_channel_id: string; p_import?: boolean; p_message: Json };
