@@ -165,6 +165,25 @@ describe('normalizeBaileysMessage', () => {
     });
   });
 
+  it('folds an existing delivery receipt into a fromMe message', () => {
+    const message = fixture(
+      { conversation: 'Entregue' },
+      {
+        key: {
+          remoteJid: '5511991234567@s.whatsapp.net',
+          fromMe: true,
+          id: 'outbound-receipt-1',
+        },
+        status: 4,
+      },
+    );
+
+    expect(normalizeBaileysMessage(message)).toMatchObject({
+      fromMe: true,
+      status: 'read',
+    });
+  });
+
   it('maps image and video messages with captions and media metadata', () => {
     const image = normalizeBaileysMessage(
       fixture({

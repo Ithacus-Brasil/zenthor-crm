@@ -75,6 +75,7 @@ export type InboundMessage = {
   chatJid: string;
   phoneE164: string | null;
   fromMe: boolean;
+  status?: 'sent' | 'delivered' | 'read';
   timestamp: Date;
   pushName: string | null;
   type: MessageType;

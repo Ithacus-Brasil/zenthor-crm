@@ -470,6 +470,7 @@ select is(
         "fromMe":true,
         "timestamp":"2026-12-12T12:02:00Z",
         "pushName":null,
+        "status":"delivered",
         "type":"text",
         "body":"Perfeito",
         "caption":null,
@@ -520,8 +521,8 @@ select is(
     from public.messages
     where provider_message_id = 'out-001'
   ),
-  'sent',
-  'other-device message starts as sent'
+  'delivered',
+  'other-device message records its existing delivery receipt'
 );
 
 select is(

@@ -119,6 +119,12 @@ declare
   v_phone_e164 text := nullif(p_message ->> 'phoneE164', '');
   v_push_name text := nullif(p_message ->> 'pushName', '');
   v_from_me boolean := coalesce((p_message ->> 'fromMe')::boolean, false);
+  v_status public.message_status := case
+    when v_from_me and p_message ->> 'status' in ('delivered', 'read')
+      then (p_message ->> 'status')::public.message_status
+    when v_from_me then 'sent'::public.message_status
+    else 'received'::public.message_status
+  end;
   v_type public.message_type := coalesce(
     nullif(p_message ->> 'type', ''),
     'unsupported'
@@ -331,10 +337,7 @@ begin
     end,
     v_location,
     v_provider_message_id,
-    case
-      when v_from_me then 'sent'::public.message_status
-      else 'received'::public.message_status
-    end,
+    v_status,
     (
       select quoted.id
       from public.messages as quoted

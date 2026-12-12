@@ -216,11 +216,13 @@ export function normalizeBaileysMessage(
       ? null
       : (jidPhone(keyObject?.senderPn) ??
         jidPhone(keyObject?.participantPn)));
+  const status = fromMe ? mapBaileysStatus(waMessage.status) : null;
   const message: InboundMessage = {
     providerMessageId,
     chatJid,
     phoneE164,
     fromMe,
+    ...(status ? { status } : {}),
     timestamp: messageDate(waMessage.messageTimestamp),
     pushName: fromMe ? null : (waMessage.pushName ?? null),
     type: 'unsupported' as MessageType,
