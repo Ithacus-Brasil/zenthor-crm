@@ -54,7 +54,8 @@ export function ComponentGallery() {
   const [period, setPeriod] = useState('novos');
   const [automatic, setAutomatic] = useState(true);
   const [model, setModel] = useState('z400');
-  const [lostReason, setLostReason] = useState('preco');
+  const [inlineLostReason, setInlineLostReason] = useState('preco');
+  const [modalLostReason, setModalLostReason] = useState('preco');
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -283,7 +284,7 @@ export function ComponentGallery() {
           <RadioCard
             ariaLabel="Motivo da perda"
             name="gallery-lost-reason"
-            onValueChange={setLostReason}
+            onValueChange={setInlineLostReason}
             options={[
               {
                 description: 'O valor ficou acima do orçamento.',
@@ -296,7 +297,7 @@ export function ComponentGallery() {
                 value: 'concorrente',
               },
             ]}
-            value={lostReason}
+            value={inlineLostReason}
           />
         </ShowcasePanel>
 
@@ -320,12 +321,12 @@ export function ComponentGallery() {
             <RadioCard
               ariaLabel="Motivo da perda no modal"
               name="gallery-modal-lost-reason"
-              onValueChange={setLostReason}
+              onValueChange={setModalLostReason}
               options={[
                 { label: 'Preço', value: 'preco' },
                 { label: 'Prazo', value: 'prazo' },
               ]}
-              value={lostReason}
+              value={modalLostReason}
             />
           </Modal>
         </ShowcasePanel>
