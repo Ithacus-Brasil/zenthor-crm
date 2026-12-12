@@ -37,6 +37,10 @@ function fakePool() {
 }
 
 describe('handleMediaDownload', () => {
+  it('uses the 50 MiB Storage limit', () => {
+    expect(MAX_MEDIA_BYTES).toBe(50 * 1024 * 1024);
+  });
+
   it('uploads media to its conversation path and marks it ready', async () => {
     const server = createServer();
     let requestPath = '';

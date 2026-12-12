@@ -76,7 +76,7 @@ Triggers: before message insert, derive `channel_id` from the conversation and s
 
 Inbound processing: `ingest_inbound_message(channel_id, message)` is service-role-only and transactionally matches contacts by WhatsApp JID then phone, creates new leads in `Novo lead` with source `WhatsApp direto` by default, and upserts the conversation/message idempotently. Messages received from another linked device are stored as `out`/`user` with a null user ID. Phone-less LIDs remain valid contacts. The opaque provider media reference is kept in the service-role `media.download` job payload, not the message row. `apply_message_status(channel_id, provider_message_id, status)` is service-role-only and applies monotonic `sent → delivered → read` upgrades without changing `failed` or `received` messages.
 
-Storage buckets: `media` (private, 64 MiB limit, unrestricted MIME types; path `<conversation_id>/<message_id>.<ext>`) and `inventory` (private). Authenticated media reads and inserts require visibility of the conversation named by the first path folder; authenticated update/delete are not permitted. The worker uploads media with the service role.
+Storage buckets: `media` (private, 50 MiB limit, unrestricted MIME types; path `<conversation_id>/<message_id>.<ext>`) and `inventory` (private). Authenticated media reads and inserts require visibility of the conversation named by the first path folder; authenticated update/delete are not permitted. The worker uploads media with the service role.
 
 ## 6. Visits, tasks, automation (VIS-*, TASK-*, MSG-*)
 

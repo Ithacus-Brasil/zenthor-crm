@@ -5,7 +5,7 @@ insert into storage.buckets (
   file_size_limit,
   allowed_mime_types
 )
-values ('media', 'media', false, 67108864, null)
+values ('media', 'media', false, 52428800, null)
 on conflict (id) do update
 set
   public = false,

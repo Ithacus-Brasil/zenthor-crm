@@ -3,7 +3,7 @@ import type { ProviderMediaRef } from '../channel/types.js';
 import { NonRetryableError } from '../errors.js';
 import type { JobHandler } from './runner.js';
 
-export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
+export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
 
 const EXTENSIONS: Record<string, string> = {
   'application/pdf': 'pdf',

@@ -15,10 +15,10 @@ select ok(
     from storage.buckets
     where id = 'media'
       and not public
-      and file_size_limit = 67108864
+      and file_size_limit = 52428800
       and allowed_mime_types is null
   ),
-  'private media bucket has a 64 MB limit and no MIME restriction'
+  'private media bucket has a 50 MiB limit and no MIME restriction'
 );
 
 select ok(
