@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(51);
 
 insert into public.channels (id, provider, label)
 values (
@@ -529,6 +529,176 @@ select is(
   ),
   3,
   'live conversation unread count remains unchanged'
+);
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7260000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"history-deferred-reply",
+        "chatJid":"5511998888888@s.whatsapp.net",
+        "phoneE164":"+5511998888888",
+        "fromMe":false,
+        "timestamp":"2026-12-12T12:05:00Z",
+        "pushName":null,
+        "type":"text",
+        "body":"Resposta antes da mensagem original",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":"history-deferred-target",
+        "reactionTargetId":null,
+        "adReferral":null
+      }'::jsonb,
+      true
+    )
+  ),
+  true,
+  'reply is inserted before its quoted target'
+);
+
+select is(
+  (
+    select quoted_message_id
+    from public.messages
+    where provider_message_id = 'history-deferred-reply'
+  ),
+  null::uuid,
+  'reply remains unresolved before its target arrives'
+);
+
+select is(
+  (
+    select quoted_provider_message_id
+    from public.messages
+    where provider_message_id = 'history-deferred-reply'
+  ),
+  'history-deferred-target',
+  'reply stores the provider target id'
+);
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7260000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"history-deferred-target",
+        "chatJid":"5511998888888@s.whatsapp.net",
+        "phoneE164":"+5511998888888",
+        "fromMe":true,
+        "timestamp":"2026-12-12T12:05:01Z",
+        "pushName":null,
+        "type":"text",
+        "body":"Mensagem original",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "reactionTargetId":null,
+        "adReferral":null
+      }'::jsonb,
+      true
+    )
+  ),
+  true,
+  'quoted target is later inserted'
+);
+
+select is(
+  (
+    select quoted_message_id
+    from public.messages
+    where provider_message_id = 'history-deferred-reply'
+  ),
+  (
+    select id
+    from public.messages
+    where provider_message_id = 'history-deferred-target'
+  ),
+  'reply is linked when its target arrives'
+);
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7260000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"history-deferred-reaction",
+        "chatJid":"5511998888888@s.whatsapp.net",
+        "phoneE164":"+5511998888888",
+        "fromMe":false,
+        "timestamp":"2026-12-12T12:05:02Z",
+        "pushName":null,
+        "type":"reaction",
+        "body":null,
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "reactionTargetId":"history-reaction-target",
+        "adReferral":null
+      }'::jsonb,
+      true
+    )
+  ),
+  true,
+  'reaction is inserted before its target'
+);
+
+select is(
+  (
+    select quoted_provider_message_id
+    from public.messages
+    where provider_message_id = 'history-deferred-reaction'
+  ),
+  'history-reaction-target',
+  'reaction stores the target provider id'
+);
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7260000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"history-reaction-target",
+        "chatJid":"5511998888888@s.whatsapp.net",
+        "phoneE164":"+5511998888888",
+        "fromMe":true,
+        "timestamp":"2026-12-12T12:05:03Z",
+        "pushName":null,
+        "type":"text",
+        "body":"Alvo da reação",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "reactionTargetId":null,
+        "adReferral":null
+      }'::jsonb,
+      true
+    )
+  ),
+  true,
+  'reaction target is later inserted'
+);
+
+select is(
+  (
+    select quoted_message_id
+    from public.messages
+    where provider_message_id = 'history-deferred-reaction'
+  ),
+  (
+    select id
+    from public.messages
+    where provider_message_id = 'history-reaction-target'
+  ),
+  'reaction is linked when its target arrives'
 );
 
 select * from finish();

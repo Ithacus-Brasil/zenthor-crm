@@ -1,6 +1,14 @@
 alter table public.messages
 add column imported boolean not null default false;
 
+alter table public.messages
+add column quoted_provider_message_id text;
+
+create index messages_unresolved_quote_target_idx
+on public.messages (channel_id, quoted_provider_message_id)
+where quoted_message_id is null
+  and quoted_provider_message_id is not null;
+
 create or replace function public.record_message_insert()
 returns trigger
 language plpgsql
@@ -353,6 +361,7 @@ begin
     status,
     error,
     quoted_message_id,
+    quoted_provider_message_id,
     ad_referral,
     wa_timestamp,
     imported
@@ -397,10 +406,14 @@ begin
       from public.messages as quoted
       where quoted.channel_id = p_channel_id
         and quoted.provider_message_id = coalesce(
-          p_message ->> 'quotedProviderMessageId',
-          p_message ->> 'reactionTargetId'
+          nullif(p_message ->> 'quotedProviderMessageId', ''),
+          nullif(p_message ->> 'reactionTargetId', '')
         )
       limit 1
+    ),
+    coalesce(
+      nullif(p_message ->> 'quotedProviderMessageId', ''),
+      nullif(p_message ->> 'reactionTargetId', '')
     ),
     v_ad_referral,
     v_timestamp,
@@ -428,6 +441,13 @@ begin
     select v_message_id, v_conversation_id, v_contact_id, false;
     return;
   end if;
+
+  update public.messages as unresolved_message
+  set quoted_message_id = v_message_id
+  where unresolved_message.channel_id = p_channel_id
+    and unresolved_message.quoted_provider_message_id = v_provider_message_id
+    and unresolved_message.quoted_message_id is null
+    and unresolved_message.id <> v_message_id;
 
   return query
   select v_message_id, v_conversation_id, v_contact_id, true;
