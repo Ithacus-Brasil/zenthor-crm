@@ -69,6 +69,7 @@ You are expected to work **autonomously** from planning to delivery.
 - Database changes only through versioned migrations.
 - Secrets only in environment variables; document them in `README.md` (`.env.example`).
 - `README.md` must explain local setup, environments and deployment.
+- **UI:** Every screen follows `docs/UI_GUIDELINES.md` and matches its image in `docs/design/`. The linked Figma file is the source of truth (Figma wins over an image; if the guide and image disagree, ask). Every PR that adds or changes a screen includes screenshots of the implemented screens.
 
 ---
 
@@ -122,6 +123,8 @@ You may propose changes to the stack if there is a strong reason; record them in
 
 ## 5. Functional requirements
 
+Rules updated on 12/12/2026 from `docs/UI_GUIDELINES.md` §5 (owner decisions D-34…D-40).
+
 ### 5.1 Chat (WhatsApp inside the CRM)
 
 | ID | Requirement |
@@ -139,6 +142,7 @@ You may propose changes to the stack if there is a strong reason; record them in
 | CHAT-11 | Contact side panel next to the conversation: contact fields, stage, assignee, tags, and quick actions (schedule visit, create task, mark won/lost). |
 | CHAT-12 | **Pause / resume the AI** per conversation. |
 | CHAT-13 | A separate inbox, outside the pipeline, for non-sales conversations (suppliers, internal matters). A conversation can be moved there and back. |
+| CHAT-14 | **Saved files library** (screens 1b and 11): catalogs, spec sheets, videos, location and text files, organized by category and optionally by model. Each file has an **"IA pode enviar"** flag (the AI may send only flagged files) and a monthly send counter. Only manager/admin upload or delete. From the composer, a picker sends model photos (grouped by model + color with stock count; out-of-stock faded; multi-select; optional model caption) and library files. |
 
 ### 5.2 Contacts
 
@@ -158,8 +162,8 @@ You may propose changes to the stack if there is a strong reason; record them in
 | PIPE-01 | Kanban with two phases; stages are editable by admins. Defaults: **Pre-sales (AI):** New lead → AI handling → Qualified. **Sales (salesperson):** Negotiating → Visit scheduled → Attended → **Won** / **Lost**. (UI labels in pt-BR: Novo lead, IA atendendo, Qualificado, Em negociação, Visita agendada, Compareceu, Ganho, Perdido.) |
 | PIPE-02 | Drag cards between stages; filters by assignee, source, model, tag. |
 | PIPE-03 | Card shows name, channel, last message preview, time in stage, assignee, model of interest, unread count. |
-| PIPE-04 | **Marking as Lost requires a reason** from an admin-editable list, plus an optional comment. |
-| PIPE-05 | Marking as Won records value and model + color sold, and **decrements stock by 1** for that model + color. |
+| PIPE-04 | **Marking as Lost requires a reason** from an admin-editable list. Reason-specific fields: Preço → expected price (optional); Modelo ou cor indisponível → model/color and back-in-stock alert; Comprou em outro lugar → where. Recovery date is pre-filled from the reason's delay and editable. Confirming cancels the open visit and tasks and adds the contact to the matching saved list. |
+| PIPE-05 | Marking as Won records model, color (shows stock), total value, payment method (Cartão de crédito, Pix, Dinheiro, Entrada + cartão — **no financing**), and sale date; optional down payment, installments, delivery type + date, and note. It **decrements stock by 1** for that model + color, moves to Ganho, and cancels pending reminders/follow-ups. |
 | PIPE-06 | New contacts enter "New lead" automatically; when the AI starts handling they move to "AI handling". |
 
 ### 5.4 Visits, calendar and tasks
@@ -190,7 +194,7 @@ You may propose changes to the stack if there is a strong reason; record them in
 |---|---|
 | INV-01 | Catalog by **model**: brand, model, version, year, specs (power W, top speed km/h, range km; battery voltage V, capacity Ah, type, removable; wheel size, brakes, dashboard), included items/accessories, description, photos, video URL, selling price, default payment condition. |
 | INV-02 | **Quantity per color** within each model (e.g. ZTX → white 5, gray 3). |
-| INV-03 | Photo gallery per model and per color, reused by chat (CHAT-08) and by the AI. |
+| INV-03 | Photo gallery per model and **per color, uploaded on the model page** (screen 10): multi-file drop zone, JPG/PNG up to 10 MB, auto-resized for WhatsApp, drag to reorder, first photo = main photo. Reused by chat (CHAT-08, CHAT-14) and by the AI. |
 | INV-04 | Inventory is the AI's source of truth: the AI **never offers a model/color with zero units**. |
 | INV-05 | Stock changes are logged (who, when, before/after). |
 
@@ -204,7 +208,7 @@ A **single conversational AI agent** handles WhatsApp conversations with leads. 
 | AI-01 | Greet and ask for the **name**. |
 | AI-02 | Ask for the **city**. |
 | AI-03 | Find out the **model of interest**; send photos and info **gradually, in short messages** — never one long block. |
-| AI-04 | Give the price and the default payment condition (down payment + credit card installments). |
+| AI-04 | Give the price and the default payment condition (down payment + credit card installments) **only when the setting "IA informa preços" is on**. Whether the AI states prices is still an open owner decision: keep it configurable, never hard-code either behavior. |
 | AI-05 | **Hand off** when the lead wants to negotiate (discount, different down payment, multiple cards, special conditions), asks for a human, or the AI cannot answer. |
 | AI-06 | May schedule a visit (following city rules), using store address, map link and opening hours. Scheduling triggers VIS-01. |
 
@@ -213,14 +217,15 @@ A **single conversational AI agent** handles WhatsApp conversations with leads. 
 |---|---|
 | AI-10 | "Qualified" = name, city and model of interest filled. |
 | AI-11 | If qualification fails or the lead asks for a human, hand off anyway and flag the qualification as incomplete. |
-| AI-12 | On handoff: send the lead a natural transition message, generate a **conversation summary** shown to the salesperson, assign a salesperson (configurable round-robin), move the lead to the Sales phase, notify the salesperson. |
+| AI-12 | On handoff: send the lead a natural transition message, assign a salesperson (configurable round-robin), move the lead to the Sales phase, and notify the salesperson. **No AI-generated summary**; the structured fields the AI filled stay in the contact side panel. |
 | AI-13 | **Never** say it will transfer to a salesperson without actually doing it. |
+| AI-14 | **No AI after takeover.** Once a salesperson takes over a conversation, the CRM makes no AI calls for it: no replies, suggestions, analysis or summaries. Only exception: the on-demand "Transcrever áudio" button (AI-21). |
 
 #### Required capabilities
 | ID | Capability |
 |---|---|
 | AI-20 | Understand **images** sent by the lead (e.g. a photo of a scooter asking "do you have this one?"). |
-| AI-21 | Understand **voice notes** (transcribe and answer). |
+| AI-21 | Voice notes: WhatsApp does not send a transcript. Transcribe automatically (OpenAI) **only while the AI is handling** the lead. After takeover, show a "Transcrever áudio" button on each voice note (on demand; the transcript is stored and shown under the audio). |
 | AI-22 | Query inventory, including quantity per color. |
 | AI-23 | Fill structured contact fields automatically (name, city, model of interest). **Never store extracted data as free text in notes.** |
 | AI-24 | Handle common requests such as "send me the catalog" (send available models with photos). |
@@ -273,6 +278,7 @@ A **single conversational AI agent** handles WhatsApp conversations with leads. 
 | DASH-08 | Performance per salesperson (conversations, visits, sales, conversion). |
 | DASH-09 | AI performance (handled, qualified, handed off, time to handoff). |
 | DASH-10 | Date range filter. Sellers see only their own numbers. |
+| DASH-11 | **CRM costs** (admin only, screen 4): every OpenAI call is logged with purpose, model, tokens or audio minutes and computed cost; monthly AI budget bar (default US$ 30) with an alert to admins at 80%; fixed monthly costs and the USD→BRL rate are set in Settings. |
 
 ### 5.9 Settings
 
@@ -286,6 +292,7 @@ A **single conversational AI agent** handles WhatsApp conversations with leads. 
 | SET-06 | Quick replies and follow-up templates. |
 | SET-07 | Tags. |
 | SET-08 | Round-robin configuration for handoff. |
+| SET-09 | Costs: fixed monthly costs (name, amount, currency), USD→BRL rate, monthly AI budget (default US$ 30). Admin only. |
 
 ---
 
@@ -297,7 +304,7 @@ Three fixed roles, enforced with **Supabase RLS** (not only in the UI). Design t
 |---|---|---|
 | `seller` | Own contacts and conversations + unassigned ones | Chat, move in pipeline, schedule visits, mark won/lost, create tasks, use lists and assisted send, export own contacts. Cannot change prices or settings. |
 | `manager` | Everything | Everything a seller can + reassign, full dashboard, edit inventory and prices, edit cadences/quick replies, set monthly target. |
-| `admin` | Everything | Everything a manager can + users, WhatsApp connection, AI configuration and training, store info, stages, lost reasons. |
+| `admin` | Everything | Everything a manager can + users, WhatsApp connection, AI configuration and training, store info, stages, lost reasons, CRM costs. |
 
 ---
 
@@ -311,7 +318,7 @@ Three fixed roles, enforced with **Supabase RLS** (not only in the UI). Design t
 | M3 | Visit scheduling | Lead agrees to visit | AI or salesperson |
 | M4 | Handoff notice | AI hands off | AI (to lead) + internal notification (to salesperson) |
 | M5 | Visit-day good morning | Morning of visit day | Automation (fixed template) |
-| M6 | Pre-visit reminder | Shortly before visit time | Automation (fixed template) |
+| M6 | Pre-visit reminder | 30 minutes before visit time — off by default; per-visit toggle; global default editable in Settings | Automation (fixed template) |
 | M7 | Post-visit | Next day, if not won | Salesperson (suggested text, assisted send) |
 | M8 | No-show | After marking no-show | Salesperson (suggested text) |
 | M9 | Negotiation follow-up | Per cadence | Salesperson (suggested text) |
@@ -339,6 +346,7 @@ Three fixed roles, enforced with **Supabase RLS** (not only in the UI). Design t
 | MSG-15 | A salesperson can pause automated messages for a contact. |
 | MSG-16 | Messages typed by humans are sent **immediately** (no pacing queue). Anti-ban pacing applies only to AI and automations. |
 | MSG-17 | All templates, timings and on/off switches are editable in Settings (SET-05). |
+| MSG-18 | Suggested messages (post-visit, follow-up, recovery, back in stock) are fixed templates with variables, never AI-generated. |
 
 ---
 
@@ -351,7 +359,7 @@ All editable in the CRM. Seed them in the database.
 | Lost reasons (pt-BR labels) | Preço; Forma de pagamento; Comprou em outro lugar; Mora longe / outra cidade; Parou de responder; Modelo ou cor indisponível; Só pesquisando; Outro |
 | Auto-lost after no reply | 7 days after the last follow-up |
 | Recovery delay by reason | Price / payment → 30 days; Stopped responding → 15 days; Just browsing → 45 days |
-| Visit confirmation times | M5 at 08:00 on visit day; M6 30 minutes before visit time |
+| Visit confirmation times | M5 at 08:00 on visit day (automatic); M6 30 minutes before visit time (off by default, per-visit toggle) |
 | Negotiation follow-up cadence | 1, 3 and 7 days without reply |
 | Store opening hours | Mon–Fri 08:00–18:00, Sat 08:00–12:00, Sun closed |
 
