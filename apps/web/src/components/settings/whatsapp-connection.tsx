@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
+import { formatDateTimeBR } from '@zenthor/core';
 import { Button } from '@/components/ui/button';
 import { channelStatusLabel } from '@/lib/i18n/channel-status';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -29,14 +30,6 @@ const toneClasses = {
   amber: 'border-amber-200 bg-amber-50 text-amber-800',
   red: 'border-red-200 bg-red-50 text-red-800',
 };
-
-function formatDate(value: string | null): string {
-  if (!value) return ptBR.settings.whatsapp.neverConnected;
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
 
 export function WhatsappConnection({
   channelId,
@@ -128,7 +121,9 @@ export function WhatsappConnection({
             {ptBR.settings.whatsapp.lastConnected}
           </dt>
           <dd className="mt-1 font-medium text-neutral-900">
-            {formatDate(lastConnectedAt)}
+            {lastConnectedAt
+              ? formatDateTimeBR(lastConnectedAt)
+              : ptBR.settings.whatsapp.neverConnected}
           </dd>
         </div>
       </dl>
