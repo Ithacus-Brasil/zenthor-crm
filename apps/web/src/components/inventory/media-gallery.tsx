@@ -66,6 +66,8 @@ export function InventoryGallery({
   );
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const handleRefs = useRef(new Map<string, HTMLButtonElement>());
   const selectedGroup =
     visibleGroups.find((group) => group.key === selectedKey) ??
     visibleGroups[0];
@@ -167,7 +169,11 @@ export function InventoryGallery({
     }
   }
 
-  async function persistOrder(mediaIds: string[]) {
+  async function persistOrder(
+    mediaIds: string[],
+    movedId: string,
+    position: number,
+  ) {
     setError(null);
     setBusy(true);
     try {
@@ -182,7 +188,9 @@ export function InventoryGallery({
       if (!result.ok) {
         setError(result.error);
       } else {
+        setAnnouncement(`Foto movida para a posição ${position}`);
         router.refresh();
+        requestAnimationFrame(() => handleRefs.current.get(movedId)?.focus());
       }
     } catch {
       setError(ptBR.inventory.media.moveError);
@@ -214,7 +222,19 @@ export function InventoryGallery({
 
     mediaIds.splice(fromIndex, 1);
     mediaIds.splice(toIndex, 0, draggedPhotoId);
-    await persistOrder(mediaIds);
+    await persistOrder(mediaIds, draggedPhotoId, toIndex + 1);
+  }
+
+  async function reorderMediaTo(itemId: string, targetIndex: number) {
+    if (busy || !selectedGroup) return;
+    const mediaIds = selectedGroup.items.map((item) => item.id);
+    const fromIndex = mediaIds.indexOf(itemId);
+    if (fromIndex < 0 || targetIndex < 0 || targetIndex >= mediaIds.length)
+      return;
+    mediaIds.splice(fromIndex, 1);
+    mediaIds.splice(targetIndex, 0, itemId);
+    if (fromIndex === targetIndex) return;
+    await persistOrder(mediaIds, itemId, targetIndex + 1);
   }
 
   return (
@@ -259,7 +279,9 @@ export function InventoryGallery({
           {error}
         </p>
       ) : null}
-
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       {editable && selectedGroup ? (
         <div className="space-y-2">
           <Input
@@ -378,10 +400,14 @@ export function InventoryGallery({
                 )}
                 {editable ? (
                   <Button
+                    ref={(element) => {
+                      if (element) handleRefs.current.set(item.id, element);
+                      else handleRefs.current.delete(item.id);
+                    }}
                     aria-label={ptBR.inventory.media.dragPhoto.replace(
                       '{position}',
                       String(index + 1),
-                    )}
+                    ).replace('{total}', String(selectedGroup.items.length))}
                     className="absolute right-1 top-1 size-7 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
                     draggable
                     onDragEnd={() => setDraggedPhotoId(null)}
@@ -389,6 +415,18 @@ export function InventoryGallery({
                       event.dataTransfer.effectAllowed = 'move';
                       event.dataTransfer.setData('text/plain', item.id);
                       setDraggedPhotoId(item.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Home') {
+                        event.preventDefault();
+                        void reorderMediaTo(item.id, 0);
+                      } else if (event.key === 'ArrowLeft') {
+                        event.preventDefault();
+                        void reorderMediaTo(item.id, index - 1);
+                      } else if (event.key === 'ArrowRight') {
+                        event.preventDefault();
+                        void reorderMediaTo(item.id, index + 1);
+                      }
                     }}
                     size="icon"
                     type="button"

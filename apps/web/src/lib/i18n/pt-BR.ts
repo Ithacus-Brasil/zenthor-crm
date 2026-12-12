@@ -466,7 +466,7 @@ export const ptBR = {
       uploadMeta:
         'Várias de uma vez · JPG ou PNG, até 10 MB cada · o CRM reduz o tamanho para envio no WhatsApp',
       principal: 'Principal',
-      dragPhoto: 'Arrastar foto {position}',
+      dragPhoto: 'Mover foto {position} de {total}',
       deletePhoto: 'Excluir foto {position}',
       reorderHint:
         'Arraste para mudar a ordem. A primeira é a principal: é a que a IA e o vendedor mandam primeiro.',
