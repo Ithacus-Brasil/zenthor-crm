@@ -20,7 +20,7 @@ type IngestResult = {
 
 function retryLogPayload(
   payload: InboundMessage | StatusUpdate,
-): InboundMessage | StatusUpdate {
+): unknown {
   if (!('media' in payload) || !payload.media) return payload;
   return {
     ...payload,
