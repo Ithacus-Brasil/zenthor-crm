@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import {
   afterAll,
   afterEach,
@@ -25,8 +27,13 @@ type ContactOptions = {
 
 type MessageOptions = {
   senderKind?: 'user' | 'ai' | 'automation';
-  type?: 'text' | 'image';
+  type?: 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker';
   body?: string | null;
+  caption?: string | null;
+  mediaPath?: string;
+  mediaMime?: string;
+  mediaSize?: number;
+  mediaDurationS?: number;
   quotedMessageId?: string | null;
   createdAt?: Date;
 };
@@ -106,6 +113,37 @@ async function createMessage(
   options: MessageOptions = {},
 ): Promise<string> {
   const id = randomUUID();
+  if (options.mediaPath) {
+    await pool.query(
+      `insert into public.messages (
+         id, channel_id, conversation_id, direction, sender_kind, type,
+         body, caption, media_path, media_mime, media_size, media_duration_s,
+         media_status, quoted_message_id, status, created_at
+       )
+       values (
+         $1, $2, $3, 'out', $4::public.sender_kind, $5::public.message_type,
+         $6, $7, $8, $9, $10, $11, 'ready', $12, 'queued',
+         coalesce($13::timestamptz, pg_catalog.now())
+       )`,
+      [
+        id,
+        channelId,
+        conversationId,
+        options.senderKind ?? 'user',
+        options.type ?? 'image',
+        options.body ?? null,
+        options.caption ?? null,
+        options.mediaPath,
+        options.mediaMime ?? 'application/octet-stream',
+        options.mediaSize ?? null,
+        options.mediaDurationS ?? null,
+        options.quotedMessageId ?? null,
+        options.createdAt ?? null,
+      ],
+    );
+    return id;
+  }
+
   await pool.query(
     `insert into public.messages (
        id,
@@ -176,6 +214,8 @@ function createSender(
       | 'staleSweepIntervalMs'
       | 'maxConcurrentConversations'
       | 'retryDelaysMs'
+      | 'supabaseUrl'
+      | 'serviceRoleKey'
     >
   > = {},
 ): OutboundSender {
@@ -285,6 +325,76 @@ describe('outbound sender integration', () => {
     expect(provider.sentMessages).toHaveLength(1);
     expect(provider.sentMessages[0]?.to).toBe(contact.waJid);
     expect(provider.presenceUpdates).toHaveLength(0);
+  });
+
+  it('downloads private Storage media and sends it through the provider', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const mediaBuffer = Buffer.from('private image bytes');
+    const requests: { url: string; authorization: string | undefined }[] = [];
+    const storage = createServer((request, response) => {
+      requests.push({
+        url: request.url ?? '',
+        authorization: request.headers.authorization,
+      });
+      if (request.headers.authorization !== 'Bearer local-service-role') {
+        response.writeHead(401).end();
+        return;
+      }
+      response
+        .writeHead(200, {
+          'content-length': String(mediaBuffer.length),
+          'content-type': 'image/jpeg',
+        })
+        .end(mediaBuffer);
+    });
+    await new Promise<void>((resolve, reject) => {
+      storage.once('error', reject);
+      storage.listen(0, '127.0.0.1', resolve);
+    });
+    const address = storage.address() as AddressInfo;
+    const mediaPath = `${conversationId}/${randomUUID()}.jpg`;
+    const messageId = await createMessage(channelId, conversationId, {
+      type: 'image',
+      mediaPath,
+      mediaMime: 'image/jpeg',
+      mediaSize: mediaBuffer.length,
+      caption: 'Caption from the seller',
+    });
+    const sender = createSender(channelId, provider, {
+      supabaseUrl: `http://127.0.0.1:${address.port}`,
+      serviceRoleKey: 'local-service-role',
+    });
+
+    try {
+      await sender.start();
+      await waitForMessage(messageId, (row) => row.status === 'sent');
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        storage.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+
+    expect(requests).toEqual([
+      {
+        url: `/storage/v1/object/media/${mediaPath}`,
+        authorization: 'Bearer local-service-role',
+      },
+    ]);
+    expect(provider.sentMessages).toEqual([
+      {
+        to: contact.waJid,
+        content: {
+          type: 'image',
+          media: { buffer: mediaBuffer, mimeType: 'image/jpeg' },
+          caption: 'Caption from the seller',
+        },
+        idempotencyKey: providerMessageIdFor(messageId),
+        providerMessageId: providerMessageIdFor(messageId),
+      },
+    ]);
   });
 
   it('requeues a send interrupted after provider acceptance without duplicating it', async () => {
@@ -677,7 +787,7 @@ describe('outbound sender integration', () => {
     const unsupportedId = await createMessage(
       channelId,
       unsupportedConversation,
-      { type: 'image', body: 'image payload' },
+      { type: 'sticker', body: 'sticker payload' },
     );
     const noRecipientContact = await createContact(channelId, {
       phoneE164: null,

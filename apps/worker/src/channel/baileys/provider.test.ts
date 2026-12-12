@@ -185,6 +185,87 @@ describe('BaileysProvider', () => {
     );
   });
 
+  it('maps image, video, document, and audio content to Baileys', async () => {
+    const provider = new BaileysProvider({
+      pool: {} as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    const providerMessageId = 'message-id';
+    const sendMessage = vi
+      .fn()
+      .mockResolvedValue({ key: { id: providerMessageId } });
+    const state = provider as unknown as {
+      socket: WASocket;
+      connectionState: 'connected';
+    };
+    state.socket = { sendMessage } as unknown as WASocket;
+    state.connectionState = 'connected';
+    const buffer = Buffer.from('media bytes');
+
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
+        type: 'image',
+        media: { buffer, mimeType: 'image/jpeg' },
+        caption: 'Photo',
+      },
+      { idempotencyKey: providerMessageId },
+    );
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
+        type: 'video',
+        media: { buffer, mimeType: 'video/mp4' },
+        caption: 'Video',
+      },
+      { idempotencyKey: providerMessageId },
+    );
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
+        type: 'document',
+        media: {
+          buffer,
+          mimeType: 'application/pdf',
+          fileName: 'contrato.pdf',
+        },
+        caption: 'Document',
+      },
+      { idempotencyKey: providerMessageId },
+    );
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
+        type: 'audio',
+        media: {
+          buffer,
+          mimeType: 'audio/ogg; codecs=opus',
+          seconds: 3,
+        },
+      },
+      { idempotencyKey: providerMessageId },
+    );
+
+    expect(sendMessage.mock.calls.map((call) => call[1])).toEqual([
+      { image: buffer, mimetype: 'image/jpeg', caption: 'Photo' },
+      { video: buffer, mimetype: 'video/mp4', caption: 'Video' },
+      {
+        document: buffer,
+        mimetype: 'application/pdf',
+        caption: 'Document',
+        fileName: 'contrato.pdf',
+      },
+      {
+        audio: buffer,
+        mimetype: 'audio/ogg; codecs=opus',
+        ptt: true,
+        seconds: 3,
+      },
+    ]);
+    expect(sendMessage).toHaveBeenCalledTimes(4);
+  });
+
   it('keeps edit and read operations deferred', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,

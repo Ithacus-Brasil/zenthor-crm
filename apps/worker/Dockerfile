@@ -36,6 +36,9 @@ COPY --from=build --chown=node:node /workspace/apps/worker/dist ./apps/worker/di
 
 WORKDIR /workspace/apps/worker
 
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 
 USER node
 EXPOSE 8081

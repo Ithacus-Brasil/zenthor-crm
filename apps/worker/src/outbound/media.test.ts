@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  buildOutboundMediaContent,
+  convertAudioToOgg,
+  downloadPrivateMedia,
+  MAX_OUTBOUND_MEDIA_BYTES,
+} from './media.js';
+
+describe('outbound media helpers', () => {
+  it('downloads private media with the service-role bearer token', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
+
+    const result = await downloadPrivateMedia({
+      supabaseUrl: 'http://127.0.0.1:54321/',
+      serviceRoleKey: 'service-role-token',
+      conversationId: 'conversation-1',
+      mediaPath: 'conversation-1/media-1.jpg',
+      mediaSize: 3,
+      fetcher,
+    });
+
+    expect(result).toEqual(Buffer.from([1, 2, 3]));
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://127.0.0.1:54321/storage/v1/object/media/conversation-1/media-1.jpg',
+      {
+        headers: {
+          Authorization: 'Bearer service-role-token',
+          apikey: 'service-role-token',
+        },
+      },
+    );
+  });
+
+  it('rejects paths outside the message conversation and media above 50 MB', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const storage = {
+      supabaseUrl: 'http://127.0.0.1:54321',
+      serviceRoleKey: 'service-role-token',
+      conversationId: 'conversation-1',
+      mediaPath: 'conversation-2/media-1.jpg',
+      mediaSize: null,
+      fetcher,
+    };
+
+    await expect(downloadPrivateMedia(storage)).rejects.toThrow(
+      'Invalid outbound media path.',
+    );
+    await expect(
+      downloadPrivateMedia({
+        ...storage,
+        mediaPath: 'conversation-1/media-1.jpg',
+        mediaSize: String(MAX_OUTBOUND_MEDIA_BYTES + 1),
+      }),
+    ).rejects.toThrow('Outbound media exceeds 50 MB.');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Storage response whose declared size exceeds the limit', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        headers: {
+          'content-length': String(MAX_OUTBOUND_MEDIA_BYTES + 1),
+        },
+      }),
+    );
+
+    await expect(
+      downloadPrivateMedia({
+        supabaseUrl: 'http://127.0.0.1:54321',
+        serviceRoleKey: 'service-role-token',
+        conversationId: 'conversation-1',
+        mediaPath: 'conversation-1/media-1.jpg',
+        mediaSize: null,
+        fetcher,
+      }),
+    ).rejects.toThrow('Outbound media exceeds 50 MB.');
+  });
+
+  it('copies webm Opus first and falls back to the requested Ogg transcode', async () => {
+    const runner = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('copy failed'))
+      .mockResolvedValueOnce(Buffer.from('converted'));
+
+    await expect(
+      convertAudioToOgg(Buffer.from('webm'), 'audio/webm; codecs=opus', runner),
+    ).resolves.toEqual(Buffer.from('converted'));
+    expect(runner).toHaveBeenNthCalledWith(1, Buffer.from('webm'), [
+      '-i',
+      'pipe:0',
+      '-vn',
+      '-c:a',
+      'copy',
+      '-f',
+      'ogg',
+      'pipe:1',
+    ]);
+    expect(runner).toHaveBeenNthCalledWith(2, Buffer.from('webm'), [
+      '-i',
+      'pipe:0',
+      '-vn',
+      '-c:a',
+      'libopus',
+      '-b:a',
+      '32k',
+      '-ac',
+      '1',
+      '-ar',
+      '48000',
+      '-f',
+      'ogg',
+      'pipe:1',
+    ]);
+  });
+
+  it('keeps Ogg audio unchanged and maps audio, documents, and images', async () => {
+    const audio = Buffer.from('ogg');
+    await expect(
+      convertAudioToOgg(audio, 'audio/ogg; codecs=opus', vi.fn()),
+    ).resolves.toBe(audio);
+
+    await expect(
+      buildOutboundMediaContent({
+        type: 'audio',
+        buffer: audio,
+        mimeType: 'audio/ogg',
+        caption: null,
+        durationS: 3,
+        fileName: 'voice.ogg',
+      }),
+    ).resolves.toEqual({
+      type: 'audio',
+      media: {
+        buffer: audio,
+        mimeType: 'audio/ogg; codecs=opus',
+        seconds: 3,
+      },
+    });
+    await expect(
+      buildOutboundMediaContent({
+        type: 'document',
+        buffer: Buffer.from('pdf'),
+        mimeType: 'application/pdf',
+        caption: 'Documento',
+        durationS: null,
+        fileName: 'folder/contrato.pdf',
+      }),
+    ).resolves.toEqual({
+      type: 'document',
+      media: {
+        buffer: Buffer.from('pdf'),
+        mimeType: 'application/pdf',
+        fileName: 'contrato.pdf',
+      },
+      caption: 'Documento',
+    });
+    await expect(
+      buildOutboundMediaContent({
+        type: 'image',
+        buffer: Buffer.from('image'),
+        mimeType: 'image/jpeg',
+        caption: 'Legenda',
+        durationS: null,
+        fileName: 'photo.jpg',
+      }),
+    ).resolves.toEqual({
+      type: 'image',
+      media: {
+        buffer: Buffer.from('image'),
+        mimeType: 'image/jpeg',
+      },
+      caption: 'Legenda',
+    });
+  });
+});

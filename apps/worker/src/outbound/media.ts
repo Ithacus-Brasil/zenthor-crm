@@ -1,0 +1,229 @@
+import { spawn } from 'node:child_process';
+import { basename } from 'node:path';
+import type { OutboundContent } from '../channel/types.js';
+
+export const MAX_OUTBOUND_MEDIA_BYTES = 50 * 1024 * 1024;
+
+type MediaType = 'image' | 'video' | 'audio' | 'document';
+
+type MediaStorageOptions = {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  conversationId: string;
+  mediaPath: string;
+  mediaSize: number | string | null;
+  fetcher?: typeof fetch;
+};
+
+type FfmpegRunner = (
+  buffer: Buffer,
+  args: readonly string[],
+) => Promise<Buffer>;
+
+type OutboundMediaOptions = {
+  type: MediaType;
+  buffer: Buffer;
+  mimeType: string;
+  caption: string | null;
+  durationS: number | null;
+  fileName: string;
+};
+
+async function runFfmpeg(buffer: Buffer, args: readonly string[]) {
+  return new Promise<Buffer>((resolve, reject) => {
+    const child = spawn('ffmpeg', [...args], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+
+    child.stdout.on('data', (chunk: Buffer | string) => {
+      const output = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += output.length;
+      if (size > MAX_OUTBOUND_MEDIA_BYTES) {
+        child.kill();
+        if (!settled) {
+          settled = true;
+          reject(new Error('Converted media exceeds 50 MB.'));
+        }
+        return;
+      }
+      chunks.push(output);
+    });
+    child.stderr.on('data', () => undefined);
+    child.stdin.on('error', () => undefined);
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      if (code !== 0) {
+        reject(new Error('Unable to convert audio to Ogg Opus.'));
+        return;
+      }
+      const output = Buffer.concat(chunks, size);
+      if (output.length === 0) {
+        reject(new Error('Audio conversion produced an empty file.'));
+        return;
+      }
+      resolve(output);
+    });
+    child.stdin.end(buffer);
+  });
+}
+
+export async function convertAudioToOgg(
+  buffer: Buffer,
+  mimeType: string,
+  runner: FfmpegRunner = runFfmpeg,
+): Promise<Buffer> {
+  const normalizedMimeType = mimeType.trim().toLowerCase();
+  if (normalizedMimeType.split(';', 1)[0] === 'audio/ogg') return buffer;
+
+  if (
+    normalizedMimeType.startsWith('audio/webm') &&
+    normalizedMimeType.includes('opus')
+  ) {
+    try {
+      return await runner(buffer, [
+        '-i',
+        'pipe:0',
+        '-vn',
+        '-c:a',
+        'copy',
+        '-f',
+        'ogg',
+        'pipe:1',
+      ]);
+    } catch {
+      return runner(buffer, [
+        '-i',
+        'pipe:0',
+        '-vn',
+        '-c:a',
+        'libopus',
+        '-b:a',
+        '32k',
+        '-ac',
+        '1',
+        '-ar',
+        '48000',
+        '-f',
+        'ogg',
+        'pipe:1',
+      ]);
+    }
+  }
+
+  return runner(buffer, [
+    '-i',
+    'pipe:0',
+    '-vn',
+    '-c:a',
+    'libopus',
+    '-b:a',
+    '32k',
+    '-ac',
+    '1',
+    '-ar',
+    '48000',
+    '-f',
+    'ogg',
+    'pipe:1',
+  ]);
+}
+
+export async function downloadPrivateMedia({
+  supabaseUrl,
+  serviceRoleKey,
+  conversationId,
+  mediaPath,
+  mediaSize,
+  fetcher = fetch,
+}: MediaStorageOptions): Promise<Buffer> {
+  if (mediaSize !== null && Number(mediaSize) > MAX_OUTBOUND_MEDIA_BYTES) {
+    throw new Error('Outbound media exceeds 50 MB.');
+  }
+
+  const segments = mediaPath.split('/');
+  if (
+    segments.length !== 2 ||
+    segments[0] !== conversationId ||
+    segments.some((segment) => !segment || segment === '.' || segment === '..')
+  ) {
+    throw new Error('Invalid outbound media path.');
+  }
+  const objectPath = segments.map(encodeURIComponent).join('/');
+  const url =
+    `${supabaseUrl.replace(/\/+$/, '')}` +
+    `/storage/v1/object/media/${objectPath}`;
+  const response = await fetcher(url, {
+    headers: {
+      Authorization: `Bearer ${serviceRoleKey}`,
+      apikey: serviceRoleKey,
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Storage download failed (${response.status}).`);
+  }
+
+  const contentLength = Number(response.headers.get('content-length'));
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_OUTBOUND_MEDIA_BYTES
+  ) {
+    await response.body?.cancel();
+    throw new Error('Outbound media exceeds 50 MB.');
+  }
+  if (!response.body) throw new Error('Storage returned an empty media body.');
+
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      size += chunk.length;
+      if (size > MAX_OUTBOUND_MEDIA_BYTES) {
+        await reader.cancel();
+        throw new Error('Outbound media exceeds 50 MB.');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (size === 0) throw new Error('Storage returned an empty media body.');
+  return Buffer.concat(chunks, size);
+}
+
+export async function buildOutboundMediaContent({
+  type,
+  buffer,
+  mimeType,
+  caption,
+  durationS,
+  fileName,
+}: OutboundMediaOptions): Promise<OutboundContent> {
+  const media = {
+    buffer:
+      type === 'audio' ? await convertAudioToOgg(buffer, mimeType) : buffer,
+    mimeType: type === 'audio' ? 'audio/ogg; codecs=opus' : mimeType,
+    ...(type === 'audio' && durationS !== null ? { seconds: durationS } : {}),
+    ...(type === 'document' ? { fileName: basename(fileName) } : {}),
+  };
+
+  if (type === 'audio') return { type, media };
+  return {
+    type,
+    media,
+    ...(caption ? { caption } : {}),
+  };
+}

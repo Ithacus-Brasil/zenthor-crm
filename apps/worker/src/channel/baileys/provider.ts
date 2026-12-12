@@ -5,6 +5,7 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
+  type AnyMessageContent,
   type WAMessage,
   type WASocket,
 } from '@whiskeysockets/baileys';
@@ -270,18 +271,49 @@ export class BaileysProvider implements ChannelProvider {
     if (!socket || this.connectionState !== 'connected') {
       throw new Error('WhatsApp is not connected to send messages.');
     }
-    if (content.type !== 'text') {
-      throw new Error('unsupported_type');
+    let baileysContent: AnyMessageContent;
+    switch (content.type) {
+      case 'text':
+        baileysContent = { text: content.text };
+        break;
+      case 'image':
+      case 'video':
+      case 'document':
+        if (!content.media.buffer) throw new Error('missing_media_buffer');
+        baileysContent = {
+          [content.type]: content.media.buffer,
+          mimetype: content.media.mimeType,
+          ...(content.caption ? { caption: content.caption } : {}),
+          ...(content.type === 'document' && content.media.fileName
+            ? { fileName: content.media.fileName }
+            : {}),
+        } as AnyMessageContent;
+        break;
+      case 'audio':
+        if (!content.media.buffer) throw new Error('missing_media_buffer');
+        baileysContent = {
+          audio: content.media.buffer,
+          mimetype: content.media.mimeType,
+          ptt: true,
+          seconds: content.media.seconds ?? 0,
+        };
+        break;
+      case 'location':
+        baileysContent = {
+          location: {
+            degreesLatitude: content.latitude,
+            degreesLongitude: content.longitude,
+            ...(content.name ? { name: content.name } : {}),
+            ...(content.address ? { address: content.address } : {}),
+          },
+        };
+        break;
     }
 
-    const sent = await socket.sendMessage(
-      to,
-      { text: content.text },
-      {
-        messageId: options.idempotencyKey,
-        ...(options.quoted ? { quoted: options.quoted as WAMessage } : {}),
-      },
-    );
+    const sent = await socket.sendMessage(to, baileysContent, {
+      messageId: options.idempotencyKey,
+      ...(options.quoted ? { quoted: options.quoted as WAMessage } : {}),
+    });
     const providerMessageId = sent?.key.id;
     if (!providerMessageId) {
       throw new Error('WhatsApp did not return a provider message id.');

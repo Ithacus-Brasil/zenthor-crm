@@ -16,6 +16,7 @@ export type OutboundMediaRef = {
   fileName?: string;
   mimeType: string;
   storagePath?: string;
+  seconds?: number;
   url?: string;
 };
 

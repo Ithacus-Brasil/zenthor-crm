@@ -31,6 +31,8 @@ export type ChannelServiceOptions = {
   channelId?: string;
   waVersion?: WorkerConfig['WA_VERSION'];
   waSyncFullHistory?: WorkerConfig['WA_SYNC_FULL_HISTORY'];
+  supabaseUrl?: WorkerConfig['SUPABASE_URL'];
+  serviceRoleKey?: WorkerConfig['SUPABASE_SERVICE_ROLE_KEY'];
   fakeConnectDelayMs: number;
   pollIntervalMs?: number;
   logger: Logger;
@@ -449,6 +451,8 @@ export class ChannelService {
       channelId: this.channelId,
       provider: this.provider,
       logger: this.options.logger,
+      supabaseUrl: this.options.supabaseUrl,
+      serviceRoleKey: this.options.serviceRoleKey,
       isConnected: () =>
         this.lastStatus === 'connected' &&
         this.provider?.getStatus() === 'connected',

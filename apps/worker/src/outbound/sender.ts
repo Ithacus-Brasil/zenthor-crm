@@ -2,8 +2,13 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { FatalConnectionHandler } from '../fatal-shutdown.js';
-import type { ChannelProvider, OutboundQuote } from '../channel/types.js';
+import type {
+  ChannelProvider,
+  OutboundContent,
+  OutboundQuote,
+} from '../channel/types.js';
 import { capturePermanentOutboundFailure } from '../sentry.js';
+import { buildOutboundMediaContent, downloadPrivateMedia } from './media.js';
 
 export const OUTBOUND_RETRY_DELAYS_MS = [
   5_000, 30_000, 120_000, 600_000,
@@ -23,6 +28,10 @@ export type ClaimedOutboundMessage = {
   type: string;
   body: string | null;
   caption: string | null;
+  media_path: string | null;
+  media_mime: string | null;
+  media_size: number | string | null;
+  media_duration_s: number | string | null;
   quoted_message_id: string | null;
   attempts: number;
   provider_message_id: string | null;
@@ -53,6 +62,8 @@ export type OutboundSenderOptions = {
   staleSweepIntervalMs?: number;
   maxConcurrentConversations?: number;
   retryDelaysMs?: readonly number[];
+  supabaseUrl?: string;
+  serviceRoleKey?: string;
 };
 
 export function providerMessageIdFor(messageId: string): string {
@@ -465,7 +476,8 @@ export class OutboundSender {
       if (!this.options.isConnected()) {
         throw new Error('WhatsApp is not connected.');
       }
-      const body = message.body ?? message.caption ?? '';
+      const content = await this.buildContent(message);
+      const body = message.caption ?? message.body ?? '';
       const quoted = this.buildQuote(context, recipient!);
 
       if (paced) {
@@ -503,7 +515,7 @@ export class OutboundSender {
             }
             sendPromise = this.options.provider.sendMessage(
               recipient!,
-              { type: 'text', text: body },
+              content,
               sendOptions,
             );
             return true;
@@ -517,7 +529,7 @@ export class OutboundSender {
         }
         sent = await this.options.provider.sendMessage(
           recipient!,
-          { type: 'text', text: body },
+          content,
           sendOptions,
         );
       }
@@ -612,9 +624,61 @@ export class OutboundSender {
     if (isPacedSender(message.sender_kind) && context?.opt_out === true) {
       return 'opt_out';
     }
-    if (message.type !== 'text') return 'unsupported_type';
+    if (
+      !['text', 'image', 'video', 'document', 'audio'].includes(message.type)
+    ) {
+      return 'unsupported_type';
+    }
+    if (
+      message.type !== 'text' &&
+      (!message.media_path || !message.media_mime)
+    ) {
+      return 'missing_media';
+    }
     if (!recipient) return 'no_recipient';
     return null;
+  }
+
+  private async buildContent(
+    message: ClaimedOutboundMessage,
+  ): Promise<OutboundContent> {
+    if (message.type === 'text') {
+      return {
+        type: 'text',
+        text: message.body ?? message.caption ?? '',
+      };
+    }
+    if (
+      message.type !== 'image' &&
+      message.type !== 'video' &&
+      message.type !== 'document' &&
+      message.type !== 'audio'
+    ) {
+      throw new Error('unsupported_type');
+    }
+    if (!message.media_path || !message.media_mime) {
+      throw new Error('missing_media');
+    }
+    if (!this.options.supabaseUrl || !this.options.serviceRoleKey) {
+      throw new Error('media_storage_not_configured');
+    }
+
+    const buffer = await downloadPrivateMedia({
+      supabaseUrl: this.options.supabaseUrl,
+      serviceRoleKey: this.options.serviceRoleKey,
+      conversationId: message.conversation_id,
+      mediaPath: message.media_path,
+      mediaSize: message.media_size,
+    });
+    const parsedDuration = Number(message.media_duration_s);
+    return buildOutboundMediaContent({
+      type: message.type,
+      buffer,
+      mimeType: message.media_mime,
+      caption: message.caption,
+      durationS: Number.isFinite(parsedDuration) ? parsedDuration : null,
+      fileName: message.media_path.split('/').at(-1) ?? 'document',
+    });
   }
 
   private buildQuote(
