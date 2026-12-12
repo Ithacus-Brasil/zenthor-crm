@@ -93,20 +93,74 @@ describe('Sentry scrubbing', () => {
     const event = scrubSentryEvent({
       logentry: {
         message: 'send failed for +55 62 99999-8888',
+        formatted: 'contact maria@example.com',
         params: ['contact 5562999998888@s.whatsapp.net'],
       },
       exception: {
-        values: [{ value: 'email maria@example.com' }],
+        values: [
+          {
+            value: 'email maria@example.com',
+            stacktrace: {
+              frames: [
+                {
+                  filename: '/_next/static/chunks/1234567890123.js',
+                  vars: { phoneE164: '5562999998888' },
+                  pre_context: ['const name = "Maria Teste"'],
+                  context_line: 'send("quero a scooter")',
+                  post_context: ['continue()'],
+                },
+              ],
+            },
+          },
+        ],
       },
     });
 
     expect(event).toEqual({
       logentry: {
         message: 'send failed for [phone]',
+        formatted: 'contact [email]',
         params: ['contact [jid]'],
       },
       exception: {
-        values: [{ value: 'email [email]' }],
+        values: [
+          {
+            value: 'email [email]',
+            stacktrace: {
+              frames: [
+                {
+                  filename: '/_next/static/chunks/1234567890123.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it('preserves SDK and standard context fields while scrubbing custom contexts', () => {
+    const event = scrubSentryEvent({
+      sdk: { name: 'sentry.javascript.nextjs/1234567890123' },
+      contexts: {
+        os: { name: 'iOS +55 62 99999-8888' },
+        runtime: { name: 'node.js' },
+        contact: {
+          pushName: 'Maria Teste',
+          phoneE164: '5562999998888',
+        },
+      },
+    });
+
+    expect(event).toEqual({
+      sdk: { name: 'sentry.javascript.nextjs/1234567890123' },
+      contexts: {
+        os: { name: 'iOS +55 62 99999-8888' },
+        runtime: { name: 'node.js' },
+        contact: {
+          pushName: '[Filtered]',
+          phoneE164: '[Filtered]',
+        },
       },
     });
   });

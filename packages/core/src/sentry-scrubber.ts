@@ -34,6 +34,17 @@ const SENSITIVE_KEYS = new Set([
 ]);
 const REQUEST_KEYS_TO_REMOVE = new Set(['data', 'cookies', 'querystring']);
 const ALLOWED_HEADERS = new Set(['content-type', 'user-agent']);
+const STANDARD_CONTEXTS = new Set([
+  'os',
+  'runtime',
+  'browser',
+  'device',
+  'app',
+  'trace',
+  'culture',
+  'cloud_resource',
+  'response',
+]);
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,6 +84,16 @@ function scrubNested(value: unknown): unknown {
   );
 }
 
+function scrubStrings(value: unknown): unknown {
+  if (typeof value === 'string') return scrubString(value);
+  if (Array.isArray(value)) return value.map(scrubStrings);
+  if (!isRecord(value)) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, nested]) => [key, scrubStrings(nested)]),
+  );
+}
+
 function stripQueryString(value: string): string {
   const index = value.indexOf('?');
   return index === -1 ? value : value.slice(0, index);
@@ -81,7 +102,9 @@ function stripQueryString(value: string): string {
 function scrubRequest(value: unknown): unknown {
   if (!isRecord(value)) return value;
 
-  const request = value;
+  const request = scrubNested(value);
+  if (!isRecord(request)) return value;
+
   for (const key of Object.keys(request)) {
     if (REQUEST_KEYS_TO_REMOVE.has(normalizeKey(key))) {
       delete request[key];
@@ -101,16 +124,123 @@ function scrubRequest(value: unknown): unknown {
   return request;
 }
 
-export function scrubSentryEvent<T extends object>(event: T): T {
-  const scrubbed = scrubNested(event);
-  if (!isRecord(scrubbed)) return event;
+function scrubStacktrace(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.frames)) return value;
 
-  if (isRecord(scrubbed.user)) {
-    scrubbed.user =
-      scrubbed.user.id === undefined ? {} : { id: scrubbed.user.id };
+  return {
+    ...value,
+    frames: value.frames.map((frame) => {
+      if (!isRecord(frame)) return frame;
+
+      const scrubbed = { ...frame };
+      delete scrubbed.vars;
+      delete scrubbed.pre_context;
+      delete scrubbed.context_line;
+      delete scrubbed.post_context;
+      return scrubbed;
+    }),
+  };
+}
+
+function scrubException(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.values)) return value;
+
+  return {
+    ...value,
+    values: value.values.map((item) => {
+      if (!isRecord(item)) return item;
+
+      const scrubbed = { ...item };
+      if (typeof item.value === 'string') {
+        scrubbed.value = scrubString(item.value);
+      }
+      if ('stacktrace' in item) {
+        scrubbed.stacktrace = scrubStacktrace(item.stacktrace);
+      }
+      return scrubbed;
+    }),
+  };
+}
+
+function scrubThreads(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.values)) return value;
+
+  return {
+    ...value,
+    values: value.values.map((thread) => {
+      if (!isRecord(thread) || !('stacktrace' in thread)) return thread;
+      return {
+        ...thread,
+        stacktrace: scrubStacktrace(thread.stacktrace),
+      };
+    }),
+  };
+}
+
+function scrubBreadcrumbs(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.values)) return value;
+
+  const values = value.values.flatMap((breadcrumb) => {
+    if (!isRecord(breadcrumb)) return [breadcrumb];
+    const scrubbed = scrubSentryBreadcrumb(breadcrumb);
+    return scrubbed === null ? [] : [scrubbed];
+  });
+
+  return { ...value, values };
+}
+
+export function scrubSentryEvent<T extends object>(event: T): T {
+  if (!isRecord(event)) return event;
+
+  const scrubbed: RecordValue = { ...event };
+  for (const key of ['extra', 'tags']) {
+    if (key in scrubbed) scrubbed[key] = scrubNested(scrubbed[key]);
   }
+
+  if ('user' in scrubbed) {
+    const user = scrubNested(scrubbed.user);
+    scrubbed.user = isRecord(user)
+      ? user.id === undefined
+        ? {}
+        : { id: user.id }
+      : {};
+  }
+
   if ('request' in scrubbed) {
     scrubbed.request = scrubRequest(scrubbed.request);
+  }
+
+  if (isRecord(scrubbed.contexts)) {
+    const contexts = { ...scrubbed.contexts };
+    for (const [key, value] of Object.entries(contexts)) {
+      if (!STANDARD_CONTEXTS.has(key.toLowerCase())) {
+        contexts[key] = scrubNested(value);
+      }
+    }
+    scrubbed.contexts = contexts;
+  }
+
+  if (typeof scrubbed.message === 'string') {
+    scrubbed.message = scrubString(scrubbed.message);
+  }
+  if (isRecord(scrubbed.logentry)) {
+    const logentry = { ...scrubbed.logentry };
+    for (const key of ['message', 'formatted', 'params']) {
+      if (key in logentry) logentry[key] = scrubStrings(logentry[key]);
+    }
+    scrubbed.logentry = logentry;
+  }
+  if ('exception' in scrubbed) {
+    scrubbed.exception = scrubException(scrubbed.exception);
+  }
+  if ('stacktrace' in scrubbed) {
+    scrubbed.stacktrace = scrubStacktrace(scrubbed.stacktrace);
+  }
+  if ('threads' in scrubbed) {
+    scrubbed.threads = scrubThreads(scrubbed.threads);
+  }
+  if ('breadcrumbs' in scrubbed) {
+    scrubbed.breadcrumbs = scrubBreadcrumbs(scrubbed.breadcrumbs);
   }
 
   return scrubbed as T;
@@ -119,8 +249,16 @@ export function scrubSentryEvent<T extends object>(event: T): T {
 export function scrubSentryBreadcrumb<T extends object>(
   breadcrumb: T,
 ): T | null {
-  const scrubbed = scrubNested(breadcrumb);
-  if (!isRecord(scrubbed)) return breadcrumb;
+  if (!isRecord(breadcrumb)) return breadcrumb;
+
+  const scrubbed: RecordValue = { ...breadcrumb };
+  if (typeof scrubbed.message === 'string') {
+    scrubbed.message = scrubString(scrubbed.message);
+  }
+  if ('data' in scrubbed) {
+    scrubbed.data = scrubNested(scrubbed.data);
+  }
+
   if (typeof scrubbed.category === 'string') {
     if (scrubbed.category.toLowerCase() === 'console') return null;
     if (['http', 'fetch'].includes(scrubbed.category.toLowerCase())) {
