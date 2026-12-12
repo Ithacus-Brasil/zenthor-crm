@@ -342,6 +342,40 @@ describe('normalizeBaileysMessage', () => {
     });
   });
 
+  it('does not use sender phone alternatives for a fromMe LID', () => {
+    const fromMeWithoutRecipientAlternative = fixture(
+      { conversation: 'Enviada pela loja' },
+      {
+        key: {
+          remoteJid: '987654321@lid',
+          senderPn: '5511990000000@s.whatsapp.net',
+          participantPn: '5511990000000@s.whatsapp.net',
+          fromMe: true,
+          id: 'from-me-lid-1',
+        },
+      },
+    );
+    const fromMeWithRecipientAlternative = fixture(
+      { conversation: 'Enviada pela loja' },
+      {
+        key: {
+          remoteJid: '987654321@lid',
+          remoteJidAlt: '5511991234567@s.whatsapp.net',
+          senderPn: '5511990000000@s.whatsapp.net',
+          fromMe: true,
+          id: 'from-me-lid-2',
+        },
+      },
+    );
+
+    expect(
+      normalizeBaileysMessage(fromMeWithoutRecipientAlternative),
+    ).toMatchObject({ phoneE164: null });
+    expect(
+      normalizeBaileysMessage(fromMeWithRecipientAlternative),
+    ).toMatchObject({ phoneE164: '+5511991234567' });
+  });
+
   it('normalizes timestamps and phones from WhatsApp JIDs', () => {
     expect(
       normalizeBaileysMessage(fixture({ conversation: 'Oi' })),

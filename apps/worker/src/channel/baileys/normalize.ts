@@ -209,14 +209,17 @@ export function normalizeBaileysMessage(
   const contentValue = asObject(value);
   const contextInfo = contextInfoFor(content, contentType);
   const fromMe = Boolean(key.fromMe);
+  const phoneE164 =
+    jidPhone(chatJid) ??
+    jidPhone(keyObject?.remoteJidAlt) ??
+    (fromMe
+      ? null
+      : (jidPhone(keyObject?.senderPn) ??
+        jidPhone(keyObject?.participantPn)));
   const message: InboundMessage = {
     providerMessageId,
     chatJid,
-    phoneE164:
-      jidPhone(chatJid) ??
-      jidPhone(keyObject?.remoteJidAlt) ??
-      jidPhone(keyObject?.senderPn) ??
-      jidPhone(keyObject?.participantPn),
+    phoneE164,
     fromMe,
     timestamp: messageDate(waMessage.messageTimestamp),
     pushName: fromMe ? null : (waMessage.pushName ?? null),
