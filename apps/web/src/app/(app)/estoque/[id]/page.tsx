@@ -163,7 +163,7 @@ export default async function ProductPage({
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="space-y-4">
         <Button asChild variant="link">
           <Link href="/estoque">{ptBR.inventory.cancel}</Link>

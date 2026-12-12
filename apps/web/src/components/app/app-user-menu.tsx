@@ -75,7 +75,10 @@ export function AppUserMenu({ user }: AppUserMenuProps) {
           <div className="space-y-1 py-2">
             <Button
               className="h-10 w-full justify-start px-3 text-sm"
-              onClick={() => setIsPasswordModalOpen(true)}
+              onClick={() => {
+                setIsOpen(false);
+                setIsPasswordModalOpen(true);
+              }}
               role="menuitem"
               type="button"
               variant="ghost"
@@ -85,6 +88,7 @@ export function AppUserMenu({ user }: AppUserMenuProps) {
             </Button>
             <Button
               className="h-10 w-full justify-start px-3 text-sm"
+              onClick={() => setIsOpen(false)}
               role="menuitem"
               type="button"
               variant="ghost"
@@ -95,6 +99,7 @@ export function AppUserMenu({ user }: AppUserMenuProps) {
             <form action={signOutAction}>
               <Button
                 className="h-10 w-full justify-start px-3 text-sm"
+                onClick={() => setIsOpen(false)}
                 role="menuitem"
                 type="submit"
                 variant="ghost"

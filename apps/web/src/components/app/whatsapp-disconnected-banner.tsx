@@ -47,7 +47,7 @@ export function WhatsappDisconnectedBanner({
   if (status === 'connected') return null;
 
   return (
-    <div className="mx-8 mt-6 flex shrink-0 items-center gap-3 rounded-control bg-alerta/8 px-4 py-3 text-sm text-alerta">
+    <div className="mb-6 flex w-full shrink-0 items-center gap-3 rounded-control bg-alerta/8 px-4 py-3 text-sm text-alerta">
       <CircleAlert aria-hidden="true" size={18} strokeWidth={2} />
       <span role="status">{ptBR.shell.whatsappDisconnectedMessage}</span>
       {canManageWhatsapp ? (

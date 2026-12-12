@@ -13,7 +13,7 @@ export default async function NewProductPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <header className="space-y-3">
         <Button asChild variant="link">
           <Link href="/estoque">{ptBR.inventory.cancel}</Link>

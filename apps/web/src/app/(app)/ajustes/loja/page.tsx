@@ -50,7 +50,7 @@ export default async function LojaPage() {
   const editable = user.permissions.includes('settings.edit');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.store.title}

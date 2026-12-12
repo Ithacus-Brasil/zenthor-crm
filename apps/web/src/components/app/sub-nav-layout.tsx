@@ -8,6 +8,7 @@ import type { SubNavGroup } from '@/lib/navigation';
 
 type SubNavLayoutProps = {
   children: ReactNode;
+  contentHeader?: ReactNode;
   groups: SubNavGroup[];
   navigationLabel: string;
   title: string;
@@ -15,6 +16,7 @@ type SubNavLayoutProps = {
 
 export function SubNavLayout({
   children,
+  contentHeader,
   groups,
   navigationLabel,
   title,
@@ -22,8 +24,8 @@ export function SubNavLayout({
   const pathname = usePathname();
 
   return (
-    <div className="-mx-8 -my-6 flex min-h-full min-w-0">
-      <aside className="w-[248px] shrink-0 border-r border-fio bg-branco px-3 py-6">
+    <div className="flex h-full min-h-0 min-w-0">
+      <aside className="h-full min-h-0 w-[248px] shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6">
         <h1 className="px-3 text-xl font-bold text-marinho">{title}</h1>
         <nav aria-label={navigationLabel} className="mt-7 space-y-6">
           {groups.map((group) => (
@@ -57,7 +59,10 @@ export function SubNavLayout({
           ))}
         </nav>
       </aside>
-      <div className="min-w-0 flex-1 bg-fundo px-8 py-6">{children}</div>
+      <div className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 py-6">
+        {contentHeader}
+        {children}
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export default async function UsuariosPage() {
     .order('full_name');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold text-marinho">
           {ptBR.settings.users.title}
