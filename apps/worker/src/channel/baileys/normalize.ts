@@ -170,6 +170,7 @@ export function normalizeBaileysMessage(
   const value = contentObject?.[contentType];
   const contentValue = asObject(value);
   const contextInfo = contextInfoFor(content, contentType);
+  const fromMe = Boolean(key.fromMe);
   const message: InboundMessage = {
     providerMessageId,
     chatJid,
@@ -178,9 +179,9 @@ export function normalizeBaileysMessage(
       jidPhone(keyObject?.remoteJidAlt) ??
       jidPhone(keyObject?.senderPn) ??
       jidPhone(keyObject?.participantPn),
-    fromMe: Boolean(key.fromMe),
+    fromMe,
     timestamp: messageDate(waMessage.messageTimestamp),
-    pushName: waMessage.pushName ?? null,
+    pushName: fromMe ? null : (waMessage.pushName ?? null),
     type: 'unsupported' as MessageType,
     body: null as string | null,
     caption: null as string | null,

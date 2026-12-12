@@ -196,7 +196,7 @@ begin
       ad_referral
     )
     values (
-      v_push_name,
+      case when v_from_me then null else v_push_name end,
       v_phone_e164,
       v_chat_jid,
       v_new_lead_stage_id,
@@ -215,7 +215,10 @@ begin
           then v_chat_jid
         else contact.wa_jid
       end,
-      name = coalesce(contact.name, v_push_name),
+      name = coalesce(
+        contact.name,
+        case when v_from_me then null else v_push_name end
+      ),
       ad_referral = coalesce(contact.ad_referral, v_ad_referral),
       stage_id = case
         when contact.stage_id is null

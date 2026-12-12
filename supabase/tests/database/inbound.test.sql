@@ -1,6 +1,6 @@
 begin;
 
-select plan(49);
+select plan(53);
 
 insert into public.channels (id, provider, label)
 values (
@@ -496,6 +496,85 @@ select is(
     where provider_message_id = 'in-001'
   ),
   'quoted provider message resolves within the channel'
+);
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7220000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"fromme-new-name-001",
+        "chatJid":"5511996666666@s.whatsapp.net",
+        "phoneE164":"+5511996666666",
+        "fromMe":true,
+        "timestamp":"2026-12-12T12:02:30Z",
+        "pushName":"Nome da loja",
+        "type":"text",
+        "body":"Olá",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "adReferral":null
+      }'::jsonb
+    )
+  ),
+  true,
+  'fromMe message to a new number is inserted'
+);
+
+select is(
+  (
+    select name
+    from public.contacts
+    where wa_jid = '5511996666666@s.whatsapp.net'
+  ),
+  null::text,
+  'fromMe pushName is ignored when creating a contact'
+);
+
+insert into public.contacts (
+  phone_e164,
+  status,
+  source_type
+)
+values ('+5511997777777', 'lead', 'nets');
+
+select is(
+  (
+    select inserted
+    from public.ingest_inbound_message(
+      'f7220000-0000-4000-8000-000000000001',
+      '{
+        "providerMessageId":"fromme-existing-name-001",
+        "chatJid":"5511997777777@s.whatsapp.net",
+        "phoneE164":"+5511997777777",
+        "fromMe":true,
+        "timestamp":"2026-12-12T12:02:45Z",
+        "pushName":"Nome da loja",
+        "type":"text",
+        "body":"Olá novamente",
+        "caption":null,
+        "media":null,
+        "location":null,
+        "quotedProviderMessageId":null,
+        "adReferral":null
+      }'::jsonb
+    )
+  ),
+  true,
+  'fromMe message is inserted for an unnamed contact'
+);
+
+select is(
+  (
+    select name
+    from public.contacts
+    where phone_e164 = '+5511997777777'
+  ),
+  null::text,
+  'fromMe pushName does not fill an existing null contact name'
 );
 
 insert into public.contacts (

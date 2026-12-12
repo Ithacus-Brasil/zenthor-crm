@@ -129,6 +129,25 @@ describe('normalizeBaileysMessage', () => {
     });
   });
 
+  it('omits the store push name from messages sent by the store', () => {
+    const message = fixture(
+      { conversation: 'Olá' },
+      {
+        key: {
+          remoteJid: '5511991234567@s.whatsapp.net',
+          fromMe: true,
+          id: 'outbound-1',
+        },
+        pushName: 'Nome da loja',
+      },
+    );
+
+    expect(normalizeBaileysMessage(message)).toMatchObject({
+      fromMe: true,
+      pushName: null,
+    });
+  });
+
   it('maps image and video messages with captions and media metadata', () => {
     const image = normalizeBaileysMessage(
       fixture({
