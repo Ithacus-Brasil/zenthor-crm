@@ -10,6 +10,7 @@ import {
   adjustVariantQuantityAction,
   addVariantAction,
   deleteVariantAction,
+  updateVariantAction,
   updateProductPriceAction,
 } from '@/app/(app)/estoque/actions';
 import { InventoryGallery } from '@/components/inventory/media-gallery';
@@ -228,6 +229,7 @@ function VariantOverflowMenu({
   const [state, onSubmit, pending] = useFormAction(
     deleteVariantAction.bind(null, productId, variant.id),
   );
+  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     if (state?.ok) {
@@ -270,6 +272,18 @@ function VariantOverflowMenu({
       </Button>
       {open ? (
         <div className="absolute right-0 top-full z-10 mt-1 min-w-40 rounded-card border border-fio bg-branco p-2 shadow-floating">
+          <Button
+            className="w-full justify-start"
+            onClick={() => {
+              setOpen(false);
+              setEditOpen(true);
+            }}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            {ptBR.inventory.colors.edit}
+          </Button>
           <form method="post" onSubmit={onDeleteSubmit}>
             <Button
               className="w-full justify-start"
@@ -292,7 +306,81 @@ function VariantOverflowMenu({
           />
         </div>
       ) : null}
+      <EditVariantDialog
+        onOpenChange={setEditOpen}
+        open={editOpen}
+        productId={productId}
+        variant={variant}
+      />
     </div>
+  );
+}
+
+function EditVariantDialog({
+  onOpenChange,
+  open,
+  productId,
+  variant,
+}: {
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+  productId: string;
+  variant: Variant;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
+  const [state, onSubmit, pending] = useFormAction(
+    updateVariantAction.bind(null, productId, variant.id),
+  );
+
+  useEffect(() => {
+    if (state?.ok) {
+      onOpenChange(false);
+      router.refresh();
+    }
+  }, [onOpenChange, router, state]);
+
+  return (
+    <Modal
+      confirmDisabled={pending}
+      confirmLabel={ptBR.inventory.colors.save}
+      onConfirm={() => formRef.current?.requestSubmit()}
+      onOpenChange={onOpenChange}
+      open={open}
+      title={ptBR.inventory.colors.edit}
+    >
+      <form ref={formRef} className="grid gap-4" onSubmit={onSubmit}>
+        <input name="loaded_quantity" type="hidden" value={variant.quantity} />
+        <div className="space-y-2">
+          <Label htmlFor={`edit-color-${variant.id}`}>
+            {ptBR.inventory.colors.color}
+          </Label>
+          <Input
+            defaultValue={variant.color}
+            id={`edit-color-${variant.id}`}
+            name="color"
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`edit-color-hex-${variant.id}`}>
+            {ptBR.inventory.colors.colorHex}
+          </Label>
+          <Input
+            defaultValue={variant.color_hex ?? ''}
+            id={`edit-color-hex-${variant.id}`}
+            maxLength={7}
+            name="color_hex"
+            placeholder={ptBR.inventory.colors.colorHexPlaceholder}
+          />
+        </div>
+        <input name="quantity" type="hidden" value={variant.quantity} />
+        <SettingsActionMessage
+          state={state}
+          successMessage={ptBR.inventory.colors.saved}
+        />
+      </form>
+    </Modal>
   );
 }
 
