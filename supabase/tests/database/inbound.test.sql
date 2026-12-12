@@ -1,6 +1,6 @@
 begin;
 
-select plan(58);
+select plan(59);
 
 insert into public.channels (id, provider, label)
 values (
@@ -29,8 +29,14 @@ select ok(
 );
 
 select ok(
-  to_regprocedure('public.ingest_inbound_message(uuid,jsonb)') is not null,
-  'ingest_inbound_message exists'
+  to_regprocedure('public.ingest_inbound_message(uuid,jsonb,boolean)')
+    is not null,
+  'three-argument ingest_inbound_message exists'
+);
+
+select ok(
+  to_regprocedure('public.ingest_inbound_message(uuid,jsonb)') is null,
+  'old two-argument ingest_inbound_message overload is removed'
 );
 
 select ok(
@@ -45,7 +51,7 @@ select ok(
 select ok(
   not has_function_privilege(
     'authenticated',
-    'public.ingest_inbound_message(uuid,jsonb)',
+    'public.ingest_inbound_message(uuid,jsonb,boolean)',
     'execute'
   ),
   'authenticated cannot execute ingest_inbound_message'
@@ -63,7 +69,7 @@ select ok(
 select ok(
   has_function_privilege(
     'service_role',
-    'public.ingest_inbound_message(uuid,jsonb)',
+    'public.ingest_inbound_message(uuid,jsonb,boolean)',
     'execute'
   ),
   'service role can execute ingest_inbound_message'

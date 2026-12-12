@@ -20,6 +20,7 @@ async function main(): Promise<void> {
     providerType: config.CHANNEL_PROVIDER,
     channelId: config.CHANNEL_ID,
     waVersion: config.WA_VERSION,
+    waSyncFullHistory: config.WA_SYNC_FULL_HISTORY,
     fakeConnectDelayMs: config.FAKE_CONNECT_DELAY_MS,
     pollIntervalMs: 5000,
     logger,
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
     providerType: config.CHANNEL_PROVIDER,
     onDevInbound: (message, mediaBuffer) =>
       channelService.simulateInbound(message, mediaBuffer),
+    onDevHistory: (batch) => channelService.simulateHistory(batch),
     state: () => ({
       hasLock: singleton?.hasLock ?? false,
       lastBeatAt: heartbeat.lastBeatAt,

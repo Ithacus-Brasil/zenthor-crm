@@ -660,6 +660,7 @@ export type Database = {
           edited_body_history: NonNullable<Json>;
           error: string | null;
           id: string;
+          imported: boolean;
           location: Json | null;
           media_duration_s: number | null;
           media_mime: string | null;
@@ -693,6 +694,7 @@ export type Database = {
           edited_body_history?: NonNullable<Json>;
           error?: string | null;
           id?: string;
+          imported?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
           media_mime?: string | null;
@@ -725,6 +727,7 @@ export type Database = {
           edited_body_history?: NonNullable<Json>;
           error?: string | null;
           id?: string;
+          imported?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
           media_mime?: string | null;
@@ -1473,6 +1476,14 @@ export type Database = {
           actor_kind: Database['public']['Enums']['actor_kind'];
         }[];
       };
+      apply_history_contacts: {
+        Args: { p_channel_id: string; p_contacts: Json };
+        Returns: number;
+      };
+      apply_history_unread: {
+        Args: { p_channel_id: string; p_chats: Json };
+        Returns: number;
+      };
       apply_message_status: {
         Args: {
           p_channel_id: string;
@@ -1527,7 +1538,7 @@ export type Database = {
       };
       has_permission: { Args: { p: string }; Returns: boolean };
       ingest_inbound_message: {
-        Args: { p_channel_id: string; p_message: Json };
+        Args: { p_channel_id: string; p_import?: boolean; p_message: Json };
         Returns: {
           contact_id: string;
           conversation_id: string;

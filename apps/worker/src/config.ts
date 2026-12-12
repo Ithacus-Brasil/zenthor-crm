@@ -22,6 +22,10 @@ const configSchema = z
         message: 'WA_VERSION must use the format major.minor.patch.',
       })
       .optional(),
+    WA_SYNC_FULL_HISTORY: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     CHANNEL_ID: z.string().uuid().optional(),
     FAKE_CONNECT_DELAY_MS: z.coerce.number().int().nonnegative().default(5000),
   })

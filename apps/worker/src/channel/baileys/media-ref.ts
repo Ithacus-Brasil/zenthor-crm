@@ -15,14 +15,13 @@ function asObject(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-function unwrapContent(
-  content: WAMessage['message'],
-): WAMessage['message'] {
+function unwrapContent(content: WAMessage['message']): WAMessage['message'] {
   let current = content;
   for (let depth = 0; current && depth < 8; depth += 1) {
     const object = asObject(current);
-    const nested = WRAPPER_KEYS.map((key) => asObject(object?.[key])?.message)
-      .find((message) => message !== undefined);
+    const nested = WRAPPER_KEYS.map(
+      (key) => asObject(object?.[key])?.message,
+    ).find((message) => message !== undefined);
     if (!nested) return current;
     current = nested as WAMessage['message'];
   }
@@ -33,9 +32,7 @@ function invalidMediaPath(): never {
   throw new NonRetryableError('invalid media path');
 }
 
-export function validateBaileysMediaPath(
-  message: WAMessage['message'],
-): void {
+export function validateBaileysMediaPath(message: WAMessage['message']): void {
   const content = unwrapContent(message);
   const contentType = content ? getContentType(content) : undefined;
   const contentValue = contentType

@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { Pool } from 'pg';
 import { expect, it, vi } from 'vitest';
 import { WorkerHealthServer } from './health.js';
+import type { HistoryBatch } from './channel/types.js';
 
 async function reservePort(): Promise<number> {
   const probe = createServer();
@@ -42,6 +43,7 @@ it('keeps a stopped health server stopped', async () => {
 it('returns 404 for dev inbound outside local fake mode', async () => {
   const port = await reservePort();
   const onDevInbound = vi.fn().mockReturnValue(true);
+  const onDevHistory = vi.fn().mockReturnValue(true);
   const health = new WorkerHealthServer({
     pool: { query: vi.fn() } as unknown as Pool,
     workerId: 'health-test',
@@ -50,6 +52,7 @@ it('returns 404 for dev inbound outside local fake mode', async () => {
     appEnv: 'staging',
     providerType: 'fake',
     onDevInbound,
+    onDevHistory,
     state: () => ({
       hasLock: true,
       lastBeatAt: new Date(),
@@ -65,6 +68,69 @@ it('returns 404 for dev inbound outside local fake mode', async () => {
     });
     expect(response.status).toBe(404);
     expect(onDevInbound).not.toHaveBeenCalled();
+    const historyResponse = await fetch(
+      `http://127.0.0.1:${port}/dev/history`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ messages: [], contacts: [], chats: [] }),
+      },
+    );
+    expect(historyResponse.status).toBe(404);
+    expect(onDevHistory).not.toHaveBeenCalled();
+  } finally {
+    await health.stop();
+  }
+});
+
+it('forwards local fake history batches and parses message timestamps', async () => {
+  const port = await reservePort();
+  const onDevHistory = vi.fn().mockReturnValue(true);
+  const health = new WorkerHealthServer({
+    pool: { query: vi.fn() } as unknown as Pool,
+    workerId: 'health-test',
+    port,
+    heartbeatIntervalMs: 30_000,
+    appEnv: 'local',
+    providerType: 'fake',
+    onDevHistory,
+    state: () => ({
+      hasLock: true,
+      lastBeatAt: new Date(),
+      channelStatus: 'disconnected',
+    }),
+  });
+  const timestamp = '2026-12-12T12:00:00.000Z';
+  const batch: HistoryBatch = {
+    messages: [
+      {
+        providerMessageId: 'history-1',
+        chatJid: '5511991234567@s.whatsapp.net',
+        phoneE164: '+5511991234567',
+        fromMe: false,
+        timestamp: new Date(timestamp),
+        pushName: 'Lead',
+        type: 'text',
+        body: 'Histórico',
+        caption: null,
+        quotedProviderMessageId: null,
+        reactionTargetId: null,
+        adReferral: null,
+      },
+    ],
+    contacts: [{ jid: '5511991234567@s.whatsapp.net', name: 'Lead' }],
+    chats: [{ jid: '5511991234567@s.whatsapp.net', unreadCount: 1 }],
+  };
+
+  await health.start();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/dev/history`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(batch),
+    });
+
+    expect(response.status).toBe(202);
+    expect(onDevHistory).toHaveBeenCalledWith(batch);
   } finally {
     await health.stop();
   }

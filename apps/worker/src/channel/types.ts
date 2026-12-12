@@ -98,10 +98,10 @@ export type PresenceUpdate = {
   state: 'composing' | 'paused';
 };
 
-export type HistoryUpdate = {
-  chatId: string;
+export type HistoryBatch = {
   messages: InboundMessage[];
-  isLatest: boolean;
+  contacts: { jid: string; name: string }[];
+  chats: { jid: string; unreadCount: number | null }[];
 };
 
 export type ChannelEvents = {
@@ -110,7 +110,7 @@ export type ChannelEvents = {
   message: InboundMessage;
   'status-update': StatusUpdate;
   presence: PresenceUpdate;
-  history: HistoryUpdate;
+  history: HistoryBatch;
   connection: ConnectionState;
 };
 

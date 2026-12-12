@@ -7,6 +7,7 @@ import { createChannelProvider } from './provider.js';
 import type {
   ChannelProvider,
   ConnectionState,
+  HistoryBatch,
   InboundMessage,
 } from './types.js';
 
@@ -26,6 +27,7 @@ export type ChannelServiceOptions = {
   providerType: WorkerConfig['CHANNEL_PROVIDER'];
   channelId?: string;
   waVersion?: WorkerConfig['WA_VERSION'];
+  waSyncFullHistory?: WorkerConfig['WA_SYNC_FULL_HISTORY'];
   fakeConnectDelayMs: number;
   pollIntervalMs?: number;
   logger: Logger;
@@ -74,6 +76,17 @@ export class ChannelService {
     return true;
   }
 
+  simulateHistory(batch: HistoryBatch): boolean {
+    if (
+      this.options.providerType !== 'fake' ||
+      !(this.provider instanceof FakeChannelProvider)
+    ) {
+      return false;
+    }
+    this.provider.simulateHistory(batch);
+    return true;
+  }
+
   async start(): Promise<void> {
     if (this.started || this.stopped) return;
     this.started = true;
@@ -97,6 +110,7 @@ export class ChannelService {
         channel.status !== 'logged_out' &&
         channel.last_connected_at !== null,
       this.options.waVersion,
+      this.options.waSyncFullHistory,
     );
     this.attachProviderEvents(this.provider);
 
@@ -196,6 +210,10 @@ export class ChannelService {
     provider.on('status-update', (update) => {
       if (!this.inboundProcessor) return;
       void this.inboundProcessor.handleStatusUpdate(update);
+    });
+    provider.on('history', (batch) => {
+      if (!this.inboundProcessor) return;
+      void this.inboundProcessor.handleHistory(batch);
     });
     provider.on('qr', (qr) => {
       if (this.stopped || !this.channelId) return;

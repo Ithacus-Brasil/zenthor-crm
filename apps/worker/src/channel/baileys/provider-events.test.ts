@@ -63,6 +63,43 @@ describe('Baileys inbound provider events', () => {
     );
   });
 
+  it('normalizes messaging history into a provider history batch', () => {
+    const { emit, events } = eventHarness();
+    const histories: unknown[] = [];
+    events.on('history', (batch) => histories.push(batch));
+
+    emit('messaging-history.set', {
+      chats: [{ id: '5511991234567@s.whatsapp.net', unreadCount: 2 }],
+      contacts: [
+        {
+          id: '5511991234567@s.whatsapp.net',
+          name: 'Contato salvo',
+        },
+      ],
+      messages: [fixture('history-1', { conversation: 'Antiga' })],
+      syncType: 0,
+      isLatest: true,
+    });
+
+    expect(histories).toEqual([
+      {
+        messages: [
+          expect.objectContaining({
+            providerMessageId: 'history-1',
+            body: 'Antiga',
+          }),
+        ],
+        contacts: [
+          {
+            jid: '5511991234567@s.whatsapp.net',
+            name: 'Contato salvo',
+          },
+        ],
+        chats: [{ jid: '5511991234567@s.whatsapp.net', unreadCount: 2 }],
+      },
+    ]);
+  });
+
   it('emits message status updates and own-message receipts only', () => {
     const { emit, events } = eventHarness();
     const updates: { providerMessageId: string; status: string }[] = [];

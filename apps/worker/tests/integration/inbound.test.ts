@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import pino from 'pino';
 import { FakeChannelProvider } from '../../src/channel/fake-provider.js';
 import { ChannelService } from '../../src/channel/service.js';
-import type { InboundMessage } from '../../src/channel/types.js';
+import type { HistoryBatch, InboundMessage } from '../../src/channel/types.js';
 import { parseConfig } from '../../src/config.js';
 import { JobRunner } from '../../src/jobs/runner.js';
 import { handleMediaDownload } from '../../src/jobs/media-download.js';
@@ -50,6 +50,8 @@ type InboundRow = {
   sender_kind: string;
   sender_user_id: string | null;
   message_status: string;
+  media_error: string | null;
+  imported: boolean;
   body: string | null;
   location: unknown;
   quoted_message_id: string | null;
@@ -152,6 +154,8 @@ async function readInbound(
        message.sender_kind::text as sender_kind,
        message.sender_user_id,
        message.status::text as message_status,
+       message.error as media_error,
+       message.imported,
        message.body,
        message.location,
        message.quoted_message_id
@@ -238,6 +242,129 @@ describe('inbound WhatsApp pipeline integration', () => {
     expect(
       await readInbound(message.chatJid, message.providerMessageId),
     ).toMatchObject({ body: message.body });
+  });
+
+  it('imports two individual chats once and ignores groups and history media jobs', async () => {
+    const activeService = await startService();
+    const firstIdentity = newIdentity();
+    const secondIdentity = newIdentity();
+    createdJids.push(firstIdentity.chatJid, secondIdentity.chatJid);
+    const firstMessage = makeMessage('history-first', firstIdentity, {
+      pushName: null,
+      body: 'Mensagem histórica 1',
+      timestamp: new Date('2026-12-12T12:00:00Z'),
+    });
+    const mediaRef = { provider: 'fake' as const, id: 'history-image' };
+    const secondMessage = makeMessage('history-second', secondIdentity, {
+      pushName: null,
+      type: 'image',
+      body: null,
+      timestamp: new Date('2026-12-12T12:01:00Z'),
+      media: {
+        ref: mediaRef,
+        mime: 'image/png',
+        size: 8,
+        durationS: null,
+        fileName: 'historico.png',
+      },
+    });
+    const groupMessage = makeMessage(
+      'history-group',
+      {
+        chatJid: '120363000000000000@g.us',
+        phoneE164: null,
+      },
+      {
+        pushName: 'Grupo',
+        body: 'Mensagem de grupo',
+      },
+    );
+    const batch: HistoryBatch = {
+      messages: [secondMessage, groupMessage, firstMessage],
+      contacts: [
+        { jid: firstIdentity.chatJid, name: 'Contato histórico 1' },
+        { jid: secondIdentity.chatJid, name: 'Contato histórico 2' },
+        { jid: groupMessage.chatJid, name: 'Grupo' },
+      ],
+      chats: [
+        { jid: firstIdentity.chatJid, unreadCount: 2 },
+        { jid: secondIdentity.chatJid, unreadCount: 3 },
+        { jid: groupMessage.chatJid, unreadCount: 4 },
+      ],
+    };
+
+    expect(activeService.simulateHistory(batch)).toBe(true);
+    await activeService.flushInbound();
+
+    const firstRow = await readInbound(
+      firstIdentity.chatJid,
+      firstMessage.providerMessageId,
+    );
+    const secondRow = await readInbound(
+      secondIdentity.chatJid,
+      secondMessage.providerMessageId,
+    );
+    expect(firstRow).toMatchObject({
+      name: 'Contato histórico 1',
+      source_type: null,
+      source_label: null,
+      assignee_kind: 'none',
+      stage_system_kind: null,
+      unread_count: 2,
+      imported: true,
+    });
+    expect(secondRow).toMatchObject({
+      name: 'Contato histórico 2',
+      source_type: null,
+      assignee_kind: 'none',
+      stage_system_kind: null,
+      unread_count: 3,
+      message_type: 'image',
+      media_status: 'failed',
+      media_error: 'history',
+      imported: true,
+    });
+
+    const { rows: initialCount } = await pool.query<{ count: string }>(
+      `select count(*)::text as count
+       from public.messages
+       where channel_id = $1
+         and provider_message_id = any($2::text[])`,
+      [
+        channelId,
+        [
+          firstMessage.providerMessageId,
+          secondMessage.providerMessageId,
+          groupMessage.providerMessageId,
+        ],
+      ],
+    );
+    const { rows: mediaJobs } = await pool.query<{ count: string }>(
+      `select count(*)::text as count
+       from public.jobs
+       where idempotency_key = $1`,
+      [`media:${secondRow!.message_id}`],
+    );
+    expect(initialCount[0]?.count).toBe('2');
+    expect(mediaJobs[0]?.count).toBe('0');
+
+    expect(activeService.simulateHistory(batch)).toBe(true);
+    await activeService.flushInbound();
+    const { rows: reimportCount } = await pool.query<{ count: string }>(
+      `select count(*)::text as count
+       from public.messages
+       where channel_id = $1
+         and provider_message_id = any($2::text[])`,
+      [
+        channelId,
+        [
+          firstMessage.providerMessageId,
+          secondMessage.providerMessageId,
+          groupMessage.providerMessageId,
+        ],
+      ],
+    );
+    expect(reimportCount[0]?.count).toBe('2');
   });
 
   it('creates direct and ad leads, handles duplicates, LIDs, locations, quotes, and other-device messages', async () => {

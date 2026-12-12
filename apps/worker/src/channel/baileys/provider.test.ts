@@ -10,9 +10,9 @@ describe('BaileysProvider', () => {
       directPath: '/video',
     } as NonNullable<NonNullable<WAMessage['message']>['ptvMessage']>;
 
-    const remapped = remapPtvMessage(
-      { ptvMessage } as NonNullable<WAMessage['message']>,
-    );
+    const remapped = remapPtvMessage({ ptvMessage } as NonNullable<
+      WAMessage['message']
+    >);
 
     expect(remapped?.videoMessage).toBe(ptvMessage);
     expect(remapped?.ptvMessage).toBeUndefined();

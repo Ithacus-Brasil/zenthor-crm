@@ -1,10 +1,13 @@
 import {
   BufferJSON,
   getContentType,
+  type Chat,
+  type Contact,
   type WAMessage,
 } from '@whiskeysockets/baileys';
 import type {
   AdReferral,
+  HistoryBatch,
   InboundLocation,
   InboundMessage,
   MessageType,
@@ -68,10 +71,7 @@ function containsViewOnce(content: WAMessage['message']): boolean {
       return true;
     }
     const contentType = getContentType(current);
-    if (
-      contentType &&
-      asObject(object?.[contentType])?.viewOnce === true
-    ) {
+    if (contentType && asObject(object?.[contentType])?.viewOnce === true) {
       return true;
     }
     let nested: unknown;
@@ -184,6 +184,41 @@ function ignoredChat(chatJid: string): boolean {
   );
 }
 
+function isDirectJid(jid: unknown): jid is string {
+  return (
+    typeof jid === 'string' &&
+    (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))
+  );
+}
+
+export function normalizeBaileysHistory(history: {
+  chats: Chat[];
+  contacts: Contact[];
+  messages: WAMessage[];
+}): HistoryBatch {
+  return {
+    messages: history.messages
+      .map(normalizeBaileysMessage)
+      .filter((message): message is InboundMessage => message !== null),
+    contacts: history.contacts.flatMap((contact) => {
+      const jid = [contact.id, contact.jid, contact.lid].find(isDirectJid);
+      const name = contact.name ?? contact.notify ?? contact.verifiedName;
+      return jid && typeof name === 'string' ? [{ jid, name }] : [];
+    }),
+    chats: history.chats.flatMap((chat) =>
+      isDirectJid(chat.id)
+        ? [
+            {
+              jid: chat.id,
+              unreadCount:
+                typeof chat.unreadCount === 'number' ? chat.unreadCount : null,
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
 export function isBaileysProtocolMessage(message: WAMessage): boolean {
   const content = unwrapContent(message.message);
   return Boolean(content && getContentType(content) === 'protocolMessage');
@@ -214,8 +249,7 @@ export function normalizeBaileysMessage(
     jidPhone(keyObject?.remoteJidAlt) ??
     (fromMe
       ? null
-      : (jidPhone(keyObject?.senderPn) ??
-        jidPhone(keyObject?.participantPn)));
+      : (jidPhone(keyObject?.senderPn) ?? jidPhone(keyObject?.participantPn)));
   const status = fromMe ? mapBaileysStatus(waMessage.status) : null;
   const message: InboundMessage = {
     providerMessageId,

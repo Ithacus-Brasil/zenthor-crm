@@ -22,13 +22,15 @@ _Last updated: 12/12/2026_
 - T4.2 — Channel persistence, messaging schema, and seller-scoped RLS.
 - T4.3 — WhatsApp connection settings, Baileys auth persistence, and status badge.
 - T4.4 — Inbound WhatsApp ingestion and media Storage pipeline.
+- T4.5 — Idempotent WhatsApp one-to-one history import, with fake-provider integration coverage.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
 - T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
+- T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
 
 ## Next
-- T4.5 — WhatsApp history sync.
+- T4.6 — WhatsApp outbound sender.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |

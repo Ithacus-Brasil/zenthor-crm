@@ -5,7 +5,11 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { Pool } from 'pg';
-import type { ConnectionState, InboundMessage } from './channel/types.js';
+import type {
+  ConnectionState,
+  HistoryBatch,
+  InboundMessage,
+} from './channel/types.js';
 
 export type WorkerHealthState = {
   hasLock: boolean;
@@ -25,9 +29,73 @@ export type WorkerHealthServerOptions = {
     message: InboundMessage,
     mediaBuffer?: Buffer,
   ) => boolean | Promise<boolean>;
+  onDevHistory?: (batch: HistoryBatch) => boolean | Promise<boolean>;
 };
 
 const MAX_DEV_INBOUND_BYTES = 90 * 1024 * 1024;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseDevHistory(value: unknown): HistoryBatch | null {
+  if (
+    !isObject(value) ||
+    !Array.isArray(value.messages) ||
+    !Array.isArray(value.contacts) ||
+    !Array.isArray(value.chats)
+  ) {
+    return null;
+  }
+
+  const messages: InboundMessage[] = [];
+  for (const message of value.messages) {
+    if (
+      !isObject(message) ||
+      typeof message.providerMessageId !== 'string' ||
+      typeof message.chatJid !== 'string' ||
+      typeof message.fromMe !== 'boolean' ||
+      typeof message.timestamp !== 'string'
+    ) {
+      return null;
+    }
+    const timestamp = new Date(message.timestamp);
+    if (!Number.isFinite(timestamp.getTime())) return null;
+    messages.push({ ...message, timestamp } as unknown as InboundMessage);
+  }
+
+  const contacts = value.contacts;
+  if (
+    !contacts.every(
+      (contact) =>
+        isObject(contact) &&
+        typeof contact.jid === 'string' &&
+        typeof contact.name === 'string',
+    )
+  ) {
+    return null;
+  }
+
+  const chats = value.chats;
+  if (
+    !chats.every(
+      (chat) =>
+        isObject(chat) &&
+        typeof chat.jid === 'string' &&
+        (chat.unreadCount === null ||
+          (typeof chat.unreadCount === 'number' &&
+            Number.isFinite(chat.unreadCount))),
+    )
+  ) {
+    return null;
+  }
+
+  return {
+    messages,
+    contacts: contacts as HistoryBatch['contacts'],
+    chats: chats as HistoryBatch['chats'],
+  };
+}
 
 export class WorkerHealthServer {
   private server: Server | null = null;
@@ -50,6 +118,17 @@ export class WorkerHealthServer {
         this.options.onDevInbound
       ) {
         void this.receiveDevInbound(request, response);
+        return;
+      }
+
+      if (
+        request.method === 'POST' &&
+        request.url === '/dev/history' &&
+        this.options.appEnv === 'local' &&
+        this.options.providerType === 'fake' &&
+        this.options.onDevHistory
+      ) {
+        void this.receiveDevHistory(request, response);
         return;
       }
 
@@ -196,6 +275,45 @@ export class WorkerHealthServer {
         return;
       }
 
+      response.writeHead(202, {
+        'Content-Type': 'application/json; charset=utf-8',
+      });
+      response.end(JSON.stringify({ accepted: true }));
+    } catch {
+      if (!response.headersSent) response.writeHead(400);
+      response.end();
+    }
+  }
+
+  private async receiveDevHistory(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of request) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_DEV_INBOUND_BYTES) {
+          response.writeHead(413).end();
+          return;
+        }
+        chunks.push(buffer);
+      }
+
+      const payload = parseDevHistory(
+        JSON.parse(Buffer.concat(chunks, size).toString('utf8')) as unknown,
+      );
+      if (!payload) {
+        response.writeHead(400).end();
+        return;
+      }
+      const accepted = await this.options.onDevHistory?.(payload);
+      if (!accepted) {
+        response.writeHead(503).end();
+        return;
+      }
       response.writeHead(202, {
         'Content-Type': 'application/json; charset=utf-8',
       });

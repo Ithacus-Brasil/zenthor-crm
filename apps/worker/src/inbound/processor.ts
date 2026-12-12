@@ -1,7 +1,11 @@
 import type { Logger } from 'pino';
 import type { Pool } from 'pg';
 import { enqueueJob } from '../jobs/enqueue.js';
-import type { InboundMessage, StatusUpdate } from '../channel/types.js';
+import type {
+  HistoryBatch,
+  InboundMessage,
+  StatusUpdate,
+} from '../channel/types.js';
 
 const DEFAULT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
 
@@ -15,12 +19,12 @@ export type InboundProcessorOptions = {
 
 type IngestResult = {
   message_id: string;
+  conversation_id: string;
+  contact_id: string;
   inserted: boolean;
 };
 
-function retryLogPayload(
-  payload: InboundMessage | StatusUpdate,
-): unknown {
+function retryLogPayload(payload: InboundMessage | StatusUpdate): unknown {
   if (!('media' in payload) || !payload.media) return payload;
   return {
     ...payload,
@@ -48,68 +52,129 @@ export class InboundProcessor {
   }
 
   handle(message: InboundMessage): Promise<void> {
-    return this.enqueue(() => this.ingest(message), message);
+    return this.enqueue(async () => {
+      await this.withRetries(() => this.ingest(message, false), message);
+    });
   }
 
   handleStatusUpdate(update: StatusUpdate): Promise<void> {
     return this.enqueue(async () => {
-      await this.options.pool.query(
-        `select public.apply_message_status(
-          $1::uuid,
-          $2::text,
-          $3::public.message_status
-        )`,
-        [this.options.channelId, update.providerMessageId, update.status],
+      await this.withRetries(
+        () =>
+          this.options.pool.query(
+            `select public.apply_message_status(
+              $1::uuid,
+              $2::text,
+              $3::public.message_status
+            )`,
+            [this.options.channelId, update.providerMessageId, update.status],
+          ),
+        update,
       );
-    }, update);
+    });
+  }
+
+  handleHistory(batch: HistoryBatch): Promise<void> {
+    return this.enqueue(async () => {
+      let imported = 0;
+      let duplicates = 0;
+      let skipped = 0;
+
+      const orderedMessages = [...batch.messages].sort(
+        (left, right) => left.timestamp.getTime() - right.timestamp.getTime(),
+      );
+      for (const message of orderedMessages) {
+        const result = await this.withRetries(
+          () => this.ingest(message, true),
+          message,
+        );
+        if (!result) {
+          skipped += 1;
+        } else if (result.inserted) {
+          imported += 1;
+        } else {
+          duplicates += 1;
+        }
+      }
+
+      await this.withRetries(() =>
+        this.options.pool.query(
+          'select public.apply_history_contacts($1::uuid, $2::jsonb)',
+          [this.options.channelId, JSON.stringify(batch.contacts)],
+        ),
+      );
+      await this.withRetries(() =>
+        this.options.pool.query(
+          'select public.apply_history_unread($1::uuid, $2::jsonb)',
+          [this.options.channelId, JSON.stringify(batch.chats)],
+        ),
+      );
+
+      this.options.logger.info(
+        { imported, duplicates, skipped },
+        'WhatsApp history batch processed',
+      );
+    });
   }
 
   async flush(): Promise<void> {
     await this.chain;
   }
 
-  private enqueue(
-    operation: () => Promise<void>,
-    payload: InboundMessage | StatusUpdate,
-  ): Promise<void> {
-    const next = this.chain.then(async () => {
-      for (
-        let attempt = 0;
-        attempt <= this.retryDelaysMs.length;
-        attempt += 1
-      ) {
-        try {
-          await operation();
-          return;
-        } catch (error) {
-          if (attempt === this.retryDelaysMs.length) {
-            this.options.logger.error(
-              { err: error, message: retryLogPayload(payload) },
-              'Unable to process inbound WhatsApp event after retries',
-            );
-            return;
-          }
-          await this.sleep(this.retryDelaysMs[attempt]!);
-        }
-      }
+  private enqueue(operation: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(operation).catch((error: unknown) => {
+      this.options.logger.error(
+        { err: error },
+        'Unexpected inbound queue failure',
+      );
     });
     this.chain = next;
     return next;
   }
 
-  private async ingest(message: InboundMessage): Promise<void> {
+  private async withRetries<T>(
+    operation: () => Promise<T>,
+    payload?: InboundMessage | StatusUpdate,
+  ): Promise<T | undefined> {
+    for (let attempt = 0; attempt <= this.retryDelaysMs.length; attempt += 1) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (attempt === this.retryDelaysMs.length) {
+          this.options.logger.error(
+            payload
+              ? { err: error, message: retryLogPayload(payload) }
+              : { err: error },
+            'Unable to process inbound WhatsApp event after retries',
+          );
+          return undefined;
+        }
+        await this.sleep(this.retryDelaysMs[attempt]!);
+      }
+    }
+    return undefined;
+  }
+
+  private async ingest(
+    message: InboundMessage,
+    isImport: boolean,
+  ): Promise<IngestResult> {
     const client = await this.options.pool.connect();
     try {
       await client.query('begin');
       const { rows } = await client.query<IngestResult>(
-        `select message_id, inserted
-         from public.ingest_inbound_message($1::uuid, $2::jsonb)`,
-        [this.options.channelId, JSON.stringify(message)],
+        `select message_id, conversation_id, contact_id, inserted
+         from public.ingest_inbound_message(
+           $1::uuid,
+           $2::jsonb,
+           $3::boolean
+         )`,
+        [this.options.channelId, JSON.stringify(message), isImport],
       );
       const result = rows[0];
       if (!result) throw new Error('ingest_inbound_message returned no row');
 
-      if (result.inserted && message.media) {
+      if (result.inserted && message.media && !isImport) {
         await enqueueJob(client, {
           type: 'media.download',
           payload: {
@@ -121,6 +186,7 @@ export class InboundProcessor {
         });
       }
       await client.query('commit');
+      return result;
     } catch (error) {
       try {
         await client.query('rollback');

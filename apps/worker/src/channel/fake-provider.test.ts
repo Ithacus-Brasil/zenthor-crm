@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeChannelProvider } from './fake-provider.js';
-import type { InboundMessage } from './types.js';
+import type { HistoryBatch, InboundMessage } from './types.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -73,6 +73,60 @@ describe('FakeChannelProvider', () => {
 
     expect(onMessage).toHaveBeenCalledWith(message);
     expect(onStatus).toHaveBeenCalledWith(status);
+  });
+
+  it('emits simulated history batches', () => {
+    const provider = new FakeChannelProvider();
+    const batch: HistoryBatch = {
+      messages: [],
+      contacts: [{ jid: '55119999@s.whatsapp.net', name: 'Contato' }],
+      chats: [{ jid: '55119999@s.whatsapp.net', unreadCount: 2 }],
+    };
+    const onHistory = vi.fn();
+
+    provider.on('history', onHistory);
+    provider.simulateHistory(batch);
+
+    expect(onHistory).toHaveBeenCalledWith(batch);
+  });
+
+  it('filters group chats from simulated history batches', () => {
+    const provider = new FakeChannelProvider();
+    const message = {
+      providerMessageId: 'group-1',
+      chatJid: '120363000000000000@g.us',
+      phoneE164: null,
+      fromMe: false,
+      timestamp: new Date('2026-01-01T00:00:00Z'),
+      pushName: null,
+      type: 'text' as const,
+      body: 'Group message',
+      caption: null,
+      quotedProviderMessageId: null,
+      reactionTargetId: null,
+      adReferral: null,
+    };
+    const batch: HistoryBatch = {
+      messages: [message],
+      contacts: [
+        { jid: '120363000000000000@g.us', name: 'Group' },
+        { jid: '55119999@s.whatsapp.net', name: 'Contact' },
+      ],
+      chats: [
+        { jid: '120363000000000000@g.us', unreadCount: 2 },
+        { jid: '55119999@s.whatsapp.net', unreadCount: 1 },
+      ],
+    };
+    const onHistory = vi.fn();
+
+    provider.on('history', onHistory);
+    provider.simulateHistory(batch);
+
+    expect(onHistory).toHaveBeenCalledWith({
+      messages: [],
+      contacts: [{ jid: '55119999@s.whatsapp.net', name: 'Contact' }],
+      chats: [{ jid: '55119999@s.whatsapp.net', unreadCount: 1 }],
+    });
   });
 
   it('returns its configured download buffer', async () => {

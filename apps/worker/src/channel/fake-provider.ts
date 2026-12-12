@@ -3,12 +3,17 @@ import type {
   ChannelEvents,
   ChannelProvider,
   ConnectionState,
+  HistoryBatch,
   InboundMessage,
   OutboundContent,
   ProviderMediaRef,
   StatusUpdate,
 } from './types.js';
 import { TypedEmitter } from './typed-emitter.js';
+
+function isIndividualChatJid(jid: string): boolean {
+  return jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid');
+}
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) {
@@ -145,6 +150,18 @@ export class FakeChannelProvider implements ChannelProvider {
 
   simulateInbound(message: InboundMessage) {
     this.events.emit('message', message);
+  }
+
+  simulateHistory(batch: HistoryBatch) {
+    this.events.emit('history', {
+      messages: batch.messages.filter((message) =>
+        isIndividualChatJid(message.chatJid),
+      ),
+      contacts: batch.contacts.filter((contact) =>
+        isIndividualChatJid(contact.jid),
+      ),
+      chats: batch.chats.filter((chat) => isIndividualChatJid(chat.jid)),
+    });
   }
 
   setDownloadBuffer(buffer: Buffer, ref?: ProviderMediaRef) {

@@ -25,6 +25,7 @@ import { mapConnectionUpdate } from './connection-update.js';
 import {
   isBaileysProtocolMessage,
   mapBaileysStatus,
+  normalizeBaileysHistory,
   normalizeBaileysMessage,
 } from './normalize.js';
 import { computeReconnectDelay } from './reconnect-backoff.js';
@@ -54,10 +55,7 @@ export function remapPtvMessage(
       continue;
     }
     const wrappedContent = wrapped as Record<string, unknown>;
-    if (
-      !wrappedContent.message ||
-      typeof wrappedContent.message !== 'object'
-    ) {
+    if (!wrappedContent.message || typeof wrappedContent.message !== 'object') {
       continue;
     }
     return {
@@ -92,6 +90,12 @@ export function attachBaileysInboundEvents(
       const normalized = normalizeBaileysMessage(message);
       if (normalized) events.emit('message', normalized);
     }
+  });
+  socketEvents.on('messaging-history.set', ({ chats, contacts, messages }) => {
+    events.emit(
+      'history',
+      normalizeBaileysHistory({ chats, contacts, messages }),
+    );
   });
   socketEvents.on('messages.update', (updates) => {
     for (const { key, update } of updates) {
@@ -132,6 +136,7 @@ export type BaileysProviderOptions = {
   channelId: string;
   logger: Logger;
   waVersion?: string;
+  syncFullHistory?: boolean;
 };
 
 export class BaileysProvider implements ChannelProvider {
@@ -322,7 +327,7 @@ export class BaileysProvider implements ChannelProvider {
       browser: ['Zenthor CRM', 'Chrome', '1.0.0'],
       logger,
       markOnlineOnConnect: false,
-      syncFullHistory: false,
+      syncFullHistory: this.options.syncFullHistory ?? false,
       version: resolvedVersion.version,
     });
     this.socket = socket;

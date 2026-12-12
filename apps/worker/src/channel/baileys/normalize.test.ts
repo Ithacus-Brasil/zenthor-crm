@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isBaileysProtocolMessage,
   mapBaileysStatus,
+  normalizeBaileysHistory,
   normalizeBaileysMessage,
 } from './normalize.js';
 
@@ -418,6 +419,64 @@ describe('normalizeBaileysMessage', () => {
     ).toMatchObject({
       phoneE164: '+5511991234567',
       timestamp: new Date(1_765_534_800 * 1000),
+    });
+  });
+});
+
+describe('normalizeBaileysHistory', () => {
+  it('normalizes direct chats, contacts and messages only', () => {
+    const history = normalizeBaileysHistory({
+      chats: [
+        { id: '5511991234567@s.whatsapp.net', unreadCount: 3 },
+        { id: '12345@g.us', unreadCount: 8 },
+        { id: '123456@lid', unreadCount: null },
+      ] as never,
+      contacts: [
+        {
+          id: '5511991234567@s.whatsapp.net',
+          name: null,
+          notify: 'Saved name',
+          verifiedName: 'Verified name',
+        },
+        {
+          id: '123456@lid',
+          name: null,
+          notify: null,
+          verifiedName: 'Verified LID',
+        },
+        { id: '12345@g.us', name: 'Group' },
+        { id: '5511997654321@s.whatsapp.net' },
+      ] as never,
+      messages: [
+        fixture({ conversation: 'Direct message' }),
+        fixture(
+          { conversation: 'Group message' },
+          {
+            key: {
+              remoteJid: '12345@g.us',
+              fromMe: false,
+              id: 'group-message',
+            },
+          },
+        ),
+      ],
+    });
+
+    expect(history).toEqual({
+      messages: [
+        expect.objectContaining({
+          providerMessageId: 'wamid-1',
+          body: 'Direct message',
+        }),
+      ],
+      contacts: [
+        { jid: '5511991234567@s.whatsapp.net', name: 'Saved name' },
+        { jid: '123456@lid', name: 'Verified LID' },
+      ],
+      chats: [
+        { jid: '5511991234567@s.whatsapp.net', unreadCount: 3 },
+        { jid: '123456@lid', unreadCount: null },
+      ],
     });
   });
 });

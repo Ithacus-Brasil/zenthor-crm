@@ -3,7 +3,11 @@ import type { Logger } from 'pino';
 import type { Pool, PoolClient } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import { InboundProcessor } from './processor.js';
-import type { InboundMessage, StatusUpdate } from '../channel/types.js';
+import type {
+  HistoryBatch,
+  InboundMessage,
+  StatusUpdate,
+} from '../channel/types.js';
 
 const channelId = 'f7200000-0000-4000-8000-000000000001';
 
@@ -43,11 +47,12 @@ function fakeClient(
     query: queryMock,
     release: vi.fn(),
   } as unknown as PoolClient;
+  const poolQuery = vi.fn();
   const pool = {
     connect: vi.fn().mockResolvedValue(client),
-    query: vi.fn(),
+    query: poolQuery,
   } as unknown as Pool;
-  return { pool, client, queryMock };
+  return { pool, client, queryMock, poolQuery };
 }
 
 describe('InboundProcessor', () => {
@@ -115,6 +120,108 @@ describe('InboundProcessor', () => {
       mime: 'image/png',
     });
     expect(enqueue?.[1]?.[3]).toBe('media:id-first');
+  });
+
+  it('serializes and deduplicates history before returning to live messages', async () => {
+    const operations: string[] = [];
+    const logger = {
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    };
+    const { pool, queryMock, poolQuery } = fakeClient(async (text, values) => {
+      if (text === 'begin' || text === 'commit' || text === 'rollback') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        const payload = JSON.parse(String(values?.[1])) as InboundMessage;
+        operations.push(`ingest:${payload.providerMessageId}`);
+        if (values?.[2] !== true) {
+          throw new Error('history ingest must set p_import');
+        }
+        if (payload.providerMessageId === 'failed') {
+          throw new Error('temporary database error');
+        }
+        return {
+          rows: [
+            {
+              message_id: `id-${payload.providerMessageId}`,
+              conversation_id: 'conversation-1',
+              contact_id: 'contact-1',
+              inserted: payload.providerMessageId !== 'duplicate',
+            },
+          ],
+        };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    poolQuery.mockImplementation(async (text: string) => {
+      if (text.includes('apply_history_contacts')) {
+        operations.push('apply-contacts');
+      } else if (text.includes('apply_history_unread')) {
+        operations.push('apply-unread');
+      }
+      return { rows: [] };
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: logger as unknown as Logger,
+      retryDelaysMs: [],
+      sleep: vi.fn().mockResolvedValue(undefined),
+    });
+    const earlier = message('earlier', true);
+    earlier.timestamp = new Date('2026-12-12T12:00:00Z');
+    const later = message('later');
+    later.timestamp = new Date('2026-12-12T12:01:00Z');
+    const duplicate = message('duplicate');
+    duplicate.timestamp = new Date('2026-12-12T12:02:00Z');
+    const failed = message('failed', true);
+    failed.timestamp = new Date('2026-12-12T12:03:00Z');
+    const batch: HistoryBatch = {
+      messages: [later, failed, duplicate, earlier],
+      contacts: [{ jid: earlier.chatJid, name: 'Contato' }],
+      chats: [{ jid: earlier.chatJid, unreadCount: 2 }],
+    };
+
+    const history = processor.handleHistory(batch);
+    const live = processor.handle(message('live'));
+    await Promise.all([history, live]);
+
+    expect(operations).toEqual([
+      'ingest:earlier',
+      'ingest:later',
+      'ingest:duplicate',
+      'ingest:failed',
+      'apply-contacts',
+      'apply-unread',
+      'ingest:live',
+    ]);
+    const ingestCalls = queryMock.mock.calls.filter(([text]) =>
+      String(text).includes('ingest_inbound_message'),
+    );
+    expect(
+      ingestCalls.slice(0, 4).every(([, values]) => values?.[2] === true),
+    ).toBe(true);
+    expect(ingestCalls.at(-1)?.[1]?.[2]).toBe(false);
+    expect(queryMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('public.enqueue_job'),
+      expect.anything(),
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      { imported: 2, duplicates: 1, skipped: 1 },
+      'WhatsApp history batch processed',
+    );
+    expect(poolQuery).toHaveBeenNthCalledWith(
+      1,
+      'select public.apply_history_contacts($1::uuid, $2::jsonb)',
+      [channelId, JSON.stringify(batch.contacts)],
+    );
+    expect(poolQuery).toHaveBeenNthCalledWith(
+      2,
+      'select public.apply_history_unread($1::uuid, $2::jsonb)',
+      [channelId, JSON.stringify(batch.chats)],
+    );
   });
 
   it('retries database errors with exponential delays and logs the full message', async () => {
