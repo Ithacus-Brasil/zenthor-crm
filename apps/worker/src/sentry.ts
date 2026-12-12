@@ -1,0 +1,46 @@
+import * as Sentry from '@sentry/node';
+import { scrubSentryBreadcrumb, scrubSentryEvent } from '@zenthor/core';
+
+type PrivacySafeSentryOptions = Parameters<typeof Sentry.init>[0] & {
+  sendDefaultPii: false;
+};
+
+export function initWorkerSentry(): void {
+  const dsn = process.env.SENTRY_DSN;
+  if (!dsn) return;
+
+  const options: PrivacySafeSentryOptions = {
+    dsn,
+    environment: process.env.SENTRY_ENVIRONMENT ?? process.env.APP_ENV,
+    release: process.env.SENTRY_RELEASE,
+    sendDefaultPii: false,
+    tracesSampleRate: 0,
+    includeLocalVariables: false,
+    beforeSend: scrubSentryEvent,
+    beforeBreadcrumb: scrubSentryBreadcrumb,
+  };
+  Sentry.init(options);
+}
+
+export function captureFatalConnectionError(component: string): void {
+  Sentry.captureException(
+    new Error('Critical worker database connection lost'),
+    { tags: { component } },
+  );
+}
+
+export function captureFinalJobFailure(jobType: string): void {
+  Sentry.captureException(new Error('Background job failed'), {
+    tags: { jobType },
+  });
+}
+
+export function capturePermanentOutboundFailure(errorCode: string): void {
+  Sentry.captureException(new Error('Outbound message permanently failed'), {
+    tags: { errorCode },
+  });
+}
+
+export async function flushWorkerSentry(timeoutMs: number): Promise<void> {
+  await Sentry.flush(timeoutMs);
+}

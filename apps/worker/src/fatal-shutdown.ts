@@ -1,4 +1,5 @@
 import type { Logger } from 'pino';
+import { captureFatalConnectionError, flushWorkerSentry } from './sentry.js';
 
 export type FatalConnectionHandler = (
   component: string,
@@ -29,19 +30,28 @@ export function createFatalConnectionHandler({
       error ? { component, err: error } : { component },
       'Critical worker database connection lost',
     );
-    let exited = false;
+    captureFatalConnectionError(component);
+    const flushPromise = flushWorkerSentry(2_000).catch(
+      (flushError: unknown) => {
+        logger.warn({ err: flushError }, 'Unable to flush fatal Sentry event');
+      },
+    );
+    let exitPromise: Promise<void> | null = null;
     const exitOnce = () => {
-      if (exited) return;
-      exited = true;
-      clearTimeout(timeout);
-      exit(1);
+      if (exitPromise) return exitPromise;
+      exitPromise = (async () => {
+        await flushPromise;
+        clearTimeout(timeout);
+        exit(1);
+      })();
+      return exitPromise;
     };
     const timeout = setTimeout(() => {
       logger.error(
         { component, timeoutMs: FATAL_SHUTDOWN_TIMEOUT_MS },
         'Fatal worker shutdown timed out',
       );
-      exitOnce();
+      void exitOnce();
     }, FATAL_SHUTDOWN_TIMEOUT_MS);
 
     shutdownPromise = (async () => {
@@ -57,7 +67,8 @@ export function createFatalConnectionHandler({
           'Best-effort worker shutdown failed',
         );
       } finally {
-        exitOnce();
+        await flushPromise;
+        await exitOnce();
       }
     })();
 

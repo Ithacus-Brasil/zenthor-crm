@@ -7,4 +7,5 @@ export {
   normalizePhoneBR,
   parseBRL,
   zonedDayKey,
-} from './intl';
+} from './intl.js';
+export { scrubSentryBreadcrumb, scrubSentryEvent } from './sentry-scrubber.js';

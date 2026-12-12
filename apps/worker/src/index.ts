@@ -11,10 +11,12 @@ import {
   type FatalConnectionHandler,
 } from './fatal-shutdown.js';
 import { WorkerSingleton } from './singleton.js';
+import { initWorkerSentry } from './sentry.js';
 import { createWorkerShutdown } from './worker-shutdown.js';
 
 async function main(): Promise<void> {
   const config = parseConfig();
+  initWorkerSentry();
   const logger = pino({ level: config.LOG_LEVEL });
   let fatalHandler: FatalConnectionHandler = async () => undefined;
   const onFatal: FatalConnectionHandler = (component, error) =>

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { FatalConnectionHandler } from '../fatal-shutdown.js';
 import type { ChannelProvider, OutboundQuote } from '../channel/types.js';
+import { capturePermanentOutboundFailure } from '../sentry.js';
 
 export const OUTBOUND_RETRY_DELAYS_MS = [
   5_000, 30_000, 120_000, 600_000,
@@ -103,6 +104,14 @@ export function resolveRecipientJid(
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function outboundErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return 'send_failed';
 }
 
 function isPacedSender(senderKind: string): boolean {
@@ -511,7 +520,12 @@ export class OutboundSender {
       );
       const retryAt =
         delay === null ? null : new Date(this.now() + delay).toISOString();
-      await this.recordFailure(message, errorMessage(error), retryAt);
+      await this.recordFailure(
+        message,
+        errorMessage(error),
+        retryAt,
+        retryAt === null ? outboundErrorCode(error) : undefined,
+      );
     } finally {
       clearInterval(heartbeat);
     }
@@ -607,12 +621,16 @@ export class OutboundSender {
     message: ClaimedOutboundMessage,
     error: string,
     retryAt: string | null,
+    errorCode = error,
   ): Promise<void> {
     try {
       await this.options.pool.query(
         'select public.fail_outbound($1, $2, $3::timestamptz)',
         [message.id, error, retryAt],
       );
+      if (retryAt === null) {
+        capturePermanentOutboundFailure(errorCode);
+      }
       this.options.logger.error(
         {
           messageId: message.id,

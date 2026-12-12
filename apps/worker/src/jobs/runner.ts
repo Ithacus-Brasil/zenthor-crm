@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import type { WorkerConfig } from '../config.js';
 import type { ChannelProvider } from '../channel/types.js';
 import type { FatalConnectionHandler } from '../fatal-shutdown.js';
+import { captureFinalJobFailure } from '../sentry.js';
 import { computeBackoff } from './backoff.js';
 
 export type Job = {
@@ -308,6 +309,9 @@ export class JobRunner {
           'select public.fail_job($1, $2, $3::interval)',
           [job.id, message, `${retryDelayMs} milliseconds`],
         );
+        if (job.attempts >= job.max_attempts) {
+          captureFinalJobFailure(job.type);
+        }
         this.options.logger.error(
           {
             err: error,

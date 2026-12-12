@@ -23,6 +23,7 @@ _Last updated: 12/12/2026_
 - T4.3 — WhatsApp connection settings, Baileys auth persistence, and status badge.
 - T4.4 — Inbound WhatsApp ingestion and media Storage pipeline.
 - T4.5 — Idempotent WhatsApp one-to-one history import, with fake-provider integration coverage.
+- Sentry SDKs — Web, edge, client, and worker error capture with LGPD-focused scrubbing; the Sistema page and alerting remain in T11.1.
 
 ## In progress
 - T1.7 — Staging deployment is the only remaining Phase 1 task; blocked on the VPS, domain, and DNS.
