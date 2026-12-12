@@ -19,7 +19,13 @@ const WRAPPER_KEYS = [
   'ephemeralMessage',
   'viewOnceMessage',
   'viewOnceMessageV2',
+  'viewOnceMessageV2Extension',
   'documentWithCaptionMessage',
+] as const;
+const VIEW_ONCE_WRAPPER_KEYS = [
+  'viewOnceMessage',
+  'viewOnceMessageV2',
+  'viewOnceMessageV2Extension',
 ] as const;
 
 function asObject(value: unknown): JsonObject | null {
@@ -48,6 +54,38 @@ function unwrapContent(
   }
 
   return current;
+}
+
+function containsViewOnce(content: WAMessage['message']): boolean {
+  let current: BaileysContent | undefined = content ?? undefined;
+  for (let depth = 0; current && depth < 8; depth += 1) {
+    const object = asObject(current);
+    if (
+      VIEW_ONCE_WRAPPER_KEYS.some(
+        (key) => asObject(object?.[key])?.message !== undefined,
+      )
+    ) {
+      return true;
+    }
+    const contentType = getContentType(current);
+    if (
+      contentType &&
+      asObject(object?.[contentType])?.viewOnce === true
+    ) {
+      return true;
+    }
+    let nested: unknown;
+    for (const key of WRAPPER_KEYS) {
+      const wrapper = asObject(object?.[key]);
+      if (wrapper?.message) {
+        nested = wrapper.message;
+        break;
+      }
+    }
+    if (!nested) return false;
+    current = nested as BaileysContent;
+  }
+  return false;
 }
 
 function jidPhone(jid: unknown): string | null {
@@ -189,6 +227,8 @@ export function normalizeBaileysMessage(
     reactionTargetId: null as string | null,
     adReferral: adReferralFrom(contextInfo),
   };
+
+  if (containsViewOnce(waMessage.message)) return message;
 
   const createMedia = (
     mime: unknown,

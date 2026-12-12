@@ -61,30 +61,47 @@ describe('normalizeBaileysMessage', () => {
     ).toMatchObject({ type: 'text', body: 'ephemeral' });
   });
 
-  it('unwraps view-once v1 and v2 messages', () => {
-    const viewOnce = normalizeBaileysMessage(
-      fixture({
+  it('does not persist media or captions from view-once messages', () => {
+    const fixtures = [
+      {
         viewOnceMessage: {
-          message: { imageMessage: { mimetype: 'image/jpeg' } },
+          message: {
+            imageMessage: { mimetype: 'image/jpeg', caption: 'Privada' },
+          },
         },
-      }),
-    );
-    const viewOnceV2 = normalizeBaileysMessage(
-      fixture({
+      },
+      {
         viewOnceMessageV2: {
-          message: { videoMessage: { mimetype: 'video/mp4' } },
+          message: {
+            videoMessage: { mimetype: 'video/mp4', caption: 'Privada' },
+          },
         },
-      }),
-    );
+      },
+      {
+        viewOnceMessageV2Extension: {
+          message: {
+            imageMessage: { mimetype: 'image/jpeg', caption: 'Privada' },
+          },
+        },
+      },
+      {
+        imageMessage: {
+          mimetype: 'image/jpeg',
+          caption: 'Privada',
+          viewOnce: true,
+        },
+      },
+    ];
 
-    expect(viewOnce).toMatchObject({
-      type: 'image',
-      media: { mime: 'image/jpeg' },
-    });
-    expect(viewOnceV2).toMatchObject({
-      type: 'video',
-      media: { mime: 'video/mp4' },
-    });
+    for (const content of fixtures) {
+      const message = normalizeBaileysMessage(fixture(content));
+      expect(message).toMatchObject({
+        type: 'unsupported',
+        body: null,
+        caption: null,
+      });
+      expect(message).not.toHaveProperty('media');
+    }
   });
 
   it('unwraps document-with-caption messages', () => {
