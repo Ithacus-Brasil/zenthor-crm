@@ -45,12 +45,16 @@ printf 'WEB_PRODUCTION_IMAGE=ghcr.io/ithacus-brasil/zenthor-crm-web:%s-productio
 printf 'WORKER_IMAGE=ghcr.io/ithacus-brasil/zenthor-crm-worker:%s\n' "$sha" >> "$deploy_dir/.env"
 chmod 600 "$deploy_dir/.env"
 
-docker run --rm \
-  --env-file "$env_dir/$environment.worker.env" \
-  --volume "$release_dir/supabase:/supabase:ro" \
-  --volume "$release_dir/deploy/certs/supabase-root-2021-ca.crt:/certs/supabase-ca.crt:ro" \
-  node:22-slim \
-  sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir /'
+if [[ "${SKIP_MIGRATIONS:-0}" == 1 ]]; then
+  echo "Skipping migrations (rollback)"
+else
+  docker run --rm \
+    --env-file "$env_dir/$environment.worker.env" \
+    --volume "$release_dir/supabase:/supabase:ro" \
+    --volume "$release_dir/deploy/certs/supabase-root-2021-ca.crt:/certs/supabase-ca.crt:ro" \
+    node:22-slim \
+    sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir /'
+fi
 
 compose=(docker compose --project-name zenthor --env-file "$deploy_dir/.env" --file "$deploy_dir/compose.yml")
 services=(caddy)

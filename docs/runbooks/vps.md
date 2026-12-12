@@ -87,6 +87,12 @@ docker compose --project-name zenthor --env-file .env -f compose.yml logs -f cad
 docker compose --project-name zenthor --env-file .env -f compose.yml exec caddy wget -qO- http://web-staging:3000/api/health
 ```
 
-Rollback by copying the previous release if needed, updating `/opt/zenthor/current` to it, then rerunning `deploy.sh staging <previous-sha>`. For production, use the `production` GitHub environment or `deploy.sh production <sha>` only after approval.
+For rollback, point `/opt/zenthor/current` to the previous release if needed, then run its deploy script. Set `SKIP_IMAGE_PULL` to `1` when the previous image is already on the VPS, or `0` to pull it:
+
+```sh
+SKIP_MIGRATIONS=1 SKIP_IMAGE_PULL=<0|1> /opt/zenthor/releases/<previous sha>/deploy/scripts/deploy.sh <env> <previous sha>
+```
+
+Migrations are forward-only; a schema rollback requires a new forward migration. For production, use the `production` GitHub environment or `deploy.sh production <sha>` only after approval.
 
 DNS is not live yet, so Caddy may log ACME issuance errors until the staging and production A records point to this VPS. Certificates should issue automatically after DNS propagates. If SSH access is lost, use the Hostinger hPanel browser terminal.
