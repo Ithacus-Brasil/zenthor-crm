@@ -37,16 +37,25 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
   const creds = rows[0]
     ? deserialize<AuthenticationState['creds']>(rows[0].value)
     : initAuthCreds();
+  let writeQueue = Promise.resolve();
+  const enqueueWrite = (write: () => Promise<void>) => {
+    const result = writeQueue.then(write);
+    writeQueue = result.catch(() => undefined);
+    return result;
+  };
 
-  const saveCreds = async () => {
-    await pool.query(
-      `insert into public.channel_auth_state (channel_id, key, value)
-       values ($1, 'creds', $2::jsonb)
-       on conflict (channel_id, key) do update set
-         value = excluded.value,
-         updated_at = pg_catalog.now()`,
-      [channelId, serialize(creds)],
-    );
+  const saveCreds = () => {
+    const value = serialize(creds);
+    return enqueueWrite(async () => {
+      await pool.query(
+        `insert into public.channel_auth_state (channel_id, key, value)
+         values ($1, 'creds', $2::jsonb)
+         on conflict (channel_id, key) do update set
+           value = excluded.value,
+           updated_at = pg_catalog.now()`,
+        [channelId, value],
+      );
+    });
   };
 
   const keys: AuthenticationState['keys'] = {
@@ -92,39 +101,41 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
         }
       }
 
-      const client = await pool.connect();
-      try {
-        await client.query('begin');
-        if (upserts.length > 0) {
-          await client.query(
-            `insert into public.channel_auth_state (channel_id, key, value)
-             select $1, entries.key, entries.value
-             from unnest($2::text[], $3::jsonb[]) as entries(key, value)
-             on conflict (channel_id, key) do update set
-               value = excluded.value,
-               updated_at = pg_catalog.now()`,
-            [
-              channelId,
-              upserts.map(({ key }) => key),
-              upserts.map(({ value }) => value),
-            ],
-          );
+      await enqueueWrite(async () => {
+        const client = await pool.connect();
+        try {
+          await client.query('begin');
+          if (upserts.length > 0) {
+            await client.query(
+              `insert into public.channel_auth_state (channel_id, key, value)
+               select $1, entries.key, entries.value
+               from unnest($2::text[], $3::jsonb[]) as entries(key, value)
+               on conflict (channel_id, key) do update set
+                 value = excluded.value,
+                 updated_at = pg_catalog.now()`,
+              [
+                channelId,
+                upserts.map(({ key }) => key),
+                upserts.map(({ value }) => value),
+              ],
+            );
+          }
+          if (deletes.length > 0) {
+            await client.query(
+              `delete from public.channel_auth_state
+               where channel_id = $1
+                 and key = any($2::text[])`,
+              [channelId, deletes],
+            );
+          }
+          await client.query('commit');
+        } catch (error) {
+          await client.query('rollback');
+          throw error;
+        } finally {
+          client.release();
         }
-        if (deletes.length > 0) {
-          await client.query(
-            `delete from public.channel_auth_state
-             where channel_id = $1
-               and key = any($2::text[])`,
-            [channelId, deletes],
-          );
-        }
-        await client.query('commit');
-      } catch (error) {
-        await client.query('rollback');
-        throw error;
-      } finally {
-        client.release();
-      }
+      });
     },
   };
   const state: AuthenticationState = { creds, keys };
