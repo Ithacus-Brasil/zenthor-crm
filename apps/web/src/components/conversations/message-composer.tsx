@@ -39,6 +39,8 @@ export type MessageComposerHandle = {
   addFiles: (files: readonly File[]) => void;
 };
 
+type MediaSendKind = 'tray' | 'voice';
+
 type MessageComposerProps = {
   conversationId: string;
   disabled: boolean;
@@ -83,10 +85,11 @@ export const MessageComposer = forwardRef<
 ) {
   const [value, setValue] = useState('');
   const [trayOpen, setTrayOpen] = useState(false);
-  const [sendingMedia, setSendingMedia] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [sendingVoice, setSendingVoice] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
+  const [activeMediaBatches, setActiveMediaBatches] = useState<
+    Map<string, MediaSendKind>
+  >(() => new Map());
   const [toast, setToast] = useState<string | null>(null);
   const [tray, dispatchTray] = useReducer(mediaTrayReducer, {
     items: [],
@@ -94,10 +97,53 @@ export const MessageComposer = forwardRef<
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadControllerRef = useRef<AbortController | null>(null);
+  const mediaBatchControllersRef = useRef(new Map<string, AbortController>());
+  const mediaBatchIdsByKindRef = useRef(new Map<MediaSendKind, string>());
   const recordingRef = useRef<ActiveRecording | null>(null);
+  const mountedRef = useRef(false);
   const previewUrlsRef = useRef(new Set<string>());
   const toastTimerRef = useRef<number | null>(null);
+  const sendingMedia = activeMediaBatches.size > 0;
+  const sendingVoice = Array.from(activeMediaBatches.values()).includes(
+    'voice',
+  );
+
+  function createMediaBatch(kind: MediaSendKind) {
+    const id = crypto.randomUUID();
+    const controller = new AbortController();
+    mediaBatchControllersRef.current.set(id, controller);
+    mediaBatchIdsByKindRef.current.set(kind, id);
+    setActiveMediaBatches((current) => new Map(current).set(id, kind));
+    return { id, controller };
+  }
+
+  function finishMediaBatch(id: string) {
+    mediaBatchControllersRef.current.delete(id);
+    for (const [kind, batchId] of mediaBatchIdsByKindRef.current) {
+      if (batchId === id) mediaBatchIdsByKindRef.current.delete(kind);
+    }
+    if (mountedRef.current) {
+      setActiveMediaBatches((current) => {
+        const next = new Map(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
+  function abortMediaBatch(kind: MediaSendKind) {
+    const id = mediaBatchIdsByKindRef.current.get(kind);
+    if (id) mediaBatchControllersRef.current.get(id)?.abort();
+  }
+
+  const abortAllMediaBatches = useCallback(() => {
+    mediaBatchControllersRef.current.forEach((controller) =>
+      controller.abort(),
+    );
+    mediaBatchControllersRef.current.clear();
+    mediaBatchIdsByKindRef.current.clear();
+    if (mountedRef.current) setActiveMediaBatches(new Map());
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -160,10 +206,7 @@ export const MessageComposer = forwardRef<
   useEffect(() => {
     setValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    uploadControllerRef.current?.abort();
-    uploadControllerRef.current = null;
-    setSendingMedia(false);
-    setSendingVoice(false);
+    abortAllMediaBatches();
     setRecording(false);
     setRecordingMs(0);
     clearTray();
@@ -175,19 +218,25 @@ export const MessageComposer = forwardRef<
       active.stream.getTracks().forEach((track) => track.stop());
       recordingRef.current = null;
     }
-  }, [clearTray, conversationId]);
+  }, [abortAllMediaBatches, clearTray, conversationId]);
 
-  useEffect(
-    () => () => {
-      uploadControllerRef.current?.abort();
+  useEffect(() => {
+    mountedRef.current = true;
+    const mediaBatchControllers = mediaBatchControllersRef.current;
+    const mediaBatchIdsByKind = mediaBatchIdsByKindRef.current;
+    const previewUrls = previewUrlsRef.current;
+    return () => {
+      mountedRef.current = false;
+      mediaBatchControllers.forEach((controller) => controller.abort());
+      mediaBatchControllers.clear();
+      mediaBatchIdsByKind.clear();
       recordingRef.current?.stream.getTracks().forEach((track) => track.stop());
-      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (!recording) return;
@@ -237,9 +286,7 @@ export const MessageComposer = forwardRef<
   }
 
   function cancelTray() {
-    uploadControllerRef.current?.abort();
-    uploadControllerRef.current = null;
-    setSendingMedia(false);
+    abortMediaBatch('tray');
     clearTray();
     setTrayOpen(false);
   }
@@ -247,9 +294,7 @@ export const MessageComposer = forwardRef<
   async function sendTray() {
     if (disabled || sendingMedia || tray.items.length === 0) return;
 
-    const controller = new AbortController();
-    uploadControllerRef.current = controller;
-    setSendingMedia(true);
+    const { id, controller } = createMediaBatch('tray');
     try {
       await onSendMedia(
         tray.items.map(({ file, type, durationS }) => ({
@@ -269,11 +314,25 @@ export const MessageComposer = forwardRef<
         showToast('Não foi possível enviar os arquivos.');
       }
     } finally {
-      if (uploadControllerRef.current === controller) {
-        uploadControllerRef.current = null;
-        setSendingMedia(false);
-      }
+      finishMediaBatch(id);
     }
+  }
+
+  function sendVoiceFile(file: File, durationS: number) {
+    const { id, controller } = createMediaBatch('voice');
+    void onSendMedia(
+      [{ file, type: 'audio', durationS }],
+      '',
+      controller.signal,
+    )
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          showToast('Não foi possível enviar o áudio.');
+        }
+      })
+      .finally(() => {
+        finishMediaBatch(id);
+      });
   }
 
   async function startRecording() {
@@ -323,25 +382,9 @@ export const MessageComposer = forwardRef<
         const file = new File(active.chunks, `audio.${extension}`, {
           type: mimeType,
         });
-        const controller = new AbortController();
-        uploadControllerRef.current = controller;
-        setSendingVoice(true);
-        void onSendMedia(
-          [{ file, type: 'audio', durationS }],
-          '',
-          controller.signal,
-        )
-          .catch(() => {
-            if (!controller.signal.aborted) {
-              showToast('Não foi possível enviar o áudio.');
-            }
-          })
-          .finally(() => {
-            if (uploadControllerRef.current === controller) {
-              uploadControllerRef.current = null;
-              setSendingVoice(false);
-            }
-          });
+        if (active.intent === 'send') {
+          sendVoiceFile(file, durationS);
+        }
       };
       recorder.start();
       setRecordingMs(0);
@@ -375,10 +418,8 @@ export const MessageComposer = forwardRef<
       active.stream.getTracks().forEach((track) => track.stop());
       recordingRef.current = null;
     }
-    uploadControllerRef.current?.abort();
-    uploadControllerRef.current = null;
+    abortMediaBatch('voice');
     setRecording(false);
-    setSendingVoice(false);
     setRecordingMs(0);
   }
 
