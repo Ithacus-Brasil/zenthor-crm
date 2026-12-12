@@ -175,6 +175,14 @@ describe('Sentry scrubbing', () => {
 
     expect(
       scrubSentryBreadcrumb({
+        category: 'ui.click',
+        message: 'Clicked Maria Teste',
+        data: { selector: 'button[aria-label="Maria Teste"]' },
+      }),
+    ).toBeNull();
+
+    expect(
+      scrubSentryBreadcrumb({
         category: 'http',
         data: {
           url: 'https://api.example.test/contacts?phone=5562999998888',

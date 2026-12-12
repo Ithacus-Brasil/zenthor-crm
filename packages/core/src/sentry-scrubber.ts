@@ -266,7 +266,7 @@ export function scrubSentryBreadcrumb<T extends object>(
 
   if (typeof scrubbed.category === 'string') {
     const category = scrubbed.category.toLowerCase();
-    if (category === 'console') return null;
+    if (category === 'console' || category.startsWith('ui.')) return null;
 
     if (category === 'navigation' && isRecord(scrubbed.data)) {
       for (const key of ['from', 'to']) {
