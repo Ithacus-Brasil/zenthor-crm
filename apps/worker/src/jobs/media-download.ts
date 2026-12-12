@@ -1,5 +1,6 @@
 import type { Readable } from 'node:stream';
 import type { ProviderMediaRef } from '../channel/types.js';
+import { NonRetryableError } from '../errors.js';
 import type { JobHandler } from './runner.js';
 
 export const MAX_MEDIA_BYTES = 64 * 1024 * 1024;
@@ -128,6 +129,16 @@ export const handleMediaDownload: JobHandler = async (
       [messageId, path, result.buffer.length],
     );
   } catch (error) {
+    if (error instanceof NonRetryableError) {
+      await pool.query(
+        `update public.messages
+         set media_status = 'failed', error = $2,
+             updated_at = pg_catalog.now()
+         where id = $1`,
+        [messageId, error.message],
+      );
+      return;
+    }
     if (job.attempts >= job.max_attempts) {
       try {
         await pool.query(

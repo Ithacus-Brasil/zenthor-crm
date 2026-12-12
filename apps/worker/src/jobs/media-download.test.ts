@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChannelProvider, ProviderMediaRef } from '../channel/types.js';
 import { parseConfig } from '../config.js';
+import { NonRetryableError } from '../errors.js';
 import type { Job } from './runner.js';
 import { handleMediaDownload, MAX_MEDIA_BYTES } from './media-download.js';
 
@@ -133,6 +134,30 @@ describe('handleMediaDownload', () => {
       2,
       expect.stringContaining("media_status = 'failed'"),
       [messageId, 'download failed'],
+    );
+  });
+
+  it('marks invalid media paths failed without retrying the job', async () => {
+    const { pool, query } = fakePool();
+    const provider = {
+      downloadMedia: vi
+        .fn()
+        .mockRejectedValue(new NonRetryableError('invalid media path')),
+    } as unknown as ChannelProvider;
+
+    await expect(
+      handleMediaDownload(mediaJob(1, 3), {
+        logger: pino({ enabled: false }),
+        pool,
+        provider,
+        config,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("media_status = 'failed'"),
+      [messageId, 'invalid media path'],
     );
   });
 });

@@ -29,6 +29,7 @@ import {
 } from './normalize.js';
 import { computeReconnectDelay } from './reconnect-backoff.js';
 import { resolveBaileysVersion } from './version.js';
+import { validateBaileysMediaPath } from './media-ref.js';
 
 type BaileysAuthState = Awaited<ReturnType<typeof createPostgresAuthState>>;
 
@@ -198,6 +199,7 @@ export class BaileysProvider implements ChannelProvider {
       JSON.stringify(ref.message),
       BufferJSON.reviver,
     ) as WAMessage['message'];
+    validateBaileysMediaPath(message);
     const key = JSON.parse(
       JSON.stringify(ref.key),
       BufferJSON.reviver,
