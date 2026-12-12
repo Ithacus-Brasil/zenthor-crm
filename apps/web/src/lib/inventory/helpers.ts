@@ -23,7 +23,7 @@ export type StockMovementReason =
   Database['public']['Enums']['stock_movement_reason'];
 
 export function formatInventoryPrice(value: number | null) {
-  return formatCurrencyBRL(value ?? 0);
+  return value === null ? '' : formatCurrencyBRL(value);
 }
 
 export function formatInventoryPhotoCount(count: number) {

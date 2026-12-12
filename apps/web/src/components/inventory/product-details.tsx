@@ -26,6 +26,7 @@ import {
   formatInventoryPhotoCount,
   formatInventoryPrice,
   movementReasonLabel,
+  parseInventoryPrice,
   type StockMovementReason,
 } from '@/lib/inventory/helpers';
 import type { MediaGroup } from '@/lib/inventory/media';
@@ -66,9 +67,9 @@ function shortDate(value: string) {
 }
 
 function formatPriceEntry(value: string) {
-  const digits = value.replace(/\D/g, '');
+  const parsed = parseInventoryPrice(value);
 
-  return digits ? formatInventoryPrice(Number(digits) / 100) : '';
+  return parsed === null ? value : formatInventoryPrice(parsed);
 }
 
 function isLightColor(colorHex: string | null) {
@@ -653,9 +654,20 @@ export function ProductDetails({
                   id="price"
                   inputMode="decimal"
                   name="price"
-                  onChange={(event) =>
-                    setPrice(formatPriceEntry(event.currentTarget.value))
-                  }
+                  onChange={(event) => setPrice(event.currentTarget.value)}
+                  onBlur={(event) => {
+                    const value = event.currentTarget.value;
+                    const parsed = parseInventoryPrice(value);
+                    if (value.trim() && parsed === null) {
+                      setPriceState({
+                        error: ptBR.inventory.validation.invalidPrice,
+                      });
+                      return;
+                    }
+                    setPriceState(null);
+                    setPrice(formatPriceEntry(value));
+                  }}
+                  placeholder="R$ 0,00"
                   value={price}
                 />
               </div>

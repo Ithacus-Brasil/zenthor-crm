@@ -15,6 +15,7 @@ import {
   loadedQuantitySchema,
   productPriceSchema,
   productSchema,
+  productUpdateSchema,
   reorderMediaSchema,
   variantSchema,
 } from './schemas';
@@ -73,11 +74,31 @@ describe('inventory schemas', () => {
     });
   });
 
-  it('parses BRL prices for the price card', () => {
-    expect(productPriceSchema.parse({ price: 'R$ 12.990,00' })).toEqual({
-      price: 12990,
+  it('omits price from product update payloads', () => {
+    const result = productUpdateSchema.parse({
+      brand: 'Zenthor',
+      model: 'ZTX',
+      price: '12990',
     });
-    expect(productPriceSchema.parse({ price: '' })).toEqual({ price: null });
+
+    expect(result).not.toHaveProperty('price');
+  });
+
+  it('parses BRL prices for the price card', () => {
+    for (const [input, expected] of [
+      ['12990', 12990],
+      ['12.990', 12990],
+      ['12.990,00', 12990],
+      ['12990,5', 12990.5],
+      ['R$ 12.990,00', 12990],
+      ['0', 0],
+      ['0,00', 0],
+      ['', null],
+    ] as const) {
+      expect(productPriceSchema.parse({ price: input })).toEqual({
+        price: expected,
+      });
+    }
   });
 
   it('validates a unique, non-empty media reorder request', () => {
