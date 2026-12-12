@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-@theme {
+@theme static {
   --color-*: initial;
   --color-marinho: #001d3d;
   --color-verde: #369a46;
