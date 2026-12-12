@@ -1,6 +1,6 @@
 begin;
 
-select plan(51);
+select plan(52);
 
 insert into public.channels (id, provider, label)
 values (
@@ -699,6 +699,48 @@ select is(
     where provider_message_id = 'history-reaction-target'
   ),
   'reaction is linked when its target arrives'
+);
+
+select set_config('app.message_import', 'on', true);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  status,
+  wa_timestamp,
+  imported,
+  provider_message_id
+)
+select
+  'f7260000-0000-4000-8000-000000000002',
+  conversation.id,
+  'in',
+  'contact',
+  'text',
+  'Mensagem histórica antiga',
+  'received',
+  '2000-01-01T00:00:00Z'::timestamptz,
+  true,
+  'history-old'
+from public.conversations as conversation
+join public.contacts as contact
+  on contact.id = conversation.contact_id
+where contact.wa_jid = '5511998888888@s.whatsapp.net';
+
+select set_config('app.message_import', 'off', true);
+
+select is(
+  (
+    select created_at
+    from public.messages
+    where provider_message_id = 'history-old'
+  ),
+  '2000-01-01T00:00:00Z'::timestamptz,
+  'imported message keeps its historical WhatsApp timestamp'
 );
 
 select * from finish();

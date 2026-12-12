@@ -1,6 +1,6 @@
 begin;
 
-select plan(62);
+select plan(64);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -739,6 +739,16 @@ values (
   pg_catalog.now() - interval '30 minutes'
 );
 
+select is(
+  (
+    select created_at
+    from public.messages
+    where id = 'f7220000-0000-4000-8000-000000000004'
+  ),
+  pg_catalog.now() - interval '30 minutes',
+  'inbound message created_at follows its WhatsApp timestamp'
+);
+
 select results_eq(
   $$
     select
@@ -1182,6 +1192,39 @@ select throws_ok(
   '23505',
   'duplicate key value violates unique constraint "messages_channel_provider_message_unique"',
   'provider message id is unique within a channel'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  wa_timestamp
+)
+values (
+  'f7220000-0000-4000-8000-000000000005',
+  'f7210000-0000-4000-8000-000000000004',
+  'out',
+  'user',
+  'f7200000-0000-4000-8000-000000000001',
+  'text',
+  'Outbound user message',
+  'queued',
+  pg_catalog.now() - interval '1 day'
+);
+
+select is(
+  (
+    select created_at
+    from public.messages
+    where id = 'f7220000-0000-4000-8000-000000000005'
+  ),
+  pg_catalog.now(),
+  'outbound user message keeps the database insert timestamp'
 );
 
 reset role;
