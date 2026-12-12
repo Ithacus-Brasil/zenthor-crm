@@ -170,6 +170,7 @@ async function main(): Promise<void> {
   });
 
   try {
+    await pool.query('select 1');
     await heartbeat.start();
     if (shutdownPromise) {
       await heartbeat.stop();
