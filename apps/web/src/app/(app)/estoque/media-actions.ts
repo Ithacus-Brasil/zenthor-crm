@@ -260,7 +260,7 @@ export async function reorderProductMediaAction(
   const supabase = await createClient();
   const { error } = await supabase.rpc('reorder_product_media', {
     p_product_id: result.data.productId,
-    p_variant_id: result.data.variantId,
+    p_variant_id: result.data.variantId as string,
     p_media_ids: result.data.mediaIds,
   });
 

@@ -966,6 +966,7 @@ export type Database = {
           battery_voltage_v: number | null;
           brakes: string | null;
           brand: string;
+          charge_time: string | null;
           created_at: string;
           dashboard: string | null;
           default_payment_condition: string | null;
@@ -977,14 +978,13 @@ export type Database = {
           power_w: number | null;
           price: number | null;
           range_km: number | null;
+          suspension: string | null;
           top_speed_kmh: number | null;
           updated_at: string;
           version: string | null;
           video_url: string | null;
           wheel_size: string | null;
           year: number | null;
-          charge_time: string | null;
-          suspension: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -995,6 +995,7 @@ export type Database = {
           battery_voltage_v?: number | null;
           brakes?: string | null;
           brand: string;
+          charge_time?: string | null;
           created_at?: string;
           dashboard?: string | null;
           default_payment_condition?: string | null;
@@ -1006,14 +1007,13 @@ export type Database = {
           power_w?: number | null;
           price?: number | null;
           range_km?: number | null;
+          suspension?: string | null;
           top_speed_kmh?: number | null;
           updated_at?: string;
           version?: string | null;
           video_url?: string | null;
           wheel_size?: string | null;
           year?: number | null;
-          charge_time?: string | null;
-          suspension?: string | null;
         };
         Update: {
           active?: boolean;
@@ -1023,6 +1023,7 @@ export type Database = {
           battery_voltage_v?: number | null;
           brakes?: string | null;
           brand?: string;
+          charge_time?: string | null;
           created_at?: string;
           dashboard?: string | null;
           default_payment_condition?: string | null;
@@ -1034,14 +1035,13 @@ export type Database = {
           power_w?: number | null;
           price?: number | null;
           range_km?: number | null;
+          suspension?: string | null;
           top_speed_kmh?: number | null;
           updated_at?: string;
           version?: string | null;
           video_url?: string | null;
           wheel_size?: string | null;
           year?: number | null;
-          charge_time?: string | null;
-          suspension?: string | null;
         };
         Relationships: [];
       };
@@ -1619,7 +1619,7 @@ export type Database = {
         Args: {
           p_media_ids: string[];
           p_product_id: string;
-          p_variant_id: string | null;
+          p_variant_id: string;
         };
         Returns: undefined;
       };
