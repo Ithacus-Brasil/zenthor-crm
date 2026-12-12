@@ -48,7 +48,9 @@ function ShowcasePanel({
 }
 
 export function ComponentGallery() {
-  const [chipSelected, setChipSelected] = useState(true);
+  const [inventoryFilter, setInventoryFilter] = useState<'electric' | 'all'>(
+    'electric',
+  );
   const [period, setPeriod] = useState('novos');
   const [automatic, setAutomatic] = useState(true);
   const [model, setModel] = useState('z400');
@@ -124,10 +126,16 @@ export function ComponentGallery() {
 
         <ShowcasePanel title="Filtros e alternância">
           <div className="flex flex-wrap items-center gap-2">
-            <Chip onSelectedChange={setChipSelected} selected={chipSelected}>
+            <Chip
+              onSelectedChange={() => setInventoryFilter('electric')}
+              selected={inventoryFilter === 'electric'}
+            >
               Elétricas
             </Chip>
-            <Chip onSelectedChange={setChipSelected} selected={!chipSelected}>
+            <Chip
+              onSelectedChange={() => setInventoryFilter('all')}
+              selected={inventoryFilter === 'all'}
+            >
               Todas
             </Chip>
           </div>
