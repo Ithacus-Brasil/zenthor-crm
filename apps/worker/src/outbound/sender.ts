@@ -7,6 +7,7 @@ import type {
   OutboundContent,
   OutboundQuote,
 } from '../channel/types.js';
+import { NonRetryableError } from '../errors.js';
 import { capturePermanentOutboundFailure } from '../sentry.js';
 import { buildOutboundMediaContent, downloadPrivateMedia } from './media.js';
 
@@ -544,17 +545,21 @@ export class OutboundSender {
         'Outbound message sent',
       );
     } catch (error) {
-      const delay = retryDelayForAttempt(
-        message.attempts,
-        this.options.retryDelaysMs,
-      );
+      const nonRetryable = error instanceof NonRetryableError;
+      const delay = nonRetryable
+        ? null
+        : retryDelayForAttempt(message.attempts, this.options.retryDelaysMs);
       const retryAt =
         delay === null ? null : new Date(this.now() + delay).toISOString();
       await this.recordFailure(
         message,
         errorMessage(error),
         retryAt,
-        retryAt === null ? outboundErrorCode(error) : undefined,
+        retryAt === null
+          ? nonRetryable
+            ? error.message
+            : outboundErrorCode(error)
+          : undefined,
         error instanceof Error ? error : new Error(errorMessage(error)),
       );
     } finally {

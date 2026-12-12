@@ -1,9 +1,14 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
+import { NonRetryableError } from '../errors.js';
 import {
   buildOutboundMediaContent,
   convertAudioToOgg,
   downloadPrivateMedia,
+  FFMPEG_TIMEOUT_MS,
   MAX_OUTBOUND_MEDIA_BYTES,
+  runFfmpeg,
 } from './media.js';
 
 describe('outbound media helpers', () => {
@@ -78,6 +83,34 @@ describe('outbound media helpers', () => {
     ).rejects.toThrow('Outbound media exceeds 50 MB.');
   });
 
+  it('kills a stalled ffmpeg process and marks the timeout non-retryable', async () => {
+    vi.useFakeTimers();
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      kill: vi.fn(() => true),
+    });
+    const spawnProcess = vi.fn(
+      () => child,
+    ) as unknown as typeof import('node:child_process').spawn;
+    const pending = runFfmpeg(
+      Buffer.from('webm'),
+      ['-i', 'pipe:0'],
+      spawnProcess,
+    );
+    const rejection = expect(pending).rejects.toMatchObject({
+      message: 'media_conversion_timeout',
+      name: 'NonRetryableError',
+    });
+
+    await vi.advanceTimersByTimeAsync(FFMPEG_TIMEOUT_MS);
+    await rejection;
+
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+    vi.useRealTimers();
+  });
+
   it('copies webm Opus first and falls back to the requested Ogg transcode', async () => {
     const runner = vi
       .fn()
@@ -113,6 +146,16 @@ describe('outbound media helpers', () => {
       'ogg',
       'pipe:1',
     ]);
+  });
+
+  it('does not retry a non-retryable ffmpeg timeout with a fallback conversion', async () => {
+    const timeoutError = new NonRetryableError('media_conversion_timeout');
+    const runner = vi.fn().mockRejectedValue(timeoutError);
+
+    await expect(
+      convertAudioToOgg(Buffer.from('webm'), 'audio/webm; codecs=opus', runner),
+    ).rejects.toBe(timeoutError);
+    expect(runner).toHaveBeenCalledOnce();
   });
 
   it('keeps Ogg audio unchanged and maps audio, documents, and images', async () => {

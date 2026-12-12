@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
 import { basename } from 'node:path';
+import { NonRetryableError } from '../errors.js';
 import type { OutboundContent } from '../channel/types.js';
 
 export const MAX_OUTBOUND_MEDIA_BYTES = 50 * 1024 * 1024;
+export const FFMPEG_TIMEOUT_MS = 60_000;
 
 type MediaType = 'image' | 'video' | 'audio' | 'document';
 
@@ -29,24 +31,37 @@ type OutboundMediaOptions = {
   fileName: string;
 };
 
-async function runFfmpeg(buffer: Buffer, args: readonly string[]) {
+export async function runFfmpeg(
+  buffer: Buffer,
+  args: readonly string[],
+  spawnProcess: typeof spawn = spawn,
+) {
   return new Promise<Buffer>((resolve, reject) => {
-    const child = spawn('ffmpeg', [...args], {
+    const child = spawnProcess('ffmpeg', [...args], {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     const chunks: Buffer[] = [];
     let size = 0;
     let settled = false;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    const clearDeadline = () => {
+      if (timeout !== null) clearTimeout(timeout);
+      timeout = null;
+    };
+    const rejectOnce = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      clearDeadline();
+      reject(error);
+    };
 
     child.stdout.on('data', (chunk: Buffer | string) => {
+      if (settled) return;
       const output = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       size += output.length;
       if (size > MAX_OUTBOUND_MEDIA_BYTES) {
-        child.kill();
-        if (!settled) {
-          settled = true;
-          reject(new Error('Converted media exceeds 50 MB.'));
-        }
+        child.kill('SIGKILL');
+        rejectOnce(new Error('Converted media exceeds 50 MB.'));
         return;
       }
       chunks.push(output);
@@ -54,13 +69,12 @@ async function runFfmpeg(buffer: Buffer, args: readonly string[]) {
     child.stderr.on('data', () => undefined);
     child.stdin.on('error', () => undefined);
     child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      reject(error);
+      rejectOnce(error);
     });
     child.on('close', (code) => {
       if (settled) return;
       settled = true;
+      clearDeadline();
       if (code !== 0) {
         reject(new Error('Unable to convert audio to Ogg Opus.'));
         return;
@@ -72,6 +86,17 @@ async function runFfmpeg(buffer: Buffer, args: readonly string[]) {
       }
       resolve(output);
     });
+    timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      clearDeadline();
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // The timeout remains terminal even if the child has already exited.
+      }
+      reject(new NonRetryableError('media_conversion_timeout'));
+    }, FFMPEG_TIMEOUT_MS);
     child.stdin.end(buffer);
   });
 }
@@ -99,7 +124,8 @@ export async function convertAudioToOgg(
         'ogg',
         'pipe:1',
       ]);
-    } catch {
+    } catch (error) {
+      if (error instanceof NonRetryableError) throw error;
       return runner(buffer, [
         '-i',
         'pipe:0',
