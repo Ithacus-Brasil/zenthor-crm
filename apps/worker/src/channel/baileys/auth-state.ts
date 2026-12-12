@@ -38,6 +38,7 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
     ? deserialize<AuthenticationState['creds']>(rows[0].value)
     : initAuthCreds();
   let writeQueue = Promise.resolve();
+  let cleared = false;
   const enqueueWrite = (write: () => Promise<void>) => {
     const result = writeQueue.then(write);
     writeQueue = result.catch(() => undefined);
@@ -45,8 +46,10 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
   };
 
   const saveCreds = () => {
+    if (cleared) return Promise.resolve();
     const value = serialize(creds);
     return enqueueWrite(async () => {
+      if (cleared) return;
       await pool.query(
         `insert into public.channel_auth_state (channel_id, key, value)
          values ($1, 'creds', $2::jsonb)
@@ -86,6 +89,8 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
       return result;
     },
     async set(data: SignalDataSet) {
+      if (cleared) return;
+
       const upserts: { key: string; value: string }[] = [];
       const deletes: string[] = [];
 
@@ -102,6 +107,8 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
       }
 
       await enqueueWrite(async () => {
+        if (cleared) return;
+
         const client = await pool.connect();
         try {
           await client.query('begin');
@@ -144,10 +151,13 @@ export async function usePostgresAuthState(pool: Pool, channelId: string) {
     state,
     saveCreds,
     clear: async () => {
-      await pool.query(
-        'delete from public.channel_auth_state where channel_id = $1',
-        [channelId],
-      );
+      cleared = true;
+      await enqueueWrite(async () => {
+        await pool.query(
+          'delete from public.channel_auth_state where channel_id = $1',
+          [channelId],
+        );
+      });
     },
     isRegistered: async () =>
       Boolean(state.creds.me?.id) || state.creds.registered,

@@ -44,4 +44,53 @@ describe('usePostgresAuthState', () => {
 
     expect(database.get('creds')).toEqual(secondSnapshot);
   });
+
+  it('does not restore credentials after a queued save is cleared', async () => {
+    const database = new Map<string, unknown>();
+    let resolveWriteStarted: () => void = () => undefined;
+    let releaseWrite: () => void = () => undefined;
+    const writeStarted = new Promise<void>((resolve) => {
+      resolveWriteStarted = resolve;
+    });
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const query = vi.fn(async (text: string, values?: unknown[]) => {
+      if (text.includes("and key = 'creds'")) {
+        const value = database.get('creds');
+        return {
+          rows: value === undefined ? [] : [{ key: 'creds', value }],
+        };
+      }
+      if (text.includes("values ($1, 'creds', $2::jsonb)")) {
+        resolveWriteStarted();
+        await writeGate;
+        database.set('creds', JSON.parse(String(values?.[1])) as unknown);
+        return { rows: [] };
+      }
+      if (text.includes('delete from public.channel_auth_state')) {
+        database.delete('creds');
+        return { rows: [] };
+      }
+
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const pool = { query } as unknown as Pool;
+    const auth = await usePostgresAuthState(
+      pool,
+      'f7200000-0000-4000-8000-000000000001',
+    );
+
+    const pendingSave = auth.saveCreds();
+    await writeStarted;
+    const clearing = auth.clear();
+    releaseWrite();
+    await Promise.all([pendingSave, clearing]);
+
+    await auth.saveCreds();
+    await auth.state.keys.set({});
+
+    expect(database.has('creds')).toBe(false);
+    expect(query).toHaveBeenCalledTimes(3);
+  });
 });
