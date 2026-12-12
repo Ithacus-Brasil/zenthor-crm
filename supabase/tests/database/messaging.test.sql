@@ -1,6 +1,6 @@
 begin;
 
-select plan(66);
+select plan(71);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -1290,7 +1290,149 @@ select results_eq(
   'same-second inbound messages retain insertion order by sequence'
 );
 
+select ok(
+  has_column_privilege(
+    'authenticated',
+    'public.messages',
+    'media_status',
+    'INSERT'
+  ),
+  'authenticated users can set outbound media status'
+);
+
+select ok(
+  not has_column_privilege(
+    'authenticated',
+    'public.messages',
+    'source_media_id',
+    'INSERT'
+  ),
+  'authenticated users cannot insert source media references'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    'f7200000-0000-4000-8000-000000000001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select lives_ok(
+  $$
+    insert into public.messages (
+      conversation_id,
+      client_id,
+      direction,
+      sender_kind,
+      sender_user_id,
+      status,
+      type,
+      caption,
+      media_path,
+      media_mime,
+      media_size,
+      media_status
+    )
+    values (
+      'f7210000-0000-4000-8000-000000000001',
+      'f7230000-0000-4000-8000-000000000003',
+      'out',
+      'user',
+      'f7200000-0000-4000-8000-000000000001',
+      'queued',
+      'image',
+      'Own media',
+      'f7210000-0000-4000-8000-000000000001/own.jpg',
+      'image/jpeg',
+      1024,
+      'ready'
+    )
+  $$,
+  'seller can insert media in their conversation folder'
+);
+
+select throws_ok(
+  $$
+    insert into public.messages (
+      conversation_id,
+      client_id,
+      direction,
+      sender_kind,
+      sender_user_id,
+      status,
+      type,
+      media_path,
+      media_mime,
+      media_size,
+      media_status
+    )
+    values (
+      'f7210000-0000-4000-8000-000000000001',
+      'f7230000-0000-4000-8000-000000000004',
+      'out',
+      'user',
+      'f7200000-0000-4000-8000-000000000001',
+      'queued',
+      'image',
+      'f7210000-0000-4000-8000-000000000002/other.jpg',
+      'image/jpeg',
+      1024,
+      'ready'
+    )
+  $$,
+  '42501',
+  'Authenticated media paths must belong to their conversation',
+  'seller cannot point a message to another conversation media folder'
+);
+
 reset role;
+grant insert (source_media_id) on table public.messages to authenticated;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    'f7200000-0000-4000-8000-000000000001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select throws_ok(
+  $$
+    insert into public.messages (
+      conversation_id,
+      client_id,
+      direction,
+      sender_kind,
+      sender_user_id,
+      status,
+      source_media_id
+    )
+    values (
+      'f7210000-0000-4000-8000-000000000001',
+      'f7230000-0000-4000-8000-000000000005',
+      'out',
+      'user',
+      'f7200000-0000-4000-8000-000000000001',
+      'queued',
+      'f7260000-0000-4000-8000-000000000001'
+    )
+  $$,
+  '42501',
+  'Authenticated users cannot set source_media_id',
+  'seller cannot set a source media reference'
+);
+
+reset role;
+revoke insert (source_media_id) on table public.messages from authenticated;
+
 set local role anon;
 
 select ok(
