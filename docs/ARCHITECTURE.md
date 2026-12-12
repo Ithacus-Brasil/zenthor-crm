@@ -5,7 +5,7 @@ Status: v1 plan. Decisions referenced as `D-xx` live in [`DECISIONS.md`](./DECIS
 ## 1. Overview
 
 ```
-                ┌──────────────── VPS (São Paulo, always on, Docker Compose) ─────────────────┐
+                ┌──────── VPS in Brazil (Hostinger, Campinas; always on, Docker Compose) ─────┐
  Browser ─HTTPS─▶ Caddy (reverse proxy, automatic HTTPS via Let's Encrypt)                    │
  (pt-BR UI)     │   ├─ crm.<domain>          → web-prod     ├─ staging.crm.<domain> → web-staging│
      ▲          │ apps/web — Next.js (standalone build): UI, Server Actions, Route Handlers   │
@@ -26,7 +26,7 @@ Status: v1 plan. Decisions referenced as `D-xx` live in [`DECISIONS.md`](./DECIS
                 │ Tables are also the job queues (outbox pattern, see §5)              │
                 └──────────────────────────────────────────────────────────────────────┘
 ```
-Two deployables (web, worker) plus a reverse proxy, all on **one São Paulo VPS** (D-07, D-18). Two environments (`staging`, `production`), each with its own Supabase project, web container and worker container (D-03).
+Two deployables (web, worker) plus a reverse proxy, all on **one VPS in Brazil (Hostinger, Campinas)** (D-07, D-18). Two environments (`staging`, `production`), each with its own Supabase project, web container and worker container (D-03).
 
 ## 2. Repository layout (pnpm workspace monorepo, D-01)
 
@@ -118,7 +118,7 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 | Worker | container `worker-staging` (own WhatsApp session) | container `worker-prod` (own WhatsApp session) |
 | WhatsApp | test number | store's real number — **only after explicit human approval** |
 
-- **One VPS for everything** (D-18): Linux VM in São Paulo (e.g. AWS Lightsail / EC2 `sa-east-1`), Docker Compose with 5 services: `caddy`, `web-staging`, `web-prod`, `worker-staging`, `worker-prod`, all `restart: unless-stopped`, each with a memory limit so staging can never starve production.
+- **One VPS for everything** (D-18): Hostinger KVM 2 in Campinas, Brazil, Docker Compose with 5 services: `caddy`, `web-staging`, `web-prod`, `worker-staging`, `worker-prod`, all `restart: unless-stopped`, each with a memory limit so staging can never starve production.
 - **Sizing:** minimum **2 vCPU, 2 GB RAM + 2 GB swap, 40 GB SSD**; recommended **4 GB RAM**. Estimated steady-state memory: Next.js standalone ≈ 150–300 MB per environment, worker (Baileys + AI calls) ≈ 200–400 MB per environment (peaks during full history sync), Caddy ≈ 30 MB, OS + Docker ≈ 400 MB → ≈ 1.2–1.8 GB in total. Images are **built in GitHub Actions, not on the VPS**, so no build memory is needed there. Media lives in Supabase Storage, so disk is only OS, images and logs.
 - **Reverse proxy (D-19):** Caddy with automatic HTTPS (Let's Encrypt) for `crm.<domain>` and `staging.crm.<domain>`; it also adds security headers and gzip. Requires a domain with DNS A records pointing to the VPS (static IP).
 - **Web build:** Next.js `output: 'standalone'` in a multi-stage Dockerfile. `NEXT_PUBLIC_*` values are baked at build time, so CI builds one web image per environment.
