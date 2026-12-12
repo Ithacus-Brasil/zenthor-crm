@@ -219,6 +219,23 @@ describe('normalizeBaileysMessage', () => {
     });
   });
 
+  it('maps video notes to video with media metadata', () => {
+    expect(
+      normalizeBaileysMessage(
+        fixture({
+          ptvMessage: {
+            mimetype: 'video/mp4',
+            fileLength: 512,
+            seconds: 9,
+          },
+        }),
+      ),
+    ).toMatchObject({
+      type: 'video',
+      media: { mime: 'video/mp4', size: 512, durationS: 9 },
+    });
+  });
+
   it('maps location and live-location messages', () => {
     const location = normalizeBaileysMessage(
       fixture({

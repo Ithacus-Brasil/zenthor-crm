@@ -266,6 +266,7 @@ export function normalizeBaileysMessage(
       );
       break;
     case 'videoMessage':
+    case 'ptvMessage':
       message.type = 'video';
       message.caption = optionalString(contentValue?.caption) ?? null;
       message.media = createMedia(
