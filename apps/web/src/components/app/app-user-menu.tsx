@@ -114,6 +114,7 @@ export function AppUserMenu({ user }: AppUserMenuProps) {
         <ChangePasswordModal
           onOpenChange={setIsPasswordModalOpen}
           open={isPasswordModalOpen}
+          returnFocusRef={triggerRef}
         />
       ) : null}
     </div>

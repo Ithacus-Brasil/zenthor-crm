@@ -2,7 +2,7 @@
 
 import { Info, X } from 'lucide-react';
 import { useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -102,6 +102,7 @@ type ModalProps = {
   onConfirm?: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   subtitle?: string;
   title: string;
 };
@@ -115,23 +116,27 @@ function Modal({
   onConfirm,
   onOpenChange,
   open,
+  returnFocusRef,
   subtitle,
   title,
 }: ModalProps) {
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const recordedReturnFocusRef = useRef<HTMLElement | null>(null);
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          const returnFocusTarget = returnFocusRef.current;
-          returnFocusRef.current = null;
+          const preferredTarget = returnFocusRef?.current;
+          const returnFocusTarget = preferredTarget?.isConnected
+            ? preferredTarget
+            : recordedReturnFocusRef.current;
+          recordedReturnFocusRef.current = null;
           if (returnFocusTarget?.isConnected) returnFocusTarget.focus();
         }}
         onOpenAutoFocus={() => {
           const activeElement = document.activeElement;
-          returnFocusRef.current =
+          recordedReturnFocusRef.current =
             activeElement instanceof HTMLElement ? activeElement : null;
         }}
       >

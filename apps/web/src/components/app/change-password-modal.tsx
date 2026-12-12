@@ -5,6 +5,7 @@ import {
   changePasswordAction,
   type PasswordChangeActionState,
 } from '@/app/actions';
+import type { RefObject } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
@@ -13,6 +14,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 type ChangePasswordModalProps = {
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  returnFocusRef: RefObject<HTMLElement | null>;
 };
 
 const initialActionState: PasswordChangeActionState = {
@@ -23,6 +25,7 @@ const initialActionState: PasswordChangeActionState = {
 export function ChangePasswordModal({
   onOpenChange,
   open,
+  returnFocusRef,
 }: ChangePasswordModalProps) {
   const [state, formAction, isPending] = useActionState(
     changePasswordAction,
@@ -37,6 +40,7 @@ export function ChangePasswordModal({
       onConfirm={() => formRef.current?.requestSubmit()}
       onOpenChange={onOpenChange}
       open={open}
+      returnFocusRef={returnFocusRef}
       title={ptBR.shell.changePassword}
     >
       <form action={formAction} className="space-y-4" ref={formRef}>
