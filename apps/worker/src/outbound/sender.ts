@@ -441,13 +441,18 @@ export class OutboundSender {
       );
       const failure = this.validationFailure(message, context, recipient);
       if (failure) {
-        await this.recordFailure(message, failure, null);
+        await this.recordFailure(message, failure, null, failure);
         return;
       }
 
       const providerMessageId = message.provider_message_id;
       if (!providerMessageId) {
-        await this.recordFailure(message, 'missing_provider_message_id', null);
+        await this.recordFailure(
+          message,
+          'missing_provider_message_id',
+          null,
+          'missing_provider_message_id',
+        );
         return;
       }
       if (!this.options.isConnected()) {
@@ -480,7 +485,7 @@ export class OutboundSender {
               throw new Error('WhatsApp is not connected.');
             }
             if (context && (await this.isContactOptedOut(context.contact_id))) {
-              await this.recordFailure(message, 'opt_out', null);
+              await this.recordFailure(message, 'opt_out', null, 'opt_out');
               return false;
             }
             sendPromise = this.options.provider.sendMessage(
@@ -621,7 +626,7 @@ export class OutboundSender {
     message: ClaimedOutboundMessage,
     error: string,
     retryAt: string | null,
-    errorCode = error,
+    errorCode = 'provider_error',
   ): Promise<void> {
     try {
       await this.options.pool.query(

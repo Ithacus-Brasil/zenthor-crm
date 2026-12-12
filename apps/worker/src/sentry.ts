@@ -5,6 +5,22 @@ type PrivacySafeSentryOptions = Parameters<typeof Sentry.init>[0] & {
   sendDefaultPii: false;
 };
 
+const SAFE_OUTBOUND_ERROR_CODES = new Set([
+  'missing_provider_message_id',
+  'no_recipient',
+  'opt_out',
+  'provider_error',
+  'provider_rejected',
+  'unsupported_sender',
+  'unsupported_type',
+]);
+
+export function normalizeOutboundErrorCode(errorCode: string): string {
+  return SAFE_OUTBOUND_ERROR_CODES.has(errorCode)
+    ? errorCode
+    : 'provider_error';
+}
+
 export function initWorkerSentry(): void {
   const dsn = process.env.SENTRY_DSN;
   if (!dsn) return;
@@ -37,7 +53,7 @@ export function captureFinalJobFailure(jobType: string): void {
 
 export function capturePermanentOutboundFailure(errorCode: string): void {
   Sentry.captureException(new Error('Outbound message permanently failed'), {
-    tags: { errorCode },
+    tags: { errorCode: normalizeOutboundErrorCode(errorCode) },
   });
 }
 
