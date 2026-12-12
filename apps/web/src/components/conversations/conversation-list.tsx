@@ -2,20 +2,33 @@
 
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { Bot } from 'lucide-react';
+import { Bot, Camera, FileText, MapPin, Mic, Video } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Avatar } from '@/components/ui/avatar';
 import { Tag } from '@/components/ui/tag';
 import { formatConversationTime } from '@/lib/conversations/time';
 import { isContactTyping } from '@/lib/conversations/typing';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  mapConversationPreview,
+  type ConversationPreviewIcon,
+} from '@/lib/conversations/preview';
 import type { ConversationListRow } from '@/lib/conversations/query';
 
 type ConversationListProps = {
+  lastMessageAudioDurationS?: number | null;
   rows: ConversationListRow[];
   selectedId: string | null;
   now: number;
 };
+
+const previewIcons = {
+  camera: Camera,
+  video: Video,
+  mic: Mic,
+  fileText: FileText,
+  mapPin: MapPin,
+} satisfies Record<ConversationPreviewIcon, typeof Camera>;
 
 function contactName(conversation: ConversationListRow) {
   const contact = conversation.contact;
@@ -26,6 +39,7 @@ function contactName(conversation: ConversationListRow) {
 }
 
 export function ConversationList({
+  lastMessageAudioDurationS,
   rows,
   selectedId,
   now,
@@ -55,6 +69,11 @@ export function ConversationList({
           conversation.contact?.assignee_kind === 'ai' &&
           !conversation.ai_paused;
         const unreadCount = conversation.unread_count;
+        const preview = mapConversationPreview(
+          conversation.last_message_preview,
+          selected ? lastMessageAudioDurationS : null,
+        );
+        const PreviewIcon = preview.icon ? previewIcons[preview.icon] : null;
 
         return (
           <li key={conversation.id}>
@@ -88,8 +107,16 @@ export function ConversationList({
                       {ptBR.conversations.typing}
                     </span>
                   ) : (
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-texto2">
-                      {conversation.last_message_preview ?? ''}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-texto2">
+                      {PreviewIcon ? (
+                        <PreviewIcon
+                          aria-hidden="true"
+                          className="shrink-0 text-texto2"
+                          size={14}
+                          strokeWidth={2}
+                        />
+                      ) : null}
+                      <span className="truncate">{preview.text}</span>
                     </span>
                   )}
                   {unreadCount > 0 ? (
@@ -102,17 +129,21 @@ export function ConversationList({
                     </span>
                   ) : null}
                 </div>
-                <div className="flex min-w-0 items-center gap-2">
-                  <Tag className="max-w-[130px] truncate">
-                    {conversation.contact?.stage?.name ?? ptBR.contacts.unknown}
-                  </Tag>
-                  {aiAttending ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-meta">
-                      <Bot aria-hidden="true" size={14} strokeWidth={2} />
-                      {ptBR.conversations.aiAttending}
-                    </span>
-                  ) : null}
-                </div>
+                {conversation.contact?.stage?.name || aiAttending ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    {conversation.contact?.stage?.name ? (
+                      <Tag className="max-w-[130px] truncate">
+                        {conversation.contact.stage.name}
+                      </Tag>
+                    ) : null}
+                    {aiAttending ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-meta">
+                        <Bot aria-hidden="true" size={14} strokeWidth={2} />
+                        {ptBR.conversations.aiAttending}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             </Link>
           </li>

@@ -1026,6 +1026,14 @@ export function ConversationsWorkspace({
     [persistOutboundMessage, retryMediaMessage, supabase],
   );
 
+  const latestMessage = messages.at(-1);
+  const lastMessageAudioDurationS =
+    latestMessage?.conversation_id === selectedId &&
+    latestMessage.type === 'audio' &&
+    latestMessage.media_duration_s != null
+      ? Number(latestMessage.media_duration_s)
+      : null;
+
   return (
     <div className="grid h-full min-h-0 min-w-0 grid-cols-[360px_minmax(0,1fr)_300px] overflow-hidden bg-fundo">
       <aside
@@ -1061,7 +1069,12 @@ export function ConversationsWorkspace({
             }
           }}
         >
-          <ConversationList now={now} rows={rows} selectedId={selectedId} />
+          <ConversationList
+            lastMessageAudioDurationS={lastMessageAudioDurationS}
+            now={now}
+            rows={rows}
+            selectedId={selectedId}
+          />
           {loadingRows ? (
             <p className="px-4 py-3 text-center text-[11px] text-texto2">
               Carregando conversas…

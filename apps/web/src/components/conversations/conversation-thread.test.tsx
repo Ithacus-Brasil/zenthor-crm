@@ -18,7 +18,7 @@ const conversation = {
   contact: {
     id: 'contact-1',
     name: 'Mariana',
-    phone_e164: null,
+    phone_e164: '+5511999001008',
     source_type: null,
     stage: null,
     opt_out: false,
@@ -71,6 +71,16 @@ function renderThread(messages: ConversationMessageView[]) {
     />,
   );
 }
+
+describe('ConversationThread header', () => {
+  it('omits empty stage and source values', () => {
+    const { container } = renderThread([]);
+
+    expect(screen.getByText('(11) 99900-1008')).not.toBeNull();
+    expect(screen.queryByText('—')).toBeNull();
+    expect(container.querySelector('header [data-slot="tag"]')).toBeNull();
+  });
+});
 
 describe('ConversationThread media', () => {
   it('renders an image caption and opens a closable lightbox', () => {

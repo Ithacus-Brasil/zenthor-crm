@@ -113,7 +113,7 @@ function originLabel(sourceType: string | null | undefined) {
   ) {
     return ptBR.settings.sources.groups[sourceType];
   }
-  return ptBR.contacts.unknown;
+  return null;
 }
 
 function messageKind(message: ConversationMessageView) {
@@ -622,7 +622,7 @@ export function ConversationThread({
     contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : null,
     originLabel(contact?.source_type),
   ]
-    .filter(Boolean)
+    .filter((value): value is string => Boolean(value))
     .join(' · ');
 
   return (
@@ -654,7 +654,7 @@ export function ConversationThread({
             {typing ? ptBR.conversations.typing : phoneAndOrigin}
           </p>
         </div>
-        <Tag className="shrink-0">{stage ?? ptBR.contacts.unknown}</Tag>
+        {stage ? <Tag className="shrink-0">{stage}</Tag> : null}
       </header>
 
       {isReconnecting ? (
