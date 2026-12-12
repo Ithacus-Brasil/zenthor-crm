@@ -40,6 +40,8 @@ export class InboundProcessor {
   private chain: Promise<void> = Promise.resolve();
   private queuedOperations = 0;
   private aborted = false;
+  private fatalFlush = false;
+  private cancelRetrySleep: (() => void) | null = null;
   private readonly retryDelaysMs: number[];
   private readonly sleep: (delayMs: number) => Promise<void>;
 
@@ -123,9 +125,34 @@ export class InboundProcessor {
     await this.chain;
   }
 
+  async flushOnce(timeoutMs: number): Promise<boolean> {
+    if (this.aborted) return false;
+    this.fatalFlush = true;
+    this.cancelRetrySleep?.();
+    const deadline = Date.now() + timeoutMs;
+
+    while (true) {
+      const chain = this.chain;
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) return false;
+
+      let timeout: NodeJS.Timeout | null = null;
+      const flushed = await Promise.race([
+        chain.then(() => true),
+        new Promise<boolean>((resolve) => {
+          timeout = setTimeout(() => resolve(false), remainingMs);
+        }),
+      ]);
+      if (timeout) clearTimeout(timeout);
+      if (!flushed) return false;
+      if (chain === this.chain && this.queuedOperations === 0) return true;
+    }
+  }
+
   abort(): number {
     if (this.aborted) return 0;
     this.aborted = true;
+    this.cancelRetrySleep?.();
     const dropped = this.queuedOperations;
     this.queuedOperations = 0;
     return dropped;
@@ -158,7 +185,7 @@ export class InboundProcessor {
       try {
         return await operation();
       } catch (error) {
-        if (attempt === this.retryDelaysMs.length) {
+        if (this.fatalFlush || attempt === this.retryDelaysMs.length) {
           this.options.logger.error(
             payload
               ? { err: error, message: retryLogPayload(payload) }
@@ -167,10 +194,24 @@ export class InboundProcessor {
           );
           return undefined;
         }
-        await this.sleep(this.retryDelaysMs[attempt]!);
+        await this.waitForRetry(this.retryDelaysMs[attempt]!);
+        if (this.fatalFlush) return undefined;
       }
     }
     return undefined;
+  }
+
+  private async waitForRetry(delayMs: number): Promise<void> {
+    if (this.fatalFlush) return;
+
+    let cancel!: () => void;
+    const interrupted = new Promise<void>((resolve) => {
+      cancel = resolve;
+    });
+    const sleep = this.sleep(delayMs);
+    this.cancelRetrySleep = cancel;
+    await Promise.race([sleep, interrupted]);
+    if (this.cancelRetrySleep === cancel) this.cancelRetrySleep = null;
   }
 
   private async ingest(

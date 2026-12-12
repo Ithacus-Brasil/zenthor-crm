@@ -341,6 +341,65 @@ describe('InboundProcessor', () => {
     ).toHaveLength(1);
   });
 
+  it('flushes pending inbound work once without retrying', async () => {
+    let ingestAttempts = 0;
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const { pool } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'rollback') return { rows: [] };
+      if (text.includes('ingest_inbound_message')) {
+        ingestAttempts += 1;
+        throw new Error('database unavailable');
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+      sleep,
+    });
+
+    const pending = processor.handle(message('fatal-flush'));
+    await expect(processor.flushOnce(5000)).resolves.toBe(true);
+    await pending;
+
+    expect(ingestAttempts).toBe(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('cancels a scheduled retry when the bounded flush begins', async () => {
+    let ingestAttempts = 0;
+    let releaseSleep: (() => void) | undefined;
+    const sleep = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseSleep = resolve;
+        }),
+    );
+    const { pool } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'rollback') return { rows: [] };
+      if (text.includes('ingest_inbound_message')) {
+        ingestAttempts += 1;
+        throw new Error('database unavailable');
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+      sleep,
+    });
+
+    const pending = processor.handle(message('fatal-cancel-retry'));
+    await vi.waitFor(() => expect(sleep).toHaveBeenCalledOnce());
+    await expect(processor.flushOnce(5000)).resolves.toBe(true);
+    await pending;
+    releaseSleep?.();
+
+    expect(ingestAttempts).toBe(1);
+  });
+
   it('applies delivery status updates through the database function', async () => {
     const status: StatusUpdate = {
       providerMessageId: 'out-1',

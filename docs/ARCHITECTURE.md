@@ -122,7 +122,7 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 | Worker | Docker container `worker-staging` on the VM | Docker container `worker-prod` on the same VM (separate env file, separate WhatsApp session) |
 | WhatsApp | test number | store's real number — **only after explicit human approval** |
 
-- **Worker VM:** small Linux VM in São Paulo (e.g. AWS Lightsail / EC2 `sa-east-1`, 2 GB RAM), Docker Compose, images built in GitHub Actions and pushed to GHCR, deployed over SSH. The worker exits with code 1 after a fatal lock or LISTEN connection loss; Compose uses `restart: unless-stopped` to recover it.
+- **Worker VM:** small Linux VM in São Paulo (e.g. AWS Lightsail / EC2 `sa-east-1`, 2 GB RAM), Docker Compose, images built in GitHub Actions and pushed to GHCR, deployed over SSH. On lock-connection loss, the worker tries one inbound flush through the pool for at most 5 seconds, then aborts without channel-status writes; on LISTEN-connection loss while holding the lock, it drains inbound work, stops jobs, writes channel status, then releases the lock. Both fatal paths exit with code 1 within 10 seconds; Compose uses `restart: unless-stopped` to recover it.
 - **Migrations:** `supabase db push` from GitHub Actions — staging automatically on merge to `main`, production via a manual workflow (`workflow_dispatch`) approval.
 - **Local development:** `supabase start` (Docker) + `pnpm dev`; the worker can run with a `FakeChannelProvider` (no WhatsApp) and a fake LLM provider so everything is testable offline.
 

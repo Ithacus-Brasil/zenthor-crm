@@ -101,4 +101,52 @@ describe('WorkerSingleton', () => {
     );
     vi.useRealTimers();
   });
+
+  it('uses lock-loss abort only for the singleton lock connection', async () => {
+    const logger = {
+      fatal: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    } as unknown as Logger;
+    const shutdown = vi.fn().mockResolvedValue(undefined);
+    const lockLoss = vi.fn().mockResolvedValue(undefined);
+    const exit = vi.fn();
+    const onFatal = createFatalConnectionHandler({
+      logger,
+      shutdown,
+      lockLoss,
+      exit,
+    });
+
+    await onFatal('singleton lock');
+
+    expect(lockLoss).toHaveBeenCalledOnce();
+    expect(shutdown).not.toHaveBeenCalled();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('uses graceful shutdown when a LISTEN connection is lost', async () => {
+    const logger = {
+      fatal: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    } as unknown as Logger;
+    const shutdown = vi.fn().mockResolvedValue(undefined);
+    const lockLoss = vi.fn().mockResolvedValue(undefined);
+    const exit = vi.fn();
+    const onFatal = createFatalConnectionHandler({
+      logger,
+      shutdown,
+      lockLoss,
+      exit,
+    });
+
+    await onFatal('jobs LISTEN connection');
+
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(lockLoss).not.toHaveBeenCalled();
+    expect(exit).toHaveBeenCalledWith(1);
+  });
 });

@@ -8,6 +8,7 @@ export type FatalConnectionHandler = (
 export type FatalConnectionHandlerOptions = {
   logger: Logger;
   shutdown: () => Promise<void>;
+  lockLoss?: () => Promise<void>;
   exit: (code: number) => void;
 };
 
@@ -16,6 +17,7 @@ export const FATAL_SHUTDOWN_TIMEOUT_MS = 10_000;
 export function createFatalConnectionHandler({
   logger,
   shutdown,
+  lockLoss,
   exit,
 }: FatalConnectionHandlerOptions): FatalConnectionHandler {
   let shutdownPromise: Promise<void> | null = null;
@@ -44,7 +46,11 @@ export function createFatalConnectionHandler({
 
     shutdownPromise = (async () => {
       try {
-        await shutdown();
+        if (component === 'singleton lock' && lockLoss) {
+          await lockLoss();
+        } else {
+          await shutdown();
+        }
       } catch (shutdownError) {
         logger.error(
           { component, err: shutdownError },

@@ -11,6 +11,7 @@ import {
   type FatalConnectionHandler,
 } from './fatal-shutdown.js';
 import { WorkerSingleton } from './singleton.js';
+import { createWorkerShutdown } from './worker-shutdown.js';
 
 async function main(): Promise<void> {
   const config = parseConfig();
@@ -72,6 +73,16 @@ async function main(): Promise<void> {
   });
 
   let shutdownPromise: Promise<void> | null = null;
+  let lockLossPromise: Promise<void> | null = null;
+  const gracefulShutdown = createWorkerShutdown({
+    channelService,
+    runner,
+    singleton: () => singleton,
+    health,
+    heartbeat,
+    pool,
+    logger,
+  });
 
   singleton = new WorkerSingleton({
     pool,
@@ -100,53 +111,48 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: string): Promise<void> => {
     if (shutdownPromise) return shutdownPromise;
-    logger.info({ signal }, 'Graceful worker shutdown started');
-    shutdownPromise = (async () => {
-      const actions: [string, () => Promise<void>][] = [
-        ['channel service', () => channelService.stop()],
-        ['job runner', () => runner.stop()],
-        ['singleton lock', () => singleton?.stop() ?? Promise.resolve()],
-        ['health server', () => health.stop()],
-        ['heartbeat', () => heartbeat.stop()],
-        ['database pool', () => pool.end()],
-      ];
-
-      for (const [name, action] of actions) {
-        try {
-          await action();
-        } catch (error) {
-          logger.warn({ err: error, component: name }, 'Shutdown step failed');
-        }
-      }
-      logger.info('Worker shutdown complete');
-    })();
+    shutdownPromise = gracefulShutdown(signal);
 
     return shutdownPromise;
   };
 
-  fatalHandler = createFatalConnectionHandler({
-    logger,
-    shutdown: async () => {
-      logger.info('Fatal worker abort started');
+  const abortAfterLockLoss = (): Promise<void> => {
+    if (lockLossPromise) return lockLossPromise;
+    lockLossPromise = (async () => {
+      logger.info('Fatal worker lock-loss abort started');
       const actions: [string, () => Promise<void> | void][] = [
-        ['channel service', () => channelService.abort()],
+        [
+          'channel service',
+          () =>
+            channelService.abort({ flushInbound: true, flushTimeoutMs: 5000 }),
+        ],
         ['job runner', () => runner.abort()],
         ['singleton lock', () => singleton?.abort()],
         ['health server', () => health.stop()],
         ['heartbeat', () => heartbeat.abort()],
       ];
 
-      for (const [name, action] of actions) {
-        try {
-          await action();
-        } catch (error) {
-          logger.warn(
-            { err: error, component: name },
-            'Fatal worker abort step failed',
-          );
-        }
-      }
-    },
+      await Promise.all(
+        actions.map(async ([name, action]) => {
+          try {
+            await action();
+          } catch (error) {
+            logger.warn(
+              { err: error, component: name },
+              'Fatal worker lock-loss abort step failed',
+            );
+          }
+        }),
+      );
+    })();
+    shutdownPromise ??= lockLossPromise;
+    return lockLossPromise;
+  };
+
+  fatalHandler = createFatalConnectionHandler({
+    logger,
+    shutdown: () => shutdown('fatal LISTEN connection loss'),
+    lockLoss: abortAfterLockLoss,
     exit: (code) => process.exit(code),
   });
 

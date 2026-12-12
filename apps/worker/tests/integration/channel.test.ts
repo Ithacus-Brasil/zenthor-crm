@@ -19,6 +19,7 @@ const pool = new Pool({
     'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
 });
 const commandIds: string[] = [];
+const testContactJids: string[] = [];
 let channelId = '';
 
 async function waitFor(
@@ -96,6 +97,13 @@ beforeAll(async () => {
 
 afterEach(async () => {
   if (!channelId) return;
+  const contactJids = testContactJids.splice(0);
+  if (contactJids.length > 0) {
+    await pool.query(
+      'delete from public.contacts where wa_jid = any($1::text[])',
+      [contactJids],
+    );
+  }
   await pool.query(
     'delete from public.channel_commands where id = any($1::uuid[])',
     [commandIds.splice(0)],
@@ -267,16 +275,43 @@ describe('WhatsApp channel integration', () => {
       await enqueueCommand('connect');
       await waitFor(async () => (await readChannel())?.status === 'connected');
 
+      const providerMessageId = `fatal-flush-${Date.now()}`;
+      const chatJid = '15559990001@s.whatsapp.net';
+      testContactJids.push(chatJid);
+      service.simulateInbound({
+        providerMessageId,
+        chatJid,
+        phoneE164: '+15559990001',
+        fromMe: false,
+        timestamp: new Date(),
+        pushName: null,
+        type: 'text',
+        body: 'Pending fatal flush',
+        caption: null,
+        quotedProviderMessageId: null,
+        reactionTargetId: null,
+        adReferral: null,
+      });
       const querySpy = vi.spyOn(pool, 'query');
-      await service.abort();
+      await service.abort({ flushInbound: true, flushTimeoutMs: 5000 });
 
-      expect(
-        querySpy.mock.calls.filter(([query]) =>
-          String(query).includes('update public.channels'),
-        ),
-      ).toHaveLength(0);
-      querySpy.mockRestore();
+      try {
+        expect(
+          querySpy.mock.calls.filter(([query]) =>
+            String(query).includes('update public.channels'),
+          ),
+        ).toHaveLength(0);
+      } finally {
+        querySpy.mockRestore();
+      }
       expect((await readChannel())?.status).toBe('connected');
+      const { rows } = await pool.query<{ count: number }>(
+        `select count(*)::integer as count
+         from public.messages
+         where provider_message_id = $1`,
+        [providerMessageId],
+      );
+      expect(rows[0]?.count).toBe(1);
     } finally {
       await service.abort();
     }

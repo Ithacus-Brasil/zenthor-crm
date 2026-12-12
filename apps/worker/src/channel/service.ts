@@ -157,7 +157,7 @@ export class ChannelService {
     if (!this.stopped) void this.processCommands();
   }
 
-  async stop(): Promise<void> {
+  async stop(options: { deferStatusWrite?: boolean } = {}): Promise<void> {
     if (this.abortPromise) return this.abortPromise;
     if (this.stopPromise) return this.stopPromise;
     this.stopped = true;
@@ -169,30 +169,49 @@ export class ChannelService {
     this.listenerRetryTimer = null;
 
     this.stopPromise = (async () => {
-      await this.commandPromise;
+      const pendingCommand = this.commandPromise;
       await this.provider?.disconnect();
+      if (pendingCommand) {
+        await pendingCommand;
+        await this.provider?.disconnect();
+      }
       if (this.aborted) return;
       await this.inboundProcessor?.flush();
       await this.closeListener();
       await this.persistencePromise;
-      if (!this.aborted && this.channelId && this.lastStatus !== 'logged_out') {
-        this.lastStatus = 'disconnected';
-        await this.options.pool.query(
-          `update public.channels
-           set
-             status = 'disconnected',
-             qr_code = null,
-             qr_expires_at = null,
-             updated_at = pg_catalog.now()
-           where id = $1`,
-          [this.channelId],
-        );
-      }
+      if (!options.deferStatusWrite) await this.persistStoppedStatus();
     })();
     return this.stopPromise;
   }
 
-  async abort(): Promise<void> {
+  async persistStoppedStatus(): Promise<void> {
+    if (
+      !this.stopped ||
+      this.aborted ||
+      !this.channelId ||
+      this.lastStatus === 'logged_out'
+    ) {
+      return;
+    }
+    this.lastStatus = 'disconnected';
+    await this.options.pool.query(
+      `update public.channels
+       set
+         status = 'disconnected',
+         qr_code = null,
+         qr_expires_at = null,
+         updated_at = pg_catalog.now()
+       where id = $1`,
+      [this.channelId],
+    );
+  }
+
+  async abort(
+    options: {
+      flushInbound?: boolean;
+      flushTimeoutMs?: number;
+    } = {},
+  ): Promise<void> {
     if (this.abortPromise) return this.abortPromise;
     this.aborted = true;
     this.stopped = true;
@@ -203,21 +222,46 @@ export class ChannelService {
     this.recoveryTimer = null;
     this.listenerRetryTimer = null;
 
-    const droppedInboundEvents = this.inboundProcessor?.abort() ?? 0;
-    this.inboundProcessor = null;
-    this.options.logger.warn(
-      { droppedInboundEvents },
-      'Aborting WhatsApp channel without draining inbound events',
-    );
+    const processor = this.inboundProcessor;
 
     this.abortPromise = (async () => {
+      const disconnectPromise =
+        this.provider?.disconnect().catch((error: unknown) => {
+          this.options.logger.warn(
+            { err: error },
+            'Unable to close WhatsApp provider during fatal abort',
+          );
+        }) ?? Promise.resolve();
+
       try {
-        await this.provider?.disconnect();
+        if (options.flushInbound) {
+          const flushCompleted = processor
+            ? await processor.flushOnce(options.flushTimeoutMs ?? 5000)
+            : true;
+          const droppedInboundEvents = processor?.abort() ?? 0;
+          this.options.logger.warn(
+            { droppedInboundEvents, flushCompleted },
+            'Finished bounded inbound flush during fatal channel abort',
+          );
+        } else {
+          const droppedInboundEvents = processor?.abort() ?? 0;
+          this.options.logger.warn(
+            { droppedInboundEvents },
+            'Aborting WhatsApp channel without draining inbound events',
+          );
+        }
       } catch (error) {
         this.options.logger.warn(
           { err: error },
-          'Unable to close WhatsApp provider during fatal abort',
+          'Unable to flush inbound events during fatal channel abort',
         );
+      } finally {
+        processor?.abort();
+        this.inboundProcessor = null;
+      }
+
+      try {
+        await disconnectPromise;
       } finally {
         this.closeListenerWithoutUnlisten();
       }
