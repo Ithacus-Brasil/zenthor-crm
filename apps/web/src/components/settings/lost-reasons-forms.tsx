@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { Tag } from '@/components/ui/tag';
 import {
   addLostReasonAction,
   deleteLostReasonAction,
@@ -42,7 +43,7 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
   );
 
   return (
-    <li className="rounded-lg border border-fio bg-white p-4">
+    <li className="rounded-card border border-fio bg-branco p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <form
           className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr_auto]"
@@ -108,7 +109,8 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
                 disabled={deletePending}
                 size="sm"
                 type="submit"
-                variant="destructive"
+                className="text-alerta"
+                variant="secondary"
               >
                 {ptBR.settings.lostReasons.delete}
               </Button>
@@ -116,6 +118,17 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
           </div>
         ) : null}
       </div>
+      <Tag
+        className={
+          reason.active
+            ? 'mt-3 bg-verde/8 text-verde'
+            : 'mt-3 bg-faixa text-texto2'
+        }
+      >
+        {reason.active
+          ? ptBR.settings.lostReasons.active
+          : ptBR.settings.users.inactive}
+      </Tag>
       <div className="mt-2 space-y-1">
         <SettingsActionMessage
           state={saveState}
@@ -140,10 +153,12 @@ export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
   });
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.lostReasons.title}</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.lostReasons.title}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
           {ptBR.settings.lostReasons.description}
         </CardDescription>
       </CardHeader>

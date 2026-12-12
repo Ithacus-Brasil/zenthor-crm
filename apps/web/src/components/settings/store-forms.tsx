@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingsLabel as Label } from '@/components/settings/settings-label';
 import {
   addHolidayAction,
   removeHolidayAction,
@@ -105,10 +105,12 @@ export function StoreInfoForm({
   ] as const;
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.store.information}</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.store.information}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
           {ptBR.settings.store.informationDescription}
         </CardDescription>
       </CardHeader>
@@ -156,10 +158,12 @@ export function OpeningHoursForm({
   const [state, onSubmit, isPending] = useFormAction(saveOpeningHoursAction);
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.store.openingHours}</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.store.openingHours}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
           {ptBR.settings.store.openingHoursDescription}
         </CardDescription>
       </CardHeader>
@@ -179,7 +183,7 @@ export function OpeningHoursForm({
                   type="hidden"
                   value={hour.weekday}
                 />
-                <span className="font-medium text-marinho">
+                <span className="text-[13px] font-medium text-marinho">
                   {ptBR.settings.store.weekdays[hour.weekday]}
                 </span>
                 <div className="flex items-center gap-2">
@@ -253,7 +257,8 @@ function RemoveHolidayButton({ holiday }: { holiday: Holiday }) {
           disabled={isPending}
           size="sm"
           type="submit"
-          variant="destructive"
+          className="text-alerta"
+          variant="secondary"
         >
           {ptBR.settings.store.removeHoliday}
         </Button>
@@ -278,10 +283,12 @@ export function HolidaysPanel({
   });
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.store.holidays}</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.store.holidays}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
           {ptBR.settings.store.holidaysDescription}
         </CardDescription>
       </CardHeader>

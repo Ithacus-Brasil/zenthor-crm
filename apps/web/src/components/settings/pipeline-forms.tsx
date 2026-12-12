@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { Tag } from '@/components/ui/tag';
 import {
   addPipelineStageAction,
   deletePipelineStageAction,
@@ -60,7 +61,7 @@ function PipelineStageRow({
   );
 
   return (
-    <li className="rounded-lg border border-fio bg-white p-4">
+    <li className="rounded-card border border-fio bg-branco p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <form
           className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-end"
@@ -86,12 +87,21 @@ function PipelineStageRow({
             </Button>
           ) : null}
           {stage.system_kind ? (
-            <span className="inline-flex h-10 items-center rounded-full bg-faixa px-3 text-sm text-marinho">
+            <Tag className="bg-faixa text-marinho">
               {ptBR.settings.pipeline.system}
-            </span>
+            </Tag>
           ) : null}
         </form>
         <div className="flex flex-wrap items-center gap-3">
+          <Tag
+            className={
+              stage.active ? 'bg-verde/8 text-verde' : 'bg-faixa text-texto2'
+            }
+          >
+            {stage.active
+              ? ptBR.settings.pipeline.active
+              : ptBR.settings.users.inactive}
+          </Tag>
           {editable ? (
             <>
               {!stage.system_kind ? (
@@ -125,7 +135,8 @@ function PipelineStageRow({
                     disabled={deletePending}
                     size="sm"
                     type="submit"
-                    variant="destructive"
+                    className="text-alerta"
+                    variant="secondary"
                   >
                     {ptBR.settings.pipeline.deleteStage}
                   </Button>
@@ -203,7 +214,9 @@ function PipelineStageSection({
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold text-marinho">{title}</h2>
+      <h2 className="text-[15px] font-semibold leading-[1.35] text-marinho">
+        {title}
+      </h2>
       {stages.length > 0 ? (
         <ol className="space-y-3">
           {stages.map((stage, index) => (
@@ -257,10 +270,12 @@ function AutoLostDaysCard({
   const [state, onSubmit, pending] = useFormAction(saveAutoLostDaysAction);
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.pipeline.autoLost}</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.pipeline.autoLost}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
           {ptBR.settings.pipeline.autoLostDescription.replace(
             '{days}',
             String(autoLostDays),

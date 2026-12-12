@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { SubNavGroup } from '@/lib/navigation';
@@ -22,6 +22,8 @@ export function SubNavLayout({
   title,
 }: SubNavLayoutProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const numberFormatter = new Intl.NumberFormat('pt-BR');
 
   return (
     <div className="flex h-full min-h-0 min-w-0">
@@ -30,31 +32,52 @@ export function SubNavLayout({
         <nav aria-label={navigationLabel} className="mt-7 space-y-6">
           {groups.map((group) => (
             <section key={group.label}>
-              <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-texto2">
-                {group.label}
-              </h2>
-              <ul className="mt-2 space-y-1">
-                {group.items.map((item) => {
-                  const isActive =
-                    pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
+              {group.label ? (
+                <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-texto2">
+                  {group.label}
+                </h2>
+              ) : null}
+              {group.items.length > 0 ? (
+                <ul className={cn('space-y-1', group.label && 'mt-2')}>
+                  {group.items.map((item) => {
+                    const [itemPath] = item.href.split('?');
+                    const pathMatches =
+                      pathname === itemPath ||
+                      pathname.startsWith(`${itemPath}/`);
+                    const queryMatches = Object.entries(
+                      item.activeQuery ?? {},
+                    ).every(([key, value]) => searchParams.get(key) === value);
+                    const excludedQueryMatches = Object.entries(
+                      item.inactiveQuery ?? {},
+                    ).some(([key, value]) => searchParams.get(key) === value);
+                    const isActive =
+                      pathMatches && queryMatches && !excludedQueryMatches;
 
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        aria-current={isActive ? 'page' : undefined}
-                        className={cn(
-                          'block rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
-                          isActive ? 'bg-faixa' : 'hover:bg-fundo',
-                        )}
-                        href={item.href}
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          aria-current={isActive ? 'page' : undefined}
+                          className={cn(
+                            'flex items-center justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
+                            isActive ? 'bg-faixa' : 'hover:bg-fundo',
+                          )}
+                          href={item.href}
+                        >
+                          <span>{item.label}</span>
+                          {item.count !== undefined ? (
+                            <span className="text-[12px] font-normal text-texto2">
+                              {numberFormatter.format(item.count)}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {group.description ? (
+                <p className="mt-2 px-3 text-meta">{group.description}</p>
+              ) : null}
             </section>
           ))}
         </nav>

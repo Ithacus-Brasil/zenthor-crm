@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { Tag } from '@/components/ui/tag';
 import {
   addSourceDetailAction,
   setSourceDetailActiveAction,
@@ -37,7 +38,7 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
   );
 
   return (
-    <li className="rounded-lg border border-fio bg-white p-4">
+    <li className="rounded-card border border-fio bg-branco p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <form
           className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
@@ -92,6 +93,17 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
           />
         </form>
       </div>
+      <Tag
+        className={
+          source.active
+            ? 'mt-3 bg-verde/8 text-verde'
+            : 'mt-3 bg-faixa text-texto2'
+        }
+      >
+        {source.active
+          ? ptBR.settings.sources.active
+          : ptBR.settings.users.inactive}
+      </Tag>
     </li>
   );
 }
@@ -112,7 +124,9 @@ function SourceGroup({
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-semibold text-marinho">{label}</h2>
+      <h2 className="text-[15px] font-semibold leading-[1.35] text-marinho">
+        {label}
+      </h2>
       {sources.length > 0 ? (
         <ul className="space-y-3">
           {sources.map((source) => (
@@ -158,10 +172,14 @@ export function SourcesForm({ sources }: { sources: SourceDetail[] }) {
   ];
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.sources.title}</CardTitle>
-        <CardDescription>{ptBR.settings.sources.description}</CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.sources.title}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
+          {ptBR.settings.sources.description}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
         {groups.map((group) => (

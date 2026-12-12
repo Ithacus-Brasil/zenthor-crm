@@ -329,9 +329,14 @@ export function InventoryGallery({
             />
             <span className="min-w-0 space-y-1 text-left">
               <span className="block text-[13px] font-semibold text-marinho">
-                {ptBR.inventory.media.uploadDropzone
-                  .replace('{model}', productModel)
-                  .replace('{color}', selectedGroup.label)}
+                {selectedGroup.key === 'general'
+                  ? ptBR.inventory.media.uploadGeneralDropzone.replace(
+                      '{model}',
+                      productModel,
+                    )
+                  : ptBR.inventory.media.uploadDropzone
+                      .replace('{model}', productModel)
+                      .replace('{color}', selectedGroup.label)}
               </span>
               <span className="block text-meta">
                 {ptBR.inventory.media.uploadMeta}

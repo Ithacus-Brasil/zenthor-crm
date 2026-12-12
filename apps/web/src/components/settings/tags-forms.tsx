@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { SettingsLabel as Label } from '@/components/settings/settings-label';
 import {
   addTagAction,
   deleteTagAction,
@@ -36,7 +36,7 @@ function TagRow({ tag }: { tag: Tag }) {
   );
 
   return (
-    <li className="rounded-lg border border-fio bg-white p-4">
+    <li className="rounded-card border border-fio bg-branco p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <form
           className="grid flex-1 gap-4 sm:grid-cols-[2fr_auto_auto]"
@@ -84,7 +84,12 @@ function TagRow({ tag }: { tag: Tag }) {
           </div>
         </form>
         <form method="post" onSubmit={deleteOnSubmit}>
-          <Button disabled={deletePending} type="submit" variant="destructive">
+          <Button
+            className="text-alerta"
+            disabled={deletePending}
+            type="submit"
+            variant="secondary"
+          >
             {ptBR.settings.tags.delete}
           </Button>
           <SettingsActionMessage
@@ -114,10 +119,14 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
   }, [state]);
 
   return (
-    <Card>
+    <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle>{ptBR.settings.tags.title}</CardTitle>
-        <CardDescription>{ptBR.settings.tags.description}</CardDescription>
+        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
+          {ptBR.settings.tags.title}
+        </CardTitle>
+        <CardDescription className="text-[13px] text-texto2">
+          {ptBR.settings.tags.description}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {tags.length > 0 ? (

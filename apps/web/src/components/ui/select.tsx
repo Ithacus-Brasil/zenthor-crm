@@ -2,11 +2,77 @@
 
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-function Select(props: ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root {...props} />;
+type SelectValueContextValue = {
+  labels: Map<string, ReactNode>;
+  value?: string;
+};
+
+const SelectValueContext = createContext<SelectValueContextValue>({
+  labels: new Map(),
+});
+
+function collectSelectItemLabels(children: ReactNode) {
+  const labels = new Map<string, ReactNode>();
+
+  function collect(nodes: ReactNode) {
+    Children.forEach(nodes, (child) => {
+      if (!isValidElement(child)) return;
+
+      const props = child.props as {
+        children?: ReactNode;
+        value?: unknown;
+      };
+
+      if (child.type === SelectItem && typeof props.value === 'string') {
+        labels.set(props.value, props.children);
+      } else {
+        collect(props.children);
+      }
+    });
+  }
+
+  collect(children);
+  return labels;
+}
+
+function Select({
+  children,
+  defaultValue,
+  onValueChange,
+  value,
+  ...props
+}: ComponentProps<typeof SelectPrimitive.Root>) {
+  const [selectedValue, setSelectedValue] = useState(value ?? defaultValue);
+  const labels = useMemo(() => collectSelectItemLabels(children), [children]);
+
+  return (
+    <SelectValueContext.Provider
+      value={{ labels, value: value ?? selectedValue }}
+    >
+      <SelectPrimitive.Root
+        {...props}
+        defaultValue={defaultValue}
+        onValueChange={(nextValue) => {
+          setSelectedValue(nextValue);
+          onValueChange?.(nextValue);
+        }}
+        value={value}
+      >
+        {children}
+      </SelectPrimitive.Root>
+    </SelectValueContext.Provider>
+  );
 }
 
 function SelectGroup(props: ComponentProps<typeof SelectPrimitive.Group>) {
@@ -14,7 +80,16 @@ function SelectGroup(props: ComponentProps<typeof SelectPrimitive.Group>) {
 }
 
 function SelectValue(props: ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value {...props} />;
+  const { children, ...valueProps } = props;
+  const context = useContext(SelectValueContext);
+  const selectedLabel =
+    context.value === undefined ? undefined : context.labels.get(context.value);
+
+  return (
+    <SelectPrimitive.Value {...valueProps}>
+      {children ?? selectedLabel}
+    </SelectPrimitive.Value>
+  );
 }
 
 function SelectTrigger({

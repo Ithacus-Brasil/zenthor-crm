@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,13 @@ import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
 import { Modal } from '@/components/ui/modal';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
 afterEach(cleanup);
@@ -103,6 +111,49 @@ describe('shared UI components', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('radio', { name: 'Semana' }),
     );
+  });
+
+  it('renders and submits the selected default value in Select', async () => {
+    const user = userEvent.setup();
+    let submittedRole: FormDataEntryValue | null = null;
+    const select = (
+      <Select defaultValue="seller" name="role">
+        <SelectTrigger aria-label="Perfil">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="admin">Administrador</SelectItem>
+          <SelectItem value="seller">Vendedor</SelectItem>
+        </SelectContent>
+      </Select>
+    );
+    const serverDocument = new DOMParser().parseFromString(
+      renderToString(select),
+      'text/html',
+    );
+
+    expect(
+      serverDocument.querySelector('[role="combobox"]')?.textContent,
+    ).toContain('Vendedor');
+
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submittedRole = new FormData(event.currentTarget).get('role');
+        }}
+      >
+        {select}
+        <button type="submit">Salvar perfil</button>
+      </form>,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: 'Perfil' }).textContent,
+    ).toContain('Vendedor');
+    await user.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+
+    expect(submittedRole).toBe('seller');
   });
 
   it('clamps ProgressBar values and exposes the ARIA range', () => {

@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
+import { SettingsPageHeader } from '@/components/settings/settings-page-header';
 import { NewUserForm, UsersTable } from '@/components/settings/users-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
-import { ptBR } from '@/lib/i18n/pt-BR';
 import { canAccessSettingsTab } from '@/lib/settings/navigation';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 export default async function UsuariosPage() {
   const user = await requireAccess('/ajustes');
@@ -20,14 +21,15 @@ export default async function UsuariosPage() {
 
   return (
     <div className="w-full space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-marinho">
-          {ptBR.settings.users.title}
-        </h1>
-        <p className="text-texto2">{ptBR.settings.users.description}</p>
-      </header>
+      <SettingsPageHeader
+        description={ptBR.settings.users.description}
+        title={ptBR.settings.users.title}
+      />
       {error ? (
-        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
+        <p
+          aria-live="polite"
+          className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-[13px] text-alerta"
+        >
           {ptBR.settings.users.loadError}
         </p>
       ) : null}

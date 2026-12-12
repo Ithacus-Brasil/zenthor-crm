@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
-import { formatDateTimeBR } from '@zenthor/core';
+import { formatPhoneBR } from '@zenthor/core';
+import { Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { channelStatusLabel } from '@/lib/i18n/channel-status';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -17,27 +18,27 @@ import {
 
 type WhatsappConnectionProps = {
   channelId: string;
+  channelLabel: string;
   status: string;
   phone: string | null;
   qrCode: string | null;
   qrExpiresAt: string | null;
-  lastConnectedAt: string | null;
   lastError: string | null;
 };
 
-const toneClasses = {
-  green: 'border-fio bg-fundo text-marinho',
-  amber: 'border-atencao/20 bg-atencao/8 text-atencao',
-  red: 'border-alerta/20 bg-alerta/8 text-alerta',
+const toneDotClasses = {
+  green: 'bg-verde',
+  amber: 'bg-atencao',
+  red: 'bg-alerta',
 };
 
 export function WhatsappConnection({
   channelId,
+  channelLabel,
   status,
   phone,
   qrCode,
   qrExpiresAt,
-  lastConnectedAt,
   lastError,
 }: WhatsappConnectionProps) {
   const router = useRouter();
@@ -46,11 +47,13 @@ export function WhatsappConnection({
   const [commandPollingUntil, setCommandPollingUntil] = useState<number | null>(
     null,
   );
-  const statusLabel = channelStatusLabel(status);
-  const connectDisabled = ['connected', 'connecting', 'qr_pending'].includes(
-    status,
-  );
-  const disconnectDisabled = ['disconnected', 'logged_out'].includes(status);
+  const statusTone = channelStatusLabel(status).tone;
+  const statusText =
+    status === 'connected'
+      ? ptBR.settings.whatsapp.connectedLabel
+      : status === 'qr_pending' || status === 'connecting'
+        ? ptBR.settings.whatsapp.waitingQrLabel
+        : ptBR.settings.whatsapp.disconnectedLabel;
 
   useEffect(() => {
     const supabase = createClient();
@@ -168,36 +171,66 @@ export function WhatsappConnection({
   };
 
   return (
-    <section className="space-y-6 rounded-lg border border-fio bg-white p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span
-          className={`inline-flex rounded-full border px-3 py-1 text-sm font-medium ${toneClasses[statusLabel.tone]}`}
-        >
-          {statusLabel.label}
+    <section className="rounded-card border border-fio bg-branco px-5 py-[18px]">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-fundo text-marinho">
+          <Smartphone aria-hidden="true" size={20} />
         </span>
+        <div className="min-w-0 space-y-1">
+          <p className="flex items-center gap-2 text-[15px] font-semibold text-marinho">
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ${toneDotClasses[statusTone]}`}
+            />
+            {statusText}
+          </p>
+          <p className="text-meta">
+            {channelLabel} · {phone ? formatPhoneBR(phone) : '—'} · WhatsApp
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {status === 'connected' ? (
+            <>
+              <form
+                action={(formData) =>
+                  startPollingAfterSuccess(reconnectChannelAction, formData)
+                }
+              >
+                <Button type="submit" variant="secondary">
+                  {ptBR.settings.whatsapp.changeNumber}
+                </Button>
+              </form>
+              <form
+                action={(formData) =>
+                  startPollingAfterSuccess(logoutChannelAction, formData)
+                }
+                onSubmit={(event) => {
+                  if (
+                    !window.confirm(ptBR.settings.whatsapp.logoutConfirmation)
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <Button type="submit" variant="secondary">
+                  {ptBR.settings.whatsapp.disconnect}
+                </Button>
+              </form>
+            </>
+          ) : status === 'disconnected' || status === 'logged_out' ? (
+            <form
+              action={(formData) =>
+                startPollingAfterSuccess(connectChannelAction, formData)
+              }
+            >
+              <Button type="submit">{ptBR.settings.whatsapp.connect}</Button>
+            </form>
+          ) : null}
+        </div>
       </div>
 
-      <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-texto2">{ptBR.settings.whatsapp.phone}</dt>
-          <dd className="mt-1 font-medium text-marinho">
-            {phone ?? ptBR.settings.whatsapp.noPhone}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-texto2">
-            {ptBR.settings.whatsapp.lastConnected}
-          </dt>
-          <dd className="mt-1 font-medium text-marinho">
-            {lastConnectedAt
-              ? formatDateTimeBR(lastConnectedAt)
-              : ptBR.settings.whatsapp.neverConnected}
-          </dd>
-        </div>
-      </dl>
-
       {lastError ? (
-        <p className="rounded-md bg-alerta/8 p-3 text-sm text-alerta bg-alerta/8">
+        <p className="mt-4 rounded-control bg-alerta/8 p-3 text-[13px] text-alerta">
           <span className="font-medium">
             {ptBR.settings.whatsapp.lastError}:{' '}
           </span>
@@ -206,7 +239,7 @@ export function WhatsappConnection({
       ) : null}
 
       {status === 'qr_pending' && qrCode && qrIsCurrent ? (
-        <div className="space-y-2">
+        <div className="mt-4 space-y-2 border-t border-fio pt-4">
           {qrDataUrl ? (
             <Image
               alt="QR code para conectar o WhatsApp"
@@ -217,52 +250,13 @@ export function WhatsappConnection({
               width={256}
             />
           ) : qrError ? (
-            <p className="text-sm text-alerta bg-alerta/8">
+            <p className="text-[13px] text-alerta">
               {ptBR.settings.whatsapp.loadError}
             </p>
           ) : null}
-          <p className="text-sm text-texto2">
-            {ptBR.settings.whatsapp.qrExpires}
-          </p>
+          <p className="text-meta">{ptBR.settings.whatsapp.qrExpires}</p>
         </div>
       ) : null}
-
-      <div className="flex flex-wrap gap-3">
-        <form
-          action={(formData) =>
-            startPollingAfterSuccess(connectChannelAction, formData)
-          }
-        >
-          <Button disabled={connectDisabled} type="submit">
-            {ptBR.settings.whatsapp.connect}
-          </Button>
-        </form>
-        <form
-          action={(formData) =>
-            startPollingAfterSuccess(reconnectChannelAction, formData)
-          }
-        >
-          <Button type="submit" variant="outline">
-            {ptBR.settings.whatsapp.reconnect}
-          </Button>
-        </form>
-        <form
-          action={(formData) =>
-            startPollingAfterSuccess(logoutChannelAction, formData)
-          }
-          onSubmit={(event) => {
-            if (!window.confirm(ptBR.settings.whatsapp.logoutConfirmation)) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <Button disabled={disconnectDisabled} type="submit" variant="outline">
-            {ptBR.settings.whatsapp.disconnect}
-          </Button>
-        </form>
-      </div>
-
-      <p className="text-sm text-texto2">{ptBR.settings.whatsapp.help}</p>
     </section>
   );
 }

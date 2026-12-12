@@ -23,11 +23,15 @@ export type SubNavItem = {
   href: string;
   label: string;
   anyOf?: string[];
+  count?: number;
+  activeQuery?: Record<string, string>;
+  inactiveQuery?: Record<string, string>;
 };
 
 export type SubNavGroup = {
   label: string;
   items: SubNavItem[];
+  description?: string;
 };
 
 export const navItems: NavItem[] = [

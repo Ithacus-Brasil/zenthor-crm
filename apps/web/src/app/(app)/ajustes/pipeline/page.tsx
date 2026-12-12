@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { SettingsPageHeader } from '@/components/settings/settings-page-header';
 import { PipelineSettings } from '@/components/settings/pipeline-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -31,14 +32,15 @@ export default async function PipelinePage() {
 
   return (
     <div className="w-full space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-marinho">
-          {ptBR.settings.pipeline.title}
-        </h1>
-        <p className="text-texto2">{ptBR.settings.pipeline.description}</p>
-      </header>
+      <SettingsPageHeader
+        description={ptBR.settings.pipeline.description}
+        title={ptBR.settings.pipeline.title}
+      />
       {stagesError || settingsError ? (
-        <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
+        <p
+          aria-live="polite"
+          className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-[13px] text-alerta"
+        >
           {ptBR.settings.pipeline.loadError}
         </p>
       ) : null}

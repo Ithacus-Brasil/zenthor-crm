@@ -1,4 +1,5 @@
 import { Card } from '@/components/ui/card';
+import { SettingsPageHeader } from '@/components/settings/settings-page-header';
 import {
   HolidaysPanel,
   OpeningHoursForm,
@@ -51,14 +52,12 @@ export default async function LojaPage() {
 
   return (
     <div className="w-full space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold text-marinho">
-          {ptBR.settings.store.title}
-        </h1>
-        <p className="text-texto2">{ptBR.settings.store.description}</p>
-      </header>
+      <SettingsPageHeader
+        description={ptBR.settings.store.description}
+        title={ptBR.settings.store.title}
+      />
       {storeError || hoursError || holidaysError ? (
-        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
+        <Card className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta">
           {ptBR.settings.store.loadError}
         </Card>
       ) : null}
