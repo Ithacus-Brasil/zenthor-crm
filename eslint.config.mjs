@@ -12,6 +12,7 @@ export default [
     ignores: [
       '**/next-env.d.ts',
       '**/.next/**',
+      '**/dist/**',
       '**/node_modules/**',
       '**/coverage/**',
       '**/database.types.ts',
