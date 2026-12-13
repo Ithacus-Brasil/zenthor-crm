@@ -16,10 +16,7 @@ import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InboundProcessor } from '../../src/inbound/processor.js';
 import { parseConfig } from '../../src/config.js';
-import {
-  createAiReplyHandler,
-  jobClientId,
-} from '../../src/jobs/ai-reply.js';
+import { createAiReplyHandler, jobClientId } from '../../src/jobs/ai-reply.js';
 import type { InboundMessage } from '../../src/channel/types.js';
 import type { Job } from '../../src/jobs/runner.js';
 
@@ -558,11 +555,7 @@ describe('ai.reply worker integration', () => {
     const secondProvider = scriptedProvider(finalResult(['Resposta B']));
     await invokeReply(
       createAiReplyHandler({ createProvider: () => secondProvider }),
-      makeJob(
-        conversation.conversationId,
-        followUps[0]!.id,
-        'job-follow-up-b',
-      ),
+      makeJob(conversation.conversationId, followUps[0]!.id, 'job-follow-up-b'),
     );
 
     const { rows: replies } = await pool.query<{ body: string }>(
