@@ -229,7 +229,10 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
-function contactField(value: string | null, maxLength: number): string | undefined {
+function contactField(
+  value: string | null,
+  maxLength: number,
+): string | undefined {
   if (value === null) return undefined;
   const trimmed = value.trim();
   if (unchangedContactValues.has(normalizeSearchText(trimmed))) {
@@ -316,11 +319,12 @@ export async function executeToolCall(
       );
       if (!sourceProduct) return { result: { error: 'unknown_product' } };
       let variantId: string | null = null;
-      if (args.color !== null) {
+      const requestedColor = args.color;
+      if (requestedColor !== null) {
         const colors = sourceProduct.colors.filter(
           (color) =>
             normalizeSearchText(color.color) ===
-            normalizeSearchText(args.color),
+            normalizeSearchText(requestedColor),
         );
         if (colors.length !== 1) {
           return { result: { error: 'unknown_product' } };

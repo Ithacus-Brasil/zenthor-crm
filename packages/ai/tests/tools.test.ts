@@ -521,6 +521,8 @@ describe('AI tools', () => {
       modelDescription,
     );
     expect(visitSchema.properties.model?.description).toBe(modelDescription);
-    expect(inventorySchema.properties.model?.description).toBe(modelDescription);
+    expect(inventorySchema.properties.model?.description).toBe(
+      modelDescription,
+    );
   });
 });
