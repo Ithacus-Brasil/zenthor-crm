@@ -74,8 +74,13 @@ export type ConversationMessageRow = Pick<
   | 'transcript'
   | 'quoted_message_id'
   | 'quoted_provider_message_id'
+  | 'source_media_id'
 > & {
   sender: Pick<ProfileRow, 'id' | 'full_name'> | null;
+  source_media: Pick<
+    Database['public']['Tables']['product_media']['Row'],
+    'storage_path' | 'mime'
+  > | null;
 };
 
 export type ConversationMessageWithSignedMedia = ConversationMessageRow & {
@@ -150,7 +155,8 @@ const messageFields = `
   transcript,
   quoted_message_id,
   quoted_provider_message_id,
-  sender:profiles!messages_sender_user_id_fkey(id,full_name)
+  sender:profiles!messages_sender_user_id_fkey(id,full_name),
+  source_media:product_media!messages_source_media_id_fkey(storage_path,mime)
 `;
 
 export async function fetchConversationPage(
@@ -271,16 +277,24 @@ export async function signConversationMessageMedia(
       ),
     ),
   );
+  const sourcePaths = Array.from(
+    new Set(
+      messages.flatMap((message) =>
+        message.media_status === 'ready' && message.source_media?.storage_path
+          ? [message.source_media.storage_path]
+          : [],
+      ),
+    ),
+  );
   const expiresAt = Date.now() + 60 * 60 * 1000;
-  let signedUrls = new Map<string, string>();
-
-  if (paths.length > 0) {
+  const signPaths = async (bucket: 'media' | 'inventory', values: string[]) => {
+    if (values.length === 0) return new Map<string, string>();
     try {
       const { data, error } = await supabase.storage
-        .from('media')
-        .createSignedUrls(paths, 3600);
+        .from(bucket)
+        .createSignedUrls(values, 3600);
       if (error) throw error;
-      signedUrls = new Map(
+      return new Map(
         (data ?? []).flatMap((item) =>
           item.path && item.signedUrl
             ? ([[item.path, item.signedUrl]] as const)
@@ -288,14 +302,21 @@ export async function signConversationMessageMedia(
         ),
       );
     } catch {
-      signedUrls = new Map();
+      return new Map<string, string>();
     }
-  }
+  };
+  const [signedUrls, sourceSignedUrls] = await Promise.all([
+    signPaths('media', paths),
+    signPaths('inventory', sourcePaths),
+  ]);
 
   return messages.map((message) => {
-    const signedUrl = message.media_path
-      ? (signedUrls.get(message.media_path) ?? null)
-      : null;
+    const signedUrl =
+      (message.media_path
+        ? signedUrls.get(message.media_path)
+        : message.source_media?.storage_path
+          ? sourceSignedUrls.get(message.source_media.storage_path)
+          : null) ?? null;
     return {
       ...message,
       media_signed_url: signedUrl,

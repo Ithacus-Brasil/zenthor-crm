@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -20,10 +21,13 @@ import {
   Trash2,
   Video,
   X,
+  Zap,
 } from 'lucide-react';
 import NextImage from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { InventoryGalleryPicker } from '@/components/conversations/inventory-gallery-picker';
+import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import {
   classifyMediaFile,
   formatMediaDuration,
@@ -33,7 +37,20 @@ import {
   type MediaAttachment,
   type MediaTrayItem,
 } from '@/lib/conversations/media';
+import type { GallerySendItem } from '@/lib/inventory/gallery';
+import {
+  collapseQuickReplySpaces,
+  detectSlashToken,
+  filterQuickReplies,
+  insertQuickReplySlash,
+  quickReplyPopoverReducer,
+  resolveQuickReply,
+  type QuickReplyContext,
+  type QuickReplyRow,
+  type SlashToken,
+} from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { createClient } from '@/lib/supabase/client';
 
 export type MessageComposerHandle = {
   addFiles: (files: readonly File[]) => void;
@@ -50,6 +67,8 @@ type MessageComposerProps = {
     caption: string,
     signal: AbortSignal,
   ) => Promise<void>;
+  onSendGallery?: (items: readonly GallerySendItem[]) => Promise<void>;
+  quickReplyContext?: QuickReplyContext;
 };
 
 type ActiveRecording = {
@@ -63,6 +82,13 @@ type ActiveRecording = {
 type ReadyVoiceNote = {
   file: File;
   durationS: number;
+};
+
+async function ignoreGallerySend() {}
+
+const initialQuickReplyPopoverState = {
+  open: false,
+  highlightedIndex: 0,
 };
 
 const MAX_RECORDING_MS = 5 * 60 * 1000;
@@ -85,7 +111,14 @@ export const MessageComposer = forwardRef<
   MessageComposerHandle,
   MessageComposerProps
 >(function MessageComposer(
-  { conversationId, disabled, onSend, onSendMedia },
+  {
+    conversationId,
+    disabled,
+    onSend,
+    onSendMedia,
+    onSendGallery = ignoreGallerySend,
+    quickReplyContext = {},
+  },
   ref,
 ) {
   const [value, setValue] = useState('');
@@ -93,6 +126,14 @@ export const MessageComposer = forwardRef<
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
   const [readyVoice, setReadyVoice] = useState<ReadyVoiceNote | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [quickReplies, setQuickReplies] = useState<QuickReplyRow[]>([]);
+  const [quickRepliesLoading, setQuickRepliesLoading] = useState(false);
+  const [slashToken, setSlashToken] = useState<SlashToken | null>(null);
+  const [quickReplyPopover, dispatchQuickReplyPopover] = useReducer(
+    quickReplyPopoverReducer,
+    initialQuickReplyPopoverState,
+  );
   const [activeMediaBatches, setActiveMediaBatches] = useState<
     Map<string, MediaSendKind>
   >(() => new Map());
@@ -111,10 +152,19 @@ export const MessageComposer = forwardRef<
   const conversationIdRef = useRef(conversationId);
   const previewUrlsRef = useRef(new Set<string>());
   const toastTimerRef = useRef<number | null>(null);
+  const quickRepliesLoadedRef = useRef(false);
+  const quickRepliesLoadRef = useRef<Promise<void> | null>(null);
+  const quickRepliesClientRef = useRef<ReturnType<typeof createClient> | null>(
+    null,
+  );
   conversationIdRef.current = conversationId;
   const sendingMedia = activeMediaBatches.size > 0;
   const sendingVoice = Array.from(activeMediaBatches.values()).includes(
     'voice',
+  );
+  const matchingQuickReplies = useMemo(
+    () => filterQuickReplies(quickReplies, slashToken?.query ?? ''),
+    [quickReplies, slashToken],
   );
 
   function createMediaBatch(kind: MediaSendKind) {
@@ -161,6 +211,91 @@ export const MessageComposer = forwardRef<
     }
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
   }, []);
+
+  const closeQuickReplies = useCallback(() => {
+    setSlashToken(null);
+    dispatchQuickReplyPopover({ type: 'close' });
+  }, []);
+
+  const loadQuickReplies = useCallback(() => {
+    if (quickRepliesLoadedRef.current || quickRepliesLoadRef.current !== null) {
+      return;
+    }
+
+    setQuickRepliesLoading(true);
+    const supabase = quickRepliesClientRef.current ?? createClient();
+    quickRepliesClientRef.current = supabase;
+    const pending = (async () => {
+      const { data, error } = await supabase
+        .from('quick_replies')
+        .select('id, shortcut, title, body, kind, active, position')
+        .eq('kind', 'quick_reply')
+        .eq('active', true)
+        .order('position')
+        .order('title');
+      if (error) throw error;
+      quickRepliesLoadedRef.current = true;
+      setQuickReplies(data ?? []);
+    })()
+      .catch(() => showToast(ptBR.conversations.quickReplies.loadError))
+      .finally(() => {
+        quickRepliesLoadRef.current = null;
+        setQuickRepliesLoading(false);
+      });
+    quickRepliesLoadRef.current = pending;
+  }, [showToast]);
+
+  function updateSlashToken(nextValue: string, caret: number) {
+    const token = detectSlashToken(nextValue, caret);
+    setSlashToken(token);
+    if (token) {
+      dispatchQuickReplyPopover({ type: 'open' });
+      loadQuickReplies();
+    } else {
+      dispatchQuickReplyPopover({ type: 'close' });
+    }
+  }
+
+  function openQuickReplies() {
+    const textarea = textareaRef.current;
+    const result = insertQuickReplySlash(
+      value,
+      textarea?.selectionStart ?? value.length,
+    );
+    setValue(result.value);
+    setSlashToken(result.token);
+    setGalleryOpen(false);
+    dispatchQuickReplyPopover({ type: 'open' });
+    loadQuickReplies();
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.focus();
+      if (result.inserted) {
+        textareaRef.current.setSelectionRange(
+          result.token.end,
+          result.token.end,
+        );
+      }
+    });
+  }
+
+  function selectQuickReply(reply: QuickReplyRow) {
+    if (!slashToken) return;
+    const resolved = resolveQuickReply(reply.body, quickReplyContext);
+    const body = collapseQuickReplySpaces(resolved.text);
+    const nextValue =
+      value.slice(0, slashToken.start) + body + value.slice(slashToken.end);
+    const caret = slashToken.start + body.length;
+    setValue(nextValue);
+    closeQuickReplies();
+    setGalleryOpen(false);
+    requestAnimationFrame(() => {
+      if (!textareaRef.current) return;
+      textareaRef.current.focus();
+      textareaRef.current.setSelectionRange(caret, caret);
+      resizeTextarea(textareaRef.current);
+    });
+  }
 
   const clearTray = useCallback(() => {
     previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
@@ -215,6 +350,8 @@ export const MessageComposer = forwardRef<
   useEffect(() => {
     recordingRequestRef.current += 1;
     setValue('');
+    setGalleryOpen(false);
+    closeQuickReplies();
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     abortAllMediaBatches();
     setRecording(false);
@@ -229,7 +366,7 @@ export const MessageComposer = forwardRef<
       active.stream.getTracks().forEach((track) => track.stop());
       recordingRef.current = null;
     }
-  }, [abortAllMediaBatches, clearTray, conversationId]);
+  }, [abortAllMediaBatches, clearTray, closeQuickReplies, conversationId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -485,6 +622,54 @@ export const MessageComposer = forwardRef<
         </p>
       ) : null}
 
+      {quickReplyPopover.open ? (
+        <section
+          aria-label={ptBR.conversations.quickReplies.title}
+          className="absolute bottom-full left-4 z-40 mb-2 max-h-[320px] w-[min(400px,calc(100vw-32px))] overflow-y-auto rounded-card border border-fio bg-branco p-2"
+          role="listbox"
+        >
+          {quickRepliesLoading ? (
+            <p className="p-3 text-[13px] text-texto2" role="status">
+              {ptBR.conversations.quickReplies.loading}
+            </p>
+          ) : matchingQuickReplies.length === 0 ? (
+            <p className="p-3 text-[13px] text-texto2">
+              {ptBR.conversations.quickReplies.empty}
+            </p>
+          ) : (
+            matchingQuickReplies.map((reply, index) => (
+              <button
+                aria-selected={quickReplyPopover.highlightedIndex === index}
+                className={`block w-full rounded-control px-3 py-2 text-left ${
+                  quickReplyPopover.highlightedIndex === index
+                    ? 'bg-faixa'
+                    : 'hover:bg-fundo'
+                }`}
+                key={reply.id}
+                onClick={() => selectQuickReply(reply)}
+                onMouseDown={(event) => event.preventDefault()}
+                role="option"
+                type="button"
+              >
+                <span className="flex items-baseline gap-2">
+                  <span className="shrink-0 text-[12px] font-medium text-marinho">
+                    /{reply.shortcut}
+                  </span>
+                  <span className="truncate text-[12px] font-medium text-marinho">
+                    {reply.title}
+                  </span>
+                </span>
+                <QuickReplyPreview
+                  body={reply.body}
+                  className="mt-1"
+                  context={quickReplyContext}
+                />
+              </button>
+            ))
+          )}
+        </section>
+      ) : null}
+
       {trayOpen ? (
         <section
           aria-label="Arquivos para envio"
@@ -649,6 +834,20 @@ export const MessageComposer = forwardRef<
             type="file"
           />
           <Button
+            aria-expanded={quickReplyPopover.open}
+            aria-label={ptBR.conversations.quickReplies.open}
+            className={`size-10 shrink-0 rounded-full p-0 ${
+              quickReplyPopover.open ? 'bg-faixa' : ''
+            }`}
+            disabled={disabled}
+            onClick={openQuickReplies}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <Zap aria-hidden="true" size={18} />
+          </Button>
+          <Button
             aria-label={ptBR.conversations.message.attach}
             className="size-10 shrink-0 rounded-full p-0"
             disabled={disabled || sendingMedia}
@@ -659,15 +858,65 @@ export const MessageComposer = forwardRef<
           >
             <Paperclip aria-hidden="true" size={18} />
           </Button>
+          <InventoryGalleryPicker
+            disabled={disabled}
+            onSend={onSendGallery}
+            onOpenChange={(open) => {
+              setGalleryOpen(open);
+              if (open) closeQuickReplies();
+            }}
+            onToast={showToast}
+            open={galleryOpen}
+          />
           <Textarea
             aria-label={ptBR.conversations.message.placeholder}
             className="max-h-32 min-h-10 resize-none rounded-2xl bg-fundo px-4 py-2.5 text-[14px]"
             disabled={disabled}
             onChange={(event) => {
-              setValue(event.target.value);
+              const nextValue = event.target.value;
+              setValue(nextValue);
+              updateSlashToken(
+                nextValue,
+                event.target.selectionStart ?? nextValue.length,
+              );
               resizeTextarea(event.target);
             }}
             onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                (event.nativeEvent.isComposing || event.keyCode === 229)
+              ) {
+                return;
+              }
+              if (quickReplyPopover.open) {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  dispatchQuickReplyPopover({
+                    type: 'move',
+                    delta: event.key === 'ArrowDown' ? 1 : -1,
+                    count: matchingQuickReplies.length,
+                  });
+                  return;
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  closeQuickReplies();
+                  return;
+                }
+                if (event.key === 'Enter' || event.key === 'Tab') {
+                  const reply =
+                    matchingQuickReplies[quickReplyPopover.highlightedIndex];
+                  if (reply) {
+                    event.preventDefault();
+                    selectQuickReply(reply);
+                  } else if (event.key === 'Enter') {
+                    event.preventDefault();
+                  } else {
+                    closeQuickReplies();
+                  }
+                  return;
+                }
+              }
               if (
                 event.key === 'Enter' &&
                 !event.shiftKey &&
@@ -678,6 +927,12 @@ export const MessageComposer = forwardRef<
                 void submitMessage();
               }
             }}
+            onSelect={(event) =>
+              updateSlashToken(
+                value,
+                event.currentTarget.selectionStart ?? value.length,
+              )
+            }
             onPaste={(event) => {
               const itemFiles = Array.from(event.clipboardData.items)
                 .filter((item) => item.kind === 'file')

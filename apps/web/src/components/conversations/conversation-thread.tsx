@@ -43,6 +43,8 @@ import type {
   ConversationListRow,
   ConversationMessageRow,
 } from '@/lib/conversations/query';
+import type { GallerySendItem } from '@/lib/inventory/gallery';
+import type { QuickReplyContext } from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   MessageComposer,
@@ -86,6 +88,7 @@ export type ConversationMessageView = Pick<
 
 type ConversationThreadProps = {
   conversation: ConversationListRow;
+  quickReplyContext: QuickReplyContext;
   messages: ConversationMessageView[];
   hasMoreMessages: boolean;
   isReconnecting: boolean;
@@ -102,6 +105,7 @@ type ConversationThreadProps = {
     caption: string,
     signal: AbortSignal,
   ) => Promise<void>;
+  onSendGallery: (items: readonly GallerySendItem[]) => Promise<void>;
   onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
 };
@@ -553,6 +557,7 @@ function ConversationMediaContent({
 
 export function ConversationThread({
   conversation,
+  quickReplyContext,
   messages,
   hasMoreMessages,
   isReconnecting,
@@ -564,6 +569,7 @@ export function ConversationThread({
   onScrollDistanceChange,
   onSend,
   onSendMedia,
+  onSendGallery,
   onDownloadDocument,
   onRefreshMedia,
   onRetry,
@@ -905,6 +911,8 @@ export function ConversationThread({
         disabled={Boolean(contact?.opt_out)}
         onSend={onSend}
         onSendMedia={onSendMedia}
+        onSendGallery={onSendGallery}
+        quickReplyContext={quickReplyContext}
         ref={composerRef}
       />
     </section>

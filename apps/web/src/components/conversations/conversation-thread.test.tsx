@@ -8,6 +8,14 @@ import {
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
 
+const { loadGalleryMock } = vi.hoisted(() => ({
+  loadGalleryMock: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
+  loadConversationGalleryAction: loadGalleryMock,
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -64,6 +72,11 @@ function renderThread(
       messages={messages}
       newMessagesCount={0}
       now={Date.now()}
+      quickReplyContext={{
+        contactName: 'Mariana',
+        model: null,
+        storeName: 'Zenthor EV',
+      }}
       onLoadOlder={vi.fn().mockResolvedValue(false)}
       onReachedBottom={vi.fn()}
       onRefreshMedia={vi.fn().mockResolvedValue(undefined)}
@@ -72,6 +85,7 @@ function renderThread(
       onScrollDistanceChange={vi.fn()}
       onSend={vi.fn().mockResolvedValue(undefined)}
       onSendMedia={vi.fn().mockResolvedValue(undefined)}
+      onSendGallery={vi.fn().mockResolvedValue(undefined)}
     />,
   );
 }
@@ -109,6 +123,31 @@ describe('ConversationThread media', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('renders an inventory gallery image from its signed source-media URL', () => {
+    renderThread([
+      message('image', {
+        caption: 'Zenthor ZTX Premium · Preta',
+        source_media_id: 'inventory-photo',
+        source_media: {
+          storage_path: 'products/product-1/photo.jpg',
+          mime: 'image/jpeg',
+        },
+        media_path: null,
+        media_mime: 'image/jpeg',
+        media_status: 'ready',
+        media_signed_url: 'https://storage.local/inventory-photo',
+      }),
+    ]);
+
+    expect(
+      screen
+        .getByRole('img', {
+          name: 'Zenthor ZTX Premium · Preta',
+        })
+        .getAttribute('src'),
+    ).toBe('https://storage.local/inventory-photo');
   });
 
   it('renders pending and failed media states', () => {

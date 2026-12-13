@@ -32,7 +32,11 @@ describe('visibleSettingsGroups', () => {
   it('shows only pages allowed by each permission', () => {
     expect(
       visibleSettingsTabs(['templates.edit']).map(({ href }) => href),
-    ).toEqual(['/ajustes/loja', '/ajustes/etiquetas']);
+    ).toEqual([
+      '/ajustes/loja',
+      '/ajustes/etiquetas',
+      '/ajustes/respostas-rapidas',
+    ]);
     expect(
       visibleSettingsTabs(['settings.edit']).map(({ href }) => href),
     ).toEqual([

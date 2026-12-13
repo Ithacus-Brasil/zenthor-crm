@@ -33,6 +33,7 @@ export default async function ConversasPage({
       rows={data.rows}
       selectedConversation={null}
       stages={data.stages}
+      storeName={null}
       unreadCount={data.unreadCount}
     />
   );

@@ -84,6 +84,51 @@ describe('signConversationMessageMedia', () => {
     expect(message?.media_unavailable).toBe(true);
   });
 
+  it('signs gallery media from the private inventory bucket', async () => {
+    const createInventorySignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: 'products/product-1/photo.jpg',
+          signedUrl: 'signed-inventory-photo',
+        },
+      ],
+      error: null,
+    });
+    const createMediaSignedUrls = vi.fn().mockResolvedValue({
+      data: [],
+      error: null,
+    });
+    const from = vi.fn((bucket: string) => ({
+      createSignedUrls:
+        bucket === 'inventory'
+          ? createInventorySignedUrls
+          : createMediaSignedUrls,
+    }));
+    const supabase = {
+      storage: { from },
+    } as unknown as SupabaseClient<Database>;
+
+    const [message] = await signConversationMessageMedia(supabase, [
+      {
+        id: 'gallery-message',
+        media_path: null,
+        media_status: 'ready',
+        source_media: {
+          storage_path: 'products/product-1/photo.jpg',
+          mime: 'image/jpeg',
+        },
+      } as ConversationMessageRow,
+    ]);
+
+    expect(from).toHaveBeenCalledWith('inventory');
+    expect(createInventorySignedUrls).toHaveBeenCalledWith(
+      ['products/product-1/photo.jpg'],
+      3600,
+    );
+    expect(message?.media_signed_url).toBe('signed-inventory-photo');
+    expect(message?.media_unavailable).toBe(false);
+  });
+
   it('signs document downloads with the original filename', async () => {
     const createSignedUrl = vi.fn().mockResolvedValue({
       data: { signedUrl: 'signed-download' },

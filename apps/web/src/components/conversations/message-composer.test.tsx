@@ -12,6 +12,70 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageComposer } from './message-composer';
 
+type QuickReplyTestRow = {
+  id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+  kind: 'quick_reply';
+  active: boolean;
+  position: number;
+};
+
+const quickReplyRows = vi.hoisted(() => ({
+  rows: [
+    {
+      id: 'quick-reply-1',
+      shortcut: 'preco',
+      title: 'Preço',
+      body: 'Olá, {name}! Temos {model}.',
+      kind: 'quick_reply' as const,
+      active: true,
+      position: 0,
+    },
+  ] as QuickReplyTestRow[],
+}));
+
+const { loadGalleryMock } = vi.hoisted(() => ({
+  loadGalleryMock: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
+  loadConversationGalleryAction: loadGalleryMock,
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: () => {
+    type QueryBuilder = {
+      select: () => QueryBuilder;
+      eq: () => QueryBuilder;
+      order: () => QueryBuilder;
+      then: (
+        onfulfilled: (value: {
+          data: QuickReplyTestRow[];
+          error: null;
+        }) => unknown,
+        onrejected?: (reason: unknown) => unknown,
+      ) => Promise<unknown>;
+    };
+    const createQuery = (): QueryBuilder => {
+      const query: QueryBuilder = {
+        select: () => query,
+        eq: () => query,
+        order: () => query,
+        then: (onfulfilled, onrejected) =>
+          Promise.resolve({ data: quickReplyRows.rows, error: null }).then(
+            onfulfilled,
+            onrejected,
+          ),
+      };
+      return query;
+    };
+
+    return { from: () => createQuery() };
+  },
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -88,6 +152,41 @@ describe('MessageComposer', () => {
     });
 
     expect(onSend).toHaveBeenCalledWith('Mensagem');
+  });
+
+  it('selects a quick reply with Enter instead of sending the message', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        quickReplyContext={{
+          contactName: 'Mariana da Silva',
+          model: 'ZTX',
+          storeName: 'Zenthor EV',
+        }}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, {
+      target: { selectionStart: 4, value: '/pre' },
+    });
+
+    await screen.findByRole('option', { name: /\/preco/ });
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      key: 'Enter',
+      keyCode: 13,
+    });
+
+    await waitFor(() =>
+      expect((textarea as HTMLTextAreaElement).value).toBe(
+        'Olá, Mariana! Temos ZTX.',
+      ),
+    );
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('opens the attachment tray and sends files with one caption', async () => {

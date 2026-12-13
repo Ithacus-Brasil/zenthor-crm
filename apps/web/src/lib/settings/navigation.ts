@@ -45,6 +45,11 @@ export const settingsNavGroups: SubNavGroup[] = [
         anyOf: ['templates.edit'],
       },
       {
+        href: '/ajustes/respostas-rapidas',
+        label: ptBR.settings.nav.quickReplies,
+        anyOf: ['templates.edit'],
+      },
+      {
         href: '/ajustes/origens',
         label: ptBR.settings.nav.sources,
         anyOf: ['settings.edit'],

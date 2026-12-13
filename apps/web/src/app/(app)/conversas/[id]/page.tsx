@@ -30,10 +30,14 @@ export default async function ConversationPage({
   );
   if (!data.selected) notFound();
 
-  const messagePage = await fetchConversationMessages(
-    supabase,
-    data.selected.id,
-  ).catch(() => null);
+  const [messagePage, storeSettings] = await Promise.all([
+    fetchConversationMessages(supabase, data.selected.id).catch(() => null),
+    supabase
+      .from('store_settings')
+      .select('store_name')
+      .eq('id', 1)
+      .maybeSingle(),
+  ]);
 
   return (
     <ConversationsWorkspace
@@ -52,6 +56,7 @@ export default async function ConversationPage({
       rows={data.rows}
       selectedConversation={data.selected}
       stages={data.stages}
+      storeName={storeSettings.data?.store_name ?? null}
       unreadCount={data.unreadCount}
     />
   );

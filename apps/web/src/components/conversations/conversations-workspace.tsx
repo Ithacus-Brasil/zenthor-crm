@@ -47,6 +47,7 @@ import {
   uploadConversationMedia,
 } from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
+import type { GallerySendItem } from '@/lib/inventory/gallery';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -54,6 +55,7 @@ type ConversationsWorkspaceProps = {
   filters: ConversationFilters;
   currentUserId: string;
   currentUserName: string;
+  storeName: string | null;
   rows: ConversationListRow[];
   hasMoreRows: boolean;
   rowCursor: ConversationCursor | null;
@@ -217,10 +219,45 @@ function localMediaMessage(
   };
 }
 
+function localGalleryMessage(
+  conversation: ConversationListRow,
+  currentUserId: string,
+  currentUserName: string,
+  item: GallerySendItem,
+  clientId: string,
+  index: number,
+): ConversationMessageView {
+  return {
+    id: clientId,
+    conversation_id: conversation.id,
+    direction: 'out',
+    sender_kind: 'user',
+    sender_user_id: currentUserId,
+    type: 'image',
+    status: 'sending',
+    created_at: new Date(Date.now() + index).toISOString(),
+    client_id: clientId,
+    body: null,
+    caption: item.caption || null,
+    sender: { id: currentUserId, full_name: currentUserName },
+    source_media_id: item.id,
+    source_media: { storage_path: item.storage_path, mime: item.mime },
+    media_path: null,
+    media_mime: item.mime,
+    media_size: null,
+    media_status: 'ready',
+    media_duration_s: null,
+    media_signed_url: item.signedUrl,
+    media_signed_expires_at: Date.now() + 60 * 60 * 1000,
+    optimistic: true,
+  };
+}
+
 export function ConversationsWorkspace({
   filters,
   currentUserId,
   currentUserName,
+  storeName,
   rows: initialRows,
   hasMoreRows: initialHasMoreRows,
   rowCursor: initialRowCursor,
@@ -978,6 +1015,96 @@ export function ConversationsWorkspace({
     ],
   );
 
+  const sendGallery = useCallback(
+    async (items: readonly GallerySendItem[]) => {
+      if (
+        !activeConversation ||
+        activeConversation.contact?.opt_out ||
+        items.length === 0
+      ) {
+        return;
+      }
+
+      const optimisticMessages = items.map((item, index) =>
+        localGalleryMessage(
+          activeConversation,
+          currentUserId,
+          currentUserName,
+          item,
+          crypto.randomUUID(),
+          index,
+        ),
+      );
+      setMessages((current) =>
+        optimisticMessages.reduce(
+          (next, message) => mergeRealtimeMessage(next, message),
+          current,
+        ),
+      );
+
+      for (const message of optimisticMessages) {
+        try {
+          const insert: OutboundMessageInsert = {
+            conversation_id: message.conversation_id,
+            client_id: message.client_id!,
+            direction: 'out',
+            sender_kind: 'user',
+            sender_user_id: currentUserId,
+            status: 'queued',
+            type: 'image',
+            caption: message.caption ?? null,
+            source_media_id: message.source_media_id!,
+            media_path: null,
+          };
+          const { data, error } = await supabase
+            .from('messages')
+            .insert(
+              insert as Database['public']['Tables']['messages']['Insert'],
+            )
+            .select('id')
+            .single();
+          let messageId = data?.id ?? null;
+
+          if (error || !messageId) {
+            const { data: existing, error: lookupError } = await supabase
+              .from('messages')
+              .select('id')
+              .eq('conversation_id', message.conversation_id)
+              .eq('client_id', message.client_id!)
+              .maybeSingle();
+            if (lookupError || !existing) throw error ?? lookupError;
+            messageId = existing.id;
+          }
+
+          const savedMessage = await fetchConversationMessageById(
+            supabase,
+            messageId,
+          );
+          if (!savedMessage) throw new Error('Gallery message was not saved');
+          const [signedMessage] = await signConversationMessageMedia(supabase, [
+            savedMessage,
+          ]);
+          if (!signedMessage) throw new Error('Gallery media URL unavailable');
+          setMessages((current) =>
+            mergeRealtimeMessage(
+              current,
+              signedMessage as ConversationMessageView,
+            ),
+          );
+        } catch {
+          setMessages((current) =>
+            mergeRealtimeMessage(current, {
+              ...message,
+              status: 'failed',
+              optimistic: false,
+            }),
+          );
+        }
+      }
+    },
+    [activeConversation, currentUserId, currentUserName, supabase],
+  );
+
   const retryMediaMessage = useCallback(
     async (message: ConversationMessageView) => {
       const file = message.localFile;
@@ -1175,6 +1302,17 @@ export function ConversationsWorkspace({
           <ConversationThread
             currentUserName={currentUserName}
             conversation={activeConversation}
+            quickReplyContext={{
+              contactName: activeConversation.contact?.name ?? null,
+              model: activeConversation.contact?.model
+                ? `${activeConversation.contact.model.model}${
+                    activeConversation.contact.model.version
+                      ? ` ${activeConversation.contact.model.version}`
+                      : ''
+                  }`
+                : null,
+              storeName,
+            }}
             hasMoreMessages={hasMoreMessages}
             isReconnecting={isReconnecting}
             key={activeConversation.id}
@@ -1189,6 +1327,7 @@ export function ConversationsWorkspace({
             onScrollDistanceChange={handleThreadScrollDistanceChange}
             onSend={sendMessage}
             onSendMedia={sendMedia}
+            onSendGallery={sendGallery}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-fundo text-[13px] text-texto2">
