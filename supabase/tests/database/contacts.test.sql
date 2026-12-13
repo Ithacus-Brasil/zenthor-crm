@@ -726,10 +726,45 @@ select results_eq(
         ),
         'product_id',
         '00000000-0000-0000-0000-000000000720',
+        'product_label',
+        (
+          select pg_catalog.concat_ws(
+            ' ',
+            product.brand,
+            product.model,
+            product.version
+          )
+          from public.products as product
+          where product.id = '00000000-0000-0000-0000-000000000720'
+        ),
         'variant_id',
         '00000000-0000-0000-0000-000000000721',
+        'variant_color',
+        (
+          select color
+          from public.product_variants
+          where id = '00000000-0000-0000-0000-000000000721'
+        ),
         'value',
-        12990::numeric
+        12990::numeric,
+        'payment_method',
+        (
+          select payment_method
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        ),
+        'installments',
+        (
+          select installments
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        ),
+        'delivery_date',
+        (
+          select delivery_date
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        )
       ),
       'user'::text,
       '00000000-0000-0000-0000-000000000701'::uuid

@@ -7,7 +7,7 @@ type ActivityType = Database['public']['Enums']['activity_type'];
 describe('describeActivity', () => {
   it.each([
     ['created', 'Contato criado'],
-    ['stage_changed', 'Etapa alterada'],
+    ['stage_changed', 'Etapa alterada: — → —'],
     ['assigned', 'Responsável alterado'],
     ['visit_scheduled', 'Visita agendada'],
     ['visit_attended', 'Visita realizada'],
@@ -16,7 +16,7 @@ describe('describeActivity', () => {
     ['task_created', 'Tarefa criada'],
     ['task_done', 'Tarefa concluída'],
     ['won', 'Venda registrada'],
-    ['lost', 'Contato marcado como perdido'],
+    ['lost', 'Marcado como perdido: —'],
     ['note', 'Nota'],
     ['opt_out', 'Opt-out registrado'],
     ['ai_handoff', 'Atendimento transferido para a equipe'],
@@ -45,10 +45,7 @@ describe('describeActivity', () => {
           stages: { 'stage-1': 'Novo lead', 'stage-2': 'Qualificado' },
         },
       ),
-    ).toEqual({
-      title: 'Etapa alterada',
-      detail: 'Novo lead → Qualificado',
-    });
+    ).toEqual({ title: 'Etapa alterada: Novo lead → Qualificado' });
     expect(
       describeActivity(
         {
@@ -118,6 +115,142 @@ describe('describeActivity', () => {
     );
   });
 
+  it('describes lost events from their payload with the reason-specific details', () => {
+    const description = describeActivity({
+      type: 'lost',
+      payload: {
+        reason_id: 'reason-price',
+        reason_label: 'Preço',
+        reason_kind: 'price',
+        comment: 'Ficou caro',
+        expected_price: 12500,
+        recovery_date: '2026-12-23',
+        back_in_stock_alert: false,
+      },
+    });
+
+    expect(description.title).toBe('Marcado como perdido: Preço');
+    expect(description.detail?.replace(/\u00a0/g, ' ')).toBe(
+      'Ficou caro · esperava R$ 12.500,00 · retomar em 23/12/2026',
+    );
+  });
+
+  it('includes where for contacts lost because they bought elsewhere', () => {
+    const description = describeActivity({
+      type: 'lost',
+      payload: {
+        reason_label: 'Comprou em outro lugar',
+        reason_kind: 'bought_elsewhere',
+        comment: 'Fechou ontem',
+        where: 'Loja concorrente',
+        recovery_date: '2026-12-23',
+      },
+    });
+
+    expect(description.title).toBe(
+      'Marcado como perdido: Comprou em outro lugar',
+    );
+    expect(description.detail).toBe(
+      'Fechou ontem · comprou em Loja concorrente · retomar em 23/12/2026',
+    );
+  });
+
+  it('includes model, color and alert preference for unavailable products', () => {
+    const description = describeActivity({
+      type: 'lost',
+      payload: {
+        reason_label: 'Sem disponibilidade',
+        reason_kind: 'unavailable',
+        product_label: 'Zenthor ZTX Pro',
+        variant_color: 'Preto',
+        back_in_stock_alert: true,
+      },
+    });
+
+    expect(description.detail).toBe(
+      'Zenthor ZTX Pro Preto · avisar quando voltar',
+    );
+  });
+
+  it('falls back to current lost fields only when supplied for the latest event', () => {
+    expect(
+      describeActivity(
+        {
+          type: 'lost',
+          payload: {
+            reason_id: 'reason-unavailable',
+            reason_kind: 'unavailable',
+          },
+        },
+        {
+          lostReasons: {
+            'reason-unavailable': {
+              label: 'Sem disponibilidade',
+              systemKind: 'unavailable',
+            },
+          },
+          lostFallback: {
+            comment: 'Aguardando reposição',
+            productLabel: 'Zenthor ZTX Pro',
+            variantColor: 'Preto',
+            backInStockAlert: true,
+            recoveryDate: '2026-12-21',
+          },
+        },
+      ),
+    ).toEqual({
+      title: 'Marcado como perdido: Sem disponibilidade',
+      detail:
+        'Aguardando reposição · Zenthor ZTX Pro Preto · avisar quando voltar · retomar em 21/12/2026',
+    });
+  });
+
+  it('includes payment, installments, and delivery in sale activity details', () => {
+    const description = describeActivity({
+      type: 'won',
+      payload: {
+        product_label: 'Zenthor ZTX Pro',
+        variant_color: 'Preto',
+        value: 18990,
+        payment_method: 'credit_card',
+        installments: 12,
+        delivery_date: '2026-12-20',
+      },
+    });
+
+    expect(description.detail?.replace(/\u00a0/g, ' ')).toBe(
+      'Zenthor ZTX Pro · Preto · R$ 18.990,00 · Cartão de crédito · 12x · entrega 20/12/2026',
+    );
+  });
+
+  it('uses the linked sale row for fields missing from older sale payloads', () => {
+    const description = describeActivity(
+      {
+        type: 'won',
+        payload: {
+          sale_id: 'sale-1',
+          product_id: 'product-1',
+          variant_id: 'variant-1',
+          value: 1000,
+        },
+      },
+      {
+        products: { 'product-1': 'Zenthor ZTX' },
+        variants: { 'variant-1': 'Branco' },
+        sales: {
+          'sale-1': {
+            paymentMethod: 'pix',
+            deliveryDate: '2026-12-22',
+          },
+        },
+      },
+    );
+
+    expect(description.detail?.replace(/\u00a0/g, ' ')).toBe(
+      'Zenthor ZTX · Branco · R$ 1.000,00 · Pix · entrega 22/12/2026',
+    );
+  });
+
   it('describes notes and falls back when a lookup is missing', () => {
     expect(
       describeActivity({
@@ -130,7 +263,7 @@ describe('describeActivity', () => {
         type: 'stage_changed',
         payload: { from_stage_id: 'missing', to_stage_id: 'missing' },
       }),
-    ).toEqual({ title: 'Etapa alterada', detail: '— → —' });
+    ).toEqual({ title: 'Etapa alterada: — → —' });
   });
 
   it('describes inbox moves', () => {

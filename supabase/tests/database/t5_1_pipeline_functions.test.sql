@@ -955,10 +955,16 @@ select results_eq(
       pg_catalog.jsonb_build_object(
         'reason_id',
         (select id from public.lost_reasons where system_kind = 'price'),
+        'reason_label',
+        (select label from public.lost_reasons where system_kind = 'price'),
         'reason_kind',
         'price',
         'recovery_date',
         (pg_catalog.now() at time zone 'America/Sao_Paulo')::date + 30,
+        'comment',
+        'preço',
+        'back_in_stock_alert',
+        false,
         'expected_price',
         1234.56
       ),
@@ -1032,6 +1038,62 @@ select ok(
     where id = '00000000-0000-0000-0000-000000000816'
   ),
   'unavailable reason retains only its fields'
+);
+select results_eq(
+  $$
+    select payload
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000000816'
+      and type = 'lost'
+  $$,
+  $$
+    values (
+      pg_catalog.jsonb_build_object(
+        'reason_id',
+        (select id from public.lost_reasons where system_kind = 'unavailable'),
+        'reason_label',
+        (select label from public.lost_reasons where system_kind = 'unavailable'),
+        'reason_kind',
+        'unavailable',
+        'recovery_date',
+        null,
+        'comment',
+        'Sem estoque',
+        'back_in_stock_alert',
+        true,
+        'variant_id',
+        '00000000-0000-0000-0000-000000000831',
+        'product_id',
+        (
+          select product.id
+          from public.products as product
+          join public.product_variants as variant
+            on variant.product_id = product.id
+          where variant.id = '00000000-0000-0000-0000-000000000831'
+        ),
+        'product_label',
+        (
+          select pg_catalog.concat_ws(
+            ' ',
+            product.brand,
+            product.model,
+            product.version
+          )
+          from public.products as product
+          join public.product_variants as variant
+            on variant.product_id = product.id
+          where variant.id = '00000000-0000-0000-0000-000000000831'
+        ),
+        'variant_color',
+        (
+          select variant.color
+          from public.product_variants as variant
+          where variant.id = '00000000-0000-0000-0000-000000000831'
+        )
+      )
+    )
+  $$,
+  'unavailable lost activity snapshots the comment, variant, and alert preference'
 );
 select throws_ok(
   $$
@@ -1234,6 +1296,56 @@ select is(
   ),
   'sale',
   'mark_won creates a sale-reason stock movement'
+);
+select results_eq(
+  $$
+    select payload
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000000817'
+      and type = 'won'
+  $$,
+  $$
+    values (
+      pg_catalog.jsonb_build_object(
+        'sale_id',
+        (
+          select id
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000817'
+        ),
+        'product_id',
+        '00000000-0000-0000-0000-000000000830',
+        'product_label',
+        (
+          select pg_catalog.concat_ws(
+            ' ',
+            product.brand,
+            product.model,
+            product.version
+          )
+          from public.products as product
+          where product.id = '00000000-0000-0000-0000-000000000830'
+        ),
+        'variant_id',
+        '00000000-0000-0000-0000-000000000831',
+        'variant_color',
+        (
+          select color
+          from public.product_variants
+          where id = '00000000-0000-0000-0000-000000000831'
+        ),
+        'value',
+        1000::numeric,
+        'payment_method',
+        'credit_card',
+        'installments',
+        12,
+        'delivery_date',
+        (pg_catalog.now() at time zone 'America/Sao_Paulo')::date + 2
+      )
+    )
+  $$,
+  'mark_won records complete sale details in the activity payload'
 );
 select is(
   (

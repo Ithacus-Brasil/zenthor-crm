@@ -1,4 +1,4 @@
-import { formatCurrencyBRL, formatPhoneBR } from '@zenthor/core';
+import { formatCurrencyBRL, formatDateBR, formatPhoneBR } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -11,6 +11,32 @@ export type ActivityLookups = {
   products?: Readonly<Record<string, string>>;
   variants?: Readonly<Record<string, string>>;
   sourceDetails?: Readonly<Record<string, string>>;
+  lostReasons?: Readonly<
+    Record<string, { label: string; systemKind: string | null }>
+  >;
+  sales?: Readonly<Record<string, ActivitySaleDetails>>;
+  lostFallback?: LostActivityFallback;
+};
+
+export type ActivitySaleDetails = {
+  productLabel?: string | null;
+  variantColor?: string | null;
+  value?: number | null;
+  paymentMethod?: string | null;
+  installments?: number | null;
+  deliveryDate?: string | null;
+};
+
+export type LostActivityFallback = {
+  reasonLabel?: string | null;
+  reasonKind?: string | null;
+  comment?: string | null;
+  expectedPrice?: number | null;
+  where?: string | null;
+  productLabel?: string | null;
+  variantColor?: string | null;
+  backInStockAlert?: boolean | null;
+  recoveryDate?: string | null;
 };
 
 export type ActivityDescription = {
@@ -26,6 +52,38 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function asText(value: unknown) {
   return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+function asNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function payloadValue(
+  payload: Record<string, unknown>,
+  field: string,
+  fallback: unknown,
+) {
+  return Object.hasOwn(payload, field) ? payload[field] : fallback;
+}
+
+function formatDateOnly(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-');
+    return `${day}/${month}/${year}`;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : formatDateBR(date);
+}
+
+function paymentMethodLabel(value: unknown) {
+  if (value === 'credit_card') return 'Cartão de crédito';
+  if (value === 'down_payment_card') return 'Entrada + cartão';
+  if (value === 'pix') return 'Pix';
+  if (value === 'cash') return 'Dinheiro';
+  return undefined;
 }
 
 function lookupValue(
@@ -183,7 +241,7 @@ export function describeActivity(
       const to =
         asText(payload.to_name) ??
         lookupValue(lookups.stages, payload.to_stage_id);
-      return { title, detail: `${from} → ${to}` };
+      return { title: `${title}: ${from} → ${to}` };
     }
     case 'assigned':
       return {
@@ -198,23 +256,105 @@ export function describeActivity(
       };
     }
     case 'won': {
-      const product = lookupValue(lookups.products, payload.product_id);
-      const variant = lookupValue(lookups.variants, payload.variant_id);
-      const value =
-        typeof payload.value === 'number' && Number.isFinite(payload.value)
-          ? formatCurrencyBRL(payload.value)
-          : ptBR.contacts.activity.unknown;
-      return { title, detail: `${product} · ${variant} · ${value}` };
+      const sale =
+        typeof payload.sale_id === 'string'
+          ? lookups.sales?.[payload.sale_id]
+          : undefined;
+      const product =
+        asText(payload.product_label) ??
+        sale?.productLabel ??
+        lookupValue(lookups.products, payload.product_id);
+      const variant =
+        asText(payload.variant_color) ??
+        sale?.variantColor ??
+        lookupValue(lookups.variants, payload.variant_id);
+      const value = Object.hasOwn(payload, 'value')
+        ? asNumber(payload.value)
+        : (sale?.value ?? undefined);
+      const paymentMethod = Object.hasOwn(payload, 'payment_method')
+        ? paymentMethodLabel(payload.payment_method)
+        : paymentMethodLabel(sale?.paymentMethod);
+      const installments = Object.hasOwn(payload, 'installments')
+        ? asNumber(payload.installments)
+        : (sale?.installments ?? undefined);
+      const deliveryDate = formatDateOnly(
+        payloadValue(payload, 'delivery_date', sale?.deliveryDate),
+      );
+      const details = [
+        product,
+        variant,
+        value === undefined
+          ? ptBR.contacts.activity.unknown
+          : formatCurrencyBRL(value),
+      ];
+      if (paymentMethod) details.push(paymentMethod);
+      if (installments && installments > 1) {
+        details.push(`${installments}x`);
+      }
+      if (deliveryDate) details.push(`entrega ${deliveryDate}`);
+      return { title, detail: details.join(' · ') };
     }
     case 'note': {
       const detail = asText(payload.text);
       return { title, ...(detail ? { detail } : {}) };
     }
     case 'lost': {
-      const detail = asText(payload.reason) ?? asText(payload.comment);
+      const reasonId = asText(payload.reason_id);
+      const fallback = lookups.lostFallback;
+      const reasonLabel =
+        asText(payload.reason_label) ??
+        (reasonId ? lookups.lostReasons?.[reasonId]?.label : undefined) ??
+        fallback?.reasonLabel ??
+        ptBR.contacts.activity.unknown;
+      const reasonKind =
+        asText(payload.reason_kind) ??
+        (reasonId ? lookups.lostReasons?.[reasonId]?.systemKind : undefined) ??
+        fallback?.reasonKind;
+      const comment = asText(
+        payloadValue(payload, 'comment', fallback?.comment),
+      );
+      const expectedPrice = asNumber(
+        payloadValue(payload, 'expected_price', fallback?.expectedPrice),
+      );
+      const where = asText(payloadValue(payload, 'where', fallback?.where));
+      const productId = asText(payload.product_id);
+      const variantId = asText(payload.variant_id);
+      const productLabel =
+        asText(payload.product_label) ??
+        (productId ? lookups.products?.[productId] : undefined) ??
+        fallback?.productLabel;
+      const variantColor =
+        asText(payload.variant_color) ??
+        (variantId ? lookups.variants?.[variantId] : undefined) ??
+        fallback?.variantColor;
+      const backInStockAlert = payloadValue(
+        payload,
+        'back_in_stock_alert',
+        fallback?.backInStockAlert,
+      );
+      const recoveryDate = formatDateOnly(
+        payloadValue(payload, 'recovery_date', fallback?.recoveryDate),
+      );
+      const details: string[] = [];
+      if (comment) details.push(comment);
+      if (reasonKind === 'price' && expectedPrice !== undefined) {
+        details.push(`esperava ${formatCurrencyBRL(expectedPrice)}`);
+      }
+      if (reasonKind === 'bought_elsewhere' && where) {
+        details.push(`comprou em ${where}`);
+      }
+      if (reasonKind === 'unavailable' && productLabel) {
+        const variant = [productLabel, variantColor].filter(Boolean).join(' ');
+        details.push(
+          backInStockAlert === true
+            ? `${variant} · avisar quando voltar`
+            : variant,
+        );
+      }
+      if (recoveryDate) details.push(`retomar em ${recoveryDate}`);
       return {
-        title,
-        ...(detail ? { detail } : {}),
+        title: `Marcado como perdido: ${reasonLabel}`,
+        ...(details.length > 0 ? { detail: details.join(' · ') } : {}),
       };
     }
     case 'visit_scheduled':
