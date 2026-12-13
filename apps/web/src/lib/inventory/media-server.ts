@@ -2,7 +2,6 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@zenthor/db';
-import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/server';
 import type {
   InventoryMedia,
@@ -12,33 +11,45 @@ import type {
 
 export async function getSignedMediaUrls(
   supabase: SupabaseClient<Database>,
-  paths: string[],
+  media: readonly Pick<Tables<'product_media'>, 'id' | 'storage_path'>[],
 ) {
-  if (paths.length === 0) {
+  if (media.length === 0) {
     return new Map<string, string>();
   }
 
   const { data, error } = await supabase.storage
     .from('inventory')
-    .createSignedUrls(paths, 3600);
+    .createSignedUrls(
+      media.map((item) => item.storage_path),
+      3600,
+    );
 
   if (error) {
     throw error;
   }
 
-  const signedUrls = new Map(
+  const signedUrlsByPath = new Map(
     (data ?? []).flatMap((item) =>
-      item.path && item.signedUrl
+      item.path && item.signedUrl && !item.error
         ? ([[item.path, item.signedUrl]] as const)
         : [],
     ),
   );
+  const signedUrlsByMediaId = new Map<string, string>();
 
-  if (signedUrls.size !== new Set(paths).size) {
-    throw new Error(ptBR.inventory.media.loadError);
+  for (const item of media) {
+    const signedUrl = signedUrlsByPath.get(item.storage_path);
+
+    if (signedUrl) {
+      signedUrlsByMediaId.set(item.id, signedUrl);
+    } else {
+      console.warn('Unable to sign inventory media URL', {
+        mediaId: item.id,
+      });
+    }
   }
 
-  return signedUrls;
+  return signedUrlsByMediaId;
 }
 
 export async function getMediaLibrary(): Promise<MediaLibrary> {
@@ -86,14 +97,14 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
   const media = mediaResult.data ?? [];
   const signedUrls = await getSignedMediaUrls(
     supabase,
-    media.map((item) => item.storage_path),
+    media.map(({ id, storage_path }) => ({ id, storage_path })),
   );
 
   return (products ?? []).map((product) => {
     const productMedia: InventoryMedia[] = media
       .filter((item) => item.product_id === product.id)
       .flatMap((item) => {
-        const signedUrl = signedUrls.get(item.storage_path);
+        const signedUrl = signedUrls.get(item.id);
 
         return signedUrl ? [{ ...item, signedUrl }] : [];
       });

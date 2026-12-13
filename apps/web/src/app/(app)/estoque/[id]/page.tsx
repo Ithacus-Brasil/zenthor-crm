@@ -180,10 +180,10 @@ export default async function InventoryModelPage({
       try {
         const signedUrls = await getSignedMediaUrls(
           supabase,
-          mediaRows.map((item) => item.storage_path),
+          mediaRows.map(({ id, storage_path }) => ({ id, storage_path })),
         );
         signedMedia = mediaRows.flatMap((item) => {
-          const signedUrl = signedUrls.get(item.storage_path);
+          const signedUrl = signedUrls.get(item.id);
           return signedUrl ? [{ ...item, signedUrl }] : [];
         });
       } catch {

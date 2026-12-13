@@ -49,9 +49,15 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   );
   const productIds = products.map((product) => product.id);
   const variantsByProduct = new Map<string, StockVariant[]>();
-  const mediaByVariant = new Map<string, string[]>();
+  const mediaByVariant = new Map<
+    string,
+    { id: string; storage_path: string }[]
+  >();
   const photoCounts = new Map<string, number>();
-  const coverPathByProduct = new Map<string, string>();
+  const coverMediaByProduct = new Map<
+    string,
+    { id: string; storage_path: string }
+  >();
   const coverUrlByProduct = new Map<string, string>();
   let variantsError = false;
   let mediaError = false;
@@ -90,7 +96,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
 
       if (item.variant_id) {
         const current = mediaByVariant.get(item.variant_id) ?? [];
-        current.push(item.storage_path);
+        current.push({ id: item.id, storage_path: item.storage_path });
         mediaByVariant.set(item.variant_id, current);
       }
     }
@@ -101,17 +107,17 @@ export default async function StockPage({ searchParams }: StockPageProps) {
         .at(0);
 
       if (firstPhoto) {
-        coverPathByProduct.set(product.id, firstPhoto);
+        coverMediaByProduct.set(product.id, firstPhoto);
       }
     }
 
     try {
       const signedUrls = await getSignedMediaUrls(supabase, [
-        ...coverPathByProduct.values(),
+        ...coverMediaByProduct.values(),
       ]);
 
-      for (const [productId, storagePath] of coverPathByProduct) {
-        const signedUrl = signedUrls.get(storagePath);
+      for (const [productId, media] of coverMediaByProduct) {
+        const signedUrl = signedUrls.get(media.id);
 
         if (signedUrl) {
           coverUrlByProduct.set(productId, signedUrl);
