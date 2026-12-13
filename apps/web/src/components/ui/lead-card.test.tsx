@@ -28,6 +28,38 @@ describe('LeadCard', () => {
     expect(screen.getByText('3 dias parado')).not.toBeNull();
   });
 
+  it('separates the avatar from revealed actions and clamps the next action', async () => {
+    const user = userEvent.setup();
+    const nextAction =
+      'Cliente pediu para receber a proposta detalhada antes de confirmar a visita.';
+    render(
+      <LeadCard
+        assigneeKind="user"
+        assigneeName="Fernanda Seller"
+        contactId="550e8400-e29b-41d4-a716-446655440000"
+        conversationId="conversation-1"
+        name="Ana Costa"
+        nextAction={nextAction}
+        onMoveStage={vi.fn()}
+        unreadCount={2}
+      />,
+    );
+
+    const avatar = screen.getByRole('img', { name: 'Fernanda Seller' });
+    expect(avatar.className).toContain('right-[14px]');
+
+    const summary = screen.getByLabelText('Mover para');
+    const details = summary.closest('details');
+    const actions = summary.closest('div.absolute');
+    expect(actions?.className).toContain('group-hover:opacity-100');
+    expect(actions?.className).toContain('group-focus-within:opacity-100');
+    expect(screen.getByText(nextAction).className).toContain('line-clamp-2');
+
+    await user.click(summary);
+    await user.tab();
+    expect(details?.hasAttribute('open')).toBe(true);
+  });
+
   it('opens the stage menu and invokes stage and terminal actions', async () => {
     const user = userEvent.setup();
     const onMoveStage = vi.fn();

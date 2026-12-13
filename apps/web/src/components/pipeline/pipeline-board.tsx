@@ -50,10 +50,6 @@ const filterKeys: FilterKey[] = [
   'etiqueta',
 ];
 
-function countLabel(count: number, singular: string, plural: string) {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
 export function PipelineBoard({ data }: { data: PipelineData }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -332,8 +328,8 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 min-[1360px]:flex-nowrap">
+        <div className="flex shrink-0 items-center gap-5">
           <h1 className="text-[24px] leading-8 font-semibold text-marinho">
             Pipeline
           </h1>
@@ -367,109 +363,124 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
             </Link>
           </nav>
         </div>
-        <Button asChild>
-          <Link href="/contatos/novo">Novo lead</Link>
-        </Button>
-      </header>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <form
-          className="relative min-w-56 flex-1 sm:max-w-xs"
-          onSubmit={submitSearch}
-        >
-          <Search
-            aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
-            size={16}
-          />
-          <Input
-            aria-label="Buscar lead"
-            className="pl-9"
-            onChange={(event) => setSearchValue(event.target.value)}
-            placeholder="Buscar lead"
-            value={searchValue}
-          />
-        </form>
-        {data.canViewAll ? (
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 min-[1360px]:flex-nowrap">
+          <form className="relative w-[200px] shrink-0" onSubmit={submitSearch}>
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
+              size={16}
+            />
+            <Input
+              aria-label="Buscar lead"
+              className="pl-9"
+              onChange={(event) => setSearchValue(event.target.value)}
+              placeholder="Buscar lead"
+              value={searchValue}
+            />
+          </form>
+          {data.canViewAll ? (
+            <Select
+              onValueChange={(value) => updateFilter('responsavel', value)}
+              value={currentFilters.responsavel || 'all'}
+            >
+              <SelectTrigger
+                aria-label="Responsável"
+                className="h-9 w-auto min-w-[142px] shrink-0 px-2.5"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Responsável: todos</SelectItem>
+                <SelectItem value="eu">Meus</SelectItem>
+                <SelectItem value="ia">IA</SelectItem>
+                <SelectItem value="nenhum">Sem responsável</SelectItem>
+                {data.profileOptions.map((profile) => (
+                  <SelectItem key={profile.id} value={profile.id}>
+                    {profile.full_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
           <Select
-            onValueChange={(value) => updateFilter('responsavel', value)}
-            value={currentFilters.responsavel || 'all'}
+            onValueChange={(value) => updateFilter('origem', value)}
+            value={currentFilters.origem || 'all'}
           >
             <SelectTrigger
-              aria-label="Responsável"
-              className="h-9 min-w-36 w-auto"
+              aria-label="Origem"
+              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Responsável: todos</SelectItem>
-              <SelectItem value="eu">Meus</SelectItem>
-              <SelectItem value="ia">IA</SelectItem>
-              <SelectItem value="nenhum">Sem responsável</SelectItem>
-              {data.profileOptions.map((profile) => (
-                <SelectItem key={profile.id} value={profile.id}>
-                  {profile.full_name}
+              <SelectItem value="all">Origem: todas</SelectItem>
+              {sourceOptions.map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        ) : null}
-        <Select
-          onValueChange={(value) => updateFilter('origem', value)}
-          value={currentFilters.origem || 'all'}
-        >
-          <SelectTrigger aria-label="Origem" className="h-9 min-w-32 w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Origem: todas</SelectItem>
-            {sourceOptions.map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          onValueChange={(value) => updateFilter('modelo', value)}
-          value={currentFilters.modelo || 'all'}
-        >
-          <SelectTrigger aria-label="Modelo" className="h-9 min-w-32 w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Modelo: todos</SelectItem>
-            {data.products.map((product) => (
-              <SelectItem key={product.id} value={product.id}>
-                {product.brand} {product.model}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          onValueChange={(value) => updateFilter('etiqueta', value)}
-          value={currentFilters.etiqueta || 'all'}
-        >
-          <SelectTrigger aria-label="Etiqueta" className="h-9 min-w-32 w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Etiqueta: todas</SelectItem>
-            {data.tagOptions.map((tag) => (
-              <SelectItem key={tag.id} value={tag.id}>
-                {tag.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+          <Select
+            onValueChange={(value) => updateFilter('modelo', value)}
+            value={currentFilters.modelo || 'all'}
+          >
+            <SelectTrigger
+              aria-label="Modelo"
+              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Modelo: todos</SelectItem>
+              {data.products.map((product) => (
+                <SelectItem key={product.id} value={product.id}>
+                  {product.brand} {product.model}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            onValueChange={(value) => updateFilter('etiqueta', value)}
+            value={currentFilters.etiqueta || 'all'}
+          >
+            <SelectTrigger
+              aria-label="Etiqueta"
+              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Etiqueta: todas</SelectItem>
+              {data.tagOptions.map((tag) => (
+                <SelectItem key={tag.id} value={tag.id}>
+                  {tag.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button asChild className="shrink-0">
+            <Link href="/contatos/novo">Novo lead</Link>
+          </Button>
+        </div>
+      </header>
 
       <section aria-label="Resumo do pipeline" className="space-y-1">
-        <p className="text-body font-semibold text-marinho">
-          {countLabel(openCount, 'negócio aberto', 'negócios abertos')}
-          {data.phase === 'vendas'
-            ? ` · ${countLabel(salesCount, 'venda no mês', 'vendas no mês')}`
-            : ''}
+        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] leading-5">
+          <span>
+            <strong className="font-bold text-marinho">{openCount}</strong>{' '}
+            <span className="text-texto2">
+              {openCount === 1 ? 'negócio aberto' : 'negócios abertos'}
+            </span>
+          </span>
+          {data.phase === 'vendas' ? (
+            <span>
+              <strong className="font-bold text-marinho">{salesCount}</strong>{' '}
+              <span className="text-texto2">
+                {salesCount === 1 ? 'venda no mês' : 'vendas no mês'}
+              </span>
+            </span>
+          ) : null}
         </p>
         {data.reachedOpenLimit ? (
           <p className="text-meta text-texto2">
@@ -520,10 +531,6 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
             >
               <header className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="flex min-w-0 items-center gap-2 truncate text-label">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full bg-marinho"
-                  />
                   <span className="truncate">{stage.name}</span>
                   <span className="text-meta font-normal text-texto2">
                     {stageCounts.get(stage.id) ?? 0}
@@ -620,7 +627,7 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
           <section
             aria-label="Ganho"
             className={cn(
-              'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-verde/8 p-3',
+              'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
               dropTarget === 'won' && 'ring-2 ring-verde',
             )}
             {...dropTargetProps('won')}

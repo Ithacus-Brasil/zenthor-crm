@@ -58,17 +58,23 @@ function LeadCard({
   unreadCount = 0,
   wonDateLabel,
 }: LeadCardProps) {
+  const hasMoveMenu = Boolean(onMoveStage || onMarkWon || onMarkLost);
+  const actionCount = Number(Boolean(conversationId)) + Number(hasMoveMenu);
+  const hasAvatar = assigneeKind === 'ai' || Boolean(assigneeName);
+  const actionWidth = actionCount * 28 + Math.max(0, actionCount - 1) * 4;
+  const headerReserve = actionCount
+    ? actionWidth + (hasAvatar ? 32 : 0)
+    : hasAvatar
+      ? 26
+      : 0;
+
   const content = (
     <>
-      <header className="flex items-center justify-between gap-2">
+      <header
+        className="flex min-w-0 items-center gap-2"
+        style={headerReserve ? { paddingRight: headerReserve } : undefined}
+      >
         <h3 className="min-w-0 truncate text-label">{name}</h3>
-        {assigneeKind === 'ai' ? (
-          <Avatar className="bg-marinho text-branco" name="IA" size={26} />
-        ) : assigneeKind === 'user' && assigneeName ? (
-          <Avatar name={assigneeName} size={26} />
-        ) : assigneeName ? (
-          <Avatar name={assigneeName} size={26} />
-        ) : null}
       </header>
       {model || source ? (
         <div className="mt-2 flex min-w-0 items-center gap-2">
@@ -82,14 +88,14 @@ function LeadCard({
           <span>{wonDateLabel}</span>
         </p>
       ) : nextAction ? (
-        <div className="mt-3 flex min-w-0 items-center gap-2 text-[13px] text-marinho">
+        <div className="mt-3 flex min-w-0 items-start gap-2 text-[13px] text-marinho">
           <Clock3
             aria-hidden="true"
-            className="shrink-0"
+            className="mt-0.5 shrink-0"
             size={14}
             strokeWidth={2}
           />
-          <span className="min-w-0 truncate">{nextAction}</span>
+          <span className="line-clamp-2 min-w-0 flex-1">{nextAction}</span>
           {unreadCount > 0 ? (
             <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-0.5 text-[11px] font-semibold text-branco">
               {unreadCount}
@@ -105,16 +111,10 @@ function LeadCard({
     </>
   );
 
-  const hasActions =
-    Boolean(conversationId) ||
-    Boolean(onMoveStage) ||
-    Boolean(onMarkWon) ||
-    Boolean(onMarkLost);
-
   return (
     <article
       className={cn(
-        'relative rounded-leadcard border border-fio bg-branco p-[14px] transition-colors',
+        'group relative rounded-leadcard border border-fio bg-branco p-[14px] transition-colors',
         className,
       )}
       data-slot="lead-card"
@@ -124,10 +124,7 @@ function LeadCard({
     >
       {contactId ? (
         <Link
-          className={cn(
-            'block rounded-control outline-none focus-visible:ring-2 focus-visible:ring-marinho',
-            hasActions && 'pr-8',
-          )}
+          className="block rounded-control outline-none focus-visible:ring-2 focus-visible:ring-marinho"
           href={`/contatos/${contactId}`}
         >
           {content}
@@ -135,8 +132,28 @@ function LeadCard({
       ) : (
         content
       )}
-      {hasActions ? (
-        <div className="absolute right-2 top-2 flex items-center gap-1">
+      {hasAvatar ? (
+        assigneeKind === 'ai' ? (
+          <Avatar
+            className="absolute right-[14px] top-[14px] bg-marinho text-branco"
+            name="IA"
+            size={26}
+          />
+        ) : assigneeName ? (
+          <Avatar
+            className="absolute right-[14px] top-[14px]"
+            name={assigneeName}
+            size={26}
+          />
+        ) : null
+      ) : null}
+      {actionCount > 0 ? (
+        <div
+          className={cn(
+            'pointer-events-none absolute top-[13px] flex items-center gap-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
+            hasAvatar ? 'right-[46px]' : 'right-[14px]',
+          )}
+        >
           {conversationId ? (
             <Button
               aria-label="Abrir conversa"
@@ -151,7 +168,7 @@ function LeadCard({
               </Link>
             </Button>
           ) : null}
-          {onMoveStage || onMarkWon || onMarkLost ? (
+          {hasMoveMenu ? (
             <details
               className="relative"
               onDragStart={(event) => event.preventDefault()}

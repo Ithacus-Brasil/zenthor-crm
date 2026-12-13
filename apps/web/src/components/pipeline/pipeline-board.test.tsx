@@ -140,6 +140,30 @@ beforeEach(() => {
 });
 
 describe('PipelineBoard', () => {
+  it('keeps filters in the header and uses the compact summary and neutral columns', () => {
+    render(<PipelineBoard data={data} />);
+
+    const header = screen
+      .getByRole('heading', { name: 'Pipeline' })
+      .closest('header');
+    expect(header?.querySelector('form')).not.toBeNull();
+    expect(header?.querySelector('a[href="/contatos/novo"]')).not.toBeNull();
+
+    const summary = screen.getByRole('region', {
+      name: 'Resumo do pipeline',
+    });
+    expect(summary.textContent).toContain('1 negócio aberto');
+    expect(summary.textContent).toContain('0 vendas no mês');
+    expect(summary.textContent).not.toContain('·');
+
+    const regularStage = screen.getByRole('region', { name: 'Novo lead' });
+    expect(regularStage.querySelector('h2 .size-2')).toBeNull();
+
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    expect(wonStage.className).toContain('bg-faixa/60');
+    expect(wonStage.querySelector('header .bg-verde')).not.toBeNull();
+  });
+
   it('hides the responsible filter without contacts.view_all', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<PipelineBoard data={data} />);
