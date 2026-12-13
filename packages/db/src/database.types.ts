@@ -1215,6 +1215,58 @@ export type Database = {
           },
         ];
       };
+      notifications: {
+        Row: {
+          body: string;
+          contact_id: string | null;
+          created_at: string;
+          id: string;
+          link: string | null;
+          read_at: string | null;
+          title: string;
+          type: Database['public']['Enums']['notification_type'];
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          read_at?: string | null;
+          title: string;
+          type: Database['public']['Enums']['notification_type'];
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          contact_id?: string | null;
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          read_at?: string | null;
+          title?: string;
+          type?: Database['public']['Enums']['notification_type'];
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       opening_hours: {
         Row: {
           closed: boolean;
@@ -2297,6 +2349,18 @@ export type Database = {
         Args: { p_fields: Json };
         Returns: boolean;
       };
+      ai_schedule_visit: {
+        Args: {
+          p_contact_id: string;
+          p_product_id?: string;
+          p_starts_at: string;
+        };
+        Returns: {
+          seller_id: string;
+          starts_at: string;
+          visit_id: string;
+        }[];
+      };
       ai_visit_cities_valid: { Args: { p_cities: string[] }; Returns: boolean };
       apply_history_contacts: {
         Args: { p_channel_id: string; p_contacts: Json };
@@ -2479,6 +2543,20 @@ export type Database = {
         Args: { p_channel_id: string; p_provider_message_id: string };
         Returns: undefined;
       };
+      handoff_contact: {
+        Args: {
+          p_conversation_id: string;
+          p_qualification_complete: boolean;
+          p_reason: string;
+          p_transition_client_id: string;
+        };
+        Returns: {
+          already_handed_off: boolean;
+          seller_id: string;
+          seller_name: string;
+          transition_message_id: string;
+        }[];
+      };
       has_permission: { Args: { p: string }; Returns: boolean };
       ingest_inbound_message: {
         Args: { p_channel_id: string; p_import?: boolean; p_message: Json };
@@ -2525,6 +2603,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      mark_notifications_read: {
+        Args: { p_ids?: string[] };
+        Returns: undefined;
+      };
       mark_visit_attended: { Args: { p_visit_id: string }; Returns: undefined };
       mark_visit_no_show: { Args: { p_visit_id: string }; Returns: string };
       mark_won: {
@@ -2550,6 +2632,10 @@ export type Database = {
       move_quick_reply: {
         Args: { p_direction: string; p_id: string };
         Returns: undefined;
+      };
+      pick_round_robin_seller: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
       };
       plan_visit_confirmations: {
         Args: { p_planned_at: string; p_send_m6: boolean; p_starts_at: string };
@@ -2727,6 +2813,13 @@ export type Database = {
         | 'sticker'
         | 'reaction'
         | 'unsupported';
+      notification_type:
+        | 'handoff'
+        | 'handoff_unassigned'
+        | 'back_in_stock'
+        | 'whatsapp_down'
+        | 'task_due'
+        | 'visit_today';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
       sale_delivery_type: 'store_pickup' | 'home_delivery';
@@ -2975,6 +3068,14 @@ export const Constants = {
         'sticker',
         'reaction',
         'unsupported',
+      ],
+      notification_type: [
+        'handoff',
+        'handoff_unassigned',
+        'back_in_stock',
+        'whatsapp_down',
+        'task_due',
+        'visit_today',
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],
