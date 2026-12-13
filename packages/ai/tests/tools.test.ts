@@ -389,6 +389,27 @@ describe('AI tools', () => {
     expect(result.contact).toEqual(makeContact());
   });
 
+  it.each([' Não informado ', 'NAO INFORMADA', 'Desconhecido', '  '])(
+    'leaves contact fields unchanged for placeholder %s',
+    async (value) => {
+      const contact = makeContact({ name: 'Paulo', city: 'Goiânia' });
+      const environment = makeEnvironment([PRODUCT], contact);
+      const result = await executeToolCall(
+        toolCall('update_contact', {
+          name: value,
+          city: value,
+          model_interest: null,
+        }),
+        environment,
+        makeConfig(),
+        [PRODUCT],
+      );
+
+      expect(environment.updateContact).toHaveBeenCalledWith({});
+      expect(result.contact).toEqual(contact);
+    },
+  );
+
   it('validates visit products and records handoff requests without executing handoff', async () => {
     const environment = makeEnvironment();
     const scheduled = await executeToolCall(

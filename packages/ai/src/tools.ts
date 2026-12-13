@@ -93,6 +93,12 @@ const modelDescription =
   'Nome do modelo exatamente como aparece em "Estoque disponível".';
 const colorDescription =
   'Cor exatamente como aparece em "Estoque disponível", ou null para todas.';
+const unchangedContactValues = new Set([
+  '',
+  'nao informado',
+  'nao informada',
+  'desconhecido',
+]);
 const objectSchema = (
   properties: Record<string, unknown>,
   required: string[],
@@ -223,6 +229,15 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
+function contactField(value: string | null, maxLength: number): string | undefined {
+  if (value === null) return undefined;
+  const trimmed = value.trim();
+  if (unchangedContactValues.has(normalizeSearchText(trimmed))) {
+    return undefined;
+  }
+  return trimmed.slice(0, maxLength) || undefined;
+}
+
 function resolveModel(
   value: string,
   inventory: InventoryItem[],
@@ -343,10 +358,10 @@ export async function executeToolCall(
         city?: string;
         modelInterestProductId?: string;
       } = {};
-      const name = args.name?.trim().slice(0, 80);
-      const city = args.city?.trim().slice(0, 60);
-      if (name) update.name = name;
-      if (city) update.city = city;
+      const name = contactField(args.name, 80);
+      const city = contactField(args.city, 60);
+      if (name !== undefined) update.name = name;
+      if (city !== undefined) update.city = city;
       if (modelInterest) {
         update.modelInterestProductId = modelInterest.productId;
       }
