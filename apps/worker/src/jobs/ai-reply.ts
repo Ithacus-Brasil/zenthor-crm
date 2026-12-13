@@ -714,14 +714,17 @@ export function createAiReplyHandler({
       }
 
       if (turnResult.error) {
-        await recordTurn(
-          new PgTurnRecorder(pool),
-          turnResult,
-          aiTurnId,
-          conversationId,
-        );
-        turnRecorded = true;
-        throw new Error(`AI agent turn failed: ${turnResult.error}`);
+        if (!turnResult.handoff) {
+          await recordTurn(
+            new PgTurnRecorder(pool),
+            turnResult,
+            aiTurnId,
+            conversationId,
+          );
+          turnRecorded = true;
+          throw new Error(`AI agent turn failed: ${turnResult.error}`);
+        }
+        turnResult = { ...turnResult, messages: [] };
       }
 
       const latestGuard = await loadGuardState(pool, conversationId);

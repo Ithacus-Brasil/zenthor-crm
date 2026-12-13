@@ -1181,6 +1181,68 @@ describe('ai.reply worker integration', () => {
     expect(handedOff[0]?.system_kind).not.toBe('ai_handling');
   });
 
+  it('hands off after a scheduled visit when the next provider round fails', async () => {
+    const { rows: settings } = await pool.query<{ visit_cities: string[] }>(
+      'select visit_cities from public.ai_settings where id = 1',
+    );
+    const visitCity = settings[0]?.visit_cities[0] ?? 'Goiânia';
+    const conversation = await createConversation({ city: visitCity });
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Quero marcar uma visita.',
+    });
+    const visitTime = await createVisitTime();
+    const provider = scriptedProvider(
+      toolResult('schedule_visit', {
+        starts_at: visitTime.toISOString(),
+        model: null,
+      }),
+      new Error('provider failed after scheduling'),
+    );
+
+    await expect(
+      invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(conversation.conversationId, messageId),
+      ),
+    ).resolves.toBeUndefined();
+
+    const { rows: visit } = await pool.query<{ status: string }>(
+      `select status::text
+       from public.visits
+       where contact_id = $1`,
+      [conversation.contactId],
+    );
+    expect(visit).toEqual([{ status: 'scheduled' }]);
+    const { rows: turn } = await pool.query<{ error: string }>(
+      `select error
+       from public.ai_turns
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(turn).toEqual([{ error: 'provider_error' }]);
+    const { rows: handoff } = await pool.query<{
+      ai_paused: boolean;
+      handoff_at: Date | null;
+    }>(
+      `select conversation.ai_paused, contact.handoff_at
+       from public.conversations as conversation
+       join public.contacts as contact on contact.id = conversation.contact_id
+       where conversation.id = $1`,
+      [conversation.conversationId],
+    );
+    expect(handoff[0]?.ai_paused).toBe(true);
+    expect(handoff[0]?.handoff_at).not.toBeNull();
+    const { rows: aiMessages } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(aiMessages).toHaveLength(1);
+  });
+
   it('processes an explicit handoff without moving the contact to ai_handling', async () => {
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId, {
