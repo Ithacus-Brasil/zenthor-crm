@@ -82,27 +82,19 @@ describe('mapAiLogRows', () => {
 });
 
 describe('loadAiLogSummary', () => {
-  it('counts turns and sums nullable prices from the São Paulo month start', async () => {
-    const turnsQuery = {
-      select: vi.fn(),
-      gte: vi.fn(async () => ({
-        data: [{ mode: 'test' }, { mode: 'live' }, { mode: 'test' }],
-        error: null,
-      })),
-    };
-    const usageQuery = {
-      select: vi.fn(),
-      gte: vi.fn(async () => ({
-        data: [{ cost_usd: 0.0004 }, { cost_usd: null }, { cost_usd: 0.0002 }],
-        error: null,
-      })),
-    };
-    turnsQuery.select.mockReturnValue(turnsQuery);
-    usageQuery.select.mockReturnValue(usageQuery);
+  it('uses the monthly summary RPC from the São Paulo month start', async () => {
     const supabase = {
-      from: vi.fn((table: string) =>
-        table === 'ai_turns' ? turnsQuery : usageQuery,
-      ),
+      rpc: vi.fn(async () => ({
+        data: [
+          {
+            live_turns: 1,
+            test_turns: 2,
+            cost_usd: 0.0006,
+            unpriced_calls: 1,
+          },
+        ],
+        error: null,
+      })),
     };
 
     const result = await loadAiLogSummary(
@@ -115,13 +107,8 @@ describe('loadAiLogSummary', () => {
       unpricedCalls: 1,
     });
     expect(result.costUsd).toBeCloseTo(0.0006, 10);
-    expect(turnsQuery.gte).toHaveBeenCalledWith(
-      'created_at',
-      '2026-12-01T03:00:00.000Z',
-    );
-    expect(usageQuery.gte).toHaveBeenCalledWith(
-      'created_at',
-      '2026-12-01T03:00:00.000Z',
-    );
+    expect(supabase.rpc).toHaveBeenCalledWith('ai_log_summary', {
+      p_since: '2026-12-01T03:00:00.000Z',
+    });
   });
 });

@@ -2284,6 +2284,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      ai_log_summary: {
+        Args: { p_since: string };
+        Returns: {
+          cost_usd: number;
+          live_turns: number;
+          test_turns: number;
+          unpriced_calls: number;
+        }[];
+      };
       ai_qualification_fields_valid: {
         Args: { p_fields: Json };
         Returns: boolean;

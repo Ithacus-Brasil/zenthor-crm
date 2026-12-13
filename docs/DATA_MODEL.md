@@ -113,6 +113,8 @@ Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security inv
 | `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb` (system prompt and messages snapshot), `output jsonb` (messages and dropped content), `tool_calls jsonb`, `handoff jsonb null`, `model`, `prompt_tokens`, `cached_prompt_tokens`, `completion_tokens`, `latency_ms`, `rounds`, `error`, `created_at` | AI-41. |
 | `ai_usage_events` | `id bigint`, `created_at`, `purpose` (`reply/transcription_auto/transcription_on_demand/test_reply`), `mode` (`live/test`), `model`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `audio_seconds numeric(10,3)`, `cost_usd numeric(12,6)`, `price_version`, nullable `conversation_id`/`user_id` FKs, `ai_turn_id uuid` soft reference (usage may be written before the turn row exists), `latency_ms`, `error` | Append-only usage and cost record for every provider call (D-39); service role can select/insert, not update/delete. |
 
+`ai_log_summary(p_since)` returns monthly turn and usage totals through a security-invoker RPC; RLS applies, so users without `ai.configure` see zero totals.
+
 ## 9. Infrastructure tables
 
 | Table | Columns |

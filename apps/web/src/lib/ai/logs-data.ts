@@ -156,25 +156,20 @@ export async function loadAiLogSummary(
   now = new Date(),
 ): Promise<AiLogSummary> {
   const since = monthStart(now);
-  const [turnsResult, usageResult] = await Promise.all([
-    supabase.from('ai_turns').select('mode').gte('created_at', since),
-    supabase
-      .from('ai_usage_events')
-      .select('cost_usd')
-      .gte('created_at', since),
-  ]);
+  const { data, error } = await supabase.rpc('ai_log_summary', {
+    p_since: since,
+  });
 
-  if (turnsResult.error || usageResult.error) {
+  if (error || !data?.[0]) {
     throw new Error('Could not load AI log summary.');
   }
 
-  const turns = turnsResult.data ?? [];
-  const usage = usageResult.data ?? [];
+  const summary = data[0];
   return {
-    responseCount: turns.filter(({ mode }) => mode === 'live').length,
-    testCount: turns.filter(({ mode }) => mode === 'test').length,
-    costUsd: usage.reduce((sum, { cost_usd }) => sum + (cost_usd ?? 0), 0),
-    unpricedCalls: usage.filter(({ cost_usd }) => cost_usd === null).length,
+    responseCount: Number(summary.live_turns),
+    testCount: Number(summary.test_turns),
+    costUsd: Number(summary.cost_usd),
+    unpricedCalls: Number(summary.unpriced_calls),
   };
 }
 
