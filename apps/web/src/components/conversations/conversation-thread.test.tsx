@@ -13,6 +13,7 @@ import {
   type ConversationMessageView,
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
+import type { TaskSendDraft } from '@/lib/tasks/types';
 
 const { loadGalleryMock, loadSavedFilesMock } = vi.hoisted(() => ({
   loadGalleryMock: vi.fn().mockResolvedValue([]),
@@ -89,6 +90,10 @@ function renderThread(
     ) => Promise<void>;
     onSetAiPaused?: (paused: boolean) => Promise<void>;
     onSetInbox?: (inbox: ConversationListRow['inbox']) => Promise<void>;
+    taskDraft?: TaskSendDraft | null;
+    taskCompletedNotice?: boolean;
+    onDiscardTask?: () => void;
+    onCompleteTask?: () => Promise<void>;
   } = {},
 ) {
   return render(
@@ -122,9 +127,65 @@ function renderThread(
         options.onSetAiPaused ?? vi.fn().mockResolvedValue(undefined)
       }
       onSetInbox={options.onSetInbox ?? vi.fn().mockResolvedValue(undefined)}
+      onDiscardTask={options.onDiscardTask}
+      onCompleteTask={options.onCompleteTask}
+      taskCompletedNotice={options.taskCompletedNotice}
+      taskDraft={options.taskDraft}
     />,
   );
 }
+
+describe('ConversationThread task drafts', () => {
+  it('prefills the composer, exposes discard, and shows task completion status', () => {
+    const onDiscardTask = vi.fn();
+    renderThread([], undefined, undefined, {
+      taskDraft: {
+        id: 'task-1',
+        title: 'Enviar mensagem',
+        contactId: 'contact-1',
+        body: 'Oi, Mariana!',
+        optedOut: false,
+      },
+      taskCompletedNotice: true,
+      onDiscardTask,
+    });
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+    expect(screen.getByText('Tarefa concluída.')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar.' }));
+    expect(onDiscardTask).toHaveBeenCalledOnce();
+  });
+
+  it('shows only task completion for an opted-out contact', () => {
+    const onCompleteTask = vi.fn().mockResolvedValue(undefined);
+    renderThread([], undefined, undefined, {
+      conversation: {
+        ...conversation,
+        contact: { ...conversation.contact!, opt_out: true },
+      } as ConversationListRow,
+      taskDraft: {
+        id: 'task-1',
+        title: 'Enviar mensagem',
+        contactId: 'contact-1',
+        body: 'Oi, Mariana!',
+        optedOut: true,
+      },
+      onCompleteTask,
+    });
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Enviar/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa' }));
+    expect(onCompleteTask).toHaveBeenCalledOnce();
+  });
+});
 
 describe('ConversationThread header', () => {
   it('omits empty stage and source values', () => {

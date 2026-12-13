@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import NextImage from 'next/image';
 import { Button } from '@/components/ui/button';
+import { InfoStrip } from '@/components/ui/modal';
 import { Textarea } from '@/components/ui/textarea';
 import { InventoryGalleryPicker } from '@/components/conversations/inventory-gallery-picker';
 import { QuickReplyPreview } from '@/components/quick-reply-preview';
@@ -61,7 +62,7 @@ type MediaSendKind = 'tray' | 'voice';
 type MessageComposerProps = {
   conversationId: string;
   disabled: boolean;
-  onSend: (body: string) => Promise<void>;
+  onSend: (body: string) => Promise<boolean | void>;
   onSendMedia: (
     attachments: readonly MediaAttachment[],
     caption: string,
@@ -71,6 +72,12 @@ type MessageComposerProps = {
     items: readonly ConversationPickerSendItem[],
   ) => Promise<void>;
   quickReplyContext?: QuickReplyContext;
+  initialDraft?: string | null;
+  onDiscardTask?: () => void;
+  onCompleteTask?: () => Promise<void>;
+  taskActionPending?: boolean;
+  taskOptedOut?: boolean;
+  taskTitle?: string | null;
 };
 
 type ActiveRecording = {
@@ -120,10 +127,17 @@ export const MessageComposer = forwardRef<
     onSendMedia,
     onSendGallery = ignoreGallerySend,
     quickReplyContext = {},
+    initialDraft,
+    onDiscardTask,
+    onCompleteTask,
+    taskActionPending = false,
+    taskOptedOut = false,
+    taskTitle,
   },
   ref,
 ) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialDraft ?? '');
+  const [sendingText, setSendingText] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
@@ -351,7 +365,7 @@ export const MessageComposer = forwardRef<
 
   useEffect(() => {
     recordingRequestRef.current += 1;
-    setValue('');
+    setValue(initialDraft ?? '');
     setGalleryOpen(false);
     closeQuickReplies();
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -368,7 +382,13 @@ export const MessageComposer = forwardRef<
       active.stream.getTracks().forEach((track) => track.stop());
       recordingRef.current = null;
     }
-  }, [abortAllMediaBatches, clearTray, closeQuickReplies, conversationId]);
+  }, [
+    abortAllMediaBatches,
+    clearTray,
+    closeQuickReplies,
+    conversationId,
+    initialDraft,
+  ]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -424,11 +444,19 @@ export const MessageComposer = forwardRef<
 
   async function submitMessage() {
     const body = value.trim();
-    if (!body || disabled) return;
+    if (!body || disabled || sendingText) return;
 
-    setValue('');
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    await onSend(body);
+    setSendingText(true);
+    try {
+      const sent = await onSend(body);
+      if (sent === false) return;
+      setValue('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    } catch {
+      showToast('Não foi possível enviar a mensagem.');
+    } finally {
+      setSendingText(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -615,6 +643,29 @@ export const MessageComposer = forwardRef<
 
   return (
     <div className="relative shrink-0 border-t border-fio bg-branco">
+      {taskTitle && !taskOptedOut ? (
+        <div className="px-4 pt-3">
+          <InfoStrip>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                Mensagem da tarefa &quot;{taskTitle}&quot; — revise antes de
+                enviar.
+              </span>
+              <Button
+                className="shrink-0 px-0 text-[12px] font-semibold underline underline-offset-2"
+                onClick={() => {
+                  setValue('');
+                  onDiscardTask?.();
+                }}
+                type="button"
+                variant="ghost"
+              >
+                Descartar.
+              </Button>
+            </div>
+          </InfoStrip>
+        </div>
+      ) : null}
       {toast ? (
         <p
           className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2 rounded-control bg-marinho px-4 py-2 text-[12px] font-medium text-branco shadow-floating"
@@ -775,7 +826,20 @@ export const MessageComposer = forwardRef<
         </section>
       ) : null}
 
-      {recording || sendingVoice || readyVoice ? (
+      {taskOptedOut ? (
+        <div className="space-y-3 px-4 py-4">
+          <InfoStrip>
+            Este contato não aceita mensagens pelo WhatsApp.
+          </InfoStrip>
+          <Button
+            disabled={taskActionPending}
+            onClick={() => void onCompleteTask?.()}
+            type="button"
+          >
+            {taskActionPending ? 'Concluindo…' : 'Concluir tarefa'}
+          </Button>
+        </div>
+      ) : recording || sendingVoice || readyVoice ? (
         <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">
           <span
             aria-hidden="true"
@@ -873,7 +937,7 @@ export const MessageComposer = forwardRef<
           <Textarea
             aria-label={ptBR.conversations.message.placeholder}
             className="max-h-32 min-h-10 resize-none rounded-2xl bg-fundo px-4 py-2.5 text-[14px]"
-            disabled={disabled}
+            disabled={disabled || sendingText}
             onChange={(event) => {
               const nextValue = event.target.value;
               setValue(nextValue);
@@ -966,7 +1030,7 @@ export const MessageComposer = forwardRef<
             <Button
               aria-label={ptBR.conversations.message.send}
               className="size-10 shrink-0 rounded-full p-0"
-              disabled={disabled}
+              disabled={disabled || sendingText}
               size="icon"
               type="submit"
             >

@@ -1,0 +1,300 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConversationsWorkspace } from './conversations-workspace';
+import type { TaskSendDraft } from '@/lib/tasks/types';
+import type { ConversationListRow } from '@/lib/conversations/query';
+import type { VisitDialogData } from '@/lib/agenda/page-data';
+
+const mocks = vi.hoisted(() => {
+  const channel = {
+    on: vi.fn(),
+    subscribe: vi.fn(),
+  };
+  channel.on.mockReturnValue(channel);
+  channel.subscribe.mockReturnValue(channel);
+
+  const messageQuery = {
+    insert: vi.fn(),
+    select: vi.fn(),
+    single: vi.fn().mockResolvedValue({
+      data: { id: 'saved-message' },
+      error: null,
+    }),
+    update: vi.fn(),
+    eq: vi.fn(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    limit: vi.fn(),
+    ilike: vi.fn(),
+  };
+  messageQuery.insert.mockReturnValue(messageQuery);
+  messageQuery.select.mockReturnValue(messageQuery);
+  messageQuery.update.mockReturnValue(messageQuery);
+  messageQuery.eq.mockReturnValue(messageQuery);
+  messageQuery.limit.mockReturnValue(messageQuery);
+  messageQuery.ilike.mockReturnValue(messageQuery);
+
+  const supabase = {
+    from: vi.fn(() => messageQuery),
+    channel: vi.fn(() => channel),
+    removeChannel: vi.fn().mockResolvedValue(undefined),
+    rpc: vi.fn().mockResolvedValue({ error: null }),
+  };
+
+  return {
+    completeTask: vi.fn().mockResolvedValue({ ok: true }),
+    search: '?tarefa=task-1',
+    pathname: '/conversas',
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    fetchMessage: vi.fn().mockResolvedValue({
+      id: 'saved-message',
+      seq: 1,
+      conversation_id: 'conversation-1',
+      direction: 'out',
+      sender_kind: 'user',
+      sender_user_id: 'seller-1',
+      type: 'text',
+      status: 'queued',
+      created_at: '2026-12-14T15:00:00.000Z',
+      client_id: 'client-1',
+      media_path: null,
+      media_file_name: null,
+      media_mime: null,
+      media_size: null,
+      media_status: 'none',
+      media_duration_s: null,
+      body: 'Oi, Mariana!',
+      caption: null,
+      location: null,
+      error: null,
+      wa_timestamp: null,
+      transcript: null,
+      quoted_message_id: null,
+      quoted_provider_message_id: null,
+      source_media_id: null,
+      saved_file_id: null,
+      provider_message_id: null,
+      edited_at: null,
+      sender: { id: 'seller-1', full_name: 'Eduardo Ferreira' },
+    }),
+    messageQuery,
+    supabase,
+    channel,
+  };
+});
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mocks.pathname,
+  useRouter: () => ({
+    push: mocks.push,
+    replace: mocks.replace,
+    refresh: mocks.refresh,
+  }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: () => mocks.supabase,
+}));
+
+vi.mock('@/app/(app)/tarefas/actions', () => ({
+  completeTaskFromConversationAction: mocks.completeTask,
+}));
+
+vi.mock('@/lib/conversations/query', () => ({
+  fetchConversationById: vi.fn().mockResolvedValue(null),
+  fetchConversationMessageById: mocks.fetchMessage,
+  fetchConversationMessages: vi.fn().mockResolvedValue({
+    rows: [],
+    hasMore: false,
+    cursor: null,
+  }),
+  fetchConversationPage: vi.fn().mockResolvedValue({
+    rows: [],
+    hasMore: false,
+    cursor: null,
+  }),
+  fetchUnreadConversationCount: vi.fn().mockResolvedValue(0),
+  signConversationMessageDownloadUrl: vi.fn().mockResolvedValue(null),
+  signConversationMessageMedia: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/components/conversations/conversation-filters', () => ({
+  ConversationFiltersToolbar: () => null,
+}));
+
+vi.mock('@/components/conversations/conversation-list', () => ({
+  ConversationList: () => null,
+}));
+
+vi.mock('@/components/conversations/contact-panel', () => ({
+  ContactPanel: () => null,
+}));
+
+vi.mock('@/components/conversations/conversation-thread', () => ({
+  ConversationThread: ({
+    onSend,
+    onDiscardTask,
+    taskDraft,
+    taskCompletedNotice,
+  }: {
+    onSend: (body: string) => Promise<boolean>;
+    onDiscardTask: () => void;
+    taskDraft: TaskSendDraft | null;
+    taskCompletedNotice: boolean;
+  }) =>
+    createElement(
+      'div',
+      null,
+      taskDraft ? createElement('p', null, taskDraft.body) : null,
+      createElement(
+        'button',
+        {
+          onClick: () => {
+            if (taskDraft) void onSend(taskDraft.body);
+          },
+          type: 'button',
+        },
+        'Enviar rascunho',
+      ),
+      createElement(
+        'button',
+        { onClick: onDiscardTask, type: 'button' },
+        'Descartar tarefa',
+      ),
+      taskCompletedNotice
+        ? createElement('p', null, 'Tarefa concluída.')
+        : null,
+    ),
+}));
+
+const conversation = {
+  id: 'conversation-1',
+  channel_id: 'channel-1',
+  contact_id: 'contact-1',
+  inbox: 'sales',
+  unread_count: 0,
+  last_message_at: null,
+  last_message_preview: null,
+  last_message_direction: null,
+  ai_paused: false,
+  contact_typing_at: null,
+  contact: {
+    id: 'contact-1',
+    name: 'Mariana Costa',
+    phone_e164: '+5511999001008',
+    city: null,
+    created_at: '2026-12-01T15:00:00.000Z',
+    stage_id: 'stage-1',
+    stage_entered_at: '2026-12-01T15:00:00.000Z',
+    assignee_kind: 'user',
+    assignee_user_id: 'seller-1',
+    source_type: null,
+    model_interest_id: null,
+    opt_out: false,
+    stage: null,
+    assignee: { id: 'seller-1', full_name: 'Eduardo Ferreira' },
+    model: null,
+  },
+} as ConversationListRow;
+
+const taskDraft: TaskSendDraft = {
+  id: 'task-1',
+  title: 'Enviar mensagem',
+  contactId: 'contact-1',
+  body: 'Oi, Mariana!',
+  optedOut: false,
+};
+
+function renderWorkspace() {
+  vi.stubGlobal('crypto', { randomUUID: () => 'client-1' });
+  return render(
+    <ConversationsWorkspace
+      canReassign={false}
+      currentUserId="seller-1"
+      currentUserName="Eduardo Ferreira"
+      currentUserRoleKey="seller"
+      filters={{ f: 'all', inbox: 'sales' }}
+      hasMoreMessages={false}
+      hasMoreRows={false}
+      initialMessageCursor={null}
+      initialMessages={[]}
+      loadError={false}
+      messageLoadError={false}
+      otherUnreadCount={0}
+      products={[]}
+      profiles={[]}
+      rowCursor={null}
+      rows={[conversation]}
+      selectedConversation={conversation}
+      selectedVisit={null}
+      stages={[]}
+      storeName="Zenthor EV"
+      tags={[]}
+      taskDraft={taskDraft}
+      unreadCount={0}
+      visitDialogData={{} as VisitDialogData}
+      lostReasons={[]}
+    />,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+  mocks.search = '?tarefa=task-1';
+  mocks.messageQuery.single.mockResolvedValue({
+    data: { id: 'saved-message' },
+    error: null,
+  });
+});
+
+describe('ConversationsWorkspace assisted task send', () => {
+  it('discards the draft without sending or completing the task', async () => {
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    expect(screen.getByText(taskDraft.body)).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Descartar tarefa' }));
+
+    expect(screen.queryByText(taskDraft.body)).toBeNull();
+    expect(mocks.messageQuery.single).not.toHaveBeenCalled();
+    expect(mocks.completeTask).not.toHaveBeenCalled();
+    expect(mocks.replace).toHaveBeenCalledWith('/conversas', { scroll: false });
+  });
+
+  it('completes the task only after its outbound message is persisted', async () => {
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    expect(mocks.messageQuery.single).not.toHaveBeenCalled();
+    expect(mocks.completeTask).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Enviar rascunho' }));
+
+    await waitFor(() => {
+      expect(mocks.messageQuery.single).toHaveBeenCalledOnce();
+      expect(mocks.messageQuery.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: taskDraft.body,
+          conversation_id: conversation.id,
+          status: 'queued',
+        }),
+      );
+      expect(mocks.completeTask).toHaveBeenCalledWith(
+        taskDraft.id,
+        conversation.id,
+      );
+      expect(screen.getByText('Tarefa concluída.')).not.toBeNull();
+    });
+    expect(mocks.messageQuery.single.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.completeTask.mock.invocationCallOrder[0]!,
+    );
+    expect(mocks.replace).toHaveBeenCalledWith('/conversas', { scroll: false });
+  });
+});

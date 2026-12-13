@@ -91,6 +91,111 @@ afterEach(() => {
 const noopSendMedia = vi.fn().mockResolvedValue(undefined);
 
 describe('MessageComposer', () => {
+  it('prefills a task message and discards it without sending', () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onDiscardTask = vi.fn();
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onDiscardTask={onDiscardTask}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar.' }));
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+    expect(onDiscardTask).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('sends the edited task draft and clears it only after send succeeds', async () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Oi, Mariana! Revisei a mensagem.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith('Oi, Mariana! Revisei a mensagem.'),
+    );
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('keeps the task draft when sending fails', async () => {
+    const onSend = vi.fn().mockResolvedValue(false);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Oi, Mariana!'));
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('offers only task completion when the opted-out contact cannot receive messages', () => {
+    const onSend = vi.fn();
+    const onCompleteTask = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled
+        initialDraft="Não enviar"
+        onCompleteTask={onCompleteTask}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskOptedOut
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByText(/não aceita mensagens pelo WhatsApp/),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa' }));
+    expect(onCompleteTask).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('does not submit Enter while an IME composition is active', () => {
     const onSend = vi.fn().mockResolvedValue(undefined);
     render(

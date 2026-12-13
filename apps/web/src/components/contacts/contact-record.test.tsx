@@ -7,6 +7,7 @@ import type { OpeningHours } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { ContactRecord, ContactStageStepper } from './contact-record';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
+import type { ContactTaskSummary } from '@/lib/tasks/page-data';
 
 const {
   refresh,
@@ -43,6 +44,16 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
   updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/app/(app)/tarefas/actions', () => ({
+  searchTaskContactsAction: vi.fn(),
+  saveTaskAction: vi.fn(),
+  updateTaskStatusAction: vi.fn(),
+}));
+
+vi.mock('@/components/tasks/task-dialog', () => ({
+  TaskDialog: () => null,
 }));
 
 vi.mock('@/app/(app)/agenda/actions', () => ({
@@ -236,6 +247,7 @@ const baseProps = {
   salesConversationId: 'conversation-1',
   visitDialogData,
   nextVisit: null,
+  contactTasks: { open: [], done: [] } satisfies ContactTaskSummary,
   canReassign: true,
   canClaim: false,
   updateAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -307,6 +319,8 @@ describe('ContactRecord header actions', () => {
 
     expect(screen.queryByText('Visitas e tarefas chegam em breve.')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Etapa' })).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Tarefas' })).not.toBeNull();
+    expect(screen.getByText('Nenhuma tarefa aberta.')).not.toBeNull();
   });
 
   it('formats the phone and uses design tags and default-size header actions', () => {

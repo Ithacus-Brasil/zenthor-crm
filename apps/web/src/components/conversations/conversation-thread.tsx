@@ -51,6 +51,7 @@ import type {
 } from '@/lib/conversations/query';
 import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import type { QuickReplyContext } from '@/lib/conversations/quick-replies';
+import type { TaskSendDraft } from '@/lib/tasks/types';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   MessageComposer,
@@ -106,7 +107,13 @@ type ConversationThreadProps = {
   onReachedBottom: (distanceFromBottom: number) => void;
   onScrollDistanceChange: (distanceFromBottom: number) => void;
   onDownloadDocument: (message: ConversationMessageView) => void;
-  onSend: (body: string) => Promise<void>;
+  onSend: (body: string) => Promise<boolean | void>;
+  taskDraft?: TaskSendDraft | null;
+  taskCompletedNotice?: boolean;
+  taskActionError?: string | null;
+  taskActionPending?: boolean;
+  onDiscardTask?: () => void;
+  onCompleteTask?: () => Promise<void>;
   onSendMedia: (
     attachments: readonly MediaAttachment[],
     caption: string,
@@ -592,6 +599,12 @@ export function ConversationThread({
   onEditMessage,
   onSetAiPaused,
   onSetInbox,
+  taskDraft,
+  taskCompletedNotice = false,
+  taskActionError,
+  taskActionPending = false,
+  onDiscardTask,
+  onCompleteTask,
 }: ConversationThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<MessageComposerHandle>(null);
@@ -1163,7 +1176,7 @@ export function ConversationThread({
         ) : null}
       </Dialog>
 
-      {contact?.opt_out ? (
+      {contact?.opt_out && !taskDraft ? (
         <p
           className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-[13px] text-texto2"
           role="note"
@@ -1171,14 +1184,36 @@ export function ConversationThread({
           {ptBR.conversations.message.optOutNotice}
         </p>
       ) : null}
+      {taskCompletedNotice ? (
+        <p
+          className="shrink-0 bg-verde/12 px-5 py-2 text-center text-[13px] text-verde"
+          role="status"
+        >
+          Tarefa concluída.
+        </p>
+      ) : null}
+      {taskActionError ? (
+        <p
+          className="shrink-0 bg-branco px-5 py-2 text-center text-[13px] text-alerta"
+          role="alert"
+        >
+          {taskActionError}
+        </p>
+      ) : null}
       <MessageComposer
         conversationId={conversation.id}
         disabled={Boolean(contact?.opt_out)}
+        initialDraft={taskDraft?.body}
+        onCompleteTask={onCompleteTask}
+        onDiscardTask={onDiscardTask}
         onSend={onSend}
         onSendMedia={onSendMedia}
         onSendGallery={onSendGallery}
         quickReplyContext={quickReplyContext}
         ref={composerRef}
+        taskActionPending={taskActionPending}
+        taskOptedOut={Boolean(taskDraft?.optedOut || contact?.opt_out)}
+        taskTitle={taskDraft?.title}
       />
     </section>
   );

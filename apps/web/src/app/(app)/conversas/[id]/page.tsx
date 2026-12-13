@@ -9,6 +9,10 @@ import {
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
 import { createClient } from '@/lib/supabase/server';
+import { resolveQuickReply } from '@/lib/conversations/quick-replies';
+import { productLabel } from '@/lib/inventory/product-label';
+import { taskIdSchema } from '@/lib/tasks/schemas';
+import type { TaskSendDraft } from '@/lib/tasks/types';
 
 type ConversationPageProps = {
   params: Promise<{ id: string }>;
@@ -47,6 +51,41 @@ export default async function ConversationPage({
         ? loadNextScheduledVisit(supabase, data.selected.contact.id)
         : Promise.resolve(null),
     ]);
+  const requestedTaskId = Array.isArray(rawParams.tarefa)
+    ? rawParams.tarefa[0]
+    : rawParams.tarefa;
+  const validTaskId = taskIdSchema.safeParse(requestedTaskId);
+  const taskResult =
+    validTaskId.success && data.selected.contact
+      ? await supabase
+          .from('tasks')
+          .select('id, title, status, contact_id, suggested_message')
+          .eq('id', validTaskId.data)
+          .maybeSingle()
+      : { data: null, error: null };
+  let taskDraft: TaskSendDraft | null = null;
+  const task = taskResult.data;
+  const contact = data.selected.contact;
+  if (
+    task &&
+    contact &&
+    task.status === 'open' &&
+    task.contact_id === contact.id &&
+    task.suggested_message?.trim()
+  ) {
+    const model = contact.model ? productLabel(contact.model) : null;
+    taskDraft = {
+      id: task.id,
+      title: task.title,
+      contactId: contact.id,
+      body: resolveQuickReply(task.suggested_message, {
+        contactName: contact.name,
+        model,
+        storeName: storeSettings.data?.store_name ?? null,
+      }).text,
+      optedOut: contact.opt_out,
+    };
+  }
 
   return (
     <ConversationsWorkspace
@@ -68,6 +107,7 @@ export default async function ConversationPage({
       rows={data.rows}
       selectedConversation={data.selected}
       selectedVisit={selectedVisit}
+      taskDraft={taskDraft}
       stages={data.stages}
       storeName={storeSettings.data?.store_name ?? null}
       tags={data.tags}

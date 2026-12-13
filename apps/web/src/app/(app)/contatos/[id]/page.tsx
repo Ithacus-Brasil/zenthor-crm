@@ -9,6 +9,7 @@ import {
   loadNextScheduledVisit,
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
+import { loadContactTasks } from '@/lib/tasks/page-data';
 import type { ActivityLookups } from '@/lib/contacts/activities';
 import type { PipelineProductOption } from '@/lib/pipeline/page-data';
 import type { ContactFormProduct } from '@/components/contacts/contact-form';
@@ -47,9 +48,10 @@ export default async function ContactPage({
     notFound();
   }
 
-  const [visitDialogData, nextVisit] = await Promise.all([
+  const [visitDialogData, nextVisit, contactTasks] = await Promise.all([
     loadVisitDialogData(supabase, user.id, user.permissions),
     loadNextScheduledVisit(supabase, contact.id),
+    loadContactTasks(supabase, contact.id),
   ]);
 
   const [
@@ -362,6 +364,7 @@ export default async function ContactPage({
       salesConversationId={salesConversationResult.data?.id ?? null}
       visitDialogData={visitDialogData}
       nextVisit={nextVisit}
+      contactTasks={contactTasks}
       showTagsNotice={aviso === 'etiquetas'}
       sourceDetails={activeDetails}
       stages={activeStages}

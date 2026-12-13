@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { completeTaskFromConversationAction } from '@/app/(app)/tarefas/actions';
 import { ConversationFiltersToolbar } from '@/components/conversations/conversation-filters';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { ContactPanel } from '@/components/conversations/contact-panel';
@@ -58,6 +60,7 @@ import type {
 } from '@/lib/inventory/gallery';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import type { TaskSendDraft } from '@/lib/tasks/types';
 
 type ConversationsWorkspaceProps = {
   filters: ConversationFilters;
@@ -78,6 +81,7 @@ type ConversationsWorkspaceProps = {
   tags: ConversationTagOption[];
   selectedConversation: ConversationListRow | null;
   selectedVisit: AgendaVisit | null;
+  taskDraft?: TaskSendDraft | null;
   visitDialogData: VisitDialogData;
   initialMessages: ConversationMessageRow[];
   initialMessageCursor: { createdAt: string; seq: number } | null;
@@ -347,6 +351,7 @@ export function ConversationsWorkspace({
   tags,
   selectedConversation,
   selectedVisit,
+  taskDraft = null,
   visitDialogData,
   initialMessages,
   initialMessageCursor,
@@ -355,6 +360,9 @@ export function ConversationsWorkspace({
   messageLoadError: initialMessageLoadError,
 }: ConversationsWorkspaceProps) {
   const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [rows, setRows] = useState(initialRows);
   const [activeConversationState, setActiveConversationState] =
     useState(selectedConversation);
@@ -378,9 +386,14 @@ export function ConversationsWorkspace({
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [now, setNow] = useState(0);
+  const [assistedTask, setAssistedTask] = useState(taskDraft);
+  const [taskCompletedNotice, setTaskCompletedNotice] = useState(false);
+  const [taskActionError, setTaskActionError] = useState<string | null>(null);
+  const [taskActionPending, setTaskActionPending] = useState(false);
   const scrollDistanceFromBottomRef = useRef(0);
   const mediaRefreshAttemptsRef = useRef(new Set<string>());
   const pendingMediaCleanupByPathRef = useRef(new Map<string, Promise<void>>());
+  const taskCompletionTimerRef = useRef<number | null>(null);
   const selectedId = selectedConversation?.id ?? null;
   const activeConversation =
     activeConversationState?.id === selectedId
@@ -406,6 +419,67 @@ export function ConversationsWorkspace({
   useEffect(() => {
     setActiveConversationState(selectedConversation);
   }, [selectedConversation, selectedId]);
+
+  useEffect(() => {
+    setAssistedTask(taskDraft);
+    setTaskActionError(null);
+    if (taskDraft) setTaskCompletedNotice(false);
+  }, [selectedId, taskDraft]);
+
+  useEffect(
+    () => () => {
+      if (taskCompletionTimerRef.current) {
+        window.clearTimeout(taskCompletionTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const clearTaskQuery = useCallback(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (!params.has('tarefa')) return;
+    params.delete('tarefa');
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, router, searchParams]);
+
+  const discardAssistedTask = useCallback(() => {
+    setAssistedTask(null);
+    setTaskActionError(null);
+    clearTaskQuery();
+  }, [clearTaskQuery]);
+
+  const completeAssistedTask = useCallback(async () => {
+    if (!assistedTask || !activeConversation) return;
+    setTaskActionPending(true);
+    setTaskActionError(null);
+    try {
+      const result = await completeTaskFromConversationAction(
+        assistedTask.id,
+        activeConversation.id,
+      );
+      if ('error' in result) {
+        setTaskActionError(result.error);
+        return;
+      }
+      setAssistedTask(null);
+      setTaskCompletedNotice(true);
+      if (taskCompletionTimerRef.current) {
+        window.clearTimeout(taskCompletionTimerRef.current);
+      }
+      taskCompletionTimerRef.current = window.setTimeout(() => {
+        setTaskCompletedNotice(false);
+        taskCompletionTimerRef.current = null;
+      }, 5000);
+      clearTaskQuery();
+    } catch {
+      setTaskActionError('Não foi possível concluir a tarefa.');
+    } finally {
+      setTaskActionPending(false);
+    }
+  }, [activeConversation, assistedTask, clearTaskQuery]);
 
   useEffect(() => {
     let active = true;
@@ -995,13 +1069,13 @@ export function ConversationsWorkspace({
   );
 
   const sendMessage = useCallback(
-    async (body: string) => {
+    async (body: string): Promise<boolean> => {
       if (
         !activeConversation ||
         activeConversation.contact?.opt_out ||
         !body.trim()
       ) {
-        return;
+        return false;
       }
 
       const clientId = crypto.randomUUID();
@@ -1016,9 +1090,15 @@ export function ConversationsWorkspace({
 
       try {
         const saved = await persistOutboundMessage(optimistic);
-        if (saved) {
-          setMessages((current) => mergeRealtimeMessage(current, saved));
+        if (!saved) throw new Error('Message was not saved');
+        setMessages((current) => mergeRealtimeMessage(current, saved));
+        if (
+          assistedTask &&
+          assistedTask.contactId === activeConversation.contact?.id
+        ) {
+          await completeAssistedTask();
         }
+        return true;
       } catch {
         setMessages((current) =>
           mergeRealtimeMessage(current, {
@@ -1026,10 +1106,13 @@ export function ConversationsWorkspace({
             status: 'failed',
           }),
         );
+        return false;
       }
     },
     [
       activeConversation,
+      assistedTask,
+      completeAssistedTask,
       currentUserId,
       currentUserName,
       persistOutboundMessage,
@@ -1534,6 +1617,12 @@ export function ConversationsWorkspace({
             onSendGallery={sendGallery}
             onSetAiPaused={setConversationAiPaused}
             onSetInbox={setConversationInbox}
+            onCompleteTask={completeAssistedTask}
+            onDiscardTask={discardAssistedTask}
+            taskActionError={taskActionError}
+            taskActionPending={taskActionPending}
+            taskCompletedNotice={taskCompletedNotice}
+            taskDraft={assistedTask}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-fundo text-[13px] text-texto2">

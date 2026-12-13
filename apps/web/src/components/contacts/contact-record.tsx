@@ -31,6 +31,7 @@ import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { Tag } from '@/components/ui/tag';
 import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
+import { ContactTasksCard } from '@/components/tasks/contact-tasks-card';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -62,6 +63,7 @@ import type {
   PipelineLostReasonOption,
   PipelineProductOption,
 } from '@/lib/pipeline/page-data';
+import type { ContactTaskSummary } from '@/lib/tasks/page-data';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import { saoPauloToday } from '@/lib/pipeline/board';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -124,6 +126,7 @@ type ContactRecordProps = {
   salesConversationId: string | null;
   visitDialogData: VisitDialogData;
   nextVisit: AgendaVisit | null;
+  contactTasks: ContactTaskSummary;
   canReassign: boolean;
   canClaim: boolean;
   updateAction: ContactFormAction;
@@ -671,6 +674,7 @@ export function ContactRecord({
   salesConversationId,
   visitDialogData,
   nextVisit,
+  contactTasks,
   canReassign,
   canClaim,
   updateAction,
@@ -971,6 +975,20 @@ export function ContactRecord({
             }}
             data={visitDialogData}
             visit={nextVisit}
+          />
+          <ContactTasksCard
+            contact={{
+              id: contact.id,
+              name: contact.name,
+              phone: contact.phone_e164,
+              modelInterestId: contact.model_interest_id,
+              assigneeUserId: contact.assignee_user_id,
+              assigneeName: contact.assignee_user_id
+                ? (profileNames.get(contact.assignee_user_id) ?? null)
+                : null,
+            }}
+            data={visitDialogData}
+            tasks={contactTasks}
           />
           <ContactBusinessCard
             contact={contact}
