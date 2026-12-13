@@ -1039,10 +1039,9 @@ describe('ai.reply worker integration', () => {
       makeJob(conversation.conversationId, firstMessageId, 'job-audio-a'),
     );
     const { rows: seqs } = await pool.query<{
-      audio_seq: number;
-      reply_seq: number;
+      reply_after_audio: boolean;
     }>(
-      `select audio.seq as audio_seq, reply.seq as reply_seq
+      `select reply.seq > audio.seq as reply_after_audio
        from public.messages as audio
        cross join public.messages as reply
        where audio.id = $1
@@ -1051,7 +1050,7 @@ describe('ai.reply worker integration', () => {
          and reply.sender_kind = 'ai'`,
       [audioMessageId],
     );
-    expect(seqs[0]?.reply_seq).toBeGreaterThan(seqs[0]?.audio_seq ?? 0);
+    expect(seqs[0]?.reply_after_audio).toBe(true);
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
@@ -1064,11 +1063,7 @@ describe('ai.reply worker integration', () => {
       const provider = scriptedProvider(finalResult(['Resposta B']));
       await invokeReply(
         createAiReplyHandler({ createProvider: () => provider }),
-        makeJob(
-          conversation.conversationId,
-          audioMessageId,
-          'job-audio-b',
-        ),
+        makeJob(conversation.conversationId, audioMessageId, 'job-audio-b'),
       );
 
       expect(provider.transcriptionRequests).toHaveLength(1);
