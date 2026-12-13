@@ -186,6 +186,7 @@ function PanelContents({
           aria-label={copy.composerPlaceholder}
           className="max-h-32 min-h-10 resize-none bg-branco py-2 text-[13px]"
           disabled={composerDisabled}
+          maxLength={2000}
           onChange={(event) => onComposerChange(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={copy.composerPlaceholder}
@@ -237,8 +238,14 @@ export function AiTestChatPanel({
 
   async function send(event?: React.FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const text = composer;
-    if (!text || waiting || handoffNotice !== null || transcript.length >= 40) {
+    const text = composer.trim();
+    if (
+      !text ||
+      text.length > 2000 ||
+      waiting ||
+      handoffNotice !== null ||
+      transcript.length >= 40
+    ) {
       return;
     }
 

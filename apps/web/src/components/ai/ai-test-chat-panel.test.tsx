@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAiTestTurnAction } from '@/app/(app)/ia/test-chat-actions';
@@ -214,6 +220,48 @@ describe('AiTestChatPanel', () => {
       (screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it.each([
+    ['empty after trimming', '   '],
+    ['over 2000 characters', 'x'.repeat(2001)],
+  ])('does not append or send input that is %s', (_, text) => {
+    render(<AiTestChatPanel enabled visible />);
+    const composer = screen.getByRole('textbox', {
+      name: 'Escreva como se fosse o cliente',
+    }) as HTMLTextAreaElement;
+
+    expect(composer.maxLength).toBe(2000);
+    fireEvent.change(composer, { target: { value: text } });
+    fireEvent.submit(composer.closest('form')!);
+
+    expect(runAiTestTurnAction).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Escreva como se fosse um cliente para ver como a IA responde.',
+      ),
+    ).toBeTruthy();
+    expect(composer.value).toBe(text);
+  });
+
+  it('accepts a message of exactly 2000 trimmed characters', async () => {
+    vi.mocked(runAiTestTurnAction).mockResolvedValue(reply);
+    const text = 'x'.repeat(2000);
+    render(<AiTestChatPanel enabled visible />);
+    const composer = screen.getByRole('textbox', {
+      name: 'Escreva como se fosse o cliente',
+    }) as HTMLTextAreaElement;
+
+    fireEvent.change(composer, { target: { value: text } });
+    fireEvent.submit(composer.closest('form')!);
+
+    await waitFor(() =>
+      expect(runAiTestTurnAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transcript: [{ role: 'customer', text }],
+        }),
+      ),
+    );
   });
 
   it('does not show the panel entry point on the records route', () => {
