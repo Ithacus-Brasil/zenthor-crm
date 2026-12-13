@@ -246,7 +246,8 @@ function customerMentionedModel(
   const firstToken = name.split(' ')[0];
   if (!name || !firstToken) return false;
 
-  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escape = (value: string) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const phrasePattern = new RegExp(`\\b${escape(name)}\\b`, 'u');
   const tokenPattern = new RegExp(`\\b${escape(firstToken)}\\b`, 'u');
   const firstTokenIsUnique = inventory.every(

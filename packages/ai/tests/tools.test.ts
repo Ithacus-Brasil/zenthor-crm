@@ -547,7 +547,7 @@ describe('AI tools', () => {
       [unavailableProduct],
     );
 
-    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(result.result).toEqual({ error: 'out_of_stock' });
     expect(environment.updateContact).not.toHaveBeenCalled();
   });
 
