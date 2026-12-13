@@ -34,6 +34,7 @@ async function main(): Promise<void> {
     waSyncFullHistory: config.WA_SYNC_FULL_HISTORY,
     supabaseUrl: config.SUPABASE_URL,
     serviceRoleKey: config.SUPABASE_SERVICE_ROLE_KEY,
+    aiDebounceMs: config.AI_DEBOUNCE_MS,
     fakeConnectDelayMs: config.FAKE_CONNECT_DELAY_MS,
     pollIntervalMs: 5000,
     logger,

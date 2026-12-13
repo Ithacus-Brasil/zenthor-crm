@@ -34,6 +34,7 @@ export type ChannelServiceOptions = {
   waSyncFullHistory?: WorkerConfig['WA_SYNC_FULL_HISTORY'];
   supabaseUrl?: WorkerConfig['SUPABASE_URL'];
   serviceRoleKey?: WorkerConfig['SUPABASE_SERVICE_ROLE_KEY'];
+  aiDebounceMs?: WorkerConfig['AI_DEBOUNCE_MS'];
   fakeConnectDelayMs: number;
   pollIntervalMs?: number;
   logger: Logger;
@@ -139,6 +140,7 @@ export class ChannelService {
       pool: this.options.pool,
       channelId: channel.id,
       logger: this.options.logger,
+      aiDebounceMs: this.options.aiDebounceMs,
     });
     this.provider = createChannelProvider(
       this.options.providerType,

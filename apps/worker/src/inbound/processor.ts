@@ -9,11 +9,20 @@ import type {
 } from '../channel/types.js';
 
 const DEFAULT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
+const AI_REPLY_MESSAGE_TYPES = new Set<InboundMessage['type']>([
+  'text',
+  'image',
+  'audio',
+  'video',
+  'document',
+  'location',
+]);
 
 export type InboundProcessorOptions = {
   pool: Pool;
   channelId: string;
   logger: Logger;
+  aiDebounceMs?: number;
   retryDelaysMs?: number[];
   sleep?: (delayMs: number) => Promise<void>;
 };
@@ -385,6 +394,46 @@ export class InboundProcessor {
           },
           idempotencyKey: `media:${result.message_id}`,
         });
+      }
+      if (
+        result.inserted &&
+        !isImport &&
+        !message.fromMe &&
+        AI_REPLY_MESSAGE_TYPES.has(message.type)
+      ) {
+        const { rows: eligibilityRows } = await client.query<{
+          eligible: boolean;
+        }>(
+          `select exists (
+             select 1
+             from public.ai_settings as settings
+             join public.conversations as conversation
+               on conversation.id = $1
+             join public.contacts as contact
+               on contact.id = conversation.contact_id
+             where settings.id = 1
+               and settings.enabled
+               and not conversation.ai_paused
+               and conversation.inbox = 'sales'::public.inbox_kind
+               and contact.assignee_kind <> 'user'::public.assignee_kind
+               and not contact.opt_out
+           ) as eligible`,
+          [result.conversation_id],
+        );
+
+        if (eligibilityRows[0]?.eligible) {
+          await enqueueJob(client, {
+            type: 'ai.reply',
+            payload: {
+              conversationId: result.conversation_id,
+              messageId: result.message_id,
+            },
+            runAt: new Date(
+              Date.now() + (this.options.aiDebounceMs ?? 8000),
+            ),
+            idempotencyKey: `ai-reply:${result.message_id}`,
+          });
+        }
       }
       await client.query('commit');
       return result;

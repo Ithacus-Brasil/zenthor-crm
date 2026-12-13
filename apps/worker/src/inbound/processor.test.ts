@@ -41,8 +41,13 @@ function message(providerMessageId: string, withMedia = false): InboundMessage {
 
 function fakeClient(
   query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>,
+  aiEligible = false,
 ) {
-  const queryMock = vi.fn(query);
+  const queryMock = vi.fn((text: string, values?: unknown[]) =>
+    text.includes('settings.enabled')
+      ? Promise.resolve({ rows: [{ eligible: aiEligible }] })
+      : query(text, values),
+  );
   const client = {
     query: queryMock,
     release: vi.fn(),
@@ -97,6 +102,122 @@ describe('InboundProcessor', () => {
       expect.stringContaining('set media_file_name'),
       ['id-named-document', 'contrato-original.pdf'],
     );
+  });
+
+  it('enqueues an eligible inbound message with the configured debounce', async () => {
+    const incoming = message('ai-reply');
+    const before = Date.now();
+    const { pool, queryMock } = fakeClient(
+      async (text) => {
+        if (text === 'begin' || text === 'commit' || text === 'rollback') {
+          return { rows: [] };
+        }
+        if (text.includes('ingest_inbound_message')) {
+          return {
+            rows: [
+              {
+                message_id: 'message-ai-reply',
+                conversation_id: 'conversation-ai-reply',
+                contact_id: 'contact-ai-reply',
+                inserted: true,
+              },
+            ],
+          };
+        }
+        if (text.includes('public.enqueue_job')) {
+          return { rows: [{ id: 'job-ai-reply' }] };
+        }
+        throw new Error(`Unexpected query: ${text}`);
+      },
+      true,
+    );
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+      aiDebounceMs: 1200,
+    });
+
+    await processor.handle(incoming);
+
+    const precheck = queryMock.mock.calls.find(([text]) =>
+      text.includes('settings.enabled'),
+    );
+    expect(precheck?.[0]).toContain(
+      "conversation.inbox = 'sales'::public.inbox_kind",
+    );
+    expect(precheck?.[0]).toContain(
+      "contact.assignee_kind <> 'user'::public.assignee_kind",
+    );
+    expect(precheck?.[0]).toContain('not contact.opt_out');
+    expect(precheck?.[1]).toEqual(['conversation-ai-reply']);
+
+    const enqueue = queryMock.mock.calls.find(
+      ([text, values]) =>
+        text.includes('public.enqueue_job') && values?.[0] === 'ai.reply',
+    );
+    expect(enqueue?.[1]).toMatchObject([
+      'ai.reply',
+      JSON.stringify({
+        conversationId: 'conversation-ai-reply',
+        messageId: 'message-ai-reply',
+      }),
+      expect.any(Date),
+      'ai-reply:message-ai-reply',
+    ]);
+    const runAt = enqueue?.[1]?.[2] as Date;
+    expect(runAt.getTime()).toBeGreaterThanOrEqual(before + 1200);
+  });
+
+  it('does not enqueue AI replies for ineligible, duplicate, imported or outgoing messages', async () => {
+    const { pool, queryMock } = fakeClient(async (text, values) => {
+      if (text === 'begin' || text === 'commit' || text === 'rollback') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        const messageValue = JSON.parse(String(values?.[1])) as InboundMessage;
+        return {
+          rows: [
+            {
+              message_id: `message-${messageValue.providerMessageId}`,
+              conversation_id: 'conversation-1',
+              contact_id: 'contact-1',
+              inserted: messageValue.providerMessageId !== 'duplicate',
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+      retryDelaysMs: [],
+    });
+
+    await processor.handle(message('ineligible'));
+    await processor.handle(message('duplicate'));
+    const outgoing = message('outgoing');
+    outgoing.fromMe = true;
+    await processor.handle(outgoing);
+    const unsupported = message('reaction');
+    unsupported.type = 'reaction';
+    await processor.handle(unsupported);
+    await processor.handleHistory({
+      messages: [message('imported')],
+      contacts: [],
+      chats: [],
+    });
+
+    const replyJobs = queryMock.mock.calls.filter(
+      ([text, values]) =>
+        text.includes('public.enqueue_job') && values?.[0] === 'ai.reply',
+    );
+    expect(replyJobs).toEqual([]);
+    expect(
+      queryMock.mock.calls.filter(([text]) => text.includes('settings.enabled')),
+    ).toHaveLength(1);
   });
 
   it('updates a matching message for an inbound edit and logs unknown targets by id only', async () => {

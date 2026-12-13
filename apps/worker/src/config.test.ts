@@ -15,6 +15,7 @@ describe('parseConfig', () => {
       POLL_INTERVAL_MS: 5000,
       HEARTBEAT_INTERVAL_MS: 30_000,
       AUTOMATION_TICK_MS: 30_000,
+      AI_DEBOUNCE_MS: 8000,
       CHANNEL_PROVIDER: 'fake',
       WA_SYNC_FULL_HISTORY: false,
       FAKE_CONNECT_DELAY_MS: 5000,
@@ -32,6 +33,10 @@ describe('parseConfig', () => {
         POLL_INTERVAL_MS: '2500',
         HEARTBEAT_INTERVAL_MS: '15000',
         AUTOMATION_TICK_MS: '12000',
+        OPENAI_API_KEY: 'test-key',
+        AI_CHAT_MODEL: 'test-chat-model',
+        AI_TRANSCRIBE_MODEL: 'test-transcribe-model',
+        AI_DEBOUNCE_MS: '1200',
         CHANNEL_PROVIDER: 'baileys',
         SUPABASE_URL: 'http://127.0.0.1:54321',
         SUPABASE_SERVICE_ROLE_KEY: 'local-test-service-role',
@@ -48,6 +53,10 @@ describe('parseConfig', () => {
       POLL_INTERVAL_MS: 2500,
       HEARTBEAT_INTERVAL_MS: 15_000,
       AUTOMATION_TICK_MS: 12_000,
+      OPENAI_API_KEY: 'test-key',
+      AI_CHAT_MODEL: 'test-chat-model',
+      AI_TRANSCRIBE_MODEL: 'test-transcribe-model',
+      AI_DEBOUNCE_MS: 1200,
       CHANNEL_PROVIDER: 'baileys',
       SUPABASE_URL: 'http://127.0.0.1:54321',
       SUPABASE_SERVICE_ROLE_KEY: 'local-test-service-role',
@@ -82,6 +91,12 @@ describe('parseConfig', () => {
       parseConfig({
         DATABASE_URL: databaseUrl,
         WA_SYNC_FULL_HISTORY: 'yes',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseConfig({
+        DATABASE_URL: databaseUrl,
+        AI_DEBOUNCE_MS: '-1',
       }),
     ).toThrow();
     expect(() =>
