@@ -234,6 +234,24 @@ describe('inbound WhatsApp pipeline integration', () => {
 
     expect(activeService.simulateInbound(incoming)).toBe(true);
     await activeService.flushInbound();
+    const { rows: beforeRows } = await pool.query<{
+      last_message_preview: string | null;
+      last_message_at: string;
+      unread_count: number;
+    }>(
+      `select conversation.last_message_preview,
+              conversation.last_message_at::text as last_message_at,
+              conversation.unread_count
+       from public.messages as message
+       join public.conversations as conversation
+         on conversation.id = message.conversation_id
+       where message.channel_id = $1
+         and message.provider_message_id = $2`,
+      [channelId, incoming.providerMessageId],
+    );
+    const beforeEdit = beforeRows[0];
+    if (!beforeEdit) throw new Error('Inbound message was not persisted.');
+
     expect(
       activeService.simulateInboundEdit({
         providerMessageId: incoming.providerMessageId,
@@ -248,16 +266,31 @@ describe('inbound WhatsApp pipeline integration', () => {
       body: string | null;
       edited_at: Date | null;
       edited_body_history: { body: string | null }[];
+      last_message_preview: string | null;
+      last_message_at: string;
+      unread_count: number;
     }>(
-      `select id, body, edited_at, edited_body_history
-       from public.messages
-       where channel_id = $1 and provider_message_id = $2`,
+      `select message.id,
+              message.body,
+              message.edited_at,
+              message.edited_body_history,
+              conversation.last_message_preview,
+              conversation.last_message_at::text as last_message_at,
+              conversation.unread_count
+       from public.messages as message
+       join public.conversations as conversation
+         on conversation.id = message.conversation_id
+       where message.channel_id = $1
+         and message.provider_message_id = $2`,
       [channelId, incoming.providerMessageId],
     );
 
     expect(rows[0]).toMatchObject({
       body: 'Mensagem editada no telefone',
       edited_body_history: [{ body: incoming.body }],
+      last_message_preview: 'Mensagem editada no telefone',
+      last_message_at: beforeEdit.last_message_at,
+      unread_count: beforeEdit.unread_count,
     });
     expect(rows[0]?.edited_at).toBeInstanceOf(Date);
   });

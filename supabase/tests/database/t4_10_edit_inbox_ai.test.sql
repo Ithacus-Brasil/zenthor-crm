@@ -1,6 +1,6 @@
 begin;
 
-select plan(60);
+select plan(66);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -93,6 +93,13 @@ values
     '+5511990007109',
     'user',
     'f7700000-0000-4000-8000-000000000001'
+  ),
+  (
+    'f7700000-0000-4000-8000-000000000110',
+    'Edit Preview Contact',
+    '+5511990007110',
+    'user',
+    'f7700000-0000-4000-8000-000000000001'
   );
 
 update public.contacts
@@ -156,6 +163,11 @@ from (
       'f7710000-0000-4000-8000-000000000009'::uuid,
       'f7700000-0000-4000-8000-000000000109'::uuid,
       false
+    ),
+    (
+      'f7710000-0000-4000-8000-000000000010'::uuid,
+      'f7700000-0000-4000-8000-000000000110'::uuid,
+      true
     )
 ) as conversation(id, contact_id, ai_paused)
 cross join lateral (
@@ -284,6 +296,30 @@ values
     'provider-edit-system',
     'sent',
     pg_catalog.now()
+  ),
+  (
+    'f7720000-0000-4000-8000-000000000011',
+    'f7710000-0000-4000-8000-000000000010',
+    'out',
+    'user',
+    'f7700000-0000-4000-8000-000000000001',
+    'text',
+    'Older outbound body',
+    'provider-preview-older',
+    'sent',
+    pg_catalog.now() - interval '2 minutes'
+  ),
+  (
+    'f7720000-0000-4000-8000-000000000012',
+    'f7710000-0000-4000-8000-000000000010',
+    'out',
+    'user',
+    'f7700000-0000-4000-8000-000000000001',
+    'text',
+    'Latest outbound body',
+    'provider-preview-latest',
+    'sent',
+    pg_catalog.now() - interval '1 minute'
   );
 
 insert into public.messages (
@@ -453,6 +489,157 @@ select ok(
       and payload = '{"message_id":"f7720000-0000-4000-8000-000000000001"}'
   ),
   'the edit job uses the message and edit time as its idempotency key'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    'f7700000-0000-4000-8000-000000000001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select lives_ok(
+  $$
+    select public.edit_outbound_message(
+      'f7720000-0000-4000-8000-000000000011',
+      'Edited older outbound'
+    )
+  $$,
+  'editing an older outbound message succeeds'
+);
+
+reset role;
+
+select results_eq(
+  $$
+    select last_message_at, last_message_preview, unread_count
+    from public.conversations
+    where id = 'f7710000-0000-4000-8000-000000000010'
+  $$,
+  $$
+    select created_at, 'Latest outbound body'::text, 0
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000012'
+  $$,
+  'editing an older message leaves the latest preview, time, and unread count alone'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    'f7700000-0000-4000-8000-000000000001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select lives_ok(
+  $$
+    select public.edit_outbound_message(
+      'f7720000-0000-4000-8000-000000000012',
+      'Edited latest outbound'
+    )
+  $$,
+  'editing the latest outbound message succeeds'
+);
+
+reset role;
+
+select results_eq(
+  $$
+    select last_message_at, last_message_preview, unread_count
+    from public.conversations
+    where id = 'f7710000-0000-4000-8000-000000000010'
+  $$,
+  $$
+    select created_at, 'Edited latest outbound'::text, 0
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000012'
+  $$,
+  'editing the latest outbound message refreshes only its preview'
+);
+
+select set_config(
+  'request.jwt.claims',
+  json_build_object('role', 'postgres')::text,
+  true
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  provider_message_id,
+  status,
+  created_at
+)
+values
+  (
+    'f7720000-0000-4000-8000-000000000013',
+    'f7710000-0000-4000-8000-000000000010',
+    'in',
+    'contact',
+    'text',
+    'Latest inbound body',
+    'provider-preview-inbound',
+    'received',
+    pg_catalog.now()
+  ),
+  (
+    'f7720000-0000-4000-8000-000000000014',
+    'f7710000-0000-4000-8000-000000000010',
+    'out',
+    'system',
+    'text',
+    'Newer system notice',
+    null,
+    'sent',
+    pg_catalog.now() + interval '1 minute'
+  );
+
+select lives_ok(
+  $$
+    update public.messages
+    set
+      edited_body_history = edited_body_history
+        || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'body',
+            body,
+            'edited_at',
+            pg_catalog.now()
+          )
+        ),
+      body = 'Edited latest inbound',
+      edited_at = pg_catalog.now()
+    where id = 'f7720000-0000-4000-8000-000000000013'
+  $$,
+  'editing the latest inbound message succeeds'
+);
+
+select results_eq(
+  $$
+    select last_message_at, last_message_preview, unread_count
+    from public.conversations
+    where id = 'f7710000-0000-4000-8000-000000000010'
+  $$,
+  $$
+    select created_at, 'Edited latest inbound'::text, 1
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000013'
+  $$,
+  'inbound edits refresh the latest non-system preview without changing time or unread count'
 );
 
 set local role authenticated;
