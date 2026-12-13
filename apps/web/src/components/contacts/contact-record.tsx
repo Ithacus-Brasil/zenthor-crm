@@ -636,11 +636,7 @@ function ContactBusinessCard({
               {isOverdue ? ' · atrasado' : ''}
             </RecordRow>
           </>
-        ) : (
-          <p className="text-[13px] text-texto2">
-            Visitas e tarefas chegam em breve.
-          </p>
-        )}
+        ) : null}
       </div>
       {!isWon ? (
         <div className="mt-5 border-t border-fio pt-4">

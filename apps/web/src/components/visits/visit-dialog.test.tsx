@@ -110,6 +110,9 @@ describe('VisitDialog', () => {
   it('previews same-day confirmation and the under-two-hours reminder', () => {
     renderDialog();
 
+    expect(screen.getByText('Mariana Costa · (11) 99900-1008')).not.toBeNull();
+    expect(screen.queryByText('Contato *')).toBeNull();
+    expect(screen.queryByText('ZTX', { exact: true })).toBeNull();
     expect(
       screen.getByText(
         'Confirmação das 08:00: não será enviada (visita no mesmo dia)',

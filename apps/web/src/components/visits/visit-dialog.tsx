@@ -151,7 +151,6 @@ export function VisitDialog({
   const availableProfiles = canReassign
     ? profiles
     : profiles.filter(({ id }) => id === currentUserId);
-  const selectedProduct = products.find(({ id }) => id === productId);
   const fixedContactName = selectedContact ? contactLabel(selectedContact) : '';
   const slots = useMemo(
     () =>
@@ -327,104 +326,95 @@ export function VisitDialog({
         id="visit-dialog-form"
         onSubmit={handleSubmit}
       >
-        <div className="space-y-2">
-          <Label htmlFor="visit-contact">Contato *</Label>
-          {fixedContact && selectedContact ? (
-            <div className="rounded-control border border-fio bg-fundo px-3 py-2 text-[13px]">
-              <p className="font-semibold text-marinho">
-                {contactLabel(selectedContact)}
-              </p>
-              {selectedContact.phone ? (
-                <p className="mt-0.5 text-texto2">
-                  {formatPhoneBR(selectedContact.phone)}
-                </p>
-              ) : null}
-            </div>
-          ) : selectedContact ? (
-            <div className="flex items-center justify-between rounded-control border border-fio bg-fundo px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-marinho">
-                  {contactLabel(selectedContact)}
-                </p>
-                {selectedContact.phone ? (
-                  <p className="text-[12px] text-texto2">
-                    {formatPhoneBR(selectedContact.phone)}
+        {fixedContact && selectedContact ? null : (
+          <div className="space-y-2">
+            <Label htmlFor="visit-contact">Contato *</Label>
+            {selectedContact ? (
+              <div className="flex items-center justify-between rounded-control border border-fio bg-fundo px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-marinho">
+                    {contactLabel(selectedContact)}
                   </p>
+                  {selectedContact.phone ? (
+                    <p className="text-[12px] text-texto2">
+                      {formatPhoneBR(selectedContact.phone)}
+                    </p>
+                  ) : null}
+                </div>
+                <Button
+                  onClick={() => {
+                    setSelectedContact(null);
+                    setSearchOpen(true);
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Trocar
+                </Button>
+              </div>
+            ) : (
+              <div className="relative">
+                <Input
+                  aria-autocomplete="list"
+                  aria-controls="visit-contact-results"
+                  aria-expanded={searchOpen}
+                  autoComplete="off"
+                  id="visit-contact"
+                  onChange={(event) => {
+                    setSearchValue(event.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onFocus={() => setSearchOpen(true)}
+                  placeholder="Buscar por nome ou telefone"
+                  role="combobox"
+                  value={searchValue}
+                />
+                {searchOpen && searchValue.trim().length >= 2 ? (
+                  <div
+                    className="absolute inset-x-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating"
+                    id="visit-contact-results"
+                    role="listbox"
+                  >
+                    {searching ? (
+                      <p className="px-3 py-2 text-[13px] text-texto2">
+                        Buscando…
+                      </p>
+                    ) : searchError ? (
+                      <p className="px-3 py-2 text-[13px] text-alerta">
+                        {searchError}
+                      </p>
+                    ) : searchResults.length > 0 ? (
+                      searchResults.map((result) => (
+                        <button
+                          aria-selected={false}
+                          className="flex w-full flex-col items-start rounded-control px-3 py-2 text-left hover:bg-faixa focus-visible:bg-faixa focus-visible:outline-none"
+                          key={result.id}
+                          onClick={() => selectContact(result)}
+                          role="option"
+                          type="button"
+                        >
+                          <span className="text-[13px] font-medium text-marinho">
+                            {contactLabel(result)}
+                          </span>
+                          {result.phone ? (
+                            <span className="text-[12px] text-texto2">
+                              {formatPhoneBR(result.phone)}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-2 text-[13px] text-texto2">
+                        Nenhum contato encontrado.
+                      </p>
+                    )}
+                  </div>
                 ) : null}
               </div>
-              <Button
-                onClick={() => {
-                  setSelectedContact(null);
-                  setSearchOpen(true);
-                }}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                Trocar
-              </Button>
-            </div>
-          ) : (
-            <div className="relative">
-              <Input
-                aria-autocomplete="list"
-                aria-controls="visit-contact-results"
-                aria-expanded={searchOpen}
-                autoComplete="off"
-                id="visit-contact"
-                onChange={(event) => {
-                  setSearchValue(event.target.value);
-                  setSearchOpen(true);
-                }}
-                onFocus={() => setSearchOpen(true)}
-                placeholder="Buscar por nome ou telefone"
-                role="combobox"
-                value={searchValue}
-              />
-              {searchOpen && searchValue.trim().length >= 2 ? (
-                <div
-                  className="absolute inset-x-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating"
-                  id="visit-contact-results"
-                  role="listbox"
-                >
-                  {searching ? (
-                    <p className="px-3 py-2 text-[13px] text-texto2">
-                      Buscando…
-                    </p>
-                  ) : searchError ? (
-                    <p className="px-3 py-2 text-[13px] text-alerta">
-                      {searchError}
-                    </p>
-                  ) : searchResults.length > 0 ? (
-                    searchResults.map((result) => (
-                      <button
-                        aria-selected={false}
-                        className="flex w-full flex-col items-start rounded-control px-3 py-2 text-left hover:bg-faixa focus-visible:bg-faixa focus-visible:outline-none"
-                        key={result.id}
-                        onClick={() => selectContact(result)}
-                        role="option"
-                        type="button"
-                      >
-                        <span className="text-[13px] font-medium text-marinho">
-                          {contactLabel(result)}
-                        </span>
-                        {result.phone ? (
-                          <span className="text-[12px] text-texto2">
-                            {formatPhoneBR(result.phone)}
-                          </span>
-                        ) : null}
-                      </button>
-                    ))
-                  ) : (
-                    <p className="px-3 py-2 text-[13px] text-texto2">
-                      Nenhum contato encontrado.
-                    </p>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -547,9 +537,6 @@ export function VisitDialog({
               </SelectContent>
             </Select>
           )}
-          {selectedProduct ? (
-            <p className="text-[11px] text-texto2">{selectedProduct.model}</p>
-          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-3 rounded-control border border-fio px-3 py-3">

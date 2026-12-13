@@ -398,7 +398,7 @@ function MonthGrid({
           return (
             <div
               className={cn(
-                'min-h-[118px] border-b border-r border-fio p-2',
+                'group min-h-[118px] border-b border-r border-fio p-2',
                 !day.window && 'bg-fundo',
                 !day.inMonth && 'opacity-55',
               )}
@@ -446,7 +446,7 @@ function MonthGrid({
               {day.window && dayVisits.length === 0 ? (
                 <Button
                   aria-label={`Agendar visita em ${formatAgendaDayHeader(day.date)}`}
-                  className="mt-1 size-6 p-0"
+                  className="mt-1 size-6 p-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
                   onClick={() => onSchedule(day.date)}
                   size="icon"
                   type="button"

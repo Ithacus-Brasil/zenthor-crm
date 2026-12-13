@@ -300,8 +300,11 @@ describe('ContactPanel', () => {
       screen.getByRole('heading', { name: 'Agendar visita' }),
     ).not.toBeNull();
     expect(
-      within(screen.getByRole('dialog')).getByText('Mariana'),
+      within(screen.getByRole('dialog')).getByText('Mariana · (11) 99900-1008'),
     ).not.toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).queryByText('Contato *'),
+    ).toBeNull();
   });
 
   it('opens visit details from the scheduled-visit line', async () => {

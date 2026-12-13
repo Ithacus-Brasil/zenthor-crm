@@ -302,6 +302,13 @@ describe('ContactRecord header actions', () => {
     ).toBe('/conversas?c=conversation-1');
   });
 
+  it('keeps the Etapa control without a visits and tasks placeholder', () => {
+    renderRecord();
+
+    expect(screen.queryByText('Visitas e tarefas chegam em breve.')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Etapa' })).not.toBeNull();
+  });
+
   it('formats the phone and uses design tags and default-size header actions', () => {
     renderRecord();
 
@@ -441,7 +448,9 @@ describe('ContactRecord header actions', () => {
       screen.getByRole('heading', { name: 'Agendar visita' }),
     ).not.toBeNull();
     expect(
-      within(screen.getByRole('dialog')).getByText('Mariana Costa'),
+      within(screen.getByRole('dialog')).getByText(
+        'Mariana Costa · (11) 99462-1347',
+      ),
     ).not.toBeNull();
   });
 
