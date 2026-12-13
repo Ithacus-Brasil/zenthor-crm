@@ -57,6 +57,12 @@ export function captureFinalJobFailure(error: Error, jobType: string): void {
   });
 }
 
+export function captureAiReplyFailure(error: Error): void {
+  Sentry.captureException(error, {
+    tags: { jobType: 'ai.reply' },
+  });
+}
+
 export function capturePermanentOutboundFailure(
   error: Error,
   errorCode: string,

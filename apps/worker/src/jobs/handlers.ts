@@ -1,6 +1,7 @@
 import type { JobHandler } from './runner.js';
 import { handleMediaDownload } from './media-download.js';
 import { handleMessageEdit } from './message-edit.js';
+import { handleAiReply } from './ai-reply.js';
 
 export const handlers: Record<string, JobHandler> = {
   'system.ping': async (job, { logger }) => {
@@ -8,4 +9,5 @@ export const handlers: Record<string, JobHandler> = {
   },
   'media.download': handleMediaDownload,
   'message.edit': handleMessageEdit,
+  'ai.reply': handleAiReply,
 };

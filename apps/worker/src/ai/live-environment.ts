@@ -212,7 +212,9 @@ export function createLiveEnvironment({
         };
       } catch (error) {
         if (sqlState(error) === '22023') {
-          return { error: error instanceof Error ? error.message : 'invalid_visit' };
+          return {
+            error: error instanceof Error ? error.message : 'invalid_visit',
+          };
         }
         throw error;
       }

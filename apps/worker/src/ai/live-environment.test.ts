@@ -98,7 +98,9 @@ describe('createLiveEnvironment', () => {
     const { pool, poolQuery } = fakePool({
       poolQuery: vi
         .fn()
-        .mockResolvedValueOnce({ rows: [{ id: 'catalog-1', mime: 'video/mp4' }] })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'catalog-1', mime: 'video/mp4' }],
+        })
         .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] }),
     });
     const onCustomerVisibleSend = vi.fn();

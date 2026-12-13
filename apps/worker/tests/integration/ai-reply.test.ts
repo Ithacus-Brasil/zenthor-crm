@@ -1,0 +1,1036 @@
+import { randomUUID } from 'node:crypto';
+import { ScriptedLlmProvider, fakeTranscription } from '@zenthor/ai';
+import type {
+  ChatRequest,
+  ChatResult,
+  LlmProvider,
+  TranscriptionRequest,
+} from '@zenthor/ai';
+import {
+  TIMEZONE,
+  zonedLocalDayKey,
+  zonedLocalTimeToDate,
+} from '@zenthor/core';
+import { Pool } from 'pg';
+import pino from 'pino';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { InboundProcessor } from '../../src/inbound/processor.js';
+import { parseConfig } from '../../src/config.js';
+import { createAiReplyHandler } from '../../src/jobs/ai-reply.js';
+import type { InboundMessage } from '../../src/channel/types.js';
+import type { Job } from '../../src/jobs/runner.js';
+
+const testPrefix = `t84-ai-reply-${randomUUID()}`;
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
+const pool = new Pool({ connectionString: databaseUrl });
+const logger = pino({ level: 'silent' });
+const config = parseConfig({
+  DATABASE_URL: databaseUrl,
+  OPENAI_API_KEY: 'scripted-provider-only',
+  AI_CHAT_MODEL: 'gpt-4.1-mini',
+  AI_TRANSCRIBE_MODEL: 'gpt-4o-mini-transcribe',
+  CHANNEL_PROVIDER: 'fake',
+  SUPABASE_URL: 'http://127.0.0.1:54321',
+  SUPABASE_SERVICE_ROLE_KEY: 'scripted-provider-only',
+});
+const conversationIds: string[] = [];
+const contactIds: string[] = [];
+const productIds: string[] = [];
+const savedFileIds: string[] = [];
+const userIds: string[] = [];
+
+type ConversationOptions = {
+  city?: string | null;
+  inbox?: 'sales' | 'other';
+  paused?: boolean;
+  optOut?: boolean;
+  assigneeUserId?: string;
+};
+
+type MediaOptions = {
+  type: 'audio' | 'image';
+  path: string;
+  mime: string;
+  status: 'pending' | 'ready';
+  size?: number;
+  duration?: number;
+};
+
+let channelId = '';
+let sellerId = '';
+let originalAiEnabled = false;
+let originalHandoffOnVisitScheduled = false;
+let originalRoundRobin:
+  { last_user_id: string | null; updated_at: Date } | undefined;
+
+function finalResult(messages: string[]): ChatResult {
+  return {
+    content: JSON.stringify({ messages, notes: [] }),
+    toolCalls: [],
+    usage: { inputTokens: 25, cachedInputTokens: 0, outputTokens: 8 },
+    model: config.AI_CHAT_MODEL!,
+    latencyMs: 1,
+  };
+}
+
+function toolResult(
+  name: string,
+  args: unknown,
+  id = randomUUID(),
+): ChatResult {
+  return {
+    content: null,
+    toolCalls: [{ id, name, arguments: JSON.stringify(args) }],
+    usage: { inputTokens: 15, cachedInputTokens: 0, outputTokens: 5 },
+    model: config.AI_CHAT_MODEL!,
+    latencyMs: 1,
+  };
+}
+
+function scriptedProvider(...steps: (ChatResult | Error)[]) {
+  return new ScriptedLlmProvider(steps);
+}
+
+async function createSeller(): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into auth.users (
+       id, email, raw_app_meta_data, raw_user_meta_data
+     ) values ($1, $2, '{"role":"seller"}', '{"full_name":"T8.4 Test Seller"}')`,
+    [id, `${testPrefix}-${id}@example.test`],
+  );
+  await pool.query(
+    `update public.profiles
+     set rr_enabled = true, rr_order = 1
+     where id = $1`,
+    [id],
+  );
+  userIds.push(id);
+  return id;
+}
+
+async function createConversation(options: ConversationOptions = {}): Promise<{
+  conversationId: string;
+  contactId: string;
+  phone: string;
+  jid: string;
+}> {
+  const contactId = randomUUID();
+  const conversationId = randomUUID();
+  const digits = `1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
+  const phone = `+${digits}`;
+  const jid = `${digits}@s.whatsapp.net`;
+  const assigneeUserId = options.assigneeUserId ?? null;
+  const assigneeKind = assigneeUserId ? 'user' : 'none';
+  await pool.query(
+    `insert into public.contacts (
+       id, phone_e164, wa_jid, city, stage_id, assignee_kind,
+       assignee_user_id, opt_out
+     ) values (
+       $1, $2, $3, $4,
+       (select id from public.pipeline_stages where system_kind = 'new_lead'),
+       $5::public.assignee_kind, $6, $7
+     )`,
+    [
+      contactId,
+      phone,
+      jid,
+      options.city ?? null,
+      assigneeKind,
+      assigneeUserId,
+      options.optOut ?? false,
+    ],
+  );
+  await pool.query(
+    `insert into public.conversations (
+       id, channel_id, contact_id, inbox, ai_paused
+     ) values ($1, $2, $3, $4::public.inbox_kind, $5)`,
+    [
+      conversationId,
+      channelId,
+      contactId,
+      options.inbox ?? 'sales',
+      options.paused ?? false,
+    ],
+  );
+  conversationIds.push(conversationId);
+  contactIds.push(contactId);
+  return { conversationId, contactId, phone, jid };
+}
+
+async function createInboundMessage(
+  conversationId: string,
+  options: {
+    body?: string | null;
+    caption?: string | null;
+    media?: MediaOptions;
+  } = {},
+): Promise<string> {
+  const id = randomUUID();
+  const media = options.media;
+  await pool.query(
+    `insert into public.messages (
+       id, conversation_id, channel_id, direction, sender_kind, type,
+       body, caption, status, media_status, media_path, media_mime,
+       media_size, media_duration_s, wa_timestamp
+     ) values (
+       $1, $2, $3, 'in', 'contact', $4::public.message_type,
+       $5, $6, 'received', $7::public.media_status, $8, $9, $10, $11,
+       pg_catalog.now()
+     )`,
+    [
+      id,
+      conversationId,
+      channelId,
+      media?.type ?? 'text',
+      options.body ?? null,
+      options.caption ?? null,
+      media?.status ?? 'none',
+      media?.path ?? null,
+      media?.mime ?? null,
+      media?.size ?? null,
+      media?.duration ?? null,
+    ],
+  );
+  return id;
+}
+
+async function createProductWithPhoto(): Promise<{
+  productId: string;
+  variantId: string;
+  mediaId: string;
+}> {
+  const productId = randomUUID();
+  const variantId = randomUUID();
+  const mediaId = randomUUID();
+  await pool.query(
+    `insert into public.products (
+       id, brand, model, price, active, power_w, top_speed_kmh, range_km
+     ) values ($1, 'T84', 'ZTX', 12000, true, 500, 45, 60)`,
+    [productId],
+  );
+  await pool.query(
+    `insert into public.product_variants (id, product_id, color, quantity)
+     values ($1, $2, 'Branca', 2)`,
+    [variantId, productId],
+  );
+  await pool.query(
+    `insert into public.product_media (
+       id, product_id, variant_id, storage_path, mime, kind, position
+     ) values ($1, $2, $3, $4, 'image/png', 'image', 0)`,
+    [mediaId, productId, variantId, `products/${productId}/${mediaId}.png`],
+  );
+  productIds.push(productId);
+  return { productId, variantId, mediaId };
+}
+
+async function createCatalog(): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into public.saved_files (
+       id, title, category, kind, storage_path, mime, size_bytes,
+       file_name, ai_can_send
+     ) values ($1, 'T8.4 test catalog', 'catalog', 'file', $2,
+       'application/pdf', 100, 'catalog.pdf', true)`,
+    [id, `${id}.pdf`],
+  );
+  savedFileIds.push(id);
+  return id;
+}
+
+function inboundEvent(
+  conversation: Awaited<ReturnType<typeof createConversation>>,
+  options: { fromMe?: boolean; body?: string } = {},
+): InboundMessage {
+  return {
+    providerMessageId: `${testPrefix}-${randomUUID()}`,
+    chatJid: conversation.jid,
+    phoneE164: conversation.phone,
+    fromMe: options.fromMe ?? false,
+    timestamp: new Date(),
+    pushName: 'T8.4 Test',
+    type: 'text',
+    body: options.body ?? 'Olá',
+    caption: null,
+    quotedProviderMessageId: null,
+    reactionTargetId: null,
+    adReferral: null,
+  };
+}
+
+function processor() {
+  return new InboundProcessor({
+    pool,
+    channelId,
+    logger,
+    aiDebounceMs: 0,
+    retryDelaysMs: [],
+  });
+}
+
+async function queuedReplyCount(conversationId: string): Promise<number> {
+  const { rows } = await pool.query<{ count: number }>(
+    `select count(*)::integer as count
+     from public.jobs
+     where type = 'ai.reply'
+       and payload ->> 'conversationId' = $1`,
+    [conversationId],
+  );
+  return rows[0]?.count ?? 0;
+}
+
+function makeJob(
+  conversationId: string,
+  messageId: string,
+  id: string = randomUUID(),
+): Job {
+  return {
+    id,
+    type: 'ai.reply',
+    payload: { conversationId, messageId },
+    attempts: 1,
+    max_attempts: 5,
+  };
+}
+
+async function invokeReply(
+  handler: ReturnType<typeof createAiReplyHandler>,
+  job: Job,
+): Promise<void> {
+  await handler(job, { logger, pool, provider: null, config });
+}
+
+async function createVisitTime(): Promise<Date> {
+  const { rows: hours } = await pool.query<{
+    weekday: number;
+    opens_at: string;
+    closed: boolean;
+  }>(
+    `select weekday, opens_at::text, closed
+     from public.opening_hours`,
+  );
+  const byWeekday = new Map(hours.map((row) => [row.weekday, row]));
+  const today = zonedLocalDayKey(new Date(), TIMEZONE);
+  for (let offset = 1; offset <= 30; offset += 1) {
+    const day = new Date(`${today}T12:00:00.000Z`);
+    day.setUTCDate(day.getUTCDate() + offset);
+    const dayKey = day.toISOString().slice(0, 10);
+    const weekday = day.getUTCDay();
+    const hoursForDay = byWeekday.get(weekday);
+    if (!hoursForDay || hoursForDay.closed) continue;
+    const start = zonedLocalTimeToDate(
+      dayKey,
+      hoursForDay.opens_at.slice(0, 5),
+      TIMEZONE,
+    );
+    const { rows } = await pool.query<{ fits: boolean }>(
+      `select public.visit_fits_opening_hours($1::timestamptz, 60) as fits`,
+      [start],
+    );
+    if (rows[0]?.fits) return start;
+  }
+  throw new Error(
+    'No suitable opening time was found for the integration test.',
+  );
+}
+
+beforeAll(async () => {
+  const { rows: channels } = await pool.query<{ id: string }>(
+    'select id from public.channels order by created_at limit 1',
+  );
+  channelId = channels[0]?.id ?? '';
+  if (!channelId)
+    throw new Error('No channel is available for AI reply tests.');
+
+  const { rows: settings } = await pool.query<{
+    enabled: boolean;
+    handoff_on_visit_scheduled: boolean;
+  }>(
+    `select enabled, handoff_on_visit_scheduled
+     from public.ai_settings where id = 1`,
+  );
+  originalAiEnabled = settings[0]?.enabled ?? false;
+  originalHandoffOnVisitScheduled =
+    settings[0]?.handoff_on_visit_scheduled ?? true;
+  await pool.query(
+    `update public.ai_settings
+     set enabled = true, handoff_on_visit_scheduled = true
+     where id = 1`,
+  );
+
+  const { rows: rrRows } = await pool.query<{
+    last_user_id: string | null;
+    updated_at: Date;
+  }>(
+    'select last_user_id, updated_at from public.round_robin_state where id = 1',
+  );
+  originalRoundRobin = rrRows[0];
+  sellerId = await createSeller();
+});
+
+afterAll(async () => {
+  try {
+    if (conversationIds.length > 0) {
+      await pool.query(
+        `delete from public.jobs
+         where payload ->> 'conversationId' = any($1::text[])`,
+        [conversationIds],
+      );
+      await pool.query(
+        `delete from public.ai_usage_events
+         where conversation_id = any($1::uuid[])`,
+        [conversationIds],
+      );
+      await pool.query(
+        `delete from public.ai_turns
+         where conversation_id = any($1::uuid[])`,
+        [conversationIds],
+      );
+      await pool.query(
+        'delete from public.visits where contact_id = any($1::uuid[])',
+        [contactIds],
+      );
+      await pool.query(
+        'delete from public.conversations where id = any($1::uuid[])',
+        [conversationIds],
+      );
+    }
+    if (contactIds.length > 0) {
+      await pool.query(
+        'delete from public.contacts where id = any($1::uuid[])',
+        [contactIds],
+      );
+    }
+    if (productIds.length > 0) {
+      await pool.query(
+        'delete from public.products where id = any($1::uuid[])',
+        [productIds],
+      );
+    }
+    if (savedFileIds.length > 0) {
+      await pool.query(
+        'delete from public.saved_files where id = any($1::uuid[])',
+        [savedFileIds],
+      );
+    }
+    if (userIds.length > 0) {
+      await pool.query('delete from auth.users where id = any($1::uuid[])', [
+        userIds,
+      ]);
+    }
+  } finally {
+    try {
+      if (originalRoundRobin) {
+        await pool.query(
+          `update public.round_robin_state
+           set last_user_id = $1, updated_at = $2
+           where id = 1`,
+          [originalRoundRobin.last_user_id, originalRoundRobin.updated_at],
+        );
+      }
+      await pool.query(
+        `update public.ai_settings
+         set enabled = $1, handoff_on_visit_scheduled = $2
+         where id = 1`,
+        [originalAiEnabled, originalHandoffOnVisitScheduled],
+      );
+    } finally {
+      await pool.end();
+    }
+  }
+});
+
+describe('ai.reply worker integration', () => {
+  it('gates inbound jobs and drops import, fromMe, and duplicate messages', async () => {
+    const disabled = await createConversation();
+    const disabledEvent = inboundEvent(disabled);
+    await pool.query(
+      'update public.ai_settings set enabled = false where id = 1',
+    );
+    await processor().handle(disabledEvent);
+    expect(await queuedReplyCount(disabled.conversationId)).toBe(0);
+
+    const fake = scriptedProvider(finalResult(['Não deve chamar o provedor.']));
+    const handler = createAiReplyHandler({ createProvider: () => fake });
+    const invokeForEvent = async (
+      conversation: Awaited<ReturnType<typeof createConversation>>,
+      event: InboundMessage,
+    ) => {
+      const { rows } = await pool.query<{ id: string }>(
+        `select id from public.messages
+         where channel_id = $1 and provider_message_id = $2`,
+        [channelId, event.providerMessageId],
+      );
+      if (rows[0]) {
+        await invokeReply(
+          handler,
+          makeJob(conversation.conversationId, rows[0].id),
+        );
+      }
+    };
+    await invokeForEvent(disabled, disabledEvent);
+    expect(fake.requests).toHaveLength(0);
+
+    await pool.query(
+      'update public.ai_settings set enabled = true where id = 1',
+    );
+
+    const paused = await createConversation({ paused: true });
+    const pausedEvent = inboundEvent(paused);
+    await processor().handle(pausedEvent);
+    const otherInbox = await createConversation({ inbox: 'other' });
+    const otherInboxEvent = inboundEvent(otherInbox);
+    await processor().handle(otherInboxEvent);
+    const optedOut = await createConversation({ optOut: true });
+    const optedOutEvent = inboundEvent(optedOut);
+    await processor().handle(optedOutEvent);
+    const assigned = await createConversation({ assigneeUserId: sellerId });
+    const assignedEvent = inboundEvent(assigned);
+    await processor().handle(assignedEvent);
+
+    const imported = await createConversation();
+    await processor().handleHistory({
+      messages: [inboundEvent(imported)],
+      contacts: [],
+      chats: [],
+    });
+    const fromMe = await createConversation();
+    await processor().handle(inboundEvent(fromMe, { fromMe: true }));
+    expect(await queuedReplyCount(paused.conversationId)).toBe(0);
+    expect(await queuedReplyCount(otherInbox.conversationId)).toBe(0);
+    expect(await queuedReplyCount(optedOut.conversationId)).toBe(0);
+    expect(await queuedReplyCount(assigned.conversationId)).toBe(0);
+    expect(await queuedReplyCount(imported.conversationId)).toBe(0);
+    expect(await queuedReplyCount(fromMe.conversationId)).toBe(0);
+
+    const duplicate = await createConversation();
+    const duplicateEvent = inboundEvent(duplicate);
+    await processor().handle(duplicateEvent);
+    await processor().handle(duplicateEvent);
+    expect(await queuedReplyCount(duplicate.conversationId)).toBe(1);
+
+    await invokeForEvent(paused, pausedEvent);
+    await invokeForEvent(otherInbox, otherInboxEvent);
+    await invokeForEvent(optedOut, optedOutEvent);
+    await invokeForEvent(assigned, assignedEvent);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it('coalesces bursts, preserves reply order, and links usage to the turn', async () => {
+    const conversation = await createConversation();
+    const inboundProcessor = processor();
+    const historical = inboundEvent(conversation, {
+      body: 'imported older history',
+    });
+    historical.timestamp = new Date(Date.now() - 86_400_000);
+    await inboundProcessor.handleHistory({
+      messages: [historical],
+      contacts: [],
+      chats: [],
+    });
+    const events = [
+      inboundEvent(conversation, { body: 'primeira mensagem' }),
+      inboundEvent(conversation, { body: 'segunda mensagem' }),
+      inboundEvent(conversation, { body: 'terceira mensagem' }),
+    ];
+    for (const event of events) await inboundProcessor.handle(event);
+
+    const { rows: jobs } = await pool.query<{
+      id: string;
+      payload: { conversationId: string; messageId: string };
+    }>(
+      `select job.id, job.payload
+       from public.jobs as job
+       join public.messages as message
+         on message.id = (job.payload ->> 'messageId')::uuid
+       where job.type = 'ai.reply'
+         and job.payload ->> 'conversationId' = $1
+       order by message.seq`,
+      [conversation.conversationId],
+    );
+    expect(jobs).toHaveLength(3);
+    const provider = scriptedProvider(
+      finalResult(['Primeira resposta.', 'Segunda resposta.']),
+    );
+    const handler = createAiReplyHandler({ createProvider: () => provider });
+    for (const job of jobs) {
+      await invokeReply(
+        handler,
+        makeJob(conversation.conversationId, job.payload.messageId, job.id),
+      );
+    }
+
+    expect(provider.requests).toHaveLength(1);
+    const { rows: turns } = await pool.query<{
+      id: string;
+      input: unknown;
+      error: string | null;
+    }>(
+      `select id, input, error
+       from public.ai_turns
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(turns).toHaveLength(1);
+    expect(JSON.stringify(turns[0]?.input)).toContain('terceira mensagem');
+    expect(JSON.stringify(turns[0]?.input)).toContain('imported older history');
+    expect(turns[0]?.error).toBeNull();
+
+    const { rows: replies } = await pool.query<{
+      body: string;
+      seq: number;
+      status: string;
+    }>(
+      `select body, seq, status
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+         and type = 'text'
+       order by seq`,
+      [conversation.conversationId],
+    );
+    expect(replies.map(({ body }) => body)).toEqual([
+      'Primeira resposta.',
+      'Segunda resposta.',
+    ]);
+    expect(replies.every(({ status }) => status === 'queued')).toBe(true);
+
+    const { rows: usage } = await pool.query<{
+      ai_turn_id: string;
+      purpose: string;
+    }>(
+      `select ai_turn_id, purpose::text
+       from public.ai_usage_events
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(usage).toHaveLength(1);
+    expect(usage[0]?.ai_turn_id).toBe(turns[0]?.id);
+    expect(usage[0]?.purpose).toBe('reply');
+
+    const { rows: contactState } = await pool.query<{
+      assignee_kind: string;
+      system_kind: string | null;
+    }>(
+      `select contact.assignee_kind, stage.system_kind
+       from public.contacts as contact
+       left join public.pipeline_stages as stage on stage.id = contact.stage_id
+       where contact.id = $1`,
+      [conversation.contactId],
+    );
+    expect(contactState[0]).toEqual({
+      assignee_kind: 'ai',
+      system_kind: 'ai_handling',
+    });
+  });
+
+  it('sends selected product photos and avoids duplicate sends after provider errors', async () => {
+    const product = await createProductWithPhoto();
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'quero T84 ZTX',
+    });
+    const provider = scriptedProvider(
+      toolResult('send_product_photos', {
+        model: 'T84 ZTX',
+        color: 'Branca',
+        max: 1,
+      }),
+      new Error('scripted provider failure after photo send'),
+    );
+    const handler = createAiReplyHandler({ createProvider: () => provider });
+    const job = makeJob(conversation.conversationId, messageId);
+
+    await expect(invokeReply(handler, job)).resolves.toBeUndefined();
+    const { rows: sentPhotos } = await pool.query<{ source_media_id: string }>(
+      `select source_media_id
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+         and source_media_id is not null`,
+      [conversation.conversationId],
+    );
+    expect(sentPhotos).toEqual([{ source_media_id: product.mediaId }]);
+
+    await expect(invokeReply(handler, job)).resolves.toBeUndefined();
+    expect(provider.requests).toHaveLength(2);
+    const { rows: duplicateCheck } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1 and source_media_id = $2`,
+      [conversation.conversationId, product.mediaId],
+    );
+    expect(duplicateCheck[0]?.count).toBe(1);
+  });
+
+  it('queues a sendable catalog file', async () => {
+    const savedFileId = await createCatalog();
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'quero ver o catálogo',
+    });
+    const provider = scriptedProvider(
+      toolResult('send_catalog', {}),
+      finalResult(['Aqui está o catálogo.']),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows } = await pool.query<{
+      saved_file_id: string;
+      type: string;
+      body: string | null;
+    }>(
+      `select saved_file_id, type::text, body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+         and saved_file_id is not null`,
+      [conversation.conversationId],
+    );
+    expect(rows).toEqual([
+      {
+        saved_file_id: savedFileId,
+        type: 'document',
+        body: null,
+      },
+    ]);
+  });
+
+  it('updates contact fields with AI activity attribution', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Meu nome é Ana e sou de Goiânia.',
+    });
+    const provider = scriptedProvider(
+      toolResult('update_contact', {
+        name: 'Ana',
+        city: 'Goiânia',
+        model_interest: null,
+      }),
+      finalResult(['Obrigada, Ana.']),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows: contact } = await pool.query<{
+      name: string;
+      city: string;
+    }>('select name, city from public.contacts where id = $1', [
+      conversation.contactId,
+    ]);
+    expect(contact[0]).toEqual({ name: 'Ana', city: 'Goiânia' });
+
+    const { rows: activities } = await pool.query<{
+      type: string;
+      actor_kind: string;
+    }>(
+      `select type::text, actor_kind::text
+       from public.activities
+       where contact_id = $1 and type = 'field_changed'`,
+      [conversation.contactId],
+    );
+    expect(activities.length).toBeGreaterThan(0);
+    expect(activities.every(({ actor_kind }) => actor_kind === 'ai')).toBe(
+      true,
+    );
+  });
+
+  it('retries recent pending media, then transcribes audio and sends ready images as data URLs', async () => {
+    const conversation = await createConversation();
+    const pendingId = await createInboundMessage(conversation.conversationId, {
+      media: {
+        type: 'audio',
+        path: `${conversation.conversationId}/pending.ogg`,
+        mime: 'audio/ogg',
+        status: 'pending',
+        size: 3,
+        duration: 2,
+      },
+    });
+    const pendingProvider = scriptedProvider(finalResult(['não enviado']));
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => pendingProvider }),
+      makeJob(conversation.conversationId, pendingId),
+    );
+    expect(pendingProvider.requests).toHaveLength(0);
+    const { rows: mediaRetry } = await pool.query<{ idempotency_key: string }>(
+      `select idempotency_key
+       from public.jobs
+       where type = 'ai.reply'
+         and payload ->> 'conversationId' = $1
+         and payload ->> 'mediaAttempt' = '1'`,
+      [conversation.conversationId],
+    );
+    expect(mediaRetry).toHaveLength(1);
+    expect(mediaRetry[0]?.idempotency_key).toMatch(/:media:1$/);
+    await pool.query(
+      `update public.messages
+       set media_status = 'failed'
+       where id = $1`,
+      [pendingId],
+    );
+
+    const readyAudioId = await createInboundMessage(
+      conversation.conversationId,
+      {
+        body: null,
+        media: {
+          type: 'audio',
+          path: `${conversation.conversationId}/ready.ogg`,
+          mime: 'audio/ogg',
+          status: 'ready',
+          size: 3,
+          duration: 2,
+        },
+      },
+    );
+    const imageId = await createInboundMessage(conversation.conversationId, {
+      media: {
+        type: 'image',
+        path: `${conversation.conversationId}/ready.png`,
+        mime: 'image/png',
+        status: 'ready',
+        size: 3,
+      },
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'Content-Type': 'image/png' },
+        }),
+    );
+    try {
+      const provider = scriptedProvider(finalResult(['Entendi.']));
+      await invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(conversation.conversationId, imageId),
+      );
+      expect(provider.transcriptionRequests).toHaveLength(1);
+      expect(provider.transcriptionRequests[0]?.mimeType).toBe('audio/ogg');
+      expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+        'data:image/png;base64,AQID',
+      );
+      expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+        'Transcrição de teste',
+      );
+
+      const { rows: transcript } = await pool.query<{ transcript: string }>(
+        'select transcript from public.messages where id = $1',
+        [readyAudioId],
+      );
+      expect(transcript[0]?.transcript).toBe('Transcrição de teste');
+
+      const { rows: usage } = await pool.query<{
+        purpose: string;
+        ai_turn_id: string;
+      }>(
+        `select purpose::text, ai_turn_id
+         from public.ai_usage_events
+         where conversation_id = $1
+         order by created_at`,
+        [conversation.conversationId],
+      );
+      expect(usage.map(({ purpose }) => purpose).sort()).toEqual([
+        'reply',
+        'transcription_auto',
+      ]);
+      expect(usage[0]?.ai_turn_id).toBe(usage[1]?.ai_turn_id);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('continues with the audio placeholder when automatic transcription fails', async () => {
+    const conversation = await createConversation();
+    const audioId = await createInboundMessage(conversation.conversationId, {
+      body: null,
+      media: {
+        type: 'audio',
+        path: `${conversation.conversationId}/unavailable.ogg`,
+        mime: 'audio/ogg',
+        status: 'ready',
+        size: 3,
+        duration: 2,
+      },
+    });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('Storage unavailable.'));
+    try {
+      const provider = scriptedProvider(finalResult(['Entendi.']));
+      await invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(conversation.conversationId, audioId),
+      );
+
+      expect(provider.transcriptionRequests).toHaveLength(0);
+      expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+        '[Áudio sem transcrição]',
+      );
+      const { rows: transcript } = await pool.query<{
+        transcript: string | null;
+      }>('select transcript from public.messages where id = $1', [audioId]);
+      expect(transcript[0]?.transcript).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('records takeover as superseded without inserting replies', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Quero mais informações.',
+    });
+    const provider: LlmProvider = {
+      async chat(_request: ChatRequest) {
+        void _request;
+        await pool.query(
+          'update public.conversations set ai_paused = true where id = $1',
+          [conversation.conversationId],
+        );
+        return finalResult(['Esta resposta deve ser descartada.']);
+      },
+      async transcribe(request: TranscriptionRequest) {
+        return fakeTranscription(request);
+      },
+    };
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows: turn } = await pool.query<{ error: string }>(
+      `select error
+       from public.ai_turns
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(turn).toEqual([{ error: 'superseded' }]);
+    const { rows: replies } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1 and direction = 'out' and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(replies[0]?.count).toBe(0);
+  });
+
+  it('records other-city visit errors and hands off after successful visits', async () => {
+    const { rows: settings } = await pool.query<{ visit_cities: string[] }>(
+      'select visit_cities from public.ai_settings where id = 1',
+    );
+    const visitCity = settings[0]?.visit_cities[0] ?? 'Goiânia';
+    const outsideCity = `${testPrefix} far away`;
+    const outside = await createConversation({ city: outsideCity });
+    const outsideMessage = await createInboundMessage(outside.conversationId, {
+      body: 'Quero marcar uma visita.',
+    });
+    const otherCityProvider = scriptedProvider(
+      toolResult('schedule_visit', {
+        starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+        model: null,
+      }),
+      finalResult([]),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => otherCityProvider }),
+      makeJob(outside.conversationId, outsideMessage),
+    );
+    const { rows: otherCityTurn } = await pool.query<{
+      tool_calls: { result: { error?: string } }[];
+    }>('select tool_calls from public.ai_turns where conversation_id = $1', [
+      outside.conversationId,
+    ]);
+    expect(JSON.stringify(otherCityTurn[0]?.tool_calls)).toContain(
+      'other_city',
+    );
+
+    const visitTime = await createVisitTime();
+    const eligible = await createConversation({ city: visitCity });
+    const visitMessage = await createInboundMessage(eligible.conversationId, {
+      body: 'Quero marcar uma visita.',
+    });
+    const visitProvider = scriptedProvider(
+      toolResult('schedule_visit', {
+        starts_at: visitTime.toISOString(),
+        model: null,
+      }),
+      finalResult([]),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => visitProvider }),
+      makeJob(eligible.conversationId, visitMessage),
+    );
+
+    const { rows: visit } = await pool.query<{
+      created_by_kind: string;
+      status: string;
+    }>(
+      `select created_by_kind::text, status::text
+       from public.visits
+       where contact_id = $1`,
+      [eligible.contactId],
+    );
+    expect(visit).toEqual([{ created_by_kind: 'ai', status: 'scheduled' }]);
+    const { rows: handedOff } = await pool.query<{
+      ai_paused: boolean;
+      handoff_at: Date | null;
+      system_kind: string | null;
+    }>(
+      `select conversation.ai_paused, contact.handoff_at, stage.system_kind
+       from public.conversations as conversation
+       join public.contacts as contact on contact.id = conversation.contact_id
+       left join public.pipeline_stages as stage on stage.id = contact.stage_id
+       where conversation.id = $1`,
+      [eligible.conversationId],
+    );
+    expect(handedOff[0]?.ai_paused).toBe(true);
+    expect(handedOff[0]?.handoff_at).not.toBeNull();
+    expect(handedOff[0]?.system_kind).not.toBe('ai_handling');
+  });
+
+  it('processes an explicit handoff without moving the contact to ai_handling', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Quero falar com uma pessoa.',
+    });
+    const provider = scriptedProvider(
+      toolResult('handoff', {
+        reason: 'human_request',
+        qualification_complete: false,
+      }),
+      finalResult([]),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows } = await pool.query<{
+      ai_paused: boolean;
+      handoff_at: Date | null;
+      system_kind: string | null;
+    }>(
+      `select conversation.ai_paused, contact.handoff_at, stage.system_kind
+       from public.conversations as conversation
+       join public.contacts as contact on contact.id = conversation.contact_id
+       left join public.pipeline_stages as stage on stage.id = contact.stage_id
+       where conversation.id = $1`,
+      [conversation.conversationId],
+    );
+    expect(rows[0]?.ai_paused).toBe(true);
+    expect(rows[0]?.handoff_at).not.toBeNull();
+    expect(rows[0]?.system_kind).not.toBe('ai_handling');
+  });
+});
