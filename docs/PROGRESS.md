@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 13/12/2026_
+_Last updated: 14/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -26,6 +26,7 @@ _Last updated: 13/12/2026_
 - Sentry SDKs — Web, edge, client, and worker error capture with LGPD-focused scrubbing; the Sistema page and alerting remain in T11.1.
 - T4.11 — Saved-files library, manager upload/edit/delete flows, mixed conversation picker, worker delivery for files and locations, and monthly send counts.
 - T5.1 — Pipeline stage, lost, and won RPCs; guarded direct writes; sales creation through `mark_won`; stage action integration and pgTAP coverage. Moving a won contact out requires sale reversion; T6/T7 hooks remain deferred.
+- T5.2 — Pipeline Kanban with filters, live updates, stage movement, and reusable Won/Lost dialogs.
 - Phase 4 — Conversation workflows are implemented and locally verified; live WhatsApp acceptance remains pending the owner-provided test number.
 
 ## In progress
