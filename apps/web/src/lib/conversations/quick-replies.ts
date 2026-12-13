@@ -1,3 +1,8 @@
+import {
+  renderTemplate,
+  type TemplatePreviewSegment,
+  type TemplateRenderResult,
+} from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 
 export type QuickReplyRow = Pick<
@@ -12,16 +17,8 @@ export type QuickReplyContext = {
   time?: string | null;
 };
 
-export type QuickReplyPreviewSegment = {
-  text: string;
-  unresolvedVariable?: string;
-};
-
-export type QuickReplyResolution = {
-  text: string;
-  unresolvedVariables: string[];
-  previewSegments: QuickReplyPreviewSegment[];
-};
+export type QuickReplyPreviewSegment = TemplatePreviewSegment;
+export type QuickReplyResolution = TemplateRenderResult;
 
 export type SlashToken = {
   start: number;
@@ -126,55 +123,12 @@ export function resolveQuickReply(
   body: string,
   context: QuickReplyContext,
 ): QuickReplyResolution {
-  const firstName = context.contactName?.trim().split(/\s+/)[0] ?? '';
-  const values: Record<string, string> = {
-    name: firstName,
-    model: context.model?.trim() ?? '',
-    store_name: context.storeName?.trim() ?? '',
-    time: context.time?.trim() ?? '',
-  };
-  const unresolvedVariables = new Set<string>();
-  const previewSegments: QuickReplyPreviewSegment[] = [];
-  let text = '';
-  let previousEnd = 0;
-
-  for (const match of body.matchAll(/\{([^{}]+)\}/g)) {
-    const raw = match[0];
-    const variable = match[1] ?? '';
-    const start = match.index ?? 0;
-    const before = body.slice(previousEnd, start);
-    if (before) {
-      text += before;
-      previewSegments.push({ text: before });
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(values, variable)) {
-      text += raw;
-      previewSegments.push({ text: raw });
-    } else if (values[variable]) {
-      text += values[variable];
-      previewSegments.push({ text: values[variable]! });
-    } else {
-      unresolvedVariables.add(variable);
-      previewSegments.push({
-        text: raw,
-        unresolvedVariable: variable,
-      });
-    }
-    previousEnd = start + raw.length;
-  }
-
-  const remainder = body.slice(previousEnd);
-  if (remainder) {
-    text += remainder;
-    previewSegments.push({ text: remainder });
-  }
-
-  return {
-    text,
-    unresolvedVariables: [...unresolvedVariables],
-    previewSegments,
-  };
+  return renderTemplate(body, {
+    name: context.contactName,
+    model: context.model,
+    store_name: context.storeName,
+    time: context.time,
+  });
 }
 
 export function collapseQuickReplySpaces(value: string) {

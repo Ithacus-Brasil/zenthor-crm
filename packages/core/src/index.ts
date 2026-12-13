@@ -8,6 +8,20 @@ export {
   parseBRL,
   zonedDayKey,
 } from './intl.js';
+export {
+  collapseQuickReplySpaces,
+  formatVisitTime,
+  renderTemplate,
+  type TemplatePreviewSegment,
+  type TemplateRenderResult,
+  type TemplateValues,
+} from './templates.js';
+export {
+  decideAutomatedSend,
+  type AutomatedSendContext,
+  type AutomationDecision,
+  type AutomationSkipReason,
+} from './automations.js';
 export { zonedLocalDayKey, zonedLocalTimeToDate } from './zoned-time.js';
 export {
   type Holiday,
