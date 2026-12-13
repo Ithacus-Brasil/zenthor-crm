@@ -462,9 +462,35 @@ describe('normalizeBaileysMessageEdit', () => {
     expect(normalizeBaileysMessageEdit(message)).toEqual({
       providerMessageId: 'target-message',
       chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
       fromMe,
       body: 'Texto atualizado',
       caption: null,
+    });
+  });
+
+  it('normalizes an alternate phone address for edits on a LID chat', () => {
+    const edit = fixture(
+      {
+        protocolMessage: {
+          type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+          key: { id: 'target-lid-message' },
+          editedMessage: { conversation: 'Texto editado' },
+        },
+      },
+      {
+        key: {
+          remoteJid: '123456789@lid',
+          remoteJidAlt: '5511991234567@s.whatsapp.net',
+          fromMe: false,
+          id: 'protocol-edit',
+        },
+      },
+    );
+
+    expect(normalizeBaileysMessageEdit(edit)).toMatchObject({
+      chatJid: '123456789@lid',
+      phoneE164: '+5511991234567',
     });
   });
 
@@ -489,6 +515,7 @@ describe('normalizeBaileysMessageEdit', () => {
     expect(normalizeBaileysMessageEdit(captionEdit)).toEqual({
       providerMessageId: 'target-photo',
       chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
       fromMe: false,
       body: null,
       caption: 'Legenda atualizada',

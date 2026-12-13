@@ -122,9 +122,12 @@ export class InboundProcessor {
                  on contact.id = conversation.contact_id
                where message.channel_id = $1
                  and message.provider_message_id = $2
-                 and contact.wa_jid = $3
+                 and (
+                   contact.wa_jid = $3
+                   or contact.phone_e164 = $4
+                 )
                  and message.direction = case
-                   when $4::boolean
+                   when $5::boolean
                      then 'out'::public.message_direction
                    else 'in'::public.message_direction
                  end
@@ -141,7 +144,7 @@ export class InboundProcessor {
                      'caption',
                      message.caption,
                      'new_body',
-                     coalesce($5::text, $6::text),
+                     coalesce($6::text, $7::text),
                      'source',
                      'whatsapp',
                      'edited_at',
@@ -160,10 +163,10 @@ export class InboundProcessor {
              from target
              where message.id = target.id
                and not (
-                 $4::boolean
+                 $5::boolean
                  and exists (
                    select 1
-                   from (values ($5::text), ($6::text)) as incoming(value)
+                   from (values ($6::text), ($7::text)) as incoming(value)
                    where incoming.value is not null
                      and (
                        incoming.value = target.body
@@ -186,6 +189,7 @@ export class InboundProcessor {
               this.options.channelId,
               edit.providerMessageId,
               edit.chatJid,
+              edit.phoneE164,
               edit.fromMe,
               edit.body,
               edit.caption,

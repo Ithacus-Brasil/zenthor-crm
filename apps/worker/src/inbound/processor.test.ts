@@ -120,6 +120,7 @@ describe('InboundProcessor', () => {
     await processor.handleEdit({
       providerMessageId: 'target-message',
       chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
       fromMe: false,
       body: 'Novo texto privado',
       caption: null,
@@ -127,6 +128,7 @@ describe('InboundProcessor', () => {
     await processor.handleEdit({
       providerMessageId: 'missing-message',
       chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
       fromMe: false,
       body: 'Texto que não deve ser registrado',
       caption: null,
@@ -134,16 +136,18 @@ describe('InboundProcessor', () => {
 
     expect(poolQuery).toHaveBeenNthCalledWith(
       1,
-      expect.stringContaining('contact.wa_jid = $3'),
+      expect.stringContaining('contact.phone_e164 = $4'),
       [
         channelId,
         'target-message',
         '5511991234567@s.whatsapp.net',
+        '+5511991234567',
         false,
         'Novo texto privado',
         null,
       ],
     );
+    expect(poolQuery.mock.calls[0]?.[0]).toContain('contact.wa_jid = $3');
     expect(logger.debug).toHaveBeenCalledWith(
       {
         channelId,

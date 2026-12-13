@@ -226,7 +226,7 @@ afterAll(async () => {
 });
 
 describe('inbound WhatsApp pipeline integration', () => {
-  it('applies phone edits to a stored message without changing its identity', async () => {
+  it('applies an edit when the stored JID differs but the phone matches', async () => {
     const activeService = await startService();
     const identity = newIdentity();
     createdJids.push(identity.chatJid);
@@ -251,11 +251,33 @@ describe('inbound WhatsApp pipeline integration', () => {
     );
     const beforeEdit = beforeRows[0];
     if (!beforeEdit) throw new Error('Inbound message was not persisted.');
+    const alternateJid = `${identity.phoneE164.slice(1)}@lid`;
+    createdJids.push(alternateJid);
+    const { rows: alternateContacts } = await pool.query<{
+      wa_jid: string;
+      phone_e164: string;
+    }>(
+      `update public.contacts as contact
+       set wa_jid = $2
+       from public.conversations as conversation
+       join public.messages as message
+         on message.conversation_id = conversation.id
+       where contact.id = conversation.contact_id
+         and message.channel_id = $1
+         and message.provider_message_id = $3
+       returning contact.wa_jid, contact.phone_e164`,
+      [channelId, alternateJid, incoming.providerMessageId],
+    );
+    expect(alternateContacts[0]).toEqual({
+      wa_jid: alternateJid,
+      phone_e164: identity.phoneE164,
+    });
 
     expect(
       activeService.simulateInboundEdit({
         providerMessageId: incoming.providerMessageId,
         chatJid: incoming.chatJid,
+        phoneE164: incoming.phoneE164,
         fromMe: false,
         body: 'Mensagem editada no telefone',
         caption: null,
@@ -335,6 +357,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       activeService.simulateInboundEdit({
         providerMessageId: incoming.providerMessageId,
         chatJid: identity.chatJid,
+        phoneE164: identity.phoneE164,
         fromMe: false,
         body: null,
         caption: 'Legenda atualizada',
@@ -385,6 +408,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       activeService.simulateInboundEdit({
         providerMessageId: fromStore.providerMessageId,
         chatJid: identity.chatJid,
+        phoneE164: identity.phoneE164,
         fromMe: false,
         body: 'Edição de cliente indevida',
         caption: null,
@@ -394,6 +418,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       activeService.simulateInboundEdit({
         providerMessageId: fromStore.providerMessageId,
         chatJid: newIdentity().chatJid,
+        phoneE164: null,
         fromMe: true,
         body: 'Edição de outra conversa',
         caption: null,
@@ -409,6 +434,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       activeService.simulateInboundEdit({
         providerMessageId: fromStore.providerMessageId,
         chatJid: identity.chatJid,
+        phoneE164: identity.phoneE164,
         fromMe: true,
         body: 'Mensagem corrigida pela loja',
         caption: null,
@@ -474,6 +500,7 @@ describe('inbound WhatsApp pipeline integration', () => {
         activeService.simulateInboundEdit({
           providerMessageId: fromStore.providerMessageId,
           chatJid: identity.chatJid,
+          phoneE164: identity.phoneE164,
           fromMe: true,
           body,
           caption: null,
@@ -530,6 +557,7 @@ describe('inbound WhatsApp pipeline integration', () => {
         activeService.simulateInboundEdit({
           providerMessageId: fromStore.providerMessageId,
           chatJid: identity.chatJid,
+          phoneE164: identity.phoneE164,
           fromMe: true,
           body,
           caption: null,

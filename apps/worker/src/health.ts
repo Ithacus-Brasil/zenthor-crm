@@ -383,9 +383,11 @@ export class WorkerHealthServer {
       const payload = JSON.parse(
         Buffer.concat(chunks, size).toString('utf8'),
       ) as Record<string, unknown>;
+      const phoneE164 = payload.phoneE164 ?? null;
       if (
         typeof payload.providerMessageId !== 'string' ||
         typeof payload.chatJid !== 'string' ||
+        (phoneE164 !== null && typeof phoneE164 !== 'string') ||
         typeof payload.fromMe !== 'boolean' ||
         (payload.body !== null && typeof payload.body !== 'string') ||
         (payload.caption !== null && typeof payload.caption !== 'string') ||
@@ -398,6 +400,7 @@ export class WorkerHealthServer {
       const edit: InboundMessageEdit = {
         providerMessageId: payload.providerMessageId,
         chatJid: payload.chatJid,
+        phoneE164: phoneE164 as string | null,
         fromMe: payload.fromMe,
         body: payload.body as string | null,
         caption: payload.caption as string | null,

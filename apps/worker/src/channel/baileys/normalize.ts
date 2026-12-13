@@ -99,6 +99,20 @@ function jidPhone(jid: unknown): string | null {
   return local.startsWith('+') ? local : `+${local}`;
 }
 
+function phoneE164FromKey(
+  chatJid: string,
+  keyObject: Record<string, unknown> | null,
+  fromMe: boolean,
+): string | null {
+  return (
+    jidPhone(chatJid) ??
+    jidPhone(keyObject?.remoteJidAlt) ??
+    (fromMe
+      ? null
+      : (jidPhone(keyObject?.senderPn) ?? jidPhone(keyObject?.participantPn)))
+  );
+}
+
 function numberValue(value: unknown): number | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null;
@@ -280,12 +294,7 @@ export function normalizeBaileysMessage(
   const contentValue = asObject(value);
   const contextInfo = contextInfoFor(content, contentType);
   const fromMe = Boolean(key.fromMe);
-  const phoneE164 =
-    jidPhone(chatJid) ??
-    jidPhone(keyObject?.remoteJidAlt) ??
-    (fromMe
-      ? null
-      : (jidPhone(keyObject?.senderPn) ?? jidPhone(keyObject?.participantPn)));
+  const phoneE164 = phoneE164FromKey(chatJid, keyObject, fromMe);
   const mappedStatus = fromMe ? mapBaileysStatus(waMessage.status) : null;
   const status = mappedStatus === 'error' ? null : mappedStatus;
   const message: InboundMessage = {
@@ -418,12 +427,16 @@ export function normalizeBaileysMessageEdit(
   }
 
   const targetId = optionalString(asObject(protocol?.key)?.id);
-  const chatJid = optionalString(message.key.remoteJid);
+  const keyObject = asObject(message.key);
+  const chatJid =
+    optionalString(message.key.remoteJid) ??
+    optionalString(keyObject?.remoteJidAlt);
   const fromMe = message.key.fromMe;
   const edited = unwrapContent(protocol?.editedMessage as WAMessage['message']);
   if (!targetId || !chatJid || typeof fromMe !== 'boolean' || !edited) {
     return null;
   }
+  const phoneE164 = phoneE164FromKey(chatJid, keyObject, fromMe);
 
   const contentType = getContentType(edited);
   const value = asObject(edited)?.[contentType ?? ''];
@@ -451,7 +464,14 @@ export function normalizeBaileysMessageEdit(
     return null;
   }
 
-  return { providerMessageId: targetId, chatJid, fromMe, body, caption };
+  return {
+    providerMessageId: targetId,
+    chatJid,
+    phoneE164,
+    fromMe,
+    body,
+    caption,
+  };
 }
 
 export function mapBaileysStatus(

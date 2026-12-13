@@ -123,6 +123,7 @@ describe('Baileys inbound provider events', () => {
       {
         providerMessageId: 'target-text',
         chatJid: '5511991234567@s.whatsapp.net',
+        phoneE164: '+5511991234567',
         fromMe: false,
         body: 'Texto editado',
         caption: null,
@@ -130,6 +131,7 @@ describe('Baileys inbound provider events', () => {
       {
         providerMessageId: 'target-image',
         chatJid: '5511991234567@s.whatsapp.net',
+        phoneE164: '+5511991234567',
         fromMe: false,
         body: null,
         caption: 'Legenda editada',
