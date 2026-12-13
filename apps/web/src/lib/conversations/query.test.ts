@@ -129,6 +129,77 @@ describe('signConversationMessageMedia', () => {
     expect(message?.media_unavailable).toBe(false);
   });
 
+  it('prefers chat media and falls back to inventory when signing it fails', async () => {
+    const createMediaSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: 'conversation-1/archived.jpg',
+          signedUrl: 'signed-chat-media',
+        },
+        {
+          path: 'conversation-1/missing.jpg',
+          signedUrl: null,
+          error: 'Object not found',
+        },
+      ],
+      error: null,
+    });
+    const createInventorySignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: 'products/product-1/archived.jpg',
+          signedUrl: 'signed-inventory-fallback',
+        },
+        {
+          path: 'products/product-1/missing.jpg',
+          signedUrl: 'signed-inventory-only',
+        },
+      ],
+      error: null,
+    });
+    const supabase = {
+      storage: {
+        from: vi.fn((bucket: string) => ({
+          createSignedUrls:
+            bucket === 'media'
+              ? createMediaSignedUrls
+              : createInventorySignedUrls,
+        })),
+      },
+    } as unknown as SupabaseClient<Database>;
+    const messages = [
+      {
+        id: 'archived-gallery-message',
+        media_path: 'conversation-1/archived.jpg',
+        media_status: 'ready',
+        source_media: {
+          storage_path: 'products/product-1/archived.jpg',
+          mime: 'image/jpeg',
+        },
+      },
+      {
+        id: 'legacy-gallery-message',
+        media_path: 'conversation-1/missing.jpg',
+        media_status: 'ready',
+        source_media: {
+          storage_path: 'products/product-1/missing.jpg',
+          mime: 'image/jpeg',
+        },
+      },
+    ] as ConversationMessageRow[];
+
+    const signed = await signConversationMessageMedia(supabase, messages);
+
+    expect(signed.map((message) => message.media_signed_url)).toEqual([
+      'signed-chat-media',
+      'signed-inventory-only',
+    ]);
+    expect(signed.map((message) => message.media_unavailable)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('signs document downloads with the original filename', async () => {
     const createSignedUrl = vi.fn().mockResolvedValue({
       data: { signedUrl: 'signed-download' },

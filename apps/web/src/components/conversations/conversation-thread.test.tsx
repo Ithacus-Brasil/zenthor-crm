@@ -62,6 +62,9 @@ function message(
 function renderThread(
   messages: ConversationMessageView[],
   onDownloadDocument: (message: ConversationMessageView) => void = vi.fn(),
+  onRefreshMedia: (message: ConversationMessageView) => Promise<void> = vi
+    .fn()
+    .mockResolvedValue(undefined),
 ) {
   return render(
     <ConversationThread
@@ -79,7 +82,7 @@ function renderThread(
       }}
       onLoadOlder={vi.fn().mockResolvedValue(false)}
       onReachedBottom={vi.fn()}
-      onRefreshMedia={vi.fn().mockResolvedValue(undefined)}
+      onRefreshMedia={onRefreshMedia}
       onDownloadDocument={onDownloadDocument}
       onRetry={vi.fn().mockResolvedValue(undefined)}
       onScrollDistanceChange={vi.fn()}
@@ -148,6 +151,31 @@ describe('ConversationThread media', () => {
         })
         .getAttribute('src'),
     ).toBe('https://storage.local/inventory-photo');
+  });
+
+  it('requests a fresh URL when a legacy gallery image fails to load', () => {
+    const onRefreshMedia = vi.fn().mockResolvedValue(undefined);
+    const galleryImage = message('image', {
+      caption: 'Zenthor ZTX Premium · Preta',
+      source_media_id: 'inventory-photo',
+      source_media: {
+        storage_path: 'products/product-1/photo.jpg',
+        mime: 'image/jpeg',
+      },
+      media_path: null,
+      media_mime: 'image/jpeg',
+      media_status: 'ready',
+      media_signed_url: 'https://storage.local/expired-inventory-photo',
+    });
+    renderThread([galleryImage], undefined, onRefreshMedia);
+
+    fireEvent.error(
+      screen.getByRole('img', {
+        name: 'Zenthor ZTX Premium · Preta',
+      }),
+    );
+
+    expect(onRefreshMedia).toHaveBeenCalledWith(galleryImage);
   });
 
   it('renders pending and failed media states', () => {

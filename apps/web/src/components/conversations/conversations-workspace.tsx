@@ -620,7 +620,7 @@ export function ConversationsWorkspace({
     async (message: ConversationMessageView) => {
       const attemptKey = `${message.id}:${message.media_signed_url ?? 'initial'}`;
       if (
-        !message.media_path ||
+        (!message.media_path && !message.source_media?.storage_path) ||
         message.conversation_id !== selectedId ||
         mediaRefreshAttemptsRef.current.has(attemptKey)
       ) {

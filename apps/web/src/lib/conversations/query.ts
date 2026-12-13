@@ -312,11 +312,11 @@ export async function signConversationMessageMedia(
 
   return messages.map((message) => {
     const signedUrl =
-      (message.media_path
-        ? signedUrls.get(message.media_path)
-        : message.source_media?.storage_path
-          ? sourceSignedUrls.get(message.source_media.storage_path)
-          : null) ?? null;
+      (message.media_path ? signedUrls.get(message.media_path) : null) ??
+      (message.source_media?.storage_path
+        ? sourceSignedUrls.get(message.source_media.storage_path)
+        : null) ??
+      null;
     return {
       ...message,
       media_signed_url: signedUrl,
