@@ -9,6 +9,7 @@ export type QuickReplyContext = {
   contactName?: string | null;
   model?: string | null;
   storeName?: string | null;
+  time?: string | null;
 };
 
 export type QuickReplyPreviewSegment = {
@@ -130,6 +131,7 @@ export function resolveQuickReply(
     name: firstName,
     model: context.model?.trim() ?? '',
     store_name: context.storeName?.trim() ?? '',
+    time: context.time?.trim() ?? '',
   };
   const unresolvedVariables = new Set<string>();
   const previewSegments: QuickReplyPreviewSegment[] = [];
@@ -180,7 +182,7 @@ export function collapseQuickReplySpaces(value: string) {
 }
 
 export function unknownQuickReplyVariables(body: string) {
-  const known = new Set(['name', 'model', 'store_name']);
+  const known = new Set(['name', 'model', 'store_name', 'time']);
   return [
     ...new Set(
       Array.from(

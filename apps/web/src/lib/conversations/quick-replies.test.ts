@@ -63,9 +63,40 @@ describe('quick reply resolution', () => {
     expect(collapseQuickReplySpaces(resolution.text)).toBe('Olá, . {custom}');
   });
 
+  it('resolves task suggestions with the shared variables and missing-value behavior', () => {
+    expect(
+      resolveQuickReply('Oi, {name}! Separei a {model} para você.', {
+        contactName: 'Ana Souza',
+        model: 'ZTX Pro',
+      }),
+    ).toMatchObject({
+      text: 'Oi, Ana! Separei a ZTX Pro para você.',
+      unresolvedVariables: [],
+    });
+    expect(
+      resolveQuickReply('Oi, {name}! Separei a {model} para você.', {}),
+    ).toMatchObject({
+      text: 'Oi, ! Separei a  para você.',
+      unresolvedVariables: ['name', 'model'],
+    });
+  });
+
+  it('resolves the shared visit-time variable', () => {
+    expect(
+      resolveQuickReply('Sua visita é às {time}.', { time: '10h30' }),
+    ).toMatchObject({
+      text: 'Sua visita é às 10h30.',
+      unresolvedVariables: [],
+    });
+    expect(resolveQuickReply('Sua visita é às {time}.', {})).toMatchObject({
+      text: 'Sua visita é às .',
+      unresolvedVariables: ['time'],
+    });
+  });
+
   it('warns about unknown variables without changing their literal text', () => {
     expect(
-      unknownQuickReplyVariables('{name} {custom} {custom} {model}'),
+      unknownQuickReplyVariables('{name} {time} {custom} {custom} {model}'),
     ).toEqual(['custom']);
   });
 });

@@ -715,6 +715,29 @@ values
     pg_catalog.now()
   );
 
+select is(
+  (
+    select actor_kind::text
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000006116'
+      and type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006303'
+  ),
+  'system',
+  'system-created tasks use the system activity actor'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.activities
+    where type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006301'
+  ),
+  0,
+  'contact-less tasks do not create activities'
+);
+
 set local role authenticated;
 
 select set_config(
@@ -1600,6 +1623,22 @@ select is(
     select count(*)::integer
     from public.activities
     where contact_id = '00000000-0000-0000-0000-000000006109'
+      and type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = (
+        select id::text
+        from public.tasks
+        where dedupe_key = 'no_show:00000000-0000-0000-0000-000000006202'
+      )
+  ),
+  1,
+  'no-show task creation records a task_created activity'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000006109'
       and type = 'visit_no_show'::public.activity_type
       and payload ->> 'task_id' = (
         select id::text
@@ -1838,6 +1877,15 @@ select is(
 
 select lives_ok(
   $$
+    update public.tasks
+    set status = 'done'
+    where id = '00000000-0000-0000-0000-000000006302'
+  $$,
+  'seller update of another seller task affects no rows'
+);
+
+select lives_ok(
+  $$
     insert into public.tasks (title, type, assignee_id, due_at)
     values (
       'Seller own task',
@@ -1944,6 +1992,106 @@ select is(
   'assignee task completion is saved'
 );
 
+insert into public.tasks (
+  id,
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at
+)
+values (
+  '00000000-0000-0000-0000-000000006306',
+  'Task activity test',
+  'call',
+  '00000000-0000-0000-0000-000000006116',
+  '00000000-0000-0000-0000-000000006001',
+  pg_catalog.now()
+);
+
+select is(
+  (
+    select actor_kind::text
+    from public.activities
+    where type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006306'
+  ),
+  'user',
+  'task creation uses the authenticated user actor'
+);
+
+select is(
+  (
+    select actor_id
+    from public.activities
+    where type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006306'
+  ),
+  '00000000-0000-0000-0000-000000006001'::uuid,
+  'task creation records the authenticated user id'
+);
+
+select is(
+  (
+    select payload
+    from public.activities
+    where type = 'task_created'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006306'
+  ),
+  (
+    select pg_catalog.jsonb_build_object(
+      'task_id', task.id,
+      'title', task.title,
+      'type', task.type,
+      'due_at', task.due_at
+    )
+    from public.tasks as task
+    where task.id = '00000000-0000-0000-0000-000000006306'
+  ),
+  'task creation activity stores the task payload'
+);
+
+update public.tasks
+set status = 'done'
+where id = '00000000-0000-0000-0000-000000006306';
+
+select ok(
+  (
+    select completed_at is not null
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006306'
+  ),
+  'completing a task sets completed_at'
+);
+
+select is(
+  (
+    select payload
+    from public.activities
+    where type = 'task_done'::public.activity_type
+      and payload ->> 'task_id' = '00000000-0000-0000-0000-000000006306'
+  ),
+  pg_catalog.jsonb_build_object(
+    'task_id', '00000000-0000-0000-0000-000000006306'::uuid,
+    'title', 'Task activity test'
+  ),
+  'task completion activity stores the task payload'
+);
+
+update public.tasks
+set status = 'open'
+where id = '00000000-0000-0000-0000-000000006306';
+
+select is(
+  (
+    select completed_at
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006306'
+  ),
+  null::timestamptz,
+  'reopening a task clears completed_at'
+);
+
 select set_config(
   'request.jwt.claims',
   jsonb_build_object(
@@ -1968,6 +2116,16 @@ select is(
   'manager sees all tasks'
 );
 
+select is(
+  (
+    select status
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006302'
+  ),
+  'open'::public.task_status,
+  'seller cannot complete another seller task'
+);
+
 select set_config(
   'request.jwt.claims',
   jsonb_build_object(
@@ -1985,7 +2143,7 @@ select is(
     from public.automation_messages
     where code = 'M5'::public.automation_code
   ),
-  'Bom dia, {nome}! Passando para confirmar sua visita hoje às {hora} na {loja}. Qualquer coisa é só chamar por aqui.',
+  'Bom dia, {name}! Passando para confirmar sua visita hoje às {time} na {store_name}. Qualquer coisa é só chamar por aqui.',
   'seller can read the active automation template'
 );
 
@@ -1999,7 +2157,7 @@ select is(
     from public.automation_messages
     where code = 'M5'::public.automation_code
   ),
-  'Bom dia, {nome}! Passando para confirmar sua visita hoje às {hora} na {loja}. Qualquer coisa é só chamar por aqui.',
+  'Bom dia, {name}! Passando para confirmar sua visita hoje às {time} na {store_name}. Qualquer coisa é só chamar por aqui.',
   'seller cannot update an automation template'
 );
 
