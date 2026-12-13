@@ -1027,6 +1027,148 @@ select is(
   'unassigned handoff inserts the no-seller system notice'
 );
 
+select is(
+  (
+    select result.seller_id
+    from public.handoff_contact(
+      (
+        select conversation.id
+        from public.conversations as conversation
+        where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+      ),
+      'other_city',
+      false,
+      '00000000-0000-0000-0000-000000008708'
+    ) as result
+  ),
+  null::uuid,
+  'idempotent unassigned handoff returns no seller'
+);
+
+select is(
+  (
+    select result.seller_name
+    from public.handoff_contact(
+      (
+        select conversation.id
+        from public.conversations as conversation
+        where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+      ),
+      'other_city',
+      false,
+      '00000000-0000-0000-0000-000000008709'
+    ) as result
+  ),
+  'um vendedor',
+  'idempotent unassigned handoff uses the fallback seller name'
+);
+
+select is(
+  (
+    select result.already_handed_off
+    from public.handoff_contact(
+      (
+        select conversation.id
+        from public.conversations as conversation
+        where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+      ),
+      'other_city',
+      false,
+      '00000000-0000-0000-0000-000000008710'
+    ) as result
+  ),
+  true,
+  'a repeated unassigned handoff reports already_handed_off'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.messages as message
+    join public.conversations as conversation
+      on conversation.id = message.conversation_id
+    where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+  ),
+  2,
+  'repeated unassigned handoff adds no messages'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.activities as activity
+    where activity.contact_id = '00000000-0000-0000-0000-000000008519'
+      and activity.type = 'ai_handoff'::public.activity_type
+  ),
+  1,
+  'repeated unassigned handoff adds no activities'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-0000-0000-000000008519'
+  ),
+  2,
+  'repeated unassigned handoff adds no notifications'
+);
+
+update public.conversations
+set ai_paused = false
+where contact_id = '00000000-0000-0000-0000-000000008519';
+
+select is(
+  (
+    select result.already_handed_off
+    from public.handoff_contact(
+      (
+        select conversation.id
+        from public.conversations as conversation
+        where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+      ),
+      'other_city',
+      false,
+      '00000000-0000-0000-0000-000000008713'
+    ) as result
+  ),
+  false,
+  'resumed unassigned contact can be handed off again'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.messages as message
+    join public.conversations as conversation
+      on conversation.id = message.conversation_id
+    where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
+  ),
+  4,
+  'resumed unassigned handoff creates new messages'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.activities as activity
+    where activity.contact_id = '00000000-0000-0000-0000-000000008519'
+      and activity.type = 'ai_handoff'::public.activity_type
+  ),
+  2,
+  'resumed unassigned handoff creates a new activity'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-0000-0000-000000008519'
+  ),
+  4,
+  'resumed unassigned handoff creates new notifications'
+);
+
 update public.profiles
 set rr_enabled = true
 where id in (

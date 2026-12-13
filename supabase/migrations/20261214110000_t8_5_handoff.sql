@@ -417,8 +417,11 @@ begin
       message = 'contact_not_found';
   end if;
 
-  if contact_record.assignee_kind = 'user'::public.assignee_kind
-    and contact_record.handoff_at is not null
+  if contact_record.handoff_at is not null
+    and (
+      contact_record.assignee_kind = 'user'::public.assignee_kind
+      or conversation_record.ai_paused
+    )
   then
     select profile.full_name
     into seller_full_name
