@@ -404,7 +404,7 @@ describe('AI tools', () => {
     expect(result.contact).toEqual(updatedContact);
   });
 
-  it('accepts accented and uppercase mentions of the distinctive model token', async () => {
+  it('accepts accented and uppercase mentions of the brand-stripped model name', async () => {
     const product = { ...PRODUCT, label: 'Zenthor Élan' };
     const environment = makeEnvironment([product]);
     const result = await executeToolCall(
@@ -422,6 +422,92 @@ describe('AI tools', () => {
     expect(result.result).toEqual(makeContact());
     expect(environment.updateContact).toHaveBeenCalledWith({
       modelInterestProductId: product.productId,
+    });
+  });
+
+  it('removes a multiword brand before matching a model mention', async () => {
+    const product = {
+      ...PRODUCT,
+      brand: 'Zen Thor',
+      label: 'Zen Thor ZTX',
+    };
+    const environment = makeEnvironment([product]);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: product.label,
+      }),
+      environment,
+      makeConfig(),
+      [product],
+      ['quero a ztx'],
+    );
+
+    expect(result.result).toEqual(makeContact());
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: product.productId,
+    });
+  });
+
+  it('uses the full model phrase to distinguish products that share a first token', async () => {
+    const ztx = {
+      ...PRODUCT,
+      label: 'Zenthor ZTX',
+      productId: 'product-ztx',
+    };
+    const ztxPro = {
+      ...PRODUCT,
+      label: 'Zenthor ZTX Pro',
+      productId: 'product-ztx-pro',
+    };
+    const inventory = [ztx, ztxPro];
+    const ztxEnvironment = makeEnvironment(inventory);
+    const ztxResult = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: ztx.label,
+      }),
+      ztxEnvironment,
+      makeConfig(),
+      inventory,
+      ['quero a ztx'],
+    );
+    const ambiguousEnvironment = makeEnvironment(inventory);
+    const ambiguousResult = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: ztxPro.label,
+      }),
+      ambiguousEnvironment,
+      makeConfig(),
+      inventory,
+      ['quero a ztx'],
+    );
+    const ztxProEnvironment = makeEnvironment(inventory);
+    const ztxProResult = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: ztxPro.label,
+      }),
+      ztxProEnvironment,
+      makeConfig(),
+      inventory,
+      ['quero a ztx pro'],
+    );
+
+    expect(ztxResult.result).toEqual(makeContact());
+    expect(ztxEnvironment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: ztx.productId,
+    });
+    expect(ambiguousResult.result).toEqual({ error: 'not_said_by_customer' });
+    expect(ambiguousEnvironment.updateContact).toHaveBeenCalledWith({});
+    expect(ztxProResult.result).toEqual(makeContact());
+    expect(ztxProEnvironment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: ztxPro.productId,
     });
   });
 

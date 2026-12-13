@@ -229,18 +229,39 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
+function modelName(product: InventoryItem): string {
+  const brand = normalizeSearchText(product.brand);
+  const label = normalizeSearchText(product.label);
+  return brand && label.startsWith(`${brand} `)
+    ? label.slice(brand.length + 1)
+    : label;
+}
+
 function customerMentionedModel(
   product: InventoryItem,
   customerTexts: string[],
+  inventory: InventoryItem[],
 ): boolean {
-  const distinctiveToken = normalizeSearchText(product.label)
-    .split(' ')
-    .slice(1)[0];
-  if (!distinctiveToken) return false;
+  const name = modelName(product);
+  const firstToken = name.split(' ')[0];
+  if (!name || !firstToken) return false;
 
-  const escapedToken = distinctiveToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`\\b${escapedToken}\\b`, 'u');
-  return customerTexts.some((text) => pattern.test(normalizeSearchText(text)));
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const phrasePattern = new RegExp(`\\b${escape(name)}\\b`, 'u');
+  const tokenPattern = new RegExp(`\\b${escape(firstToken)}\\b`, 'u');
+  const firstTokenIsUnique = inventory.every(
+    (item) =>
+      item.productId === product.productId ||
+      modelName(item).split(' ')[0] !== firstToken,
+  );
+
+  return customerTexts.some((text) => {
+    const normalized = normalizeSearchText(text);
+    return (
+      phrasePattern.test(normalized) ||
+      (firstTokenIsUnique && tokenPattern.test(normalized))
+    );
+  });
 }
 
 function contactField(
@@ -381,7 +402,7 @@ export async function executeToolCall(
       }
       const modelNotSaid =
         modelInterest !== null &&
-        !customerMentionedModel(modelInterest, customerTexts);
+        !customerMentionedModel(modelInterest, customerTexts, inventory);
       const update: {
         name?: string;
         city?: string;
