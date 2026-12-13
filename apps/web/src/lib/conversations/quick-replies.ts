@@ -52,13 +52,16 @@ function sortedQuickReplies(replies: readonly QuickReplyRow[]) {
   return replies
     .filter((reply) => reply.kind === 'quick_reply' && reply.active)
     .slice()
-    .sort(
-      (first, second) =>
-        first.position - second.position ||
-        first.title.localeCompare(second.title, 'pt-BR', {
-          sensitivity: 'base',
-        }),
-    );
+    .sort(compareQuickReplies);
+}
+
+function compareQuickReplies(first: QuickReplyRow, second: QuickReplyRow) {
+  return (
+    first.position - second.position ||
+    first.title.localeCompare(second.title, 'pt-BR', {
+      sensitivity: 'base',
+    })
+  );
 }
 
 export function filterQuickReplies(
@@ -71,12 +74,22 @@ export function filterQuickReplies(
   if (!normalizedQuery) return sorted.slice(0, limit);
 
   return sorted
-    .filter(
-      (reply) =>
-        normalizeSearch(reply.shortcut).startsWith(normalizedQuery) ||
-        normalizeSearch(reply.title).includes(normalizedQuery),
+    .flatMap((reply) => {
+      const shortcut = normalizeSearch(reply.shortcut);
+      if (shortcut === normalizedQuery) return [{ reply, rank: 0 }];
+      if (shortcut.startsWith(normalizedQuery)) return [{ reply, rank: 1 }];
+      if (normalizeSearch(reply.title).includes(normalizedQuery)) {
+        return [{ reply, rank: 2 }];
+      }
+      return [];
+    })
+    .sort(
+      (first, second) =>
+        first.rank - second.rank ||
+        compareQuickReplies(first.reply, second.reply),
     )
-    .slice(0, limit);
+    .slice(0, limit)
+    .map(({ reply }) => reply);
 }
 
 export function detectSlashToken(

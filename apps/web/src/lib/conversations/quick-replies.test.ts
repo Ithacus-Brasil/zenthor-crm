@@ -148,8 +148,8 @@ describe('quick reply filtering and shortcuts', () => {
     );
 
     expect(filterQuickReplies(replies, 'pre').map(({ id }) => id)).toEqual([
-      'title',
       'prefix',
+      'title',
     ]);
     expect(
       filterQuickReplies(replies, 'condicoes').map(({ id }) => id),
@@ -162,6 +162,33 @@ describe('quick reply filtering and shortcuts', () => {
         'pre',
       ),
     ).toHaveLength(8);
+  });
+
+  it('ranks exact shortcuts and prefixes before title matches at the limit', () => {
+    const titleMatches = Array.from({ length: 10 }, (_, index) =>
+      quickReply(
+        `title-${index}`,
+        `other-${index}`,
+        `Resposta VIP ${index}`,
+        index,
+      ),
+    );
+    const replies = [
+      ...titleMatches,
+      quickReply('prefix', 'vip-cliente', 'Atalho', 20),
+      quickReply('exact', 'vip', 'Atalho exato', 30),
+    ];
+
+    expect(filterQuickReplies(replies, 'vip').map(({ id }) => id)).toEqual([
+      'exact',
+      'prefix',
+      'title-0',
+      'title-1',
+      'title-2',
+      'title-3',
+      'title-4',
+      'title-5',
+    ]);
   });
 
   it('normalizes shortcut case and validates the allowed format', () => {
