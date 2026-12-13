@@ -208,6 +208,22 @@ function MessageStatus({
   onRetry: () => void;
 }) {
   if (message.status === 'failed') {
+    if (message.error === 'superseded') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] text-texto2">
+          <CircleAlert aria-hidden="true" size={14} />
+          {ptBR.conversations.message.superseded}
+        </span>
+      );
+    }
+    if (message.sender_kind !== 'user') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] text-alerta">
+          <CircleAlert aria-hidden="true" size={14} />
+          {ptBR.conversations.message.failed}
+        </span>
+      );
+    }
     return (
       <button
         aria-label={`${ptBR.conversations.message.failed} · ${ptBR.conversations.message.retry}`}

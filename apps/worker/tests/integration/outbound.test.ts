@@ -1115,6 +1115,120 @@ describe('outbound sender integration', () => {
     expect(provider.sentMessages).toHaveLength(0);
   });
 
+  it('supersedes a queued second AI bubble after the conversation is paused', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    let typingSleeps = 0;
+    let reachedSecondBubble!: () => void;
+    let releaseSecondBubble!: () => void;
+    const secondBubbleStarted = new Promise<void>((resolve) => {
+      reachedSecondBubble = resolve;
+    });
+    const secondBubbleGate = new Promise<void>((resolve) => {
+      releaseSecondBubble = resolve;
+    });
+    const sender = createSender(channelId, provider, {
+      random: () => 0,
+      sleep: async (delay) => {
+        if (delay === 1500 && ++typingSleeps === 2) {
+          reachedSecondBubble();
+          await secondBubbleGate;
+        }
+      },
+    });
+
+    try {
+      await sender.start();
+      const firstId = await createMessage(channelId, conversationId, {
+        senderKind: 'ai',
+        body: 'Bubble 1',
+      });
+      const secondId = await createMessage(channelId, conversationId, {
+        senderKind: 'ai',
+        body: 'Bubble 2',
+      });
+
+      await waitForMessage(firstId, (row) => row.status === 'sent');
+      await waitForCondition(() => typingSleeps === 2);
+      await secondBubbleStarted;
+      await pool.query(
+        `insert into public.activities (
+           contact_id, type, payload, actor_kind, actor_id
+         ) values (
+           $1, 'ai_paused', jsonb_build_object('conversation_id', $2),
+           'user', null
+         )`,
+        [contact.id, conversationId],
+      );
+      releaseSecondBubble();
+
+      const failed = await waitForMessage(
+        secondId,
+        (row) => row.status === 'failed' && row.error === 'superseded',
+      );
+
+      expect(failed.error).toBe('superseded');
+      expect(provider.sentMessages.map(({ content }) => content)).toEqual([
+        { type: 'text', text: 'Bubble 1' },
+      ]);
+    } finally {
+      releaseSecondBubble();
+    }
+  });
+
+  it('sends the AI transition message from a handoff while AI is paused', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const { rows: roundRobinRows } = await pool.query<{
+      last_user_id: string | null;
+      updated_at: Date;
+    }>(
+      'select last_user_id, updated_at from public.round_robin_state where id = 1',
+    );
+    const originalRoundRobin = roundRobinRows[0];
+    try {
+      const { rows } = await pool.query<{
+        transition_message_id: string | null;
+      }>(
+        `select transition_message_id
+         from public.handoff_contact($1, 'other', false, $2)`,
+        [conversationId, randomUUID()],
+      );
+      const transitionId = rows[0]?.transition_message_id;
+      expect(transitionId).not.toBeNull();
+      const { rows: pauseActivities } = await pool.query<{ count: number }>(
+        `select count(*)::integer as count
+         from public.activities
+         where contact_id = $1
+           and type = 'ai_paused'
+           and payload ->> 'conversation_id' = $2`,
+        [contact.id, conversationId],
+      );
+      expect(pauseActivities[0]?.count).toBe(0);
+      const sender = createSender(channelId, provider, {
+        sleep: async () => undefined,
+      });
+      await sender.start();
+
+      await waitForMessage(transitionId!, (row) => row.status === 'sent');
+
+      expect(provider.sentMessages).toHaveLength(1);
+    } finally {
+      if (originalRoundRobin) {
+        await pool.query(
+          `update public.round_robin_state
+           set last_user_id = $1, updated_at = $2
+           where id = 1`,
+          [originalRoundRobin.last_user_id, originalRoundRobin.updated_at],
+        );
+      }
+    }
+  });
+
   it('applies composing presence and per-conversation pacing to AI messages', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();

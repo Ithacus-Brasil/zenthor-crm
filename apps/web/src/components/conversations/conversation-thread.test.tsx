@@ -491,6 +491,24 @@ describe('ConversationThread media', () => {
     expect(screen.getByText('Mídia indisponível')).not.toBeNull();
   });
 
+  it('labels superseded AI messages without offering a retry', () => {
+    renderThread([
+      message('text', {
+        id: 'superseded-ai-message',
+        direction: 'out',
+        sender_kind: 'ai',
+        status: 'failed',
+        error: 'superseded',
+        body: 'Resposta anterior',
+      }),
+    ]);
+
+    expect(screen.getByText('Não enviada · conversa assumida')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Tentar novamente/ }),
+    ).toBeNull();
+  });
+
   it('renders document details and a location map link', () => {
     const onDownloadDocument = vi.fn();
     renderThread(

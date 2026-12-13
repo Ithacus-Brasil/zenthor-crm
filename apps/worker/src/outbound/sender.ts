@@ -536,6 +536,19 @@ export class OutboundSender {
               );
               return false;
             }
+            if (
+              message.sender_kind === 'ai' &&
+              (await this.isSupersededAiMessage(message))
+            ) {
+              await this.recordFailure(
+                message,
+                'superseded',
+                null,
+                'superseded',
+                new NonRetryableError('superseded'),
+              );
+              return false;
+            }
             sendPromise = this.options.provider.sendMessage(
               recipient!,
               content,
@@ -699,6 +712,41 @@ export class OutboundSender {
       [contactId],
     );
     return rows[0]?.opt_out === true;
+  }
+
+  private async isSupersededAiMessage(
+    message: ClaimedOutboundMessage,
+  ): Promise<boolean> {
+    const { rows } = await this.options.pool.query<{ superseded: boolean }>(
+      `select
+         exists (
+           select 1
+           from public.messages as target
+           join public.conversations as conversation
+             on conversation.id = target.conversation_id
+           join public.activities as activity
+             on activity.contact_id = conversation.contact_id
+           where target.id = $1
+             and target.conversation_id = $2
+             and activity.type = 'ai_paused'::public.activity_type
+             and activity.created_at > target.created_at
+             and activity.payload ->> 'conversation_id' =
+                 conversation.id::text
+         )
+         or exists (
+           select 1
+           from public.messages as target
+           join public.messages as human
+             on human.conversation_id = target.conversation_id
+            and human.seq > target.seq
+           where target.id = $1
+             and target.conversation_id = $2
+             and human.direction = 'out'
+             and human.sender_kind = 'user'
+         ) as superseded`,
+      [message.id, message.conversation_id],
+    );
+    return rows[0]?.superseded === true;
   }
 
   private validationFailure(

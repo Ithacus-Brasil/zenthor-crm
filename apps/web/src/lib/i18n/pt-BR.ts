@@ -101,6 +101,7 @@ export const ptBR = {
       optOutNotice: 'Este contato pediu para não receber mensagens.',
       retry: 'Tentar novamente',
       failed: 'Não enviada',
+      superseded: 'Não enviada · conversa assumida',
       ai: 'IA Z-Thor',
       automation: 'Automação',
       image: 'Foto',
