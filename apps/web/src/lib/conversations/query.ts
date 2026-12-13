@@ -30,6 +30,7 @@ export type ConversationContact = Pick<
   | 'source_type'
   | 'model_interest_id'
   | 'opt_out'
+  | 'automations_paused'
 > & {
   stage: Pick<StageRow, 'id' | 'name' | 'phase' | 'system_kind'> | null;
   assignee: Pick<ProfileRow, 'id' | 'full_name'> | null;
@@ -137,6 +138,7 @@ const conversationFields = `
     source_type,
     model_interest_id,
     opt_out,
+    automations_paused,
     stage:pipeline_stages!contacts_stage_id_fkey(id,name,phase,system_kind),
     assignee:profiles!contacts_assignee_user_id_fkey(id,full_name),
     model:products!contacts_model_interest_id_fkey(id,brand,model,version)

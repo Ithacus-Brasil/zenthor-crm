@@ -32,6 +32,7 @@ import { Chip } from '@/components/ui/chip';
 import { Tag } from '@/components/ui/tag';
 import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
 import { ContactTasksCard } from '@/components/tasks/contact-tasks-card';
+import { AutomationsPauseControl } from '@/components/contacts/automations-pause-control';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -410,7 +411,11 @@ function iconForActivity(type: ContactActivity['type']): LucideIcon {
       return CalendarDays;
     case 'task_created':
     case 'task_done':
+    case 'cadence_started':
+    case 'cadence_stopped':
       return CheckSquare;
+    case 'auto_lost':
+      return XCircle;
     case 'note':
       return StickyNote;
   }
@@ -427,6 +432,7 @@ function matchesHistoryFilter(
       'stage_changed',
       'won',
       'lost',
+      'auto_lost',
       'assigned',
       'ai_handoff',
     ].includes(activity.type);
@@ -437,7 +443,9 @@ function matchesHistoryFilter(
     );
   }
   return (
-    activity.type.startsWith('task_') || activity.type.startsWith('visit_')
+    activity.type.startsWith('task_') ||
+    activity.type.startsWith('visit_') ||
+    activity.type.startsWith('cadence_')
   );
 }
 
@@ -920,6 +928,11 @@ export function ContactRecord({
               <RecordRow label="Pré-vendas">
                 {hadAI ? 'IA Z-Thor' : '—'}
               </RecordRow>
+              <AutomationsPauseControl
+                contactId={contact.id}
+                onUpdated={() => router.refresh()}
+                paused={contact.automations_paused}
+              />
             </div>
           </Card>
 

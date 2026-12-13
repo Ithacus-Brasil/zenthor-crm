@@ -254,6 +254,7 @@ export async function loadTaskPageData(
       .from('lost_reasons')
       .select('id, label, system_kind, recovery_delay_days, position')
       .eq('system_kind', 'stopped_responding')
+      .eq('active', true)
       .maybeSingle(),
     supabase
       .from('app_settings')

@@ -91,6 +91,20 @@ function dueToneClass(tone: string) {
   return 'text-texto2';
 }
 
+function messageSource(task: TaskPageTask) {
+  const templateName =
+    task.origin === 'cadence'
+      ? 'Follow-up de negociação'
+      : task.origin === 'post_visit'
+        ? 'Pós-visita'
+        : task.origin === 'no_show'
+          ? 'Não compareceu'
+          : null;
+  return templateName
+    ? `Modelo de texto "${templateName}". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.`
+    : 'Modelo de texto. Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.';
+}
+
 function lostContact(task: TaskPageTask): PipelineCardData | null {
   if (!task.contact) return null;
   const contact = task.contact;
@@ -194,7 +208,13 @@ function TaskRow({
           <span className="min-w-0 truncate">
             {contactLabel(task) ?? 'Sem contato'}
             {task.contact?.modelName ? ` · ${task.contact.modelName}` : ''}
-            {task.contact?.stageName ? ` · ${task.contact.stageName}` : ''}
+            {task.contact?.stageName
+              ? ` · ${
+                  task.origin === 'cadence'
+                    ? task.contact.stageName.toLocaleLowerCase('pt-BR')
+                    : task.contact.stageName
+                }`
+              : ''}
             {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
           </span>
         </div>
@@ -396,8 +416,7 @@ function TaskDetailsPanel({
                 {message.text}
               </div>
               <p className="text-[12px] leading-5 text-texto2">
-                Modelo de texto. Nome e modelo são preenchidos sozinhos. Você
-                pode editar antes de enviar.
+                {messageSource(task)}
               </p>
               {task.status === 'open' ? (
                 <Button
@@ -484,12 +503,12 @@ function TaskDetailsPanel({
             </dl>
           )}
 
-          {task.origin === 'cadence' ? (
+          {task.origin === 'cadence' && task.priority === 'high' ? (
             <div className="space-y-3 rounded-control bg-fundo p-3">
               <p className="text-[12px] leading-5 text-texto2">
                 Sem resposta {autoLostDays} dias depois deste último follow-up,
-                o negócio vai sozinho para Perdido, com motivo “Parou de
-                responder”.
+                o negócio vai sozinho para Perdido, com motivo &quot;Parou de
+                responder&quot;.
               </p>
               <Button
                 className="w-full"

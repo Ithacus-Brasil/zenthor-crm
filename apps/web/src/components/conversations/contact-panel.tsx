@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ContactAssigneeControl } from '@/components/contacts/contact-controls';
+import { AutomationsPauseControl } from '@/components/contacts/automations-pause-control';
 import {
   addContactTagAction,
   removeContactTagAction,
@@ -524,6 +525,13 @@ export function ContactPanel({
                 products={products}
               />
             </InfoRow>
+          </div>
+          <div className="mt-3 border-t border-fio pt-3">
+            <AutomationsPauseControl
+              contactId={contact.id}
+              onUpdated={onContactUpdated}
+              paused={contact.automations_paused}
+            />
           </div>
         </section>
 

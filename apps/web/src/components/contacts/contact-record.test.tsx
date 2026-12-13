@@ -16,6 +16,7 @@ const {
   removeTag,
   updateAssignee,
   updateModel,
+  updatePaused,
   updateStage,
   scheduleVisit,
   rescheduleVisit,
@@ -27,6 +28,7 @@ const {
   removeTag: vi.fn(),
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
+  updatePaused: vi.fn(),
   updateStage: vi.fn(),
   scheduleVisit: vi.fn(),
   rescheduleVisit: vi.fn(),
@@ -43,6 +45,7 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   removeContactTagAction: removeTag,
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
+  updateContactAutomationsPausedAction: updatePaused,
   updateContactStageAction: updateStage,
 }));
 
@@ -162,6 +165,7 @@ const contact = {
   source_detail_id: 'source-1',
   model_interest_id: 'product-1',
   opt_out: false,
+  automations_paused: false,
   status: 'lead',
   notes: 'Uso urbano',
   handoff_at: null,
@@ -321,6 +325,17 @@ describe('ContactRecord header actions', () => {
     expect(screen.getByRole('combobox', { name: 'Etapa' })).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Tarefas' })).not.toBeNull();
     expect(screen.getByText('Nenhuma tarefa aberta.')).not.toBeNull();
+  });
+
+  it('shows the paused-automations switch and badge in Dados', () => {
+    renderRecord({
+      contact: { ...contact, automations_paused: true },
+    });
+
+    expect(
+      screen.getByRole('switch', { name: 'Pausar mensagens automáticas' }),
+    ).not.toBeNull();
+    expect(screen.getByText('Automações pausadas')).not.toBeNull();
   });
 
   it('formats the phone and uses design tags and default-size header actions', () => {

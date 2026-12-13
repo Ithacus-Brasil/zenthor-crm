@@ -232,6 +232,9 @@ function getTitle(type: ActivityType) {
     visit_cancelled: ptBR.contacts.activity.visitCancelled,
     task_created: ptBR.contacts.activity.taskCreated,
     task_done: ptBR.contacts.activity.taskDone,
+    cadence_started: ptBR.contacts.activity.cadenceStarted,
+    cadence_stopped: ptBR.contacts.activity.cadenceStopped,
+    auto_lost: ptBR.contacts.activity.autoLost,
     won: ptBR.contacts.activity.won,
     lost: ptBR.contacts.activity.lost,
     note: ptBR.contacts.activity.note,
@@ -441,6 +444,22 @@ export function describeActivity(
       return {
         title,
         ...(taskTitle ? { detail: taskTitle } : {}),
+      };
+    }
+    case 'cadence_started':
+    case 'auto_lost':
+      return { title };
+    case 'cadence_stopped': {
+      const reason = asText(payload.reason);
+      const reasonLabels: Record<string, string> = {
+        reply: 'cliente respondeu',
+        paused: 'pausado',
+        opt_out: 'opt-out',
+        ineligible: 'não elegível',
+        no_lost_reason: 'sem motivo de perda disponível',
+      };
+      return {
+        title: `${title}: ${reason ? (reasonLabels[reason] ?? ptBR.contacts.activity.unknown) : ptBR.contacts.activity.unknown}`,
       };
     }
     case 'opt_out':

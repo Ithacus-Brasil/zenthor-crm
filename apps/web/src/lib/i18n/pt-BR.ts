@@ -81,6 +81,8 @@ export const ptBR = {
       sales: 'Vendas',
       since: 'desde',
       openContact: 'Abrir ficha completa',
+      pauseAutomations: 'Pausar mensagens automáticas',
+      automationsPaused: 'Automações pausadas',
     },
     message: {
       placeholder: 'Digite uma mensagem ou / para respostas rápidas',
@@ -344,6 +346,10 @@ export const ptBR = {
       disabled: 'Desligado',
       m5Title: 'Bom dia do dia da visita',
       m6Title: 'Lembrete antes da visita',
+      suggestedTitle: 'Mensagens sugeridas (o vendedor revisa e envia)',
+      m7Title: 'Pós-visita',
+      m8Title: 'Não compareceu',
+      m9Title: 'Follow-up de negociação',
       activated: 'Ativada',
       m6Default: 'Ligado por padrão em novas visitas',
       time: 'Horário',
@@ -360,11 +366,25 @@ export const ptBR = {
         'Não é enviada se a visita foi marcada no mesmo dia, se o cliente já mandou mensagem no dia, fora do horário da loja (vai no primeiro horário aberto) ou se o contato pediu para não receber mensagens.',
       m6Info:
         'Cada visita pode ligar ou desligar o lembrete. Não é enviado se a visita foi marcada com menos de 2 horas de antecedência.',
+      m7Info:
+        'Cria a tarefa "Retornar para quem visitou ontem" no dia seguinte à visita, se o cliente não comprou.',
+      m8Info:
+        'Aparece na tarefa "Reagendar visita" quando a visita é marcada como Não veio.',
+      m9Info:
+        'Começa quando a loja foi a última a falar com um cliente em negociação. Para sozinho quando o cliente responde, quando uma visita é agendada ou quando as mensagens automáticas do contato são pausadas. Depois do último follow-up sem resposta, o negócio vai para Perdido com o motivo "Parou de responder".',
+      cadenceDayLabel: '{step}º follow-up (dias sem resposta)',
+      autoLostDays: 'Mover para Perdido após (dias)',
+      invalidCadenceDays:
+        'Os dias dos follow-ups devem estar entre 1 e 30, em ordem crescente.',
+      invalidAutoLostDays: 'Informe um prazo entre 1 e 60 dias.',
+      readOnly: 'Somente leitura.',
       unknownVariable: 'Variável desconhecida: {variable}',
       templateRequired: 'Informe uma mensagem.',
       templateTooLong: 'A mensagem deve ter no máximo 1000 caracteres.',
       invalidTime:
         'Escolha um horário entre 06:00 e 12:00, de 30 em 30 minutos.',
+      invalidM7Time:
+        'Escolha um horário entre 08:00 e 18:00, de 30 em 30 minutos.',
       invalidLeadTime: 'Escolha uma antecedência válida.',
       save: 'Salvar',
       saved: 'Alterações salvas.',
@@ -986,6 +1006,9 @@ export const ptBR = {
       visitCancelled: 'Visita cancelada',
       taskCreated: 'Tarefa criada',
       taskDone: 'Tarefa concluída',
+      cadenceStarted: 'Follow-up iniciado',
+      cadenceStopped: 'Follow-up encerrado',
+      autoLost: 'Movido para Perdido: parou de responder',
       won: 'Venda registrada',
       lost: 'Contato marcado como perdido',
       note: 'Nota',

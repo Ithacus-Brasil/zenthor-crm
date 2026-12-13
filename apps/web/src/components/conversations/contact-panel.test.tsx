@@ -23,6 +23,7 @@ const {
   removeContactTag,
   updateAssignee,
   updateModel,
+  updatePaused,
   updateStage,
   scheduleVisit,
   rescheduleVisit,
@@ -33,6 +34,7 @@ const {
   removeContactTag: vi.fn(),
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
+  updatePaused: vi.fn(),
   updateStage: vi.fn(),
   scheduleVisit: vi.fn(),
   rescheduleVisit: vi.fn(),
@@ -50,6 +52,7 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   removeContactTagAction: removeContactTag,
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
+  updateContactAutomationsPausedAction: updatePaused,
   updateContactStageAction: updateStage,
 }));
 
@@ -153,6 +156,7 @@ const row = {
     source_type: null,
     model_interest_id: null,
     opt_out: false,
+    automations_paused: false,
     stage: null,
     assignee: null,
     model: null,
@@ -288,6 +292,19 @@ describe('ContactPanel', () => {
     expect(
       screen.getByRole('button', { name: 'Remover etiqueta: Prioridade' }),
     ).not.toBeNull();
+  });
+
+  it('shows the paused-automations switch and badge for a paused contact', () => {
+    const conversation = {
+      ...row,
+      contact: { ...row.contact, automations_paused: true },
+    } as unknown as ConversationListRow;
+    renderPanel({ conversation });
+
+    expect(
+      screen.getByRole('switch', { name: 'Pausar mensagens automáticas' }),
+    ).not.toBeNull();
+    expect(screen.getByText('Automações pausadas')).not.toBeNull();
   });
 
   it('opens a fixed-contact visit dialog from the contact panel', async () => {

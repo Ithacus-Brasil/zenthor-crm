@@ -288,6 +288,32 @@ export async function updateContactModelInterestAction(
   return { ok: true };
 }
 
+export async function updateContactAutomationsPausedAction(
+  contactId: string,
+  paused: boolean,
+): Promise<FormActionState> {
+  const id = parseContactId(contactId);
+  if (!id || typeof paused !== 'boolean') {
+    return { error: ptBR.contacts.errors.save };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('contacts')
+    .update({ automations_paused: paused })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: errorMessage(error, ptBR.contacts.errors.notFound) };
+  }
+
+  revalidateContact(id);
+  revalidatePath('/conversas');
+  return { ok: true };
+}
+
 export async function updateContactAssigneeAction(
   contactId: string,
   _previousState: FormActionState,

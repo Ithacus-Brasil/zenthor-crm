@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { updateContactStageAction } from './actions';
+import {
+  updateContactAutomationsPausedAction,
+  updateContactStageAction,
+} from './actions';
 
 const { contactQuery, createClient, from, revalidatePath, rpc } = vi.hoisted(
   () => {
@@ -8,9 +11,11 @@ const { contactQuery, createClient, from, revalidatePath, rpc } = vi.hoisted(
       eq: vi.fn(),
       maybeSingle: vi.fn(),
       select: vi.fn(),
+      update: vi.fn(),
     };
     contactQuery.eq.mockReturnValue(contactQuery);
     contactQuery.select.mockReturnValue(contactQuery);
+    contactQuery.update.mockReturnValue(contactQuery);
 
     return {
       contactQuery,
@@ -35,6 +40,23 @@ beforeEach(() => {
     error: null,
   });
   createClient.mockResolvedValue({ from, rpc });
+});
+
+describe('updateContactAutomationsPausedAction', () => {
+  it('updates the contact pause state and revalidates its views', async () => {
+    const contactId = '11111111-1111-4111-8111-111111111111';
+    const result = await updateContactAutomationsPausedAction(contactId, true);
+
+    expect(result).toEqual({ ok: true });
+    expect(from).toHaveBeenCalledWith('contacts');
+    expect(contactQuery.update).toHaveBeenCalledWith({
+      automations_paused: true,
+    });
+    expect(contactQuery.eq).toHaveBeenCalledWith('id', contactId);
+    expect(revalidatePath).toHaveBeenCalledWith('/conversas');
+    expect(revalidatePath).toHaveBeenCalledWith('/contatos');
+    expect(revalidatePath).toHaveBeenCalledWith(`/contatos/${contactId}`);
+  });
 });
 
 describe('updateContactStageAction', () => {

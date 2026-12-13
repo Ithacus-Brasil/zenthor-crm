@@ -62,7 +62,18 @@ vi.mock('@/components/visits/visit-dialog', () => ({
 }));
 
 vi.mock('@/components/pipeline/lost-dialog', () => ({
-  LostDialog: () => null,
+  LostDialog: ({
+    initialReasonId,
+    open,
+  }: {
+    initialReasonId?: string;
+    open: boolean;
+  }) =>
+    open ? (
+      <div data-reason-id={initialReasonId} role="dialog">
+        Lost dialog
+      </div>
+    ) : null,
 }));
 
 function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
@@ -184,13 +195,36 @@ describe('TasksClient', () => {
       metaText.indexOf('Alta'),
     );
     expect(metaText).toContain(
-      'Mariana Costa · Zenthor ZTX Pro · Em negociação',
+      'Mariana Costa · Zenthor ZTX Pro · em negociação',
     );
     expect(messageButton.className).toContain('px-4 py-2.5');
     expect(messageButton.querySelector('svg')).toBeNull();
     expect(contactLink.className).toContain('px-4 py-2.5');
     expect(contactLink.querySelector('svg')).toBeNull();
   });
+
+  it.each([
+    ['post_visit', 'Retornar após visita', 'Pós-visita'],
+    ['no_show', 'Reagendar visita', 'Reagendar'],
+  ] as const)(
+    'shows the %s origin tag on its task row',
+    (origin, title, originLabel) => {
+      render(
+        <TasksClient
+          data={makeData({
+            tasks: [makeTask({ origin, title })],
+          })}
+        />,
+      );
+
+      const row = screen.getByRole('button', { name: `Tarefa: ${title}` });
+      expect(
+        row
+          .querySelector('[data-slot="task-row-meta"]')
+          ?.textContent?.includes(originLabel),
+      ).toBe(true);
+    },
+  );
 
   it('selects a suggested-message task from its row action without opening chat', async () => {
     const user = userEvent.setup();
@@ -238,11 +272,14 @@ describe('TasksClient', () => {
       screen.getByRole('heading', { name: 'Mensagem sugerida' }),
     ).not.toBeNull();
     expect(
+      screen.getByText('Enviar mensagem de follow-up · Mariana Costa'),
+    ).not.toBeNull();
+    expect(
       screen.getByText('Oi, Mariana! Separei a Zenthor ZTX Pro.'),
     ).not.toBeNull();
     expect(
       screen.getByText(
-        'Modelo de texto. Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
+        'Modelo de texto "Follow-up de negociação". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
       ),
     ).not.toBeNull();
     expect(
@@ -250,6 +287,72 @@ describe('TasksClient', () => {
         name: 'Marcar como perdido (parou de responder)',
       }),
     ).not.toBeNull();
+  });
+
+  it.each([
+    ['post_visit', 'Modelo de texto "Pós-visita".'],
+    ['no_show', 'Modelo de texto "Não compareceu".'],
+  ] as const)('shows the %s template source line', (origin, sourceLine) => {
+    const task = makeTask({
+      origin,
+      title: origin === 'no_show' ? 'Reagendar visita' : 'Retornar após visita',
+      suggested_message: 'Oi, {name}!',
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    expect(screen.getByText(new RegExp(sourceLine))).not.toBeNull();
+  });
+
+  it('shows the auto-lost note and preselects stopped_responding on the final step', async () => {
+    const user = userEvent.setup();
+    const task = makeTask({
+      title: 'Follow-up 3 de 3 sem resposta',
+      priority: 'high',
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(
+      <TasksClient
+        data={makeData({
+          lostReason: {
+            id: 'reason-stopped',
+            label: 'Parou de responder',
+            system_kind: 'stopped_responding',
+            recovery_delay_days: 15,
+            position: 99,
+          },
+          autoLostDays: 14,
+          selectedTask: task,
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Sem resposta 14 dias depois deste último follow-up, o negócio vai sozinho para Perdido, com motivo "Parou de responder".',
+      ),
+    ).not.toBeNull();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Marcar como perdido (parou de responder)',
+      }),
+    );
+
+    expect(screen.getByRole('dialog').getAttribute('data-reason-id')).toBe(
+      'reason-stopped',
+    );
+  });
+
+  it('hides the auto-lost action before the final cadence step', () => {
+    const task = makeTask({ priority: 'normal' });
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Marcar como perdido (parou de responder)',
+      }),
+    ).toBeNull();
   });
 
   it('opens the task editor from the suggested-message panel', async () => {

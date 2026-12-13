@@ -16,6 +16,8 @@ describe('describeActivity', () => {
     ['visit_cancelled', 'Visita cancelada'],
     ['task_created', 'Tarefa criada'],
     ['task_done', 'Tarefa concluída'],
+    ['cadence_started', 'Follow-up iniciado'],
+    ['auto_lost', 'Movido para Perdido: parou de responder'],
     ['won', 'Venda registrada'],
     ['lost', 'Marcado como perdido: —'],
     ['note', 'Nota'],
@@ -49,6 +51,17 @@ describe('describeActivity', () => {
       });
     },
   );
+
+  it('describes why a follow-up cadence stopped', () => {
+    expect(
+      describeActivity({
+        type: 'cadence_stopped',
+        payload: { reason: 'reply' },
+      }),
+    ).toEqual({
+      title: 'Follow-up encerrado: cliente respondeu',
+    });
+  });
 
   it('describes scheduled and rescheduled visits with date, model, and seller', () => {
     const payload = {
