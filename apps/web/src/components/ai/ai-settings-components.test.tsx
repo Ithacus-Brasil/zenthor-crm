@@ -239,6 +239,43 @@ describe('AI rules settings', () => {
       },
     ]);
   });
+
+  it('saves a non-empty rule draft without requiring Enter', async () => {
+    render(
+      <AiRulesForm
+        rules={[]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Adicionar proibição' }),
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Adicionar proibição' }),
+      { target: { value: 'Evitar prometer prazo.' } },
+    );
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Salvar alterações',
+    }) as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(saveButton);
+      await Promise.resolve();
+    });
+
+    expect(mocks.saveAiRules).toHaveBeenCalledWith([
+      {
+        id: null,
+        kind: 'never',
+        text: 'Evitar prometer prazo.',
+        enabled: true,
+      },
+    ]);
+  });
 });
 
 describe('AI qualification settings', () => {

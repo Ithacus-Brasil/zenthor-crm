@@ -54,7 +54,9 @@ export function AiRulesForm({
   const [newText, setNewText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const dirty = JSON.stringify(savedRows) !== JSON.stringify(rows);
+  const pendingDraftDirty = pendingKind !== null && newText.trim() !== '';
+  const dirty =
+    JSON.stringify(savedRows) !== JSON.stringify(rows) || pendingDraftDirty;
 
   function commitEdit(key: string, value: string) {
     if (cancelEditRef.current) {
@@ -71,27 +73,37 @@ export function AiRulesForm({
     setEditValue('');
   }
 
+  function createPendingRule(
+    kind: AiRuleRow['kind'],
+    text: string,
+  ): AiRuleFormRow {
+    return {
+      key: `new-${++newRuleKey}`,
+      id: null,
+      kind,
+      text,
+      enabled: true,
+      system_key: null,
+    };
+  }
+
   function addPendingRule() {
     const text = newText.trim();
     if (!pendingKind || !text) return;
-    setRows((current) => [
-      ...current,
-      {
-        key: `new-${++newRuleKey}`,
-        id: null,
-        kind: pendingKind,
-        text,
-        enabled: true,
-        system_key: null,
-      },
-    ]);
+    setRows((current) => [...current, createPendingRule(pendingKind, text)]);
     setNewText('');
     setPendingKind(null);
   }
 
   function save() {
     setError(null);
-    const payload = rows.map(({ id, kind, text, enabled }) => ({
+    const pendingRuleText = newText.trim();
+    const pendingRule =
+      pendingKind && pendingRuleText
+        ? createPendingRule(pendingKind, pendingRuleText)
+        : null;
+    const submittedRows = pendingRule ? [...rows, pendingRule] : rows;
+    const payload = submittedRows.map(({ id, kind, text, enabled }) => ({
       id,
       kind,
       text,
@@ -103,7 +115,10 @@ export function AiRulesForm({
           setError(result.error);
           return;
         }
-        setSavedRows(rows);
+        setSavedRows(submittedRows);
+        setRows(submittedRows);
+        setPendingKind(null);
+        setNewText('');
         router.refresh();
       });
     });
