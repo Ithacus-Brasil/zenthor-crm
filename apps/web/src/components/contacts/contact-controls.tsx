@@ -57,6 +57,11 @@ export function ContactStageForm({
   );
   useRefreshOnSuccess(state);
   const selectedStage = stages.find((stage) => stage.id === selectedStageId);
+  const currentStage = stages.find((stage) => stage.id === stageId);
+  const currentTerminalStage =
+    currentStage && isTerminalPipelineStage(currentStage.system_kind)
+      ? currentStage
+      : null;
   const selectableStages = stages.filter(
     (stage) => !isTerminalPipelineStage(stage.system_kind),
   );
@@ -86,6 +91,11 @@ export function ContactStageForm({
             <SelectItem value="none">
               {ptBR.contacts.fields.outsidePipeline}
             </SelectItem>
+            {currentTerminalStage ? (
+              <SelectItem value={currentTerminalStage.id}>
+                {currentTerminalStage.name}
+              </SelectItem>
+            ) : null}
             {selectableStages.map((stage) => (
               <SelectItem key={stage.id} value={stage.id}>
                 {stage.name}

@@ -2,11 +2,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { updateContactStageAction } from './actions';
 
-const { createClient, revalidatePath, rpc } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  revalidatePath: vi.fn(),
-  rpc: vi.fn(),
-}));
+const {
+  contactQuery,
+  createClient,
+  from,
+  revalidatePath,
+  rpc,
+} = vi.hoisted(() => {
+  const contactQuery = {
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    select: vi.fn(),
+  };
+  contactQuery.eq.mockReturnValue(contactQuery);
+  contactQuery.select.mockReturnValue(contactQuery);
+
+  return {
+    contactQuery,
+    createClient: vi.fn(),
+    from: vi.fn(() => contactQuery),
+    revalidatePath: vi.fn(),
+    rpc: vi.fn(),
+  };
+});
 
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -16,7 +34,11 @@ vi.mock('@/lib/supabase/server', () => ({ createClient }));
 beforeEach(() => {
   vi.clearAllMocks();
   rpc.mockResolvedValue({ error: null });
-  createClient.mockResolvedValue({ rpc });
+  contactQuery.maybeSingle.mockResolvedValue({
+    data: { stage_id: null },
+    error: null,
+  });
+  createClient.mockResolvedValue({ from, rpc });
 });
 
 describe('updateContactStageAction', () => {
@@ -37,6 +59,10 @@ describe('updateContactStageAction', () => {
   });
 
   it('passes null to move_contact_stage for outside-pipeline contacts', async () => {
+    contactQuery.maybeSingle.mockResolvedValue({
+      data: { stage_id: stageId },
+      error: null,
+    });
     const formData = new FormData();
     formData.set('stage_id', '');
 
@@ -47,6 +73,21 @@ describe('updateContactStageAction', () => {
       p_contact_id: contactId,
       p_stage_id: null,
     });
+  });
+
+  it('skips the RPC when the selected stage is unchanged', async () => {
+    contactQuery.maybeSingle.mockResolvedValue({
+      data: { stage_id: 'stage-lost' },
+      error: null,
+    });
+    const formData = new FormData();
+    formData.set('stage_id', 'stage-lost');
+
+    const result = await updateContactStageAction(contactId, null, formData);
+
+    expect(result).toEqual({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(from).toHaveBeenCalledWith('contacts');
   });
 
   it.each([

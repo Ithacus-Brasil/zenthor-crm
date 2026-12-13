@@ -121,12 +121,12 @@ describe('ContactPanel', () => {
     ).not.toBeNull();
   });
 
-  it('keeps terminal stage labels visible but hides them as options', async () => {
+  it('keeps the current terminal stage selectable and hides the other one', async () => {
     const conversation = {
       ...row,
       contact: {
         ...row.contact,
-        stage_id: 'stage-won',
+        stage_id: 'stage-lost',
       },
     } as unknown as ConversationListRow;
     renderPanel({
@@ -158,12 +158,12 @@ describe('ContactPanel', () => {
     const user = userEvent.setup();
     const trigger = screen.getByRole('combobox', { name: 'Etapa' });
 
-    expect(trigger.textContent).toContain('Ganho');
+    expect(trigger.textContent).toContain('Perdido');
     await user.click(trigger);
 
     expect(screen.getByRole('option', { name: 'Contato' })).not.toBeNull();
     expect(screen.queryByRole('option', { name: 'Ganho' })).toBeNull();
-    expect(screen.queryByRole('option', { name: 'Perdido' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Perdido' })).not.toBeNull();
 
     updateStage.mockResolvedValue({ ok: true });
     await user.click(screen.getByRole('option', { name: 'Contato' }));

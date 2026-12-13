@@ -346,6 +346,35 @@ select lives_ok(
   $$,
   'move_contact_stage treats the current won stage as a no-op'
 );
+select lives_ok(
+  $$
+    select public.move_contact_stage(
+      '00000000-0000-0000-0000-000000000812',
+      (select id from public.pipeline_stages where system_kind = 'lost')
+    )
+  $$,
+  'move_contact_stage treats the current lost stage as a no-op'
+);
+select ok(
+  (
+    select stage_id = (
+        select id from public.pipeline_stages where system_kind = 'lost'
+      )
+      and lost_reason_id = (
+        select id from public.lost_reasons where system_kind = 'price'
+      )
+      and lost_comment = 'Existing lost comment'
+      and lost_at is not null
+      and lost_variant_id = '00000000-0000-0000-0000-000000000831'
+      and lost_expected_price = 900
+      and lost_where = 'Existing location'
+      and lost_back_in_stock_alert
+      and recovery_date is not null
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000000812'
+  ),
+  'no-op on a lost contact preserves every lost field'
+);
 select throws_ok(
   $$
     select public.move_contact_stage(

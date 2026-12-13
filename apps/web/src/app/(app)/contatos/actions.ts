@@ -219,6 +219,17 @@ export async function updateContactStageAction(
   }
 
   const supabase = await createClient();
+  const { data: contact } = await supabase
+    .from('contacts')
+    .select('stage_id')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (contact?.stage_id === result.data.stage_id) {
+    revalidateContact(id);
+    return { ok: true };
+  }
+
   const { error } = await supabase.rpc('move_contact_stage', {
     p_contact_id: id,
     p_stage_id: result.data.stage_id as string,

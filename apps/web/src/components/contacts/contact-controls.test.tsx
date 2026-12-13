@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContactStageForm } from './contact-controls';
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('ContactStageForm', () => {
-  it('keeps the current terminal label visible but hides terminal options', async () => {
+  it('submits an unchanged lost stage while hiding the other terminal stage', async () => {
     const stages: ContactFormStage[] = [
       {
         id: 'stage-qualified',
@@ -51,20 +51,32 @@ describe('ContactStageForm', () => {
     render(
       <ContactStageForm
         contactId="11111111-1111-4111-8111-111111111111"
-        stageId="stage-won"
+        stageId="stage-lost"
         stages={stages}
       />,
     );
     const user = userEvent.setup();
     const trigger = screen.getByRole('combobox', { name: 'Etapa' });
 
-    expect(trigger.textContent).toContain('Ganho');
+    expect(trigger.textContent).toContain('Perdido');
     await user.click(trigger);
 
     expect(screen.getByRole('option', { name: 'Qualificado' })).not.toBeNull();
     expect(screen.queryByRole('option', { name: 'Ganho' })).toBeNull();
-    expect(screen.queryByRole('option', { name: 'Perdido' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Perdido' })).not.toBeNull();
 
+    await user.keyboard('{Escape}');
+    updateContactStageAction.mockResolvedValue({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Salvar etapa' }));
+
+    await waitFor(() => {
+      expect(updateContactStageAction).toHaveBeenCalledOnce();
+    });
+    expect(
+      updateContactStageAction.mock.calls[0]?.[1].get('stage_id'),
+    ).toBe('stage-lost');
+
+    await user.click(trigger);
     await user.click(screen.getByRole('option', { name: 'Qualificado' }));
 
     expect(trigger.textContent).toContain('Qualificado');

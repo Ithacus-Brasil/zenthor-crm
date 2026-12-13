@@ -97,6 +97,11 @@ function StageControl({
   const [value, setValue] = useState(stageId ?? 'none');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const currentStage = stages.find((stage) => stage.id === stageId);
+  const currentTerminalStage =
+    currentStage && isTerminalPipelineStage(currentStage.system_kind)
+      ? currentStage
+      : null;
   const selectedStage = stages.find((stage) => stage.id === value);
   const selectableStages = stages.filter(
     (stage) => !isTerminalPipelineStage(stage.system_kind),
@@ -138,6 +143,11 @@ function StageControl({
           <SelectItem value="none">
             {ptBR.contacts.fields.outsidePipeline}
           </SelectItem>
+          {currentTerminalStage ? (
+            <SelectItem value={currentTerminalStage.id}>
+              {currentTerminalStage.name}
+            </SelectItem>
+          ) : null}
           {selectableStages.map((stage) => (
             <SelectItem key={stage.id} value={stage.id}>
               {stage.name}
