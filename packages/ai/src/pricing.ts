@@ -21,6 +21,7 @@ export const PRICES = {
 
 type Usage = { tokens?: TokenUsage; audioSeconds?: number | null };
 type Price = (typeof PRICES)[keyof typeof PRICES];
+const datedModelSuffix = /^-\d{4}-\d{2}-\d{2}$/;
 
 function priceForModel(model: string): Price | null {
   if (Object.hasOwn(PRICES, model)) {
@@ -28,7 +29,11 @@ function priceForModel(model: string): Price | null {
   }
 
   const prefix = Object.keys(PRICES)
-    .filter((knownModel) => model.startsWith(knownModel))
+    .filter(
+      (knownModel) =>
+        model.startsWith(knownModel) &&
+        datedModelSuffix.test(model.slice(knownModel.length)),
+    )
     .sort((left, right) => right.length - left.length)[0];
 
   return prefix ? PRICES[prefix as keyof typeof PRICES] : null;

@@ -171,7 +171,7 @@ describe('GuardedLlm', () => {
 });
 
 describe('computeCostUsd', () => {
-  it('covers exact, dated-prefix, cached-token, audio, and unknown prices', () => {
+  it('covers exact, dated-model, cached-token, audio, and unknown prices', () => {
     expect(
       computeCostUsd('gpt-4.1-mini', {
         tokens: {
@@ -190,6 +190,33 @@ describe('computeCostUsd', () => {
         },
       }),
     ).toBe(0.000108);
+    expect(
+      computeCostUsd('gpt-4.1-2025-04-14', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 0,
+          outputTokens: 50,
+        },
+      }),
+    ).toBe(0.0006);
+    expect(
+      computeCostUsd('gpt-4.1-nano', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 0,
+          outputTokens: 50,
+        },
+      }),
+    ).toBeNull();
+    expect(
+      computeCostUsd('gpt-4.1-nano-2025-04-14', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 0,
+          outputTokens: 50,
+        },
+      }),
+    ).toBeNull();
     expect(computeCostUsd('gpt-4o-mini-transcribe', { audioSeconds: 90 })).toBe(
       0.0045,
     );
