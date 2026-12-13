@@ -212,11 +212,26 @@ export function parseMapsLink(value: string) {
     return null;
   }
 
-  const atCoordinates = url.href.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-  if (atCoordinates) {
-    return coordinatesFrom(`${atCoordinates[1]},${atCoordinates[2]}`);
+  const dataSegment =
+    url.pathname.split('/data=')[1] ?? url.searchParams.get('data') ?? '';
+  const pinnedCoordinates = dataSegment.match(
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+  );
+  if (pinnedCoordinates) {
+    return coordinatesFrom(`${pinnedCoordinates[1]},${pinnedCoordinates[2]}`);
   }
 
-  const query = url.searchParams.get('q') ?? url.searchParams.get('query');
-  return query ? coordinatesFrom(query) : null;
+  for (const parameter of ['q', 'query', 'll']) {
+    const queryCoordinates = url.searchParams.get(parameter);
+    if (!queryCoordinates) continue;
+    const coordinates = coordinatesFrom(queryCoordinates);
+    if (coordinates) return coordinates;
+  }
+
+  const atCoordinates = url.href.match(
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+  );
+  return atCoordinates
+    ? coordinatesFrom(`${atCoordinates[1]},${atCoordinates[2]}`)
+    : null;
 }
