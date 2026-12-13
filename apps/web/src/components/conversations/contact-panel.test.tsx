@@ -652,6 +652,7 @@ describe('ContactPanel', () => {
 
     expect(screen.queryByRole('button', { name: 'Perdido' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ganho' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
   });
 
   it('keeps an assigned seller read-only in the panel', () => {

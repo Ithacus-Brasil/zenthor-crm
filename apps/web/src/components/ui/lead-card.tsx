@@ -66,8 +66,12 @@ function LeadCard({
   unreadCount = 0,
   wonDateLabel,
 }: LeadCardProps) {
+  const isWon =
+    Boolean(wonDateLabel) ||
+    stages.find(({ id }) => id === currentStageId)?.system_kind === 'won';
+  const canScheduleVisit = Boolean(onScheduleVisit) && !isWon;
   const hasMoveMenu = Boolean(
-    onMoveStage || onMarkWon || onMarkLost || onScheduleVisit,
+    onMoveStage || onMarkWon || onMarkLost || canScheduleVisit,
   );
   const actionCount = Number(Boolean(conversationId)) + Number(hasMoveMenu);
   const hasAvatar = assigneeKind === 'ai' || Boolean(assigneeName);
@@ -189,7 +193,7 @@ function LeadCard({
                 </summary>
                 <div className="absolute right-0 top-full z-30 mt-1 max-h-72 min-w-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating">
                   <p className="px-2 py-1.5 text-meta">Mover para…</p>
-                  {onScheduleVisit ? (
+                  {onScheduleVisit && canScheduleVisit ? (
                     <button
                       className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
                       onClick={(event) => {

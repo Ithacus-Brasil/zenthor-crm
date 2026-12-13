@@ -958,6 +958,7 @@ export function ContactRecord({
 
         <div className="space-y-4">
           <ContactNextVisitCard
+            canSchedule={!isWon}
             contact={{
               id: contact.id,
               name: contact.name,

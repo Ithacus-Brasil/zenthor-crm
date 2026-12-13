@@ -13,6 +13,7 @@ import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import type { VisitContactOption } from '@/lib/visits/types';
 
 type ContactNextVisitCardProps = {
+  canSchedule?: boolean;
   contact: VisitContactOption;
   data: VisitDialogData;
   visit: AgendaVisit | null;
@@ -47,6 +48,7 @@ function m5TimeLabel(value: string) {
 }
 
 export function ContactNextVisitCard({
+  canSchedule = true,
   contact,
   data,
   visit,
@@ -147,16 +149,18 @@ export function ContactNextVisitCard({
         ) : (
           <div className="mt-4">
             <p className="text-[13px] text-texto2">Nenhuma visita agendada.</p>
-            <Button
-              className="mt-3 w-full gap-2"
-              onClick={openCreateDialog}
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              <CalendarPlus aria-hidden="true" size={16} />
-              Agendar visita
-            </Button>
+            {canSchedule ? (
+              <Button
+                className="mt-3 w-full gap-2"
+                onClick={openCreateDialog}
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                <CalendarPlus aria-hidden="true" size={16} />
+                Agendar visita
+              </Button>
+            ) : null}
           </div>
         )}
       </Card>

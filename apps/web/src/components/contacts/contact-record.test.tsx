@@ -395,6 +395,7 @@ describe('ContactRecord header actions', () => {
     const wonTag = screen.getByText('Ganho em 12/12/2026');
     expect(wonTag.getAttribute('data-slot')).toBe('tag');
     expect(screen.queryByRole('combobox', { name: 'Etapa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
   });
 
   it('uses the refreshed model when opening the Won dialog', async () => {

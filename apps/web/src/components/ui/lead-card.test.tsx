@@ -110,4 +110,28 @@ describe('LeadCard', () => {
     );
     await waitFor(() => expect(onMarkLost).toHaveBeenCalledOnce());
   });
+
+  it('hides visit scheduling from a Won stage menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <LeadCard
+        currentStageId="stage-won"
+        name="Ana Costa"
+        onMoveStage={vi.fn()}
+        onScheduleVisit={vi.fn()}
+        stages={[
+          {
+            id: 'stage-won',
+            name: 'Ganho',
+            phase: 'sales',
+            system_kind: 'won',
+          },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByLabelText('Mover para'));
+
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
+  });
 });
