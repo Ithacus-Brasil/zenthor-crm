@@ -63,7 +63,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 ## Phase 5 — Pipeline
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
-| T5.1 | DB functions `move_contact_stage`, `mark_lost` (reason-specific fields and editable recovery date), `mark_won` (sale details + stock −1) + pgTAP — screens 02, 02b, 02c | PIPE-04, PIPE-05, CONT-05, INV-05 | Tests: lost without reason fails; reason fields and recovery date are saved; won records sale details and decrements the right color. |
+| T5.1 | DB functions `move_contact_stage`, `mark_lost` (reason-specific fields and editable recovery date), `mark_won` (sale details + stock −1); terminal-stage guards, sales only through `mark_won`, and stage action RPC wiring + pgTAP — screens 02, 02b, 02c | PIPE-04, PIPE-05, CONT-05, INV-05 | Tests: lost without reason fails; reason fields and recovery date are saved; won records sale details and decrements the right color. |
 | T5.2 | Kanban: two phases, drag-and-drop, cards (name, channel, last message, time in stage, assignee/IA, model, unread), filters (assignee, source, model, tag), Lost dialog, Won dialog (value, model, color) — screen 03 | PIPE-01, PIPE-02, PIPE-03, PIPE-04, PIPE-05 | Drag to "Perdido" forces reason dialog; board updates live. |
 | T5.3 | Reassign (manager+), side-panel quick actions won/lost wired, stage history in timeline — screens 02, 02b, 02c | §6, CHAT-11, CONT-05 | Seller cannot reassign (UI hidden + RLS refuses). |
 
@@ -93,7 +93,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
 | T9.1 | Saved lists: filter builder (lost reason, date range, model, city, source, assignee, tag, stage), `list_contacts()` (dynamic, excludes opt-out), CSV export — screen 06 | LIST-01, LIST-05, MSG-14, NFR-20 | Opted-out contact never appears; list updates when data changes. |
-| T9.2 | Recovery task after reason delay (M10); back-in-stock: 0→>0 notifies and creates tasks for contacts lost with "Modelo ou cor indisponível" for that model+color (M11) | LIST-02, LIST-03, M10, M11 | Tests for both triggers, idempotent. |
+| T9.2 | Recovery task after reason delay (M10); back-in-stock: preserve the generic `inventory.back_in_stock` variant event, then select contacts with `lost_back_in_stock_alert = true`, matching `lost_variant_id`, and current `lost` stage before notifying or creating tasks (M11) | LIST-02, LIST-03, M10, M11 | Tests for both triggers, idempotent; the event remains generic and its existing pgTAP stays unchanged. |
 | T9.3 | Assisted send to a list: pick list + template, step through conversations with pre-filled resolved message, user clicks send each time, skip/next — screen 06 | LIST-04 | No message is sent without a click; opted-out contacts excluded. |
 
 ## Phase 10 — Dashboard
