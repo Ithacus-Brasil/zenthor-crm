@@ -290,7 +290,8 @@ export function buildSystemPrompt(
   ].join('\n');
   const responseFormat = [
     '# Formato da resposta',
-    'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"]}. Cada item vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].',
+    'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].',
+    'Em "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes".',
   ].join('\n');
 
   return [

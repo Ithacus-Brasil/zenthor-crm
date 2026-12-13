@@ -55,7 +55,10 @@ describe('OpenAI live smoke test', () => {
             response !== null &&
             'messages' in response &&
             Array.isArray(response.messages) &&
-            response.messages.every((message) => typeof message === 'string');
+            response.messages.every((message) => typeof message === 'string') &&
+            'notes' in response &&
+            Array.isArray(response.notes) &&
+            response.notes.every((note) => typeof note === 'string');
         } catch {
           validJson = false;
         }

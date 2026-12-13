@@ -82,7 +82,7 @@ describe('GuardedLlm', () => {
   it('records usage for every provider call, including failures', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(
-        JSON.stringify({ messages: ['Olá.'] }),
+        JSON.stringify({ messages: ['Olá.'], notes: [] }),
         [],
         'gpt-4.1-mini-2025-04-14',
       ),
@@ -124,7 +124,7 @@ describe('GuardedLlm', () => {
 
   it('allows test_reply and transcription_on_demand with the AI disabled', async () => {
     const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá.'] })),
+      chatResult(JSON.stringify({ messages: ['Olá.'], notes: [] })),
     ]);
     const recorder = { record: vi.fn(async () => {}) };
     const llm = new GuardedLlm(provider, recorder);

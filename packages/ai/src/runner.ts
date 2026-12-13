@@ -24,6 +24,7 @@ export type RecordedToolCall = {
 
 export type TurnResult = {
   messages: string[];
+  notes: string[];
   toolCalls: RecordedToolCall[];
   handoff: HandoffRequest | null;
   dropped: PostProcessResult['dropped'];
@@ -67,7 +68,9 @@ function addUsage(target: TokenUsage, source: TokenUsage): void {
   target.outputTokens += source.outputTokens;
 }
 
-function responseMessages(content: string | null): string[] | null {
+function responseMessages(
+  content: string | null,
+): { messages: string[]; notes: string[] } | null {
   if (content === null) return null;
   let value: unknown;
   try {
@@ -80,15 +83,19 @@ function responseMessages(content: string | null): string[] | null {
     value === null ||
     !('messages' in value) ||
     !Array.isArray(value.messages) ||
-    !value.messages.every((message) => typeof message === 'string')
+    !value.messages.every((message) => typeof message === 'string') ||
+    !('notes' in value) ||
+    !Array.isArray(value.notes) ||
+    !value.notes.every((note) => typeof note === 'string')
   ) {
     return null;
   }
-  return value.messages;
+  return { messages: value.messages, notes: value.notes };
 }
 
 function buildTurnResult(
   messages: string[],
+  notes: string[],
   toolCalls: RecordedToolCall[],
   handoff: TurnResult['handoff'],
   rounds: number,
@@ -102,6 +109,7 @@ function buildTurnResult(
 ): TurnResult {
   return {
     messages,
+    notes,
     toolCalls,
     handoff,
     dropped,
@@ -141,6 +149,7 @@ export async function runAgentTurn({
   let error: string | null = null;
   let invalidOutputRetried = false;
   let finalMessages: string[] = [];
+  let finalNotes: string[] = [];
 
   while (rounds < 4) {
     rounds += 1;
@@ -199,8 +208,8 @@ export async function runAgentTurn({
       continue;
     }
 
-    const decodedMessages = responseMessages(result.content);
-    if (decodedMessages === null) {
+    const decoded = responseMessages(result.content);
+    if (decoded === null) {
       if (!invalidOutputRetried) {
         if (rounds === 4) {
           error = 'invalid_output';
@@ -216,7 +225,11 @@ export async function runAgentTurn({
       error = 'invalid_output';
       break;
     }
-    finalMessages = decodedMessages;
+    finalMessages = decoded.messages;
+    finalNotes = decoded.notes
+      .slice(0, 3)
+      .map((note) => note.trim().slice(0, 120).trim())
+      .filter(Boolean);
     break;
   }
 
@@ -255,6 +268,7 @@ export async function runAgentTurn({
 
   return buildTurnResult(
     processed.messages,
+    finalNotes,
     recordedToolCalls,
     handoff,
     rounds,

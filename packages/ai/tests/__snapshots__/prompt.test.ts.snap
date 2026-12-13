@@ -83,7 +83,8 @@ Quando chamar handoff, não escreva mensagem de despedida nem de transferência:
 Atenda com atenção.
 
 # Formato da resposta
-Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"]}. Cada item vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": []."
+Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].
+Em "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes"."
 `;
 
 exports[`buildSystemPrompt > matches the minimal prompt snapshot while keeping inventory present 1`] = `
@@ -145,5 +146,6 @@ Chame a ferramenta handoff quando:
 Quando chamar handoff, não escreva mensagem de despedida nem de transferência: o sistema envia a mensagem de transição.
 
 # Formato da resposta
-Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"]}. Cada item vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": []."
+Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].
+Em "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes"."
 `;

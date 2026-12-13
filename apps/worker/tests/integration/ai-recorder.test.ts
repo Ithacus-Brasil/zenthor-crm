@@ -32,6 +32,7 @@ const usageEvent: UsageEvent = {
 
 const turn: TurnResult = {
   messages: ['Olá.'],
+  notes: [],
   toolCalls: [
     {
       name: 'get_inventory',

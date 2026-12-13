@@ -53,6 +53,7 @@ describe('runAgentTurn', () => {
             'Não trabalhamos com financiamento.',
             'A ZTX está disponível na cor vermelha.',
           ],
+          notes: [],
         }),
       ),
     ]);
@@ -69,7 +70,9 @@ describe('runAgentTurn', () => {
 
   it('does not call the LLM after takeover and stops if takeover happens between rounds', async () => {
     const deniedProvider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Não deve responder.'] })),
+      chatResult(
+        JSON.stringify({ messages: ['Não deve responder.'], notes: [] }),
+      ),
     ]);
     const denied = turn(deniedProvider, {
       ctx: makeContext({
@@ -92,7 +95,9 @@ describe('runAgentTurn', () => {
     ];
     const takeoverProvider = new ScriptedLlmProvider([
       chatResult(null, [getInventoryCall()]),
-      chatResult(JSON.stringify({ messages: ['Não deve responder.'] })),
+      chatResult(
+        JSON.stringify({ messages: ['Não deve responder.'], notes: [] }),
+      ),
     ]);
     const takeover = turn(takeoverProvider, {
       ctx: makeContext({
@@ -125,7 +130,7 @@ describe('runAgentTurn', () => {
           }),
         },
       ]),
-      chatResult(JSON.stringify({ messages: ['Olá, Marina!'] })),
+      chatResult(JSON.stringify({ messages: ['Olá, Marina!'], notes: [] })),
     ]);
     const env = makeEnvironment([PRODUCT], updatedContact);
     const llm = new GuardedLlm(provider, { record: async () => {} });
@@ -174,7 +179,7 @@ describe('runAgentTurn', () => {
           }),
         },
       ]),
-      chatResult(JSON.stringify({ messages: ['Enviei as fotos.'] })),
+      chatResult(JSON.stringify({ messages: ['Enviei as fotos.'], notes: [] })),
     ]);
     const env = makeEnvironment([PRODUCT]);
     vi.mocked(env.getInventory)
@@ -207,6 +212,7 @@ describe('runAgentTurn', () => {
             'Vou te passar para um vendedor.',
             'Posso ajudar com as cores disponíveis.',
           ],
+          notes: [],
         }),
       ),
     ]);
@@ -225,7 +231,7 @@ describe('runAgentTurn', () => {
     const transferMessage =
       'Já posso explicar as diferenças entre os modelos e as cores disponíveis. Vou te passar para um vendedor.';
     const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: [transferMessage] })),
+      chatResult(JSON.stringify({ messages: [transferMessage], notes: [] })),
     ]);
     const { run } = turn(provider, {
       config: makeConfig({ max_message_chars: 100 }),
@@ -247,6 +253,7 @@ describe('runAgentTurn', () => {
   it('blocks prices and forces handoff only when price disclosure is disabled', async () => {
     const priceReply = JSON.stringify({
       messages: ['A scooter custa R$ 12.500.', 'Posso mostrar as cores.'],
+      notes: [],
     });
     const blockedProvider = new ScriptedLlmProvider([chatResult(priceReply)]);
     const blocked = turn(blockedProvider);
@@ -287,6 +294,57 @@ describe('runAgentTurn', () => {
       role: 'user',
       content: 'Responda apenas no formato JSON pedido.',
     });
+  });
+
+  it('requires notes and rejects a missing notes field', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Olá.'] })),
+      chatResult(JSON.stringify({ messages: ['Olá.'] })),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.error).toBe('invalid_output');
+    expect(result.notes).toEqual([]);
+    expect(result.messages).toEqual([]);
+  });
+
+  it('rejects notes that are not an array of strings', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Olá.'], notes: [1] })),
+      chatResult(JSON.stringify({ messages: ['Olá.'], notes: [1] })),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.error).toBe('invalid_output');
+    expect(result.notes).toEqual([]);
+    expect(result.messages).toEqual([]);
+  });
+
+  it('trims, caps and keeps notes separate from customer messages', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(
+        JSON.stringify({
+          messages: ['Olá.'],
+          notes: [
+            '  Regra: nunca falar em financiamento  ',
+            '  ',
+            `  ${'x'.repeat(125)}  `,
+            'Nota após as três primeiras.',
+          ],
+        }),
+      ),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.messages).toEqual(['Olá.']);
+    expect(result.notes).toEqual([
+      'Regra: nunca falar em financiamento',
+      'x'.repeat(120),
+    ]);
+    expect(result.dropped).toEqual([]);
   });
 
   it('stops at four rounds when tool calls remain pending', async () => {

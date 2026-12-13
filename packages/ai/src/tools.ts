@@ -181,8 +181,12 @@ export const AGENT_RESPONSE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
     },
+    notes: {
+      type: 'array',
+      items: { type: 'string' },
+    },
   },
-  required: ['messages'],
+  required: ['messages', 'notes'],
   additionalProperties: false,
 };
 
