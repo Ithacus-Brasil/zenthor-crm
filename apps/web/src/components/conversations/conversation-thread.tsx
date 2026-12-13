@@ -1212,7 +1212,9 @@ export function ConversationThread({
         quickReplyContext={quickReplyContext}
         ref={composerRef}
         taskActionPending={taskActionPending}
-        taskOptedOut={Boolean(taskDraft?.optedOut || contact?.opt_out)}
+        taskOptedOut={Boolean(
+          taskDraft && (taskDraft.optedOut || contact?.opt_out),
+        )}
         taskTitle={taskDraft?.title}
       />
     </section>

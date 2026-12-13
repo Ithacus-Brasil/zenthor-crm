@@ -185,6 +185,19 @@ describe('ConversationThread task drafts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa' }));
     expect(onCompleteTask).toHaveBeenCalledOnce();
   });
+
+  it('does not offer task completion for an opted-out contact without a task', () => {
+    renderThread([], undefined, undefined, {
+      conversation: {
+        ...conversation,
+        contact: { ...conversation.contact!, opt_out: true },
+      } as ConversationListRow,
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'Concluir tarefa' }),
+    ).toBeNull();
+  });
 });
 
 describe('ConversationThread header', () => {
