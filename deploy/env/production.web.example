@@ -2,6 +2,10 @@ APP_ENV=production
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
+# Used only by the web app's admin test chat.
+OPENAI_API_KEY=
+# Optional model override for the web app's admin test chat.
+AI_CHAT_MODEL=
 SENTRY_DSN=
 SENTRY_ENVIRONMENT=production
 SENTRY_RELEASE=

@@ -97,7 +97,7 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 ## 6. AI agent (`packages/ai`)
 
 - **Provider (D-05):** OpenAI behind an `LlmProvider` interface — chat model with tool calling + vision (default `gpt-4.1-mini`, configurable via env), transcription model (default `gpt-4o-mini-transcribe`). Model names are env vars so they can be upgraded without code changes.
-- **T8.2 library boundary:** `packages/ai` is a pure library; it does not access the database or wire the live worker/test-chat routes. T8.3/T8.4 provide those environments.
+- **T8.2 library boundary:** `packages/ai` is a pure library; it does not access the database or wire runtime routes. T8.3 provides the web test-chat environment and T8.4 provides live worker wiring.
 - **Guard and usage:** Every provider call goes through `GuardedLlm`, which reloads live guard state immediately before calling OpenAI. `test_reply` and user-requested `transcription_on_demand` bypass the live-state guard; live replies and automatic transcription do not. Every success or failure is recorded in `ai_usage_events`; token/audio costs use the versioned price table (`2026-12-13`, re-check before go-live).
 - **Turn trigger:** inbound message on a conversation where AI is enabled globally (AI-42), not paused (CHAT-12), and the contact is assigned to the pseudo-assignee "IA" (AI-43). Inbound bursts are debounced (~8 s) so several quick messages produce one reply.
 - **Inputs:** last N messages (text; images as image inputs — AI-20; audio transcribed first and the transcript stored on the message — AI-21), structured contact fields, `ai_settings` blocks (AI-30…38), store info, live inventory summary.
@@ -107,7 +107,7 @@ Only one worker instance per environment runs (WhatsApp requires one socket). A 
 - **Guardrails (the "must NOT happen" list):** enabled forbidden rules are injected as hard rules; financing is always blocked, price text is blocked when price disclosure is off, and filler messages are dropped. Transfer language without a `handoff` tool call forces a handoff in the runner (AI-13).
 - **Handoff (AI-12):** one DB function `handoff_contact()` does: assign salesperson via round-robin (`packages/core` + `round_robin_state`), move to the first Sales stage, store `conversation.ai_summary`, stop AI for the conversation, create notification for the seller. The transition message is sent by the runner.
 - **Logs (AI-41, DASH-11):** every turn writes `ai_turns` (input snapshot, output, tool calls with arguments/results, handoff, model, tokens, rounds, and latency). Every OpenAI provider call also writes an append-only `ai_usage_events` row with purpose, model, token/audio usage, cost, and price-table version.
-- **Test chat (AI-40):** web Route Handler runs the same runner with a `SimulationEnvironment` (in-memory conversation, tools return real inventory but side effects are simulated and shown in the UI); turns logged with `mode='test'`.
+- **Test chat (AI-40):** the admin-only web Server Action runs the same runner with a `SimulationEnvironment` (in-memory contact/conversation, real RLS-filtered inventory, and simulated tool side effects shown as annotations). It works even when customer-facing AI is disabled and never sends WhatsApp messages. Turns use `mode='test'` and share the AI logs page with live turns; provider usage is recorded with the same turn ID.
 
 ## 7. Data flow examples
 
