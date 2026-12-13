@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContactNoteForm, ContactStageForm } from './contact-controls';
@@ -147,5 +154,68 @@ describe('ContactNoteForm', () => {
     expect(submittedFormData?.get('text')).toBe(
       'Primeira linha\nSegunda linha',
     );
+  });
+
+  it('ignores repeated Ctrl+Enter keydown events', async () => {
+    addContactNoteAction.mockResolvedValue({ ok: true });
+    render(
+      <ContactNoteForm
+        compact
+        contactId="11111111-1111-4111-8111-111111111111"
+      />,
+    );
+    const user = userEvent.setup();
+    const textarea = screen.getByRole('textbox', {
+      name: 'Escreva uma nota para o histórico',
+    });
+    await user.type(textarea, 'Nota');
+
+    fireEvent.keyDown(textarea, {
+      key: 'Enter',
+      ctrlKey: true,
+      repeat: true,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(addContactNoteAction).not.toHaveBeenCalled();
+  });
+
+  it('ignores Ctrl+Enter while a note submission is pending', async () => {
+    let resolveAction: (() => void) | undefined;
+    addContactNoteAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAction = () => resolve({ ok: true });
+        }),
+    );
+    render(
+      <ContactNoteForm
+        compact
+        contactId="11111111-1111-4111-8111-111111111111"
+      />,
+    );
+    const user = userEvent.setup();
+    const textarea = screen.getByRole('textbox', {
+      name: 'Escreva uma nota para o histórico',
+    });
+    await user.type(textarea, 'Nota');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    await waitFor(() => {
+      expect(addContactNoteAction).toHaveBeenCalledOnce();
+      expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+    });
+    fireEvent.keyDown(textarea, {
+      key: 'Enter',
+      ctrlKey: true,
+      repeat: false,
+    });
+
+    expect(addContactNoteAction).toHaveBeenCalledOnce();
+    await act(async () => {
+      resolveAction?.();
+    });
   });
 });

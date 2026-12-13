@@ -621,10 +621,17 @@ export function ContactNoteForm({
             textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 56), 128)}px`;
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
+            if (
+              event.key !== 'Enter' ||
+              (!event.ctrlKey && !event.metaKey) ||
+              event.repeat ||
+              pending
+            ) {
+              return;
             }
+
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
           }}
           ref={noteRef}
           required
