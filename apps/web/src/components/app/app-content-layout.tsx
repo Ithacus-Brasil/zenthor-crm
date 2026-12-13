@@ -19,6 +19,8 @@ export function AppContentLayout({
   const hasSubNavigation =
     pathname === '/ajustes' ||
     pathname.startsWith('/ajustes/') ||
+    pathname === '/ia' ||
+    pathname.startsWith('/ia/') ||
     pathname === '/contatos' ||
     pathname === '/contatos/listas' ||
     pathname === '/contatos/novo';

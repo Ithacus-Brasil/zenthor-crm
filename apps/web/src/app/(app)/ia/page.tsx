@@ -1,9 +1,5 @@
-import { PlaceholderPage } from '@/components/app/placeholder-page';
-import { ptBR } from '@/lib/i18n/pt-BR';
-import { requireAccess } from '@/lib/auth/require-access';
+import { redirect } from 'next/navigation';
 
 export default async function IaPage() {
-  await requireAccess('/ia');
-
-  return <PlaceholderPage title={ptBR.nav.ia} />;
+  redirect('/ia/regras');
 }

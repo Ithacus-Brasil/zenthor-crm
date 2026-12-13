@@ -58,3 +58,22 @@ describe('AppContentLayout contact routes', () => {
     expect(screen.getByTestId('whatsapp-disconnected-banner')).not.toBeNull();
   });
 });
+
+describe('AppContentLayout IA routes', () => {
+  it.each(['/ia', '/ia/regras'])(
+    'keeps the sub-navigation layout for %s',
+    (route) => {
+      pathname.value = route;
+      const { container } = render(
+        <AppContentLayout canManageWhatsapp={false}>
+          <div>IA page</div>
+        </AppContentLayout>,
+      );
+
+      const shell = container.firstElementChild as HTMLElement;
+      expect(shell.className).toContain('flex-1');
+      expect(shell.className).not.toContain('px-8');
+      expect(screen.queryByTestId('whatsapp-disconnected-banner')).toBeNull();
+    },
+  );
+});

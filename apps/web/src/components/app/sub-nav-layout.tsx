@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SubNavGroup } from '@/lib/navigation';
 
@@ -10,6 +11,7 @@ type SubNavLayoutProps = {
   children: ReactNode;
   contentHeader?: ReactNode;
   groups: SubNavGroup[];
+  icon?: LucideIcon;
   navigationLabel: string;
   title: string;
 };
@@ -18,6 +20,7 @@ export function SubNavLayout({
   children,
   contentHeader,
   groups,
+  icon: Icon,
   navigationLabel,
   title,
 }: SubNavLayoutProps) {
@@ -28,7 +31,17 @@ export function SubNavLayout({
   return (
     <div className="flex h-full min-h-0 min-w-0">
       <aside className="h-full min-h-0 w-[248px] shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6">
-        <h1 className="px-3 text-xl font-bold text-marinho">{title}</h1>
+        <h1
+          className={cn(
+            'px-3 text-xl font-bold text-marinho',
+            Icon && 'flex items-center gap-2',
+          )}
+        >
+          {Icon ? (
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
+          ) : null}
+          {title}
+        </h1>
         <nav aria-label={navigationLabel} className="mt-7 space-y-6">
           {groups.map((group) => (
             <section key={group.label}>
