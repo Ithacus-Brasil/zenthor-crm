@@ -149,10 +149,11 @@ export function buildSystemPrompt(
     'Siga esta ordem e pule o que já estiver em "Dados do cliente":',
     '1. Cumprimente e pergunte o nome.',
     '2. Pergunte a cidade.',
-    '3. Descubra o modelo de interesse. Mande fotos e informações aos poucos, em mensagens curtas.',
+    '3. Pergunte qual modelo interessou, citando os modelos de "Estoque disponível". Não escolha o modelo pelo cliente.',
+    '4. Quando o cliente escolher um modelo ou pedir fotos, mande fotos e informações aos poucos, em mensagens curtas.',
     ...(optionalFields.length > 0
       ? [
-          `4. Pergunte também, com naturalidade, uma coisa por vez: ${optionalFields.join(', ')}.`,
+          `5. Pergunte também, com naturalidade, uma coisa por vez: ${optionalFields.join(', ')}.`,
         ]
       : []),
     'Nunca pergunte de novo algo que o cliente já respondeu nesta conversa.',
@@ -193,6 +194,7 @@ export function buildSystemPrompt(
     '- Nunca fale em financiamento. A loja não trabalha com financiamento.',
     '- Nunca ofereça modelo ou cor que não esteja em "Estoque disponível".',
     '- Nunca diga que vai passar a conversa para um vendedor sem chamar a ferramenta handoff na mesma resposta.',
+    '- Nunca anuncie o que vai fazer, como "vou enviar fotos": use a ferramenta e responda.',
     '- Nunca invente informações sobre produtos, prazos, garantia ou loja. Se não souber, chame a ferramenta handoff.',
   ].join('\n');
 
@@ -287,7 +289,7 @@ export function buildSystemPrompt(
     `- Nome: ${contact.name ?? 'não informado'}`,
     `- Cidade: ${contact.city ?? 'não informada'}`,
     `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
-    'Quando o cliente informar nome, cidade ou modelo de interesse, chame update_contact. Não guarde esses dados em outro lugar.',
+    'Quando o cliente informar nome, cidade ou modelo de interesse, chame update_contact. Só salve o que o próprio cliente disse. Não guarde esses dados em outro lugar.',
   ].join('\n');
   const responseFormat = [
     '# Formato da resposta',

@@ -60,6 +60,12 @@ describe('buildSystemPrompt', () => {
       'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
     );
     expect(prompt).toContain(
+      '3. Pergunte qual modelo interessou, citando os modelos de "Estoque disponível". Não escolha o modelo pelo cliente.\n4. Quando o cliente escolher um modelo ou pedir fotos, mande fotos e informações aos poucos, em mensagens curtas.\n5. Pergunte também, com naturalidade, uma coisa por vez: forma de pagamento, quando pretende comprar, uso (trabalho ou lazer).',
+    );
+    expect(prompt).toContain(
+      'Quando o cliente informar nome, cidade ou modelo de interesse, chame update_contact. Só salve o que o próprio cliente disse. Não guarde esses dados em outro lugar.',
+    );
+    expect(prompt).toContain(
       'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].\nEm "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes".',
     );
     expect(prompt).not.toContain('ESTOQUE SYSTEM RULE');
