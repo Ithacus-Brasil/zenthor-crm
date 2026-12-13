@@ -1,4 +1,4 @@
-import { offerableInventory } from '@zenthor/ai';
+import { AiNotAllowedError, offerableInventory } from '@zenthor/ai';
 import type {
   AgentEnvironment,
   ContactSnapshot,
@@ -34,6 +34,7 @@ export type LiveEnvironmentOptions = {
   inventory: InventoryItem[];
   contact: ContactSnapshot;
   nextToolClientId: () => string;
+  checkGuard: () => Promise<boolean>;
   onCustomerVisibleSend?: () => void;
 };
 
@@ -76,15 +77,22 @@ export function createLiveEnvironment({
   inventory,
   contact: initialContact,
   nextToolClientId,
+  checkGuard,
   onCustomerVisibleSend,
 }: LiveEnvironmentOptions): AgentEnvironment {
   let contact = structuredClone(initialContact);
+  const assertGuard = async () => {
+    if (!(await checkGuard())) {
+      throw new AiNotAllowedError('human_assigned');
+    }
+  };
 
   return {
     async getInventory() {
       return structuredClone(inventory);
     },
     async sendProductPhotos({ productId, variantId, max }) {
+      await assertGuard();
       const limit = Math.min(5, Math.max(0, Math.floor(max)));
       if (limit === 0) return { error: 'no_photos' };
 
@@ -134,6 +142,7 @@ export function createLiveEnvironment({
       return { sent: media.length };
     },
     async sendCatalog() {
+      await assertGuard();
       const { rows } = await pool.query<CatalogRow>(
         `select id, mime
          from public.saved_files
@@ -163,6 +172,7 @@ export function createLiveEnvironment({
       return { sent: 1 };
     },
     async updateContact(update) {
+      await assertGuard();
       const client = await pool.connect();
       let updatedContact: UpdatedContactRow;
       try {
@@ -198,6 +208,7 @@ export function createLiveEnvironment({
       return structuredClone(contact);
     },
     async scheduleVisit({ startsAt, productId }) {
+      await assertGuard();
       try {
         const { rows } = await pool.query<VisitRow>(
           `select visit_id, starts_at

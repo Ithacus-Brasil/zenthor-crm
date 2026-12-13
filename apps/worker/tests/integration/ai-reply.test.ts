@@ -1068,6 +1068,45 @@ describe('ai.reply worker integration', () => {
     expect(replies[0]?.count).toBe(0);
   });
 
+  it('blocks a catalog tool when the conversation is paused during generation', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId);
+    const catalogId = await createCatalog();
+    const provider: LlmProvider = {
+      async chat(request: ChatRequest) {
+        void request;
+        await pool.query(
+          'update public.conversations set ai_paused = true where id = $1',
+          [conversation.conversationId],
+        );
+        return toolResult('send_catalog', {});
+      },
+      async transcribe(request: TranscriptionRequest) {
+        return fakeTranscription(request);
+      },
+    };
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows: turns } = await pool.query<{ error: string }>(
+      `select error
+       from public.ai_turns
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(turns).toEqual([{ error: 'ai_not_allowed' }]);
+    const { rows: catalogMessages } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1 and saved_file_id = $2`,
+      [conversation.conversationId, catalogId],
+    );
+    expect(catalogMessages[0]?.count).toBe(0);
+  });
+
   it('records other-city visit errors and hands off after successful visits', async () => {
     const { rows: settings } = await pool.query<{ visit_cities: string[] }>(
       'select visit_cities from public.ai_settings where id = 1',

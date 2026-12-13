@@ -667,6 +667,14 @@ export function createAiReplyHandler({
         contact: fullConversationInputs.contact,
         nextToolClientId: () =>
           jobClientId(job.id, `tool:${toolMessageIndex++}`),
+        checkGuard: async () => {
+          const state = await loadGuardState(pool, conversationId);
+          const decision = aiMayAct('reply', state);
+          if (!decision.allowed) {
+            throw new AiNotAllowedError(decision.reason);
+          }
+          return true;
+        },
         onCustomerVisibleSend: () => {
           customerVisible = true;
         },
