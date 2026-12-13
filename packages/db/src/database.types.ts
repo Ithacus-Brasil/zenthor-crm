@@ -205,6 +205,7 @@ export type Database = {
           created_at: string;
           id: string;
           last_step: number;
+          last_step_at: string | null;
           lost_at: string | null;
           status: Database['public']['Enums']['cadence_run_status'];
           stop_reason: string | null;
@@ -218,6 +219,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           last_step?: number;
+          last_step_at?: string | null;
           lost_at?: string | null;
           status?: Database['public']['Enums']['cadence_run_status'];
           stop_reason?: string | null;
@@ -230,6 +232,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           last_step?: number;
+          last_step_at?: string | null;
           lost_at?: string | null;
           status?: Database['public']['Enums']['cadence_run_status'];
           stop_reason?: string | null;

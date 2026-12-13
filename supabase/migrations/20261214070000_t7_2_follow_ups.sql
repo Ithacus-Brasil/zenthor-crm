@@ -52,6 +52,7 @@ create table public.cadence_runs (
   status public.cadence_run_status not null default 'active',
   stop_reason text,
   last_step smallint not null default 0,
+  last_step_at timestamptz,
   total_steps smallint not null,
   lost_at timestamptz,
   created_at timestamptz not null default pg_catalog.now(),
@@ -1060,6 +1061,11 @@ begin
         )
         and p_now >= contact.last_outbound_at
           + (m9_days[1] * interval '1 day')
+        and p_now < contact.last_outbound_at
+          + (
+            m9_days[pg_catalog.cardinality(m9_days)]
+            * interval '1 day'
+          )
       order by contact.id
     loop
       select contact.*
@@ -1108,6 +1114,11 @@ begin
       )
         or p_now < contact_record.last_outbound_at
           + (m9_days[1] * interval '1 day')
+        or p_now >= contact_record.last_outbound_at
+          + (
+            m9_days[pg_catalog.cardinality(m9_days)]
+            * interval '1 day'
+          )
       then
         continue;
       end if;
@@ -1333,25 +1344,31 @@ begin
       result_steps_created := result_steps_created + affected_rows;
 
       update public.cadence_runs
-      set last_step = current_step
+      set last_step = current_step,
+          last_step_at = p_now
       where id = run_record.id;
       run_record.last_step := current_step::smallint;
+      run_record.last_step_at := p_now;
     end if;
+
+    lost_due_at := greatest(
+      run_record.anchor_at
+        + (m9_days[run_record.total_steps] * interval '1 day'),
+      run_record.last_step_at
+    ) + (
+      coalesce(
+        (
+          select settings.auto_lost_days
+          from public.app_settings as settings
+          where settings.id = 1
+        ),
+        7
+      ) * interval '1 day'
+    );
 
     if run_record.last_step = run_record.total_steps
       and current_step = run_record.total_steps
-      and p_now >= run_record.anchor_at
-        + (m9_days[run_record.total_steps] * interval '1 day')
-        + (
-          coalesce(
-            (
-              select settings.auto_lost_days
-              from public.app_settings as settings
-              where settings.id = 1
-            ),
-            7
-          ) * interval '1 day'
-        )
+      and p_now >= lost_due_at
     then
       select reason.id, reason.active
       into lost_reason_id, lost_reason_active
@@ -1386,19 +1403,6 @@ begin
         );
         result_runs_stopped := result_runs_stopped + 1;
       else
-        lost_due_at := run_record.anchor_at
-          + (m9_days[run_record.total_steps] * interval '1 day')
-          + (
-            coalesce(
-              (
-                select settings.auto_lost_days
-                from public.app_settings as settings
-                where settings.id = 1
-              ),
-              7
-            ) * interval '1 day'
-          );
-
         perform public.apply_mark_lost(
           contact_record.id,
           lost_reason_id,

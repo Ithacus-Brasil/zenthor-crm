@@ -154,6 +154,14 @@ values
     (select id from public.pipeline_stages where system_kind = 'lost'),
     'user',
     '00000000-0000-0000-0000-000000007101'
+  ),
+  (
+    '00000000-0000-0000-0000-000000007133',
+    'T7 Cadence Stale',
+    '+5511987657133',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'user',
+    '00000000-0000-0000-0000-000000007101'
   );
 
 update public.contacts set opt_out = true
@@ -728,26 +736,100 @@ update public.contacts
 set last_outbound_at = '2030-01-01 15:00:00+00'
 where id = '00000000-0000-0000-0000-000000007119';
 
-select public.process_follow_ups('2030-01-14 15:00:00+00');
+update public.contacts
+set last_outbound_at = '2029-12-01 15:00:00+00'
+where id = '00000000-0000-0000-0000-000000007133';
+
+select public.process_follow_ups('2030-01-02 15:00:00+00');
 
 select is(
   (select count(*)::integer from public.cadence_runs
    where contact_id = '00000000-0000-0000-0000-000000007119'),
   1,
-  'cadence starts before the auto-lost threshold'
+  'cadence starts on day two'
+);
+
+select is(
+  (select last_step_at from public.cadence_runs
+   where contact_id = '00000000-0000-0000-0000-000000007119'),
+  '2030-01-02 15:00:00+00'::timestamptz,
+  'last_step_at records the first step task creation time'
+);
+
+select is(
+  (select count(*)::integer from public.cadence_runs
+   where contact_id = '00000000-0000-0000-0000-000000007133'),
+  0,
+  'stale anchor does not start a cadence run'
+);
+
+select is(
+  (select count(*)::integer from public.tasks
+   where contact_id = '00000000-0000-0000-0000-000000007133'
+     and origin = 'cadence'),
+  0,
+  'stale anchor does not create a cadence task'
+);
+
+select public.process_follow_ups('2030-01-02 15:00:00+00');
+
+select is(
+  (select count(*)::integer from public.cadence_runs
+   where contact_id = '00000000-0000-0000-0000-000000007133'),
+  0,
+  'repeated processing still does not start a stale cadence'
+);
+
+select is(
+  (select count(*)::integer from public.tasks
+   where contact_id = '00000000-0000-0000-0000-000000007133'
+     and origin = 'cadence'),
+  0,
+  'repeated processing still creates no stale cadence task'
+);
+
+select public.process_follow_ups('2030-01-09 15:00:00+00');
+
+select is(
+  (select last_step from public.cadence_runs
+   where contact_id = '00000000-0000-0000-0000-000000007119'),
+  3::smallint,
+  'day nine catch-up creates the final cadence step'
+);
+
+select is(
+  (select last_step_at from public.cadence_runs
+   where contact_id = '00000000-0000-0000-0000-000000007119'),
+  '2030-01-09 15:00:00+00'::timestamptz,
+  'last_step_at tracks creation of the final step task'
+);
+
+select is(
+  (select title from public.tasks
+   where contact_id = '00000000-0000-0000-0000-000000007119'
+     and origin = 'cadence'
+     and status = 'open'),
+  'Follow-up 3 de 3 sem resposta',
+  'day nine creates the final follow-up task'
+);
+
+select is(
+  public.process_follow_ups('2030-01-15 15:00:00+00')->>'lost',
+  '0',
+  'auto-lost does not fire at anchor plus fourteen days'
 );
 
 select is(
   (select status::text from public.contacts
    where id = '00000000-0000-0000-0000-000000007119'),
   'lead',
-  'contact is not lost before the final-step delay elapses'
+  'contact remains active until seven days after final-step creation'
 );
 
 select is(
-  public.process_follow_ups('2030-01-15 15:00:00+00')->>'lost',
+  public.process_follow_ups('2030-01-16 15:00:00+00')->>'lost',
   '1',
-  'auto-lost fires at final step plus auto_lost_days'
+  'auto-lost fires seven days after final-step creation'
 );
 
 select is(
@@ -803,6 +885,17 @@ select is(
 );
 
 select is(
+  (select (payload->>'due_at')::timestamptz
+   from public.activities
+   where contact_id = '00000000-0000-0000-0000-000000007119'
+     and type = 'auto_lost'
+   order by created_at desc
+   limit 1),
+  '2030-01-16 15:00:00+00'::timestamptz,
+  'auto-lost activity records the final-step creation-based deadline'
+);
+
+select is(
   (select status::text from public.cadence_runs
    where contact_id = '00000000-0000-0000-0000-000000007119'),
   'lost',
@@ -810,7 +903,7 @@ select is(
 );
 
 select is(
-  public.process_follow_ups('2030-01-15 15:00:00+00')->>'lost',
+  public.process_follow_ups('2030-01-16 15:00:00+00')->>'lost',
   '0',
   'auto-lost is idempotent'
 );
@@ -859,6 +952,8 @@ update public.contacts
 set last_outbound_at = '2030-01-02 15:00:00+00',
     last_inbound_at = null
 where id = '00000000-0000-0000-0000-000000007127';
+select public.process_follow_ups('2030-01-03 15:00:00+00');
+select public.process_follow_ups('2030-01-09 15:00:00+00');
 alter table public.lost_reasons
 disable trigger lost_reasons_guard_system_fields;
 update public.lost_reasons
