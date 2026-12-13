@@ -336,6 +336,20 @@ describe('TasksClient', () => {
     ).toContain('w-full');
   });
 
+  it('renders a restricted task contact as text without a link', () => {
+    const task = makeTask({
+      contact: null,
+      suggested_message: null,
+      origin: 'manual',
+      type: 'call',
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    expect(screen.getAllByText('Contato restrito').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Contato restrito' })).toBeNull();
+  });
+
   it('completes a task from its checkbox and offers a five-second undo action', async () => {
     const user = userEvent.setup();
     const task = makeTask();

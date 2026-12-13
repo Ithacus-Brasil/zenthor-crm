@@ -140,7 +140,7 @@ describe('TaskDialog field permissions', () => {
     ).toContain('Ana Lima');
   });
 
-  it('keeps an invisible contact linked and omits unchanged contact_id on edit', async () => {
+  it('keeps an invisible contact unchanged and omits contact_id on edit', async () => {
     const user = userEvent.setup();
     const restrictedTask = {
       ...cadenceTask,
@@ -159,10 +159,8 @@ describe('TaskDialog field permissions', () => {
       />,
     );
 
-    const contactLink = screen.getByRole('link', { name: 'Contato restrito' });
-    expect(contactLink.getAttribute('href')).toBe(
-      '/contatos/11111111-1111-4111-8111-111111111111',
-    );
+    expect(screen.getByText('Contato restrito')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'Contato restrito' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Remover contato' }),

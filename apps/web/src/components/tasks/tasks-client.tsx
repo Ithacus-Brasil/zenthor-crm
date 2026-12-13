@@ -438,12 +438,16 @@ function TaskDetailsPanel({
                 <div className="flex justify-between gap-3">
                   <dt className="text-texto2">Contato</dt>
                   <dd className="text-right font-medium text-marinho">
-                    <Link
-                      className="underline underline-offset-2"
-                      href={`/contatos/${task.contact_id}`}
-                    >
-                      {contactLabel(task) ?? 'Contato restrito'}
-                    </Link>
+                    {task.contact ? (
+                      <Link
+                        className="underline underline-offset-2"
+                        href={`/contatos/${task.contact_id}`}
+                      >
+                        {contactLabel(task) ?? 'Contato restrito'}
+                      </Link>
+                    ) : (
+                      <span>Contato restrito</span>
+                    )}
                   </dd>
                 </div>
               ) : null}

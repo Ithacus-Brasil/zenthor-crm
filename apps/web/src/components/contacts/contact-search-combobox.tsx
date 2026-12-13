@@ -1,7 +1,6 @@
 'use client';
 
 import { formatPhoneBR } from '@zenthor/core';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { searchVisitContactsAction } from '@/app/(app)/agenda/actions';
 import { Button } from '@/components/ui/button';
@@ -16,7 +15,6 @@ type SearchAction = (
 type ContactSearchComboboxProps = {
   contact: VisitContactOption | null;
   disabled?: boolean;
-  contactHref?: string;
   id: string;
   label?: string;
   locked?: boolean;
@@ -32,7 +30,6 @@ function contactLabel(contact: VisitContactOption) {
 
 export function ContactSearchCombobox({
   contact,
-  contactHref,
   disabled = false,
   id,
   label = 'Contato',
@@ -77,18 +74,9 @@ export function ContactSearchCombobox({
       {contact ? (
         <div className="flex items-center justify-between rounded-control border border-fio bg-fundo px-3 py-2">
           <div className="min-w-0">
-            {contactHref ? (
-              <Link
-                className="block truncate text-[13px] font-semibold text-marinho underline underline-offset-2"
-                href={contactHref}
-              >
-                {contactLabel(contact)}
-              </Link>
-            ) : (
-              <p className="truncate text-[13px] font-semibold text-marinho">
-                {contactLabel(contact)}
-              </p>
-            )}
+            <p className="truncate text-[13px] font-semibold text-marinho">
+              {contactLabel(contact)}
+            </p>
             {contact.phone ? (
               <p className="text-[12px] text-texto2">
                 {formatPhoneBR(contact.phone)}

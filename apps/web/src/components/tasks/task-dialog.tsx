@@ -91,9 +91,7 @@ export function TaskDialog({
   const [error, setError] = useState<string | null>(null);
   const generatedTask = Boolean(task && task.origin !== 'manual');
   const restrictedContact = Boolean(
-    task?.contact_id &&
-      !task.contact &&
-      contact?.id === task.contact_id,
+    task?.contact_id && !task.contact && contact?.id === task.contact_id,
   );
   const availableTimeOptions =
     dueTime && !timeOptions.includes(dueTime)
@@ -230,15 +228,10 @@ export function TaskDialog({
         <div className="space-y-2">
           <ContactSearchCombobox
             contact={contact}
-            contactHref={
-              restrictedContact ? `/contatos/${task!.contact_id}` : undefined
-            }
             disabled={pending || generatedTask || Boolean(fixedContact)}
             id="task-contact"
             label="Contato"
-            locked={
-              generatedTask || Boolean(fixedContact) || restrictedContact
-            }
+            locked={generatedTask || Boolean(fixedContact) || restrictedContact}
             onChange={handleContactChange}
             searchAction={searchTaskContactsAction}
           />
