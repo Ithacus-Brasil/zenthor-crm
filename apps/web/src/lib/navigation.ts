@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   Box,
   Bot,
@@ -22,6 +23,7 @@ export type NavItem = {
 export type SubNavItem = {
   href: string;
   label: string;
+  icon?: LucideIcon;
   anyOf?: string[];
   count?: number;
   activeQuery?: Record<string, string>;
@@ -32,6 +34,7 @@ export type SubNavGroup = {
   label: string;
   items: SubNavItem[];
   description?: string;
+  action?: ReactNode;
 };
 
 export const navItems: NavItem[] = [
