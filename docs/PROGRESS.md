@@ -29,6 +29,7 @@ _Last updated: 14/12/2026_
 - T5.1 — Pipeline stage, lost, and won RPCs; guarded direct writes; sales creation through `mark_won`; stage action integration and pgTAP coverage. Moving a won contact out requires sale reversion; T6/T7 hooks remain deferred.
 - T5.2 — Pipeline Kanban with filters, live updates, stage movement, and reusable Won/Lost dialogs.
 - T5.3 — Contact record, business-stage stepper, outcome actions, filtered activity history, and sales/loss summaries.
+- T6.1 — Visit and task schema, atomic visit lifecycle RPCs, M5/M6 planning, opening-hours validation, RLS, and pgTAP coverage.
 - Phase 5 — Pipeline and contact workflows complete.
 
 ## In progress
