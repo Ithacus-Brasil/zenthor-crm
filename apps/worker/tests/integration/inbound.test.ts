@@ -226,6 +226,42 @@ afterAll(async () => {
 });
 
 describe('inbound WhatsApp pipeline integration', () => {
+  it('applies phone edits to a stored message without changing its identity', async () => {
+    const activeService = await startService();
+    const identity = newIdentity();
+    createdJids.push(identity.chatJid);
+    const incoming = makeMessage('phone-edit', identity);
+
+    expect(activeService.simulateInbound(incoming)).toBe(true);
+    await activeService.flushInbound();
+    expect(
+      activeService.simulateInboundEdit({
+        providerMessageId: incoming.providerMessageId,
+        body: 'Mensagem editada no telefone',
+        caption: null,
+      }),
+    ).toBe(true);
+    await activeService.flushInbound();
+
+    const { rows } = await pool.query<{
+      id: string;
+      body: string | null;
+      edited_at: Date | null;
+      edited_body_history: { body: string | null }[];
+    }>(
+      `select id, body, edited_at, edited_body_history
+       from public.messages
+       where channel_id = $1 and provider_message_id = $2`,
+      [channelId, incoming.providerMessageId],
+    );
+
+    expect(rows[0]).toMatchObject({
+      body: 'Mensagem editada no telefone',
+      edited_body_history: [{ body: incoming.body }],
+    });
+    expect(rows[0]?.edited_at).toBeInstanceOf(Date);
+  });
+
   it('drains provider deliveries received while shutting down', async () => {
     const activeService = await startService();
     const identity = newIdentity();

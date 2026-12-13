@@ -4,6 +4,7 @@ import { enqueueJob } from '../jobs/enqueue.js';
 import type {
   HistoryBatch,
   InboundMessage,
+  InboundMessageEdit,
   StatusUpdate,
 } from '../channel/types.js';
 
@@ -25,13 +26,17 @@ type IngestResult = {
 };
 
 function retryLogPayload(
-  payload: InboundMessage | StatusUpdate,
+  payload: InboundMessage | InboundMessageEdit | StatusUpdate,
 ): Record<string, unknown> {
-  if (!('fromMe' in payload)) {
+  if ('status' in payload) {
     return {
       providerMessageId: payload.providerMessageId,
       status: payload.status,
     };
+  }
+
+  if (!('fromMe' in payload)) {
+    return { providerMessageId: payload.providerMessageId };
   }
 
   return {
@@ -96,6 +101,50 @@ export class InboundProcessor {
           [this.options.channelId, update.providerMessageId, update.status],
         );
       }, update);
+    });
+  }
+
+  handleEdit(edit: InboundMessageEdit): Promise<void> {
+    return this.enqueue(async () => {
+      const { rows } = (await this.withRetries(
+        () =>
+          this.options.pool.query(
+            `update public.messages
+             set
+               edited_body_history = edited_body_history
+                 || pg_catalog.jsonb_build_array(
+                   pg_catalog.jsonb_build_object(
+                     'body',
+                     body,
+                     'edited_at',
+                     pg_catalog.now()
+                   )
+                 ),
+               body = case when $3::text is null then body else $3 end,
+               caption = case when $4::text is null then caption else $4 end,
+               edited_at = pg_catalog.now()
+             where channel_id = $1
+               and provider_message_id = $2
+             returning id`,
+            [
+              this.options.channelId,
+              edit.providerMessageId,
+              edit.body,
+              edit.caption,
+            ],
+          ),
+        edit,
+      )) ?? { rows: [] };
+
+      if (rows.length === 0) {
+        this.options.logger.debug(
+          {
+            channelId: this.options.channelId,
+            providerMessageId: edit.providerMessageId,
+          },
+          'Ignoring edit for unknown WhatsApp message',
+        );
+      }
     });
   }
 
@@ -200,7 +249,7 @@ export class InboundProcessor {
 
   private async withRetries<T>(
     operation: () => Promise<T>,
-    payload?: InboundMessage | StatusUpdate,
+    payload?: InboundMessage | InboundMessageEdit | StatusUpdate,
   ): Promise<T | undefined> {
     for (let attempt = 0; attempt <= this.retryDelaysMs.length; attempt += 1) {
       try {

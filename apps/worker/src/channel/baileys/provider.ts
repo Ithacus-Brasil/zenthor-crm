@@ -28,6 +28,7 @@ import {
   isBaileysProtocolMessage,
   mapBaileysStatus,
   normalizeBaileysHistory,
+  normalizeBaileysMessageEdit,
   normalizeBaileysMessage,
 } from './normalize.js';
 import { createPresenceSubscriptionThrottle } from './presence-subscriptions.js';
@@ -112,6 +113,11 @@ export function attachBaileysInboundEvents(
 ): void {
   socketEvents.on('messages.upsert', ({ messages }) => {
     for (const message of messages) {
+      const edit = normalizeBaileysMessageEdit(message);
+      if (edit) {
+        events.emit('message-edit', edit);
+        continue;
+      }
       if (isBaileysProtocolMessage(message)) {
         logger.debug(
           { providerMessageId: message.key.id },
@@ -325,11 +331,19 @@ export class BaileysProvider implements ChannelProvider {
   }
 
   async editMessage(
-    _to: string,
-    _providerMessageId: string,
-    _newText: string,
+    to: string,
+    providerMessageId: string,
+    newText: string,
   ): Promise<void> {
-    throw new NotImplementedError('T4.4/T4.6');
+    const socket = this.socket;
+    if (!socket || this.connectionState !== 'connected') {
+      throw new Error('WhatsApp is not connected to edit messages.');
+    }
+
+    await socket.sendMessage(to, {
+      text: newText,
+      edit: { remoteJid: to, fromMe: true, id: providerMessageId },
+    });
   }
 
   async sendPresence(to: string, state: 'composing' | 'paused'): Promise<void> {

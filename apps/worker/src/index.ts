@@ -68,7 +68,9 @@ async function main(): Promise<void> {
     providerType: config.CHANNEL_PROVIDER,
     onDevInbound: (message, mediaBuffer) =>
       channelService.simulateInbound(message, mediaBuffer),
+    onDevInboundEdit: (edit) => channelService.simulateInboundEdit(edit),
     onDevHistory: (batch) => channelService.simulateHistory(batch),
+    onDevProviderEdits: () => channelService.getDevProviderEdits(),
     state: () => ({
       hasLock: singleton?.hasLock ?? false,
       lastBeatAt: heartbeat.lastBeatAt,

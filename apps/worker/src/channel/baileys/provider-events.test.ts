@@ -1,4 +1,4 @@
-import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
+import { proto, type WAMessage, type WASocket } from '@whiskeysockets/baileys';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChannelEvents } from '../types.js';
@@ -91,6 +91,45 @@ describe('Baileys inbound provider events', () => {
     expect(updates).toEqual([
       { chatId: '5511991234567@s.whatsapp.net', state: 'composing' },
       { chatId: '5511991234567@s.whatsapp.net', state: 'paused' },
+    ]);
+  });
+
+  it('emits text and caption edits from protocol upserts', () => {
+    const { emit, events } = eventHarness();
+    const edits: unknown[] = [];
+    events.on('message-edit', (edit) => edits.push(edit));
+
+    emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        fixture('edit-text', {
+          protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+            key: { id: 'target-text', fromMe: false },
+            editedMessage: { conversation: 'Texto editado' },
+          },
+        }),
+        fixture('edit-caption', {
+          protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+            key: { id: 'target-image', fromMe: true },
+            editedMessage: { imageMessage: { caption: 'Legenda editada' } },
+          },
+        }),
+      ],
+    });
+
+    expect(edits).toEqual([
+      {
+        providerMessageId: 'target-text',
+        body: 'Texto editado',
+        caption: null,
+      },
+      {
+        providerMessageId: 'target-image',
+        body: null,
+        caption: 'Legenda editada',
+      },
     ]);
   });
 

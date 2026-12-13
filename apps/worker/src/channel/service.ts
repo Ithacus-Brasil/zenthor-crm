@@ -11,6 +11,7 @@ import type {
   ConnectionState,
   HistoryBatch,
   InboundMessage,
+  InboundMessageEdit,
   PresenceUpdate,
 } from './types.js';
 
@@ -70,6 +71,11 @@ export class ChannelService {
     return this.provider;
   }
 
+  getDevProviderEdits() {
+    if (!(this.provider instanceof FakeChannelProvider)) return null;
+    return this.provider.editedMessages.slice(-100);
+  }
+
   async flushInbound(): Promise<void> {
     await this.inboundProcessor?.flush();
   }
@@ -85,6 +91,17 @@ export class ChannelService {
       this.provider.setDownloadBuffer(mediaBuffer, message.media.ref);
     }
     this.provider.simulateInbound(message);
+    return true;
+  }
+
+  simulateInboundEdit(edit: InboundMessageEdit): boolean {
+    if (
+      this.options.providerType !== 'fake' ||
+      !(this.provider instanceof FakeChannelProvider)
+    ) {
+      return false;
+    }
+    this.provider.simulateMessageEdit(edit);
     return true;
   }
 
@@ -339,6 +356,10 @@ export class ChannelService {
     provider.on('status-update', (update) => {
       if (!this.inboundProcessor) return;
       void this.inboundProcessor.handleStatusUpdate(update);
+    });
+    provider.on('message-edit', (edit) => {
+      if (!this.inboundProcessor) return;
+      void this.inboundProcessor.handleEdit(edit);
     });
     provider.on('history', (batch) => {
       if (!this.inboundProcessor) return;

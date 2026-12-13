@@ -266,7 +266,7 @@ describe('BaileysProvider', () => {
     expect(sendMessage).toHaveBeenCalledTimes(4);
   });
 
-  it('keeps edit and read operations deferred', async () => {
+  it('sends edits with the provider message key and requires a connection', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,
       channelId: 'f7200000-0000-4000-8000-000000000001',
@@ -274,9 +274,32 @@ describe('BaileysProvider', () => {
     });
     await expect(
       provider.editMessage('55119999', 'message-1', 'Olá novamente'),
-    ).rejects.toThrow('T4.4/T4.6');
+    ).rejects.toThrow('WhatsApp is not connected');
     await expect(provider.markRead('55119999', ['message-1'])).rejects.toThrow(
       'T4.4/T4.6',
     );
+
+    const sendMessage = vi.fn().mockResolvedValue(undefined);
+    const internals = provider as unknown as {
+      socket: WASocket;
+      connectionState: 'connected';
+    };
+    internals.socket = { sendMessage } as unknown as WASocket;
+    internals.connectionState = 'connected';
+
+    await provider.editMessage(
+      '55119999@s.whatsapp.net',
+      'provider-message-1',
+      'Olá novamente',
+    );
+
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      text: 'Olá novamente',
+      edit: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: true,
+        id: 'provider-message-1',
+      },
+    });
   });
 });

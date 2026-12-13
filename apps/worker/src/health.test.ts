@@ -44,6 +44,8 @@ it('returns 404 for dev inbound outside local fake mode', async () => {
   const port = await reservePort();
   const onDevInbound = vi.fn().mockReturnValue(true);
   const onDevHistory = vi.fn().mockReturnValue(true);
+  const onDevInboundEdit = vi.fn().mockReturnValue(true);
+  const onDevProviderEdits = vi.fn().mockReturnValue([]);
   const health = new WorkerHealthServer({
     pool: { query: vi.fn() } as unknown as Pool,
     workerId: 'health-test',
@@ -53,6 +55,8 @@ it('returns 404 for dev inbound outside local fake mode', async () => {
     providerType: 'fake',
     onDevInbound,
     onDevHistory,
+    onDevInboundEdit,
+    onDevProviderEdits,
     state: () => ({
       hasLock: true,
       lastBeatAt: new Date(),
@@ -77,6 +81,94 @@ it('returns 404 for dev inbound outside local fake mode', async () => {
     );
     expect(historyResponse.status).toBe(404);
     expect(onDevHistory).not.toHaveBeenCalled();
+    const editResponse = await fetch(
+      `http://127.0.0.1:${port}/dev/inbound-edit`,
+      { method: 'POST', body: '{}' },
+    );
+    expect(editResponse.status).toBe(404);
+    expect(onDevInboundEdit).not.toHaveBeenCalled();
+    const providerEditsResponse = await fetch(
+      `http://127.0.0.1:${port}/dev/provider-edits`,
+    );
+    expect(providerEditsResponse.status).toBe(404);
+    expect(onDevProviderEdits).not.toHaveBeenCalled();
+  } finally {
+    await health.stop();
+  }
+});
+
+it('forwards local fake inbound message edits', async () => {
+  const port = await reservePort();
+  const onDevInboundEdit = vi.fn().mockReturnValue(true);
+  const health = new WorkerHealthServer({
+    pool: { query: vi.fn() } as unknown as Pool,
+    workerId: 'health-test',
+    port,
+    heartbeatIntervalMs: 30_000,
+    appEnv: 'local',
+    providerType: 'fake',
+    onDevInboundEdit,
+    state: () => ({
+      hasLock: true,
+      lastBeatAt: new Date(),
+      channelStatus: 'disconnected',
+    }),
+  });
+
+  await health.start();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/dev/inbound-edit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        providerMessageId: 'target-message',
+        body: 'Texto editado',
+        caption: null,
+      }),
+    });
+
+    expect(response.status).toBe(202);
+    expect(onDevInboundEdit).toHaveBeenCalledWith({
+      providerMessageId: 'target-message',
+      body: 'Texto editado',
+      caption: null,
+    });
+  } finally {
+    await health.stop();
+  }
+});
+
+it('returns provider edits only in local fake mode', async () => {
+  const port = await reservePort();
+  const edits = [
+    {
+      to: '5511991234567@s.whatsapp.net',
+      providerMessageId: 'provider-message-1',
+      body: 'Texto atualizado',
+    },
+  ];
+  const onDevProviderEdits = vi.fn().mockReturnValue(edits);
+  const health = new WorkerHealthServer({
+    pool: { query: vi.fn() } as unknown as Pool,
+    workerId: 'health-test',
+    port,
+    heartbeatIntervalMs: 30_000,
+    appEnv: 'local',
+    providerType: 'fake',
+    onDevProviderEdits,
+    state: () => ({
+      hasLock: true,
+      lastBeatAt: new Date(),
+      channelStatus: 'connected',
+    }),
+  });
+
+  await health.start();
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/dev/provider-edits`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ edits });
+    expect(onDevProviderEdits).toHaveBeenCalledOnce();
   } finally {
     await health.stop();
   }

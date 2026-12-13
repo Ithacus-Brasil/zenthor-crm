@@ -98,6 +98,33 @@ describe('FakeChannelProvider', () => {
     expect(onStatus).toHaveBeenCalledWith(status);
   });
 
+  it('records provider message edits', async () => {
+    const provider = new FakeChannelProvider(0, true);
+
+    await provider.sendMessage(
+      '5511991234567@s.whatsapp.net',
+      { type: 'text', text: 'Original' },
+      { idempotencyKey: 'provider-edit-1' },
+    );
+    await provider.editMessage(
+      '5511991234567@s.whatsapp.net',
+      'provider-edit-1',
+      'Atualizada',
+    );
+
+    expect(provider.editedMessages).toEqual([
+      {
+        to: '5511991234567@s.whatsapp.net',
+        providerMessageId: 'provider-edit-1',
+        body: 'Atualizada',
+      },
+    ]);
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'text',
+      text: 'Atualizada',
+    });
+  });
+
   it('emits simulated history batches', () => {
     const provider = new FakeChannelProvider();
     const batch: HistoryBatch = {

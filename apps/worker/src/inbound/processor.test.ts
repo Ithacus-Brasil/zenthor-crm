@@ -99,6 +99,52 @@ describe('InboundProcessor', () => {
     );
   });
 
+  it('updates a matching message for an inbound edit and logs unknown targets by id only', async () => {
+    const { pool, poolQuery } = fakeClient(async () => ({ rows: [] }));
+    poolQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'edited-message-row' }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const logger = {
+      debug: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+    };
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: logger as unknown as Logger,
+      retryDelaysMs: [],
+    });
+
+    await processor.handleEdit({
+      providerMessageId: 'target-message',
+      body: 'Novo texto privado',
+      caption: null,
+    });
+    await processor.handleEdit({
+      providerMessageId: 'missing-message',
+      body: 'Texto que não deve ser registrado',
+      caption: null,
+    });
+
+    expect(poolQuery).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('edited_body_history = edited_body_history'),
+      [channelId, 'target-message', 'Novo texto privado', null],
+    );
+    expect(logger.debug).toHaveBeenCalledWith(
+      {
+        channelId,
+        providerMessageId: 'missing-message',
+      },
+      'Ignoring edit for unknown WhatsApp message',
+    );
+    expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
+      'Texto que não deve ser registrado',
+    );
+  });
+
   it('serializes arrival order and enqueues media refs with an idempotency key', async () => {
     const order: string[] = [];
     let resolveFirstStarted: () => void = () => undefined;

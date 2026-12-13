@@ -105,6 +105,12 @@ export type StatusUpdate = {
   status: 'sent' | 'delivered' | 'read' | 'error';
 };
 
+export type InboundMessageEdit = {
+  providerMessageId: string;
+  body: string | null;
+  caption: string | null;
+};
+
 export type PresenceUpdate = {
   chatId: string;
   state: 'composing' | 'paused';
@@ -120,6 +126,7 @@ export type ChannelEvents = {
   qr: string;
   error: string;
   message: InboundMessage;
+  'message-edit': InboundMessageEdit;
   'status-update': StatusUpdate;
   presence: PresenceUpdate;
   history: HistoryBatch;

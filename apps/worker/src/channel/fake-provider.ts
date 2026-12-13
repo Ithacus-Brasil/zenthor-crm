@@ -41,6 +41,11 @@ export type SentMessage = {
 
 export class FakeChannelProvider implements ChannelProvider {
   readonly sentMessages: SentMessage[] = [];
+  readonly editedMessages: {
+    to: string;
+    providerMessageId: string;
+    body: string;
+  }[] = [];
   readonly readMessages: { to: string; providerMessageId: string }[] = [];
   readonly presenceUpdates: PresenceUpdate[] = [];
   private readonly events = new TypedEmitter<ChannelEvents>();
@@ -118,7 +123,8 @@ export class FakeChannelProvider implements ChannelProvider {
     this.sendsToFail = Math.max(0, Math.floor(count));
   }
 
-  async editMessage(_to: string, providerMessageId: string, newText: string) {
+  async editMessage(to: string, providerMessageId: string, newText: string) {
+    this.editedMessages.push({ to, providerMessageId, body: newText });
     const message = this.sentMessages.find(
       (item) => item.providerMessageId === providerMessageId,
     );
@@ -167,6 +173,10 @@ export class FakeChannelProvider implements ChannelProvider {
 
   simulateInbound(message: InboundMessage) {
     this.events.emit('message', message);
+  }
+
+  simulateMessageEdit(edit: ChannelEvents['message-edit']) {
+    this.events.emit('message-edit', edit);
   }
 
   simulatePresence(update: PresenceUpdate) {

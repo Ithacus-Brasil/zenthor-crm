@@ -1,9 +1,10 @@
-import type { WAMessage } from '@whiskeysockets/baileys';
+import { proto, type WAMessage } from '@whiskeysockets/baileys';
 import { describe, expect, it } from 'vitest';
 import {
   isBaileysProtocolMessage,
   mapBaileysStatus,
   normalizeBaileysHistory,
+  normalizeBaileysMessageEdit,
   normalizeBaileysMessage,
 } from './normalize.js';
 
@@ -436,6 +437,59 @@ describe('normalizeBaileysMessage', () => {
       phoneE164: '+5511991234567',
       timestamp: new Date(1_765_534_800 * 1000),
     });
+  });
+});
+
+describe('normalizeBaileysMessageEdit', () => {
+  it.each([false, true])('normalizes a text edit from %s', (fromMe) => {
+    const message = fixture(
+      {
+        protocolMessage: {
+          type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+          key: { id: 'target-message', fromMe },
+          editedMessage: { conversation: 'Texto atualizado' },
+        },
+      },
+      {
+        key: {
+          remoteJid: '5511991234567@s.whatsapp.net',
+          fromMe,
+          id: 'protocol-edit',
+        },
+      },
+    );
+
+    expect(normalizeBaileysMessageEdit(message)).toEqual({
+      providerMessageId: 'target-message',
+      body: 'Texto atualizado',
+      caption: null,
+    });
+  });
+
+  it('normalizes edited media captions and ignores other protocol messages', () => {
+    const captionEdit = fixture({
+      protocolMessage: {
+        type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+        key: { id: 'target-photo' },
+        editedMessage: {
+          imageMessage: { caption: 'Legenda atualizada' },
+        },
+      },
+    });
+    const otherProtocol = fixture({
+      protocolMessage: {
+        type: proto.Message.ProtocolMessage.Type.REVOKE,
+        key: { id: 'target-photo' },
+        editedMessage: { conversation: 'ignored' },
+      },
+    });
+
+    expect(normalizeBaileysMessageEdit(captionEdit)).toEqual({
+      providerMessageId: 'target-photo',
+      body: null,
+      caption: 'Legenda atualizada',
+    });
+    expect(normalizeBaileysMessageEdit(otherProtocol)).toBeNull();
   });
 });
 

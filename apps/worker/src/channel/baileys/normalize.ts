@@ -1,6 +1,7 @@
 import {
   BufferJSON,
   getContentType,
+  proto,
   type Chat,
   type Contact,
   type WAMessage,
@@ -8,6 +9,7 @@ import {
 import type {
   AdReferral,
   HistoryBatch,
+  InboundMessageEdit,
   InboundLocation,
   InboundMessage,
   MessageType,
@@ -401,6 +403,51 @@ export function normalizeBaileysMessage(
   }
 
   return message;
+}
+
+export function normalizeBaileysMessageEdit(
+  message: WAMessage,
+): InboundMessageEdit | null {
+  const content = unwrapContent(message.message);
+  const protocol = asObject(asObject(content)?.protocolMessage);
+  if (
+    numberValue(protocol?.type) !==
+    proto.Message.ProtocolMessage.Type.MESSAGE_EDIT
+  ) {
+    return null;
+  }
+
+  const targetId = optionalString(asObject(protocol?.key)?.id);
+  const edited = unwrapContent(protocol?.editedMessage as WAMessage['message']);
+  if (!targetId || !edited) return null;
+
+  const contentType = getContentType(edited);
+  const value = asObject(edited)?.[contentType ?? ''];
+  const editedContent = asObject(value);
+  let body: string | null = null;
+  let caption: string | null = null;
+
+  if (contentType === 'conversation') {
+    const text = asObject(edited)?.conversation;
+    if (typeof text !== 'string') return null;
+    body = text;
+  } else if (contentType === 'extendedTextMessage') {
+    const text = editedContent?.text;
+    if (typeof text !== 'string') return null;
+    body = text;
+  } else if (
+    contentType === 'imageMessage' ||
+    contentType === 'videoMessage' ||
+    contentType === 'documentMessage'
+  ) {
+    const text = editedContent?.caption;
+    if (typeof text !== 'string') return null;
+    caption = text;
+  } else {
+    return null;
+  }
+
+  return { providerMessageId: targetId, body, caption };
 }
 
 export function mapBaileysStatus(

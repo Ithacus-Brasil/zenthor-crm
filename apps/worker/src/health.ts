@@ -9,12 +9,19 @@ import type {
   ConnectionState,
   HistoryBatch,
   InboundMessage,
+  InboundMessageEdit,
 } from './channel/types.js';
 
 export type WorkerHealthState = {
   hasLock: boolean;
   lastBeatAt: Date | null;
   channelStatus: ConnectionState | null;
+};
+
+export type FakeProviderEditCapture = {
+  to: string;
+  providerMessageId: string;
+  body: string;
 };
 
 export type WorkerHealthServerOptions = {
@@ -30,6 +37,8 @@ export type WorkerHealthServerOptions = {
     mediaBuffer?: Buffer,
   ) => boolean | Promise<boolean>;
   onDevHistory?: (batch: HistoryBatch) => boolean | Promise<boolean>;
+  onDevInboundEdit?: (edit: InboundMessageEdit) => boolean | Promise<boolean>;
+  onDevProviderEdits?: () => readonly FakeProviderEditCapture[] | null;
 };
 
 const MAX_DEV_INBOUND_BYTES = 90 * 1024 * 1024;
@@ -123,12 +132,42 @@ export class WorkerHealthServer {
 
       if (
         request.method === 'POST' &&
+        request.url === '/dev/inbound-edit' &&
+        this.options.appEnv === 'local' &&
+        this.options.providerType === 'fake' &&
+        this.options.onDevInboundEdit
+      ) {
+        void this.receiveDevInboundEdit(request, response);
+        return;
+      }
+
+      if (
+        request.method === 'POST' &&
         request.url === '/dev/history' &&
         this.options.appEnv === 'local' &&
         this.options.providerType === 'fake' &&
         this.options.onDevHistory
       ) {
         void this.receiveDevHistory(request, response);
+        return;
+      }
+
+      if (
+        request.method === 'GET' &&
+        request.url === '/dev/provider-edits' &&
+        this.options.appEnv === 'local' &&
+        this.options.providerType === 'fake' &&
+        this.options.onDevProviderEdits
+      ) {
+        const edits = this.options.onDevProviderEdits();
+        if (!edits) {
+          response.writeHead(503).end();
+          return;
+        }
+        response.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+        });
+        response.end(JSON.stringify({ edits }));
         return;
       }
 
@@ -310,6 +349,56 @@ export class WorkerHealthServer {
         return;
       }
       const accepted = await this.options.onDevHistory?.(payload);
+      if (!accepted) {
+        response.writeHead(503).end();
+        return;
+      }
+      response.writeHead(202, {
+        'Content-Type': 'application/json; charset=utf-8',
+      });
+      response.end(JSON.stringify({ accepted: true }));
+    } catch {
+      if (!response.headersSent) response.writeHead(400);
+      response.end();
+    }
+  }
+
+  private async receiveDevInboundEdit(
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of request) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > 16_384) {
+          response.writeHead(413).end();
+          return;
+        }
+        chunks.push(buffer);
+      }
+
+      const payload = JSON.parse(
+        Buffer.concat(chunks, size).toString('utf8'),
+      ) as Record<string, unknown>;
+      if (
+        typeof payload.providerMessageId !== 'string' ||
+        (payload.body !== null && typeof payload.body !== 'string') ||
+        (payload.caption !== null && typeof payload.caption !== 'string') ||
+        (payload.body === null && payload.caption === null)
+      ) {
+        response.writeHead(400).end();
+        return;
+      }
+
+      const edit: InboundMessageEdit = {
+        providerMessageId: payload.providerMessageId,
+        body: payload.body as string | null,
+        caption: payload.caption as string | null,
+      };
+      const accepted = await this.options.onDevInboundEdit?.(edit);
       if (!accepted) {
         response.writeHead(503).end();
         return;
