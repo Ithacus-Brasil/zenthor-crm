@@ -31,9 +31,11 @@ _Last updated: 14/12/2026_
 - T5.3 — Contact record, business-stage stepper, outcome actions, filtered activity history, and sales/loss summaries.
 - T6.1 — Visit and task schema, atomic visit lifecycle RPCs, M5/M6 planning, opening-hours validation, RLS, and pgTAP coverage.
 - Phase 5 — Pipeline and contact workflows complete.
+- T6.2 — Agenda calendar, visit scheduling/details, confirmation, and contact/pipeline/conversation entry points; local acceptance and screenshots complete.
+- T6.3 — Meu dia tasks, task CRUD and assisted send, contact-record task card, task activities, and pgTAP coverage.
+- Phase 6 — Visits and tasks complete.
 
 ## In progress
-- T6.2 — Agenda calendar, visit scheduling/details, confirmation, and contact/pipeline/conversation entry points; local acceptance, requested screenshots, and verification are complete.
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
 - T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
