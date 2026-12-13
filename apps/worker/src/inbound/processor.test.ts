@@ -148,6 +148,12 @@ describe('InboundProcessor', () => {
       ],
     );
     expect(poolQuery.mock.calls[0]?.[0]).toContain('contact.wa_jid = $3');
+    expect(poolQuery.mock.calls[0]?.[0]).toContain(
+      'when $6::text is null then message.body',
+    );
+    expect(poolQuery.mock.calls[0]?.[0]).toContain(
+      'when $7::text is null then message.caption',
+    );
     expect(logger.debug).toHaveBeenCalledWith(
       {
         channelId,

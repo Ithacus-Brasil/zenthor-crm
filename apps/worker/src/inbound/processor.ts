@@ -150,14 +150,14 @@ export class InboundProcessor {
                      'edited_at',
                      pg_catalog.now()
                    )
-                 ),
+               ),
                body = case
-                 when $5::text is null then message.body
-                 else $5
+                 when $6::text is null then message.body
+                 else $6
                end,
                caption = case
-                 when $6::text is null then message.caption
-                 else $6
+                 when $7::text is null then message.caption
+                 else $7
                end,
                edited_at = pg_catalog.now()
              from target
