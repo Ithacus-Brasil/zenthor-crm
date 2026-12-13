@@ -68,8 +68,8 @@ export function AiHandoffForm({
   const [pending, startTransition] = useTransition();
   const settingsDirty =
     JSON.stringify(savedSettings) !== JSON.stringify(values);
-  const poolDirty = JSON.stringify(savedPool) !== JSON.stringify(pool);
-  const dirty = settingsDirty || poolDirty;
+  const rotationDirty = JSON.stringify(savedPool) !== JSON.stringify(pool);
+  const dirty = settingsDirty || rotationDirty;
 
   function changeMessageVariable(token: string) {
     const textarea = messageRef.current;
@@ -101,7 +101,7 @@ export function AiHandoffForm({
 
   function save() {
     setError(null);
-    if (pool.length === 0) {
+    if (rotationDirty && pool.length === 0) {
       setError(ptBR.aiSettings.pages.handoff.emptyPool);
       return;
     }
@@ -123,7 +123,7 @@ export function AiHandoffForm({
           didSaveSettings = true;
         }
 
-        if (poolDirty) {
+        if (rotationDirty) {
           const poolResult = await setRoundRobinPoolAction(submittedPool);
           if ('error' in poolResult) {
             if (didSaveSettings) {

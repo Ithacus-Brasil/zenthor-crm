@@ -355,6 +355,39 @@ describe('AI handoff settings', () => {
     expect(mocks.updateAiSettings).not.toHaveBeenCalled();
     expect(mocks.setRoundRobinPool).not.toHaveBeenCalled();
   });
+
+  it('saves handoff settings with an unchanged empty rotation', async () => {
+    render(
+      <AiHandoffForm
+        profiles={[]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole('switch', {
+        name: 'Quando a qualificação estiver completa',
+      }),
+    );
+
+    const saveButton = screen.getByRole('button', {
+      name: 'Salvar alterações',
+    }) as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(saveButton);
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateAiSettings).toHaveBeenCalledWith(
+      'handoff',
+      expect.objectContaining({ handoff_on_qualified: false }),
+    );
+    expect(mocks.setRoundRobinPool).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('AI FAQ settings', () => {
