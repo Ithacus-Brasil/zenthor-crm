@@ -545,6 +545,10 @@ export class AutomationScheduler {
       store.store_name,
       formatVisitTime(asDate(visit.starts_at)!, timezone),
     );
+    if (text.trim().length === 0) {
+      await this.skipMessage(client, scheduled.id, 'empty_message');
+      return;
+    }
     const inserted = await client.query<{ id: string }>(
       `insert into public.messages (
          conversation_id,
@@ -572,12 +576,33 @@ export class AutomationScheduler {
     );
     const existingMessage = inserted.rows[0]
       ? null
-      : await client.query<{ id: string }>(
-          `select id from public.messages where client_id = $1`,
+      : await client.query<{
+          id: string;
+          sender_kind: string;
+          direction: string;
+          conversation_id: string;
+        }>(
+          `select id, sender_kind, direction, conversation_id
+           from public.messages
+           where client_id = $1`,
           [scheduled.id],
         );
-    const messageId =
-      inserted.rows[0]?.id ?? existingMessage?.rows[0]?.id ?? null;
+    const existing = existingMessage?.rows[0];
+    if (
+      !inserted.rows[0] &&
+      (!existing ||
+        existing.sender_kind !== 'automation' ||
+        existing.direction !== 'out' ||
+        existing.conversation_id !== salesConversation.id)
+    ) {
+      await this.skipMessage(client, scheduled.id, 'client_id_conflict');
+      this.options.logger.warn(
+        { code: scheduled.code, skipReason: 'client_id_conflict' },
+        'Automation message skipped because client_id conflicts',
+      );
+      return;
+    }
+    const messageId = inserted.rows[0]?.id ?? existing?.id ?? null;
     if (!messageId) throw new Error('Automation message insert failed');
 
     await client.query(

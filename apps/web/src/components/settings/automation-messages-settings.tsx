@@ -57,6 +57,12 @@ const m5Times = Array.from({ length: 13 }, (_, index) => {
 
 const m6Times = [15, 30, 45, 60, 90, 120];
 
+function hasTemplateContent(template: string) {
+  return (
+    template.replace(/\{(name|model|store_name|time)\}/g, '').trim().length > 0
+  );
+}
+
 function MessageCard({
   code,
   enabled: initialEnabled,
@@ -131,7 +137,7 @@ function MessageCard({
     ? ptBR.settings.automations.time
     : ptBR.settings.automations.leadTime;
   const validTemplate =
-    template.length >= 1 &&
+    hasTemplateContent(template) &&
     template.length <= 1000 &&
     unknownVariables.length === 0;
 
@@ -219,7 +225,7 @@ function MessageCard({
           {ptBR.settings.automations.timeHint}
         </p>
         <p className="text-[11px] text-texto2">{template.length}/1000</p>
-        {template.length === 0 ? (
+        {!hasTemplateContent(template) ? (
           <p className="text-[12px] text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
           </p>

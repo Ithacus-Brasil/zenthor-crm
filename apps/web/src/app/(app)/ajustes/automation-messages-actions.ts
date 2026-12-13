@@ -9,7 +9,15 @@ import { createClient } from '@/lib/supabase/server';
 import type { SettingsActionState } from './actions';
 
 const settingsPath = '/ajustes/mensagens-automaticas';
-const templateSchema = z.string().min(1).max(1000);
+function hasTemplateContent(template: string) {
+  return (
+    template.replace(/\{(name|model|store_name|time)\}/g, '').trim().length > 0
+  );
+}
+
+const templateSchema = z.string().max(1000).refine(hasTemplateContent, {
+  message: ptBR.settings.automations.templateRequired,
+});
 const m5TimingSchema = z.string().regex(/^((0[6-9]|1[01]):(00|30)|12:00)$/);
 const m6TimingSchema = z.coerce
   .number()
@@ -55,7 +63,7 @@ export async function updateAutomationMessageAction(
   const parsed = automationMessageSchema.safeParse(input);
   if (!parsed.success) {
     const template = getFormString(formData, 'template');
-    if (template.length === 0) {
+    if (!hasTemplateContent(template)) {
       return { error: ptBR.settings.automations.templateRequired };
     }
     if (template.length > 1000) {

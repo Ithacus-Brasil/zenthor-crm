@@ -93,6 +93,23 @@ describe('AutomationMessagesSettings', () => {
     ).toBe(true);
   });
 
+  it('requires literal text and disables saving variables-only templates', () => {
+    render(<AutomationMessagesSettings {...data} />);
+    const [m5Template] = screen.getAllByLabelText('Mensagem');
+    fireEvent.change(m5Template!, {
+      target: { value: ' {name} {model} ' },
+    });
+
+    expect(screen.getByRole('alert').textContent).toBe('Informe uma mensagem.');
+    expect(
+      (
+        screen.getAllByRole('button', {
+          name: 'Salvar',
+        })[0] as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
   it('saves valid message settings through the server action', async () => {
     mocks.updateMessage.mockResolvedValue({ ok: true });
     render(<AutomationMessagesSettings {...data} />);

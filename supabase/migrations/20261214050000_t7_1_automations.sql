@@ -65,6 +65,13 @@ begin
   if p_enabled is null
     or p_template is null
     or pg_catalog.char_length(p_template) not between 1 and 1000
+    or pg_catalog.btrim(p_template) = ''
+    or pg_catalog.regexp_replace(
+      p_template,
+      '\{(name|model|store_name|time)\}|[[:space:]]',
+      '',
+      'g'
+    ) = ''
   then
     raise exception using
       errcode = '22023',

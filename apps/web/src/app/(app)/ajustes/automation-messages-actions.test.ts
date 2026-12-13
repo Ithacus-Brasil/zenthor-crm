@@ -65,6 +65,18 @@ describe('automation message settings actions', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
+  it.each(['   ', ' {name} {model} '])(
+    'rejects templates without literal message text: %s',
+    async (template) => {
+      const result = await updateAutomationMessageAction(
+        messageForm({ template }),
+      );
+
+      expect(result?.error).toBe(ptBR.settings.automations.templateRequired);
+      expect(mocks.rpc).not.toHaveBeenCalled();
+    },
+  );
+
   it('rejects off-step M5 timing before calling the RPC', async () => {
     const result = await updateAutomationMessageAction(
       messageForm({ at: '06:15' }),

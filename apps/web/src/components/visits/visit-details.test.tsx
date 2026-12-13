@@ -179,6 +179,50 @@ describe('VisitDetails', () => {
     ).not.toBeNull();
   });
 
+  it('labels failed and stale automation messages', () => {
+    renderDetails({
+      scheduledMessages: [
+        {
+          id: 'message-failed',
+          code: 'M5',
+          scheduled_for: '2026-12-15T13:00:00.000Z',
+          status: 'failed',
+          skip_reason: 'send_failed',
+        },
+        {
+          id: 'message-visit-changed',
+          code: 'M6',
+          scheduled_for: '2026-12-15T13:30:00.000Z',
+          status: 'cancelled',
+          skip_reason: 'visit_changed',
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText(/Confirmação 10:00 — falhou ao enviar/),
+    ).not.toBeNull();
+    expect(screen.getByText(/Lembrete 10:30 — não enviada/)).not.toBeNull();
+  });
+
+  it('labels empty automation messages as not sent', () => {
+    renderDetails({
+      scheduledMessages: [
+        {
+          id: 'message-empty',
+          code: 'M5',
+          scheduled_for: '2026-12-15T13:00:00.000Z',
+          status: 'skipped',
+          skip_reason: 'empty_message',
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText(/Confirmação 10:00 — não enviada: mensagem vazia/),
+    ).not.toBeNull();
+  });
+
   it('shows the rescheduling-task toast after a successful no-show', async () => {
     const { onUpdated } = renderDetails({
       starts_at: '2026-12-14T13:00:00.000Z',

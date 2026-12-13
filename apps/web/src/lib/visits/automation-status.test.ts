@@ -29,6 +29,15 @@ describe('automationMessageStatusLabel', () => {
     );
   });
 
+  it.each([
+    ['failed', 'send_failed', 'falhou ao enviar'],
+    ['cancelled', 'visit_changed', 'não enviada'],
+    ['skipped', 'client_id_conflict', 'não enviada'],
+    ['skipped', 'empty_message', 'não enviada: mensagem vazia'],
+  ])('labels $2 as $3', (status, reason, expected) => {
+    expect(automationMessageStatusLabel(status, reason, '')).toBe(expected);
+  });
+
   it('shows sent time in the store timezone', () => {
     expect(
       automationMessageStatusLabel('sent', null, '2026-12-16T13:30:00.000Z'),

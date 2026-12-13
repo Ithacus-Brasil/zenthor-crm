@@ -166,6 +166,57 @@ async function createScheduledMessage(
   return id;
 }
 
+async function queueAutomationMessage(scheduledId: string): Promise<string> {
+  const channelId = await ensureChannel();
+  const conversation = await pool.query<{ id: string }>(
+    `insert into public.conversations (channel_id, contact_id, inbox)
+     select $1, scheduled.contact_id, 'sales'
+     from public.scheduled_messages as scheduled
+     where scheduled.id = $2
+     returning id`,
+    [channelId, scheduledId],
+  );
+  const conversationId = conversation.rows[0]?.id;
+  if (!conversationId)
+    throw new Error('Scheduled conversation was not created');
+
+  const messageId = randomUUID();
+  await pool.query(
+    `insert into public.messages (
+       id,
+       channel_id,
+       conversation_id,
+       direction,
+       sender_kind,
+       type,
+       body,
+       client_id,
+       status
+     )
+     values (
+       $1,
+       $2,
+       $3,
+       'out',
+       'automation',
+       'text',
+       'Automation reminder',
+       $4,
+       'queued'
+     )`,
+    [messageId, channelId, conversationId, scheduledId],
+  );
+  await pool.query(
+    `update public.scheduled_messages
+     set status = 'sent'::public.scheduled_message_status,
+         conversation_id = $2,
+         message_id = $3
+     where id = $1`,
+    [scheduledId, conversationId, messageId],
+  );
+  return messageId;
+}
+
 async function ensureChannel(): Promise<string> {
   if (testChannelId) return testChannelId;
   const existing = await pool.query<{ id: string }>(
@@ -413,6 +464,160 @@ describe('automation scheduler integration', () => {
     expect(provider.sentMessages).toHaveLength(1);
   });
 
+  it('skips when a user message already uses the scheduled client id', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    const channelId = await ensureChannel();
+    const conversation = await pool.query<{ id: string }>(
+      `insert into public.conversations (channel_id, contact_id, inbox)
+       values ($1, $2, 'sales')
+       returning id`,
+      [channelId, contactId],
+    );
+    await pool.query(
+      `insert into public.messages (
+         channel_id,
+         conversation_id,
+         direction,
+         sender_kind,
+         type,
+         body,
+         client_id,
+         status
+       )
+       values ($1, $2, 'out', 'user', 'text', 'Existing user message', $3, 'queued')`,
+      [channelId, conversation.rows[0]!.id, scheduledId],
+    );
+    const scheduler = await createScheduler(now);
+
+    await scheduler.runOnce();
+
+    const state = await readSchedule(scheduledId);
+    const message = await pool.query<{
+      id: string;
+      sender_kind: string;
+      status: string;
+      body: string;
+    }>(
+      `select id, sender_kind::text as sender_kind, status::text as status, body
+       from public.messages
+       where client_id = $1`,
+      [scheduledId],
+    );
+    expect(state?.status).toBe('skipped');
+    expect(state?.skip_reason).toBe('client_id_conflict');
+    expect(state?.message_id).toBeNull();
+    expect(message.rows[0]).toMatchObject({
+      sender_kind: 'user',
+      status: 'queued',
+      body: 'Existing user message',
+    });
+  });
+
+  it('fails and cancels an automation message when its visit was cancelled', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    await queueAutomationMessage(scheduledId);
+    await pool.query(
+      `update public.visits
+       set status = 'cancelled'::public.visit_status
+       where id = $1`,
+      [visitId],
+    );
+    const provider = new FakeChannelProvider(0, true);
+    const sender = await createSender(provider);
+
+    await sender.start();
+    await waitFor(async () => {
+      const message = await readAutomationMessage(scheduledId);
+      return message?.status === 'failed';
+    });
+
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'cancelled',
+      skip_reason: 'visit_changed',
+    });
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
+  it('fails and cancels an automation message when its visit was rescheduled', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    await queueAutomationMessage(scheduledId);
+    await pool.query(
+      `update public.visits
+       set status = 'rescheduled'::public.visit_status
+       where id = $1`,
+      [visitId],
+    );
+    const provider = new FakeChannelProvider(0, true);
+    const sender = await createSender(provider);
+
+    await sender.start();
+    await waitFor(async () => {
+      const message = await readAutomationMessage(scheduledId);
+      return message?.status === 'failed';
+    });
+
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'cancelled',
+      skip_reason: 'visit_changed',
+    });
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
+  it('sends a queued automation message when its visit is still scheduled', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    await queueAutomationMessage(scheduledId);
+    const provider = new FakeChannelProvider(0, true);
+    const sender = await createSender(provider);
+
+    await sender.start();
+    await waitFor(async () => {
+      const message = await readAutomationMessage(scheduledId);
+      return message?.status === 'sent';
+    });
+
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'sent',
+      skip_reason: null,
+    });
+    expect(provider.sentMessages).toHaveLength(1);
+  });
+
   it('defers after closing and records the opening time and reason', async () => {
     const dayKey = nextWeekday(zonedLocalDayKey(new Date(), TIMEZONE), true);
     const now = zonedLocalTimeToDate(dayKey, '18:30', TIMEZONE);
@@ -493,6 +698,33 @@ describe('automation scheduler integration', () => {
     if (sentContent?.type === 'text') {
       expect(sentContent.text).not.toMatch(/\{[^{}]*\}/);
     }
+  });
+
+  it('skips a rendered message with no literal text', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact({ name: null });
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    await pool.query(
+      `update public.automation_messages
+       set template = ' {name} {model} '
+       where code = 'M5'::public.automation_code`,
+    );
+    const scheduler = await createScheduler(now);
+
+    await scheduler.runOnce();
+
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'skipped',
+      skip_reason: 'empty_message',
+    });
+    expect(await readAutomationMessage(scheduledId)).toBeNull();
   });
 
   it('does not send or fail a row canceled after candidate selection', async () => {

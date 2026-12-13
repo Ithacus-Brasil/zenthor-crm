@@ -20,6 +20,7 @@ const reasonLabels: Record<string, string> = {
   contact_won: 'contato ganhou',
   contact_lost: 'contato perdido',
   error: 'falha no envio',
+  empty_message: 'mensagem vazia',
 };
 
 function timeLabel(value: string) {
@@ -47,6 +48,10 @@ export function automationMessageStatusLabel(
   scheduledFor: string,
   updatedAt = scheduledFor,
 ) {
+  if (skipReason === 'send_failed') return 'falhou ao enviar';
+  if (skipReason === 'visit_changed' || skipReason === 'client_id_conflict') {
+    return 'não enviada';
+  }
   if (skipReason?.startsWith('deferred:')) {
     return `adiada: ${skippedReasonLabel(skipReason)}`;
   }

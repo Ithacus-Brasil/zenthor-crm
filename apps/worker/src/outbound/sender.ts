@@ -466,6 +466,7 @@ export class OutboundSender {
     );
     heartbeat.unref();
     try {
+      if (await this.failChangedAutomationVisit(message)) return;
       const context = await this.loadContext(message.id);
       const paced = isPacedSender(message.sender_kind);
       const recipient = resolveRecipientJid(
@@ -586,6 +587,58 @@ export class OutboundSender {
     } finally {
       clearInterval(heartbeat);
     }
+  }
+
+  private async failChangedAutomationVisit(
+    message: ClaimedOutboundMessage,
+  ): Promise<boolean> {
+    if (message.sender_kind !== 'automation') return false;
+
+    const { rows } = await this.options.pool.query<{
+      scheduled_message_id: string;
+      visit_status: string | null;
+      starts_at: Date | string | null;
+    }>(
+      `select
+         scheduled.id as scheduled_message_id,
+         visit.status::text as visit_status,
+         visit.starts_at
+       from public.scheduled_messages as scheduled
+       left join public.visits as visit
+         on visit.id = scheduled.visit_id
+       where scheduled.message_id = $1
+       limit 1`,
+      [message.id],
+    );
+    const scheduled = rows[0];
+    if (!scheduled) return false;
+
+    const startsAt =
+      scheduled.starts_at === null ? null : new Date(scheduled.starts_at);
+    if (
+      scheduled.visit_status === 'scheduled' &&
+      startsAt !== null &&
+      startsAt.getTime() > this.now()
+    ) {
+      return false;
+    }
+
+    await this.recordFailure(
+      message,
+      'visit_changed',
+      null,
+      'visit_changed',
+      new NonRetryableError('visit_changed'),
+    );
+    await this.options.pool.query(
+      `update public.scheduled_messages
+       set status = 'cancelled'::public.scheduled_message_status,
+           skip_reason = 'visit_changed'
+       where id = $1
+         and message_id = $2`,
+      [scheduled.scheduled_message_id, message.id],
+    );
+    return true;
   }
 
   private async touchSendingMessage(messageId: string): Promise<void> {
