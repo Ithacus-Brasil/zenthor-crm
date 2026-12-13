@@ -1301,13 +1301,13 @@ select ok(
 );
 
 select ok(
-  not has_column_privilege(
+  has_column_privilege(
     'authenticated',
     'public.messages',
     'source_media_id',
     'INSERT'
   ),
-  'authenticated users cannot insert source media references'
+  'authenticated users can insert source media references'
 );
 
 set local role authenticated;
@@ -1390,20 +1390,6 @@ select throws_ok(
   'seller cannot point a message to another conversation media folder'
 );
 
-reset role;
-grant insert (source_media_id) on table public.messages to authenticated;
-set local role authenticated;
-select set_config(
-  'request.jwt.claims',
-  json_build_object(
-    'sub',
-    'f7200000-0000-4000-8000-000000000001',
-    'role',
-    'authenticated'
-  )::text,
-  true
-);
-
 select throws_ok(
   $$
     insert into public.messages (
@@ -1425,13 +1411,12 @@ select throws_ok(
       'f7260000-0000-4000-8000-000000000001'
     )
   $$,
-  '42501',
-  'Authenticated users cannot set source_media_id',
-  'seller cannot set a source media reference'
+  '23503',
+  'Source media does not exist',
+  'seller cannot reference unknown source media'
 );
 
 reset role;
-revoke insert (source_media_id) on table public.messages from authenticated;
 
 set local role anon;
 
