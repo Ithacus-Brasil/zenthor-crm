@@ -201,6 +201,7 @@ export async function runAgentTurn({
           config,
           inventory,
           customerTexts,
+          contact,
         );
         recordedToolCalls.push({
           name: toolCall.name,

@@ -644,6 +644,14 @@ describe('AI tools', () => {
 
   it('validates visit products and records handoff requests without executing handoff', async () => {
     const environment = makeEnvironment();
+    const contact = makeContact({
+      name: 'Paulo',
+      city: 'goiania',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
     const scheduled = await executeToolCall(
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
@@ -652,6 +660,8 @@ describe('AI tools', () => {
       environment,
       makeConfig(),
       [PRODUCT],
+      [],
+      contact,
     );
     const invalidVisit = await executeToolCall(
       toolCall('schedule_visit', {
@@ -661,6 +671,8 @@ describe('AI tools', () => {
       environment,
       makeConfig(),
       [PRODUCT],
+      [],
+      contact,
     );
     const unknownModelVisit = await executeToolCall(
       toolCall('schedule_visit', {
@@ -670,6 +682,8 @@ describe('AI tools', () => {
       environment,
       makeConfig(),
       [PRODUCT],
+      [],
+      contact,
     );
     const handoff = await executeToolCall(
       toolCall('handoff', {
@@ -685,6 +699,11 @@ describe('AI tools', () => {
       visitId: 'visit-1',
       startsAt: '2026-12-18T10:00:00-03:00',
     });
+    expect(scheduled.handoff).toEqual({
+      reason: 'visit_scheduled',
+      qualificationComplete: true,
+      source: 'visit_scheduled',
+    });
     expect(invalidVisit.result).toEqual({ error: 'invalid_arguments' });
     expect(unknownModelVisit.result).toEqual({ error: 'unknown_product' });
     expect(environment.scheduleVisit).toHaveBeenCalledTimes(1);
@@ -698,6 +717,55 @@ describe('AI tools', () => {
       qualificationComplete: false,
       source: 'tool',
     });
+  });
+
+  it('rejects visits for missing or unconfigured cities without calling the environment', async () => {
+    const environment = makeEnvironment();
+    const args = {
+      starts_at: '2026-12-18T10:00:00-03:00',
+      model: null,
+    };
+    const cityUnknown = await executeToolCall(
+      toolCall('schedule_visit', args),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      [],
+      makeContact(),
+    );
+    const otherCity = await executeToolCall(
+      toolCall('schedule_visit', args),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      [],
+      makeContact({ city: 'Anápolis' }),
+    );
+
+    expect(cityUnknown.result).toEqual({ error: 'city_unknown' });
+    expect(otherCity.result).toEqual({ error: 'other_city' });
+    expect(environment.scheduleVisit).not.toHaveBeenCalled();
+  });
+
+  it('does not hand off a successful visit when the setting is disabled', async () => {
+    const environment = makeEnvironment();
+    const result = await executeToolCall(
+      toolCall('schedule_visit', {
+        starts_at: '2026-12-18T10:00:00-03:00',
+        model: null,
+      }),
+      environment,
+      makeConfig({ handoff_on_visit_scheduled: false }),
+      [PRODUCT],
+      [],
+      makeContact({ city: 'Goiânia' }),
+    );
+
+    expect(result.result).toEqual({
+      visitId: 'visit-1',
+      startsAt: '2026-12-18T10:00:00-03:00',
+    });
+    expect(result.handoff).toBeUndefined();
   });
 
   it('sends the catalog through the environment port', async () => {

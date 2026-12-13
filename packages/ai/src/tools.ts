@@ -37,7 +37,12 @@ export type HandoffRequest = {
     | 'other_city'
     | 'other';
   qualificationComplete: boolean;
-  source: 'tool' | 'forced_transfer_text' | 'forced_price' | 'forced_qualified';
+  source:
+    | 'tool'
+    | 'forced_transfer_text'
+    | 'forced_price'
+    | 'forced_qualified'
+    | 'visit_scheduled';
 };
 
 export type ToolExecution = {
@@ -332,6 +337,7 @@ export async function executeToolCall(
   config: AgentConfig,
   inventory: InventoryItem[],
   customerTexts: string[] = [],
+  contact: ContactSnapshot = { name: null, city: null, modelInterest: null },
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
   if (!parsed.success) return { result: { error: 'invalid_arguments' } };
@@ -432,6 +438,17 @@ export async function executeToolCall(
     }
     case 'schedule_visit': {
       const args = parsed.data as z.infer<typeof schemas.schedule_visit>;
+      if (!contact.city?.trim()) {
+        return { result: { error: 'city_unknown' } };
+      }
+      const city = normalizeSearchText(contact.city);
+      if (
+        !config.settings.visit_cities.some(
+          (visitCity) => normalizeSearchText(visitCity) === city,
+        )
+      ) {
+        return { result: { error: 'other_city' } };
+      }
       let product: InventoryItem | null = null;
       if (args.model !== null) {
         const resolution = resolveModel(args.model, inventory);
@@ -439,11 +456,25 @@ export async function executeToolCall(
         if ('error' in resolution) return { result: resolution };
         product = resolution;
       }
+      const result = await environment.scheduleVisit({
+        startsAt: args.starts_at,
+        productId: product?.productId ?? null,
+      });
+      if ('error' in result) return { result };
       return {
-        result: await environment.scheduleVisit({
-          startsAt: args.starts_at,
-          productId: product?.productId ?? null,
-        }),
+        result,
+        ...(config.settings.handoff_on_visit_scheduled
+          ? {
+              handoff: {
+                reason: 'visit_scheduled' as const,
+                qualificationComplete:
+                  contact.name !== null &&
+                  contact.city !== null &&
+                  contact.modelInterest !== null,
+                source: 'visit_scheduled' as const,
+              },
+            }
+          : {}),
       };
     }
     case 'handoff': {

@@ -180,6 +180,56 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual(['Olá, Marina!']);
   });
 
+  it('passes the updated contact snapshot to visit scheduling and hands off', async () => {
+    const updatedContact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        {
+          id: 'call-update',
+          name: 'update_contact',
+          arguments: JSON.stringify({
+            name: 'Marina',
+            city: 'Goiânia',
+            model_interest: PRODUCT.label,
+          }),
+        },
+        {
+          id: 'call-visit',
+          name: 'schedule_visit',
+          arguments: JSON.stringify({
+            starts_at: '2026-12-18T10:00:00-03:00',
+            model: PRODUCT.label,
+          }),
+        },
+      ]),
+      chatResult(JSON.stringify({ messages: ['Visita marcada.'], notes: [] })),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      env,
+      history: [historyMessage('in', 'body', 'Quero a ZTX Pro')],
+    });
+
+    const result = await run;
+
+    expect(env.scheduleVisit).toHaveBeenCalledWith({
+      startsAt: '2026-12-18T10:00:00-03:00',
+      productId: PRODUCT.productId,
+    });
+    expect(result.handoff).toEqual({
+      reason: 'visit_scheduled',
+      qualificationComplete: true,
+      source: 'visit_scheduled',
+    });
+  });
+
   it.each(['body', 'caption', 'transcript'] as const)(
     'uses inbound %s text as customer model evidence',
     async (field) => {

@@ -227,16 +227,25 @@ export function buildSystemPrompt(
     `- ${priceInstruction}`,
   ].join('\n');
 
+  const visits = [
+    '# Visitas',
+    ...(config.store.address
+      ? [`- Endereço da loja: ${config.store.address}`]
+      : []),
+    ...(config.store.mapLink
+      ? [`- Mapa da loja: ${config.store.mapLink}`]
+      : []),
+    `- Agende visitas somente para clientes que moram em: ${settings.visit_cities.join(', ')}.`,
+    '- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.',
+  ];
+
   const storeLines = [
     '# Loja',
-    ...(config.store.address ? [`- Endereço: ${config.store.address}`] : []),
-    ...(config.store.mapLink ? [`- Mapa: ${config.store.mapLink}`] : []),
     ...(config.store.phone ? [`- Telefone: ${config.store.phone}`] : []),
     '- Horário de atendimento:',
     ...openingHoursLines(config),
     ...(nextHolidayLine(config, now) ? [nextHolidayLine(config, now)!] : []),
     `- Agora são ${localTime(now)} de ${localWeekday(now)}, ${formatDateBR(now)} (horário de Brasília).`,
-    '- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.',
   ];
 
   const faqs = config.faqs.filter(
@@ -309,6 +318,7 @@ export function buildSystemPrompt(
       `- Visitas à loja fazem sentido para quem mora em: ${settings.visit_cities.join(', ')}.`,
       `- Para quem mora em outra cidade: ${settings.other_city_instructions}`,
     ].join('\n'),
+    visits.join('\n'),
     storeLines.join('\n'),
     faqSection,
     stock,

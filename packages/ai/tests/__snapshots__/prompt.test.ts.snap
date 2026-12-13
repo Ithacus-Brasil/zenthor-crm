@@ -44,9 +44,13 @@ Priorize scooters urbanas.
 - Visitas à loja fazem sentido para quem mora em: Goiânia.
 - Para quem mora em outra cidade: atenda pelo WhatsApp.
 
+# Visitas
+- Endereço da loja: Rua das Scooters, 10
+- Mapa da loja: https://maps.example.test/loja
+- Agende visitas somente para clientes que moram em: Goiânia.
+- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.
+
 # Loja
-- Endereço: Rua das Scooters, 10
-- Mapa: https://maps.example.test/loja
 - Telefone: (62) 3000-0000
 - Horário de atendimento:
   - segunda: 09:00 às 18:00
@@ -58,7 +62,6 @@ Priorize scooters urbanas.
   - domingo: fechado
 - Feriados (loja fechada): 25/12 Natal
 - Agora são 12:30 de terça, 15/12/2026 (horário de Brasília).
-- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.
 
 # Perguntas frequentes
 - Pergunta: Tem garantia?
@@ -123,6 +126,10 @@ Nunca pergunte de novo algo que o cliente já respondeu nesta conversa.
 - Visitas à loja fazem sentido para quem mora em: Goiânia.
 - Para quem mora em outra cidade: atenda pelo WhatsApp.
 
+# Visitas
+- Agende visitas somente para clientes que moram em: Goiânia.
+- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.
+
 # Loja
 - Horário de atendimento:
   - segunda: fechado
@@ -133,7 +140,6 @@ Nunca pergunte de novo algo que o cliente já respondeu nesta conversa.
   - sábado: fechado
   - domingo: fechado
 - Agora são 12:30 de terça, 15/12/2026 (horário de Brasília).
-- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.
 
 # Estoque disponível
 - Nenhum modelo com estoque no momento. Se o cliente perguntar, chame a ferramenta handoff.

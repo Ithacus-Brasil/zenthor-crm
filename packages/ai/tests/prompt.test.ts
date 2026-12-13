@@ -46,6 +46,7 @@ describe('buildSystemPrompt', () => {
       '# Como conversar',
       '# Pagamento e preços',
       '# Cidades',
+      '# Visitas',
       '# Loja',
       '# Perguntas frequentes',
       '# Estoque disponível',
@@ -58,6 +59,9 @@ describe('buildSystemPrompt', () => {
     );
     expect(prompt).toContain(
       'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
+    );
+    expect(prompt).toContain(
+      '# Visitas\n- Endereço da loja: Rua das Scooters, 10\n- Mapa da loja: https://maps.example.test/loja\n- Agende visitas somente para clientes que moram em: Goiânia.',
     );
     expect(prompt).toContain(
       '3. Pergunte qual modelo interessou, citando os modelos de "Estoque disponível". Não escolha o modelo pelo cliente.\n4. Quando o cliente escolher um modelo ou pedir fotos, mande fotos e informações aos poucos, em mensagens curtas.\n5. Pergunte também, com naturalidade, uma coisa por vez: forma de pagamento, quando pretende comprar, uso (trabalho ou lazer).',
@@ -115,6 +119,7 @@ describe('buildSystemPrompt', () => {
       '# Regras que você nunca quebra',
       '# Pagamento e preços',
       '# Cidades',
+      '# Visitas',
       '# Loja',
       '# Estoque disponível',
       '# Dados do cliente',
