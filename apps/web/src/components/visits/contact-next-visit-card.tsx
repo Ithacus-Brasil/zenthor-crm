@@ -77,8 +77,8 @@ export function ContactNextVisitCard({
   }
 
   function openRescheduleDialog() {
-    if (!selectedVisit) return;
-    setRescheduleVisit(selectedVisit);
+    if (!visit) return;
+    setRescheduleVisit(visit);
     setDetailsOpen(false);
     setDialogOpen(true);
   }
