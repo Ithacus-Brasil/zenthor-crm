@@ -8,4 +8,12 @@ export {
   parseBRL,
   zonedDayKey,
 } from './intl.js';
+export {
+  type Holiday,
+  type OpeningHours,
+  isWithinOpeningHours,
+  nextOpeningTime,
+  openingWindow,
+} from './opening-hours.js';
 export { scrubSentryBreadcrumb, scrubSentryEvent } from './sentry-scrubber.js';
+export { planVisitConfirmations, type VisitConfirmation } from './visits.js';
