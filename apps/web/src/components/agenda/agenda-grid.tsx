@@ -133,20 +133,19 @@ function GridDayColumn({
   } else {
     const openAt = agendaMinuteOfDay(day.window.opensAt);
     const closeAt = agendaMinuteOfDay(day.window.closesAt);
-    if (openAt > gridStart) {
+    const beforeOpenEnd = Math.min(openAt, gridEnd);
+    if (beforeOpenEnd > gridStart) {
       closedRanges.push({
-        top: ((openAt - gridStart) / 60) * PIXELS_PER_HOUR,
-        height:
-          ((Math.min(openAt, gridEnd) - gridStart) / 60) * PIXELS_PER_HOUR,
+        top: 0,
+        height: ((beforeOpenEnd - gridStart) / 60) * PIXELS_PER_HOUR,
         label: 'Loja fechada',
       });
     }
-    if (closeAt < gridEnd) {
+    const afterCloseStart = Math.max(closeAt, gridStart);
+    if (afterCloseStart < gridEnd) {
       closedRanges.push({
-        top:
-          ((Math.max(closeAt, gridStart) - gridStart) / 60) * PIXELS_PER_HOUR,
-        height:
-          ((gridEnd - Math.max(closeAt, gridStart)) / 60) * PIXELS_PER_HOUR,
+        top: ((afterCloseStart - gridStart) / 60) * PIXELS_PER_HOUR,
+        height: ((gridEnd - afterCloseStart) / 60) * PIXELS_PER_HOUR,
         label: 'Loja fechada',
       });
     }
@@ -186,7 +185,7 @@ function GridDayColumn({
       {closedRanges.map((range, index) => (
         <div
           aria-label={range.label}
-          className="absolute inset-x-0 z-[1] bg-fundo/90 px-2 pt-2 text-[12px] text-texto2"
+          className="pointer-events-none absolute inset-x-0 z-[1] bg-fundo/90 px-2 pt-2 text-[12px] text-texto2"
           key={`${range.label}-${index}`}
           style={{ top: range.top, height: range.height }}
         >

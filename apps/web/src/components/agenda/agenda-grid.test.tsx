@@ -123,4 +123,40 @@ describe('AgendaGrid time bounds', () => {
     fireEvent.click(visitButton);
     expect(onOpenVisit).toHaveBeenCalledWith(earlyVisit);
   });
+
+  it('shades only closed hours without intercepting open-slot clicks', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+    const onSchedule = vi.fn();
+    const { container } = render(
+      <AgendaGrid
+        data={weekData([earlyVisit, lateVisit])}
+        onJumpToDay={vi.fn()}
+        onOpenVisit={vi.fn()}
+        onSchedule={onSchedule}
+      />,
+    );
+
+    const tuesday = container.querySelector('[data-agenda-day="2026-12-15"]');
+    const closedRanges = tuesday?.querySelectorAll(
+      '[aria-label="Loja fechada"]',
+    );
+    const beforeOpenShade = closedRanges?.[0] as HTMLElement | undefined;
+    const afterCloseShade = closedRanges?.[1] as HTMLElement | undefined;
+    expect(closedRanges).toHaveLength(2);
+    expect(beforeOpenShade?.className).toContain('pointer-events-none');
+    expect(beforeOpenShade?.style.top).toBe('0px');
+    expect(beforeOpenShade?.style.height).toBe('192px');
+    expect(afterCloseShade?.style.top).toBe('704px');
+    expect(afterCloseShade?.style.height).toBe('256px');
+
+    fireEvent.click(closedRanges![0]!);
+    expect(onSchedule).not.toHaveBeenCalled();
+    const openSlot = tuesday?.querySelector(
+      'button[aria-label="Agendar visita 10h"]',
+    );
+    expect(openSlot).not.toBeNull();
+    fireEvent.click(openSlot!);
+    expect(onSchedule).toHaveBeenCalledWith('2026-12-15', '10:00');
+  });
 });
