@@ -16,6 +16,8 @@ import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
 import { postProcess, type PostProcessResult } from './post-process.js';
 
+const MAX_ROUNDS = 5;
+
 export type RecordedToolCall = {
   name: string;
   arguments: unknown;
@@ -151,14 +153,16 @@ export async function runAgentTurn({
   let finalMessages: string[] = [];
   let finalNotes: string[] = [];
 
-  while (rounds < 4) {
+  while (rounds < MAX_ROUNDS) {
     rounds += 1;
+    const isLastRound = rounds === MAX_ROUNDS;
     let result: ChatResult;
     try {
       result = await llm.chat(ctx, {
         model,
         messages,
         tools: TOOL_DEFINITIONS,
+        toolChoice: isLastRound ? 'none' : 'auto',
         responseSchema: {
           name: 'agent_response',
           schema: AGENT_RESPONSE_SCHEMA,
@@ -174,6 +178,10 @@ export async function runAgentTurn({
     latencyMs += result.latencyMs;
 
     if (result.toolCalls.length > 0) {
+      if (isLastRound) {
+        error = 'too_many_rounds';
+        break;
+      }
       messages.push({
         role: 'assistant',
         content: result.content,
@@ -204,14 +212,13 @@ export async function runAgentTurn({
       }
       systemPrompt = buildSystemPrompt(config, inventory, contact, now);
       messages[0] = { role: 'system', content: systemPrompt };
-      if (rounds === 4) error = 'too_many_rounds';
       continue;
     }
 
     const decoded = responseMessages(result.content);
     if (decoded === null) {
       if (!invalidOutputRetried) {
-        if (rounds === 4) {
+        if (isLastRound) {
           error = 'invalid_output';
           break;
         }

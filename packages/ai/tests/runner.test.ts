@@ -14,9 +14,9 @@ import {
   TEST_NOW,
 } from './fixtures.js';
 
-function getInventoryCall(): ToolCall {
+function getInventoryCall(id = 'call-inventory'): ToolCall {
   return {
-    id: 'call-inventory',
+    id,
     name: 'get_inventory',
     arguments: JSON.stringify({ model: null }),
   };
@@ -347,16 +347,73 @@ describe('runAgentTurn', () => {
     expect(result.dropped).toEqual([]);
   });
 
-  it('stops at four rounds when tool calls remain pending', async () => {
-    const provider = new ScriptedLlmProvider(
-      Array.from({ length: 4 }, () => chatResult(null, [getInventoryCall()])),
-    );
+  it('forces a JSON answer after four tool-call rounds', async () => {
+    const provider = new ScriptedLlmProvider([
+      ...Array.from({ length: 4 }, (_, index) =>
+        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
+      ),
+      chatResult(JSON.stringify({ messages: ['Já posso ajudar.'], notes: [] })),
+    ]);
     const { run } = turn(provider);
     const result = await run;
 
-    expect(result.rounds).toBe(4);
+    expect(result.rounds).toBe(5);
+    expect(result.error).toBeNull();
+    expect(result.messages).toEqual(['Já posso ajudar.']);
+    expect(result.toolCalls).toHaveLength(4);
+    expect(provider.requests).toHaveLength(5);
+    expect(provider.requests.map((request) => request.toolChoice)).toEqual([
+      'auto',
+      'auto',
+      'auto',
+      'auto',
+      'none',
+    ]);
+  });
+
+  it('does not execute tool calls from a provider that ignores the forced final round', async () => {
+    const provider = new ScriptedLlmProvider([
+      ...Array.from({ length: 4 }, (_, index) =>
+        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
+      ),
+      chatResult(null, [
+        {
+          id: 'call-final-photo',
+          name: 'send_product_photos',
+          arguments: JSON.stringify({
+            product_id: PRODUCT.productId,
+            variant_id: 'variant-red',
+            max: 2,
+          }),
+        },
+      ]),
+    ]);
+    const { env, run } = turn(provider);
+    const result = await run;
+
+    expect(result.rounds).toBe(5);
     expect(result.error).toBe('too_many_rounds');
     expect(result.toolCalls).toHaveLength(4);
-    expect(provider.requests).toHaveLength(4);
+    expect(provider.requests).toHaveLength(5);
+    expect(provider.requests[4]?.toolChoice).toBe('none');
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('forces the invalid-JSON retry when it is the last round', async () => {
+    const provider = new ScriptedLlmProvider([
+      ...Array.from({ length: 3 }, (_, index) =>
+        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
+      ),
+      chatResult('not JSON'),
+      chatResult(JSON.stringify({ messages: ['Resposta final.'], notes: [] })),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.rounds).toBe(5);
+    expect(result.error).toBeNull();
+    expect(result.messages).toEqual(['Resposta final.']);
+    expect(provider.requests).toHaveLength(5);
+    expect(provider.requests[4]?.toolChoice).toBe('none');
   });
 });

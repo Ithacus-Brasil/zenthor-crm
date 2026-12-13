@@ -85,7 +85,7 @@ export class OpenAiProvider implements LlmProvider {
           strict: true,
         },
       })),
-      tool_choice: 'auto',
+      tool_choice: req.toolChoice ?? 'auto',
       parallel_tool_calls: false,
       response_format: {
         type: 'json_schema',

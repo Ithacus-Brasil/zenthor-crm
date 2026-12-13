@@ -20,6 +20,7 @@ export type ChatRequest = {
   model: string;
   messages: ChatMessage[];
   tools: ToolDefinition[];
+  toolChoice?: 'auto' | 'none';
   responseSchema: { name: string; schema: JsonSchema };
   temperature?: number;
 };

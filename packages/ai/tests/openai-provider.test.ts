@@ -147,6 +147,26 @@ describe('OpenAiProvider', () => {
     });
   });
 
+  it('maps toolChoice none while retaining tools in the request', async () => {
+    const { provider, mockClient } = mockProvider();
+    const request: ChatRequest = {
+      model: 'gpt-4.1-mini',
+      messages: [{ role: 'system', content: 'Instruções.' }],
+      tools: TOOL_DEFINITIONS,
+      toolChoice: 'none',
+      responseSchema: {
+        name: 'agent_response',
+        schema: AGENT_RESPONSE_SCHEMA,
+      },
+    };
+
+    await provider.chat(request);
+    const call = mockClient.chat.completions.create.mock.calls[0]?.[0];
+
+    expect(call.tool_choice).toBe('none');
+    expect(call.tools).toHaveLength(6);
+  });
+
   it('uploads a pt-BR transcription with toFile metadata', async () => {
     const { provider, mockClient } = mockProvider();
     const request: TranscriptionRequest = {
