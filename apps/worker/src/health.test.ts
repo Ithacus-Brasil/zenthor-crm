@@ -122,6 +122,8 @@ it('forwards local fake inbound message edits', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         providerMessageId: 'target-message',
+        chatJid: '5511991234567@s.whatsapp.net',
+        fromMe: false,
         body: 'Texto editado',
         caption: null,
       }),
@@ -130,6 +132,8 @@ it('forwards local fake inbound message edits', async () => {
     expect(response.status).toBe(202);
     expect(onDevInboundEdit).toHaveBeenCalledWith({
       providerMessageId: 'target-message',
+      chatJid: '5511991234567@s.whatsapp.net',
+      fromMe: false,
       body: 'Texto editado',
       caption: null,
     });

@@ -107,6 +107,8 @@ export type StatusUpdate = {
 
 export type InboundMessageEdit = {
   providerMessageId: string;
+  chatJid: string;
+  fromMe: boolean;
   body: string | null;
   caption: string | null;
 };

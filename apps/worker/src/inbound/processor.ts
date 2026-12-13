@@ -109,26 +109,52 @@ export class InboundProcessor {
       const { rows } = (await this.withRetries(
         () =>
           this.options.pool.query(
-            `update public.messages
+            `with target as materialized (
+               select message.id
+               from public.messages as message
+               join public.conversations as conversation
+                 on conversation.id = message.conversation_id
+               join public.contacts as contact
+                 on contact.id = conversation.contact_id
+               where message.channel_id = $1
+                 and message.provider_message_id = $2
+                 and contact.wa_jid = $3
+                 and message.direction = case
+                   when $4::boolean
+                     then 'out'::public.message_direction
+                   else 'in'::public.message_direction
+                 end
+                 and message.sender_kind <> 'system'
+               for update of message
+             )
+             update public.messages as message
              set
-               edited_body_history = edited_body_history
+               edited_body_history = message.edited_body_history
                  || pg_catalog.jsonb_build_array(
                    pg_catalog.jsonb_build_object(
                      'body',
-                     body,
+                     message.body,
                      'edited_at',
                      pg_catalog.now()
                    )
                  ),
-               body = case when $3::text is null then body else $3 end,
-               caption = case when $4::text is null then caption else $4 end,
+               body = case
+                 when $5::text is null then message.body
+                 else $5
+               end,
+               caption = case
+                 when $6::text is null then message.caption
+                 else $6
+               end,
                edited_at = pg_catalog.now()
-             where channel_id = $1
-               and provider_message_id = $2
-             returning id`,
+             from target
+             where message.id = target.id
+             returning message.id`,
             [
               this.options.channelId,
               edit.providerMessageId,
+              edit.chatJid,
+              edit.fromMe,
               edit.body,
               edit.caption,
             ],
@@ -142,7 +168,7 @@ export class InboundProcessor {
             channelId: this.options.channelId,
             providerMessageId: edit.providerMessageId,
           },
-          'Ignoring edit for unknown WhatsApp message',
+          'Ignoring unmatched WhatsApp message edit',
         );
       }
     });

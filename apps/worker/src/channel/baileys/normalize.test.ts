@@ -461,6 +461,8 @@ describe('normalizeBaileysMessageEdit', () => {
 
     expect(normalizeBaileysMessageEdit(message)).toEqual({
       providerMessageId: 'target-message',
+      chatJid: '5511991234567@s.whatsapp.net',
+      fromMe,
       body: 'Texto atualizado',
       caption: null,
     });
@@ -486,6 +488,8 @@ describe('normalizeBaileysMessageEdit', () => {
 
     expect(normalizeBaileysMessageEdit(captionEdit)).toEqual({
       providerMessageId: 'target-photo',
+      chatJid: '5511991234567@s.whatsapp.net',
+      fromMe: false,
       body: null,
       caption: 'Legenda atualizada',
     });

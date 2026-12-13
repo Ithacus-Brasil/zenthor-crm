@@ -255,6 +255,8 @@ describe('inbound WhatsApp pipeline integration', () => {
     expect(
       activeService.simulateInboundEdit({
         providerMessageId: incoming.providerMessageId,
+        chatJid: incoming.chatJid,
+        fromMe: false,
         body: 'Mensagem editada no telefone',
         caption: null,
       }),
@@ -293,6 +295,58 @@ describe('inbound WhatsApp pipeline integration', () => {
       unread_count: beforeEdit.unread_count,
     });
     expect(rows[0]?.edited_at).toBeInstanceOf(Date);
+  });
+
+  it('ignores edits that do not match the target chat or direction', async () => {
+    const activeService = await startService();
+    const identity = newIdentity();
+    createdJids.push(identity.chatJid);
+    const fromStore = makeMessage('store-edit-target', identity, {
+      body: 'Mensagem da loja',
+      fromMe: true,
+    });
+
+    expect(activeService.simulateInbound(fromStore)).toBe(true);
+    await activeService.flushInbound();
+
+    expect(
+      activeService.simulateInboundEdit({
+        providerMessageId: fromStore.providerMessageId,
+        chatJid: identity.chatJid,
+        fromMe: false,
+        body: 'Edição de cliente indevida',
+        caption: null,
+      }),
+    ).toBe(true);
+    expect(
+      activeService.simulateInboundEdit({
+        providerMessageId: fromStore.providerMessageId,
+        chatJid: newIdentity().chatJid,
+        fromMe: true,
+        body: 'Edição de outra conversa',
+        caption: null,
+      }),
+    ).toBe(true);
+    await activeService.flushInbound();
+
+    expect(
+      await readInbound(identity.chatJid, fromStore.providerMessageId),
+    ).toMatchObject({ body: 'Mensagem da loja' });
+
+    expect(
+      activeService.simulateInboundEdit({
+        providerMessageId: fromStore.providerMessageId,
+        chatJid: identity.chatJid,
+        fromMe: true,
+        body: 'Mensagem corrigida pela loja',
+        caption: null,
+      }),
+    ).toBe(true);
+    await activeService.flushInbound();
+
+    expect(
+      await readInbound(identity.chatJid, fromStore.providerMessageId),
+    ).toMatchObject({ body: 'Mensagem corrigida pela loja' });
   });
 
   it('drains provider deliveries received while shutting down', async () => {

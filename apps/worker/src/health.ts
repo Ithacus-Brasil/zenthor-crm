@@ -385,6 +385,8 @@ export class WorkerHealthServer {
       ) as Record<string, unknown>;
       if (
         typeof payload.providerMessageId !== 'string' ||
+        typeof payload.chatJid !== 'string' ||
+        typeof payload.fromMe !== 'boolean' ||
         (payload.body !== null && typeof payload.body !== 'string') ||
         (payload.caption !== null && typeof payload.caption !== 'string') ||
         (payload.body === null && payload.caption === null)
@@ -395,6 +397,8 @@ export class WorkerHealthServer {
 
       const edit: InboundMessageEdit = {
         providerMessageId: payload.providerMessageId,
+        chatJid: payload.chatJid,
+        fromMe: payload.fromMe,
         body: payload.body as string | null,
         caption: payload.caption as string | null,
       };

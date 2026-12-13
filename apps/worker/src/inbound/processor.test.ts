@@ -119,26 +119,37 @@ describe('InboundProcessor', () => {
 
     await processor.handleEdit({
       providerMessageId: 'target-message',
+      chatJid: '5511991234567@s.whatsapp.net',
+      fromMe: false,
       body: 'Novo texto privado',
       caption: null,
     });
     await processor.handleEdit({
       providerMessageId: 'missing-message',
+      chatJid: '5511991234567@s.whatsapp.net',
+      fromMe: false,
       body: 'Texto que não deve ser registrado',
       caption: null,
     });
 
     expect(poolQuery).toHaveBeenNthCalledWith(
       1,
-      expect.stringContaining('edited_body_history = edited_body_history'),
-      [channelId, 'target-message', 'Novo texto privado', null],
+      expect.stringContaining('contact.wa_jid = $3'),
+      [
+        channelId,
+        'target-message',
+        '5511991234567@s.whatsapp.net',
+        false,
+        'Novo texto privado',
+        null,
+      ],
     );
     expect(logger.debug).toHaveBeenCalledWith(
       {
         channelId,
         providerMessageId: 'missing-message',
       },
-      'Ignoring edit for unknown WhatsApp message',
+      'Ignoring unmatched WhatsApp message edit',
     );
     expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
       'Texto que não deve ser registrado',

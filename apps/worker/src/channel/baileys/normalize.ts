@@ -418,8 +418,12 @@ export function normalizeBaileysMessageEdit(
   }
 
   const targetId = optionalString(asObject(protocol?.key)?.id);
+  const chatJid = optionalString(message.key.remoteJid);
+  const fromMe = message.key.fromMe;
   const edited = unwrapContent(protocol?.editedMessage as WAMessage['message']);
-  if (!targetId || !edited) return null;
+  if (!targetId || !chatJid || typeof fromMe !== 'boolean' || !edited) {
+    return null;
+  }
 
   const contentType = getContentType(edited);
   const value = asObject(edited)?.[contentType ?? ''];
@@ -447,7 +451,7 @@ export function normalizeBaileysMessageEdit(
     return null;
   }
 
-  return { providerMessageId: targetId, body, caption };
+  return { providerMessageId: targetId, chatJid, fromMe, body, caption };
 }
 
 export function mapBaileysStatus(
