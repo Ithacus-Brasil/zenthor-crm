@@ -579,12 +579,10 @@ begin
       message = 'Scheduling for another seller requires contacts.reassign';
   end if;
 
-  if contact_record.assignee_user_id is null
-    and seller_id = auth.uid()
-  then
+  if contact_record.assignee_user_id is null then
     update public.contacts
     set assignee_kind = 'user'::public.assignee_kind,
-        assignee_user_id = auth.uid()
+        assignee_user_id = seller_id
     where id = p_contact_id;
   end if;
 

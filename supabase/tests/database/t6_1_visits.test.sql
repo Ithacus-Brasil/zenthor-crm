@@ -201,6 +201,14 @@ values
     (select id from public.pipeline_stages where system_kind = 'negotiating'),
     'user',
     '00000000-0000-0000-0000-000000006001'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006114',
+    'Manager Assigned Contact',
+    '+5511987654314',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'none',
+    null
   );
 
 insert into public.holidays (date, label)
@@ -874,6 +882,32 @@ select is(
   ),
   '00000000-0000-0000-0000-000000006002'::uuid,
   'manager visit is assigned to the selected seller'
+);
+
+select lives_ok(
+  $$
+    select public.schedule_visit(
+      '00000000-0000-0000-0000-000000006114',
+      (
+        (
+          (current_setting('test.t6_1.weekday')::date + 14)::timestamp
+          + time '10:00'
+        ) at time zone 'America/Sao_Paulo'
+      ),
+      '00000000-0000-0000-0000-000000006002'
+    )
+  $$,
+  'manager can schedule an unassigned contact for another seller'
+);
+
+select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000006114'
+  ),
+  '00000000-0000-0000-0000-000000006002'::uuid,
+  'scheduling an unassigned contact assigns it to the visit seller'
 );
 
 select set_config(
