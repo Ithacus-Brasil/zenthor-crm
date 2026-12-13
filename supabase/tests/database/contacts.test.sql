@@ -156,6 +156,7 @@ select throws_ok(
       product_id,
       variant_id,
       value,
+      payment_method,
       reverted_at
     )
     values (
@@ -164,6 +165,7 @@ select throws_ok(
       '00000000-0000-0000-0000-000000000720',
       '00000000-0000-0000-0000-000000000721',
       12990,
+      'pix',
       pg_catalog.now()
     )
   $$,
@@ -648,6 +650,7 @@ select throws_ok(
       product_id,
       variant_id,
       value,
+      payment_method,
       seller_id
     )
     values (
@@ -656,38 +659,33 @@ select throws_ok(
       '00000000-0000-0000-0000-000000000720',
       '00000000-0000-0000-0000-000000000721',
       12990,
+      'pix',
       '00000000-0000-0000-0000-000000000702'
     )
   $$,
   '42501',
-  'Sellers can only attribute sales to themselves',
-  'seller cannot attribute a sale to another user'
+  'permission denied for table sales',
+  'seller cannot create sales directly'
 );
 
 select lives_ok(
   $$
-    insert into public.sales (
-      id,
-      contact_id,
-      product_id,
-      variant_id,
-      value
-    )
-    values (
-      '00000000-0000-0000-0000-000000000724',
+    select public.mark_won(
       '00000000-0000-0000-0000-000000000716',
       '00000000-0000-0000-0000-000000000720',
       '00000000-0000-0000-0000-000000000721',
-      12990
+      12990,
+      'pix',
+      (pg_catalog.now() at time zone 'America/Sao_Paulo')::date
     )
   $$,
-  'seller can create a sale for a visible contact'
+  'seller can record a sale through mark_won'
 );
 select is(
   (
     select seller_id
     from public.sales
-    where id = '00000000-0000-0000-0000-000000000724'
+    where contact_id = '00000000-0000-0000-0000-000000000716'
   ),
   '00000000-0000-0000-0000-000000000701'::uuid,
   'seller sale defaults to the current user'
@@ -721,7 +719,11 @@ select results_eq(
     values (
       pg_catalog.jsonb_build_object(
         'sale_id',
-        '00000000-0000-0000-0000-000000000724',
+        (
+          select id
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        ),
         'product_id',
         '00000000-0000-0000-0000-000000000720',
         'variant_id',
@@ -742,7 +744,11 @@ select results_eq(
   $$
     select variant_id, "before", "after", reason::text, sale_id
     from public.stock_movements
-    where sale_id = '00000000-0000-0000-0000-000000000724'
+    where sale_id = (
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    )
   $$,
   $$
     values (
@@ -750,7 +756,11 @@ select results_eq(
       2,
       1,
       'sale'::text,
-      '00000000-0000-0000-0000-000000000724'::uuid
+      (
+        select id
+        from public.sales
+        where contact_id = '00000000-0000-0000-0000-000000000716'
+      )
     )
   $$,
   'sale movement records its sale id'
@@ -762,7 +772,7 @@ select throws_ok(
   $$
     update public.sales
     set value = 1
-    where id = '00000000-0000-0000-0000-000000000724'
+    where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
   '23514',
   'Sales are immutable except for reverting',
@@ -772,7 +782,7 @@ select throws_ok(
   $$
     update public.sales
     set variant_id = '00000000-0000-0000-0000-000000000722'
-    where id = '00000000-0000-0000-0000-000000000724'
+    where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
   '23514',
   'Sales are immutable except for reverting',
@@ -783,7 +793,7 @@ select lives_ok(
   $$
     update public.sales
     set reverted_at = pg_catalog.now()
-    where id = '00000000-0000-0000-0000-000000000724'
+    where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
   'seller can revert a sale for a visible contact'
 );
@@ -795,7 +805,7 @@ select throws_ok(
   $$
     update public.sales
     set reverted_at = null
-    where id = '00000000-0000-0000-0000-000000000724'
+    where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
   '23514',
   'Sales are immutable except for reverting',
@@ -808,7 +818,11 @@ select results_eq(
   $$
     select "before", "after", reason::text, sale_id
     from public.stock_movements
-    where sale_id = '00000000-0000-0000-0000-000000000724'
+    where sale_id = (
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    )
     order by id
   $$,
   $$
@@ -817,13 +831,21 @@ select results_eq(
         2,
         1,
         'sale'::text,
-        '00000000-0000-0000-0000-000000000724'::uuid
+        (
+          select id
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        )
       ),
       (
         1,
         2,
         'sale_reverted'::text,
-        '00000000-0000-0000-0000-000000000724'::uuid
+        (
+          select id
+          from public.sales
+          where contact_id = '00000000-0000-0000-0000-000000000716'
+        )
       )
   $$,
   'sale reversal restores stock with its sale id'
@@ -856,6 +878,7 @@ select throws_ok(
       product_id,
       variant_id,
       value,
+      payment_method,
       seller_id
     )
     values (
@@ -863,12 +886,13 @@ select throws_ok(
       '00000000-0000-0000-0000-000000000720',
       '00000000-0000-0000-0000-000000000722',
       12990,
+      'pix',
       auth.uid()
     )
   $$,
-  'P0001',
-  'Variant out of stock',
-  'sale fails when variant stock is zero'
+  '42501',
+  'permission denied for table sales',
+  'seller cannot insert a sale directly'
 );
 select is(
   (

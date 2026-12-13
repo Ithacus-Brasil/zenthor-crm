@@ -338,9 +338,12 @@ export type Database = {
           last_inbound_at: string | null;
           last_outbound_at: string | null;
           lost_at: string | null;
+          lost_back_in_stock_alert: boolean;
           lost_comment: string | null;
+          lost_expected_price: number | null;
           lost_reason_id: string | null;
           lost_variant_id: string | null;
+          lost_where: string | null;
           model_interest_id: string | null;
           name: string | null;
           notes: string | null;
@@ -348,6 +351,7 @@ export type Database = {
           opt_out_at: string | null;
           phone_e164: string | null;
           qualification_incomplete: boolean;
+          recovery_date: string | null;
           source_detail_id: string | null;
           source_type: Database['public']['Enums']['source_type'] | null;
           stage_entered_at: string | null;
@@ -371,9 +375,12 @@ export type Database = {
           last_inbound_at?: string | null;
           last_outbound_at?: string | null;
           lost_at?: string | null;
+          lost_back_in_stock_alert?: boolean;
           lost_comment?: string | null;
+          lost_expected_price?: number | null;
           lost_reason_id?: string | null;
           lost_variant_id?: string | null;
+          lost_where?: string | null;
           model_interest_id?: string | null;
           name?: string | null;
           notes?: string | null;
@@ -381,6 +388,7 @@ export type Database = {
           opt_out_at?: string | null;
           phone_e164?: string | null;
           qualification_incomplete?: boolean;
+          recovery_date?: string | null;
           source_detail_id?: string | null;
           source_type?: Database['public']['Enums']['source_type'] | null;
           stage_entered_at?: string | null;
@@ -403,9 +411,12 @@ export type Database = {
           last_inbound_at?: string | null;
           last_outbound_at?: string | null;
           lost_at?: string | null;
+          lost_back_in_stock_alert?: boolean;
           lost_comment?: string | null;
+          lost_expected_price?: number | null;
           lost_reason_id?: string | null;
           lost_variant_id?: string | null;
+          lost_where?: string | null;
           model_interest_id?: string | null;
           name?: string | null;
           notes?: string | null;
@@ -413,6 +424,7 @@ export type Database = {
           opt_out_at?: string | null;
           phone_e164?: string | null;
           qualification_incomplete?: boolean;
+          recovery_date?: string | null;
           source_detail_id?: string | null;
           source_type?: Database['public']['Enums']['source_type'] | null;
           stage_entered_at?: string | null;
@@ -1206,7 +1218,14 @@ export type Database = {
         Row: {
           contact_id: string;
           created_at: string;
+          delivery_date: string | null;
+          delivery_type:
+            Database['public']['Enums']['sale_delivery_type'] | null;
+          down_payment: number | null;
           id: string;
+          installments: number | null;
+          note: string | null;
+          payment_method: Database['public']['Enums']['sale_payment_method'];
           product_id: string;
           reverted_at: string | null;
           seller_id: string | null;
@@ -1219,7 +1238,14 @@ export type Database = {
         Insert: {
           contact_id: string;
           created_at?: string;
+          delivery_date?: string | null;
+          delivery_type?:
+            Database['public']['Enums']['sale_delivery_type'] | null;
+          down_payment?: number | null;
           id?: string;
+          installments?: number | null;
+          note?: string | null;
+          payment_method: Database['public']['Enums']['sale_payment_method'];
           product_id: string;
           reverted_at?: string | null;
           seller_id?: string | null;
@@ -1231,7 +1257,14 @@ export type Database = {
         Update: {
           contact_id?: string;
           created_at?: string;
+          delivery_date?: string | null;
+          delivery_type?:
+            Database['public']['Enums']['sale_delivery_type'] | null;
+          down_payment?: number | null;
           id?: string;
+          installments?: number | null;
+          note?: string | null;
+          payment_method?: Database['public']['Enums']['sale_payment_method'];
           product_id?: string;
           reverted_at?: string | null;
           seller_id?: string | null;
@@ -1765,6 +1798,39 @@ export type Database = {
           conversation_id: string;
         }[];
       };
+      mark_lost: {
+        Args: {
+          p_back_in_stock_alert?: boolean;
+          p_comment?: string;
+          p_contact_id: string;
+          p_expected_price?: number;
+          p_reason_id: string;
+          p_recovery_date?: string;
+          p_variant_id?: string;
+          p_where?: string;
+        };
+        Returns: undefined;
+      };
+      mark_won: {
+        Args: {
+          p_contact_id: string;
+          p_delivery_date?: string;
+          p_delivery_type?: Database['public']['Enums']['sale_delivery_type'];
+          p_down_payment?: number;
+          p_installments?: number;
+          p_note?: string;
+          p_payment_method: Database['public']['Enums']['sale_payment_method'];
+          p_product_id: string;
+          p_sale_date: string;
+          p_value: number;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+      move_contact_stage: {
+        Args: { p_contact_id: string; p_stage_id: string };
+        Returns: undefined;
+      };
       move_quick_reply: {
         Args: { p_direction: string; p_id: string };
         Returns: undefined;
@@ -1880,6 +1946,8 @@ export type Database = {
         | 'unsupported';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
+      sale_delivery_type: 'store_pickup' | 'home_delivery';
+      sale_payment_method: 'credit_card' | 'pix' | 'cash' | 'down_payment_card';
       saved_file_category:
         'catalog' | 'spec_sheet' | 'video' | 'location' | 'other';
       saved_file_kind: 'file' | 'location';
@@ -2095,6 +2163,8 @@ export const Constants = {
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],
+      sale_delivery_type: ['store_pickup', 'home_delivery'],
+      sale_payment_method: ['credit_card', 'pix', 'cash', 'down_payment_card'],
       saved_file_category: [
         'catalog',
         'spec_sheet',
