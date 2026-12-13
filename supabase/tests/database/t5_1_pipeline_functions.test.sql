@@ -415,6 +415,32 @@ select throws_ok(
   'Contact is not visible',
   'seller cannot move an invisible contact'
 );
+select throws_ok(
+  $$
+    select public.mark_lost(
+      '00000000-0000-0000-0000-000000000811',
+      (select id from public.lost_reasons where system_kind = 'price')
+    )
+  $$,
+  '42501',
+  'Contact is not visible',
+  'seller cannot mark an invisible contact lost'
+);
+select throws_ok(
+  $$
+    select public.mark_won(
+      '00000000-0000-0000-0000-000000000811',
+      '00000000-0000-0000-0000-000000000830',
+      '00000000-0000-0000-0000-000000000831',
+      1000,
+      'pix',
+      (pg_catalog.now() at time zone 'America/Sao_Paulo')::date
+    )
+  $$,
+  '42501',
+  'Contact is not visible',
+  'seller cannot mark an invisible contact won'
+);
 
 select set_config(
   'request.jwt.claims',

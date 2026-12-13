@@ -190,6 +190,12 @@ begin
         message = 'Contact is not visible';
     end if;
 
+    if not coalesce(public.can_see_contact(p_contact_id), false) then
+      raise exception using
+        errcode = '42501',
+        message = 'Contact is not visible';
+    end if;
+
     if p_stage_id is not null then
       select stage.system_kind
       into target_stage_kind
@@ -327,6 +333,12 @@ begin
     for update;
 
     if not found then
+      raise exception using
+        errcode = '42501',
+        message = 'Contact is not visible';
+    end if;
+
+    if not coalesce(public.can_see_contact(p_contact_id), false) then
       raise exception using
         errcode = '42501',
         message = 'Contact is not visible';
@@ -620,6 +632,12 @@ begin
     for update;
 
     if not found then
+      raise exception using
+        errcode = '42501',
+        message = 'Contact is not visible';
+    end if;
+
+    if not coalesce(public.can_see_contact(p_contact_id), false) then
       raise exception using
         errcode = '42501',
         message = 'Contact is not visible';
