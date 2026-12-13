@@ -110,7 +110,11 @@ export class InboundProcessor {
         () =>
           this.options.pool.query(
             `with target as materialized (
-               select message.id
+               select
+                 message.id,
+                 message.body,
+                 message.caption,
+                 message.edited_body_history
                from public.messages as message
                join public.conversations as conversation
                  on conversation.id = message.conversation_id
@@ -149,6 +153,26 @@ export class InboundProcessor {
                edited_at = pg_catalog.now()
              from target
              where message.id = target.id
+               and not (
+                 $4::boolean
+                 and exists (
+                   select 1
+                   from (values ($5::text), ($6::text)) as incoming(value)
+                   where incoming.value is not null
+                     and (
+                       incoming.value = target.body
+                       or incoming.value = target.caption
+                       or exists (
+                         select 1
+                         from pg_catalog.jsonb_array_elements(
+                           coalesce(target.edited_body_history, '[]'::jsonb)
+                         ) as history(entry)
+                         where history.entry ->> 'body' = incoming.value
+                           or history.entry ->> 'caption' = incoming.value
+                       )
+                     )
+                 )
+               )
              returning message.id`,
             [
               this.options.channelId,

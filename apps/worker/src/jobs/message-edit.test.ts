@@ -7,11 +7,18 @@ import { handleMessageEdit } from './message-edit.js';
 
 const messageId = 'f7730000-0000-4000-8000-000000000001';
 
-function messageEditJob(attempts = 1, maxAttempts = 3): Job {
+function messageEditJob(
+  attempts = 1,
+  maxAttempts = 3,
+  body?: string,
+): Job {
   return {
     id: 'f7730000-0000-4000-8000-000000000002',
     type: 'message.edit',
-    payload: { message_id: messageId },
+    payload: {
+      message_id: messageId,
+      ...(body === undefined ? {} : { body }),
+    },
     attempts,
     max_attempts: maxAttempts,
   };
@@ -56,6 +63,31 @@ describe('handleMessageEdit', () => {
       '5511991234567@s.whatsapp.net',
       'provider-message-1',
       'Updated text',
+    );
+  });
+
+  it('sends the body snapshot in the job when the row has changed since enqueue', async () => {
+    const query = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          provider_message_id: 'provider-message-1',
+          body: 'Correction C',
+          wa_jid: null,
+          phone_e164: '+5511991234567',
+        },
+      ],
+    });
+    const provider = { editMessage: vi.fn().mockResolvedValue(undefined) };
+
+    await handleMessageEdit(
+      messageEditJob(1, 3, 'Correction B'),
+      context(query, provider as unknown as ChannelProvider),
+    );
+
+    expect(provider.editMessage).toHaveBeenCalledWith(
+      '5511991234567@s.whatsapp.net',
+      'provider-message-1',
+      'Correction B',
     );
   });
 

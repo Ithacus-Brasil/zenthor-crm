@@ -349,6 +349,96 @@ describe('inbound WhatsApp pipeline integration', () => {
     ).toMatchObject({ body: 'Mensagem corrigida pela loja' });
   });
 
+  it('ignores echoes of current and historical store edits', async () => {
+    const activeService = await startService();
+    const identity = newIdentity();
+    createdJids.push(identity.chatJid);
+    const fromStore = makeMessage('store-edit-echo', identity, {
+      body: 'Texto original da loja',
+      fromMe: true,
+    });
+
+    expect(activeService.simulateInbound(fromStore)).toBe(true);
+    await activeService.flushInbound();
+
+    for (const body of ['Correção A', 'Correção B']) {
+      expect(
+        activeService.simulateInboundEdit({
+          providerMessageId: fromStore.providerMessageId,
+          chatJid: identity.chatJid,
+          fromMe: true,
+          body,
+          caption: null,
+        }),
+      ).toBe(true);
+      await activeService.flushInbound();
+    }
+
+    const { rows: beforeEcho } = await pool.query<{
+      id: string;
+      body: string | null;
+      edited_body_history: { body: string | null }[];
+    }>(
+      `select id, body, edited_body_history
+       from public.messages
+       where channel_id = $1
+         and provider_message_id = $2`,
+      [channelId, fromStore.providerMessageId],
+    );
+    const editedMessage = beforeEcho[0];
+    if (!editedMessage) throw new Error('Store message was not persisted.');
+
+    expect(editedMessage).toMatchObject({
+      body: 'Correção B',
+      edited_body_history: [
+        { body: 'Texto original da loja' },
+        { body: 'Correção A' },
+      ],
+    });
+
+    await pool.query(
+      `update public.messages as message
+       set edited_body_history = (
+         select pg_catalog.jsonb_agg(history.entry - 'caption')
+         from pg_catalog.jsonb_array_elements(
+           message.edited_body_history
+         ) as history(entry)
+       )
+       where message.id = $1`,
+      [editedMessage.id],
+    );
+
+    for (const body of ['Correção B', 'Correção A']) {
+      expect(
+        activeService.simulateInboundEdit({
+          providerMessageId: fromStore.providerMessageId,
+          chatJid: identity.chatJid,
+          fromMe: true,
+          body,
+          caption: null,
+        }),
+      ).toBe(true);
+      await activeService.flushInbound();
+    }
+
+    const { rows: afterEcho } = await pool.query<{
+      body: string | null;
+      edited_body_history: { body: string | null }[];
+    }>(
+      `select body, edited_body_history
+       from public.messages
+       where id = $1`,
+      [editedMessage.id],
+    );
+    expect(afterEcho[0]).toMatchObject({
+      body: 'Correção B',
+      edited_body_history: [
+        { body: 'Texto original da loja' },
+        { body: 'Correção A' },
+      ],
+    });
+  });
+
   it('drains provider deliveries received while shutting down', async () => {
     const activeService = await startService();
     const identity = newIdentity();

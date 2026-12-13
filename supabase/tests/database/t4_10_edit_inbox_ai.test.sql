@@ -475,7 +475,7 @@ select is(
     select count(*)::integer
     from public.jobs
     where type = 'message.edit'
-      and payload = '{"message_id":"f7720000-0000-4000-8000-000000000001"}'
+      and payload = '{"message_id":"f7720000-0000-4000-8000-000000000001","body":"Updated body"}'
   ),
   1,
   'the edit enqueues one message.edit job'
@@ -486,7 +486,7 @@ select ok(
     select idempotency_key like 'message.edit:f7720000-0000-4000-8000-000000000001:%'
     from public.jobs
     where type = 'message.edit'
-      and payload = '{"message_id":"f7720000-0000-4000-8000-000000000001"}'
+      and payload = '{"message_id":"f7720000-0000-4000-8000-000000000001","body":"Updated body"}'
   ),
   'the edit job uses the message and edit time as its idempotency key'
 );

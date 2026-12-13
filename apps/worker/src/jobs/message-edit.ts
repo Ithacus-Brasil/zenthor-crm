@@ -3,6 +3,7 @@ import type { JobHandler } from './runner.js';
 
 type MessageEditPayload = {
   message_id: string;
+  body?: string;
 };
 
 type MessageEditRow = {
@@ -48,7 +49,9 @@ export const handleMessageEdit: JobHandler = async (
     if (!message.provider_message_id) {
       throw new Error('Outbound message has no provider message id.');
     }
-    if (message.body === null) throw new Error('Outbound message has no body.');
+    const body =
+      typeof payload.body === 'string' ? payload.body : message.body;
+    if (body === null) throw new Error('Outbound message has no body.');
     if (!provider) throw new Error('Channel provider is not ready.');
 
     const recipient = resolveRecipientJid(message.wa_jid, message.phone_e164);
@@ -57,7 +60,7 @@ export const handleMessageEdit: JobHandler = async (
     await provider.editMessage(
       recipient,
       message.provider_message_id,
-      message.body,
+      body,
     );
   } catch (error) {
     if (job.attempts >= job.max_attempts) {

@@ -96,7 +96,10 @@ begin
 
   perform public.enqueue_job(
     'message.edit',
-    pg_catalog.jsonb_build_object('message_id', p_message_id),
+    pg_catalog.jsonb_build_object(
+      'message_id', p_message_id,
+      'body', normalized_body
+    ),
     pg_catalog.now(),
     'message.edit:' || p_message_id::text || ':'
       || extract(epoch from pg_catalog.now())::text
