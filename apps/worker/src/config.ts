@@ -2,6 +2,12 @@ import { hostname } from 'node:os';
 import { z } from 'zod';
 import { parseBaileysVersion } from './channel/baileys/version.js';
 
+const optionalNonBlankString = z.preprocess(
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().min(1).optional(),
+);
+
 const configSchema = z
   .object({
     DATABASE_URL: z.string().url(),
@@ -14,9 +20,9 @@ const configSchema = z
     POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
     HEARTBEAT_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
     AUTOMATION_TICK_MS: z.coerce.number().int().positive().default(30_000),
-    OPENAI_API_KEY: z.string().trim().min(1).optional(),
-    AI_CHAT_MODEL: z.string().trim().min(1).optional(),
-    AI_TRANSCRIBE_MODEL: z.string().trim().min(1).optional(),
+    OPENAI_API_KEY: optionalNonBlankString,
+    AI_CHAT_MODEL: optionalNonBlankString,
+    AI_TRANSCRIBE_MODEL: optionalNonBlankString,
     AI_DEBOUNCE_MS: z.coerce.number().int().nonnegative().default(8000),
     CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
     SUPABASE_URL: z.string().url().optional(),

@@ -67,6 +67,19 @@ describe('parseConfig', () => {
     });
   });
 
+  it('treats blank optional AI settings as unset', () => {
+    const config = parseConfig({
+      DATABASE_URL: databaseUrl,
+      OPENAI_API_KEY: '  ',
+      AI_CHAT_MODEL: '',
+      AI_TRANSCRIBE_MODEL: '\t',
+    });
+
+    expect(config.OPENAI_API_KEY).toBeUndefined();
+    expect(config.AI_CHAT_MODEL).toBeUndefined();
+    expect(config.AI_TRANSCRIBE_MODEL).toBeUndefined();
+  });
+
   it('rejects missing or invalid configuration', () => {
     expect(() => parseConfig({})).toThrow();
     expect(() =>
