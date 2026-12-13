@@ -810,6 +810,7 @@ grant execute on function public.schedule_visit(
 )
 to authenticated;
 
+-- Visit RPCs lock contacts before visits to avoid outcome-update deadlocks.
 create or replace function public.reschedule_visit(
   p_visit_id uuid,
   p_starts_at timestamptz,
@@ -824,20 +825,20 @@ as $$
 declare
   old_visit public.visits%rowtype;
   contact_record public.contacts%rowtype;
+  visit_contact_id uuid;
   seller_id uuid;
   new_visit_id uuid;
   visit_stage_id uuid;
   send_reminder_m6 boolean;
   planned_at timestamptz := pg_catalog.now();
 begin
-  select visit.*
-  into old_visit
+  select visit.contact_id
+  into visit_contact_id
   from public.visits as visit
-  where visit.id = p_visit_id
-  for update;
+  where visit.id = p_visit_id;
 
   if not found
-    or not coalesce(public.can_see_contact(old_visit.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
@@ -847,15 +848,30 @@ begin
   select contact.*
   into contact_record
   from public.contacts as contact
-  where contact.id = old_visit.contact_id
+  where contact.id = visit_contact_id
   for update;
 
   if not found
-    or not coalesce(public.can_see_contact(old_visit.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
       message = 'Contact is not visible';
+  end if;
+
+  select visit.*
+  into old_visit
+  from public.visits as visit
+  where visit.id = p_visit_id
+  for update;
+
+  if not found
+    or old_visit.contact_id is distinct from visit_contact_id
+    or not coalesce(public.can_see_contact(old_visit.contact_id), false)
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Visit is not visible';
   end if;
 
   if old_visit.status <> 'scheduled'::public.visit_status then
@@ -1026,17 +1042,17 @@ as $$
 declare
   visit_record public.visits%rowtype;
   contact_record public.contacts%rowtype;
+  visit_contact_id uuid;
   contact_stage_kind public.stage_system_kind;
   negotiating_stage_id uuid;
 begin
-  select visit.*
-  into visit_record
+  select visit.contact_id
+  into visit_contact_id
   from public.visits as visit
-  where visit.id = p_visit_id
-  for update;
+  where visit.id = p_visit_id;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
@@ -1046,15 +1062,30 @@ begin
   select contact.*
   into contact_record
   from public.contacts as contact
-  where contact.id = visit_record.contact_id
+  where contact.id = visit_contact_id
   for update;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
       message = 'Contact is not visible';
+  end if;
+
+  select visit.*
+  into visit_record
+  from public.visits as visit
+  where visit.id = p_visit_id
+  for update;
+
+  if not found
+    or visit_record.contact_id is distinct from visit_contact_id
+    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Visit is not visible';
   end if;
 
   if visit_record.status <> 'scheduled'::public.visit_status then
@@ -1132,18 +1163,18 @@ as $$
 declare
   visit_record public.visits%rowtype;
   contact_record public.contacts%rowtype;
+  visit_contact_id uuid;
   store_timezone text;
   contact_stage_kind public.stage_system_kind;
   attended_stage_id uuid;
 begin
-  select visit.*
-  into visit_record
+  select visit.contact_id
+  into visit_contact_id
   from public.visits as visit
-  where visit.id = p_visit_id
-  for update;
+  where visit.id = p_visit_id;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
@@ -1153,15 +1184,30 @@ begin
   select contact.*
   into contact_record
   from public.contacts as contact
-  where contact.id = visit_record.contact_id
+  where contact.id = visit_contact_id
   for update;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
       message = 'Contact is not visible';
+  end if;
+
+  select visit.*
+  into visit_record
+  from public.visits as visit
+  where visit.id = p_visit_id
+  for update;
+
+  if not found
+    or visit_record.contact_id is distinct from visit_contact_id
+    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Visit is not visible';
   end if;
 
   if visit_record.status <> 'scheduled'::public.visit_status then
@@ -1250,20 +1296,20 @@ as $$
 declare
   visit_record public.visits%rowtype;
   contact_record public.contacts%rowtype;
+  visit_contact_id uuid;
   store_timezone text;
   negotiating_stage_id uuid;
   contact_stage_kind public.stage_system_kind;
   task_id uuid;
   contact_label text;
 begin
-  select visit.*
-  into visit_record
+  select visit.contact_id
+  into visit_contact_id
   from public.visits as visit
-  where visit.id = p_visit_id
-  for update;
+  where visit.id = p_visit_id;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
@@ -1273,15 +1319,30 @@ begin
   select contact.*
   into contact_record
   from public.contacts as contact
-  where contact.id = visit_record.contact_id
+  where contact.id = visit_contact_id
   for update;
 
   if not found
-    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+    or not coalesce(public.can_see_contact(visit_contact_id), false)
   then
     raise exception using
       errcode = '42501',
       message = 'Contact is not visible';
+  end if;
+
+  select visit.*
+  into visit_record
+  from public.visits as visit
+  where visit.id = p_visit_id
+  for update;
+
+  if not found
+    or visit_record.contact_id is distinct from visit_contact_id
+    or not coalesce(public.can_see_contact(visit_record.contact_id), false)
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Visit is not visible';
   end if;
 
   if visit_record.status <> 'scheduled'::public.visit_status then
