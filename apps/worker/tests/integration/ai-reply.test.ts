@@ -629,6 +629,37 @@ describe('ai.reply worker integration', () => {
     expect(provider.requests).toHaveLength(1);
   });
 
+  it('does not let a newer reaction stale an eligible reply', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem A',
+    });
+    await pool.query(
+      `insert into public.messages (
+         id, conversation_id, channel_id, direction, sender_kind,
+         type, body, status
+       ) values ($1, $2, $3, 'in', 'contact', 'reaction', '❤️', 'received')`,
+      [randomUUID(), conversation.conversationId, channelId],
+    );
+    const provider = scriptedProvider(finalResult(['Resposta A']));
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    expect(provider.requests).toHaveLength(1);
+    const { rows } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(rows).toEqual([{ body: 'Resposta A' }]);
+  });
+
   it('coalesces bursts, preserves reply order, and links usage to the turn', async () => {
     const conversation = await createConversation();
     const inboundProcessor = processor();

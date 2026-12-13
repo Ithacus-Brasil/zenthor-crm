@@ -14,6 +14,7 @@ import type { WorkerConfig } from '../config.js';
 import { PgTurnRecorder, PgUsageRecorder } from '../ai/pg-recorder.js';
 import { loadAgentInputs, loadConversationInputs } from '../ai/agent-data.js';
 import { createLiveEnvironment } from '../ai/live-environment.js';
+import { AI_REPLY_MESSAGE_TYPES } from '../inbound/processor.js';
 import { enqueueJob } from './enqueue.js';
 import type { JobHandler } from './runner.js';
 import { captureAiReplyFailure } from '../sentry.js';
@@ -114,8 +115,9 @@ async function hasNewerInbound(
          and target.conversation_id = $1
          and newer.direction = 'in'
          and not newer.imported
+         and newer.type = any($3::public.message_type[])
      ) as has_newer`,
-    [conversationId, messageId],
+    [conversationId, messageId, [...AI_REPLY_MESSAGE_TYPES]],
   );
   return rows[0]?.has_newer === true;
 }

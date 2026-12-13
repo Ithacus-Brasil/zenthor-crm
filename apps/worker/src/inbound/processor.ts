@@ -9,7 +9,7 @@ import type {
 } from '../channel/types.js';
 
 const DEFAULT_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
-const AI_REPLY_MESSAGE_TYPES = new Set<InboundMessage['type']>([
+export const AI_REPLY_MESSAGE_TYPES = new Set<InboundMessage['type']>([
   'text',
   'image',
   'audio',
