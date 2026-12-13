@@ -122,22 +122,13 @@ describe('handleMessageEdit', () => {
         .mockRejectedValueOnce(new Error('edit A failed'))
         .mockResolvedValueOnce(undefined),
     };
-    const jobContext = context(
-      query,
-      provider as unknown as ChannelProvider,
-    );
+    const jobContext = context(query, provider as unknown as ChannelProvider);
 
     await expect(
       handleMessageEdit(messageEditJob(1, 3, 'Correction A'), jobContext),
     ).rejects.toThrow('edit A failed');
-    await handleMessageEdit(
-      messageEditJob(1, 3, 'Correction B'),
-      jobContext,
-    );
-    await handleMessageEdit(
-      messageEditJob(2, 3, 'Correction A'),
-      jobContext,
-    );
+    await handleMessageEdit(messageEditJob(1, 3, 'Correction B'), jobContext);
+    await handleMessageEdit(messageEditJob(2, 3, 'Correction A'), jobContext);
 
     expect(provider.editMessage).toHaveBeenCalledTimes(2);
     expect(provider.editMessage).toHaveBeenNthCalledWith(

@@ -49,10 +49,7 @@ export const handleMessageEdit: JobHandler = async (
     if (!message.provider_message_id) {
       throw new Error('Outbound message has no provider message id.');
     }
-    if (
-      typeof payload.body === 'string' &&
-      payload.body !== message.body
-    ) {
+    if (typeof payload.body === 'string' && payload.body !== message.body) {
       logger.info(
         { jobId: job.id, messageId },
         'Skipping superseded message edit',
