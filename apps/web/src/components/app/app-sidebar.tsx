@@ -58,7 +58,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </Link>
       <nav
         aria-label={ptBR.shell.primaryNavigation}
-        className="flex min-h-0 w-full flex-1 flex-col items-center gap-[15px] overflow-y-auto"
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-[15px] overflow-y-auto overflow-x-hidden"
       >
         {primaryItems.map((item) => (
           <SidebarLink item={item} key={item.href} pathname={pathname} />
