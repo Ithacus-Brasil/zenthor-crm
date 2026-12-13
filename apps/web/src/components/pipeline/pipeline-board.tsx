@@ -523,7 +523,7 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
             <section
               aria-label={stage.name}
               className={cn(
-                'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
+                'flex min-h-[26rem] min-w-[200px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
                 dropTarget === stage.id && 'ring-2 ring-marinho',
               )}
               key={stage.id}
@@ -627,7 +627,7 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
           <section
             aria-label="Ganho"
             className={cn(
-              'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
+              'flex min-h-[26rem] min-w-[200px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
               dropTarget === 'won' && 'ring-2 ring-verde',
             )}
             {...dropTargetProps('won')}

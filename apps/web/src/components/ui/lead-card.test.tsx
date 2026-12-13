@@ -28,7 +28,7 @@ describe('LeadCard', () => {
     expect(screen.getByText('3 dias parado')).not.toBeNull();
   });
 
-  it('separates the avatar from revealed actions and clamps the next action', async () => {
+  it('overlays revealed actions without reserving their width and clamps next action', async () => {
     const user = userEvent.setup();
     const nextAction =
       'Cliente pediu para receber a proposta detalhada antes de confirmar a visita.';
@@ -47,12 +47,19 @@ describe('LeadCard', () => {
 
     const avatar = screen.getByRole('img', { name: 'Fernanda Seller' });
     expect(avatar.className).toContain('right-[14px]');
+    const header = screen
+      .getByRole('heading', { name: 'Ana Costa' })
+      .closest('header');
+    expect(header?.className).toContain('pr-[26px]');
 
     const summary = screen.getByLabelText('Mover para');
     const details = summary.closest('details');
     const actions = summary.closest('div.absolute');
+    expect(actions?.className).toContain('right-[14px]');
     expect(actions?.className).toContain('group-hover:opacity-100');
     expect(actions?.className).toContain('group-focus-within:opacity-100');
+    expect(actions?.firstElementChild?.className).toContain('bg-branco');
+    expect(actions?.firstElementChild?.className).toContain('before:w-2');
     expect(screen.getByText(nextAction).className).toContain('line-clamp-2');
 
     await user.click(summary);

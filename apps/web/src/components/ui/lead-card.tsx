@@ -61,18 +61,14 @@ function LeadCard({
   const hasMoveMenu = Boolean(onMoveStage || onMarkWon || onMarkLost);
   const actionCount = Number(Boolean(conversationId)) + Number(hasMoveMenu);
   const hasAvatar = assigneeKind === 'ai' || Boolean(assigneeName);
-  const actionWidth = actionCount * 28 + Math.max(0, actionCount - 1) * 4;
-  const headerReserve = actionCount
-    ? actionWidth + (hasAvatar ? 32 : 0)
-    : hasAvatar
-      ? 26
-      : 0;
 
   const content = (
     <>
       <header
-        className="flex min-w-0 items-center gap-2"
-        style={headerReserve ? { paddingRight: headerReserve } : undefined}
+        className={cn(
+          'flex min-w-0 items-center gap-2',
+          hasAvatar && 'pr-[26px]',
+        )}
       >
         <h3 className="min-w-0 truncate text-label">{name}</h3>
       </header>
@@ -150,117 +146,120 @@ function LeadCard({
       {actionCount > 0 ? (
         <div
           className={cn(
-            'pointer-events-none absolute top-[13px] flex items-center gap-1 opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
-            hasAvatar ? 'right-[46px]' : 'right-[14px]',
+            'pointer-events-none absolute right-[14px] top-[13px] opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
           )}
         >
-          {conversationId ? (
-            <Button
-              aria-label="Abrir conversa"
-              asChild
-              className="size-7"
-              onDragStart={(event) => event.preventDefault()}
-              size="icon"
-              variant="ghost"
-            >
-              <Link href={`/conversas?c=${encodeURIComponent(conversationId)}`}>
-                <MessageCircle aria-hidden="true" size={14} strokeWidth={2} />
-              </Link>
-            </Button>
-          ) : null}
-          {hasMoveMenu ? (
-            <details
-              className="relative"
-              onDragStart={(event) => event.preventDefault()}
-            >
-              <summary
-                aria-label="Mover para"
-                className="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-texto2 hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho [&::-webkit-details-marker]:hidden"
+          <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-['']">
+            {conversationId ? (
+              <Button
+                aria-label="Abrir conversa"
+                asChild
+                className="size-7"
+                onDragStart={(event) => event.preventDefault()}
+                size="icon"
+                variant="ghost"
               >
-                <Ellipsis aria-hidden="true" size={18} strokeWidth={2} />
-              </summary>
-              <div className="absolute right-0 top-full z-30 mt-1 max-h-72 min-w-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating">
-                <p className="px-2 py-1.5 text-meta">Mover para…</p>
-                {(['presales', 'sales'] as const).map((phase) => {
-                  const phaseStages = stages.filter(
-                    (stage) =>
-                      stage.phase === phase &&
-                      stage.system_kind !== 'won' &&
-                      stage.system_kind !== 'lost',
-                  );
-                  if (phaseStages.length === 0) return null;
+                <Link
+                  href={`/conversas?c=${encodeURIComponent(conversationId)}`}
+                >
+                  <MessageCircle aria-hidden="true" size={14} strokeWidth={2} />
+                </Link>
+              </Button>
+            ) : null}
+            {hasMoveMenu ? (
+              <details
+                className="relative"
+                onDragStart={(event) => event.preventDefault()}
+              >
+                <summary
+                  aria-label="Mover para"
+                  className="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-texto2 hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho [&::-webkit-details-marker]:hidden"
+                >
+                  <Ellipsis aria-hidden="true" size={18} strokeWidth={2} />
+                </summary>
+                <div className="absolute right-0 top-full z-30 mt-1 max-h-72 min-w-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating">
+                  <p className="px-2 py-1.5 text-meta">Mover para…</p>
+                  {(['presales', 'sales'] as const).map((phase) => {
+                    const phaseStages = stages.filter(
+                      (stage) =>
+                        stage.phase === phase &&
+                        stage.system_kind !== 'won' &&
+                        stage.system_kind !== 'lost',
+                    );
+                    if (phaseStages.length === 0) return null;
 
-                  return (
-                    <div key={phase}>
-                      <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-texto2">
-                        {phase === 'presales' ? 'Pré-vendas' : 'Vendas'}
-                      </p>
-                      {phaseStages.map((stage) => (
+                    return (
+                      <div key={phase}>
+                        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-texto2">
+                          {phase === 'presales' ? 'Pré-vendas' : 'Vendas'}
+                        </p>
+                        {phaseStages.map((stage) => (
+                          <button
+                            aria-current={
+                              stage.id === currentStageId ? 'true' : undefined
+                            }
+                            className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa disabled:cursor-default disabled:opacity-60"
+                            disabled={stage.id === currentStageId}
+                            key={stage.id}
+                            onClick={(event) => {
+                              event.currentTarget
+                                .closest('details')
+                                ?.removeAttribute('open');
+                              onMoveStage?.(stage.id);
+                            }}
+                            type="button"
+                          >
+                            <Check
+                              aria-hidden="true"
+                              className={cn(
+                                'size-3.5',
+                                stage.id === currentStageId
+                                  ? 'opacity-100'
+                                  : 'opacity-0',
+                              )}
+                            />
+                            {stage.name}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                  {onMarkWon || onMarkLost ? (
+                    <div className="mt-1 border-t border-fio pt-1">
+                      {onMarkWon ? (
                         <button
-                          aria-current={
-                            stage.id === currentStageId ? 'true' : undefined
-                          }
-                          className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa disabled:cursor-default disabled:opacity-60"
-                          disabled={stage.id === currentStageId}
-                          key={stage.id}
+                          className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
                           onClick={(event) => {
                             event.currentTarget
                               .closest('details')
                               ?.removeAttribute('open');
-                            onMoveStage?.(stage.id);
+                            onMarkWon();
                           }}
                           type="button"
                         >
-                          <Check
-                            aria-hidden="true"
-                            className={cn(
-                              'size-3.5',
-                              stage.id === currentStageId
-                                ? 'opacity-100'
-                                : 'opacity-0',
-                            )}
-                          />
-                          {stage.name}
+                          Marcar como ganho
                         </button>
-                      ))}
+                      ) : null}
+                      {onMarkLost ? (
+                        <button
+                          className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
+                          onClick={(event) => {
+                            event.currentTarget
+                              .closest('details')
+                              ?.removeAttribute('open');
+                            onMarkLost();
+                          }}
+                          type="button"
+                        >
+                          Marcar como perdido
+                        </button>
+                      ) : null}
                     </div>
-                  );
-                })}
-                {onMarkWon || onMarkLost ? (
-                  <div className="mt-1 border-t border-fio pt-1">
-                    {onMarkWon ? (
-                      <button
-                        className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
-                        onClick={(event) => {
-                          event.currentTarget
-                            .closest('details')
-                            ?.removeAttribute('open');
-                          onMarkWon();
-                        }}
-                        type="button"
-                      >
-                        Marcar como ganho
-                      </button>
-                    ) : null}
-                    {onMarkLost ? (
-                      <button
-                        className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
-                        onClick={(event) => {
-                          event.currentTarget
-                            .closest('details')
-                            ?.removeAttribute('open');
-                          onMarkLost();
-                        }}
-                        type="button"
-                      >
-                        Marcar como perdido
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
+                  ) : null}
+                </div>
+              </details>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </article>

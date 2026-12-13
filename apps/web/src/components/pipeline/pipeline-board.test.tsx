@@ -157,11 +157,16 @@ describe('PipelineBoard', () => {
     expect(summary.textContent).not.toContain('·');
 
     const regularStage = screen.getByRole('region', { name: 'Novo lead' });
+    expect(regularStage.className).toContain('min-w-[200px]');
     expect(regularStage.querySelector('h2 .size-2')).toBeNull();
 
     const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    expect(wonStage.className).toContain('min-w-[200px]');
     expect(wonStage.className).toContain('bg-faixa/60');
     expect(wonStage.querySelector('header .bg-verde')).not.toBeNull();
+
+    const lostStage = screen.getByRole('region', { name: 'Perdido' });
+    expect(lostStage.className).toContain('w-[200px]');
   });
 
   it('hides the responsible filter without contacts.view_all', async () => {
