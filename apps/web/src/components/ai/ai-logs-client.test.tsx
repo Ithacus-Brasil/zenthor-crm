@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiLogRow } from '@/lib/ai/logs-data';
@@ -114,6 +120,34 @@ describe('AiLogsClient', () => {
     await user.click(screen.getByText('Prompt do sistema'));
     expect(screen.getByText('Histórico enviado')).toBeTruthy();
     expect(screen.getByText('Chamadas de ferramenta')).toBeTruthy();
+  });
+
+  it('does not consume Enter on a nested conversation link', () => {
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[
+          makeRow('turn-1', {
+            mode: 'live',
+            conversationId: 'conversation-1',
+          }),
+        ]}
+        summary={summary}
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: 'Ana' });
+    link.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    fireEvent(link, event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByText('Prompt completo da loja')).toBeNull();
   });
 
   it('appends keyset pages with Carregar mais', async () => {

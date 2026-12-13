@@ -167,6 +167,7 @@ export function AiLogsClient({
                 key={row.id}
                 onClick={() => setSelected(row)}
                 onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     setSelected(row);
