@@ -1,9 +1,6 @@
 import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  loadAgentInputs,
-  loadConversationInputs,
-} from './agent-data.js';
+import { loadAgentInputs, loadConversationInputs } from './agent-data.js';
 
 function databasePool(
   query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>,
@@ -141,6 +138,8 @@ describe('loadConversationInputs', () => {
         return {
           rows: [
             {
+              channel_id: 'channel-1',
+              contact_id: 'contact-1',
               name: 'Ana',
               city: 'Goiânia',
               model_interest_id: 'product-1',
@@ -148,16 +147,17 @@ describe('loadConversationInputs', () => {
           ],
         };
       }
-      if (text.includes('from public.messages')) return { rows: messages };
+      if (text.includes('from public.messages')) {
+        return { rows: [...messages].reverse() };
+      }
       throw new Error(`Unexpected query: ${text}`);
     });
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
         new Response(new Uint8Array([1, 2, 3]), {
           headers: { 'Content-Type': 'image/png' },
         }),
-      );
+    );
 
     try {
       const inputs = await loadConversationInputs(
@@ -184,6 +184,8 @@ describe('loadConversationInputs', () => {
         city: 'Goiânia',
         modelInterest: null,
       });
+      expect(inputs.channelId).toBe('channel-1');
+      expect(inputs.contactId).toBe('contact-1');
       expect(inputs.history).toHaveLength(5);
       expect(inputs.history[0]?.imageUrl).toBeNull();
       expect(inputs.history[1]?.imageUrl).toBe('data:image/png;base64,AQID');

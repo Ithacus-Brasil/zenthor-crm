@@ -24,8 +24,10 @@ export type AgentInputs = {
 };
 
 export type ConversationInputs = {
+  channelId: string;
+  contactId: string;
   contact: ContactSnapshot;
-  history: HistoryMessage[];
+  history: (HistoryMessage & { messageId: string })[];
 };
 
 type HistoryRow = {
@@ -45,6 +47,8 @@ type HistoryRow = {
 };
 
 type ContactRow = {
+  channel_id: string;
+  contact_id: string;
   name: string | null;
   city: string | null;
   model_interest_id: string | null;
@@ -69,7 +73,10 @@ export async function loadAgentInputs(
     catalogsResult,
   ] = await Promise.all([
     pool.query<AgentConfigRows['settings']>(
-      'select * from public.ai_settings where id = 1',
+      `select settings.*,
+              settings.payment_methods::text[] as payment_methods
+       from public.ai_settings as settings
+       where settings.id = 1`,
     ),
     pool.query<AgentConfigRows['rules'][number]>(
       `select * from public.ai_rules
@@ -148,7 +155,8 @@ export async function loadConversationInputs(
   config: Pick<WorkerConfig, 'SUPABASE_URL' | 'SUPABASE_SERVICE_ROLE_KEY'>,
 ): Promise<ConversationInputs> {
   const contactResult = await pool.query<ContactRow>(
-    `select contact.name, contact.city, contact.model_interest_id
+    `select conversation.channel_id, conversation.contact_id,
+            contact.name, contact.city, contact.model_interest_id
      from public.conversations as conversation
      join public.contacts as contact on contact.id = conversation.contact_id
      where conversation.id = $1`,
@@ -174,7 +182,11 @@ export async function loadConversationInputs(
       message.media_status === 'ready' &&
       message.media_path !== null &&
       message.media_size !== null &&
-      message.media_mime?.split(';', 1)[0]?.trim().toLowerCase().startsWith('image/') &&
+      message.media_mime
+        ?.split(';', 1)[0]
+        ?.trim()
+        .toLowerCase()
+        .startsWith('image/') &&
       Number(message.media_size) <= MAX_IMAGE_BYTES
         ? index
         : -1,
@@ -195,6 +207,8 @@ export async function loadConversationInputs(
     (item) => item.productId === contactRow.model_interest_id,
   );
   return {
+    channelId: contactRow.channel_id,
+    contactId: contactRow.contact_id,
     contact: {
       name: contactRow.name,
       city: contactRow.city,
@@ -203,6 +217,7 @@ export async function loadConversationInputs(
         : null,
     },
     history: historyRows.map((message, index) => ({
+      messageId: message.id,
       direction: message.direction,
       senderKind: message.sender_kind,
       type: message.type,

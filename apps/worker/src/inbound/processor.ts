@@ -428,9 +428,7 @@ export class InboundProcessor {
               conversationId: result.conversation_id,
               messageId: result.message_id,
             },
-            runAt: new Date(
-              Date.now() + (this.options.aiDebounceMs ?? 8000),
-            ),
+            runAt: new Date(Date.now() + (this.options.aiDebounceMs ?? 8000)),
             idempotencyKey: `ai-reply:${result.message_id}`,
           });
         }

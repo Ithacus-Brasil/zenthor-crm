@@ -107,30 +107,27 @@ describe('InboundProcessor', () => {
   it('enqueues an eligible inbound message with the configured debounce', async () => {
     const incoming = message('ai-reply');
     const before = Date.now();
-    const { pool, queryMock } = fakeClient(
-      async (text) => {
-        if (text === 'begin' || text === 'commit' || text === 'rollback') {
-          return { rows: [] };
-        }
-        if (text.includes('ingest_inbound_message')) {
-          return {
-            rows: [
-              {
-                message_id: 'message-ai-reply',
-                conversation_id: 'conversation-ai-reply',
-                contact_id: 'contact-ai-reply',
-                inserted: true,
-              },
-            ],
-          };
-        }
-        if (text.includes('public.enqueue_job')) {
-          return { rows: [{ id: 'job-ai-reply' }] };
-        }
-        throw new Error(`Unexpected query: ${text}`);
-      },
-      true,
-    );
+    const { pool, queryMock } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'commit' || text === 'rollback') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        return {
+          rows: [
+            {
+              message_id: 'message-ai-reply',
+              conversation_id: 'conversation-ai-reply',
+              contact_id: 'contact-ai-reply',
+              inserted: true,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.enqueue_job')) {
+        return { rows: [{ id: 'job-ai-reply' }] };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    }, true);
     const processor = new InboundProcessor({
       pool,
       channelId,
@@ -216,7 +213,9 @@ describe('InboundProcessor', () => {
     );
     expect(replyJobs).toEqual([]);
     expect(
-      queryMock.mock.calls.filter(([text]) => text.includes('settings.enabled')),
+      queryMock.mock.calls.filter(([text]) =>
+        text.includes('settings.enabled'),
+      ),
     ).toHaveLength(1);
   });
 
