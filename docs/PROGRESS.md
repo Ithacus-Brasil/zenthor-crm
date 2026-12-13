@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 12/12/2026_
+_Last updated: 13/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -24,18 +24,14 @@ _Last updated: 12/12/2026_
 - T4.4 — Inbound WhatsApp ingestion and media Storage pipeline.
 - T4.5 — Idempotent WhatsApp one-to-one history import, with fake-provider integration coverage.
 - Sentry SDKs — Web, edge, client, and worker error capture with LGPD-focused scrubbing; the Sistema page and alerting remain in T11.1.
+- T4.11 — Saved-files library, manager upload/edit/delete flows, mixed conversation picker, worker delivery for files and locations, and monthly send counts.
+- Phase 4 — Conversation workflows are implemented and locally verified; live WhatsApp acceptance remains pending the owner-provided test number.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
 - T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
-- T4.4 — Automated local acceptance is complete; live acceptance with the owner-provided test number remains pending.
-- T4.5 — History import code and local acceptance are complete; live acceptance with the owner-provided test number remains pending.
-- T4.6 — Outbound sender implementation, automated local checks, and fake-provider smoke are complete; live acceptance with the owner-provided test number remains pending.
-- T4.7 — Conversas implementation and local verification are complete. WhatsApp read receipts are out of scope and remain a follow-up.
-- T4.8 — Chat media implementation and local verification are complete; playback on a real phone remains pending without the owner-provided test number.
-- T4.9 — Inventory gallery send and quick-reply composer/settings are implemented and locally verified.
-- T4.10 — Conversation editing, inbox/AI controls, takeover, and the editable contact panel are implemented; contact-panel changes made by other users appear on the next load.
+- T4.4–T4.11 — Local implementation and automated acceptance are complete; real-phone checks remain pending the owner-provided test number.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
