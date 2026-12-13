@@ -41,6 +41,75 @@ alter table public.contacts
   add constraint contacts_lost_where_length
     check (lost_where is null or pg_catalog.char_length(lost_where) <= 200);
 
+create or replace function public.prepare_contact_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_stage_kind public.stage_system_kind;
+begin
+  if auth.uid() is not null
+    and coalesce(pg_catalog.current_setting('app.pipeline_rpc', true), '') <> 'on'
+  then
+    if new.stage_id is not null then
+      select stage.system_kind
+      into new_stage_kind
+      from public.pipeline_stages as stage
+      where stage.id = new.stage_id;
+
+      if new_stage_kind in ('won', 'lost') then
+        raise exception using
+          errcode = '42501',
+          message = 'Terminal stages must be changed through pipeline RPCs';
+      end if;
+    end if;
+
+    if new.lost_reason_id is not null
+      or new.lost_comment is not null
+      or new.lost_at is not null
+      or new.lost_variant_id is not null
+      or new.lost_expected_price is not null
+      or new.lost_where is not null
+      or new.lost_back_in_stock_alert
+      or new.recovery_date is not null
+    then
+      raise exception using
+        errcode = '42501',
+        message = 'Lost fields must be changed through pipeline RPCs';
+    end if;
+  end if;
+
+  if auth.uid() is not null
+    and not public.has_permission('contacts.reassign')
+  then
+    if new.assignee_user_id is not null
+      and new.assignee_user_id is distinct from auth.uid()
+    then
+      raise exception using
+        errcode = '42501',
+        message = 'Reassigning contacts requires contacts.reassign';
+    end if;
+
+    if new.assignee_kind = 'none' then
+      new.assignee_kind := 'user';
+      new.assignee_user_id := auth.uid();
+    end if;
+  end if;
+
+  if new.stage_id is not null then
+    new.stage_entered_at := pg_catalog.now();
+  end if;
+
+  if new.opt_out then
+    new.opt_out_at := pg_catalog.now();
+  end if;
+
+  return new;
+end;
+$$;
+
 create or replace function public.guard_contact_update()
 returns trigger
 language plpgsql

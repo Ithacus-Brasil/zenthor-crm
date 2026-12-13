@@ -73,6 +73,38 @@ values (
   100
 );
 
+select lives_ok(
+  $$
+    insert into public.contacts (
+      id,
+      name,
+      stage_id,
+      lost_reason_id,
+      lost_comment,
+      lost_at,
+      lost_variant_id,
+      lost_expected_price,
+      lost_where,
+      lost_back_in_stock_alert,
+      recovery_date
+    )
+    values (
+      '00000000-0000-0000-0000-000000000824',
+      'Service role lost insert',
+      (select id from public.pipeline_stages where system_kind = 'lost'),
+      (select id from public.lost_reasons where system_kind = 'price'),
+      'Service role insert',
+      pg_catalog.now(),
+      '00000000-0000-0000-0000-000000000831',
+      1000,
+      'Service role location',
+      true,
+      (pg_catalog.now() at time zone 'America/Sao_Paulo')::date + 1
+    )
+  $$,
+  'service role contact inserts can include terminal and lost state'
+);
+
 insert into public.pipeline_stages (
   id,
   name,
@@ -440,6 +472,118 @@ select throws_ok(
   '42501',
   'Contact is not visible',
   'seller cannot mark an invisible contact won'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, stage_id)
+    values (
+      'Authenticated won insert',
+      (select id from public.pipeline_stages where system_kind = 'won')
+    )
+  $$,
+  '42501',
+  'Terminal stages must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot use the won stage'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, stage_id)
+    values (
+      'Authenticated lost insert',
+      (select id from public.pipeline_stages where system_kind = 'lost')
+    )
+  $$,
+  '42501',
+  'Terminal stages must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot use the lost stage'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_reason_id)
+    values (
+      'Authenticated lost reason insert',
+      (select id from public.lost_reasons where system_kind = 'price')
+    )
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_reason_id'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_comment)
+    values ('Authenticated lost comment insert', 'Direct insert')
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_comment'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_at)
+    values ('Authenticated lost at insert', pg_catalog.now())
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_at'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_variant_id)
+    values (
+      'Authenticated lost variant insert',
+      '00000000-0000-0000-0000-000000000831'
+    )
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_variant_id'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_expected_price)
+    values ('Authenticated expected price insert', 1000)
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_expected_price'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_where)
+    values ('Authenticated lost location insert', 'Direct insert')
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set lost_where'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, lost_back_in_stock_alert)
+    values ('Authenticated alert insert', true)
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot enable lost back-in-stock alerts'
+);
+select throws_ok(
+  $$
+    insert into public.contacts (name, recovery_date)
+    values (
+      'Authenticated recovery date insert',
+      (pg_catalog.now() at time zone 'America/Sao_Paulo')::date
+    )
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'authenticated contact inserts cannot set recovery_date'
+);
+select lives_ok(
+  $$
+    insert into public.contacts (name)
+    values ('Normal authenticated insert')
+  $$,
+  'authenticated normal contact inserts remain available'
 );
 
 select set_config(
