@@ -1,65 +1,18 @@
-import { formatDateTimeBR, formatPhoneBR, TIMEZONE } from '@zenthor/core';
-import type { Database } from '@zenthor/db';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { parseContactFilters } from '@/lib/contacts/filters';
 import { toCsv } from '@/lib/contacts/csv';
+import {
+  buildContactExportRows,
+  contactExportHeaders,
+  exportDate,
+  type ContactExportContact,
+} from '@/lib/contacts/export-rows';
 import { buildContactsQuery } from '@/lib/contacts/query';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
-type ExportContact = Pick<
-  Database['public']['Tables']['contacts']['Row'],
-  | 'id'
-  | 'name'
-  | 'phone_e164'
-  | 'city'
-  | 'status'
-  | 'stage_id'
-  | 'assignee_kind'
-  | 'assignee_user_id'
-  | 'source_type'
-  | 'source_detail_id'
-  | 'model_interest_id'
-  | 'opt_out'
-  | 'notes'
-  | 'created_at'
-  | 'updated_at'
-> & {
-  contact_tags: { tag_id: string }[];
-};
-
-const headers = [
-  ptBR.contacts.fields.name,
-  ptBR.contacts.fields.phone,
-  ptBR.contacts.fields.city,
-  ptBR.contacts.filters.status,
-  ptBR.contacts.fields.stage,
-  ptBR.contacts.fields.assignee,
-  ptBR.contacts.fields.source,
-  ptBR.contacts.fields.sourceDetail,
-  ptBR.contacts.fields.model,
-  ptBR.contacts.fields.tags,
-  ptBR.contacts.optOutBadge,
-  ptBR.contacts.fields.notes,
-  ptBR.contacts.fields.createdAt,
-  ptBR.contacts.fields.updatedAt,
-];
-
-function filenameDate(date: Date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const part = (type: string) =>
-    parts.find((item) => item.type === type)?.value ?? '';
-
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 function serverError() {
-  return new Response('Não foi possível exportar os contatos.', {
+  return new Response(ptBR.contacts.errors.export, {
     status: 500,
   });
 }
@@ -76,7 +29,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const filters = parseContactFilters(new URL(request.url).searchParams);
   const queryFilters = { ...filters, currentUserId: user.id };
-  const contacts: ExportContact[] = [];
+  const contacts: ContactExportContact[] = [];
   const pageSize = 1000;
 
   for (let offset = 0; ; offset += pageSize) {
@@ -139,46 +92,15 @@ export async function GET(request: Request) {
   const tagsById = new Map(
     (tagsResult.data ?? []).map(({ id, name }) => [id, name]),
   );
-  const rows = contacts.map((contact) => {
-    const assignee =
-      contact.assignee_kind === 'ai'
-        ? ptBR.contacts.filters.ai
-        : contact.assignee_kind === 'none'
-          ? ptBR.contacts.filters.noAssignee
-          : (profilesById.get(contact.assignee_user_id ?? '') ??
-            ptBR.contacts.filters.noAssignee);
-    const source = contact.source_type
-      ? ptBR.settings.sources.groups[contact.source_type]
-      : '';
-
-    return [
-      contact.name ?? '',
-      contact.phone_e164 ? formatPhoneBR(contact.phone_e164) : '',
-      contact.city ?? '',
-      ptBR.contacts.activity.status[contact.status],
-      contact.stage_id
-        ? (stagesById.get(contact.stage_id) ?? ptBR.contacts.unknown)
-        : ptBR.contacts.filters.outsidePipeline,
-      assignee,
-      source,
-      contact.source_detail_id
-        ? (detailsById.get(contact.source_detail_id) ?? '')
-        : '',
-      contact.model_interest_id
-        ? (productsById.get(contact.model_interest_id) ?? '')
-        : '',
-      contact.contact_tags
-        .map(({ tag_id }) => tagsById.get(tag_id))
-        .filter((tag): tag is string => Boolean(tag))
-        .join(', '),
-      contact.opt_out ? ptBR.contacts.filters.yes : ptBR.contacts.filters.no,
-      contact.notes ?? '',
-      formatDateTimeBR(contact.created_at),
-      formatDateTimeBR(contact.updated_at),
-    ];
+  const rows = buildContactExportRows(contacts, {
+    stages: stagesById,
+    profiles: profilesById,
+    details: detailsById,
+    products: productsById,
+    tags: tagsById,
   });
-  const body = toCsv(headers, rows);
-  const filename = `contatos-${filenameDate(new Date())}.csv`;
+  const body = toCsv(contactExportHeaders(), rows);
+  const filename = `contatos-${exportDate()}.csv`;
 
   return new Response(body, {
     headers: {
