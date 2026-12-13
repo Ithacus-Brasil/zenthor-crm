@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { Check, Clock3, Ellipsis, MessageCircle } from 'lucide-react';
+import {
+  CalendarPlus,
+  Check,
+  Clock3,
+  Ellipsis,
+  MessageCircle,
+} from 'lucide-react';
 import type { DragEvent } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -29,6 +35,7 @@ type LeadCardProps = {
   onMarkLost?: () => void;
   onMarkWon?: () => void;
   onMoveStage?: (stageId: string) => void;
+  onScheduleVisit?: () => void;
   source?: string | null;
   stagnantDays?: number;
   stages?: LeadCardStage[];
@@ -54,11 +61,14 @@ function LeadCard({
   onMarkLost,
   onMarkWon,
   onMoveStage,
+  onScheduleVisit,
   stages = [],
   unreadCount = 0,
   wonDateLabel,
 }: LeadCardProps) {
-  const hasMoveMenu = Boolean(onMoveStage || onMarkWon || onMarkLost);
+  const hasMoveMenu = Boolean(
+    onMoveStage || onMarkWon || onMarkLost || onScheduleVisit,
+  );
   const actionCount = Number(Boolean(conversationId)) + Number(hasMoveMenu);
   const hasAvatar = assigneeKind === 'ai' || Boolean(assigneeName);
 
@@ -179,6 +189,21 @@ function LeadCard({
                 </summary>
                 <div className="absolute right-0 top-full z-30 mt-1 max-h-72 min-w-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating">
                   <p className="px-2 py-1.5 text-meta">Mover para…</p>
+                  {onScheduleVisit ? (
+                    <button
+                      className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
+                      onClick={(event) => {
+                        event.currentTarget
+                          .closest('details')
+                          ?.removeAttribute('open');
+                        onScheduleVisit();
+                      }}
+                      type="button"
+                    >
+                      <CalendarPlus aria-hidden="true" size={15} />
+                      Agendar visita
+                    </button>
+                  ) : null}
                   {(['presales', 'sales'] as const).map((phase) => {
                     const phaseStages = stages.filter(
                       (stage) =>

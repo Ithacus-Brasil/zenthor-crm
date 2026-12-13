@@ -4,6 +4,10 @@ import { parseConversationFilters } from '@/lib/conversations/filters';
 import { loadConversationWorkspaceData } from '@/lib/conversations/page-data';
 import { fetchConversationMessages } from '@/lib/conversations/query';
 import { createClient } from '@/lib/supabase/server';
+import {
+  loadNextScheduledVisit,
+  loadVisitDialogData,
+} from '@/lib/agenda/page-data';
 
 type ConversasPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -24,6 +28,12 @@ export default async function ConversasPage({
     user.id,
     requestedConversationId,
   );
+  const [visitDialogData, selectedVisit] = await Promise.all([
+    loadVisitDialogData(supabase, user.id, user.permissions),
+    data.selected?.contact
+      ? loadNextScheduledVisit(supabase, data.selected.contact.id)
+      : Promise.resolve(null),
+  ]);
   const [messagePage, storeSettings] = data.selected
     ? await Promise.all([
         fetchConversationMessages(supabase, data.selected.id).catch(() => null),
@@ -54,12 +64,14 @@ export default async function ConversasPage({
       rowCursor={data.cursor}
       rows={data.rows}
       selectedConversation={data.selected}
+      selectedVisit={selectedVisit}
       stages={data.stages}
       storeName={storeSettings?.data?.store_name ?? null}
       tags={data.tags}
       unreadCount={data.unreadCount}
       otherUnreadCount={data.otherUnreadCount}
       canReassign={user.permissions.includes('contacts.reassign')}
+      visitDialogData={visitDialogData}
     />
   );
 }

@@ -1,4 +1,9 @@
-import { formatCurrencyBRL, formatDateBR, formatPhoneBR } from '@zenthor/core';
+import {
+  formatCurrencyBRL,
+  formatDateBR,
+  formatPhoneBR,
+  TIMEZONE,
+} from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -10,6 +15,7 @@ export type ActivityLookups = {
   stages?: Readonly<Record<string, string>>;
   products?: Readonly<Record<string, string>>;
   variants?: Readonly<Record<string, string>>;
+  visits?: Readonly<Record<string, { startsAt: string }>>;
   sourceDetails?: Readonly<Record<string, string>>;
   lostReasons?: Readonly<
     Record<string, { label: string; systemKind: string | null }>
@@ -76,6 +82,38 @@ function formatDateOnly(value: unknown) {
   }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : formatDateBR(date);
+}
+
+function formatVisitDateTime(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: TIMEZONE,
+  }).formatToParts(date);
+  const day = parts.find((part) => part.type === 'day')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const hour = parts.find((part) => part.type === 'hour')?.value;
+  const minute = parts.find((part) => part.type === 'minute')?.value;
+  return day && month && hour && minute
+    ? `${day}/${month} às ${hour}:${minute}`
+    : undefined;
+}
+
+function visitDateDetail(
+  payload: Record<string, unknown>,
+  lookups: ActivityLookups,
+) {
+  const visitId = asText(payload.visit_id);
+  return formatVisitDateTime(
+    asText(payload.starts_at) ??
+      (visitId ? lookups.visits?.[visitId]?.startsAt : undefined),
+  );
 }
 
 function paymentMethodLabel(value: unknown) {
@@ -188,6 +226,7 @@ function getTitle(type: ActivityType) {
     stage_changed: ptBR.contacts.activity.stageChanged,
     assigned: ptBR.contacts.activity.assigned,
     visit_scheduled: ptBR.contacts.activity.visitScheduled,
+    visit_confirmed: ptBR.contacts.activity.visitConfirmed,
     visit_attended: ptBR.contacts.activity.visitAttended,
     visit_no_show: ptBR.contacts.activity.visitNoShow,
     visit_cancelled: ptBR.contacts.activity.visitCancelled,
@@ -253,6 +292,45 @@ export function describeActivity(
       return {
         title,
         ...(detail ? { detail } : {}),
+      };
+    }
+    case 'visit_scheduled': {
+      const modelId = asText(payload.product_id);
+      const model = modelId
+        ? lookupValue(lookups.products, modelId)
+        : 'Sem modelo';
+      const seller = lookupValue(lookups.profiles, payload.seller_id);
+      const date = visitDateDetail(payload, lookups);
+      const details = [
+        date,
+        model,
+        seller === ptBR.contacts.activity.unknown ? undefined : `com ${seller}`,
+      ].filter(Boolean);
+      return {
+        title: asText(payload.rescheduled_from)
+          ? ptBR.contacts.activity.visitRescheduled
+          : title,
+        ...(details.length > 0 ? { detail: details.join(' · ') } : {}),
+      };
+    }
+    case 'visit_confirmed': {
+      const detail = visitDateDetail(payload, lookups);
+      return { title, ...(detail ? { detail } : {}) };
+    }
+    case 'visit_attended': {
+      const detail = visitDateDetail(payload, lookups);
+      return { title, ...(detail ? { detail } : {}) };
+    }
+    case 'visit_no_show':
+      return {
+        title,
+        detail: 'Não veio · tarefa de reagendamento criada',
+      };
+    case 'visit_cancelled': {
+      const reason = asText(payload.reason);
+      return {
+        title,
+        ...(reason ? { detail: `Motivo: ${reason}` } : {}),
       };
     }
     case 'won': {
@@ -357,10 +435,6 @@ export function describeActivity(
         ...(details.length > 0 ? { detail: details.join(' · ') } : {}),
       };
     }
-    case 'visit_scheduled':
-    case 'visit_attended':
-    case 'visit_no_show':
-    case 'visit_cancelled':
     case 'task_created':
     case 'task_done':
     case 'opt_out':

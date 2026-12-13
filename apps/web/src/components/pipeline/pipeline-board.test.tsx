@@ -10,12 +10,17 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PipelineBoard } from './pipeline-board';
+import type { OpeningHours } from '@zenthor/core';
 import type { PipelineData } from '@/lib/pipeline/page-data';
+import type { VisitDialogData } from '@/lib/agenda/page-data';
 
 const mocks = vi.hoisted(() => ({
   move: vi.fn(),
   refresh: vi.fn(),
   push: vi.fn(),
+  scheduleVisit: vi.fn(),
+  rescheduleVisit: vi.fn(),
+  searchVisitContacts: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -26,6 +31,16 @@ vi.mock('@/app/(app)/pipeline/actions', () => ({
   markLostAction: vi.fn(),
   markWonAction: vi.fn(),
   moveContactStageAction: mocks.move,
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  cancelVisitAction: vi.fn(),
+  confirmVisitAction: vi.fn(),
+  markVisitAttendedAction: vi.fn(),
+  markVisitNoShowAction: vi.fn(),
+  rescheduleVisitAction: mocks.rescheduleVisit,
+  scheduleVisitAction: mocks.scheduleVisit,
+  searchVisitContactsAction: mocks.searchVisitContacts,
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -130,18 +145,57 @@ const data: PipelineData = {
   tagOptions: [],
 };
 
+const openingHours: OpeningHours = [
+  { weekday: 0, opensAt: null, closesAt: null, closed: true },
+  { weekday: 1, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 2, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 3, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 4, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 5, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 6, opensAt: '08:00', closesAt: '12:00', closed: false },
+];
+const visitDialogData: VisitDialogData = {
+  canReassign: false,
+  currentUserId: 'user-1',
+  defaultM6Enabled: false,
+  holidays: [],
+  hours: openingHours,
+  m5At: '08:00',
+  m5Enabled: true,
+  m6MinutesBefore: 30,
+  profiles: [{ id: 'user-1', fullName: 'Ana Costa' }],
+  products: [],
+};
+
+function boardElement(boardData: PipelineData = data) {
+  return <PipelineBoard data={boardData} visitDialogData={visitDialogData} />;
+}
+
+function renderBoard(boardData: PipelineData = data) {
+  return render(boardElement(boardData));
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 
 describe('PipelineBoard', () => {
   it('keeps filters in the header and uses the compact summary and neutral columns', () => {
-    render(<PipelineBoard data={data} />);
+    renderBoard();
 
     const header = screen
       .getByRole('heading', { name: 'Pipeline' })
@@ -171,22 +225,20 @@ describe('PipelineBoard', () => {
 
   it('hides the responsible filter without contacts.view_all', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<PipelineBoard data={data} />);
+    const { rerender } = renderBoard();
     expect(screen.queryByRole('combobox', { name: 'Responsável' })).toBeNull();
 
     rerender(
-      <PipelineBoard
-        data={{
-          ...data,
-          canViewAll: true,
-          profileOptions: [
-            {
-              id: '550e8400-e29b-41d4-a716-446655440010',
-              full_name: 'Marina Vendas',
-            },
-          ],
-        }}
-      />,
+      boardElement({
+        ...data,
+        canViewAll: true,
+        profileOptions: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440010',
+            full_name: 'Marina Vendas',
+          },
+        ],
+      }),
     );
     await user.click(screen.getByRole('combobox', { name: 'Responsável' }));
     expect(
@@ -196,31 +248,27 @@ describe('PipelineBoard', () => {
 
   it('uses full product labels in the Modelo filter', async () => {
     const user = userEvent.setup();
-    render(
-      <PipelineBoard
-        data={{
-          ...data,
-          products: [
-            {
-              id: '550e8400-e29b-41d4-a716-446655440001',
-              brand: 'Zenth',
-              model: 'ZTX',
-              version: 'Premium',
-              price: 10000,
-              variants: [],
-            },
-            {
-              id: '550e8400-e29b-41d4-a716-446655440006',
-              brand: 'Zenth',
-              model: 'ZTX',
-              version: 'Sport',
-              price: 10000,
-              variants: [],
-            },
-          ],
-        }}
-      />,
-    );
+    renderBoard({
+      ...data,
+      products: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440001',
+          brand: 'Zenth',
+          model: 'ZTX',
+          version: 'Premium',
+          price: 10000,
+          variants: [],
+        },
+        {
+          id: '550e8400-e29b-41d4-a716-446655440006',
+          brand: 'Zenth',
+          model: 'ZTX',
+          version: 'Sport',
+          price: 10000,
+          variants: [],
+        },
+      ],
+    });
 
     await user.click(screen.getByRole('combobox', { name: 'Modelo' }));
 
@@ -232,9 +280,78 @@ describe('PipelineBoard', () => {
     ).not.toBeNull();
   });
 
+  it('opens a fixed-contact visit dialog from the lead card menu', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByLabelText('Mover para'));
+    await user.click(screen.getByRole('button', { name: 'Agendar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+    expect(screen.getByRole('dialog').textContent).toContain('Ana Costa');
+  });
+
+  it('keeps a Won card without the visit scheduling menu', () => {
+    const wonCard = {
+      ...data.openCards[0]!,
+      stageId: 'stage-won',
+      wonDateLabel: '14/12',
+    };
+    renderBoard({
+      ...data,
+      openCards: [],
+      openCount: 0,
+      wonCards: [wonCard],
+    });
+
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    expect(wonStage.querySelector('[aria-label="Mover para"]')).toBeNull();
+  });
+
+  it('keeps dragging to Visita agendada as a plain stage move', async () => {
+    mocks.move.mockResolvedValue({ ok: true });
+    const pipelineData = {
+      ...data,
+      stages: [
+        ...data.stages,
+        {
+          id: 'stage-visit',
+          name: 'Visita agendada',
+          phase: 'sales' as const,
+          position: 5,
+          system_kind: 'visit_scheduled' as const,
+        },
+      ],
+    };
+    renderBoard(pipelineData);
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(screen.getByRole('region', { name: 'Visita agendada' }), {
+      dataTransfer,
+    });
+
+    await waitFor(() =>
+      expect(mocks.move).toHaveBeenCalledWith(contactId, 'stage-visit'),
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'Agendar visita' }),
+    ).toBeNull();
+  });
+
   it('opens the won dialog from the stage menu', async () => {
     const user = userEvent.setup();
-    render(<PipelineBoard data={data} />);
+    renderBoard();
 
     await user.click(screen.getByLabelText('Mover para'));
     await user.click(screen.getByRole('button', { name: 'Marcar como ganho' }));
@@ -246,7 +363,7 @@ describe('PipelineBoard', () => {
     mocks.move.mockResolvedValue({
       error: 'Não foi possível mover o negócio.',
     });
-    render(<PipelineBoard data={data} />);
+    renderBoard();
     const card = screen
       .getByRole('link', { name: /Ana Costa/ })
       .closest('[data-slot="lead-card"]');
@@ -282,7 +399,7 @@ describe('PipelineBoard', () => {
 
   it('keeps the card in place when the lost dialog is cancelled', async () => {
     const user = userEvent.setup();
-    render(<PipelineBoard data={data} />);
+    renderBoard();
     const card = screen
       .getByRole('link', { name: /Ana Costa/ })
       .closest('[data-slot="lead-card"]');

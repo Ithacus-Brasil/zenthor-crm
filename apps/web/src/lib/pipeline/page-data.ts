@@ -44,6 +44,7 @@ export type PipelineCardData = {
   phone: string | null;
   stageId: string;
   stageEnteredAt: string | null;
+  assigneeUserId?: string | null;
   assigneeKind: ContactForCard['assignee_kind'];
   assigneeName: string | null;
   sourceLabel: string | null;
@@ -361,6 +362,7 @@ export async function loadPipelineData(
       phone: contact.phone_e164,
       stageId: contact.stage_id ?? '',
       stageEnteredAt: contact.stage_entered_at,
+      assigneeUserId: contact.assignee_user_id,
       assigneeKind: contact.assignee_kind,
       assigneeName: contact.assignee_user_id
         ? (profileById.get(contact.assignee_user_id) ?? null)

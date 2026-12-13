@@ -1,0 +1,499 @@
+'use client';
+
+import { formatPhoneBR, TIMEZONE, zonedLocalDayKey } from '@zenthor/core';
+import { openingWindow } from '@zenthor/core';
+import { CalendarPlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  agendaMinuteOfDay,
+  buildMonthDays,
+  buildWeekDays,
+  formatAgendaDayHeader,
+  formatAgendaTime,
+  generateVisitSlots,
+  layoutVisitOverlaps,
+  monthColumnWidths,
+  timeGridBounds,
+  visitAppearance,
+} from '@/lib/agenda/calendar';
+import type {
+  AgendaDay,
+  AgendaHoliday,
+  AgendaView,
+} from '@/lib/agenda/calendar';
+import type { AgendaPageData, AgendaVisit } from '@/lib/agenda/page-data';
+import { cn } from '@/lib/utils';
+
+const PIXELS_PER_HOUR = 64;
+
+type AgendaGridProps = {
+  data: AgendaPageData;
+  onJumpToDay: (date: string) => void;
+  onOpenVisit: (visit: AgendaVisit) => void;
+  onSchedule: (date: string, time?: string) => void;
+};
+
+function holidayFor(date: string, holidays: AgendaHoliday[]) {
+  return holidays.find((holiday) => holiday.date === date) ?? null;
+}
+
+function dayFor(
+  date: string,
+  hours: AgendaPageData['hours'],
+  holidays: AgendaHoliday[],
+): AgendaDay {
+  const holiday = holidayFor(date, holidays);
+  return {
+    date,
+    holidayLabel: holiday?.label ?? null,
+    window: openingWindow(date, hours, holidays),
+  };
+}
+
+function visitName(visit: AgendaVisit) {
+  return (
+    visit.contact?.name ??
+    (visit.contact?.phone ? formatPhoneBR(visit.contact.phone) : 'Contato')
+  );
+}
+
+function appearanceClass(visit: AgendaVisit) {
+  switch (visitAppearance(visit.status, visit.confirmed_at)) {
+    case 'confirmed':
+      return 'border-transparent bg-marinho text-branco';
+    case 'awaiting':
+      return 'border-transparent bg-faixa text-marinho';
+    case 'attended':
+      return 'border-transparent border-l-[3px] border-l-verde bg-verde/12 text-verde';
+    case 'no-show':
+      return 'border-transparent bg-alerta/8 text-alerta';
+    default:
+      return '';
+  }
+}
+
+function HourLabels({
+  endHour,
+  startHour,
+}: {
+  endHour: number;
+  startHour: number;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative border-r border-fio bg-branco text-[11px] text-texto2"
+      style={{ height: (endHour - startHour) * PIXELS_PER_HOUR }}
+    >
+      {Array.from({ length: endHour - startHour }, (_, index) => (
+        <span
+          className="absolute left-2"
+          key={index}
+          style={{ top: index * PIXELS_PER_HOUR + 5 }}
+        >
+          {startHour + index}h
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function GridDayColumn({
+  data,
+  day,
+  endHour,
+  onOpenVisit,
+  onSchedule,
+  startHour,
+  visits,
+  view,
+}: {
+  data: AgendaPageData;
+  day: AgendaDay;
+  endHour: number;
+  onOpenVisit: (visit: AgendaVisit) => void;
+  onSchedule: (date: string, time?: string) => void;
+  startHour: number;
+  visits: AgendaVisit[];
+  view: AgendaView;
+}) {
+  const gridStart = startHour * 60;
+  const gridEnd = endHour * 60;
+  const height = (endHour - startHour) * PIXELS_PER_HOUR;
+  const closedRanges: { top: number; height: number; label: string }[] = [];
+
+  if (day.holidayLabel) {
+    closedRanges.push({
+      top: 0,
+      height,
+      label: `Fechado · ${day.holidayLabel}`,
+    });
+  } else if (!day.window) {
+    closedRanges.push({ top: 0, height, label: 'Loja fechada' });
+  } else {
+    const openAt = agendaMinuteOfDay(day.window.opensAt);
+    const closeAt = agendaMinuteOfDay(day.window.closesAt);
+    if (openAt > gridStart) {
+      closedRanges.push({
+        top: ((openAt - gridStart) / 60) * PIXELS_PER_HOUR,
+        height:
+          ((Math.min(openAt, gridEnd) - gridStart) / 60) * PIXELS_PER_HOUR,
+        label: 'Loja fechada',
+      });
+    }
+    if (closeAt < gridEnd) {
+      closedRanges.push({
+        top:
+          ((Math.max(closeAt, gridStart) - gridStart) / 60) * PIXELS_PER_HOUR,
+        height:
+          ((gridEnd - Math.max(closeAt, gridStart)) / 60) * PIXELS_PER_HOUR,
+        label: 'Loja fechada',
+      });
+    }
+  }
+
+  const layout = layoutVisitOverlaps(
+    visits.map((visit) => ({
+      id: visit.id,
+      startsAt: visit.starts_at,
+      durationMin: visit.duration_min,
+    })),
+  );
+  const visitsById = new Map(visits.map((visit) => [visit.id, visit]));
+  const slotOptions = day.window
+    ? generateVisitSlots({
+        day: day.date,
+        durationMin: 60,
+        hours: data.hours,
+        holidays: data.holidays,
+      })
+    : [];
+
+  return (
+    <div
+      className="relative min-w-0 border-r border-fio bg-branco"
+      data-agenda-day={day.date}
+      style={{ height }}
+    >
+      {Array.from({ length: endHour - startHour + 1 }, (_, index) => (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 border-t border-fio"
+          key={index}
+          style={{ top: index * PIXELS_PER_HOUR }}
+        />
+      ))}
+      {closedRanges.map((range, index) => (
+        <div
+          aria-label={range.label}
+          className="absolute inset-x-0 z-[1] bg-fundo/90 px-2 pt-2 text-[12px] text-texto2"
+          key={`${range.label}-${index}`}
+          style={{ top: range.top, height: range.height }}
+        >
+          {range.label}
+        </div>
+      ))}
+      {slotOptions.map((slot) => {
+        const localParts = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+          timeZone: TIMEZONE,
+        }).formatToParts(slot.startsAt);
+        const hour = Number(
+          localParts.find((part) => part.type === 'hour')?.value,
+        );
+        const minute = Number(
+          localParts.find((part) => part.type === 'minute')?.value,
+        );
+        const top = ((hour * 60 + minute - gridStart) / 60) * PIXELS_PER_HOUR;
+        return (
+          <button
+            aria-label={`Agendar visita ${formatAgendaTime(slot.startsAt)}`}
+            className="absolute inset-x-0 z-0 h-8 bg-transparent outline-none transition-colors hover:bg-marinho/5 focus-visible:bg-marinho/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marinho"
+            key={slot.time}
+            onClick={() => onSchedule(day.date, slot.time)}
+            style={{ top }}
+            type="button"
+          />
+        );
+      })}
+      {layout.map((position) => {
+        const visit = visitsById.get(position.id);
+        if (!visit) return null;
+        const timeParts = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+          timeZone: TIMEZONE,
+        }).formatToParts(new Date(visit.starts_at));
+        const hour = Number(
+          timeParts.find((part) => part.type === 'hour')?.value,
+        );
+        const minute = Number(
+          timeParts.find((part) => part.type === 'minute')?.value,
+        );
+        const top = ((hour * 60 + minute - gridStart) / 60) * PIXELS_PER_HOUR;
+        const left = (position.columnIndex / position.columnCount) * 100;
+        const width = 100 / position.columnCount;
+
+        return (
+          <button
+            aria-label={`${visitName(visit)}, ${formatAgendaTime(visit.starts_at)}`}
+            className={cn(
+              'absolute z-10 flex min-w-0 flex-col overflow-hidden rounded-control border p-1.5 text-left leading-tight shadow-sm transition-shadow hover:shadow-floating focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho',
+              appearanceClass(visit),
+            )}
+            key={visit.id}
+            onClick={() => onOpenVisit(visit)}
+            style={{
+              top,
+              height: (visit.duration_min / 60) * PIXELS_PER_HOUR,
+              left: `calc(${left}% + 3px)`,
+              width: `calc(${width}% - 6px)`,
+            }}
+            type="button"
+          >
+            <span className="truncate text-[13px] font-bold">
+              {visitName(visit)}
+            </span>
+            <span className="truncate text-[12px]">
+              {formatAgendaTime(visit.starts_at)}
+              {visit.productModel ? ` · ${visit.productModel}` : ''}
+              {visit.sellerName ? ` · ${visit.sellerName}` : ''}
+            </span>
+            {view === 'day' && visit.contact?.phone ? (
+              <span className="truncate text-[12px]">
+                {formatPhoneBR(visit.contact.phone)}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TimeGrid({
+  data,
+  days,
+  onOpenVisit,
+  onSchedule,
+  view,
+  visits,
+}: {
+  data: AgendaPageData;
+  days: AgendaDay[];
+  onOpenVisit: (visit: AgendaVisit) => void;
+  onSchedule: (date: string, time?: string) => void;
+  view: AgendaView;
+  visits: AgendaVisit[];
+}) {
+  const { endHour, startHour } = timeGridBounds(days);
+  const columns = `56px repeat(${days.length}, minmax(132px, 1fr))`;
+
+  return (
+    <div className="overflow-auto rounded-card border border-fio bg-branco">
+      <div
+        className="grid min-w-[720px]"
+        style={{ gridTemplateColumns: columns }}
+      >
+        <div className="h-11 border-b border-fio" />
+        {days.map((day) => {
+          const isToday = zonedLocalDayKey(new Date(), TIMEZONE) === day.date;
+          return (
+            <div
+              className={cn(
+                'flex h-11 items-center border-b border-r border-fio px-3 text-[13px] font-bold',
+                isToday ? 'text-verde' : 'text-marinho',
+                day.holidayLabel && 'bg-fundo',
+              )}
+              key={day.date}
+            >
+              {formatAgendaDayHeader(day.date)}
+            </div>
+          );
+        })}
+        <HourLabels endHour={endHour} startHour={startHour} />
+        {days.map((day) => (
+          <GridDayColumn
+            data={data}
+            day={day}
+            endHour={endHour}
+            key={day.date}
+            onOpenVisit={onOpenVisit}
+            onSchedule={onSchedule}
+            startHour={startHour}
+            view={view}
+            visits={visits.filter(
+              (visit) =>
+                zonedLocalDayKey(new Date(visit.starts_at), TIMEZONE) ===
+                day.date,
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MonthGrid({
+  data,
+  onJumpToDay,
+  onOpenVisit,
+  onSchedule,
+  visits,
+}: {
+  data: AgendaPageData;
+  onJumpToDay: (date: string) => void;
+  onOpenVisit: (visit: AgendaVisit) => void;
+  onSchedule: (date: string, time?: string) => void;
+  visits: AgendaVisit[];
+}) {
+  const days = buildMonthDays(data.state.date).map((day) => ({
+    ...day,
+    ...dayFor(day.date, data.hours, data.holidays),
+  }));
+  const weekdayLabels = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 0, index + 5));
+    return new Intl.DateTimeFormat('pt-BR', {
+      weekday: 'short',
+      timeZone: 'UTC',
+    })
+      .format(date)
+      .replace('.', '')
+      .replace(/^./, (value) => value.toLocaleUpperCase('pt-BR'));
+  });
+  const columns = monthColumnWidths(data.hours);
+
+  return (
+    <div className="overflow-auto rounded-card border border-fio bg-branco">
+      <div
+        className="grid min-w-[700px]"
+        style={{ gridTemplateColumns: columns.join(' ') }}
+      >
+        {weekdayLabels.map((label, index) => (
+          <div
+            className={cn(
+              'border-b border-r border-fio px-2 py-3 text-[12px] font-semibold text-texto2',
+              columns[index] === '36px' && 'px-1 text-center',
+            )}
+            key={`${label}-${index}`}
+          >
+            {label}
+          </div>
+        ))}
+        {days.map((day) => {
+          const dayVisits = visits
+            .filter(
+              (visit) =>
+                zonedLocalDayKey(new Date(visit.starts_at), TIMEZONE) ===
+                day.date,
+            )
+            .sort(
+              (left, right) =>
+                new Date(left.starts_at).getTime() -
+                new Date(right.starts_at).getTime(),
+            );
+          return (
+            <div
+              className={cn(
+                'min-h-[118px] border-b border-r border-fio p-2',
+                !day.window && 'bg-fundo',
+                !day.inMonth && 'opacity-55',
+              )}
+              key={day.date}
+            >
+              <button
+                aria-label={`Abrir dia ${formatAgendaDayHeader(day.date)}`}
+                className="mb-1 rounded px-1 text-[12px] font-semibold text-marinho hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                onClick={() => onJumpToDay(day.date)}
+                type="button"
+              >
+                {Number(day.date.slice(-2))}
+              </button>
+              {day.holidayLabel ? (
+                <p className="mb-1 truncate text-[10px] text-texto2">
+                  Fechado · {day.holidayLabel}
+                </p>
+              ) : null}
+              {dayVisits.slice(0, 3).map((visit) => (
+                <button
+                  aria-label={`${visitName(visit)}, ${formatAgendaTime(visit.starts_at)}`}
+                  className={cn(
+                    'mb-1 flex w-full min-w-0 items-center gap-1 rounded-control px-1.5 py-1 text-left text-[11px] font-medium',
+                    appearanceClass(visit),
+                  )}
+                  key={visit.id}
+                  onClick={() => onOpenVisit(visit)}
+                  type="button"
+                >
+                  <span className="shrink-0">
+                    {formatAgendaTime(visit.starts_at)}
+                  </span>
+                  <span className="truncate">{visitName(visit)}</span>
+                </button>
+              ))}
+              {dayVisits.length > 3 ? (
+                <button
+                  className="text-[11px] font-medium text-marinho hover:underline"
+                  onClick={() => onJumpToDay(day.date)}
+                  type="button"
+                >
+                  +{dayVisits.length - 3}
+                </button>
+              ) : null}
+              {day.window && dayVisits.length === 0 ? (
+                <Button
+                  aria-label={`Agendar visita em ${formatAgendaDayHeader(day.date)}`}
+                  className="mt-1 size-6 p-0"
+                  onClick={() => onSchedule(day.date)}
+                  size="icon"
+                  type="button"
+                  variant="ghost"
+                >
+                  <CalendarPlus aria-hidden="true" size={14} />
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function AgendaGrid({
+  data,
+  onJumpToDay,
+  onOpenVisit,
+  onSchedule,
+}: AgendaGridProps) {
+  const days =
+    data.state.view === 'week'
+      ? buildWeekDays(data.state.date, data.hours, data.holidays)
+      : [dayFor(data.state.date, data.hours, data.holidays)];
+
+  if (data.state.view === 'month') {
+    return (
+      <MonthGrid
+        data={data}
+        onJumpToDay={onJumpToDay}
+        onOpenVisit={onOpenVisit}
+        onSchedule={onSchedule}
+        visits={data.visits}
+      />
+    );
+  }
+
+  return (
+    <TimeGrid
+      data={data}
+      days={days}
+      onOpenVisit={onOpenVisit}
+      onSchedule={onSchedule}
+      view={data.state.view}
+      visits={data.visits}
+    />
+  );
+}

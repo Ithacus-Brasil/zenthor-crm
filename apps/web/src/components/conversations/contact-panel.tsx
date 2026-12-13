@@ -3,10 +3,12 @@
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { Trophy, X, XCircle } from 'lucide-react';
+import { CalendarPlus, Trophy, X, XCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { WonDialog } from '@/components/pipeline/won-dialog';
+import { VisitDetails } from '@/components/visits/visit-details';
+import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,6 +40,9 @@ import type {
   PipelineCardData,
   PipelineLostReasonOption,
 } from '@/lib/pipeline/page-data';
+import { formatAgendaTime } from '@/lib/agenda/calendar';
+import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
+import type { VisitContactOption } from '@/lib/visits/types';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type ContactPanelProps = {
@@ -49,6 +54,9 @@ type ContactPanelProps = {
   tags: ConversationTagOption[];
   canReassign: boolean;
   currentUserRoleKey: string;
+  currentUserId: string;
+  scheduledVisit: AgendaVisit | null;
+  visitDialogData: VisitDialogData;
   onContactUpdated: () => void;
 };
 
@@ -78,6 +86,21 @@ function valueForAssignee(conversation: ConversationListRow) {
   const contact = conversation.contact;
   if (contact?.assignee_kind === 'ai') return 'IA';
   return contact?.assignee?.full_name ?? ptBR.contacts.unknown;
+}
+
+function conversationVisitLabel(value: string) {
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).formatToParts(new Date(value));
+  const weekday = parts
+    .find((part) => part.type === 'weekday')
+    ?.value.replace(/\.$/, '');
+  const day = parts.find((part) => part.type === 'day')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  return `Visita: ${weekday?.charAt(0).toLocaleUpperCase('pt-BR')}${weekday?.slice(1)} ${day}/${month}, ${formatAgendaTime(value)}`;
 }
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
@@ -350,15 +373,36 @@ export function ContactPanel({
   tags,
   canReassign,
   currentUserRoleKey,
+  currentUserId,
+  scheduledVisit,
+  visitDialogData,
   onContactUpdated,
 }: ContactPanelProps) {
   const router = useRouter();
   const [lostOpen, setLostOpen] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
+  const [visitDialogOpen, setVisitDialogOpen] = useState(false);
+  const [rescheduleVisit, setRescheduleVisit] = useState<AgendaVisit | null>(
+    null,
+  );
+  const [selectedVisit, setSelectedVisit] = useState<AgendaVisit | null>(
+    scheduledVisit,
+  );
+  const [visitDetailsOpen, setVisitDetailsOpen] = useState(false);
   useEffect(() => {
     setLostOpen(false);
     setWonOpen(false);
+    setVisitDialogOpen(false);
+    setRescheduleVisit(null);
+    setVisitDetailsOpen(false);
   }, [conversation?.contact?.id]);
+  useEffect(() => {
+    if (scheduledVisit) {
+      setSelectedVisit(scheduledVisit);
+    } else if (!visitDetailsOpen) {
+      setSelectedVisit(null);
+    }
+  }, [scheduledVisit, visitDetailsOpen]);
 
   if (!conversation?.contact) {
     return <aside aria-label="Dados do contato" className="h-full bg-branco" />;
@@ -390,6 +434,13 @@ export function ContactPanel({
     modelId: contact.model_interest_id,
     model: contact.model?.model ?? null,
     conversation: null,
+  };
+  const visitContact: VisitContactOption = {
+    id: contact.id,
+    name: contact.name,
+    phone: contact.phone_e164,
+    modelInterestId: contact.model_interest_id,
+    assigneeUserId: contact.assignee_user_id,
   };
 
   function refreshContact() {
@@ -484,6 +535,29 @@ export function ContactPanel({
       </div>
 
       <div className="shrink-0 border-t border-fio p-4">
+        {selectedVisit ? (
+          <button
+            className="mb-3 w-full rounded-control border border-fio px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-faixa"
+            onClick={() => setVisitDetailsOpen(true)}
+            type="button"
+          >
+            {conversationVisitLabel(selectedVisit.starts_at)}
+          </button>
+        ) : !isWon ? (
+          <Button
+            className="mb-3 w-full gap-2"
+            onClick={() => {
+              setRescheduleVisit(null);
+              setVisitDialogOpen(true);
+            }}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <CalendarPlus aria-hidden="true" size={16} />
+            Agendar visita
+          </Button>
+        ) : null}
         {!isWon && !isLost ? (
           <div className="mb-3 grid grid-cols-2 gap-2">
             <Button
@@ -548,6 +622,49 @@ export function ContactPanel({
           }}
           open
           products={products}
+        />
+      ) : null}
+      {visitDialogOpen ? (
+        <VisitDialog
+          canReassign={visitDialogData.canReassign}
+          contact={visitContact}
+          currentUserId={currentUserId}
+          defaultM6Enabled={visitDialogData.defaultM6Enabled}
+          holidays={visitDialogData.holidays}
+          hours={visitDialogData.hours}
+          m5At={visitDialogData.m5At}
+          m5Enabled={visitDialogData.m5Enabled}
+          m6MinutesBefore={visitDialogData.m6MinutesBefore}
+          mode={rescheduleVisit ? 'reschedule' : 'create'}
+          onOpenChange={(open) => {
+            setVisitDialogOpen(open);
+            if (!open) setRescheduleVisit(null);
+          }}
+          onSuccess={() => {
+            setVisitDialogOpen(false);
+            setRescheduleVisit(null);
+            refreshContact();
+          }}
+          open
+          profiles={visitDialogData.profiles}
+          products={visitDialogData.products}
+          visit={rescheduleVisit ?? undefined}
+        />
+      ) : null}
+      {selectedVisit ? (
+        <VisitDetails
+          onOpenChange={(open) => {
+            setVisitDetailsOpen(open);
+            if (!open) setSelectedVisit(null);
+          }}
+          onReschedule={() => {
+            setRescheduleVisit(selectedVisit);
+            setVisitDetailsOpen(false);
+            setVisitDialogOpen(true);
+          }}
+          onUpdated={refreshContact}
+          open={visitDetailsOpen}
+          visit={selectedVisit}
         />
       ) : null}
     </aside>

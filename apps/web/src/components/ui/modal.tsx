@@ -13,6 +13,7 @@ import {
   DialogHeader as DialogHeaderBase,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 type ModalHeaderProps = {
   subtitle?: string;
@@ -108,6 +109,8 @@ type ModalProps = {
   confirmForm?: string;
   confirmLabel?: string;
   confirmType?: 'button' | 'reset' | 'submit';
+  contentClassName?: string;
+  hideFooter?: boolean;
   info?: ReactNode;
   onConfirm?: () => void;
   onOpenChange: (open: boolean) => void;
@@ -126,6 +129,8 @@ function Modal({
   confirmForm,
   confirmLabel,
   confirmType,
+  contentClassName,
+  hideFooter = false,
   info,
   onConfirm,
   onOpenChange,
@@ -140,11 +145,10 @@ function Modal({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className={
-          scrollableBody
-            ? 'flex max-h-[90vh] flex-col overflow-hidden'
-            : undefined
-        }
+        className={cn(
+          scrollableBody && 'flex max-h-[90vh] flex-col overflow-hidden',
+          contentClassName,
+        )}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           const preferredTarget = returnFocusRef?.current;
@@ -174,17 +178,19 @@ function Modal({
             {children}
           </>
         )}
-        <div className={scrollableBody ? 'shrink-0' : undefined}>
-          <ModalFooter
-            cancelDisabled={cancelDisabled}
-            cancelLabel={cancelLabel}
-            confirmDisabled={confirmDisabled}
-            confirmForm={confirmForm}
-            confirmLabel={confirmLabel}
-            confirmType={confirmType}
-            onConfirm={onConfirm}
-          />
-        </div>
+        {hideFooter ? null : (
+          <div className={scrollableBody ? 'shrink-0' : undefined}>
+            <ModalFooter
+              cancelDisabled={cancelDisabled}
+              cancelLabel={cancelLabel}
+              confirmDisabled={confirmDisabled}
+              confirmForm={confirmForm}
+              confirmLabel={confirmLabel}
+              confirmType={confirmType}
+              onConfirm={onConfirm}
+            />
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

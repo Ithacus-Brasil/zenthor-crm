@@ -3,8 +3,10 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OpeningHours } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { ContactRecord, ContactStageStepper } from './contact-record';
+import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 
 const {
   refresh,
@@ -14,6 +16,9 @@ const {
   updateAssignee,
   updateModel,
   updateStage,
+  scheduleVisit,
+  rescheduleVisit,
+  searchVisitContacts,
 } = vi.hoisted(() => ({
   refresh: vi.fn(),
   addNote: vi.fn(),
@@ -22,6 +27,9 @@ const {
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
   updateStage: vi.fn(),
+  scheduleVisit: vi.fn(),
+  rescheduleVisit: vi.fn(),
+  searchVisitContacts: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -35,6 +43,16 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
   updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  cancelVisitAction: vi.fn(),
+  confirmVisitAction: vi.fn(),
+  markVisitAttendedAction: vi.fn(),
+  markVisitNoShowAction: vi.fn(),
+  rescheduleVisitAction: rescheduleVisit,
+  scheduleVisitAction: scheduleVisit,
+  searchVisitContactsAction: searchVisitContacts,
 }));
 
 vi.mock('@/components/pipeline/lost-dialog', () => ({
@@ -146,6 +164,30 @@ const contact = {
   recovery_date: null,
 } as unknown as ContactRecordProps['contact'];
 
+const openingHours: OpeningHours = [
+  { weekday: 0, opensAt: null, closesAt: null, closed: true },
+  { weekday: 1, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 2, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 3, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 4, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 5, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 6, opensAt: '08:00', closesAt: '12:00', closed: false },
+];
+const visitDialogData: VisitDialogData = {
+  canReassign: true,
+  currentUserId: 'seller-1',
+  defaultM6Enabled: false,
+  holidays: [],
+  hours: openingHours,
+  m5At: '08:00',
+  m5Enabled: true,
+  m6MinutesBefore: 30,
+  profiles: [{ id: 'seller-1', fullName: 'Eduardo Ferreira' }],
+  products: [
+    { id: 'product-1', brand: 'Zenthor', model: 'ZTX', version: 'Pro' },
+  ],
+};
+
 const baseProps = {
   activityLookups: {
     profiles: { 'seller-1': 'Eduardo Ferreira' },
@@ -192,6 +234,8 @@ const baseProps = {
   availableTags: [],
   sales: [],
   salesConversationId: 'conversation-1',
+  visitDialogData,
+  nextVisit: null,
   canReassign: true,
   canClaim: false,
   updateAction: vi.fn().mockResolvedValue({ ok: true }),
@@ -384,6 +428,74 @@ describe('ContactRecord header actions', () => {
     expect(screen.getByTestId('won-dialog-model').textContent).toBe(
       'Zenthor ZTX Sport',
     );
+  });
+
+  it('opens visit scheduling from the Próxima visita card', async () => {
+    const user = userEvent.setup();
+    renderRecord();
+
+    expect(screen.getByText('Nenhuma visita agendada.')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Agendar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).getByText('Mariana Costa'),
+    ).not.toBeNull();
+  });
+
+  it('opens visit details from Registrar visita', async () => {
+    const nextVisit = {
+      id: 'visit-1',
+      contact_id: contact.id,
+      seller_id: 'seller-1',
+      product_id: 'product-1',
+      starts_at: '2026-12-16T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: 'Test ride',
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: {
+        id: contact.id,
+        name: 'Mariana Costa',
+        phone: '+5511994621347',
+        modelInterestId: 'product-1',
+        assigneeUserId: 'seller-1',
+        conversationId: 'conversation-1',
+      },
+      productModel: 'ZTX Pro',
+      sellerName: 'Eduardo Ferreira',
+      scheduledMessages: [],
+    } as unknown as AgendaVisit;
+    const user = userEvent.setup();
+    renderRecord({
+      nextVisit: {
+        ...nextVisit,
+        scheduledMessages: [
+          {
+            id: 'message-1',
+            code: 'M5',
+            scheduled_for: '2026-12-15T12:30:00.000Z',
+            status: 'scheduled',
+            skip_reason: null,
+          },
+        ],
+      },
+      visitDialogData: { ...visitDialogData, m5At: '09:30' },
+    });
+
+    expect(
+      screen.getByText('Confirmação às 9h30 do dia: Automática'),
+    ).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Registrar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Detalhes da visita' }),
+    ).not.toBeNull();
   });
 });
 

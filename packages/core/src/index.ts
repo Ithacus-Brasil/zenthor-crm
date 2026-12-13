@@ -8,6 +8,7 @@ export {
   parseBRL,
   zonedDayKey,
 } from './intl.js';
+export { zonedLocalDayKey, zonedLocalTimeToDate } from './zoned-time.js';
 export {
   type Holiday,
   type OpeningHours,

@@ -935,6 +935,8 @@ export const ptBR = {
       stageChanged: 'Etapa alterada',
       assigned: 'Responsável alterado',
       visitScheduled: 'Visita agendada',
+      visitRescheduled: 'Visita remarcada',
+      visitConfirmed: 'Visita confirmada',
       visitAttended: 'Visita realizada',
       visitNoShow: 'Visita sem comparecimento',
       visitCancelled: 'Visita cancelada',

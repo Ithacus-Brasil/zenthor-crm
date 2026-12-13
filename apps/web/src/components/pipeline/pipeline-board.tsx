@@ -15,6 +15,7 @@ import {
 import { moveContactStageAction } from '@/app/(app)/pipeline/actions';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { WonDialog } from '@/components/pipeline/won-dialog';
+import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LeadCard } from '@/components/ui/lead-card';
@@ -34,6 +35,7 @@ import {
   stalledDays,
 } from '@/lib/pipeline/board';
 import type { PipelineCardData, PipelineData } from '@/lib/pipeline/page-data';
+import type { VisitDialogData } from '@/lib/agenda/page-data';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +43,7 @@ type FilterKey = 'q' | 'responsavel' | 'origem' | 'modelo' | 'etiqueta';
 type DialogState =
   | { type: 'won'; contact: PipelineCardData }
   | { type: 'lost'; contact: PipelineCardData }
+  | { type: 'schedule'; contact: PipelineCardData }
   | null;
 
 const filterKeys: FilterKey[] = [
@@ -51,7 +54,13 @@ const filterKeys: FilterKey[] = [
   'etiqueta',
 ];
 
-export function PipelineBoard({ data }: { data: PipelineData }) {
+export function PipelineBoard({
+  data,
+  visitDialogData,
+}: {
+  data: PipelineData;
+  visitDialogData: VisitDialogData;
+}) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [cards, setCards] = useState(data.openCards);
@@ -165,7 +174,10 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
     bannerTimer.current = setTimeout(() => setErrorBanner(null), 6000);
   }
 
-  function openDialog(type: 'won' | 'lost', contact: PipelineCardData) {
+  function openDialog(
+    type: 'won' | 'lost' | 'schedule',
+    contact: PipelineCardData,
+  ) {
     dialogActive.current = true;
     setDialog({ type, contact });
   }
@@ -579,6 +591,12 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
                     onMarkLost={() => openDialog('lost', card)}
                     onMarkWon={() => openDialog('won', card)}
                     onMoveStage={(stageId) => void moveCard(card.id, stageId)}
+                    onScheduleVisit={
+                      data.stages.find(({ id }) => id === card.stageId)
+                        ?.system_kind === 'won'
+                        ? undefined
+                        : () => openDialog('schedule', card)
+                    }
                     source={card.sourceLabel}
                     stages={data.stages}
                     stagnantDays={stalledDays(card.stageEnteredAt) ?? undefined}
@@ -743,6 +761,36 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
           open
           products={data.products}
           reasons={data.lostReasons}
+        />
+      ) : null}
+      {dialog?.type === 'schedule' ? (
+        <VisitDialog
+          canReassign={visitDialogData.canReassign}
+          contact={{
+            id: dialog.contact.id,
+            name: dialog.contact.name,
+            phone: dialog.contact.phone,
+            modelInterestId: dialog.contact.modelId,
+            assigneeUserId: dialog.contact.assigneeUserId ?? null,
+          }}
+          currentUserId={visitDialogData.currentUserId}
+          defaultM6Enabled={visitDialogData.defaultM6Enabled}
+          holidays={visitDialogData.holidays}
+          hours={visitDialogData.hours}
+          m5At={visitDialogData.m5At}
+          m5Enabled={visitDialogData.m5Enabled}
+          m6MinutesBefore={visitDialogData.m6MinutesBefore}
+          mode="create"
+          onOpenChange={(open) => {
+            if (!open) closeDialog();
+          }}
+          onSuccess={() => {
+            closeDialog();
+            router.refresh();
+          }}
+          open
+          profiles={visitDialogData.profiles}
+          products={visitDialogData.products}
         />
       ) : null}
     </div>

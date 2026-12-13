@@ -10,6 +10,7 @@ describe('describeActivity', () => {
     ['stage_changed', 'Etapa alterada: — → —'],
     ['assigned', 'Responsável alterado'],
     ['visit_scheduled', 'Visita agendada'],
+    ['visit_confirmed', 'Visita confirmada'],
     ['visit_attended', 'Visita realizada'],
     ['visit_no_show', 'Visita sem comparecimento'],
     ['visit_cancelled', 'Visita cancelada'],
@@ -30,6 +31,82 @@ describe('describeActivity', () => {
       expect(describeActivity({ type, payload: {} }).title).toBe(title);
     },
   );
+
+  it('describes scheduled and rescheduled visits with date, model, and seller', () => {
+    const payload = {
+      starts_at: '2026-12-16T13:00:00.000Z',
+      seller_id: 'seller-1',
+      product_id: 'product-1',
+    };
+    const lookups = {
+      profiles: { 'seller-1': 'Ana Costa' },
+      products: { 'product-1': 'ZTX Pro' },
+    };
+
+    expect(
+      describeActivity({ type: 'visit_scheduled', payload }, lookups),
+    ).toEqual({
+      title: 'Visita agendada',
+      detail: '16/12 às 10:00 · ZTX Pro · com Ana Costa',
+    });
+    expect(
+      describeActivity(
+        {
+          type: 'visit_scheduled',
+          payload: { ...payload, rescheduled_from: 'visit-old' },
+        },
+        lookups,
+      ),
+    ).toEqual({
+      title: 'Visita remarcada',
+      detail: '16/12 às 10:00 · ZTX Pro · com Ana Costa',
+    });
+  });
+
+  it('describes visit confirmation, outcomes, and cancellation reason', () => {
+    const lookups = {
+      visits: {
+        'visit-1': { startsAt: '2026-12-16T13:00:00.000Z' },
+      },
+    };
+
+    expect(
+      describeActivity(
+        { type: 'visit_confirmed', payload: { visit_id: 'visit-1' } },
+        lookups,
+      ),
+    ).toEqual({
+      title: 'Visita confirmada',
+      detail: '16/12 às 10:00',
+    });
+    expect(
+      describeActivity(
+        { type: 'visit_attended', payload: { visit_id: 'visit-1' } },
+        lookups,
+      ),
+    ).toEqual({
+      title: 'Visita realizada',
+      detail: '16/12 às 10:00',
+    });
+    expect(
+      describeActivity({
+        type: 'visit_no_show',
+        payload: { visit_id: 'visit-1', task_id: 'task-1' },
+      }),
+    ).toEqual({
+      title: 'Visita sem comparecimento',
+      detail: 'Não veio · tarefa de reagendamento criada',
+    });
+    expect(
+      describeActivity({
+        type: 'visit_cancelled',
+        payload: { visit_id: 'visit-1', reason: 'Cliente pediu outra data' },
+      }),
+    ).toEqual({
+      title: 'Visita cancelada',
+      detail: 'Motivo: Cliente pediu outra data',
+    });
+  });
 
   it('describes stage and assignment changes using friendly names', () => {
     expect(

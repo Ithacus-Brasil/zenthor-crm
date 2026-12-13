@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VisitDialog } from './visit-dialog';
+import type { OpeningHours } from '@zenthor/core';
+import type {
+  AgendaProductOption,
+  AgendaProfileOption,
+  AgendaVisit,
+} from '@/lib/agenda/page-data';
+import type { VisitContactOption } from '@/lib/visits/types';
+
+const { rescheduleVisit, scheduleVisit, searchContacts } = vi.hoisted(() => ({
+  rescheduleVisit: vi.fn(),
+  scheduleVisit: vi.fn(),
+  searchContacts: vi.fn(),
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  rescheduleVisitAction: rescheduleVisit,
+  scheduleVisitAction: scheduleVisit,
+  searchVisitContactsAction: searchContacts,
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-14T12:00:00.000Z'));
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  scheduleVisit.mockResolvedValue({ ok: true, visitId: 'visit-1' });
+  rescheduleVisit.mockResolvedValue({ ok: true, visitId: 'visit-2' });
+  searchContacts.mockResolvedValue({ contacts: [] });
+});
+
+const hours: OpeningHours = [
+  { weekday: 0, opensAt: null, closesAt: null, closed: true },
+  { weekday: 1, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 2, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 3, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 4, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 5, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 6, opensAt: '08:00', closesAt: '12:00', closed: false },
+];
+
+const contact: VisitContactOption = {
+  assigneeUserId: 'user-1',
+  id: 'contact-1',
+  modelInterestId: 'product-1',
+  name: 'Mariana Costa',
+  phone: '+5511999001008',
+};
+
+const profiles: AgendaProfileOption[] = [
+  { id: 'user-1', fullName: 'Ana Costa' },
+  { id: 'user-2', fullName: 'Paulo Lima' },
+];
+
+const products: AgendaProductOption[] = [
+  {
+    id: 'product-1',
+    brand: 'Zenthor',
+    model: 'ZTX',
+    version: 'Premium',
+  },
+];
+
+function renderDialog(
+  overrides: Partial<ComponentProps<typeof VisitDialog>> = {},
+) {
+  return render(
+    <VisitDialog
+      canReassign
+      contact={contact}
+      currentUserId="user-1"
+      defaultM6Enabled
+      holidays={[]}
+      hours={hours}
+      initialDate="2026-12-14"
+      initialTime="10:00"
+      m5At="08:00"
+      m5Enabled
+      m6MinutesBefore={30}
+      mode="create"
+      onOpenChange={vi.fn()}
+      onSuccess={vi.fn()}
+      open
+      profiles={profiles}
+      products={products}
+      {...overrides}
+    />,
+  );
+}
+
+describe('VisitDialog', () => {
+  it('previews same-day confirmation and the under-two-hours reminder', () => {
+    renderDialog();
+
+    expect(
+      screen.getByText(
+        'Confirmação das 08:00: não será enviada (visita no mesmo dia)',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'Lembrete 30 min antes: não será enviado (menos de 2 h de antecedência)',
+      ),
+    ).not.toBeNull();
+    expect(screen.getByText('O lead vai para Visita agendada.')).not.toBeNull();
+  });
+
+  it('previews automatic next-day confirmation and an enabled reminder', () => {
+    renderDialog({
+      initialDate: '2026-12-15',
+    });
+
+    expect(
+      screen.getByText('Confirmação às 08:00 do dia: automática'),
+    ).not.toBeNull();
+    expect(screen.getByText('Lembrete 30 min antes: ligado')).not.toBeNull();
+  });
+
+  it('shows the no-send preview when less than two hours remain', () => {
+    renderDialog({ initialTime: '10:30' });
+
+    expect(
+      screen.getByText(
+        'Lembrete 30 min antes: não será enviado (menos de 2 h de antecedência)',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('keeps the seller fixed to the current user when reassignment is unavailable', () => {
+    renderDialog({ canReassign: false });
+
+    const seller = screen.getByRole('combobox', { name: 'Vendedor' });
+    expect(seller.getAttribute('disabled')).not.toBeNull();
+    expect(seller.textContent).toBe('Ana Costa');
+  });
+
+  it('keeps the reschedule model, duration, and notes read-only', () => {
+    const visit = {
+      id: 'visit-2',
+      starts_at: '2026-12-15T13:00:00.000Z',
+      duration_min: 90,
+      seller_id: 'user-2',
+      product_id: 'product-1',
+      productModel: 'ZTX Premium',
+      send_reminder_m6: true,
+      notes: 'Confirmar entrada lateral',
+      contact: null,
+    } as unknown as AgendaVisit;
+
+    renderDialog({
+      contact: undefined,
+      initialDate: undefined,
+      initialTime: undefined,
+      mode: 'reschedule',
+      visit,
+    });
+
+    expect(screen.getByText('90 min')).not.toBeNull();
+    expect(screen.getByText('ZTX Premium')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Observações' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.queryByText('O lead vai para Visita agendada.')).toBeNull();
+  });
+});

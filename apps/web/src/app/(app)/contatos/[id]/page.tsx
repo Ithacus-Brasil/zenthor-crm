@@ -5,6 +5,10 @@ import { notFound } from 'next/navigation';
 import { contactRecordIdSchema } from '@/lib/contacts/schemas';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { createClient } from '@/lib/supabase/server';
+import {
+  loadNextScheduledVisit,
+  loadVisitDialogData,
+} from '@/lib/agenda/page-data';
 import type { ActivityLookups } from '@/lib/contacts/activities';
 import type { PipelineProductOption } from '@/lib/pipeline/page-data';
 import type { ContactFormProduct } from '@/components/contacts/contact-form';
@@ -42,6 +46,11 @@ export default async function ContactPage({
   if (!contact) {
     notFound();
   }
+
+  const [visitDialogData, nextVisit] = await Promise.all([
+    loadVisitDialogData(supabase, user.id, user.permissions),
+    loadNextScheduledVisit(supabase, contact.id),
+  ]);
 
   const [
     activitiesResult,
@@ -103,6 +112,28 @@ export default async function ContactPage({
       .limit(1)
       .maybeSingle(),
   ]);
+
+  const activityVisitIds = [
+    ...new Set(
+      (activitiesResult.data ?? []).flatMap(({ payload }) => {
+        if (
+          typeof payload !== 'object' ||
+          payload === null ||
+          Array.isArray(payload)
+        ) {
+          return [];
+        }
+        return typeof payload.visit_id === 'string' ? [payload.visit_id] : [];
+      }),
+    ),
+  ];
+  const activityVisitsResult =
+    activityVisitIds.length > 0
+      ? await supabase
+          .from('visits')
+          .select('id, starts_at')
+          .in('id', activityVisitIds)
+      : { data: [], error: null };
 
   const profiles = profilesResult.data ?? [];
   const allStages = stagesResult.data ?? [];
@@ -222,6 +253,12 @@ export default async function ContactPage({
       allStages.map((stage) => [stage.id, stage.name]),
     ),
     products: productLabels,
+    visits: Object.fromEntries(
+      (activityVisitsResult.data ?? []).map((visit) => [
+        visit.id,
+        { startsAt: visit.starts_at },
+      ]),
+    ),
     variants: Object.fromEntries(
       variants.map((variant) => [variant.id, variant.color]),
     ),
@@ -238,6 +275,7 @@ export default async function ContactPage({
   };
   const loadError = [
     activitiesResult.error,
+    activityVisitsResult.error,
     profilesResult.error,
     stagesResult.error,
     productsResult.error,
@@ -322,6 +360,8 @@ export default async function ContactPage({
       profiles={activeProfiles}
       sales={contactSales}
       salesConversationId={salesConversationResult.data?.id ?? null}
+      visitDialogData={visitDialogData}
+      nextVisit={nextVisit}
       showTagsNotice={aviso === 'etiquetas'}
       sourceDetails={activeDetails}
       stages={activeStages}

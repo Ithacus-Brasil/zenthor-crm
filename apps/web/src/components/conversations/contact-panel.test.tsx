@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactPanel } from './contact-panel';
+import type { OpeningHours } from '@zenthor/core';
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type {
   ConversationProductOption,
   ConversationStageOption,
 } from '@/lib/conversations/page-data';
+import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 
 const {
   addContactTag,
@@ -16,6 +24,9 @@ const {
   updateAssignee,
   updateModel,
   updateStage,
+  scheduleVisit,
+  rescheduleVisit,
+  searchVisitContacts,
   refresh,
 } = vi.hoisted(() => ({
   addContactTag: vi.fn(),
@@ -23,6 +34,9 @@ const {
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
   updateStage: vi.fn(),
+  scheduleVisit: vi.fn(),
+  rescheduleVisit: vi.fn(),
+  searchVisitContacts: vi.fn(),
   refresh: vi.fn(),
 }));
 
@@ -37,6 +51,16 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
   updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  cancelVisitAction: vi.fn(),
+  confirmVisitAction: vi.fn(),
+  markVisitAttendedAction: vi.fn(),
+  markVisitNoShowAction: vi.fn(),
+  rescheduleVisitAction: rescheduleVisit,
+  scheduleVisitAction: scheduleVisit,
+  searchVisitContactsAction: searchVisitContacts,
 }));
 
 vi.mock('@/components/pipeline/lost-dialog', () => ({
@@ -95,10 +119,19 @@ vi.mock('@/components/pipeline/won-dialog', async () => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   refresh.mockReset();
 });
 
@@ -156,28 +189,63 @@ const panelProducts: ConversationProductOption[] = [
   },
 ];
 
+const visitHours: OpeningHours = [
+  { weekday: 0, opensAt: null, closesAt: null, closed: true },
+  { weekday: 1, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 2, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 3, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 4, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 5, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 6, opensAt: '08:00', closesAt: '12:00', closed: false },
+];
+
+const visitDialogData: VisitDialogData = {
+  canReassign: true,
+  currentUserId: 'user-1',
+  defaultM6Enabled: false,
+  holidays: [],
+  hours: visitHours,
+  m5At: '08:00',
+  m5Enabled: true,
+  m6MinutesBefore: 30,
+  profiles: [{ id: 'user-1', fullName: 'Ana' }],
+  products: panelProducts.map(({ id, brand, model, version }) => ({
+    id,
+    brand,
+    model,
+    version,
+  })),
+};
+
 type PanelRenderOptions = {
   conversation?: ConversationListRow;
+  scheduledVisit?: AgendaVisit | null;
   currentUserRoleKey?: string;
   canReassign?: boolean;
   stages?: ConversationStageOption[];
   products?: ConversationProductOption[];
+  visitDialogData?: VisitDialogData;
   onContactUpdated?: () => void;
 };
 
 function panelElement({
   conversation = row,
   currentUserRoleKey = 'manager',
+  scheduledVisit = null,
   canReassign = true,
   stages = panelStages,
   products = panelProducts,
+  visitDialogData: data = visitDialogData,
   onContactUpdated = vi.fn(),
 }: PanelRenderOptions = {}) {
   return (
     <ContactPanel
       canReassign={canReassign}
       conversation={conversation}
+      currentUserId={data.currentUserId}
       currentUserRoleKey={currentUserRoleKey}
+      scheduledVisit={scheduledVisit}
+      visitDialogData={data}
       onContactUpdated={onContactUpdated}
       products={products}
       lostReasons={[
@@ -219,6 +287,57 @@ describe('ContactPanel', () => {
     expect(screen.getByText('Prioridade')).not.toBeNull();
     expect(
       screen.getByRole('button', { name: 'Remover etiqueta: Prioridade' }),
+    ).not.toBeNull();
+  });
+
+  it('opens a fixed-contact visit dialog from the contact panel', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Agendar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).getByText('Mariana'),
+    ).not.toBeNull();
+  });
+
+  it('opens visit details from the scheduled-visit line', async () => {
+    const visit = {
+      id: 'visit-1',
+      contact_id: 'contact-1',
+      seller_id: 'user-1',
+      product_id: null,
+      starts_at: '2026-12-16T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: {
+        id: 'contact-1',
+        name: 'Mariana',
+        phone: '+5511999001008',
+        modelInterestId: null,
+        assigneeUserId: 'user-1',
+        conversationId: 'conversation-1',
+      },
+      productModel: null,
+      sellerName: 'Ana',
+      scheduledMessages: [],
+    } as unknown as AgendaVisit;
+    const user = userEvent.setup();
+    renderPanel({ scheduledVisit: visit });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Visita: Qua 16/12, 10h' }),
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Detalhes da visita' }),
     ).not.toBeNull();
   });
 

@@ -1,0 +1,177 @@
+// @vitest-environment jsdom
+
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VisitDetails } from './visit-details';
+import type { AgendaVisit } from '@/lib/agenda/page-data';
+
+const actions = vi.hoisted(() => ({
+  cancel: vi.fn(),
+  confirm: vi.fn(),
+  attended: vi.fn(),
+  noShow: vi.fn(),
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  cancelVisitAction: actions.cancel,
+  confirmVisitAction: actions.confirm,
+  markVisitAttendedAction: actions.attended,
+  markVisitNoShowAction: actions.noShow,
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-14T12:00:00.000Z'));
+  actions.cancel.mockResolvedValue({ ok: true });
+  actions.confirm.mockResolvedValue({ ok: true });
+  actions.attended.mockResolvedValue({ ok: true });
+  actions.noShow.mockResolvedValue({ ok: true });
+});
+
+const visit: AgendaVisit = {
+  id: 'visit-1',
+  contact_id: 'contact-1',
+  seller_id: 'seller-1',
+  product_id: 'product-1',
+  starts_at: '2026-12-15T13:00:00.000Z',
+  duration_min: 60,
+  status: 'scheduled',
+  confirmed_at: null,
+  notes: 'Test ride',
+  send_reminder_m6: false,
+  cancel_reason: null,
+  contact: {
+    id: 'contact-1',
+    name: 'Mariana Costa',
+    phone: '+5511994621347',
+    modelInterestId: 'product-1',
+    assigneeUserId: 'seller-1',
+    conversationId: 'conversation-1',
+  },
+  productModel: 'ZTX Pro',
+  sellerName: 'Eduardo Ferreira',
+  scheduledMessages: [],
+};
+
+function renderDetails(overrides: Partial<AgendaVisit> = {}) {
+  const onOpenChange = vi.fn();
+  const onReschedule = vi.fn();
+  const onUpdated = vi.fn();
+  render(
+    <VisitDetails
+      onOpenChange={onOpenChange}
+      onReschedule={onReschedule}
+      onUpdated={onUpdated}
+      open
+      visit={{ ...visit, ...overrides }}
+    />,
+  );
+  return { onOpenChange, onReschedule, onUpdated };
+}
+
+describe('VisitDetails', () => {
+  it('shows scheduled actions but hides outcomes before the visit date', () => {
+    renderDetails();
+
+    expect(screen.getByRole('button', { name: 'Confirmar' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Remarcar' })).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Cancelar visita' }),
+    ).not.toBeNull();
+    expect(screen.getByText('Lembrete 30 min antes: desligado')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Compareceu' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Não veio' })).toBeNull();
+  });
+
+  it('passes a reschedule request to the parent dialog', () => {
+    const { onReschedule } = renderDetails();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remarcar' }));
+
+    expect(onReschedule).toHaveBeenCalledOnce();
+  });
+
+  it('shows outcome actions on the scheduled local visit date', () => {
+    renderDetails({ starts_at: '2026-12-14T13:00:00.000Z' });
+
+    expect(screen.getByRole('button', { name: 'Compareceu' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Não veio' })).not.toBeNull();
+  });
+
+  it('hides scheduled actions for completed visits', () => {
+    renderDetails({ status: 'attended' });
+
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remarcar' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar visita' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Compareceu' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Não veio' })).toBeNull();
+    expect(screen.getByText('Compareceu')).not.toBeNull();
+  });
+
+  it('shows confirmation time instead of the Confirmar action', () => {
+    renderDetails({ confirmed_at: '2026-12-14T13:20:00.000Z' });
+
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    expect(screen.getByText('Confirmada em 14/12 10:20')).not.toBeNull();
+  });
+
+  it('shows the rescheduling-task toast after a successful no-show', async () => {
+    const { onUpdated } = renderDetails({
+      starts_at: '2026-12-14T13:00:00.000Z',
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Não veio' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('status').textContent).toContain(
+      'Não veio. Tarefa de reagendamento criada.',
+    );
+    expect(actions.noShow).toHaveBeenCalledWith('visit-1');
+    expect(onUpdated).toHaveBeenCalledOnce();
+  });
+
+  it('opens the optional-reason cancellation confirmation', () => {
+    renderDetails();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Cancelar visita' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('textbox', { name: 'Motivo (opcional)' }),
+    ).not.toBeNull();
+  });
+
+  it('closes the details after a successful confirmation', async () => {
+    const { onOpenChange, onUpdated } = renderDetails();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(actions.confirm).toHaveBeenCalledWith('visit-1');
+    expect(onUpdated).toHaveBeenCalledOnce();
+  });
+});

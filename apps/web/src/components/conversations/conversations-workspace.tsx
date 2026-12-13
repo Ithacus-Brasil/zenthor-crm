@@ -35,6 +35,7 @@ import type {
   ConversationTagOption,
 } from '@/lib/conversations/page-data';
 import type { PipelineLostReasonOption } from '@/lib/pipeline/page-data';
+import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import { mergeRealtimeMessage } from '@/lib/conversations/message-reducer';
 import {
   conversationMediaStoragePath,
@@ -76,6 +77,8 @@ type ConversationsWorkspaceProps = {
   lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   selectedConversation: ConversationListRow | null;
+  selectedVisit: AgendaVisit | null;
+  visitDialogData: VisitDialogData;
   initialMessages: ConversationMessageRow[];
   initialMessageCursor: { createdAt: string; seq: number } | null;
   hasMoreMessages: boolean;
@@ -343,6 +346,8 @@ export function ConversationsWorkspace({
   lostReasons,
   tags,
   selectedConversation,
+  selectedVisit,
+  visitDialogData,
   initialMessages,
   initialMessageCursor,
   hasMoreMessages: initialHasMoreMessages,
@@ -1546,6 +1551,9 @@ export function ConversationsWorkspace({
         canReassign={canReassign}
         conversation={activeConversation ?? null}
         currentUserRoleKey={currentUserRoleKey}
+        currentUserId={visitDialogData.currentUserId}
+        scheduledVisit={selectedVisit}
+        visitDialogData={visitDialogData}
         onContactUpdated={() =>
           activeConversation
             ? void refreshConversation(activeConversation.id).catch(() =>

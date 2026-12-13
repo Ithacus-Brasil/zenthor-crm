@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
 import { Tag } from '@/components/ui/tag';
+import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -61,6 +62,7 @@ import type {
   PipelineLostReasonOption,
   PipelineProductOption,
 } from '@/lib/pipeline/page-data';
+import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import { saoPauloToday } from '@/lib/pipeline/board';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -120,6 +122,8 @@ type ContactRecordProps = {
   availableTags: ContactFormTag[];
   sales: ContactSale[];
   salesConversationId: string | null;
+  visitDialogData: VisitDialogData;
+  nextVisit: AgendaVisit | null;
   canReassign: boolean;
   canClaim: boolean;
   updateAction: ContactFormAction;
@@ -396,6 +400,7 @@ function iconForActivity(type: ContactActivity['type']): LucideIcon {
     case 'opt_out':
       return Ban;
     case 'visit_scheduled':
+    case 'visit_confirmed':
     case 'visit_attended':
     case 'visit_no_show':
     case 'visit_cancelled':
@@ -668,6 +673,8 @@ export function ContactRecord({
   availableTags,
   sales,
   salesConversationId,
+  visitDialogData,
+  nextVisit,
   canReassign,
   canClaim,
   updateAction,
@@ -953,20 +960,33 @@ export function ContactRecord({
           latestLostFallback={fallback}
         />
 
-        <ContactBusinessCard
-          contact={contact}
-          reason={lostReason}
-          sale={latestSale}
-          stages={stages}
-          variant={
-            currentLostVariant
-              ? {
-                  productLabel: currentLostVariant.productLabel,
-                  color: currentLostVariant.color,
-                }
-              : null
-          }
-        />
+        <div className="space-y-4">
+          <ContactNextVisitCard
+            contact={{
+              id: contact.id,
+              name: contact.name,
+              phone: contact.phone_e164,
+              modelInterestId: contact.model_interest_id,
+              assigneeUserId: contact.assignee_user_id,
+            }}
+            data={visitDialogData}
+            visit={nextVisit}
+          />
+          <ContactBusinessCard
+            contact={contact}
+            reason={lostReason}
+            sale={latestSale}
+            stages={stages}
+            variant={
+              currentLostVariant
+                ? {
+                    productLabel: currentLostVariant.productLabel,
+                    color: currentLostVariant.color,
+                  }
+                : null
+            }
+          />
+        </div>
       </div>
 
       <Sheet onOpenChange={setEditing} open={editing}>
