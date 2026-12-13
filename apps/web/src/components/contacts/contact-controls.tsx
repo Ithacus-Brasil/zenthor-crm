@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
@@ -24,7 +24,7 @@ import {
   updateContactStageAction,
 } from '@/app/(app)/contatos/actions';
 import type { FormActionState } from '@/lib/forms';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type {
@@ -585,6 +585,7 @@ export function ContactNoteForm({
     addContactNoteAction.bind(null, contactId),
     { resetOnSuccess: true },
   );
+  const noteRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (state?.ok) {
@@ -592,22 +593,42 @@ export function ContactNoteForm({
     }
   }, [router, state]);
 
+  useEffect(() => {
+    if (compact && state?.ok && noteRef.current) {
+      noteRef.current.style.height = '';
+    }
+  }, [compact, state]);
+
   return compact ? (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-end gap-2"
       method="post"
       onSubmit={onSubmit}
     >
-      <div className="min-w-40 flex-1">
+      <div className="min-w-0 flex-1">
         <Label className="sr-only" htmlFor="contact-note">
           {ptBR.contacts.fields.notePlaceholder}
         </Label>
-        <Input
+        <Textarea
+          className="min-h-[3.5rem] max-h-32 resize-none overflow-y-auto"
           id="contact-note"
           maxLength={4000}
           name="text"
           placeholder={ptBR.contacts.fields.notePlaceholder}
+          onInput={(event) => {
+            const textarea = event.currentTarget;
+            textarea.style.height = 'auto';
+            textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 56), 128)}px`;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          ref={noteRef}
           required
+          rows={2}
         />
       </div>
       <Button disabled={pending} size="sm" type="submit">

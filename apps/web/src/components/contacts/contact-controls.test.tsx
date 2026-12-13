@@ -3,10 +3,11 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContactStageForm } from './contact-controls';
+import { ContactNoteForm, ContactStageForm } from './contact-controls';
 import type { ContactFormStage } from './contact-form';
 
-const { updateContactStageAction } = vi.hoisted(() => ({
+const { addContactNoteAction, updateContactStageAction } = vi.hoisted(() => ({
+  addContactNoteAction: vi.fn(),
   updateContactStageAction: vi.fn(),
 }));
 
@@ -15,7 +16,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/app/(app)/contatos/actions', () => ({
-  addContactNoteAction: vi.fn(),
+  addContactNoteAction,
   addContactTagAction: vi.fn(),
   removeContactTagAction: vi.fn(),
   updateContactAssigneeAction: vi.fn(),
@@ -110,5 +111,41 @@ describe('ContactStageForm', () => {
     rerender(<ContactStageForm {...props} stageId="stage-qualified" />);
 
     expect(trigger.textContent).toContain('Qualificado');
+  });
+});
+
+describe('ContactNoteForm', () => {
+  it('preserves multiline notes and submits them with Ctrl+Enter', async () => {
+    addContactNoteAction.mockResolvedValue({ ok: true });
+    render(
+      <ContactNoteForm
+        compact
+        contactId="11111111-1111-4111-8111-111111111111"
+      />,
+    );
+    const user = userEvent.setup();
+    const textarea = screen.getByRole('textbox', {
+      name: 'Escreva uma nota para o histórico',
+    }) as HTMLTextAreaElement;
+
+    expect(textarea.rows).toBe(2);
+    await user.type(textarea, 'Primeira linha{Enter}Segunda linha');
+
+    expect(textarea.value).toBe('Primeira linha\nSegunda linha');
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    await waitFor(() => {
+      expect(addContactNoteAction).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+        null,
+        expect.any(FormData),
+      );
+    });
+    const submittedFormData = vi.mocked(addContactNoteAction).mock
+      .calls[0]?.[2] as FormData | undefined;
+    expect(submittedFormData?.get('text')).toBe(
+      'Primeira linha\nSegunda linha',
+    );
   });
 });
