@@ -634,6 +634,41 @@ values (
   'manual'
 );
 
+insert into public.tasks (
+  id,
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at,
+  status,
+  origin,
+  completed_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000006304',
+    'Open contact task',
+    'call',
+    '00000000-0000-0000-0000-000000006109',
+    '00000000-0000-0000-0000-000000006001',
+    pg_catalog.now(),
+    'open',
+    'manual',
+    null
+  ),
+  (
+    '00000000-0000-0000-0000-000000006305',
+    'Done contact task',
+    'call',
+    '00000000-0000-0000-0000-000000006109',
+    '00000000-0000-0000-0000-000000006001',
+    pg_catalog.now(),
+    'done',
+    'manual',
+    pg_catalog.now()
+  );
+
 set local role authenticated;
 
 select set_config(
@@ -1425,6 +1460,26 @@ update public.contacts
 set assignee_kind = 'user'::public.assignee_kind,
     assignee_user_id = '00000000-0000-0000-0000-000000006002'
 where id = '00000000-0000-0000-0000-000000006109';
+
+select is(
+  (
+    select assignee_id
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006304'
+  ),
+  '00000000-0000-0000-0000-000000006002'::uuid,
+  'contact reassignment moves its open task to the new owner'
+);
+
+select is(
+  (
+    select assignee_id
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006305'
+  ),
+  '00000000-0000-0000-0000-000000006001'::uuid,
+  'contact reassignment leaves its done task with the old owner'
+);
 
 select set_config(
   'request.jwt.claims',

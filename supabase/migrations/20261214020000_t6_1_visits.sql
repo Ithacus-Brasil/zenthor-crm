@@ -238,6 +238,37 @@ after update of stage_id on public.contacts
 for each row
 execute function public.cleanup_contact_outcome_visit_work();
 
+create or replace function public.reassign_open_contact_tasks()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.assignee_user_id is not null
+    and old.assignee_user_id is distinct from new.assignee_user_id
+    and new.assignee_kind = 'user'::public.assignee_kind
+    and new.assignee_user_id is not null
+  then
+    update public.tasks
+    set assignee_id = new.assignee_user_id
+    where contact_id = new.id
+      and assignee_id = old.assignee_user_id
+      and status = 'open'::public.task_status;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.reassign_open_contact_tasks()
+from public, anon, authenticated;
+
+create trigger contacts_reassign_open_tasks
+after update of assignee_user_id on public.contacts
+for each row
+execute function public.reassign_open_contact_tasks();
+
 alter table public.automation_messages enable row level security;
 alter table public.visits enable row level security;
 alter table public.tasks enable row level security;
