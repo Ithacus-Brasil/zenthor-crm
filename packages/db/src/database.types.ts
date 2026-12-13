@@ -2215,6 +2215,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      update_automation_message: {
+        Args: {
+          p_code: Database['public']['Enums']['automation_code'];
+          p_enabled: boolean;
+          p_template: string;
+          p_timing: Json;
+        };
+        Returns: undefined;
+      };
       visit_fits_opening_hours: {
         Args: { p_duration_min: number; p_start: string };
         Returns: boolean;

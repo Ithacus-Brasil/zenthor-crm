@@ -2147,9 +2147,16 @@ select is(
   'seller can read the active automation template'
 );
 
-update public.automation_messages
-set template = 'Seller cannot change this template'
-where code = 'M5'::public.automation_code;
+select throws_ok(
+  $$
+    update public.automation_messages
+    set template = 'Seller cannot change this template'
+    where code = 'M5'::public.automation_code
+  $$,
+  '42501',
+  'permission denied for table automation_messages',
+  'seller cannot update an automation template'
+);
 
 select is(
   (
@@ -2174,10 +2181,12 @@ select set_config(
 
 select lives_ok(
   $$
-    update public.automation_messages
-    set template = 'Manager updated template',
-        updated_by = '00000000-0000-0000-0000-000000006003'
-    where code = 'M5'::public.automation_code
+    select public.update_automation_message(
+      'M5',
+      true,
+      'Manager updated template',
+      '{"at":"08:00"}'
+    )
   $$,
   'manager can update an automation template'
 );
