@@ -550,6 +550,26 @@ describe('ContactStageStepper', () => {
 });
 
 describe('ContactRecord history', () => {
+  it('shows task titles with their actor in created and done activity details', () => {
+    const taskActivity = (type: 'task_created' | 'task_done', id: number) => ({
+      ...makeActivity(type, { title: 'Separar ZTX Pro para a cliente' }, id),
+      actor_kind: 'user' as const,
+      actor_id: 'seller-1',
+    });
+    renderRecord({
+      activities: [
+        taskActivity('task_created', 7),
+        taskActivity('task_done', 8),
+      ],
+    });
+
+    expect(
+      screen.getAllByText(
+        'Separar ZTX Pro para a cliente · por Eduardo Ferreira',
+      ),
+    ).toHaveLength(2);
+  });
+
   it('filters stage and conversation-state events and shows the task empty state', async () => {
     renderRecord({
       activities: [

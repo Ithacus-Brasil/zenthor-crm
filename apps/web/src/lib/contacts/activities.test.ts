@@ -32,6 +32,24 @@ describe('describeActivity', () => {
     },
   );
 
+  it.each([
+    ['task_created', 'Tarefa criada'],
+    ['task_done', 'Tarefa concluída'],
+  ] as const)(
+    'includes the task title in %s activity details',
+    (type, title) => {
+      expect(
+        describeActivity({
+          type,
+          payload: { title: 'Separar ZTX Pro para a cliente' },
+        }),
+      ).toEqual({
+        title,
+        detail: 'Separar ZTX Pro para a cliente',
+      });
+    },
+  );
+
   it('describes scheduled and rescheduled visits with date, model, and seller', () => {
     const payload = {
       starts_at: '2026-12-16T13:00:00.000Z',

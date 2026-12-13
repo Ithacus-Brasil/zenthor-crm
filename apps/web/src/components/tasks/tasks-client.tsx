@@ -173,29 +173,31 @@ function TaskRow({
         onCheckedChange={() => onComplete(task)}
       />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p
-            className={`truncate text-[14px] font-medium ${
-              task.status === 'done'
-                ? 'text-texto2 line-through'
-                : 'text-marinho'
-            }`}
-          >
-            {task.title}
-          </p>
+        <p
+          className={`truncate text-[14px] font-medium ${
+            task.status === 'done' ? 'text-texto2 line-through' : 'text-marinho'
+          }`}
+          data-slot="task-row-title"
+        >
+          {task.title}
+        </p>
+        <div
+          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-texto2"
+          data-slot="task-row-meta"
+        >
           <Tag>{taskOriginLabel(task.origin, task.type)}</Tag>
           {task.priority === 'high' ? (
             <Tag className="shrink-0 border-atencao bg-atencao/10 text-atencao">
               Alta
             </Tag>
           ) : null}
+          <span className="min-w-0 truncate">
+            {contactLabel(task) ?? 'Sem contato'}
+            {task.contact?.modelName ? ` · ${task.contact.modelName}` : ''}
+            {task.contact?.stageName ? ` · ${task.contact.stageName}` : ''}
+            {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
+          </span>
         </div>
-        <p className="mt-1 truncate text-[12px] text-texto2">
-          {contactLabel(task) ?? 'Sem contato'}
-          {task.contact?.modelName ? ` · ${task.contact.modelName}` : ''}
-          {task.contact?.stageName ? ` · ${task.contact.stageName}` : ''}
-          {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
-        </p>
       </div>
       <p
         className={`shrink-0 text-[12px] font-medium ${dueToneClass(due.tone)}`}
@@ -210,22 +212,19 @@ function TaskRow({
             event.stopPropagation();
             onOpen(task);
           }}
-          size="sm"
           title={
             task.conversationId ? undefined : 'Contato sem conversa no WhatsApp'
           }
           type="button"
           variant="secondary"
         >
-          <MessageCircle aria-hidden="true" size={14} />
-          <span className="hidden xl:inline">{actionLabel}</span>
+          {actionLabel}
         </Button>
       ) : task.contact && !optedOut ? (
         <Button
           asChild
           onClick={(event) => event.stopPropagation()}
           disabled={pendingTaskId === task.id}
-          size="sm"
           variant="secondary"
         >
           <Link href={`/contatos/${task.contact.id}`}>{actionLabel}</Link>
@@ -237,7 +236,6 @@ function TaskRow({
             event.stopPropagation();
             onComplete(task);
           }}
-          size="sm"
           type="button"
           variant="secondary"
         >
@@ -329,7 +327,7 @@ function TaskDetailsPanel({
   return (
     <aside
       aria-label="Detalhes da tarefa"
-      className="flex h-full min-h-[360px] flex-col gap-4 overflow-y-auto rounded-card border border-fio bg-branco p-4"
+      className="fixed inset-y-0 right-0 z-30 flex h-screen w-[360px] max-w-[calc(100vw-88px)] flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
       data-slot="task-details"
     >
       <div className="flex items-start justify-between gap-3">
@@ -370,7 +368,11 @@ function TaskDetailsPanel({
             Este contato não aceita mensagens pelo WhatsApp.
           </InfoStrip>
           {task.status === 'open' ? (
-            <Button onClick={() => onComplete(task)} type="button">
+            <Button
+              className="w-full"
+              onClick={() => onComplete(task)}
+              type="button"
+            >
               Concluir tarefa
             </Button>
           ) : null}
@@ -474,11 +476,11 @@ function TaskDetailsPanel({
           ) : null}
 
           {!suggestedMessage ? (
-            <div className="mt-auto flex flex-wrap gap-2 border-t border-fio pt-3">
+            <div className="mt-auto space-y-2 border-t border-fio pt-3">
               <Button
+                className="w-full"
                 disabled={pendingTaskId === task.id}
                 onClick={() => onEdit(task)}
-                size="sm"
                 type="button"
                 variant="secondary"
               >
@@ -487,9 +489,9 @@ function TaskDetailsPanel({
               </Button>
               {task.status === 'open' ? (
                 <Button
+                  className="w-full"
                   disabled={pendingTaskId === task.id}
                   onClick={() => onComplete(task)}
-                  size="sm"
                   type="button"
                 >
                   <Check aria-hidden="true" size={14} />
@@ -497,9 +499,9 @@ function TaskDetailsPanel({
                 </Button>
               ) : (
                 <Button
+                  className="w-full"
                   disabled={pendingTaskId === task.id}
                   onClick={() => onReopen(task)}
-                  size="sm"
                   type="button"
                   variant="secondary"
                 >
@@ -688,7 +690,12 @@ export function TasksClient({ data }: { data: TaskPageData }) {
   const lostContactData = lostTask ? lostContact(lostTask) : null;
 
   return (
-    <section className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-4 px-6 py-5">
+    <section
+      className={`mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-4 px-6 py-5 ${
+        selectedTask ? 'lg:pr-[336px]' : ''
+      }`}
+      data-slot="tasks-page"
+    >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-marinho">Meu dia</h1>
@@ -718,141 +725,138 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         </div>
       </header>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div
+        aria-label="Resumo das tarefas"
+        className="flex flex-wrap gap-2"
+        data-slot="task-counters"
+      >
         {(['overdue', 'today', 'upcoming'] as const).map((section) => (
           <div
-            className="rounded-control border border-fio bg-branco px-3 py-2"
+            className="inline-flex items-center gap-1.5 rounded-full border border-fio bg-branco px-3 py-1"
             key={section}
           >
-            <p className="text-[11px] text-texto2">
-              <span
-                className={`mr-1 text-[18px] font-semibold ${
-                  section === 'overdue' ? 'text-alerta' : 'text-marinho'
-                }`}
-              >
-                {counters[section]}
-              </span>
+            <span
+              className={`text-[16px] font-semibold ${
+                section === 'overdue' ? 'text-alerta' : 'text-marinho'
+              }`}
+            >
+              {counters[section]}
+            </span>
+            <span className="text-[11px] text-texto2">
               {counterLabels[section]}
-            </p>
+            </span>
           </div>
         ))}
       </div>
 
-      <div
-        className={`grid min-h-0 flex-1 gap-5 ${
-          selectedTask ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''
-        }`}
-      >
-        <div className="min-h-0 space-y-4 overflow-y-auto">
-          {showEmpty ? (
-            <div className="flex min-h-[240px] items-center justify-center rounded-card border border-dashed border-fio bg-branco px-6 text-center">
-              <p className="text-[15px] font-medium text-texto2">
-                Nada para hoje. Bom trabalho!
-              </p>
-            </div>
-          ) : null}
+      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto">
+        {showEmpty ? (
+          <div className="flex min-h-[240px] items-center justify-center rounded-card border border-dashed border-fio bg-branco px-6 text-center">
+            <p className="text-[15px] font-medium text-texto2">
+              Nada para hoje. Bom trabalho!
+            </p>
+          </div>
+        ) : null}
 
-          {rowsBySection.overdue.length > 0 ? (
-            <TaskSection
-              allScope={data.scope === 'todas'}
-              now={now}
-              onComplete={(task) => void setTaskStatus(task, 'done')}
-              onOpen={(task) => updateQuery({ tarefa: task.id })}
-              pendingTaskId={pendingTaskId}
-              selectedTaskId={selectedTaskId}
-              section="overdue"
-              tasks={rowsBySection.overdue}
-            />
-          ) : null}
+        {rowsBySection.overdue.length > 0 ? (
+          <TaskSection
+            allScope={data.scope === 'todas'}
+            now={now}
+            onComplete={(task) => void setTaskStatus(task, 'done')}
+            onOpen={(task) => updateQuery({ tarefa: task.id })}
+            pendingTaskId={pendingTaskId}
+            selectedTaskId={selectedTaskId}
+            section="overdue"
+            tasks={rowsBySection.overdue}
+          />
+        ) : null}
 
-          {rowsBySection.today.length > 0 || data.visits.length > 0 ? (
-            <section className="overflow-hidden rounded-card border border-fio bg-branco">
-              <header className="flex items-center justify-between border-b border-fio px-4 py-3">
-                <h2 className="text-[14px] font-semibold text-marinho">Hoje</h2>
-                <span className="text-[12px] text-texto2">
+        {rowsBySection.today.length > 0 || data.visits.length > 0 ? (
+          <section className="overflow-hidden rounded-card border border-fio bg-branco">
+            <header className="flex items-center justify-between border-b border-fio px-4 py-3">
+              <h2 className="text-[14px] font-semibold text-marinho">
+                Hoje
+                <span className="ml-1.5 text-[12px] font-normal text-texto2">
                   {rowsBySection.today.length + data.visits.length}
                 </span>
-              </header>
-              {[
-                ...rowsBySection.today.map((task) => ({
-                  kind: 'task' as const,
-                  at: task.due_at,
-                  task,
-                })),
-                ...data.visits.map((visit) => ({
-                  kind: 'visit' as const,
-                  at: visit.starts_at,
-                  visit,
-                })),
-              ]
-                .sort((first, second) => first.at.localeCompare(second.at))
-                .map((row) =>
-                  row.kind === 'task' ? (
-                    <TaskRow
-                      allScope={data.scope === 'todas'}
-                      key={row.task.id}
-                      now={now}
-                      onComplete={(task) => void setTaskStatus(task, 'done')}
-                      onOpen={(task) => updateQuery({ tarefa: task.id })}
-                      pendingTaskId={pendingTaskId}
-                      selected={selectedTaskId === row.task.id}
-                      task={row.task}
-                    />
-                  ) : (
-                    <VisitRow
-                      key={row.visit.id}
-                      onOpen={setSelectedVisit}
-                      visit={row.visit}
-                    />
-                  ),
-                )}
-            </section>
-          ) : null}
-
-          {rowsBySection.upcoming.length > 0 ? (
-            <details className="overflow-hidden rounded-card border border-fio bg-branco">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[14px] font-semibold text-marinho [&::-webkit-details-marker]:hidden">
-                <span>
-                  Próximos 7 dias
-                  <span className="ml-2 text-[12px] font-normal text-texto2">
-                    {rowsBySection.upcoming.length}
-                  </span>
-                </span>
-                <ChevronDown aria-hidden="true" size={16} />
-              </summary>
-              <div className="border-t border-fio">
-                {rowsBySection.upcoming.map((task) => (
+              </h2>
+            </header>
+            {[
+              ...rowsBySection.today.map((task) => ({
+                kind: 'task' as const,
+                at: task.due_at,
+                task,
+              })),
+              ...data.visits.map((visit) => ({
+                kind: 'visit' as const,
+                at: visit.starts_at,
+                visit,
+              })),
+            ]
+              .sort((first, second) => first.at.localeCompare(second.at))
+              .map((row) =>
+                row.kind === 'task' ? (
                   <TaskRow
                     allScope={data.scope === 'todas'}
-                    key={task.id}
+                    key={row.task.id}
                     now={now}
-                    onComplete={(item) => void setTaskStatus(item, 'done')}
-                    onOpen={(item) => updateQuery({ tarefa: item.id })}
+                    onComplete={(task) => void setTaskStatus(task, 'done')}
+                    onOpen={(task) => updateQuery({ tarefa: task.id })}
                     pendingTaskId={pendingTaskId}
-                    selected={selectedTaskId === task.id}
-                    task={task}
+                    selected={selectedTaskId === row.task.id}
+                    task={row.task}
                   />
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </div>
+                ) : (
+                  <VisitRow
+                    key={row.visit.id}
+                    onOpen={setSelectedVisit}
+                    visit={row.visit}
+                  />
+                ),
+              )}
+          </section>
+        ) : null}
 
+        {rowsBySection.upcoming.length > 0 ? (
+          <details className="overflow-hidden rounded-card border border-fio bg-branco">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[14px] font-semibold text-marinho [&::-webkit-details-marker]:hidden">
+              <span>
+                Próximos 7 dias
+                <span className="ml-1.5 text-[12px] font-normal text-texto2">
+                  {rowsBySection.upcoming.length}
+                </span>
+              </span>
+              <ChevronDown aria-hidden="true" size={16} />
+            </summary>
+            <div className="border-t border-fio">
+              {rowsBySection.upcoming.map((task) => (
+                <TaskRow
+                  allScope={data.scope === 'todas'}
+                  key={task.id}
+                  now={now}
+                  onComplete={(item) => void setTaskStatus(item, 'done')}
+                  onOpen={(item) => updateQuery({ tarefa: item.id })}
+                  pendingTaskId={pendingTaskId}
+                  selected={selectedTaskId === task.id}
+                  task={task}
+                />
+              ))}
+            </div>
+          </details>
+        ) : null}
         {selectedTask ? (
-          <div className="min-h-0">
-            <TaskDetailsPanel
-              autoLostDays={data.autoLostDays}
-              onComplete={(task) => void setTaskStatus(task, 'done')}
-              onClose={() => updateQuery({ tarefa: null })}
-              onEdit={openEditTask}
-              onOpenLost={() => setLostTask(selectedTask)}
-              onOpenMessage={openConversation}
-              onReopen={(task) => void setTaskStatus(task, 'open')}
-              pendingTaskId={pendingTaskId}
-              storeName={data.storeName}
-              task={selectedTask}
-            />
-          </div>
+          <TaskDetailsPanel
+            autoLostDays={data.autoLostDays}
+            onComplete={(task) => void setTaskStatus(task, 'done')}
+            onClose={() => updateQuery({ tarefa: null })}
+            onEdit={openEditTask}
+            onOpenLost={() => setLostTask(selectedTask)}
+            onOpenMessage={openConversation}
+            onReopen={(task) => void setTaskStatus(task, 'open')}
+            pendingTaskId={pendingTaskId}
+            storeName={data.storeName}
+            task={selectedTask}
+          />
         ) : null}
       </div>
 
@@ -982,21 +986,21 @@ function TaskSection({
 }) {
   return (
     <section className="overflow-hidden rounded-card border border-fio bg-branco">
-      <header className="flex items-center justify-between border-b border-fio px-4 py-3">
+      <header className="flex items-center border-b border-fio px-4 py-3">
         <h2
           className={`text-[14px] font-semibold ${
             section === 'overdue' ? 'text-alerta' : 'text-marinho'
           }`}
         >
           {sectionLabels[section]}
+          <span
+            className={`ml-1.5 text-[12px] font-normal ${
+              section === 'overdue' ? 'text-alerta' : 'text-texto2'
+            }`}
+          >
+            {tasks.length}
+          </span>
         </h2>
-        <span
-          className={`text-[12px] ${
-            section === 'overdue' ? 'text-alerta' : 'text-texto2'
-          }`}
-        >
-          {tasks.length}
-        </span>
       </header>
       {tasks.map((task) => (
         <TaskRow

@@ -436,7 +436,13 @@ export function describeActivity(
       };
     }
     case 'task_created':
-    case 'task_done':
+    case 'task_done': {
+      const taskTitle = asText(payload.title);
+      return {
+        title,
+        ...(taskTitle ? { detail: taskTitle } : {}),
+      };
+    }
     case 'opt_out':
     case 'ai_handoff':
     case 'ai_paused':

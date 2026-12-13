@@ -117,6 +117,71 @@ afterEach(() => {
 });
 
 describe('TasksClient', () => {
+  it('shows compact counters and pins selected task details to the right', () => {
+    const task = makeTask();
+    navigation.search = `?tarefa=${task.id}`;
+    const { container } = render(
+      <TasksClient data={makeData({ selectedTask: task })} />,
+    );
+
+    const page = container.querySelector('[data-slot="tasks-page"]');
+    const counters = container.querySelector('[data-slot="task-counters"]');
+    const counter = counters?.firstElementChild as HTMLElement;
+    const panel = screen.getByRole('complementary', {
+      name: 'Detalhes da tarefa',
+    });
+    const conversationAction = screen.getByRole('button', {
+      name: 'Abrir conversa com a mensagem pronta',
+    });
+    const cadenceAction = screen.getByRole('button', {
+      name: 'Marcar como perdido (parou de responder)',
+    });
+
+    expect(page?.className).toContain('lg:pr-[336px]');
+    expect(counters?.className).toContain('gap-2');
+    expect(counter.className).toContain('inline-flex');
+    expect(panel.className).toContain('fixed');
+    expect(panel.className).toContain('right-0');
+    expect(panel.className).toContain('h-screen');
+    expect(panel.className).toContain('w-[360px]');
+    expect(panel.className).toContain('border-l');
+    expect(conversationAction.className).toContain('w-full');
+    expect(cadenceAction.className).toContain('w-full');
+  });
+
+  it('places type and priority tags on the metadata line and uses plain default-size actions', () => {
+    const task = makeTask();
+    const contactTask = makeTask({
+      id: '44444444-4444-4444-8444-444444444444',
+      title: 'Ligar sobre a entrega',
+      type: 'call',
+      origin: 'manual',
+      suggested_message: null,
+    });
+    render(<TasksClient data={makeData({ tasks: [task, contactTask] })} />);
+
+    const row = screen.getByRole('button', { name: `Tarefa: ${task.title}` });
+    const title = row.querySelector('[data-slot="task-row-title"]');
+    const meta = row.querySelector('[data-slot="task-row-meta"]');
+    const metaText = meta?.textContent ?? '';
+    const messageButton = screen.getByRole('button', {
+      name: 'Enviar mensagem',
+    });
+    const contactLink = screen.getByRole('link', { name: 'Abrir ficha' });
+
+    expect(title?.parentElement).not.toBe(meta);
+    expect(metaText.indexOf('Follow-up')).toBeLessThan(
+      metaText.indexOf('Alta'),
+    );
+    expect(metaText).toContain(
+      'Mariana Costa · Zenthor ZTX Pro · Em negociação',
+    );
+    expect(messageButton.className).toContain('px-4 py-2.5');
+    expect(messageButton.querySelector('svg')).toBeNull();
+    expect(contactLink.className).toContain('px-4 py-2.5');
+    expect(contactLink.querySelector('svg')).toBeNull();
+  });
+
   it('selects a suggested-message task from its row action without opening chat', async () => {
     const user = userEvent.setup();
     render(<TasksClient data={makeData()} />);
@@ -191,6 +256,12 @@ describe('TasksClient', () => {
     expect(screen.getByText('Status')).not.toBeNull();
     expect(screen.getByRole('button', { name: /Editar/ })).not.toBeNull();
     expect(screen.getByRole('button', { name: /Concluir/ })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Editar/ }).className).toContain(
+      'w-full',
+    );
+    expect(
+      screen.getByRole('button', { name: /Concluir/ }).className,
+    ).toContain('w-full');
   });
 
   it('completes a task from its checkbox and offers a five-second undo action', async () => {
