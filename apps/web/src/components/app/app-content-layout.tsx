@@ -20,7 +20,8 @@ export function AppContentLayout({
     pathname === '/ajustes' ||
     pathname.startsWith('/ajustes/') ||
     pathname === '/contatos' ||
-    pathname.startsWith('/contatos/');
+    pathname === '/contatos/listas' ||
+    pathname === '/contatos/novo';
 
   if (isConversations) {
     return (
