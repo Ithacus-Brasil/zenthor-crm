@@ -511,6 +511,37 @@ describe('AI tools', () => {
     });
   });
 
+  it('matches a model phrase ending in punctuation', async () => {
+    const ztx = {
+      ...PRODUCT,
+      label: 'Zenthor ZTX',
+      productId: 'product-ztx',
+    };
+    const ztxProPlus = {
+      ...PRODUCT,
+      label: 'Zenthor ZTX Pro+',
+      productId: 'product-ztx-pro-plus',
+    };
+    const inventory = [ztx, ztxProPlus];
+    const environment = makeEnvironment(inventory);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: ztxProPlus.label,
+      }),
+      environment,
+      makeConfig(),
+      inventory,
+      ['quero a ztx pro+'],
+    );
+
+    expect(result.result).toEqual(makeContact());
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: ztxProPlus.productId,
+    });
+  });
+
   it('requires the distinctive model token to match a whole word', async () => {
     const product = { ...PRODUCT, label: 'Zenthor ZTX' };
     const environment = makeEnvironment([product]);
@@ -523,7 +554,7 @@ describe('AI tools', () => {
       environment,
       makeConfig(),
       [product],
-      ['Quero o ZTXPro'],
+      ['Quero o ztxpro'],
     );
 
     expect(result.result).toEqual({ error: 'not_said_by_customer' });

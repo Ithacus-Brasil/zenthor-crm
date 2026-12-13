@@ -248,8 +248,14 @@ function customerMentionedModel(
 
   const escape = (value: string) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const phrasePattern = new RegExp(`\\b${escape(name)}\\b`, 'u');
-  const tokenPattern = new RegExp(`\\b${escape(firstToken)}\\b`, 'u');
+  const phrasePattern = new RegExp(
+    `(?<![\\p{L}\\d])${escape(name)}(?![\\p{L}\\d])`,
+    'u',
+  );
+  const tokenPattern = new RegExp(
+    `(?<![\\p{L}\\d])${escape(firstToken)}(?![\\p{L}\\d])`,
+    'u',
+  );
   const firstTokenIsUnique = inventory.every(
     (item) =>
       item.productId === product.productId ||
