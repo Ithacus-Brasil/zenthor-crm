@@ -99,10 +99,12 @@ Storage buckets: `media` (private, 50 MiB limit, unrestricted MIME types; path `
 
 | Table | Columns |
 |---|---|
-| `saved_lists` | `name`, `owner_id FK`, `shared bool`, `filters jsonb` (`lost_reason_ids`, `date_field`, `from`, `to`, `relative_days`, `product_ids`, `cities`, `source_types`, `source_detail_ids`, `assignee_ids`, `tag_ids`, `stage_ids`) |
+| `saved_lists` | `id uuid PK`, `name` (trimmed, 1–80 chars), `owner_id FK` (defaults to `auth.uid()`), `shared bool`, `filters jsonb`, timestamps |
 | `assisted_send_sessions` | `list_id FK`, `user_id`, `template_id`, `contact_ids uuid[]` (snapshot), `position int`, `status` |
 
-Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security invoker → RLS applies) which **always excludes `opt_out = true`** (MSG-14, LIST-04).
+Saved-list filters accept optional arrays `lost_reason_ids`, `product_ids`, `source_detail_ids`, `tag_ids`, and `stage_ids` (UUIDs); `cities` (text[]); `source_types` (`seeds`, `nets`, `spears`); and `assignee_ids` (UUIDs, `none`, or `ai`). `date_field` is `lost_at`, `created_at`, or `last_inbound_at` and must pair with either `relative_days` (1–3650) or inclusive `from`/`to` `YYYY-MM-DD` dates, not both. Relative dates compare against `now() - make_interval(days => n)`; explicit dates use São Paulo calendar-day boundaries, and null date values never match.
+
+Lists are evaluated live by SQL function `list_contacts(p_filters jsonb)` (`security invoker` → contact RLS applies) and **always exclude `opt_out = true`** (MSG-14, LIST-04). Owners can share only with `contacts.view_all`; shared lists remain dynamically evaluated under each viewer's contact RLS.
 
 ## 8. AI (AI-*)
 
