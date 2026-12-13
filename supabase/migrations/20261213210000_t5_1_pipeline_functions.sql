@@ -163,11 +163,28 @@ begin
     if new.lost_reason_id is distinct from old.lost_reason_id
       or new.lost_comment is distinct from old.lost_comment
       or new.lost_at is distinct from old.lost_at
-      or new.lost_variant_id is distinct from old.lost_variant_id
       or new.lost_expected_price is distinct from old.lost_expected_price
       or new.lost_where is distinct from old.lost_where
       or new.lost_back_in_stock_alert is distinct from old.lost_back_in_stock_alert
       or new.recovery_date is distinct from old.recovery_date
+      or (
+        new.lost_variant_id is distinct from old.lost_variant_id
+        and not (
+          new.lost_variant_id is null
+          and not exists (
+            select 1
+            from public.product_variants as variant
+            where variant.id = old.lost_variant_id
+          )
+          and new.lost_reason_id is not distinct from old.lost_reason_id
+          and new.lost_comment is not distinct from old.lost_comment
+          and new.lost_at is not distinct from old.lost_at
+          and new.lost_expected_price is not distinct from old.lost_expected_price
+          and new.lost_where is not distinct from old.lost_where
+          and new.lost_back_in_stock_alert is not distinct from old.lost_back_in_stock_alert
+          and new.recovery_date is not distinct from old.recovery_date
+        )
+      )
     then
       raise exception using
         errcode = '42501',

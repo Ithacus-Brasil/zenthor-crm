@@ -225,6 +225,13 @@ values
     (select id from public.pipeline_stages where system_kind = 'new_lead'),
     'user',
     '00000000-0000-0000-0000-000000000801'
+  ),
+  (
+    '00000000-0000-0000-0000-000000000825',
+    'Delete lost variant contact',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'user',
+    '00000000-0000-0000-0000-000000000803'
   );
 
 update public.contacts
@@ -264,6 +271,22 @@ set stage_id = (
     lost_back_in_stock_alert = true,
     recovery_date = (pg_catalog.now() at time zone 'America/Sao_Paulo')::date + 5
 where id = '00000000-0000-0000-0000-000000000817';
+
+update public.contacts
+set stage_id = (
+      select id from public.pipeline_stages where system_kind = 'lost'
+    ),
+    lost_reason_id = (
+      select id from public.lost_reasons where system_kind = 'unavailable'
+    ),
+    lost_comment = 'Deleted variant contact',
+    lost_at = pg_catalog.now(),
+    lost_variant_id = '00000000-0000-0000-0000-000000000832',
+    lost_expected_price = 1000,
+    lost_where = 'Existing location',
+    lost_back_in_stock_alert = false,
+    recovery_date = (pg_catalog.now() at time zone 'America/Sao_Paulo')::date + 3
+where id = '00000000-0000-0000-0000-000000000825';
 
 set local role authenticated;
 select set_config(
@@ -501,6 +524,16 @@ select throws_ok(
   '42501',
   'Contact is not visible',
   'seller cannot mark an invisible contact won'
+);
+select throws_ok(
+  $$
+    update public.contacts
+    set lost_variant_id = null
+    where id = '00000000-0000-0000-0000-000000000817'
+  $$,
+  '42501',
+  'Lost fields must be changed through pipeline RPCs',
+  'seller cannot null a lost variant while it still exists'
 );
 select throws_ok(
   $$
@@ -1552,6 +1585,39 @@ select throws_ok(
   '23514',
   'Sales are immutable except for reverting',
   'sale note is immutable'
+);
+
+select is(
+  (
+    select quantity
+    from public.product_variants
+    where id = '00000000-0000-0000-0000-000000000832'
+  ),
+  0,
+  'the lost contact variant is out of stock before deletion'
+);
+select lives_ok(
+  $$
+    delete from public.product_variants
+    where id = '00000000-0000-0000-0000-000000000832'
+  $$,
+  'manager can delete a zero-stock lost contact variant'
+);
+select ok(
+  (
+    select lost_variant_id is null
+      and lost_reason_id = (
+        select id from public.lost_reasons where system_kind = 'unavailable'
+      )
+      and lost_comment = 'Deleted variant contact'
+      and lost_expected_price = 1000
+      and lost_where = 'Existing location'
+      and not lost_back_in_stock_alert
+      and recovery_date is not null
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000000825'
+  ),
+  'deleting the variant only nulls the lost variant reference'
 );
 
 select * from finish();
