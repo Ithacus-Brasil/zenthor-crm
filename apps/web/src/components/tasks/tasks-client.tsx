@@ -376,6 +376,16 @@ function TaskDetailsPanel({
             >
               Concluir tarefa
             </Button>
+          ) : task.status === 'done' ? (
+            <Button
+              className="w-full"
+              disabled={pendingTaskId === task.id}
+              onClick={() => onReopen(task)}
+              type="button"
+              variant="secondary"
+            >
+              Reabrir
+            </Button>
           ) : null}
         </>
       ) : (
@@ -389,20 +399,32 @@ function TaskDetailsPanel({
                 Modelo de texto. Nome e modelo são preenchidos sozinhos. Você
                 pode editar antes de enviar.
               </p>
-              <Button
-                className="w-full"
-                disabled={!task.conversationId}
-                onClick={() => onOpenMessage(task)}
-                title={
-                  task.conversationId
-                    ? undefined
-                    : 'Contato sem conversa no WhatsApp'
-                }
-                type="button"
-              >
-                <MessageCircle aria-hidden="true" size={16} />
-                Abrir conversa com a mensagem pronta
-              </Button>
+              {task.status === 'open' ? (
+                <Button
+                  className="w-full"
+                  disabled={!task.conversationId}
+                  onClick={() => onOpenMessage(task)}
+                  title={
+                    task.conversationId
+                      ? undefined
+                      : 'Contato sem conversa no WhatsApp'
+                  }
+                  type="button"
+                >
+                  <MessageCircle aria-hidden="true" size={16} />
+                  Abrir conversa com a mensagem pronta
+                </Button>
+              ) : task.status === 'done' ? (
+                <Button
+                  className="w-full"
+                  disabled={pendingTaskId === task.id}
+                  onClick={() => onReopen(task)}
+                  type="button"
+                  variant="secondary"
+                >
+                  Reabrir
+                </Button>
+              ) : null}
             </section>
           ) : (
             <dl className="space-y-3 border-y border-fio py-3 text-[13px]">
@@ -510,7 +532,7 @@ function TaskDetailsPanel({
                   <Check aria-hidden="true" size={14} />
                   Concluir
                 </Button>
-              ) : (
+              ) : task.status === 'done' ? (
                 <Button
                   className="w-full"
                   disabled={pendingTaskId === task.id}
@@ -520,7 +542,7 @@ function TaskDetailsPanel({
                 >
                   Reabrir
                 </Button>
-              )}
+              ) : null}
             </div>
           ) : null}
         </>

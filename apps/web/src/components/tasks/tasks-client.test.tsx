@@ -277,6 +277,43 @@ describe('TasksClient', () => {
     expect(screen.getByText('Sua visita é às 10h30.')).not.toBeNull();
   });
 
+  it('offers Reabrir instead of assisted send for a completed suggested task', async () => {
+    const user = userEvent.setup();
+    const task = makeTask({
+      status: 'done',
+      completed_at: '2026-12-12T16:00:00.000Z',
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(
+      <TasksClient data={makeData({ tasks: [task], selectedTask: task })} />,
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir conversa com a mensagem pronta',
+      }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Reabrir' }));
+    await waitFor(() =>
+      expect(updateTaskStatus).toHaveBeenCalledWith(task.id, 'open'),
+    );
+  });
+
+  it('does not offer assisted send or Reabrir for a cancelled suggested task', () => {
+    const task = makeTask({ status: 'cancelled' });
+    navigation.search = `?tarefa=${task.id}`;
+    render(
+      <TasksClient data={makeData({ tasks: [task], selectedTask: task })} />,
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Abrir conversa com a mensagem pronta',
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reabrir' })).toBeNull();
+  });
+
   it('shows editable details for a task without a suggested message', () => {
     const task = makeTask({
       suggested_message: null,
