@@ -33,6 +33,7 @@ _Last updated: 14/12/2026_
 - Phase 5 — Pipeline and contact workflows complete.
 
 ## In progress
+- T6.2 — Agenda calendar, visit scheduling/details, confirmation, and contact/pipeline/conversation entry points; local acceptance, requested screenshots, and verification are complete.
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
 - T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
