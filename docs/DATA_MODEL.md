@@ -106,8 +106,10 @@ Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security inv
 
 | Table | Columns | Notes |
 |---|---|---|
-| `ai_settings` (singleton) | `enabled bool` (AI-42), `payment jsonb` (AI-31), `forbidden_rules text[]` (AI-32), `faq jsonb` (AI-33: `[{q,a}]`), `cities jsonb` (AI-34: `{visit_cities:[], other_city_instructions}`), `qualification jsonb` (AI-35), `handoff jsonb` (AI-36: triggers, round-robin pool), `tone jsonb` (AI-37: `formality`, `emojis`, `max_chars`), `instructions text` (AI-38), `updated_by` | Store info comes from `store_settings`/`opening_hours` (AI-30, shared with SET-01). |
-| `round_robin_state` (singleton) | `last_user_id FK profiles null` | SET-08, AI-12. |
+| `ai_settings` (singleton, `id = 1`) | `enabled bool default false`, `instructions text default '' ≤ 4000`, `tone_formality ai_tone default 'casual'`, `emojis_enabled bool default false`, `max_message_chars int default 300 (80..1000)`, `tone_notes text default '' ≤ 1000`, `qualification_fields jsonb` (fixed order: `name`, `city`, `model_interest`, `payment_method`, `purchase_timeframe`, `usage`; first three required and enabled), `qualification_notes text default '' ≤ 1000`, five `handoff_on_* bool default true` switches, `handoff_message text (seed, 1..500)`, `handoff_notes text default '' ≤ 1000`, `payment_methods sale_payment_method[] default all four (cardinality ≥ 1)`, `payment_condition text (seed) ≤ 500`, `max_installments smallint null (1..36)`, `can_state_prices bool default false`, `visit_cities text[] default ['Goiânia'] (max 30, 1..60 chars each)`, `other_city_instructions text (seed) ≤ 1000`, `updated_at`, `updated_by FK profiles null` | AI-30–AI-42. Store details and hours come from `store_settings`/`opening_hours` (AI-30, shared with SET-01). |
+| `ai_rules` | `id uuid`, `kind ai_rule_kind`, `text text`, `enabled bool`, `system_key text null`, `position int`, timestamps | Editable behavior rules and locked system rules. |
+| `ai_faqs` | `id uuid`, `question text`, `answer text default ''`, `enabled bool default false`, `position int`, timestamps | An enabled FAQ must have a nonblank answer; seeded questions have blank answers. |
+| `round_robin_state` (singleton, `id = 1`) | `last_user_id FK profiles null`, `updated_at` | SET-08, AI-12; service role only. |
 | `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb`, `output jsonb`, `tool_calls jsonb`, `handoff_reason text null`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `error`, `created_at` | AI-41. |
 
 ## 9. Infrastructure tables
@@ -145,7 +147,8 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `channels` | `whatsapp.manage`; active users read status-only `channels_public` view | update requires `whatsapp.manage`; insert/delete service role only |
 | `channel_commands` | `whatsapp.manage` | insert own pending command; no authenticated update |
 | `channel_auth_state` | none | service role only; no policies or authenticated grants |
-| `ai_settings`, `ai_turns` | `ai.configure` (admin) | `ai.configure` |
+| `ai_settings`, `ai_rules`, `ai_faqs`, `ai_turns` | `ai.configure` (admin) | `ai.configure`; AI rules and FAQs are written through RPCs |
+| `round_robin_state` | none | service role only |
 | `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
 | `notifications` | `user_id = auth.uid()` | update own (`read_at`) |
 
@@ -155,4 +158,4 @@ RLS is covered by pgTAP tests in `supabase/tests/` that impersonate each role (`
 
 ## 11. Seed data (brief §8)
 
-`supabase/seed.sql` and an idempotent migration `…_seed_defaults.sql` (so staging/prod get defaults too): roles + permissions, pipeline stages (pt-BR labels), lost reasons with recovery delays (Preço/Forma de pagamento → 30, Parou de responder → 15, Só pesquisando → 45), opening hours (Mon–Fri 08–18, Sat 08–12, Sun closed), automation messages (M5 08:00, M6 30 min before, M7 next day), negotiation cadence (1/3/7 days), `auto_lost_days = 7`, source details, default AI settings ("Nunca mencionar financiamento", etc.).
+`supabase/seed.sql` and idempotent migrations (so staging/prod get defaults too): roles + permissions, pipeline stages (pt-BR labels), lost reasons with recovery delays (Preço/Forma de pagamento → 30, Parou de responder → 15, Só pesquisando → 45), opening hours (Mon–Fri 08–18, Sat 08–12, Sun closed), automation messages (M5 08:00, M6 30 min before, M7 next day), negotiation cadence (1/3/7 days), `auto_lost_days = 7`, source details, and AI settings defaulted off with typed columns, locked system rules, five blank FAQ answers, and Goiânia as the only visit city.
