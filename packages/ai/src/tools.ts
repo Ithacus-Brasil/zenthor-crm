@@ -229,6 +229,20 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
+function customerMentionedModel(
+  product: InventoryItem,
+  customerTexts: string[],
+): boolean {
+  const distinctiveToken = normalizeSearchText(product.label)
+    .split(' ')
+    .slice(1)[0];
+  if (!distinctiveToken) return false;
+
+  const escapedToken = distinctiveToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`\\b${escapedToken}\\b`, 'u');
+  return customerTexts.some((text) => pattern.test(normalizeSearchText(text)));
+}
+
 function contactField(
   value: string | null,
   maxLength: number,
@@ -284,6 +298,7 @@ export async function executeToolCall(
   environment: AgentEnvironment,
   config: AgentConfig,
   inventory: InventoryItem[],
+  customerTexts: string[] = [],
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
   if (!parsed.success) return { result: { error: 'invalid_arguments' } };
@@ -357,6 +372,9 @@ export async function executeToolCall(
       if (args.model_interest !== null && modelInterest === null) {
         return { result: { error: 'unknown_product' } };
       }
+      const modelNotSaid =
+        modelInterest !== null &&
+        !customerMentionedModel(modelInterest, customerTexts);
       const update: {
         name?: string;
         city?: string;
@@ -366,10 +384,15 @@ export async function executeToolCall(
       const city = contactField(args.city, 60);
       if (name !== undefined) update.name = name;
       if (city !== undefined) update.city = city;
-      if (modelInterest) {
+      if (modelInterest && !modelNotSaid) {
         update.modelInterestProductId = modelInterest.productId;
       }
       const result = await environment.updateContact(update);
+      if (modelNotSaid) {
+        return 'error' in result
+          ? { result: { error: 'not_said_by_customer' } }
+          : { result: { error: 'not_said_by_customer' }, contact: result };
+      }
       return 'error' in result ? { result } : { result, contact: result };
     }
     case 'schedule_visit': {

@@ -152,6 +152,13 @@ export async function runAgentTurn({
   let invalidOutputRetried = false;
   let finalMessages: string[] = [];
   let finalNotes: string[] = [];
+  const customerTexts = history.flatMap((message) =>
+    message.direction === 'in'
+      ? [message.body, message.caption, message.transcript].filter(
+          (text): text is string => text !== null,
+        )
+      : [],
+  );
 
   while (rounds < MAX_ROUNDS) {
     rounds += 1;
@@ -193,6 +200,7 @@ export async function runAgentTurn({
           env,
           config,
           inventory,
+          customerTexts,
         );
         recordedToolCalls.push({
           name: toolCall.name,

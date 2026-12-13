@@ -3,6 +3,7 @@ import { GuardedLlm, AiNotAllowedError } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
 import { runAgentTurn } from '../src/runner.js';
 import type { ToolCall } from '../src/provider.js';
+import type { HistoryMessage } from '../src/config-snapshot.js';
 import {
   ACTIVE_GUARD_STATE,
   chatResult,
@@ -41,6 +42,23 @@ function turn(
       now: TEST_NOW,
       ...overrides,
     }),
+  };
+}
+
+function historyMessage(
+  direction: HistoryMessage['direction'],
+  field: 'body' | 'caption' | 'transcript',
+  value: string,
+): HistoryMessage {
+  return {
+    direction,
+    senderKind: direction === 'in' ? 'contact' : 'ai',
+    type: 'text',
+    body: field === 'body' ? value : null,
+    caption: field === 'caption' ? value : null,
+    transcript: field === 'transcript' ? value : null,
+    imageUrl: null,
+    createdAt: TEST_NOW.toISOString(),
   };
 }
 
@@ -141,7 +159,7 @@ describe('runAgentTurn', () => {
       model: 'gpt-4.1-mini',
       config: makeConfig(),
       contact: makeContact(),
-      history: [],
+      history: [historyMessage('in', 'body', 'Quero a ZTX Pro')],
       env,
       now: TEST_NOW,
     });
@@ -160,6 +178,73 @@ describe('runAgentTurn', () => {
       `- Modelo de interesse: ${PRODUCT.label}`,
     );
     expect(result.messages).toEqual(['Olá, Marina!']);
+  });
+
+  it.each(['body', 'caption', 'transcript'] as const)(
+    'uses inbound %s text as customer model evidence',
+    async (field) => {
+      const updatedContact = makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      });
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [
+          {
+            id: 'call-update',
+            name: 'update_contact',
+            arguments: JSON.stringify({
+              name: null,
+              city: null,
+              model_interest: PRODUCT.label,
+            }),
+          },
+        ]),
+        chatResult(JSON.stringify({ messages: ['Entendi.'], notes: [] })),
+      ]);
+      const env = makeEnvironment([PRODUCT], updatedContact);
+      const { run } = turn(provider, {
+        env,
+        history: [historyMessage('in', field, 'Quero ZTX Pro')],
+      });
+
+      const result = await run;
+
+      expect(result.toolCalls[0]?.result).toEqual(updatedContact);
+      expect(env.updateContact).toHaveBeenCalledWith({
+        modelInterestProductId: PRODUCT.productId,
+      });
+    },
+  );
+
+  it('does not count outbound text as customer model evidence', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        {
+          id: 'call-update',
+          name: 'update_contact',
+          arguments: JSON.stringify({
+            name: null,
+            city: null,
+            model_interest: PRODUCT.label,
+          }),
+        },
+      ]),
+      chatResult(JSON.stringify({ messages: ['Entendi.'], notes: [] })),
+    ]);
+    const env = makeEnvironment([PRODUCT]);
+    const { run } = turn(provider, {
+      env,
+      history: [historyMessage('out', 'body', 'Quero ZTX Pro')],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls[0]?.result).toEqual({
+      error: 'not_said_by_customer',
+    });
+    expect(env.updateContact).toHaveBeenCalledWith({});
   });
 
   it('refreshes inventory after product photos are sent', async () => {

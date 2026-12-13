@@ -30,6 +30,15 @@ describe('buildTestAnnotations', () => {
           result: { error: 'unknown_product' },
         },
         {
+          name: 'update_contact',
+          arguments: {
+            name: 'Paulo',
+            city: 'Anápolis',
+            model_interest: 'Zenthor ZTX',
+          },
+          result: { error: 'not_said_by_customer' },
+        },
+        {
           name: 'send_product_photos',
           arguments: { model: 'Zenthor ZTX', color: 'Azul', max: 2 },
           result: { error: 'out_of_stock' },
@@ -99,6 +108,7 @@ describe('buildTestAnnotations', () => {
       'Ferramenta send_product_photos: sem fotos cadastradas',
       'Ferramenta send_catalog: nenhum catálogo liberado para a IA',
       'Ferramenta update_contact: modelo não encontrado',
+      'Ferramenta update_contact: o cliente ainda não escolheu esse modelo',
       'Ferramenta send_product_photos: sem estoque',
       'Ferramenta schedule_visit: horário já passou',
       'Ferramenta schedule_visit: fora do horário da loja',

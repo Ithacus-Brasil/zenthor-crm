@@ -312,8 +312,76 @@ describe('AI tools', () => {
   });
 
   it('resolves a model-interest label to the environment product id', async () => {
-    const environment = makeEnvironment([PRODUCT]);
+    const product = { ...PRODUCT, label: 'Zenthor ZTX' };
+    const environment = makeEnvironment([product]);
     await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: 'Zenthor ZTX',
+      }),
+      environment,
+      makeConfig(),
+      [product],
+      ['quero a ztx'],
+    );
+
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: product.productId,
+    });
+  });
+
+  it('rejects a model interest not mentioned by the customer but saves name and city', async () => {
+    const updatedContact = makeContact({
+      name: 'Paulo',
+      city: 'Anápolis',
+    });
+    const environment = makeEnvironment([PRODUCT], updatedContact);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: 'Paulo',
+        city: 'Anápolis',
+        model_interest: 'ZTX',
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      ['Paulo, Anápolis'],
+    );
+
+    expect(result.result).toEqual({ error: 'not_said_by_customer' });
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      name: 'Paulo',
+      city: 'Anápolis',
+    });
+    expect(result.contact).toEqual(updatedContact);
+  });
+
+  it('accepts accented and uppercase mentions of the distinctive model token', async () => {
+    const product = { ...PRODUCT, label: 'Zenthor Élan' };
+    const environment = makeEnvironment([product]);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: 'Elan',
+      }),
+      environment,
+      makeConfig(),
+      [product],
+      ['Quero o ÉLAN'],
+    );
+
+    expect(result.result).toEqual(makeContact());
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: product.productId,
+    });
+  });
+
+  it('requires the distinctive model token to match a whole word', async () => {
+    const product = { ...PRODUCT, label: 'Zenthor ZTX' };
+    const environment = makeEnvironment([product]);
+    const result = await executeToolCall(
       toolCall('update_contact', {
         name: null,
         city: null,
@@ -321,12 +389,12 @@ describe('AI tools', () => {
       }),
       environment,
       makeConfig(),
-      [PRODUCT],
+      [product],
+      ['Quero o ZTXPro'],
     );
 
-    expect(environment.updateContact).toHaveBeenCalledWith({
-      modelInterestProductId: PRODUCT.productId,
-    });
+    expect(result.result).toEqual({ error: 'not_said_by_customer' });
+    expect(environment.updateContact).toHaveBeenCalledWith({});
   });
 
   it('rejects model interest in a known product without offerable stock', async () => {

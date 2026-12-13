@@ -752,6 +752,7 @@ export const ptBR = {
           in_past: 'horário já passou',
           outside_opening_hours: 'fora do horário da loja',
           invalid_arguments: 'dados inválidos',
+          not_said_by_customer: 'o cliente ainda não escolheu esse modelo',
         },
         droppedReasons: {
           financing: 'falava em financiamento',
