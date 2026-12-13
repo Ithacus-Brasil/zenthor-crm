@@ -49,6 +49,16 @@ export const handleMessageEdit: JobHandler = async (
     if (!message.provider_message_id) {
       throw new Error('Outbound message has no provider message id.');
     }
+    if (
+      typeof payload.body === 'string' &&
+      payload.body !== message.body
+    ) {
+      logger.info(
+        { jobId: job.id, messageId },
+        'Skipping superseded message edit',
+      );
+      return;
+    }
     const body = typeof payload.body === 'string' ? payload.body : message.body;
     if (body === null) throw new Error('Outbound message has no body.');
     if (!provider) throw new Error('Channel provider is not ready.');

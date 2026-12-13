@@ -62,7 +62,7 @@ describe('handleMessageEdit', () => {
     );
   });
 
-  it('sends the body snapshot in the job when the row has changed since enqueue', async () => {
+  it('skips a body snapshot when the row contains newer text', async () => {
     const query = vi.fn().mockResolvedValue({
       rows: [
         {
@@ -80,7 +80,74 @@ describe('handleMessageEdit', () => {
       context(query, provider as unknown as ChannelProvider),
     );
 
-    expect(provider.editMessage).toHaveBeenCalledWith(
+    expect(provider.editMessage).not.toHaveBeenCalled();
+  });
+
+  it('does not retry an older failed edit after a newer edit succeeds', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            provider_message_id: 'provider-message-1',
+            body: 'Correction A',
+            wa_jid: null,
+            phone_e164: '+5511991234567',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            provider_message_id: 'provider-message-1',
+            body: 'Correction B',
+            wa_jid: null,
+            phone_e164: '+5511991234567',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            provider_message_id: 'provider-message-1',
+            body: 'Correction B',
+            wa_jid: null,
+            phone_e164: '+5511991234567',
+          },
+        ],
+      });
+    const provider = {
+      editMessage: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('edit A failed'))
+        .mockResolvedValueOnce(undefined),
+    };
+    const jobContext = context(
+      query,
+      provider as unknown as ChannelProvider,
+    );
+
+    await expect(
+      handleMessageEdit(messageEditJob(1, 3, 'Correction A'), jobContext),
+    ).rejects.toThrow('edit A failed');
+    await handleMessageEdit(
+      messageEditJob(1, 3, 'Correction B'),
+      jobContext,
+    );
+    await handleMessageEdit(
+      messageEditJob(2, 3, 'Correction A'),
+      jobContext,
+    );
+
+    expect(provider.editMessage).toHaveBeenCalledTimes(2);
+    expect(provider.editMessage).toHaveBeenNthCalledWith(
+      1,
+      '5511991234567@s.whatsapp.net',
+      'provider-message-1',
+      'Correction A',
+    );
+    expect(provider.editMessage).toHaveBeenNthCalledWith(
+      2,
       '5511991234567@s.whatsapp.net',
       'provider-message-1',
       'Correction B',
