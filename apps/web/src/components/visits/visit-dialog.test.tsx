@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisitDialog } from './visit-dialog';
@@ -125,6 +125,24 @@ describe('VisitDialog', () => {
     ).not.toBeNull();
     expect(screen.getByText('O lead vai para Visita agendada.')).not.toBeNull();
   });
+
+  it.each(['', '2026-02-31'])(
+    'keeps scheduling disabled for an empty or invalid date (%s)',
+    (date) => {
+      renderDialog({ initialDate: date, initialTime: '10:00' });
+
+      expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Agendar visita' }),
+      ).toHaveProperty('disabled', true);
+      fireEvent.submit(document.getElementById('visit-dialog-form')!);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(scheduleVisit).not.toHaveBeenCalled();
+    },
+  );
 
   it('previews automatic next-day confirmation and an enabled reminder', () => {
     renderDialog({

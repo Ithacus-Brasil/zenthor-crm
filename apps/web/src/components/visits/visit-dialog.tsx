@@ -27,7 +27,11 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
-import { formatAgendaTime, generateVisitSlots } from '@/lib/agenda/calendar';
+import {
+  formatAgendaTime,
+  generateVisitSlots,
+  isValidAgendaDateKey,
+} from '@/lib/agenda/calendar';
 import type { AgendaHoliday } from '@/lib/agenda/calendar';
 import type {
   AgendaProfileOption,
@@ -148,24 +152,25 @@ export function VisitDialog({
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   const today = zonedLocalDayKey(now, TIMEZONE);
+  const validDate = isValidAgendaDateKey(date);
   const availableProfiles = canReassign
     ? profiles
     : profiles.filter(({ id }) => id === currentUserId);
   const fixedContactName = selectedContact ? contactLabel(selectedContact) : '';
-  const slots = useMemo(
-    () =>
-      generateVisitSlots({
-        day: date,
-        durationMin,
-        hours,
-        holidays,
-        now,
-      }),
-    [date, durationMin, holidays, hours, now],
-  );
-  const closedDay = !openingWindow(date, hours, holidays, TIMEZONE);
+  const slots = useMemo(() => {
+    if (!validDate) return [];
+    return generateVisitSlots({
+      day: date,
+      durationMin,
+      hours,
+      holidays,
+      now,
+    });
+  }, [date, durationMin, holidays, hours, now, validDate]);
+  const closedDay =
+    validDate && !openingWindow(date, hours, holidays, TIMEZONE);
   const slotError =
-    time.length > 0
+    validDate && time.length > 0
       ? validateVisitSlot({
           date,
           time,
@@ -176,7 +181,7 @@ export function VisitDialog({
         })
       : null;
   const preview = useMemo(() => {
-    if (!time) return null;
+    if (!validDate || !time) return null;
     try {
       return visitConfirmationPreview({
         m5At,
@@ -189,9 +194,10 @@ export function VisitDialog({
     } catch {
       return null;
     }
-  }, [date, m5At, m5Enabled, m6MinutesBefore, now, sendM6, time]);
+  }, [date, m5At, m5Enabled, m6MinutesBefore, now, sendM6, time, validDate]);
   const canSubmit =
     !pending &&
+    validDate &&
     !slotError &&
     time.length > 0 &&
     sellerId.length > 0 &&
@@ -252,6 +258,7 @@ export function VisitDialog({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    if (!validDate) return;
 
     if (mode === 'create' && !selectedContact) {
       setError('Selecione um contato.');
@@ -425,6 +432,7 @@ export function VisitDialog({
               onChange={(event) => {
                 setDate(event.target.value);
                 setTime('');
+                setError(null);
               }}
               required
               type="date"

@@ -63,7 +63,9 @@ function firstParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function isDayKey(value: string | undefined): value is string {
+export function isValidAgendaDateKey(
+  value: string | undefined,
+): value is string {
   if (!value || !DAY_KEY_PATTERN.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return (
@@ -85,7 +87,9 @@ export function parseAgendaUrlState(
 
   return {
     view: VIEW_VALUES[viewValue ?? ''] ?? 'week',
-    date: isDayKey(dateValue) ? dateValue : zonedLocalDayKey(now, TIMEZONE),
+    date: isValidAgendaDateKey(dateValue)
+      ? dateValue
+      : zonedLocalDayKey(now, TIMEZONE),
     seller:
       sellerValue === 'todos' || !sellerValue
         ? 'todos'
@@ -100,7 +104,7 @@ export function agendaViewQueryValue(view: AgendaView) {
 }
 
 function dateFromKey(dayKey: string) {
-  if (!isDayKey(dayKey)) throw new RangeError('Invalid day key');
+  if (!isValidAgendaDateKey(dayKey)) throw new RangeError('Invalid day key');
   const [year, month, day] = dayKey.split('-').map(Number);
   return new Date(Date.UTC(year!, month! - 1, day!));
 }
