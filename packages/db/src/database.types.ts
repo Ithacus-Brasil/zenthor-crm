@@ -1640,6 +1640,10 @@ export type Database = {
           conversation_id: string;
         }[];
       };
+      move_quick_reply: {
+        Args: { p_direction: string; p_id: string };
+        Returns: undefined;
+      };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {

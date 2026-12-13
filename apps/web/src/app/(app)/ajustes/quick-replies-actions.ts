@@ -171,35 +171,11 @@ export async function moveQuickReplyAction(
   }
 
   const supabase = await createClient();
-  const { data: replies, error: loadError } = await supabase
-    .from('quick_replies')
-    .select('id, position, title')
-    .eq('kind', 'quick_reply')
-    .order('position')
-    .order('title');
-  if (loadError) return { error: ptBR.settings.quickReplies.reorderError };
-
-  const currentIndex = (replies ?? []).findIndex(
-    (reply) => reply.id === id.data,
-  );
-  const neighborIndex = currentIndex + (direction === 'up' ? -1 : 1);
-  const current = replies?.[currentIndex];
-  const neighbor = replies?.[neighborIndex];
-  if (!current || !neighbor) return { ok: true };
-
-  const { error: firstError } = await supabase
-    .from('quick_replies')
-    .update({ position: neighbor.position })
-    .eq('id', current.id)
-    .eq('kind', 'quick_reply');
-  if (firstError) return { error: ptBR.settings.quickReplies.reorderError };
-
-  const { error: secondError } = await supabase
-    .from('quick_replies')
-    .update({ position: current.position })
-    .eq('id', neighbor.id)
-    .eq('kind', 'quick_reply');
-  if (secondError) return { error: ptBR.settings.quickReplies.reorderError };
+  const { error } = await supabase.rpc('move_quick_reply', {
+    p_id: id.data,
+    p_direction: direction,
+  });
+  if (error) return { error: ptBR.settings.quickReplies.reorderError };
 
   revalidatePath(settingsPath);
   return { ok: true };
