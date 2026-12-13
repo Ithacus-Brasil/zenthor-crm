@@ -241,6 +241,22 @@ values
     (select id from public.pipeline_stages where system_kind = 'visit_scheduled'),
     'user',
     '00000000-0000-0000-0000-000000006001'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006118',
+    'Visit Confirmation Contact',
+    '+5511987654318',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'user',
+    '00000000-0000-0000-0000-000000006001'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006119',
+    'Invisible Confirmation Contact',
+    '+5511987654319',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'user',
+    '00000000-0000-0000-0000-000000006002'
   );
 
 insert into public.holidays (date, label)
@@ -531,6 +547,36 @@ values
     'user',
     '00000000-0000-0000-0000-000000006001',
     true
+  ),
+  (
+    '00000000-0000-0000-0000-000000006208',
+    '00000000-0000-0000-0000-000000006118',
+    '00000000-0000-0000-0000-000000006001',
+    (
+      (
+        (current_setting('test.t6_1.weekday')::date + 14)::timestamp
+        + time '10:00'
+      ) at time zone 'America/Sao_Paulo'
+    ),
+    'scheduled',
+    'user',
+    '00000000-0000-0000-0000-000000006001',
+    false
+  ),
+  (
+    '00000000-0000-0000-0000-000000006209',
+    '00000000-0000-0000-0000-000000006119',
+    '00000000-0000-0000-0000-000000006002',
+    (
+      (
+        (current_setting('test.t6_1.weekday')::date + 14)::timestamp
+        + time '10:00'
+      ) at time zone 'America/Sao_Paulo'
+    ),
+    'scheduled',
+    'user',
+    '00000000-0000-0000-0000-000000006002',
+    false
   );
 
 insert into public.scheduled_messages (
@@ -2008,6 +2054,135 @@ select throws_ok(
   '42501',
   'permission denied for table automation_messages',
   'manager cannot update automation code'
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select lives_ok(
+  $$
+    select public.confirm_visit(
+      '00000000-0000-0000-0000-000000006208'
+    )
+  $$,
+  'seller can confirm a scheduled visit'
+);
+
+select ok(
+  (
+    select confirmed_at is not null
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006208'
+  ),
+  'confirmation timestamp is set'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000006118'
+      and type = 'visit_confirmed'::public.activity_type
+  ),
+  1,
+  'confirmation records one activity'
+);
+
+select lives_ok(
+  $$
+    select public.confirm_visit(
+      '00000000-0000-0000-0000-000000006208'
+    )
+  $$,
+  'confirm_visit is idempotent'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.activities
+    where contact_id = '00000000-0000-0000-0000-000000006118'
+      and type = 'visit_confirmed'::public.activity_type
+  ),
+  1,
+  'idempotent confirmation does not duplicate activity'
+);
+
+select is(
+  (
+    select stage.system_kind
+    from public.contacts as contact
+    join public.pipeline_stages as stage on stage.id = contact.stage_id
+    where contact.id = '00000000-0000-0000-0000-000000006118'
+  ),
+  'negotiating'::public.stage_system_kind,
+  'confirm_visit does not change the contact stage'
+);
+
+select set_config(
+  'test.t6_2.rescheduled_visit_id',
+  public.reschedule_visit(
+    '00000000-0000-0000-0000-000000006208',
+    (
+      (
+        (current_setting('test.t6_1.weekday')::date + 21)::timestamp
+        + time '10:00'
+      ) at time zone 'America/Sao_Paulo'
+    ),
+    null,
+    false
+  )::text,
+  true
+);
+
+select ok(
+  (
+    select confirmed_at is null
+    from public.visits
+    where id = current_setting('test.t6_2.rescheduled_visit_id')::uuid
+  ),
+  'rescheduled visit starts unconfirmed'
+);
+
+select throws_ok(
+  $$
+    select public.confirm_visit(
+      '00000000-0000-0000-0000-000000006208'
+    )
+  $$,
+  '22023',
+  'Visit is not scheduled',
+  'cannot confirm a rescheduled visit'
+);
+
+select throws_ok(
+  $$
+    select public.confirm_visit(
+      '00000000-0000-0000-0000-000000006209'
+    )
+  $$,
+  '42501',
+  'Visit is not visible',
+  'seller cannot confirm an invisible visit'
+);
+
+select throws_ok(
+  $$
+    update public.visits
+    set confirmed_at = pg_catalog.now()
+    where id = '00000000-0000-0000-0000-000000006208'
+  $$,
+  '42501',
+  'permission denied for table visits',
+  'seller cannot update visit confirmation directly'
 );
 
 select ok(

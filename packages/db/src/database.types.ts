@@ -1731,6 +1731,7 @@ export type Database = {
       visits: {
         Row: {
           cancel_reason: string | null;
+          confirmed_at: string | null;
           contact_id: string;
           created_at: string;
           created_by: string | null;
@@ -1749,6 +1750,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           cancel_reason?: string | null;
+          confirmed_at?: string | null;
           contact_id: string;
           created_at?: string;
           created_by?: string | null;
@@ -1766,6 +1768,7 @@ export type Database = {
         };
         Update: {
           cancel_reason?: string | null;
+          confirmed_at?: string | null;
           contact_id?: string;
           created_at?: string;
           created_by?: string | null;
@@ -1999,6 +2002,7 @@ export type Database = {
       };
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
+      confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       edit_outbound_message: {
         Args: { p_body: string; p_message_id: string };
@@ -2235,7 +2239,8 @@ export type Database = {
         | 'field_changed'
         | 'ai_paused'
         | 'ai_resumed'
-        | 'inbox_changed';
+        | 'inbox_changed'
+        | 'visit_confirmed';
       actor_kind: 'user' | 'ai' | 'system';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
@@ -2466,6 +2471,7 @@ export const Constants = {
         'ai_paused',
         'ai_resumed',
         'inbox_changed',
+        'visit_confirmed',
       ],
       actor_kind: ['user', 'ai', 'system'],
       assignee_kind: ['none', 'ai', 'user'],
