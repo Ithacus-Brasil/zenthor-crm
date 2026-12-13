@@ -1,0 +1,117 @@
+import type { AgentConfig, TurnResult } from '@zenthor/ai';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import type { SimulationEvent } from './simulation-env';
+
+type Seller = { id: string; name: string } | null;
+
+function visitLabel(startsAt: string): string {
+  const date = new Date(startsAt);
+  const parts = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    hour: '2-digit',
+    hourCycle: 'h23',
+    minute: '2-digit',
+    month: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'short',
+  }).formatToParts(date);
+  const value = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? '';
+
+  return `${value('weekday').replace(/\.$/, '')} ${value('day')}/${value(
+    'month',
+  )} às ${value('hour')}:${value('minute')}`;
+}
+
+function toolError(value: unknown): string | null {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'error' in value &&
+    typeof value.error === 'string'
+  ) {
+    return value.error;
+  }
+  return null;
+}
+
+export function buildTestAnnotations(
+  result: TurnResult,
+  events: SimulationEvent[],
+  config: AgentConfig,
+  seller: Seller,
+): string[] {
+  const copy = ptBR.aiSettings.testChat.annotations;
+  const annotations = [...result.notes];
+
+  for (const event of events) {
+    if (event.kind !== 'contact') continue;
+    if (event.field === 'name') {
+      annotations.push(copy.savedName.replace('{value}', event.value));
+    } else if (event.field === 'city') {
+      let annotation = copy.savedCity.replace('{value}', event.value);
+      const normalizedCity = event.value.trim().toLocaleLowerCase('pt-BR');
+      const isVisitCity = config.settings.visit_cities.some(
+        (city) => city.trim().toLocaleLowerCase('pt-BR') === normalizedCity,
+      );
+      if (!isVisitCity) {
+        annotation += copy.outsideCitySuffix.replace(
+          '{cities}',
+          config.settings.visit_cities.join(' e '),
+        );
+      }
+      annotations.push(annotation);
+    } else {
+      annotations.push(copy.modelInterest.replace('{label}', event.value));
+    }
+  }
+
+  for (const event of events) {
+    if (event.kind !== 'photos') continue;
+    annotations.push(
+      copy.photos
+        .replace('{label}', event.label)
+        .replace('{color}', event.color ? ` · ${event.color}` : '')
+        .replace('{sent}', String(event.sent)),
+    );
+  }
+
+  for (const event of events) {
+    if (event.kind === 'catalog') annotations.push(copy.catalog);
+  }
+
+  for (const event of events) {
+    if (event.kind !== 'visit') continue;
+    annotations.push(copy.visit.replace('{when}', visitLabel(event.startsAt)));
+  }
+
+  for (const call of result.toolCalls) {
+    const error = toolError(call.result);
+    if (!error || !Object.hasOwn(copy.errors, error)) continue;
+    annotations.push(
+      copy.toolError
+        .replace('{name}', call.name)
+        .replace('{error}', copy.errors[error as keyof typeof copy.errors]),
+    );
+  }
+
+  for (const dropped of result.dropped) {
+    if (!Object.hasOwn(copy.droppedReasons, dropped.reason)) continue;
+    annotations.push(
+      copy.dropped.replace(
+        '{reason}',
+        copy.droppedReasons[dropped.reason as keyof typeof copy.droppedReasons],
+      ),
+    );
+  }
+
+  if (result.handoff) {
+    annotations.push(
+      copy.handoff
+        .replace('{seller}', seller?.name ?? copy.emptySeller)
+        .replace('{reason}', copy.handoffReasons[result.handoff.reason]),
+    );
+  }
+
+  return annotations;
+}
