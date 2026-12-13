@@ -80,6 +80,161 @@ export type Database = {
           },
         ];
       };
+      ai_faqs: {
+        Row: {
+          answer: string;
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          position: number;
+          question: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          answer?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          position: number;
+          question: string;
+          updated_at?: string;
+        };
+        Update: {
+          answer?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          position?: number;
+          question?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      ai_rules: {
+        Row: {
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          kind: Database['public']['Enums']['ai_rule_kind'];
+          position: number;
+          system_key: string | null;
+          text: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind: Database['public']['Enums']['ai_rule_kind'];
+          position: number;
+          system_key?: string | null;
+          text: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind?: Database['public']['Enums']['ai_rule_kind'];
+          position?: number;
+          system_key?: string | null;
+          text?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      ai_settings: {
+        Row: {
+          can_state_prices: boolean;
+          emojis_enabled: boolean;
+          enabled: boolean;
+          handoff_message: string;
+          handoff_notes: string;
+          handoff_on_discount_request: boolean;
+          handoff_on_human_request: boolean;
+          handoff_on_price_question: boolean;
+          handoff_on_qualified: boolean;
+          handoff_on_visit_scheduled: boolean;
+          id: number;
+          instructions: string;
+          max_installments: number | null;
+          max_message_chars: number;
+          other_city_instructions: string;
+          payment_condition: string;
+          payment_methods: Database['public']['Enums']['sale_payment_method'][];
+          qualification_fields: NonNullable<Json>;
+          qualification_notes: string;
+          tone_formality: Database['public']['Enums']['ai_tone'];
+          tone_notes: string;
+          updated_at: string;
+          updated_by: string | null;
+          visit_cities: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          can_state_prices?: boolean;
+          emojis_enabled?: boolean;
+          enabled?: boolean;
+          handoff_message?: string;
+          handoff_notes?: string;
+          handoff_on_discount_request?: boolean;
+          handoff_on_human_request?: boolean;
+          handoff_on_price_question?: boolean;
+          handoff_on_qualified?: boolean;
+          handoff_on_visit_scheduled?: boolean;
+          id?: number;
+          instructions?: string;
+          max_installments?: number | null;
+          max_message_chars?: number;
+          other_city_instructions?: string;
+          payment_condition?: string;
+          payment_methods?: Database['public']['Enums']['sale_payment_method'][];
+          qualification_fields?: NonNullable<Json>;
+          qualification_notes?: string;
+          tone_formality?: Database['public']['Enums']['ai_tone'];
+          tone_notes?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          visit_cities?: string[];
+        };
+        Update: {
+          can_state_prices?: boolean;
+          emojis_enabled?: boolean;
+          enabled?: boolean;
+          handoff_message?: string;
+          handoff_notes?: string;
+          handoff_on_discount_request?: boolean;
+          handoff_on_human_request?: boolean;
+          handoff_on_price_question?: boolean;
+          handoff_on_qualified?: boolean;
+          handoff_on_visit_scheduled?: boolean;
+          id?: number;
+          instructions?: string;
+          max_installments?: number | null;
+          max_message_chars?: number;
+          other_city_instructions?: string;
+          payment_condition?: string;
+          payment_methods?: Database['public']['Enums']['sale_payment_method'][];
+          qualification_fields?: NonNullable<Json>;
+          qualification_notes?: string;
+          tone_formality?: Database['public']['Enums']['ai_tone'];
+          tone_notes?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          visit_cities?: string[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_settings_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           ai_debounce_seconds: number;
@@ -1310,6 +1465,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      round_robin_state: {
+        Row: {
+          id: number;
+          last_user_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: number;
+          last_user_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          last_user_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'round_robin_state_last_user_id_fkey';
+            columns: ['last_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       sales: {
         Row: {
           contact_id: string;
@@ -1963,6 +2145,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      ai_qualification_fields_valid: {
+        Args: { p_fields: Json };
+        Returns: boolean;
+      };
+      ai_visit_cities_valid: { Args: { p_cities: string[] }; Returns: boolean };
       apply_history_contacts: {
         Args: { p_channel_id: string; p_contacts: Json };
         Returns: number;
@@ -2259,6 +2446,8 @@ export type Database = {
         Args: { p_message_id: string };
         Returns: undefined;
       };
+      save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
+      save_ai_rules: { Args: { p_rules: Json }; Returns: undefined };
       saved_file_send_counts: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2287,6 +2476,10 @@ export type Database = {
           p_conversation_id: string;
           p_inbox: Database['public']['Enums']['inbox_kind'];
         };
+        Returns: undefined;
+      };
+      set_round_robin_pool: {
+        Args: { p_user_ids: string[] };
         Returns: undefined;
       };
       update_automation_message: {
@@ -2332,6 +2525,8 @@ export type Database = {
         | 'cadence_stopped'
         | 'auto_lost';
       actor_kind: 'user' | 'ai' | 'system';
+      ai_rule_kind: 'never' | 'conduct';
+      ai_tone: 'casual' | 'formal';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
       automation_send_mode: 'automatic' | 'assisted';
@@ -2568,6 +2763,8 @@ export const Constants = {
         'auto_lost',
       ],
       actor_kind: ['user', 'ai', 'system'],
+      ai_rule_kind: ['never', 'conduct'],
+      ai_tone: ['casual', 'formal'],
       assignee_kind: ['none', 'ai', 'user'],
       automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],
       automation_send_mode: ['automatic', 'assisted'],
