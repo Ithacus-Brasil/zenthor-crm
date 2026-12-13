@@ -106,9 +106,12 @@ export const MessageComposer = forwardRef<
   const mediaBatchControllersRef = useRef(new Map<string, AbortController>());
   const mediaBatchIdsByKindRef = useRef(new Map<MediaSendKind, string>());
   const recordingRef = useRef<ActiveRecording | null>(null);
+  const recordingRequestRef = useRef(0);
   const mountedRef = useRef(false);
+  const conversationIdRef = useRef(conversationId);
   const previewUrlsRef = useRef(new Set<string>());
   const toastTimerRef = useRef<number | null>(null);
+  conversationIdRef.current = conversationId;
   const sendingMedia = activeMediaBatches.size > 0;
   const sendingVoice = Array.from(activeMediaBatches.values()).includes(
     'voice',
@@ -210,6 +213,7 @@ export const MessageComposer = forwardRef<
   useImperativeHandle(ref, () => ({ addFiles }), [addFiles]);
 
   useEffect(() => {
+    recordingRequestRef.current += 1;
     setValue('');
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     abortAllMediaBatches();
@@ -234,10 +238,17 @@ export const MessageComposer = forwardRef<
     const previewUrls = previewUrlsRef.current;
     return () => {
       mountedRef.current = false;
+      recordingRequestRef.current += 1;
       mediaBatchControllers.forEach((controller) => controller.abort());
       mediaBatchControllers.clear();
       mediaBatchIdsByKind.clear();
-      recordingRef.current?.stream.getTracks().forEach((track) => track.stop());
+      const active = recordingRef.current;
+      if (active) {
+        active.intent = 'cancel';
+        recordingRef.current = null;
+        if (active.recorder.state !== 'inactive') active.recorder.stop();
+        active.stream.getTracks().forEach((track) => track.stop());
+      }
       previewUrls.forEach((url) => URL.revokeObjectURL(url));
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -346,11 +357,21 @@ export const MessageComposer = forwardRef<
     if (disabled || sendingVoice || typeof MediaRecorder === 'undefined')
       return;
 
+    const requestToken = ++recordingRequestRef.current;
+    const requestedConversationId = conversationIdRef.current;
     let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
+      if (
+        !mountedRef.current ||
+        requestToken !== recordingRequestRef.current ||
+        requestedConversationId !== conversationIdRef.current
+      ) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const preferredMime = preferredVoiceMimeType((mimeType) =>
         MediaRecorder.isTypeSupported(mimeType),
       );
@@ -399,6 +420,13 @@ export const MessageComposer = forwardRef<
       setRecording(true);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
+      if (
+        !mountedRef.current ||
+        requestToken !== recordingRequestRef.current ||
+        requestedConversationId !== conversationIdRef.current
+      ) {
+        return;
+      }
       const denied =
         error instanceof DOMException &&
         (error.name === 'NotAllowedError' ||
@@ -426,6 +454,7 @@ export const MessageComposer = forwardRef<
   }
 
   function cancelRecording() {
+    recordingRequestRef.current += 1;
     const active = recordingRef.current;
     if (active) {
       active.intent = 'cancel';

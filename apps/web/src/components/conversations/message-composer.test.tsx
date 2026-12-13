@@ -366,4 +366,131 @@ describe('MessageComposer', () => {
       }
     }
   });
+
+  it('stops a late microphone stream after switching conversations', async () => {
+    let resolveStream: ((stream: MediaStream) => void) | undefined;
+    const getUserMedia = vi.fn(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          resolveStream = resolve;
+        }),
+    );
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    const stopTrack = vi.fn();
+    let recorderConstructions = 0;
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+
+      constructor() {
+        recorderConstructions += 1;
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      const props = {
+        disabled: false,
+        onSend: vi.fn().mockResolvedValue(undefined),
+        onSendMedia: noopSendMedia,
+      };
+      const view = render(
+        <MessageComposer conversationId="conversation-1" {...props} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await act(async () => {});
+
+      view.rerender(
+        <MessageComposer conversationId="conversation-2" {...props} />,
+      );
+      await act(async () => {
+        resolveStream?.({
+          getTracks: () => [{ stop: stopTrack }],
+        } as unknown as MediaStream);
+      });
+
+      expect(stopTrack).toHaveBeenCalledOnce();
+      expect(recorderConstructions).toBe(0);
+      view.unmount();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('stops an active recorder and its tracks on unmount', async () => {
+    const stopTrack = vi.fn();
+    const stream = {
+      getTracks: () => [{ stop: stopTrack }],
+    } as unknown as MediaStream;
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+    const recorderStop = vi.fn();
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor() {}
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        recorderStop();
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      const view = render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={noopSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await screen.findByText('Gravando áudio');
+
+      view.unmount();
+
+      expect(recorderStop).toHaveBeenCalledOnce();
+      expect(stopTrack).toHaveBeenCalled();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
 });
