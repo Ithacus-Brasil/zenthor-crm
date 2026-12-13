@@ -49,6 +49,7 @@ export type TaskPageTask = Pick<
   contact: TaskContactDetails | null;
   assigneeName: string | null;
   conversationId: string | null;
+  isFinalCadenceStep: boolean;
 };
 
 export type TaskPageData = {
@@ -138,6 +139,7 @@ function contactDetails(
 
 function mapTask(
   task: TaskRow,
+  cadenceTotalSteps: Map<string, number>,
   contacts: Map<string, ContactRow>,
   productNames: Map<string, string>,
   stageNames: Map<string, string>,
@@ -155,6 +157,18 @@ function mapTask(
         nextVisitTimes,
       )
     : null;
+  const cadenceStep = task.dedupe_key
+    ? /^cadence:([^:]+):([1-9]\d*)$/.exec(task.dedupe_key)
+    : null;
+  const cadenceStepNumber =
+    task.origin === 'cadence' &&
+    task.cadence_run_id &&
+    cadenceStep?.[1] === task.cadence_run_id
+      ? Number(cadenceStep[2])
+      : null;
+  const cadenceTotal = task.cadence_run_id
+    ? cadenceTotalSteps.get(task.cadence_run_id)
+    : undefined;
   return {
     id: task.id,
     title: task.title,
@@ -170,6 +184,8 @@ function mapTask(
     contact,
     assigneeName: profileNames.get(task.assignee_id) ?? null,
     conversationId: contact?.conversationId ?? null,
+    isFinalCadenceStep:
+      cadenceStepNumber !== null && cadenceStepNumber === cadenceTotal,
   };
 }
 
@@ -289,21 +305,45 @@ export async function loadTaskPageData(
       ...visits.flatMap(({ contact }) => (contact ? [contact.id] : [])),
     ]),
   ];
-  const { data: contactRows, error: contactsError } =
+  const cadenceRunIds = [
+    ...new Set(
+      allTaskRows.flatMap((task) =>
+        task.origin === 'cadence' && task.cadence_run_id
+          ? [task.cadence_run_id]
+          : [],
+      ),
+    ),
+  ];
+  const [contactResult, cadenceRunResult] = await Promise.all([
     contactIds.length > 0
-      ? await supabase
+      ? supabase
           .from('contacts')
           .select(
             'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, assignee_kind, assignee_user_id, opt_out',
           )
           .in('id', contactIds)
-      : { data: [], error: null };
+      : Promise.resolve({ data: [], error: null }),
+    cadenceRunIds.length > 0
+      ? supabase
+          .from('cadence_runs')
+          .select('id, total_steps')
+          .in('id', cadenceRunIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const { data: contactRows, error: contactsError } = contactResult;
   if (contactsError) throw contactsError;
+  if (cadenceRunResult.error) throw cadenceRunResult.error;
 
   const contacts = new Map(
     ((contactRows ?? []) as ContactRow[]).map((contact) => [
       contact.id,
       contact,
+    ]),
+  );
+  const cadenceTotalSteps = new Map(
+    (cadenceRunResult.data ?? []).map(({ id, total_steps }) => [
+      id,
+      total_steps,
     ]),
   );
   const profileNames = new Map(
@@ -390,6 +430,7 @@ export async function loadTaskPageData(
   const taskItems = allTaskRows.map((task) =>
     mapTask(
       task,
+      cadenceTotalSteps,
       contacts,
       productNames,
       stageNames,

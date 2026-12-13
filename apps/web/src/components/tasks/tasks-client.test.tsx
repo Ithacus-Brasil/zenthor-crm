@@ -89,6 +89,7 @@ function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
     suggested_message: 'Oi, {name}! Separei a {model}.',
     origin: 'cadence',
     completed_at: null,
+    isFinalCadenceStep: false,
     contact: {
       id: '11111111-1111-4111-8111-111111111111',
       name: 'Mariana Costa',
@@ -139,7 +140,7 @@ afterEach(() => {
 
 describe('TasksClient', () => {
   it('shows compact counters and pins selected task details to the right', () => {
-    const task = makeTask();
+    const task = makeTask({ isFinalCadenceStep: true });
     navigation.search = `?tarefa=${task.id}`;
     const { container } = render(
       <TasksClient data={makeData({ selectedTask: task })} />,
@@ -264,7 +265,7 @@ describe('TasksClient', () => {
   });
 
   it('shows the suggested-message panel and the cadence recovery action', () => {
-    const task = makeTask();
+    const task = makeTask({ isFinalCadenceStep: true });
     navigation.search = `?tarefa=${task.id}`;
     render(<TasksClient data={makeData({ selectedTask: task })} />);
 
@@ -308,7 +309,8 @@ describe('TasksClient', () => {
     const user = userEvent.setup();
     const task = makeTask({
       title: 'Follow-up 3 de 3 sem resposta',
-      priority: 'high',
+      priority: 'normal',
+      isFinalCadenceStep: true,
     });
     navigation.search = `?tarefa=${task.id}`;
     render(
@@ -344,7 +346,10 @@ describe('TasksClient', () => {
   });
 
   it('hides the auto-lost action before the final cadence step', () => {
-    const task = makeTask({ priority: 'normal' });
+    const task = makeTask({
+      priority: 'high',
+      isFinalCadenceStep: false,
+    });
     navigation.search = `?tarefa=${task.id}`;
     render(<TasksClient data={makeData({ selectedTask: task })} />);
 
@@ -354,6 +359,53 @@ describe('TasksClient', () => {
       }),
     ).toBeNull();
   });
+
+  it('orders the final-step actions and keeps the auto-lost note unboxed', () => {
+    const task = makeTask({ isFinalCadenceStep: true });
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    const orderedElements = [
+      screen.getByRole('button', {
+        name: 'Abrir conversa com a mensagem pronta',
+      }),
+      screen.getByRole('button', {
+        name: 'Marcar como perdido (parou de responder)',
+      }),
+      screen.getByText(/Sem resposta 7 dias depois deste último follow-up/),
+      screen.getByRole('button', { name: 'Editar tarefa' }),
+    ];
+
+    for (let index = 1; index < orderedElements.length; index += 1) {
+      expect(
+        orderedElements[index - 1]!.compareDocumentPosition(
+          orderedElements[index]!,
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).not.toBe(0);
+    }
+    expect(orderedElements[2]?.parentElement?.className).not.toContain(
+      'rounded-control',
+    );
+  });
+
+  it.each(['manual', 'post_visit', 'no_show', 'cadence'] as const)(
+    'lowercases the stage name for %s task rows',
+    (origin) => {
+      const task = makeTask({
+        origin,
+        contact: {
+          ...makeTask().contact!,
+          stageName: 'Em negociação',
+        },
+      });
+      render(<TasksClient data={makeData({ tasks: [task] })} />);
+
+      const rowMeta = document.querySelector('[data-slot="task-row-meta"]');
+
+      expect(rowMeta?.textContent).toContain('em negociação');
+      expect(rowMeta?.textContent).not.toContain('Em negociação');
+    },
+  );
 
   it('opens the task editor from the suggested-message panel', async () => {
     const user = userEvent.setup();

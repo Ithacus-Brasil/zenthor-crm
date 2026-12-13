@@ -209,11 +209,7 @@ function TaskRow({
             {contactLabel(task) ?? 'Sem contato'}
             {task.contact?.modelName ? ` · ${task.contact.modelName}` : ''}
             {task.contact?.stageName
-              ? ` · ${
-                  task.origin === 'cadence'
-                    ? task.contact.stageName.toLocaleLowerCase('pt-BR')
-                    : task.contact.stageName
-                }`
+              ? ` · ${task.contact.stageName.toLocaleLowerCase('pt-BR')}`
               : ''}
             {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
           </span>
@@ -444,6 +440,23 @@ function TaskDetailsPanel({
                   Reabrir
                 </Button>
               ) : null}
+              {task.isFinalCadenceStep ? (
+                <Button
+                  className="w-full"
+                  onClick={onOpenLost}
+                  type="button"
+                  variant="secondary"
+                >
+                  Marcar como perdido (parou de responder)
+                </Button>
+              ) : null}
+              {task.isFinalCadenceStep ? (
+                <p className="text-[12px] leading-5 text-texto2">
+                  Sem resposta {autoLostDays} dias depois deste último
+                  follow-up, o negócio vai sozinho para Perdido, com motivo
+                  &quot;Parou de responder&quot;.
+                </p>
+              ) : null}
             </section>
           ) : (
             <dl className="space-y-3 border-y border-fio py-3 text-[13px]">
@@ -503,13 +516,8 @@ function TaskDetailsPanel({
             </dl>
           )}
 
-          {task.origin === 'cadence' && task.priority === 'high' ? (
-            <div className="space-y-3 rounded-control bg-fundo p-3">
-              <p className="text-[12px] leading-5 text-texto2">
-                Sem resposta {autoLostDays} dias depois deste último follow-up,
-                o negócio vai sozinho para Perdido, com motivo &quot;Parou de
-                responder&quot;.
-              </p>
+          {!message && task.isFinalCadenceStep ? (
+            <div className="space-y-3">
               <Button
                 className="w-full"
                 onClick={onOpenLost}
@@ -518,6 +526,11 @@ function TaskDetailsPanel({
               >
                 Marcar como perdido (parou de responder)
               </Button>
+              <p className="text-[12px] leading-5 text-texto2">
+                Sem resposta {autoLostDays} dias depois deste último follow-up,
+                o negócio vai sozinho para Perdido, com motivo &quot;Parou de
+                responder&quot;.
+              </p>
             </div>
           ) : null}
 
