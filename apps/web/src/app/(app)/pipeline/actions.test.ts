@@ -85,6 +85,24 @@ describe('pipeline server actions', () => {
     });
   });
 
+  it('passes delivery date and note to mark_won', async () => {
+    const formData = wonFormData();
+    formData.set('delivery_date', '2026-06-15');
+    formData.set('note', 'Entrega combinada');
+
+    await expect(markWonAction(contactId, null, formData)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'mark_won',
+      expect.objectContaining({
+        p_delivery_date: '2026-06-15',
+        p_note: 'Entrega combinada',
+      }),
+    );
+  });
+
   it('maps unavailable-reason RPC errors to pt-BR', async () => {
     mocks.rpc.mockResolvedValueOnce({
       error: {

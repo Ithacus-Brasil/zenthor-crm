@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markWonAction } from '@/app/(app)/pipeline/actions';
+import type {
+  PipelineCardData,
+  PipelineProductOption,
+} from '@/lib/pipeline/page-data';
+import { WonDialog } from './won-dialog';
+
+vi.mock('@/app/(app)/pipeline/actions', () => ({
+  markWonAction: vi.fn().mockResolvedValue(null),
+}));
+
+const contact: PipelineCardData = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  name: 'Ana Costa',
+  phone: '+5511999999999',
+  stageId: 'stage-new',
+  stageEnteredAt: null,
+  assigneeKind: 'ai',
+  assigneeName: null,
+  sourceLabel: null,
+  modelId: '550e8400-e29b-41d4-a716-446655440001',
+  model: 'ZTX',
+  conversation: null,
+};
+
+const products: PipelineProductOption[] = [
+  {
+    id: '550e8400-e29b-41d4-a716-446655440001',
+    brand: 'Zenth',
+    model: 'ZTX',
+    version: 'Premium',
+    price: 10000,
+    variants: [
+      {
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        color: 'Azul',
+        quantity: 2,
+      },
+    ],
+  },
+];
+
+afterEach(() => {
+  cleanup();
+});
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('WonDialog', () => {
+  it('submits every action field, including delivery date and note', async () => {
+    const user = userEvent.setup();
+    vi.mocked(markWonAction).mockClear();
+    render(
+      <WonDialog
+        contact={contact}
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        products={products}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Pix' }));
+    fireEvent.change(screen.getByLabelText('Data da entrega'), {
+      target: { value: '2026-12-20' },
+    });
+    await user.type(
+      screen.getByLabelText('Observação'),
+      'Entrega combinada para 20/12',
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirmar venda' }));
+
+    await waitFor(() => expect(markWonAction).toHaveBeenCalledOnce());
+    const submittedFormData = vi.mocked(markWonAction).mock.calls[0]?.[2];
+    expect(submittedFormData).toBeInstanceOf(FormData);
+    for (const field of [
+      'product_id',
+      'variant_id',
+      'value',
+      'down_payment',
+      'payment_method',
+      'installments',
+      'sale_date',
+      'delivery_type',
+      'delivery_date',
+      'note',
+    ]) {
+      expect(submittedFormData?.has(field)).toBe(true);
+    }
+    expect(submittedFormData?.get('delivery_date')).toBe('2026-12-20');
+    expect(submittedFormData?.get('note')).toBe('Entrega combinada para 20/12');
+  });
+});

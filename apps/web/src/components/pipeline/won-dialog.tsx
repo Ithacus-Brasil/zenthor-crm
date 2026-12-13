@@ -342,6 +342,7 @@ export function WonDialog({
             <Input
               id="won-delivery-date"
               min={saleDate}
+              name="delivery_date"
               onChange={(event) => setDeliveryDate(event.target.value)}
               type="date"
               value={deliveryDate}
@@ -354,6 +355,7 @@ export function WonDialog({
             className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
             id="won-note"
             maxLength={1000}
+            name="note"
             onChange={(event) => setNote(event.target.value)}
             placeholder="Ex.: cliente leva o capacete de brinde"
             value={note}
