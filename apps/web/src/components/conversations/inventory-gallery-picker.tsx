@@ -26,6 +26,7 @@ import {
   groupGalleryMedia,
   pickerSelectionCountLabel,
   pickerSendButtonLabel,
+  matchesPickerSearch,
   savedFileMessageType,
   shouldConfirmGallerySend,
   toggleGallerySelection,
@@ -58,13 +59,6 @@ type SelectedPickerItem =
       selectionKind: 'saved_file' | 'location';
       item: SavedFilePickerItem;
     };
-
-function normalizeSearch(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase('pt-BR');
-}
 
 function groupMeta(itemCount: number, quantity: number | null) {
   if (quantity === null) return `${itemCount} fotos`;
@@ -160,14 +154,13 @@ export function InventoryGalleryPicker({
       return [];
     });
   }, [allItems, savedFiles, selectedIds]);
-  const normalizedSearch = normalizeSearch(search.trim());
   const visibleGroups = groups.filter((group) => {
     if (productFilter !== 'all' && group.productId !== productFilter) {
       return false;
     }
-    if (!normalizedSearch) return true;
-    return normalizeSearch(`${group.modelLabel} ${group.label}`).includes(
-      normalizedSearch,
+    return matchesPickerSearch(
+      search,
+      `${group.modelLabel} ${group.label} ${ptBR.inventory.savedFiles.fileTypeImage}`,
     );
   });
   const fileTab = activeTab === 'photos' ? null : activeTab;
@@ -186,14 +179,21 @@ export function InventoryGalleryPicker({
     ).flatMap((group) => {
       const items = group.items.filter(
         (item) =>
-          !normalizedSearch ||
-          normalizeSearch(
-            `${item.title} ${item.product_label ?? ''} ${item.location?.address ?? ''} ${item.location?.name ?? ''}`,
-          ).includes(normalizedSearch),
+          matchesPickerSearch(
+            search,
+            [
+              item.title,
+              item.product_label ?? '',
+              group.label,
+              savedFileTypeLabel(item),
+              item.location?.address ?? '',
+              item.location?.name ?? '',
+            ].join(' '),
+          ),
       );
       return items.length > 0 ? [{ ...group, items }] : [];
     });
-  }, [fileTab, normalizedSearch, productFilter, productFilters, savedFiles]);
+  }, [fileTab, productFilter, productFilters, savedFiles, search]);
 
   const loadLibrary = useCallback(
     (force = false) => {

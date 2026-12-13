@@ -9,6 +9,19 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 export const maxGallerySelection = 10;
 
+function normalizeSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR');
+}
+
+export function matchesPickerSearch(query: string, searchableText: string) {
+  const tokens = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
+  const normalizedText = normalizeSearch(searchableText);
+  return tokens.every((token) => normalizedText.includes(token));
+}
+
 export type GalleryMediaItem = InventoryMedia & {
   productBrand: string;
   productModel: string;

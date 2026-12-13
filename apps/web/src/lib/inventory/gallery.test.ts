@@ -6,6 +6,7 @@ import {
   groupSavedFilesForPicker,
   groupGalleryMedia,
   maxGallerySelection,
+  matchesPickerSearch,
   pickerSelectionCountLabel,
   pickerSendButtonLabel,
   savedFileMessageType,
@@ -78,6 +79,19 @@ const library: MediaLibrary = [
 ];
 
 describe('gallery media', () => {
+  it('matches every normalized search token across item labels and types', () => {
+    expect(
+      matchesPickerSearch(
+        'ZTX Premium',
+        'Ficha ZTX / Premium Texto',
+      ),
+    ).toBe(true);
+    expect(matchesPickerSearch('PREMÍUM texto', 'ZTX / Premium Texto')).toBe(
+      true,
+    );
+    expect(matchesPickerSearch('ZTX PDF', 'ZTX / Premium Texto')).toBe(false);
+  });
+
   it('groups only images by model and variant in media position order', () => {
     const groups = groupGalleryMedia(library);
 

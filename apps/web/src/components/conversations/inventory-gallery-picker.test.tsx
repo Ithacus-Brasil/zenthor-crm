@@ -262,7 +262,9 @@ describe('InventoryGalleryPicker', () => {
     fireEvent.click(
       await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'ZTX Premium' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'ZTX Premium' }),
+    );
 
     expect(screen.getByText('Todos os modelos')).not.toBeNull();
     expect(
@@ -270,6 +272,49 @@ describe('InventoryGalleryPicker', () => {
     ).not.toBeNull();
     expect(screen.getByRole('button', { name: /Ficha ZTX/ })).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Ficha ZTY/ })).toBeNull();
+  });
+
+  it('searches saved files by all model-label tokens', async () => {
+    loadGalleryMock.mockResolvedValue([]);
+    loadSavedFilesMock.mockResolvedValue([
+      {
+        id: 'product-sheet',
+        title: 'Ficha premium',
+        category: 'spec_sheet',
+        kind: 'file',
+        product_id: 'product-1',
+        product_label: 'ZTX / Premium',
+        storage_path: 'product-sheet.pdf',
+        mime: 'application/pdf',
+        size_bytes: 2000,
+        file_name: 'ficha.pdf',
+        location: null,
+        signed_url: 'https://storage.local/sheet',
+      },
+    ]);
+    render(
+      <InventoryGalleryPicker
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onToast={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Arquivos salvos' }));
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'ZTX / Premium' }),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar fotos' }));
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Buscar modelo ou cor' }),
+      { target: { value: 'ZTX Premium' } },
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Ficha premium/ }),
+    ).not.toBeNull();
   });
 
   it('sends mixed selections in their cross-tab order', async () => {
