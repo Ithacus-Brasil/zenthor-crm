@@ -25,6 +25,7 @@ import {
   parseContactFilters,
 } from '@/lib/contacts/filters';
 import { buildContactsQuery } from '@/lib/contacts/query';
+import { productLabel } from '@/lib/inventory/product-label';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -64,16 +65,6 @@ function pageHref(filters: ContactFilters, page: number) {
 function exportHref(filters: ContactFilters) {
   const query = filterParams(filters).toString();
   return query ? `/contatos/exportar?${query}` : '/contatos/exportar';
-}
-
-function productLabel(product: {
-  brand: string;
-  model: string;
-  version: string | null;
-}) {
-  return [product.brand, product.model, product.version]
-    .filter(Boolean)
-    .join(' ');
 }
 
 function latestInteraction(contact: {

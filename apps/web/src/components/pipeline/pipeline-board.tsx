@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { productLabel } from '@/lib/inventory/product-label';
 import {
   countPipelineCards,
   groupPipelineCards,
@@ -435,7 +436,7 @@ export function PipelineBoard({ data }: { data: PipelineData }) {
               <SelectItem value="all">Modelo: todos</SelectItem>
               {data.products.map((product) => (
                 <SelectItem key={product.id} value={product.id}>
-                  {product.brand} {product.model}
+                  {productLabel(product)}
                 </SelectItem>
               ))}
             </SelectContent>

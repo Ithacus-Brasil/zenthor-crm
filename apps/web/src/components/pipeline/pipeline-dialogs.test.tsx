@@ -208,7 +208,48 @@ describe('LostDialog', () => {
     const submit = screen.getByRole('button', { name: 'Marcar como perdido' });
     expect(submit.hasAttribute('disabled')).toBe(true);
     await user.click(screen.getByRole('combobox', { name: 'Modelo e cor' }));
-    await user.click(screen.getByRole('option', { name: 'ZTX · Azul' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Zenth ZTX Premium · Azul' }),
+    );
     expect(submit.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('distinguishes versions that share a color in the variant picker', async () => {
+    const user = userEvent.setup();
+    const sportVariantId = '550e8400-e29b-41d4-a716-446655440007';
+    render(
+      <LostDialog
+        contact={{ ...contact, modelId: null }}
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        products={[
+          products[0]!,
+          {
+            id: '550e8400-e29b-41d4-a716-446655440006',
+            brand: 'Zenth',
+            model: 'ZTX',
+            version: 'Sport',
+            price: 10000,
+            variants: [{ id: sportVariantId, color: 'Azul', quantity: 1 }],
+          },
+        ]}
+        reasons={[reasons[1]!]}
+      />,
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Indisponível' }));
+    await user.click(screen.getByRole('combobox', { name: 'Modelo e cor' }));
+
+    expect(
+      screen.getByRole('option', { name: 'Zenth ZTX Premium · Azul' }),
+    ).not.toBeNull();
+    await user.click(
+      screen.getByRole('option', { name: 'Zenth ZTX Sport · Azul' }),
+    );
+    expect(
+      (document.querySelector('input[name="variant_id"]') as HTMLInputElement)
+        .value,
+    ).toBe(sportVariantId);
   });
 });

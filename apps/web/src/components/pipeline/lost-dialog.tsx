@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { productLabel } from '@/lib/inventory/product-label';
 import { lostContactSchema } from '@/lib/pipeline/schemas';
 import { saoPauloToday } from '@/lib/pipeline/board';
 import { cn } from '@/lib/utils';
@@ -86,8 +87,7 @@ export function LostDialog({
   const variants = products.flatMap((product) =>
     product.variants.map((variant) => ({
       ...variant,
-      model: product.model,
-      productId: product.id,
+      productLabel: productLabel(product),
     })),
   );
   const selectedVariant = variants.find(({ id }) => id === variantId) ?? null;
@@ -310,7 +310,7 @@ export function LostDialog({
                         </SelectItem>
                         {variants.map((variant) => (
                           <SelectItem key={variant.id} value={variant.id}>
-                            {variant.model} · {variant.color}
+                            {variant.productLabel} · {variant.color}
                           </SelectItem>
                         ))}
                       </SelectContent>

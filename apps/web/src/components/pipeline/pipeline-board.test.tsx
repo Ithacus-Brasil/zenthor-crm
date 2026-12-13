@@ -194,6 +194,44 @@ describe('PipelineBoard', () => {
     ).not.toBeNull();
   });
 
+  it('uses full product labels in the Modelo filter', async () => {
+    const user = userEvent.setup();
+    render(
+      <PipelineBoard
+        data={{
+          ...data,
+          products: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440001',
+              brand: 'Zenth',
+              model: 'ZTX',
+              version: 'Premium',
+              price: 10000,
+              variants: [],
+            },
+            {
+              id: '550e8400-e29b-41d4-a716-446655440006',
+              brand: 'Zenth',
+              model: 'ZTX',
+              version: 'Sport',
+              price: 10000,
+              variants: [],
+            },
+          ],
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Modelo' }));
+
+    expect(
+      screen.getByRole('option', { name: 'Zenth ZTX Premium' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('option', { name: 'Zenth ZTX Sport' }),
+    ).not.toBeNull();
+  });
+
   it('opens the won dialog from the stage menu', async () => {
     const user = userEvent.setup();
     render(<PipelineBoard data={data} />);
