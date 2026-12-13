@@ -267,7 +267,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       id: string;
       body: string | null;
       edited_at: Date | null;
-      edited_body_history: { body: string | null }[];
+      edited_body_history: { body: string | null; caption: string | null }[];
       last_message_preview: string | null;
       last_message_at: string;
       unread_count: number;
@@ -289,12 +289,72 @@ describe('inbound WhatsApp pipeline integration', () => {
 
     expect(rows[0]).toMatchObject({
       body: 'Mensagem editada no telefone',
-      edited_body_history: [{ body: incoming.body }],
+      edited_body_history: [{ body: incoming.body, caption: null }],
       last_message_preview: 'Mensagem editada no telefone',
       last_message_at: beforeEdit.last_message_at,
       unread_count: beforeEdit.unread_count,
     });
     expect(rows[0]?.edited_at).toBeInstanceOf(Date);
+  });
+
+  it('preserves the prior caption when applying an inbound caption edit', async () => {
+    const activeService = await startService();
+    const identity = newIdentity();
+    createdJids.push(identity.chatJid);
+    const incoming = makeMessage('caption-edit', identity, {
+      body: 'Mensagem com imagem',
+    });
+
+    expect(activeService.simulateInbound(incoming)).toBe(true);
+    await activeService.flushInbound();
+
+    const { rows: targets } = await pool.query<{ id: string }>(
+      `select id
+       from public.messages
+       where channel_id = $1
+         and provider_message_id = $2`,
+      [channelId, incoming.providerMessageId],
+    );
+    const target = targets[0];
+    if (!target) throw new Error('Caption edit target was not persisted.');
+    await pool.query(
+      `update public.messages
+       set caption = $2
+       where id = $1`,
+      [target.id, 'Legenda original'],
+    );
+
+    expect(
+      activeService.simulateInboundEdit({
+        providerMessageId: incoming.providerMessageId,
+        chatJid: identity.chatJid,
+        fromMe: false,
+        body: null,
+        caption: 'Legenda atualizada',
+      }),
+    ).toBe(true);
+    await activeService.flushInbound();
+
+    const { rows } = await pool.query<{
+      body: string | null;
+      caption: string | null;
+      edited_body_history: {
+        body: string | null;
+        caption: string | null;
+      }[];
+    }>(
+      `select body, caption, edited_body_history
+       from public.messages
+       where id = $1`,
+      [target.id],
+    );
+    expect(rows[0]).toMatchObject({
+      body: incoming.body,
+      caption: 'Legenda atualizada',
+      edited_body_history: [
+        { body: incoming.body, caption: 'Legenda original' },
+      ],
+    });
   });
 
   it('ignores edits that do not match the target chat or direction', async () => {

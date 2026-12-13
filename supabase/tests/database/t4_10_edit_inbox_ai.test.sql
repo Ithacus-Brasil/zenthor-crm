@@ -1,6 +1,6 @@
 begin;
 
-select plan(66);
+select plan(67);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -468,6 +468,16 @@ select is(
   ),
   'Original body',
   'the edit appends the old body to history'
+);
+
+select is(
+  (
+    select edited_body_history -> 0 -> 'caption'
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000001'
+  ),
+  'null'::jsonb,
+  'outbound edit history keeps the previous caption value'
 );
 
 select is(

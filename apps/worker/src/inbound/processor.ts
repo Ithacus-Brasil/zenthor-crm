@@ -138,6 +138,8 @@ export class InboundProcessor {
                    pg_catalog.jsonb_build_object(
                      'body',
                      message.body,
+                     'caption',
+                     message.caption,
                      'edited_at',
                      pg_catalog.now()
                    )

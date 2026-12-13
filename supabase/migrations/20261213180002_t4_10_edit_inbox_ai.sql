@@ -82,6 +82,7 @@ begin
       || pg_catalog.jsonb_build_array(
         pg_catalog.jsonb_build_object(
           'body', target_message.body,
+          'caption', target_message.caption,
           'edited_at', pg_catalog.now()
         )
       ),
