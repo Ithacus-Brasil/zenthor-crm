@@ -6,12 +6,60 @@ export class MediaObjectConflictError extends Error {
   }
 }
 
+export type PendingMediaCleanupByPath = Map<string, Promise<void>>;
+
+export function trackMediaCleanup(
+  paths: readonly string[],
+  pendingCleanupByPath: PendingMediaCleanupByPath,
+  cleanup: () => Promise<void>,
+) {
+  const uniquePaths = Array.from(new Set(paths));
+  if (uniquePaths.length === 0) return Promise.resolve();
+
+  const previousCleanups = Array.from(
+    new Set(
+      uniquePaths.flatMap((path) => {
+        const pending = pendingCleanupByPath.get(path);
+        return pending ? [pending] : [];
+      }),
+    ),
+  );
+  const cleanupPromise = Promise.all(previousCleanups)
+    .catch(() => undefined)
+    .then(cleanup);
+  uniquePaths.forEach((path) => pendingCleanupByPath.set(path, cleanupPromise));
+  const removeFinishedCleanup = () => {
+    uniquePaths.forEach((path) => {
+      if (pendingCleanupByPath.get(path) === cleanupPromise) {
+        pendingCleanupByPath.delete(path);
+      }
+    });
+  };
+  void cleanupPromise.then(removeFinishedCleanup, removeFinishedCleanup);
+
+  return cleanupPromise;
+}
+
+export async function retryMediaAfterPendingCleanup<T>(
+  path: string,
+  pendingCleanupByPath: PendingMediaCleanupByPath,
+  upload: () => Promise<void>,
+  persist: () => Promise<T>,
+) {
+  while (pendingCleanupByPath.has(path)) {
+    await pendingCleanupByPath.get(path)?.catch(() => undefined);
+  }
+  await upload();
+  return persist();
+}
+
 export function uploadConversationMedia(
   file: File,
   storagePath: string,
   accessToken: string,
   signal: AbortSignal,
   onProgress: (progress: number) => void,
+  options: { upsert?: boolean } = {},
 ) {
   const { url, anonKey } = getSupabaseEnv();
 
@@ -47,6 +95,7 @@ export function uploadConversationMedia(
       'Content-Type',
       file.type || 'application/octet-stream',
     );
+    if (options.upsert) xhr.setRequestHeader('x-upsert', 'true');
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         onProgress((event.loaded / event.total) * 100);

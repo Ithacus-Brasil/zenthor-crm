@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MediaObjectConflictError,
+  retryMediaAfterPendingCleanup,
+  trackMediaCleanup,
   uploadConversationMedia,
 } from './media-upload';
 
@@ -98,6 +100,74 @@ describe('uploadConversationMedia', () => {
     xhr.onload?.({} as ProgressEvent);
 
     await expect(result).rejects.toBeInstanceOf(MediaObjectConflictError);
+  });
+
+  it('waits for pending cleanup before uploading and persisting a retry', async () => {
+    const path = 'conversation-1/client-1.jpg';
+    const pendingCleanupByPath = new Map<string, Promise<void>>();
+    const events: string[] = [];
+    let releaseDelete: () => void = () => undefined;
+    let markDeleteStarted: () => void = () => undefined;
+    const deleteStarted = new Promise<void>((resolve) => {
+      markDeleteStarted = resolve;
+    });
+    const deleteGate = new Promise<void>((resolve) => {
+      releaseDelete = resolve;
+    });
+    const cleanup = trackMediaCleanup(
+      [path],
+      pendingCleanupByPath,
+      async () => {
+        events.push('delete:start');
+        markDeleteStarted();
+        await deleteGate;
+        events.push('delete:finish');
+      },
+    );
+    await deleteStarted;
+
+    const retry = retryMediaAfterPendingCleanup(
+      path,
+      pendingCleanupByPath,
+      async () => {
+        events.push('upload');
+      },
+      async () => {
+        events.push('persist');
+        return 'saved';
+      },
+    );
+
+    expect(events).toEqual(['delete:start']);
+    releaseDelete();
+    await expect(retry).resolves.toBe('saved');
+    await cleanup;
+    expect(events).toEqual([
+      'delete:start',
+      'delete:finish',
+      'upload',
+      'persist',
+    ]);
+    expect(pendingCleanupByPath.has(path)).toBe(false);
+  });
+
+  it('uses upsert when replacing an existing media object', async () => {
+    vi.stubGlobal('XMLHttpRequest', TestXMLHttpRequest);
+    const controller = new AbortController();
+    const result = uploadConversationMedia(
+      { type: 'image/jpeg' } as File,
+      'conversation-1/client-1.jpg',
+      'session-token',
+      controller.signal,
+      vi.fn(),
+      { upsert: true },
+    );
+    const xhr = TestXMLHttpRequest.instances[0]!;
+
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith('x-upsert', 'true');
+    xhr.status = 201;
+    xhr.onload?.({} as ProgressEvent);
+    await expect(result).resolves.toBeUndefined();
   });
 
   it('aborts the request when the upload is cancelled', async () => {

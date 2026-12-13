@@ -41,6 +41,8 @@ import {
 } from '@/lib/conversations/media';
 import {
   MediaObjectConflictError,
+  retryMediaAfterPendingCleanup,
+  trackMediaCleanup,
   uploadConversationMedia,
 } from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
@@ -254,6 +256,7 @@ export function ConversationsWorkspace({
   const [now, setNow] = useState(0);
   const scrollDistanceFromBottomRef = useRef(0);
   const mediaRefreshAttemptsRef = useRef(new Set<string>());
+  const pendingMediaCleanupByPathRef = useRef(new Map<string, Promise<void>>());
   const selectedId = selectedConversation?.id ?? null;
   const activeConversation =
     activeConversationState?.id === selectedId
@@ -676,6 +679,7 @@ export function ConversationsWorkspace({
         .select('id')
         .single();
       let messageId = data?.id;
+      const inserted = Boolean(data?.id);
 
       if (error) {
         const { data: existing, error: lookupError } = await supabase
@@ -694,7 +698,10 @@ export function ConversationsWorkspace({
         messageId,
       );
       if (!savedMessage) throw new Error('Media message was not found');
-      return savedMessage as ConversationMessageView;
+      return {
+        message: savedMessage as ConversationMessageView,
+        inserted,
+      };
     },
     [currentUserId, supabase],
   );
@@ -810,8 +817,16 @@ export function ConversationsWorkspace({
           (path) => !persistedMediaPaths.has(path),
         );
         if (paths.length === 0) return;
-        const { error } = await supabase.storage.from('media').remove(paths);
-        if (error) throw new Error('media_cleanup_failed');
+        await trackMediaCleanup(
+          paths,
+          pendingMediaCleanupByPathRef.current,
+          async () => {
+            const { error } = await supabase.storage
+              .from('media')
+              .remove(paths);
+            if (error) throw new Error('media_cleanup_failed');
+          },
+        );
       };
       setMessages((current) =>
         optimisticMessages.reduce(
@@ -887,7 +902,7 @@ export function ConversationsWorkspace({
             if (signal.aborted) {
               throw new DOMException('Upload cancelled', 'AbortError');
             }
-            const savedMessage = await persistOutboundMediaMessage(
+            const { message: savedMessage } = await persistOutboundMediaMessage(
               message,
               attachment,
             );
@@ -953,8 +968,17 @@ export function ConversationsWorkspace({
           ? {}
           : { durationS: message.media_duration_s }),
       };
+      const mediaPath =
+        message.media_path ??
+        conversationMediaStoragePath(
+          message.conversation_id,
+          clientId,
+          file.name,
+          file.type,
+        );
       const retrying = {
         ...message,
+        media_path: mediaPath,
         status: 'queued' as const,
         uploadProgress: 0,
         uploadError: false,
@@ -966,26 +990,46 @@ export function ConversationsWorkspace({
         const accessToken = data.session?.access_token;
         if (error || !accessToken) throw new Error('Session unavailable');
         const controller = new AbortController();
-        await uploadOrReuseMedia(
-          file,
-          message.media_path ??
-            conversationMediaStoragePath(
-              message.conversation_id,
-              clientId,
-              file.name,
-              file.type,
+        const savedMessage = await retryMediaAfterPendingCleanup(
+          mediaPath,
+          pendingMediaCleanupByPathRef.current,
+          () =>
+            uploadConversationMedia(
+              file,
+              mediaPath,
+              accessToken,
+              controller.signal,
+              (progress) => {
+                setMessages((current) =>
+                  updateMediaUploadProgress(current, clientId, progress),
+                );
+              },
+              { upsert: true },
             ),
-          accessToken,
-          controller.signal,
-          (progress) => {
-            setMessages((current) =>
-              updateMediaUploadProgress(current, clientId, progress),
+          async () => {
+            const persisted = await persistOutboundMediaMessage(
+              retrying,
+              attachment,
             );
+            if (!persisted.inserted && persisted.message.status === 'failed') {
+              const { error: retryError } = await supabase.rpc(
+                'retry_outbound_message',
+                {
+                  p_message_id: persisted.message.id,
+                },
+              );
+              if (retryError) throw retryError;
+              const requeuedMessage = await fetchConversationMessageById(
+                supabase,
+                persisted.message.id,
+              );
+              if (!requeuedMessage) {
+                throw new Error('Media message was not found');
+              }
+              return requeuedMessage as ConversationMessageView;
+            }
+            return persisted.message;
           },
-        );
-        const savedMessage = await persistOutboundMediaMessage(
-          retrying,
-          attachment,
         );
         setMessages((current) =>
           mergeRealtimeMessage(current, {
@@ -1005,12 +1049,12 @@ export function ConversationsWorkspace({
         );
       }
     },
-    [persistOutboundMediaMessage, supabase, uploadOrReuseMedia],
+    [persistOutboundMediaMessage, supabase],
   );
 
   const retryMessage = useCallback(
     async (message: ConversationMessageView) => {
-      if (message.uploadError && message.localFile) {
+      if (message.localFile) {
         await retryMediaMessage(message);
         return;
       }
