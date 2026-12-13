@@ -20,6 +20,11 @@ type ScheduledMessageRow = {
   code: 'M5' | 'M6';
 };
 
+type ScheduledCandidate = {
+  id: string;
+  contact_id: string;
+};
+
 type ContactRow = {
   id: string;
   name: string | null;
@@ -64,7 +69,7 @@ type ConversationRow = {
 
 type RowOutcome = {
   found: boolean;
-  failedId?: string;
+  excludeId?: string;
 };
 
 export type AutomationSchedulerOptions = {
@@ -178,14 +183,14 @@ export class AutomationScheduler {
   }
 
   private async processBatch(): Promise<void> {
-    const failedThisTick: string[] = [];
+    const excludedIds: string[] = [];
 
     for (let index = 0; index < this.options.batchSize; index += 1) {
       if (this.aborted) return;
 
-      const outcome = await this.processOne(failedThisTick);
+      const outcome = await this.processOne(excludedIds);
       if (!outcome.found) return;
-      if (outcome.failedId) failedThisTick.push(outcome.failedId);
+      if (outcome.excludeId) excludedIds.push(outcome.excludeId);
     }
   }
 
@@ -204,8 +209,8 @@ export class AutomationScheduler {
       const now = this.now();
 
       await client.query('begin');
-      const claim = await client.query<ScheduledMessageRow>(
-        `select id, contact_id, visit_id, code
+      const claim = await client.query<ScheduledCandidate>(
+        `select id, contact_id
          from public.scheduled_messages
          where status = 'scheduled'::public.scheduled_message_status
            and code in (
@@ -215,20 +220,89 @@ export class AutomationScheduler {
            and scheduled_for <= $1
            and not (id = any($2::uuid[]))
          order by scheduled_for, id
-         limit 1
-         for update skip locked`,
+         limit 1`,
         [now, excludeIds],
       );
 
-      const scheduled = claim.rows[0];
-      if (!scheduled) {
+      const candidate = claim.rows[0];
+      if (!candidate) {
         await client.query('commit');
         return { found: false };
       }
 
       foundRow = true;
-      scheduledMessageId = scheduled.id;
-      await this.processScheduledMessage(client, scheduled, now);
+      scheduledMessageId = candidate.id;
+      const contactResult = await client.query<ContactRow>(
+        `select
+           id,
+           name,
+           model_interest_id,
+           opt_out,
+           automations_paused,
+           last_inbound_at
+         from public.contacts
+         where id = $1
+         for update`,
+        [candidate.contact_id],
+      );
+      const contact = contactResult.rows[0] ?? null;
+
+      const linkResult = await client.query<{
+        contact_id: string;
+        visit_id: string | null;
+      }>(
+        `select contact_id, visit_id
+         from public.scheduled_messages
+         where id = $1`,
+        [candidate.id],
+      );
+      const link = linkResult.rows[0];
+      if (!link || link.contact_id !== candidate.contact_id) {
+        await client.query('commit');
+        this.failures.delete(candidate.id);
+        return { found: true, excludeId: candidate.id };
+      }
+
+      let visit: VisitRow | null = null;
+      if (link.visit_id) {
+        const visitResult = await client.query<VisitRow>(
+          `select id, status, starts_at, product_id
+           from public.visits
+           where id = $1
+             and contact_id = $2
+           for share`,
+          [link.visit_id, candidate.contact_id],
+        );
+        visit = visitResult.rows[0] ?? null;
+      }
+
+      const scheduledResult = await client.query<ScheduledMessageRow>(
+        `select id, contact_id, visit_id, code
+         from public.scheduled_messages
+         where id = $1
+           and status = 'scheduled'::public.scheduled_message_status
+           and scheduled_for <= $2
+         for update`,
+        [candidate.id, now],
+      );
+      const scheduled = scheduledResult.rows[0];
+      if (
+        !scheduled ||
+        scheduled.contact_id !== candidate.contact_id ||
+        scheduled.visit_id !== link.visit_id
+      ) {
+        await client.query('commit');
+        this.failures.delete(candidate.id);
+        return { found: true, excludeId: candidate.id };
+      }
+
+      await this.processScheduledMessage(
+        client,
+        scheduled,
+        now,
+        contact,
+        visit,
+      );
       await client.query('commit');
       this.failures.delete(scheduled.id);
       return { found: true };
@@ -262,7 +336,7 @@ export class AutomationScheduler {
             this.failures.delete(scheduledMessageId);
           }
         }
-        return { found: true, failedId: scheduledMessageId };
+        return { found: true, excludeId: scheduledMessageId };
       }
 
       this.options.logger.error(
@@ -291,35 +365,10 @@ export class AutomationScheduler {
     client: PoolClient,
     scheduled: ScheduledMessageRow,
     now: Date,
+    contact: ContactRow | null,
+    visit: VisitRow | null,
   ): Promise<void> {
-    const contactResult = await client.query<ContactRow>(
-      `select
-         id,
-         name,
-         model_interest_id,
-         opt_out,
-         automations_paused,
-         last_inbound_at
-       from public.contacts
-       where id = $1
-       for update`,
-      [scheduled.contact_id],
-    );
-    const contact = contactResult.rows[0];
     if (!contact) throw new Error('Automation contact missing');
-
-    let visit: VisitRow | null = null;
-    if (scheduled.visit_id) {
-      const visitResult = await client.query<VisitRow>(
-        `select id, status, starts_at, product_id
-         from public.visits
-         where id = $1
-           and contact_id = $2
-         for share`,
-        [scheduled.visit_id, scheduled.contact_id],
-      );
-      visit = visitResult.rows[0] ?? null;
-    }
 
     if (!visit) {
       await this.skipMessage(client, scheduled.id, 'visit_not_scheduled');
@@ -661,7 +710,7 @@ export class AutomationScheduler {
     try {
       await client.query('begin');
       const failureTime = this.now();
-      const scheduledResult = await client.query<{
+      const candidate = await client.query<{
         contact_id: string;
         visit_id: string | null;
       }>(
@@ -672,8 +721,8 @@ export class AutomationScheduler {
            and scheduled_for <= $2`,
         [scheduledMessageId, failureTime],
       );
-      const scheduled = scheduledResult.rows[0];
-      if (!scheduled) {
+      const initialLink = candidate.rows[0];
+      if (!initialLink) {
         await client.query('commit');
         return true;
       }
@@ -683,17 +732,55 @@ export class AutomationScheduler {
          from public.contacts
          where id = $1
          for update`,
-        [scheduled.contact_id],
+        [initialLink.contact_id],
       );
-      if (scheduled.visit_id) {
+
+      const linkResult = await client.query<{
+        contact_id: string;
+        visit_id: string | null;
+      }>(
+        `select contact_id, visit_id
+         from public.scheduled_messages
+         where id = $1`,
+        [scheduledMessageId],
+      );
+      const link = linkResult.rows[0];
+      if (!link || link.contact_id !== initialLink.contact_id) {
+        await client.query('commit');
+        return true;
+      }
+
+      if (link.visit_id) {
         await client.query(
           `select id
            from public.visits
            where id = $1
              and contact_id = $2
            for share`,
-          [scheduled.visit_id, scheduled.contact_id],
+          [link.visit_id, link.contact_id],
         );
+      }
+
+      const scheduledResult = await client.query<{
+        contact_id: string;
+        visit_id: string | null;
+      }>(
+        `select contact_id, visit_id
+         from public.scheduled_messages
+         where id = $1
+           and status = 'scheduled'::public.scheduled_message_status
+           and scheduled_for <= $2
+         for update`,
+        [scheduledMessageId, failureTime],
+      );
+      const scheduled = scheduledResult.rows[0];
+      if (
+        !scheduled ||
+        scheduled.contact_id !== initialLink.contact_id ||
+        scheduled.visit_id !== link.visit_id
+      ) {
+        await client.query('commit');
+        return true;
       }
 
       await client.query(

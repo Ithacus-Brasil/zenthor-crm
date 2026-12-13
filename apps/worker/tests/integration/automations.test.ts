@@ -189,9 +189,10 @@ async function ensureChannel(): Promise<string> {
 async function createScheduler(
   now: Date,
   batchSize = 10,
+  schedulerPool: Pool = pool,
 ): Promise<AutomationScheduler> {
   const scheduler = new AutomationScheduler({
-    pool,
+    pool: schedulerPool,
     logger,
     channelStatus: () => 'connected',
     tickMs: 30_000,
@@ -200,6 +201,49 @@ async function createScheduler(
   });
   schedulers.push(scheduler);
   return scheduler;
+}
+
+function observeSchedulerPool(
+  observe: (query: string, rows: unknown[]) => Promise<void> | void,
+): Pool {
+  return {
+    connect: async () => {
+      const client = await pool.connect();
+      const query = client.query.bind(client);
+      const release = client.release.bind(client);
+      client.query = (async (queryText: string, values?: unknown[]) => {
+        const result = await query(queryText, values as never);
+        await observe(queryText, result.rows);
+        return result;
+      }) as typeof client.query;
+      client.release = ((error?: Error | boolean) => {
+        client.query = query as typeof client.query;
+        client.release = release;
+        release(error);
+      }) as typeof client.release;
+      return client;
+    },
+  } as unknown as Pool;
+}
+
+function isCandidateQuery(query: string): boolean {
+  const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+  return (
+    normalized.startsWith(
+      'select id, contact_id from public.scheduled_messages',
+    ) && normalized.includes('order by scheduled_for, id')
+  );
+}
+
+function lockedTable(query: string): string | null {
+  const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!/\bfor (update|share)\b/.test(normalized)) return null;
+  if (normalized.includes('from public.contacts')) return 'contacts';
+  if (normalized.includes('from public.visits')) return 'visits';
+  if (normalized.includes('from public.scheduled_messages')) {
+    return 'scheduled_messages';
+  }
+  return null;
 }
 
 async function createSender(
@@ -449,6 +493,124 @@ describe('automation scheduler integration', () => {
     if (sentContent?.type === 'text') {
       expect(sentContent.text).not.toMatch(/\{[^{}]*\}/);
     }
+  });
+
+  it('does not send or fail a row canceled after candidate selection', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    let canceled = false;
+    const schedulerPool = observeSchedulerPool(async (query, rows) => {
+      if (canceled || !isCandidateQuery(query)) return;
+      const candidate = rows[0] as { id: string } | undefined;
+      if (candidate?.id !== scheduledId) return;
+      canceled = true;
+      await pool.query(
+        `update public.scheduled_messages
+         set status = 'cancelled'::public.scheduled_message_status,
+             skip_reason = 'visit_cancelled'
+         where id = $1`,
+        [scheduledId],
+      );
+    });
+    const scheduler = await createScheduler(now, 1, schedulerPool);
+
+    await scheduler.runOnce();
+
+    const state = await readSchedule(scheduledId);
+    expect(canceled).toBe(true);
+    expect(state?.status).toBe('cancelled');
+    expect(state?.skip_reason).toBe('visit_cancelled');
+    expect(await readAutomationMessage(scheduledId)).toBeNull();
+  });
+
+  it('does not send or fail a row replanned after candidate selection', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    const replannedFor = new Date(now.getTime() + 60_000);
+    let replanned = false;
+    const schedulerPool = observeSchedulerPool(async (query, rows) => {
+      if (replanned || !isCandidateQuery(query)) return;
+      const candidate = rows[0] as { id: string } | undefined;
+      if (candidate?.id !== scheduledId) return;
+      replanned = true;
+      await pool.query(
+        `update public.scheduled_messages
+         set scheduled_for = $2
+         where id = $1`,
+        [scheduledId, replannedFor],
+      );
+    });
+    const scheduler = await createScheduler(now, 1, schedulerPool);
+
+    await scheduler.runOnce();
+
+    const state = await readSchedule(scheduledId);
+    expect(replanned).toBe(true);
+    expect(state?.status).toBe('scheduled');
+    expect(state?.scheduled_for).toEqual(replannedFor);
+    expect(await readAutomationMessage(scheduledId)).toBeNull();
+  });
+
+  it('locks contacts, visits, then scheduled rows during processing and failure marking', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    const lockOrder: string[] = [];
+    let injectedFailures = 0;
+    const schedulerPool = observeSchedulerPool((query) => {
+      const locked = lockedTable(query);
+      if (locked) lockOrder.push(locked);
+
+      const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (
+        normalized.includes('from public.conversations') &&
+        normalized.includes('where channel_id = $1') &&
+        normalized.includes('contact_id = $2')
+      ) {
+        injectedFailures += 1;
+        throw new Error('Injected automation scheduler test failure');
+      }
+    });
+    const scheduler = await createScheduler(now, 1, schedulerPool);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await scheduler.runOnce();
+    }
+
+    expect(injectedFailures).toBe(5);
+    const state = await readSchedule(scheduledId);
+    expect(state?.status).toBe('failed');
+    expect(state?.skip_reason).toBe('error');
+    expect(lockOrder).toEqual(
+      Array.from({ length: 6 }, () => [
+        'contacts',
+        'visits',
+        'scheduled_messages',
+      ]).flat(),
+    );
   });
 
   it('stops without processing due rows after graceful shutdown', async () => {
