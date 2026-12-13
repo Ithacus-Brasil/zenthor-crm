@@ -93,6 +93,38 @@ describe('postProcess', () => {
     expect(allowed.priceBlocked).toBe(false);
   });
 
+  it.each([
+    'Ela sai por 999 reais.',
+    'Fica 12.500 reais.',
+    'São 12 mil reais.',
+    'R$ 9.990',
+    'Custa 1.299,90 reais.',
+  ])('blocks price text: %s', (text) => {
+    const result = postProcess([text], {
+      can_state_prices: false,
+      emojis_enabled: true,
+      max_message_chars: 300,
+    });
+
+    expect(result.messages).toEqual([]);
+    expect(result.dropped).toContainEqual({ text, reason: 'price' });
+    expect(result.priceBlocked).toBe(true);
+  });
+
+  it.each(['Autonomia de 60 km.', 'Temos 3 cores.', 'Garantia de 12 meses.'])(
+    'keeps non-price quantities: %s',
+    (text) => {
+      const result = postProcess([text], {
+        can_state_prices: false,
+        emojis_enabled: true,
+        max_message_chars: 300,
+      });
+
+      expect(result.messages).toEqual([text]);
+      expect(result.priceBlocked).toBe(false);
+    },
+  );
+
   it('checks transfer language even when the message is dropped', () => {
     const result = postProcess(
       ['Vou transferir você para um vendedor. O valor é R$ 12.500.'],
