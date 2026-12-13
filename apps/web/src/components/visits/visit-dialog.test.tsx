@@ -12,6 +12,8 @@ import type {
 } from '@/lib/agenda/page-data';
 import type { VisitContactOption } from '@/lib/visits/types';
 
+Element.prototype.scrollIntoView = vi.fn();
+
 const { rescheduleVisit, scheduleVisit, searchContacts } = vi.hoisted(() => ({
   rescheduleVisit: vi.fn(),
   scheduleVisit: vi.fn(),
@@ -111,6 +113,9 @@ describe('VisitDialog', () => {
     renderDialog();
 
     expect(screen.getByText('Mariana Costa · (11) 99900-1008')).not.toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'Horário' }).textContent,
+    ).toContain('10h');
     expect(screen.queryByText('Contato *')).toBeNull();
     expect(screen.queryByText('ZTX', { exact: true })).toBeNull();
     expect(
@@ -153,6 +158,37 @@ describe('VisitDialog', () => {
       screen.getByText('Confirmação às 08:00 do dia: automática'),
     ).not.toBeNull();
     expect(screen.getByText('Lembrete 30 min antes: ligado')).not.toBeNull();
+  });
+
+  it('keeps the selected time when a longer duration still fits', () => {
+    renderDialog({ initialTime: '' });
+
+    const timeSelect = screen.getByRole('combobox', { name: 'Horário' });
+    expect(timeSelect.textContent).toContain('9h30');
+    fireEvent.keyDown(timeSelect, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('option', { name: '10h30' }));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Duração' }), {
+      key: 'Enter',
+    });
+    fireEvent.click(screen.getByRole('option', { name: '90 min' }));
+
+    expect(
+      screen.getByRole('combobox', { name: 'Horário' }).textContent,
+    ).toContain('10h30');
+  });
+
+  it('asks for a time without auto-selecting when the chosen time no longer fits', () => {
+    renderDialog({ initialTime: '17:00' });
+
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Duração' }), {
+      key: 'Enter',
+    });
+    fireEvent.click(screen.getByRole('option', { name: '90 min' }));
+
+    expect(screen.getByText('Escolha um horário')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Agendar visita' }),
+    ).toHaveProperty('disabled', true);
   });
 
   it('shows the no-send preview when less than two hours remain', () => {

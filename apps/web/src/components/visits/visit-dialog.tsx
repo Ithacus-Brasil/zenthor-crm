@@ -8,7 +8,7 @@ import {
   zonedLocalTimeToDate,
 } from '@zenthor/core';
 import type { OpeningHours } from '@zenthor/core';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   rescheduleVisitAction,
   scheduleVisitAction,
@@ -138,6 +138,8 @@ export function VisitDialog({
     if (!canReassign) return currentUserId;
     return visit?.seller_id ?? fixedContact?.assigneeUserId ?? currentUserId;
   });
+  const initialSlotResolved = useRef(false);
+  const userSelectedTime = useRef(Boolean(initialTime || visit));
   const [productId, setProductId] = useState(
     visit?.product_id ??
       (products.some(({ id }) => id === fixedContact?.modelInterestId)
@@ -230,13 +232,18 @@ export function VisitDialog({
   }, [fixedContact?.id, searchValue]);
 
   useEffect(() => {
-    if (slots.length === 0) {
-      setTime('');
-      return;
-    }
-    setTime((current) =>
-      slots.some((slot) => slot.time === current) ? current : slots[0]!.time,
-    );
+    setTime((current) => {
+      if (slots.some((slot) => slot.time === current)) {
+        initialSlotResolved.current = true;
+        return current;
+      }
+      if (slots.length === 0) return '';
+      if (!initialSlotResolved.current) {
+        initialSlotResolved.current = true;
+        return slots[0]!.time;
+      }
+      return '';
+    });
   }, [slots]);
 
   function selectContact(next: VisitContactOption) {
@@ -430,6 +437,9 @@ export function VisitDialog({
               id="visit-date"
               min={today}
               onChange={(event) => {
+                if (!userSelectedTime.current) {
+                  initialSlotResolved.current = false;
+                }
                 setDate(event.target.value);
                 setTime('');
                 setError(null);
@@ -443,13 +453,20 @@ export function VisitDialog({
             <Label htmlFor="visit-time">Horário *</Label>
             <Select
               disabled={closedDay || slots.length === 0 || pending}
-              onValueChange={setTime}
+              onValueChange={(value) => {
+                userSelectedTime.current = true;
+                setTime(value);
+              }}
               value={time}
             >
               <SelectTrigger aria-label="Horário" id="visit-time">
                 <SelectValue
                   placeholder={
-                    closedDay ? 'Loja fechada neste dia' : 'Selecione'
+                    closedDay
+                      ? 'Loja fechada neste dia'
+                      : slots.length > 0 && !time
+                        ? 'Escolha um horário'
+                        : 'Selecione'
                   }
                 />
               </SelectTrigger>
@@ -482,7 +499,6 @@ export function VisitDialog({
               <Select
                 onValueChange={(value) => {
                   setDurationMin(Number(value));
-                  setTime('');
                 }}
                 value={String(durationMin)}
               >
