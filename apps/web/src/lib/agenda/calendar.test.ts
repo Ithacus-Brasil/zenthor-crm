@@ -10,6 +10,7 @@ import {
   layoutVisitOverlaps,
   monthColumnWidths,
   parseAgendaUrlState,
+  timeGridBounds,
   visitAppearance,
 } from './calendar';
 import type { AgendaHoliday } from './calendar';
@@ -82,6 +83,28 @@ describe('agenda calendar ranges', () => {
       holidayLabel: 'Feriado local',
       window: null,
     });
+  });
+
+  it('extends time-grid bounds to openings and visits outside business hours', () => {
+    const mixedOpeningHours = hours.map((day) =>
+      day.weekday === 2 ? { ...day, opensAt: '10:00' as const } : day,
+    );
+    const days = buildWeekDays('2026-12-14', mixedOpeningHours, []);
+
+    expect(
+      timeGridBounds(days, [
+        {
+          id: 'early',
+          startsAt: '2026-12-14T10:00:00.000Z',
+          durationMin: 60,
+        },
+        {
+          id: 'late',
+          startsAt: '2026-12-15T23:30:00.000Z',
+          durationMin: 60,
+        },
+      ]),
+    ).toEqual({ startHour: 7, endHour: 22 });
   });
 
   it('builds a Monday-first month grid including adjacent dates', () => {

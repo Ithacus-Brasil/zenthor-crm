@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OpeningHours } from '@zenthor/core';
 import { AgendaGrid } from './agenda-grid';
-import type { AgendaPageData } from '@/lib/agenda/page-data';
+import type { AgendaPageData, AgendaVisit } from '@/lib/agenda/page-data';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 const hours: OpeningHours = [
@@ -26,6 +27,56 @@ const data = {
   state: { date: '2026-12-14', seller: 'todos', view: 'month' },
   visits: [],
 } as unknown as AgendaPageData;
+
+const mixedOpeningHours: OpeningHours = hours.map((day) =>
+  day.weekday === 2 ? { ...day, opensAt: '10:00' } : day,
+);
+
+const earlyVisit = {
+  id: 'visit-early',
+  contact_id: 'contact-early',
+  seller_id: 'seller-1',
+  product_id: null,
+  starts_at: '2026-12-14T10:00:00.000Z',
+  duration_min: 60,
+  status: 'scheduled',
+  confirmed_at: null,
+  notes: null,
+  send_reminder_m6: false,
+  cancel_reason: null,
+  contact: {
+    assigneeUserId: 'seller-1',
+    conversationId: null,
+    id: 'contact-early',
+    modelInterestId: null,
+    name: 'Early visit',
+    phone: null,
+  },
+  productModel: null,
+  scheduledMessages: [],
+  sellerName: 'Ana Costa',
+} satisfies AgendaVisit;
+
+const lateVisit = {
+  ...earlyVisit,
+  id: 'visit-late',
+  contact_id: 'contact-late',
+  starts_at: '2026-12-15T23:30:00.000Z',
+  contact: {
+    ...earlyVisit.contact,
+    id: 'contact-late',
+    name: 'Late visit',
+  },
+} satisfies AgendaVisit;
+
+function weekData(visits: AgendaVisit[]) {
+  return {
+    ...data,
+    hours: mixedOpeningHours,
+    state: { ...data.state, view: 'week' },
+    visits,
+  } as unknown as AgendaPageData;
+}
 
 describe('AgendaGrid month actions', () => {
   it('reveals add-visit actions on hover or focus while keeping them focusable', () => {
@@ -48,5 +99,28 @@ describe('AgendaGrid month actions', () => {
 
     addButton.focus();
     expect(document.activeElement).toBe(addButton);
+  });
+});
+
+describe('AgendaGrid time bounds', () => {
+  it('renders and opens an out-of-hours visit above a later-opening day', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+    const onOpenVisit = vi.fn();
+
+    render(
+      <AgendaGrid
+        data={weekData([earlyVisit])}
+        onJumpToDay={vi.fn()}
+        onOpenVisit={onOpenVisit}
+        onSchedule={vi.fn()}
+      />,
+    );
+
+    const visitButton = screen.getByRole('button', { name: 'Early visit, 7h' });
+    expect(screen.getByText('7h')).not.toBeNull();
+    expect(visitButton.style.top).toBe('0px');
+    fireEvent.click(visitButton);
+    expect(onOpenVisit).toHaveBeenCalledWith(earlyVisit);
   });
 });

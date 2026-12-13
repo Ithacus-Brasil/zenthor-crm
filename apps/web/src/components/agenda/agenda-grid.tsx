@@ -289,7 +289,14 @@ function TimeGrid({
   view: AgendaView;
   visits: AgendaVisit[];
 }) {
-  const { endHour, startHour } = timeGridBounds(days);
+  const { endHour, startHour } = timeGridBounds(
+    days,
+    visits.map(({ id, starts_at, duration_min }) => ({
+      id,
+      startsAt: starts_at,
+      durationMin: duration_min,
+    })),
+  );
   const columns = `56px repeat(${days.length}, minmax(132px, 1fr))`;
 
   return (

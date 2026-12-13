@@ -318,7 +318,10 @@ export function agendaMinuteOfDay(value: Date | string) {
   return hour * 60 + minute;
 }
 
-export function timeGridBounds(days: AgendaDay[]) {
+export function timeGridBounds(
+  days: AgendaDay[],
+  visits: VisitForLayout[] = [],
+) {
   const windows = days.flatMap((day) =>
     day.window
       ? [
@@ -329,12 +332,18 @@ export function timeGridBounds(days: AgendaDay[]) {
         ]
       : [],
   );
-  if (windows.length === 0) return { startHour: 8, endHour: 18 };
   const opens = windows.map(({ open }) => agendaMinuteOfDay(open));
   const closes = windows.map(({ close }) => agendaMinuteOfDay(close));
+  const visitStarts = visits.map(({ startsAt }) => agendaMinuteOfDay(startsAt));
+  const visitEnds = visits.map(
+    ({ startsAt, durationMin }) => agendaMinuteOfDay(startsAt) + durationMin,
+  );
+  const startMinutes = [...opens, ...visitStarts];
+  const endMinutes = [...closes, ...visitEnds];
+  if (startMinutes.length === 0) return { startHour: 8, endHour: 18 };
   return {
-    startHour: Math.floor(Math.min(...opens) / 60),
-    endHour: Math.ceil(Math.max(...closes) / 60),
+    startHour: Math.floor(Math.min(...startMinutes) / 60),
+    endHour: Math.ceil(Math.max(...endMinutes) / 60),
   };
 }
 
