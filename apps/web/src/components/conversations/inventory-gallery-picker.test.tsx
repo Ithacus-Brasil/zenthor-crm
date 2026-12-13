@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,7 @@ vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 const library: MediaLibrary = [
@@ -127,5 +129,72 @@ describe('InventoryGalleryPicker', () => {
         caption: 'Zenthor ZTX Premium · Preta',
       }),
     ]);
+  });
+
+  it('reloads the library when reopened after more than 50 minutes', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+    loadGalleryMock.mockResolvedValue(library);
+    render(
+      <InventoryGalleryPicker
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onToast={vi.fn()}
+      />,
+    );
+    const openButton = screen.getByRole('button', {
+      name: 'Arquivos salvos',
+    });
+
+    fireEvent.click(openButton);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(loadGalleryMock).toHaveBeenCalledOnce();
+    expect(screen.getByText('Fotos dos modelos')).not.toBeNull();
+
+    fireEvent.click(openButton);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50 * 60 * 1000 + 1);
+    });
+    fireEvent.click(openButton);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(loadGalleryMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads once when a gallery thumbnail fails', async () => {
+    let finishRefresh: ((value: MediaLibrary) => void) | null = null;
+    loadGalleryMock.mockResolvedValueOnce(library).mockImplementationOnce(
+      () =>
+        new Promise<MediaLibrary>((resolve) => {
+          finishRefresh = resolve;
+        }),
+    );
+    const { container } = render(
+      <InventoryGalleryPicker
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onToast={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arquivos salvos' }));
+    await screen.findByText('Fotos dos modelos');
+    expect(container.querySelector('img')).not.toBeNull();
+
+    fireEvent.error(container.querySelector('img')!);
+    await waitFor(() => expect(loadGalleryMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      finishRefresh?.(library);
+      await Promise.resolve();
+    });
+    fireEvent.error(container.querySelector('img')!);
+
+    expect(loadGalleryMock).toHaveBeenCalledTimes(2);
   });
 });

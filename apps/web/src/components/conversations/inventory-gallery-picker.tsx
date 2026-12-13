@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Folder, LoaderCircle, Search, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { loadConversationGalleryAction } from '@/app/(app)/conversas/gallery-actions';
@@ -17,6 +17,8 @@ import {
 } from '@/lib/inventory/gallery';
 import type { MediaLibrary } from '@/lib/inventory/media';
 import { ptBR } from '@/lib/i18n/pt-BR';
+
+const GALLERY_LIBRARY_TTL_MS = 50 * 60 * 1000;
 
 type InventoryGalleryPickerProps = {
   disabled: boolean;
@@ -58,6 +60,8 @@ export function InventoryGalleryPicker({
   const [search, setSearch] = useState('');
   const [includeCaptions, setIncludeCaptions] = useState(true);
   const loadPromiseRef = useRef<Promise<void> | null>(null);
+  const lastLoadedAtRef = useRef<number | null>(null);
+  const thumbnailRefreshAttemptsRef = useRef(new Set<string>());
   const searchRef = useRef<HTMLInputElement>(null);
 
   const updateOpen = useCallback(
@@ -99,29 +103,55 @@ export function InventoryGalleryPicker({
     );
   });
 
-  const loadLibrary = useCallback(() => {
-    if (library || loadPromiseRef.current) return;
+  const loadLibrary = useCallback(
+    (force = false) => {
+      if (loadPromiseRef.current) return;
+      const lastLoadedAt = lastLoadedAtRef.current;
+      const isStale =
+        lastLoadedAt === null ||
+        Date.now() - lastLoadedAt > GALLERY_LIBRARY_TTL_MS;
+      if (!force && library && !isStale) return;
 
-    setLoading(true);
-    const pending = loadConversationGalleryAction()
-      .then(setLibrary)
-      .catch(() => onToast(ptBR.conversations.gallery.loadError))
-      .finally(() => {
-        setLoading(false);
-        loadPromiseRef.current = null;
-      });
-    loadPromiseRef.current = pending;
-  }, [library, onToast]);
+      setLoading(true);
+      const pending = loadConversationGalleryAction()
+        .then((nextLibrary) => {
+          lastLoadedAtRef.current = Date.now();
+          setLibrary(nextLibrary);
+        })
+        .catch(() => onToast(ptBR.conversations.gallery.loadError))
+        .finally(() => {
+          setLoading(false);
+          loadPromiseRef.current = null;
+        });
+      loadPromiseRef.current = pending;
+    },
+    [library, onToast],
+  );
+
+  useEffect(() => {
+    if (open) loadLibrary();
+    else thumbnailRefreshAttemptsRef.current.clear();
+  }, [loadLibrary, open]);
 
   const openPicker = useCallback(() => {
+    thumbnailRefreshAttemptsRef.current.clear();
     updateOpen(true);
-    loadLibrary();
-  }, [loadLibrary, updateOpen]);
+  }, [updateOpen]);
 
   const closePicker = useCallback(() => {
     updateOpen(false);
     setConfirmOpen(false);
+    thumbnailRefreshAttemptsRef.current.clear();
   }, [updateOpen]);
+
+  const refreshLibraryAfterThumbnailError = useCallback(
+    (mediaId: string) => {
+      if (thumbnailRefreshAttemptsRef.current.has(mediaId)) return;
+      thumbnailRefreshAttemptsRef.current.add(mediaId);
+      loadLibrary(true);
+    },
+    [loadLibrary],
+  );
 
   function toggleItem(mediaId: string) {
     setSelectedIds((current) => {
@@ -313,6 +343,9 @@ export function InventoryGalleryPicker({
                               alt=""
                               className="object-cover"
                               fill
+                              onError={() =>
+                                refreshLibraryAfterThumbnailError(item.id)
+                              }
                               sizes="(max-width: 520px) 22vw, 112px"
                               src={item.signedUrl}
                               unoptimized
