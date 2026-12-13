@@ -235,6 +235,152 @@ export type Database = {
           },
         ];
       };
+      ai_turns: {
+        Row: {
+          cached_prompt_tokens: number;
+          completion_tokens: number;
+          conversation_id: string | null;
+          created_at: string;
+          error: string | null;
+          handoff: Json | null;
+          id: string;
+          input: NonNullable<Json>;
+          latency_ms: number | null;
+          mode: Database['public']['Enums']['ai_mode'];
+          model: string;
+          output: NonNullable<Json>;
+          prompt_tokens: number;
+          rounds: number;
+          test_session_id: string | null;
+          tool_calls: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          cached_prompt_tokens?: number;
+          completion_tokens?: number;
+          conversation_id?: string | null;
+          created_at?: string;
+          error?: string | null;
+          handoff?: Json | null;
+          id?: string;
+          input: NonNullable<Json>;
+          latency_ms?: number | null;
+          mode: Database['public']['Enums']['ai_mode'];
+          model: string;
+          output: NonNullable<Json>;
+          prompt_tokens?: number;
+          rounds?: number;
+          test_session_id?: string | null;
+          tool_calls?: NonNullable<Json>;
+        };
+        Update: {
+          cached_prompt_tokens?: number;
+          completion_tokens?: number;
+          conversation_id?: string | null;
+          created_at?: string;
+          error?: string | null;
+          handoff?: Json | null;
+          id?: string;
+          input?: NonNullable<Json>;
+          latency_ms?: number | null;
+          mode?: Database['public']['Enums']['ai_mode'];
+          model?: string;
+          output?: NonNullable<Json>;
+          prompt_tokens?: number;
+          rounds?: number;
+          test_session_id?: string | null;
+          tool_calls?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_turns_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      ai_usage_events: {
+        Row: {
+          ai_turn_id: string | null;
+          audio_seconds: number | null;
+          cached_input_tokens: number;
+          conversation_id: string | null;
+          cost_usd: number | null;
+          created_at: string;
+          error: string | null;
+          id: number;
+          input_tokens: number;
+          latency_ms: number | null;
+          mode: Database['public']['Enums']['ai_mode'];
+          model: string;
+          output_tokens: number;
+          price_version: string;
+          purpose: Database['public']['Enums']['ai_usage_purpose'];
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_turn_id?: string | null;
+          audio_seconds?: number | null;
+          cached_input_tokens?: number;
+          conversation_id?: string | null;
+          cost_usd?: number | null;
+          created_at?: string;
+          error?: string | null;
+          id?: never;
+          input_tokens?: number;
+          latency_ms?: number | null;
+          mode: Database['public']['Enums']['ai_mode'];
+          model: string;
+          output_tokens?: number;
+          price_version: string;
+          purpose: Database['public']['Enums']['ai_usage_purpose'];
+          user_id?: string | null;
+        };
+        Update: {
+          ai_turn_id?: string | null;
+          audio_seconds?: number | null;
+          cached_input_tokens?: number;
+          conversation_id?: string | null;
+          cost_usd?: number | null;
+          created_at?: string;
+          error?: string | null;
+          id?: never;
+          input_tokens?: number;
+          latency_ms?: number | null;
+          mode?: Database['public']['Enums']['ai_mode'];
+          model?: string;
+          output_tokens?: number;
+          price_version?: string;
+          purpose?: Database['public']['Enums']['ai_usage_purpose'];
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ai_usage_events_ai_turn_id_fkey';
+            columns: ['ai_turn_id'];
+            isOneToOne: false;
+            referencedRelation: 'ai_turns';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_usage_events_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_usage_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       app_settings: {
         Row: {
           ai_debounce_seconds: number;
@@ -2525,8 +2671,14 @@ export type Database = {
         | 'cadence_stopped'
         | 'auto_lost';
       actor_kind: 'user' | 'ai' | 'system';
+      ai_mode: 'live' | 'test';
       ai_rule_kind: 'never' | 'conduct';
       ai_tone: 'casual' | 'formal';
+      ai_usage_purpose:
+        | 'reply'
+        | 'transcription_auto'
+        | 'transcription_on_demand'
+        | 'test_reply';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
       automation_send_mode: 'automatic' | 'assisted';
@@ -2763,8 +2915,15 @@ export const Constants = {
         'auto_lost',
       ],
       actor_kind: ['user', 'ai', 'system'],
+      ai_mode: ['live', 'test'],
       ai_rule_kind: ['never', 'conduct'],
       ai_tone: ['casual', 'formal'],
+      ai_usage_purpose: [
+        'reply',
+        'transcription_auto',
+        'transcription_on_demand',
+        'test_reply',
+      ],
       assignee_kind: ['none', 'ai', 'user'],
       automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],
       automation_send_mode: ['automatic', 'assisted'],

@@ -1,1 +1,1 @@
-export type { Database, Enums, Tables } from './database.types';
+export type { Database, Enums, Tables } from './database.types.js';
