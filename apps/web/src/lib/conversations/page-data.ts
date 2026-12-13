@@ -9,10 +9,13 @@ import {
   type ConversationListRow,
   type ConversationPage,
 } from './query';
+import type {
+  PipelineLostReasonOption,
+  PipelineProductOption,
+} from '@/lib/pipeline/page-data';
 
 type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
-type ProductRow = Database['public']['Tables']['products']['Row'];
 type TagRow = Database['public']['Tables']['tags']['Row'];
 
 export type ConversationStageOption = Pick<
@@ -20,10 +23,7 @@ export type ConversationStageOption = Pick<
   'id' | 'name' | 'phase' | 'position' | 'system_kind'
 >;
 export type ConversationProfileOption = Pick<ProfileRow, 'id' | 'full_name'>;
-export type ConversationProductOption = Pick<
-  ProductRow,
-  'id' | 'brand' | 'model' | 'version'
->;
+export type ConversationProductOption = PipelineProductOption;
 export type ConversationTagOption = Pick<TagRow, 'id' | 'name' | 'color'>;
 
 export type ConversationWorkspaceData = {
@@ -35,6 +35,7 @@ export type ConversationWorkspaceData = {
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
   products: ConversationProductOption[];
+  lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   selected: ConversationListRow | null;
   loadError: boolean;
@@ -143,6 +144,8 @@ export async function loadConversationWorkspaceData(
     stagesResult,
     profilesResult,
     productsResult,
+    variantsResult,
+    lostReasonsResult,
     tagsResult,
     selectedResult,
   ] = await Promise.all([
@@ -164,10 +167,16 @@ export async function loadConversationWorkspaceData(
       .order('full_name'),
     supabase
       .from('products')
-      .select('id, brand, model, version')
+      .select('id, brand, model, version, price')
       .eq('active', true)
       .order('brand')
       .order('model'),
+    supabase.from('product_variants').select('id, product_id, color, quantity'),
+    supabase
+      .from('lost_reasons')
+      .select('id, label, system_kind, recovery_delay_days, position')
+      .eq('active', true)
+      .order('position'),
     supabase.from('tags').select('id, name, color').order('name'),
     selectedConversationId
       ? fetchConversationById(supabase, selectedConversationId, true).catch(
@@ -178,6 +187,29 @@ export async function loadConversationWorkspaceData(
 
   const selected = selectedResult;
   const rows = [...(pageResult?.rows ?? [])];
+  const variantsByProduct = new Map<
+    string,
+    ConversationProductOption['variants']
+  >();
+  for (const variant of variantsResult.data ?? []) {
+    const productVariants = variantsByProduct.get(variant.product_id) ?? [];
+    productVariants.push({
+      id: variant.id,
+      color: variant.color,
+      quantity: variant.quantity,
+    });
+    variantsByProduct.set(variant.product_id, productVariants);
+  }
+  const products: ConversationProductOption[] = (productsResult.data ?? []).map(
+    (product) => ({
+      id: product.id,
+      brand: product.brand,
+      model: product.model,
+      version: product.version,
+      price: product.price,
+      variants: variantsByProduct.get(product.id) ?? [],
+    }),
+  );
   let selectedFilterError = false;
   if (selected && !rows.some(({ id }) => id === selected.id)) {
     try {
@@ -200,7 +232,8 @@ export async function loadConversationWorkspaceData(
     otherUnreadCount: otherUnreadResult ?? 0,
     stages: stagesResult.data ?? [],
     profiles: profilesResult.data ?? [],
-    products: productsResult.data ?? [],
+    products,
+    lostReasons: lostReasonsResult.data ?? [],
     tags: tagsResult.data ?? [],
     selected,
     loadError:
@@ -210,6 +243,8 @@ export async function loadConversationWorkspaceData(
       Boolean(stagesResult.error) ||
       Boolean(profilesResult.error) ||
       Boolean(productsResult.error) ||
+      Boolean(variantsResult.error) ||
+      Boolean(lostReasonsResult.error) ||
       Boolean(tagsResult.error) ||
       selectedFilterError,
   };

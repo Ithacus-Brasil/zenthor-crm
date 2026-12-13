@@ -50,6 +50,7 @@ export default async function ConversasPage({
       messageLoadError={data.selected !== null && messagePage === null}
       profiles={data.profiles}
       products={data.products}
+      lostReasons={data.lostReasons}
       rowCursor={data.cursor}
       rows={data.rows}
       selectedConversation={data.selected}

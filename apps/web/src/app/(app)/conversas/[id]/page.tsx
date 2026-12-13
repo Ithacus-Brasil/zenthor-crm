@@ -52,6 +52,7 @@ export default async function ConversationPage({
       initialMessages={messagePage?.rows ?? []}
       loadError={data.loadError}
       messageLoadError={messagePage === null}
+      lostReasons={data.lostReasons}
       profiles={data.profiles}
       products={data.products}
       rowCursor={data.cursor}

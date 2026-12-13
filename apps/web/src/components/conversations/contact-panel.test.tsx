@@ -13,12 +13,18 @@ const {
   updateAssignee,
   updateModel,
   updateStage,
+  refresh,
 } = vi.hoisted(() => ({
   addContactTag: vi.fn(),
   removeContactTag: vi.fn(),
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
   updateStage: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh }),
 }));
 
 vi.mock('@/app/(app)/contatos/actions', () => ({
@@ -30,6 +36,40 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   updateContactStageAction: updateStage,
 }));
 
+vi.mock('@/components/pipeline/lost-dialog', () => ({
+  LostDialog: ({
+    open,
+    onSuccess,
+  }: {
+    open: boolean;
+    onSuccess: (reasonId: string) => void;
+  }) =>
+    open ? (
+      <div aria-label="Lost dialog" role="dialog">
+        <button onClick={() => onSuccess('reason-price')} type="button">
+          Confirmar perda
+        </button>
+      </div>
+    ) : null,
+}));
+
+vi.mock('@/components/pipeline/won-dialog', () => ({
+  WonDialog: ({
+    open,
+    onSuccess,
+  }: {
+    open: boolean;
+    onSuccess: (dateLabel: string, soldThisMonth: boolean) => void;
+  }) =>
+    open ? (
+      <div aria-label="Won dialog" role="dialog">
+        <button onClick={() => onSuccess('Hoje', true)} type="button">
+          Confirmar ganho
+        </button>
+      </div>
+    ) : null,
+}));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -37,6 +77,7 @@ afterEach(() => {
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  refresh.mockReset();
 });
 
 const row = {
@@ -91,7 +132,23 @@ function renderPanel({
       currentUserRoleKey={currentUserRoleKey}
       onContactUpdated={onContactUpdated}
       products={[
-        { id: 'product-1', brand: 'Zenthor', model: 'ZTX', version: 'Pro' },
+        {
+          id: 'product-1',
+          brand: 'Zenthor',
+          model: 'ZTX',
+          version: 'Pro',
+          price: 18990,
+          variants: [{ id: 'variant-1', color: 'Preto', quantity: 2 }],
+        },
+      ]}
+      lostReasons={[
+        {
+          id: 'reason-price',
+          label: 'Preço',
+          system_kind: 'price',
+          recovery_delay_days: 30,
+          position: 1,
+        },
       ]}
       profiles={[{ id: 'user-1', full_name: 'Ana' }]}
       stages={stages}
@@ -277,5 +334,120 @@ describe('ContactPanel', () => {
       );
       expect(onContactUpdated).toHaveBeenCalledOnce();
     });
+  });
+
+  it('opens and completes the Lost dialog from the panel', async () => {
+    const onContactUpdated = renderPanel();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Perdido' }));
+    expect(screen.getByRole('dialog', { name: 'Lost dialog' })).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmar perda' }));
+
+    await waitFor(() => {
+      expect(onContactUpdated).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('opens and completes the Won dialog from the panel', async () => {
+    const onContactUpdated = renderPanel();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Ganho' }));
+    expect(screen.getByRole('dialog', { name: 'Won dialog' })).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmar ganho' }));
+
+    await waitFor(() => {
+      expect(onContactUpdated).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('shows outcome actions according to the terminal stage', () => {
+    const lostConversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        stage_id: 'stage-lost',
+        stage: {
+          id: 'stage-lost',
+          name: 'Perdido',
+          phase: 'sales',
+          system_kind: 'lost',
+        },
+      },
+    } as unknown as ConversationListRow;
+    renderPanel({
+      conversation: lostConversation,
+      stages: [
+        {
+          id: 'stage-1',
+          name: 'Contato',
+          phase: 'presales',
+          position: 1,
+          system_kind: 'new_lead',
+        },
+        {
+          id: 'stage-won',
+          name: 'Ganho',
+          phase: 'sales',
+          position: 8,
+          system_kind: 'won',
+        },
+        {
+          id: 'stage-lost',
+          name: 'Perdido',
+          phase: 'sales',
+          position: 9,
+          system_kind: 'lost',
+        },
+      ],
+    });
+
+    expect(screen.queryByRole('button', { name: 'Perdido' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ganho' })).not.toBeNull();
+
+    cleanup();
+    const wonConversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        stage_id: 'stage-won',
+        stage: {
+          id: 'stage-won',
+          name: 'Ganho',
+          phase: 'sales',
+          system_kind: 'won',
+        },
+      },
+    } as unknown as ConversationListRow;
+    renderPanel({ conversation: wonConversation });
+
+    expect(screen.queryByRole('button', { name: 'Perdido' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ganho' })).toBeNull();
+  });
+
+  it('keeps an assigned seller read-only in the panel', () => {
+    const assignedConversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        assignee_kind: 'user',
+        assignee_user_id: 'user-1',
+        assignee: { id: 'user-1', full_name: 'Ana' },
+      },
+    } as unknown as ConversationListRow;
+    renderPanel({
+      conversation: assignedConversation,
+      canReassign: false,
+      currentUserRoleKey: 'seller',
+    });
+
+    expect(screen.queryByRole('combobox', { name: 'Responsável' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Assumir contato' }),
+    ).toBeNull();
+    expect(screen.getByText('Ana')).not.toBeNull();
   });
 });

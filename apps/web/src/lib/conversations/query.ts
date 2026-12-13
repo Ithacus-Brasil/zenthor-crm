@@ -24,13 +24,14 @@ export type ConversationContact = Pick<
   | 'city'
   | 'created_at'
   | 'stage_id'
+  | 'stage_entered_at'
   | 'assignee_kind'
   | 'assignee_user_id'
   | 'source_type'
   | 'model_interest_id'
   | 'opt_out'
 > & {
-  stage: Pick<StageRow, 'id' | 'name' | 'phase'> | null;
+  stage: Pick<StageRow, 'id' | 'name' | 'phase' | 'system_kind'> | null;
   assignee: Pick<ProfileRow, 'id' | 'full_name'> | null;
   model: Pick<ProductRow, 'id' | 'brand' | 'model' | 'version'> | null;
   tags?: ConversationContactTag[];
@@ -130,12 +131,13 @@ const conversationFields = `
     city,
     created_at,
     stage_id,
+    stage_entered_at,
     assignee_kind,
     assignee_user_id,
     source_type,
     model_interest_id,
     opt_out,
-    stage:pipeline_stages!contacts_stage_id_fkey(id,name,phase),
+    stage:pipeline_stages!contacts_stage_id_fkey(id,name,phase,system_kind),
     assignee:profiles!contacts_assignee_user_id_fkey(id,full_name),
     model:products!contacts_model_interest_id_fkey(id,brand,model,version)
   )

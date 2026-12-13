@@ -34,6 +34,7 @@ import type {
   ConversationStageOption,
   ConversationTagOption,
 } from '@/lib/conversations/page-data';
+import type { PipelineLostReasonOption } from '@/lib/pipeline/page-data';
 import { mergeRealtimeMessage } from '@/lib/conversations/message-reducer';
 import {
   conversationMediaStoragePath,
@@ -72,6 +73,7 @@ type ConversationsWorkspaceProps = {
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
   products: ConversationProductOption[];
+  lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   selectedConversation: ConversationListRow | null;
   initialMessages: ConversationMessageRow[];
@@ -338,6 +340,7 @@ export function ConversationsWorkspace({
   stages,
   profiles,
   products,
+  lostReasons,
   tags,
   selectedConversation,
   initialMessages,
@@ -1552,6 +1555,7 @@ export function ConversationsWorkspace({
         }
         profiles={profiles}
         products={products}
+        lostReasons={lostReasons}
         stages={stages}
         tags={tags}
       />

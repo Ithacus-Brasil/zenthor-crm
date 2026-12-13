@@ -3,7 +3,10 @@
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { X } from 'lucide-react';
+import { Trophy, X, XCircle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { LostDialog } from '@/components/pipeline/lost-dialog';
+import { WonDialog } from '@/components/pipeline/won-dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +34,10 @@ import type {
   ConversationTagOption,
 } from '@/lib/conversations/page-data';
 import { isTerminalPipelineStage } from '@/lib/contacts/stages';
+import type {
+  PipelineCardData,
+  PipelineLostReasonOption,
+} from '@/lib/pipeline/page-data';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type ContactPanelProps = {
@@ -38,6 +45,7 @@ type ContactPanelProps = {
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
   products: ConversationProductOption[];
+  lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   canReassign: boolean;
   currentUserRoleKey: string;
@@ -338,11 +346,20 @@ export function ContactPanel({
   stages,
   profiles,
   products,
+  lostReasons,
   tags,
   canReassign,
   currentUserRoleKey,
   onContactUpdated,
 }: ContactPanelProps) {
+  const router = useRouter();
+  const [lostOpen, setLostOpen] = useState(false);
+  const [wonOpen, setWonOpen] = useState(false);
+  useEffect(() => {
+    setLostOpen(false);
+    setWonOpen(false);
+  }, [conversation?.contact?.id]);
+
   if (!conversation?.contact) {
     return <aside aria-label="Dados do contato" className="h-full bg-branco" />;
   }
@@ -359,6 +376,26 @@ export function ContactPanel({
         : ptBR.contacts.unknown;
   const sinceDate = formatCreatedDate(contact.created_at);
   const assigneeLabel = valueForAssignee(conversation);
+  const isWon = contact.stage?.system_kind === 'won';
+  const isLost = contact.stage?.system_kind === 'lost';
+  const pipelineContact: PipelineCardData = {
+    id: contact.id,
+    name,
+    phone: contact.phone_e164,
+    stageId: contact.stage_id ?? '',
+    stageEnteredAt: contact.stage_entered_at,
+    assigneeKind: contact.assignee_kind,
+    assigneeName: contact.assignee?.full_name ?? null,
+    sourceLabel: originLabel(contact.source_type),
+    modelId: contact.model_interest_id,
+    model: contact.model?.model ?? null,
+    conversation: null,
+  };
+
+  function refreshContact() {
+    onContactUpdated();
+    router.refresh();
+  }
 
   return (
     <aside
@@ -447,12 +484,68 @@ export function ContactPanel({
       </div>
 
       <div className="shrink-0 border-t border-fio p-4">
+        {!isWon && !isLost ? (
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <Button
+              className="gap-1 px-2 text-[12px]"
+              onClick={() => setLostOpen(true)}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <XCircle aria-hidden="true" size={15} />
+              Perdido
+            </Button>
+            <Button
+              className="gap-1 px-2 text-[12px]"
+              onClick={() => setWonOpen(true)}
+              size="sm"
+              type="button"
+              variant="primary"
+            >
+              <Trophy aria-hidden="true" size={15} />
+              Ganho
+            </Button>
+          </div>
+        ) : isLost ? (
+          <Button
+            className="mb-3 w-full gap-1"
+            onClick={() => setWonOpen(true)}
+            size="sm"
+            type="button"
+            variant="primary"
+          >
+            <Trophy aria-hidden="true" size={15} />
+            Ganho
+          </Button>
+        ) : null}
         <Button asChild className="w-full" variant="secondary">
           <Link href={`/contatos/${contact.id}`}>
             {ptBR.conversations.contactPanel.openContact}
           </Link>
         </Button>
       </div>
+      <LostDialog
+        contact={pipelineContact}
+        onOpenChange={setLostOpen}
+        onSuccess={() => {
+          setLostOpen(false);
+          refreshContact();
+        }}
+        open={lostOpen}
+        products={products}
+        reasons={lostReasons}
+      />
+      <WonDialog
+        contact={pipelineContact}
+        onOpenChange={setWonOpen}
+        onSuccess={() => {
+          setWonOpen(false);
+          refreshContact();
+        }}
+        open={wonOpen}
+        products={products}
+      />
     </aside>
   );
 }
