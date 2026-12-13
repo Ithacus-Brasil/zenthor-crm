@@ -135,10 +135,17 @@ describe('ai.reply job handler', () => {
 
     await handler(job, context({ pool }));
 
-    expect(poolQuery).toHaveBeenCalledWith(
-      expect.stringContaining('not newer.imported'),
-      ['conversation-1', 'message-1'],
+    const staleCheck = poolQuery.mock.calls.find(([query]) =>
+      query.includes('as has_newer'),
     );
+    expect(staleCheck?.[0]).toContain(
+      'newer.type = any($3::public.message_type[])',
+    );
+    expect(staleCheck?.[1]).toEqual([
+      'conversation-1',
+      'message-1',
+      ['text', 'image', 'audio', 'video', 'document', 'location'],
+    ]);
     expect(clientQuery.mock.calls.map(([query]) => query)).toEqual([
       expect.stringContaining('pg_try_advisory_lock'),
       expect.stringContaining('pg_advisory_unlock'),
