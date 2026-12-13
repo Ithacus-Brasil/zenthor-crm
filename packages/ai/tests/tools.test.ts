@@ -36,8 +36,8 @@ describe('AI tools', () => {
     );
     const photoResult = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: 'variant-blue',
+        model: PRODUCT.label,
+        color: 'Azul',
         max: 2,
       }),
       environment,
@@ -51,9 +51,9 @@ describe('AI tools', () => {
     expect(prompt).toContain('Não informe preços nem valores.');
     expect(inventoryResult.result).toEqual([
       {
-        ...PRODUCT,
-        colors: [{ variantId: 'variant-red', color: 'Vermelha', quantity: 2 }],
-        price: null,
+        model: PRODUCT.label,
+        specs: PRODUCT.specs,
+        colors: [{ color: 'Vermelha', quantity: 2 }],
       },
     ]);
     expect(photoResult.result).toEqual({ error: 'out_of_stock' });
@@ -86,27 +86,39 @@ describe('AI tools', () => {
 
     expect(result.result).toEqual([
       {
-        productId: 'product-y',
-        label: 'Zenthor Yá',
-        price: null,
+        model: 'Zenthor Yá',
         specs: PRODUCT.specs,
-        colors: [
-          {
-            variantId: 'variant-yellow',
-            color: 'Amarela',
-            quantity: 1,
-          },
-        ],
+        colors: [{ color: 'Amarela', quantity: 1 }],
       },
     ]);
   });
 
-  it('sends photos only for known in-stock variants and refreshes inventory after success', async () => {
+  it('includes the price but no identifiers when price disclosure is enabled', async () => {
+    const config = makeConfig({ can_state_prices: true });
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('get_inventory', { model: null }),
+      environment,
+      config,
+      [PRODUCT],
+    );
+
+    expect(result.result).toEqual([
+      {
+        model: PRODUCT.label,
+        specs: PRODUCT.specs,
+        price: PRODUCT.price,
+        colors: [{ color: 'Vermelha', quantity: 2 }],
+      },
+    ]);
+  });
+
+  it('resolves exact labels to in-stock variants and refreshes inventory after success', async () => {
     const environment = makeEnvironment([PRODUCT]);
     const result = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: 'variant-red',
+        model: PRODUCT.label,
+        color: 'Vermelha',
         max: 3,
       }),
       environment,
@@ -115,8 +127,8 @@ describe('AI tools', () => {
     );
     const unknownVariant = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: 'variant-unknown',
+        model: PRODUCT.label,
+        color: 'Inexistente',
         max: 3,
       }),
       environment,
@@ -135,12 +147,104 @@ describe('AI tools', () => {
     expect(environment.sendProductPhotos).toHaveBeenCalledTimes(1);
   });
 
+  it('matches model and color labels without case or accent differences', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: ' zéntHOr   ztx pró ',
+        color: 'vermélha',
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+
+    expect(result.result).toEqual({ sent: 1 });
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith({
+      productId: PRODUCT.productId,
+      variantId: 'variant-red',
+      max: 2,
+    });
+  });
+
+  it('matches a model after removing its brand prefix', async () => {
+    const product = { ...PRODUCT, label: 'Zenthor ZTX' };
+    const environment = makeEnvironment([product]);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: 'ZTX',
+        color: 'Vermelha',
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      [product],
+    );
+
+    expect(result.result).toEqual({ sent: 1 });
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith({
+      productId: PRODUCT.productId,
+      variantId: 'variant-red',
+      max: 2,
+    });
+  });
+
+  it('matches a unique substring of a model label', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: 'TX Pro',
+        color: null,
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+
+    expect(result.result).toEqual({ sent: 1 });
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith({
+      productId: PRODUCT.productId,
+      variantId: null,
+      max: 2,
+    });
+  });
+
+  it('returns unknown_product for an ambiguous model substring', async () => {
+    const inventory = [
+      { ...PRODUCT, label: 'Zenthor ZTX Pro' },
+      {
+        ...PRODUCT,
+        productId: 'product-ztx-classic',
+        label: 'Zenthor ZTX Classic',
+        colors: [
+          { variantId: 'variant-classic', color: 'Vermelha', quantity: 2 },
+        ],
+      },
+    ];
+    const environment = makeEnvironment(inventory);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: 'ZTX',
+        color: null,
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      inventory,
+    );
+
+    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
   it('reports unknown_product for an unknown product photo request', async () => {
     const environment = makeEnvironment([PRODUCT]);
     const result = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: 'unknown-product',
-        variant_id: null,
+        model: 'Modelo inexistente',
+        color: null,
         max: 2,
       }),
       environment,
@@ -160,8 +264,8 @@ describe('AI tools', () => {
     const environment = makeEnvironment([unavailableProduct]);
     const result = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: null,
+        model: PRODUCT.label,
+        color: null,
         max: 2,
       }),
       environment,
@@ -177,8 +281,8 @@ describe('AI tools', () => {
     const environment = makeEnvironment([PRODUCT]);
     const result = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: 'variant-blue',
+        model: PRODUCT.label,
+        color: 'Azul',
         max: 2,
       }),
       environment,
@@ -196,7 +300,7 @@ describe('AI tools', () => {
       toolCall('update_contact', {
         name: null,
         city: null,
-        model_interest_product_id: 'unknown-product',
+        model_interest: 'Modelo inexistente',
       }),
       environment,
       makeConfig(),
@@ -205,6 +309,24 @@ describe('AI tools', () => {
 
     expect(result.result).toEqual({ error: 'unknown_product' });
     expect(environment.updateContact).not.toHaveBeenCalled();
+  });
+
+  it('resolves a model-interest label to the environment product id', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest: 'ZTX',
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: PRODUCT.productId,
+    });
   });
 
   it('rejects model interest in a known product without offerable stock', async () => {
@@ -217,7 +339,7 @@ describe('AI tools', () => {
       toolCall('update_contact', {
         name: null,
         city: null,
-        model_interest_product_id: PRODUCT.productId,
+        model_interest: PRODUCT.label,
       }),
       environment,
       makeConfig(),
@@ -232,8 +354,8 @@ describe('AI tools', () => {
     const environment = makeEnvironment();
     const result = await executeToolCall(
       toolCall('send_product_photos', {
-        product_id: PRODUCT.productId,
-        variant_id: null,
+        model: PRODUCT.label,
+        color: null,
         max: 10,
       }),
       environment,
@@ -253,7 +375,7 @@ describe('AI tools', () => {
       toolCall('update_contact', {
         name,
         city,
-        model_interest_product_id: null,
+        model_interest: null,
       }),
       environment,
       makeConfig(),
@@ -272,7 +394,7 @@ describe('AI tools', () => {
     const scheduled = await executeToolCall(
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
-        product_id: PRODUCT.productId,
+        model: PRODUCT.label,
       }),
       environment,
       makeConfig(),
@@ -281,7 +403,16 @@ describe('AI tools', () => {
     const invalidVisit = await executeToolCall(
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00',
-        product_id: 'unknown-product',
+        model: PRODUCT.label,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+    const unknownModelVisit = await executeToolCall(
+      toolCall('schedule_visit', {
+        starts_at: '2026-12-18T10:00:00-03:00',
+        model: 'Modelo inexistente',
       }),
       environment,
       makeConfig(),
@@ -302,7 +433,12 @@ describe('AI tools', () => {
       startsAt: '2026-12-18T10:00:00-03:00',
     });
     expect(invalidVisit.result).toEqual({ error: 'invalid_arguments' });
+    expect(unknownModelVisit.result).toEqual({ error: 'unknown_product' });
     expect(environment.scheduleVisit).toHaveBeenCalledTimes(1);
+    expect(environment.scheduleVisit).toHaveBeenCalledWith({
+      startsAt: '2026-12-18T10:00:00-03:00',
+      productId: PRODUCT.productId,
+    });
     expect(handoff.result).toEqual({ ok: true });
     expect(handoff.handoff).toEqual({
       reason: 'human_request',
@@ -339,5 +475,31 @@ describe('AI tools', () => {
         return schema.additionalProperties === false;
       }),
     ).toBe(true);
+
+    const schemaFor = (name: string) =>
+      TOOL_DEFINITIONS.find((tool) => tool.name === name)?.parameters as {
+        properties: Record<string, { description?: string }>;
+      };
+    const modelDescription =
+      'Nome do modelo exatamente como aparece em "Estoque disponível".';
+    const colorDescription =
+      'Cor exatamente como aparece em "Estoque disponível", ou null para todas.';
+    const photoSchema = schemaFor('send_product_photos');
+    const contactSchema = schemaFor('update_contact');
+    const visitSchema = schemaFor('schedule_visit');
+    const inventorySchema = schemaFor('get_inventory');
+
+    expect(Object.keys(photoSchema.properties)).toEqual([
+      'model',
+      'color',
+      'max',
+    ]);
+    expect(photoSchema.properties.model?.description).toBe(modelDescription);
+    expect(photoSchema.properties.color?.description).toBe(colorDescription);
+    expect(contactSchema.properties.model_interest?.description).toBe(
+      modelDescription,
+    );
+    expect(visitSchema.properties.model?.description).toBe(modelDescription);
+    expect(inventorySchema.properties.model?.description).toBe(modelDescription);
   });
 });

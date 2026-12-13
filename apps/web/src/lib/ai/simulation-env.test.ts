@@ -29,6 +29,9 @@ describe('createSimulationEnvironment', () => {
     const simulation = environment({
       photoCounts: new Map([[photoCountKey(PRODUCT_ID, VARIANT_RED_ID), 4]]),
     });
+    await expect(simulation.getInventory()).resolves.toMatchObject([
+      { brand: 'Zenthor', label: 'Zenthor ZTX' },
+    ]);
 
     await expect(
       simulation.sendProductPhotos({

@@ -12,7 +12,7 @@ describe('buildTestAnnotations', () => {
       toolCalls: [
         {
           name: 'send_product_photos',
-          arguments: {},
+          arguments: { model: 'Zenthor ZTX', color: 'Vermelha', max: 2 },
           result: { error: 'no_photos' },
         },
         {
@@ -22,23 +22,31 @@ describe('buildTestAnnotations', () => {
         },
         {
           name: 'update_contact',
-          arguments: {},
+          arguments: {
+            name: null,
+            city: null,
+            model_interest: 'Zenthor ZTX',
+          },
           result: { error: 'unknown_product' },
         },
         {
           name: 'send_product_photos',
-          arguments: {},
+          arguments: { model: 'Zenthor ZTX', color: 'Azul', max: 2 },
           result: { error: 'out_of_stock' },
         },
-        { name: 'schedule_visit', arguments: {}, result: { error: 'in_past' } },
         {
           name: 'schedule_visit',
-          arguments: {},
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'in_past' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
           result: { error: 'outside_opening_hours' },
         },
         {
           name: 'update_contact',
-          arguments: {},
+          arguments: { name: null, city: null, model_interest: null },
           result: { error: 'invalid_arguments' },
         },
       ],

@@ -52,8 +52,8 @@ const schemas = {
   get_inventory: z.object({ model: nullableString }).strict(),
   send_product_photos: z
     .object({
-      product_id: z.string().min(1),
-      variant_id: nullableString,
+      model: z.string().min(1),
+      color: nullableString,
       max: z.number().int().min(1).max(5),
     })
     .strict(),
@@ -62,13 +62,13 @@ const schemas = {
     .object({
       name: nullableString,
       city: nullableString,
-      model_interest_product_id: nullableString,
+      model_interest: nullableString,
     })
     .strict(),
   schedule_visit: z
     .object({
       starts_at: z.string().datetime({ offset: true }),
-      product_id: nullableString,
+      model: nullableString,
     })
     .strict(),
   handoff: z
@@ -89,6 +89,10 @@ const schemas = {
 } as const;
 
 const stringOrNull = { type: ['string', 'null'] };
+const modelDescription =
+  'Nome do modelo exatamente como aparece em "Estoque disponível".';
+const colorDescription =
+  'Cor exatamente como aparece em "Estoque disponível", ou null para todas.';
 const objectSchema = (
   properties: Record<string, unknown>,
   required: string[],
@@ -104,7 +108,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'get_inventory',
     description:
       'Consulta modelos e cores com estoque. Use antes de falar de disponibilidade.',
-    parameters: objectSchema({ model: stringOrNull }, ['model']),
+    parameters: objectSchema(
+      { model: { ...stringOrNull, description: modelDescription } },
+      ['model'],
+    ),
   },
   {
     name: 'send_product_photos',
@@ -112,11 +119,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       'Envia fotos de um modelo ao cliente. Use poucas fotos por vez.',
     parameters: objectSchema(
       {
-        product_id: { type: 'string' },
-        variant_id: stringOrNull,
+        model: { type: 'string', description: modelDescription },
+        color: { ...stringOrNull, description: colorDescription },
         max: { type: 'integer', minimum: 1, maximum: 5 },
       },
-      ['product_id', 'variant_id', 'max'],
+      ['model', 'color', 'max'],
     ),
   },
   {
@@ -132,9 +139,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       {
         name: stringOrNull,
         city: stringOrNull,
-        model_interest_product_id: stringOrNull,
+        model_interest: { ...stringOrNull, description: modelDescription },
       },
-      ['name', 'city', 'model_interest_product_id'],
+      ['name', 'city', 'model_interest'],
     ),
   },
   {
@@ -144,9 +151,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     parameters: objectSchema(
       {
         starts_at: { type: 'string', format: 'date-time' },
-        product_id: stringOrNull,
+        model: { ...stringOrNull, description: modelDescription },
       },
-      ['starts_at', 'product_id'],
+      ['starts_at', 'model'],
     ),
   },
   {
@@ -211,7 +218,41 @@ function normalizeSearchText(value: string): string {
   return value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase('pt-BR');
+    .toLocaleLowerCase('pt-BR')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveModel(
+  value: string,
+  inventory: InventoryItem[],
+): InventoryItem | null {
+  const search = normalizeSearchText(value);
+  if (!search) return null;
+
+  const offerable = offerableInventory(inventory);
+  const exact = offerable.filter(
+    (item) => normalizeSearchText(item.label) === search,
+  );
+  if (exact.length === 1) return exact[0]!;
+  if (exact.length > 1) return null;
+
+  const withoutBrand = offerable.filter((item) => {
+    const brand = normalizeSearchText(item.brand);
+    const label = normalizeSearchText(item.label);
+    return (
+      brand !== '' &&
+      label.startsWith(`${brand} `) &&
+      label.slice(brand.length + 1) === search
+    );
+  });
+  if (withoutBrand.length === 1) return withoutBrand[0]!;
+  if (withoutBrand.length > 1) return null;
+
+  const containing = offerable.filter((item) =>
+    normalizeSearchText(item.label).includes(search),
+  );
+  return containing.length === 1 ? containing[0]! : null;
 }
 
 function isToolError(
@@ -232,38 +273,52 @@ export async function executeToolCall(
   switch (call.name) {
     case 'get_inventory': {
       const { model } = parsed.data as z.infer<typeof schemas.get_inventory>;
-      const search = model ? normalizeSearchText(model) : null;
+      const search = model?.trim() ? normalizeSearchText(model) : null;
       const items = offerableInventory(inventory).filter(
         (item) =>
           search === null || normalizeSearchText(item.label).includes(search),
       );
       return {
         result: items.map((item) => ({
-          ...item,
-          price: config.settings.can_state_prices ? item.price : null,
+          model: item.label,
+          specs: item.specs,
+          ...(config.settings.can_state_prices && item.price !== null
+            ? { price: item.price }
+            : {}),
+          colors: item.colors.map(({ color, quantity }) => ({
+            color,
+            quantity,
+          })),
         })),
       };
     }
     case 'send_product_photos': {
       const args = parsed.data as z.infer<typeof schemas.send_product_photos>;
-      const product = inventory.find(
-        (item) => item.productId === args.product_id,
-      );
+      const product = resolveModel(args.model, inventory);
       if (!product) return { result: { error: 'unknown_product' } };
-      if (args.variant_id !== null) {
-        const variant = product.colors.find(
-          (color) => color.variantId === args.variant_id,
+      const sourceProduct = inventory.find(
+        (item) => item.productId === product.productId,
+      );
+      if (!sourceProduct) return { result: { error: 'unknown_product' } };
+      let variantId: string | null = null;
+      if (args.color !== null) {
+        const colors = sourceProduct.colors.filter(
+          (color) =>
+            normalizeSearchText(color.color) ===
+            normalizeSearchText(args.color),
         );
-        if (!variant) return { result: { error: 'unknown_product' } };
+        if (colors.length !== 1) {
+          return { result: { error: 'unknown_product' } };
+        }
+        const variant = colors[0]!;
         if (variant.quantity <= 0) {
           return { result: { error: 'out_of_stock' } };
         }
-      } else if (offerableInventory([product]).length === 0) {
-        return { result: { error: 'unknown_product' } };
+        variantId = variant.variantId;
       }
       const result = await environment.sendProductPhotos({
-        productId: args.product_id,
-        variantId: args.variant_id,
+        productId: product.productId,
+        variantId,
         max: args.max,
       });
       return {
@@ -276,13 +331,11 @@ export async function executeToolCall(
     }
     case 'update_contact': {
       const args = parsed.data as z.infer<typeof schemas.update_contact>;
-      const modelInterestProductId = args.model_interest_product_id;
-      if (
-        modelInterestProductId !== null &&
-        !offerableInventory(inventory).some(
-          (item) => item.productId === modelInterestProductId,
-        )
-      ) {
+      const modelInterest =
+        args.model_interest === null
+          ? null
+          : resolveModel(args.model_interest, inventory);
+      if (args.model_interest !== null && modelInterest === null) {
         return { result: { error: 'unknown_product' } };
       }
       const update: {
@@ -294,24 +347,23 @@ export async function executeToolCall(
       const city = args.city?.trim().slice(0, 60);
       if (name) update.name = name;
       if (city) update.city = city;
-      if (modelInterestProductId) {
-        update.modelInterestProductId = modelInterestProductId;
+      if (modelInterest) {
+        update.modelInterestProductId = modelInterest.productId;
       }
       const result = await environment.updateContact(update);
       return 'error' in result ? { result } : { result, contact: result };
     }
     case 'schedule_visit': {
       const args = parsed.data as z.infer<typeof schemas.schedule_visit>;
-      if (
-        args.product_id !== null &&
-        !inventory.some((item) => item.productId === args.product_id)
-      ) {
-        return { result: { error: 'invalid_arguments' } };
+      const product =
+        args.model === null ? null : resolveModel(args.model, inventory);
+      if (args.model !== null && product === null) {
+        return { result: { error: 'unknown_product' } };
       }
       return {
         result: await environment.scheduleVisit({
           startsAt: args.starts_at,
-          productId: args.product_id,
+          productId: product?.productId ?? null,
         }),
       };
     }

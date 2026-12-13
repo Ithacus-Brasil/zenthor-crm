@@ -126,7 +126,7 @@ describe('runAgentTurn', () => {
           arguments: JSON.stringify({
             name: 'Marina',
             city: 'Goiânia',
-            model_interest_product_id: PRODUCT.productId,
+            model_interest: PRODUCT.label,
           }),
         },
       ]),
@@ -173,8 +173,8 @@ describe('runAgentTurn', () => {
           id: 'call-photo',
           name: 'send_product_photos',
           arguments: JSON.stringify({
-            product_id: PRODUCT.productId,
-            variant_id: 'variant-red',
+            model: PRODUCT.label,
+            color: 'Vermelha',
             max: 2,
           }),
         },
@@ -381,8 +381,8 @@ describe('runAgentTurn', () => {
           id: 'call-final-photo',
           name: 'send_product_photos',
           arguments: JSON.stringify({
-            product_id: PRODUCT.productId,
-            variant_id: 'variant-red',
+            model: PRODUCT.label,
+            color: 'Vermelha',
             max: 2,
           }),
         },

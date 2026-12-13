@@ -62,6 +62,7 @@ export function makeAgentConfig(
 export function makeInventory(): InventoryItem[] {
   return [
     {
+      brand: 'Zenthor',
       productId: PRODUCT_ID,
       label: 'Zenthor ZTX',
       price: 12500,

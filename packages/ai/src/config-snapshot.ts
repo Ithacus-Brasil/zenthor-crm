@@ -35,6 +35,7 @@ export type AgentConfig = {
 };
 
 export type InventoryItem = {
+  brand: string;
   productId: string;
   label: string;
   price: number | null;
@@ -129,6 +130,7 @@ export function toInventoryItems(
         .join(' · ');
 
       return {
+        brand: product.brand,
         productId: product.id,
         label,
         price: product.price,

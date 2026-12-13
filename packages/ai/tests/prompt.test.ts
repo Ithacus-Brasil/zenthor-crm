@@ -57,6 +57,9 @@ describe('buildSystemPrompt', () => {
       'Pergunte o que é mais importante para o cliente.',
     );
     expect(prompt).toContain(
+      'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
+    );
+    expect(prompt).toContain(
       'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].\nEm "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes".',
     );
     expect(prompt).not.toContain('ESTOQUE SYSTEM RULE');

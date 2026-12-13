@@ -224,6 +224,7 @@ describe('toInventoryItems', () => {
       ],
     );
     expect(inventory[2]).toMatchObject({
+      brand: 'Zenthor',
       price: 12500,
       specs: '500 W · 40 km',
       colors: [

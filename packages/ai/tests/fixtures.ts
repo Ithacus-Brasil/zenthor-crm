@@ -14,6 +14,7 @@ import type { AgentEnvironment } from '../src/tools.js';
 export const TEST_NOW = new Date('2026-12-15T15:30:00.000Z');
 
 export const PRODUCT: InventoryItem = {
+  brand: 'Zenthor',
   productId: 'product-ztx',
   label: 'Zenthor ZTX Pro',
   price: 12500,

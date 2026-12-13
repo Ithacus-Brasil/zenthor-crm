@@ -255,6 +255,7 @@ export function buildSystemPrompt(
     '# Estoque disponível',
     ...inventoryLines(inventory, settings.can_state_prices),
     'Use get_inventory para detalhes. Use send_product_photos para mandar fotos e send_catalog quando o cliente pedir o catálogo.',
+    'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
   ].join('\n');
 
   const handoff = [
