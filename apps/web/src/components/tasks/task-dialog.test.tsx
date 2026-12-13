@@ -45,6 +45,7 @@ const cadenceTask: TaskPageTask = {
     assigneeId: 'seller-1',
     assigneeName: 'Eduardo Ferreira',
     conversationId: '33333333-3333-4333-8333-333333333333',
+    nextVisitAt: null,
     optOut: false,
   },
   assigneeName: 'Eduardo Ferreira',
@@ -85,6 +86,9 @@ describe('TaskDialog field permissions', () => {
     expect(
       screen.getByRole('textbox', { name: 'Mensagem sugerida' }),
     ).toHaveProperty('disabled', false);
+    expect(
+      screen.getByText(/{time}: horário da próxima visita\./),
+    ).not.toBeNull();
   });
 
   it('locks the assignee selector for a seller without reassign permission', () => {
@@ -155,8 +159,7 @@ describe('TaskDialog field permissions', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
 
     const values = vi.mocked(saveTaskAction).mock.calls.at(-1)?.[1] as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     expect(values).not.toHaveProperty('contactId');
   });
 

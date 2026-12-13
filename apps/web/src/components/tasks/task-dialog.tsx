@@ -137,8 +137,7 @@ export function TaskDialog({
     setError(null);
     try {
       const contactId = contact?.id ?? null;
-      const contactChanged =
-        !task || contactId !== (task.contact_id ?? null);
+      const contactChanged = !task || contactId !== (task.contact_id ?? null);
       const result = await saveTaskAction(task?.id ?? null, {
         title,
         type,
@@ -231,9 +230,7 @@ export function TaskDialog({
           disabled={pending || generatedTask || Boolean(fixedContact)}
           id="task-contact"
           label="Contato"
-          locked={
-            generatedTask || Boolean(fixedContact) || restrictedContact
-          }
+          locked={generatedTask || Boolean(fixedContact) || restrictedContact}
           onChange={handleContactChange}
           searchAction={searchTaskContactsAction}
         />
@@ -322,7 +319,7 @@ export function TaskDialog({
           ) : (
             <p className="text-[12px] text-texto2">
               Use {'{name}'}, {'{model}'}, {'{store_name}'} e {'{time}'}.
-              Horários de visita: 10h ou 10h30.
+              {'{time}'}: horário da próxima visita.
             </p>
           )}
         </div>

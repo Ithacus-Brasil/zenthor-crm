@@ -91,6 +91,7 @@ function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
       assigneeId: 'seller-1',
       assigneeName: 'Eduardo Ferreira',
       conversationId: '33333333-3333-4333-8333-333333333333',
+      nextVisitAt: null,
       optOut: false,
     },
     assigneeName: 'Eduardo Ferreira',
@@ -260,6 +261,20 @@ describe('TasksClient', () => {
     await user.click(screen.getByRole('button', { name: 'Editar tarefa' }));
 
     expect(screen.getByTestId('task-dialog').textContent).toBe(task.title);
+  });
+
+  it('resolves the next scheduled visit time in a task preview', () => {
+    const task = makeTask({
+      suggested_message: 'Sua visita é às {time}.',
+      contact: {
+        ...makeTask().contact!,
+        nextVisitAt: '2026-12-12T13:30:00.000Z',
+      },
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    expect(screen.getByText('Sua visita é às 10h30.')).not.toBeNull();
   });
 
   it('shows editable details for a task without a suggested message', () => {

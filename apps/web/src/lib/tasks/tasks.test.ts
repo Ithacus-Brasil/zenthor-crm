@@ -1,11 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import {
   nextTaskDueAt,
+  resolveTaskMessage,
+  taskVisitTimeLabel,
   taskCounters,
   taskDueLabel,
   taskOriginLabel,
   taskSection,
+  indexNextScheduledVisitTimes,
 } from './tasks';
+
+describe('task message visit time', () => {
+  it('formats the next visit time in São Paulo and leaves it unresolved when absent', () => {
+    expect(taskVisitTimeLabel('2026-12-12T13:00:00.000Z')).toBe('10h');
+    expect(taskVisitTimeLabel('2026-12-12T13:30:00.000Z')).toBe('10h30');
+    expect(
+      resolveTaskMessage('Sua visita é às {time}.', {
+        nextVisitAt: '2026-12-12T13:30:00.000Z',
+      }).text,
+    ).toBe('Sua visita é às 10h30.');
+    expect(
+      resolveTaskMessage('Sua visita é às {time}.', {
+        nextVisitAt: null,
+      }).unresolvedVariables,
+    ).toEqual(['time']);
+  });
+
+  it('indexes each contact’s earliest scheduled visit', () => {
+    expect(
+      indexNextScheduledVisitTimes([
+        { contact_id: 'contact-1', starts_at: '2026-12-12T14:00:00.000Z' },
+        { contact_id: 'contact-2', starts_at: '2026-12-12T13:30:00.000Z' },
+        { contact_id: 'contact-1', starts_at: '2026-12-12T13:00:00.000Z' },
+      ]),
+    ).toEqual(
+      new Map([
+        ['contact-1', '2026-12-12T13:00:00.000Z'],
+        ['contact-2', '2026-12-12T13:30:00.000Z'],
+      ]),
+    );
+  });
+});
 
 describe('task sections', () => {
   it('buckets due dates by the São Paulo day around midnight', () => {

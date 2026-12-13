@@ -22,8 +22,8 @@ import { InfoStrip } from '@/components/ui/modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Tag } from '@/components/ui/tag';
 import type { PipelineCardData } from '@/lib/pipeline/page-data';
-import { resolveQuickReply } from '@/lib/conversations/quick-replies';
 import {
+  resolveTaskMessage,
   taskCounters,
   taskDueLabel,
   taskOriginLabel,
@@ -316,10 +316,11 @@ function TaskDetailsPanel({
   const due = taskDueLabel(task.due_at);
   const optedOut = Boolean(task.contact?.optOut);
   const message = task.suggested_message
-    ? resolveQuickReply(task.suggested_message, {
+    ? resolveTaskMessage(task.suggested_message, {
         contactName: task.contact?.name,
         model: task.contact?.modelName,
         storeName,
+        nextVisitAt: task.contact?.nextVisitAt,
       })
     : null;
   const suggestedMessage = Boolean(message);

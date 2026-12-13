@@ -8,6 +8,7 @@ import {
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import type { PipelineLostReasonOption } from '@/lib/pipeline/page-data';
 import { taskIdSchema } from '@/lib/tasks/schemas';
+import { indexNextScheduledVisitTimes } from '@/lib/tasks/tasks';
 
 type TaskRow = Database['public']['Tables']['tasks']['Row'];
 
@@ -24,6 +25,7 @@ export type TaskContactDetails = {
   assigneeId: string | null;
   assigneeName: string | null;
   conversationId: string | null;
+  nextVisitAt: string | null;
   optOut: boolean;
 };
 
@@ -104,6 +106,7 @@ function contactDetails(
   stageNames: Map<string, string>,
   profileNames: Map<string, string>,
   conversationIds: Map<string, string>,
+  nextVisitTimes: Map<string, string>,
 ): TaskContactDetails | null {
   if (!contact) return null;
   return {
@@ -125,6 +128,7 @@ function contactDetails(
       ? (profileNames.get(contact.assignee_user_id) ?? null)
       : null,
     conversationId: conversationIds.get(contact.id) ?? null,
+    nextVisitAt: nextVisitTimes.get(contact.id) ?? null,
     optOut: contact.opt_out,
   };
 }
@@ -136,6 +140,7 @@ function mapTask(
   stageNames: Map<string, string>,
   profileNames: Map<string, string>,
   conversationIds: Map<string, string>,
+  nextVisitTimes: Map<string, string>,
 ): TaskPageTask {
   const contact = task.contact_id
     ? contactDetails(
@@ -144,6 +149,7 @@ function mapTask(
         stageNames,
         profileNames,
         conversationIds,
+        nextVisitTimes,
       )
     : null;
   return {
@@ -316,28 +322,38 @@ export async function loadTaskPageData(
       ),
     ),
   ];
-  const [productResult, stageResult, conversationResult] = await Promise.all([
-    modelIds.length > 0
-      ? supabase
-          .from('products')
-          .select('id, brand, model, version')
-          .in('id', modelIds)
-      : Promise.resolve({ data: [], error: null }),
-    stageIds.length > 0
-      ? supabase.from('pipeline_stages').select('id, name').in('id', stageIds)
-      : Promise.resolve({ data: [], error: null }),
-    contactIds.length > 0
-      ? supabase
-          .from('conversations')
-          .select('id, contact_id, created_at')
-          .in('contact_id', contactIds)
-          .eq('inbox', 'sales')
-          .order('created_at', { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const [productResult, stageResult, conversationResult, nextVisitResult] =
+    await Promise.all([
+      modelIds.length > 0
+        ? supabase
+            .from('products')
+            .select('id, brand, model, version')
+            .in('id', modelIds)
+        : Promise.resolve({ data: [], error: null }),
+      stageIds.length > 0
+        ? supabase.from('pipeline_stages').select('id, name').in('id', stageIds)
+        : Promise.resolve({ data: [], error: null }),
+      contactIds.length > 0
+        ? supabase
+            .from('conversations')
+            .select('id, contact_id, created_at')
+            .in('contact_id', contactIds)
+            .eq('inbox', 'sales')
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+      contactIds.length > 0
+        ? supabase
+            .from('visits')
+            .select('contact_id, starts_at')
+            .in('contact_id', contactIds)
+            .eq('status', 'scheduled')
+            .order('starts_at')
+        : Promise.resolve({ data: [], error: null }),
+    ]);
   if (productResult.error) throw productResult.error;
   if (stageResult.error) throw stageResult.error;
   if (conversationResult.error) throw conversationResult.error;
+  if (nextVisitResult.error) throw nextVisitResult.error;
 
   const productNames = new Map(
     (productResult.data ?? []).map(({ id, brand, model, version }) => [
@@ -354,6 +370,9 @@ export async function loadTaskPageData(
       conversationIds.set(conversation.contact_id, conversation.id);
     }
   }
+  const nextVisitTimes = indexNextScheduledVisitTimes(
+    nextVisitResult.data ?? [],
+  );
   const taskItems = allTaskRows.map((task) =>
     mapTask(
       task,
@@ -362,6 +381,7 @@ export async function loadTaskPageData(
       stageNames,
       profileNames,
       conversationIds,
+      nextVisitTimes,
     ),
   );
   const taskById = new Map(taskItems.map((task) => [task.id, task]));

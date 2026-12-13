@@ -1,5 +1,10 @@
 import type { Database } from '@zenthor/db';
 import { zonedLocalDayKey, zonedLocalTimeToDate } from '@zenthor/core';
+import {
+  resolveQuickReply,
+  type QuickReplyContext,
+  type QuickReplyResolution,
+} from '@/lib/conversations/quick-replies';
 
 type TaskType = Database['public']['Enums']['task_type'];
 type TaskOrigin = Database['public']['Enums']['task_origin'];
@@ -72,6 +77,39 @@ export function taskLocalDateTime(value: string) {
     date: zonedLocalDayKey(new Date(value)),
     time: `${hour}:${minute}`,
   };
+}
+
+export function taskVisitTimeLabel(value: string | null | undefined) {
+  if (!value) return null;
+  const { hour, minute } = timeParts(value);
+  return `${Number(hour)}h${minute === '00' ? '' : minute}`;
+}
+
+export function resolveTaskMessage(
+  body: string,
+  context: Omit<QuickReplyContext, 'time'> & {
+    nextVisitAt?: string | null;
+  },
+): QuickReplyResolution {
+  const { nextVisitAt, ...quickReplyContext } = context;
+  return resolveQuickReply(body, {
+    ...quickReplyContext,
+    time: taskVisitTimeLabel(nextVisitAt),
+  });
+}
+
+export function indexNextScheduledVisitTimes(
+  visits: readonly { contact_id: string; starts_at: string }[],
+) {
+  const nextVisitTimes = new Map<string, string>();
+  for (const visit of [...visits].sort((first, second) =>
+    first.starts_at.localeCompare(second.starts_at),
+  )) {
+    if (!nextVisitTimes.has(visit.contact_id)) {
+      nextVisitTimes.set(visit.contact_id, visit.starts_at);
+    }
+  }
+  return nextVisitTimes;
 }
 
 export function taskSection(

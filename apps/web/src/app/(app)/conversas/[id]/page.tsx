@@ -9,9 +9,9 @@ import {
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
 import { createClient } from '@/lib/supabase/server';
-import { resolveQuickReply } from '@/lib/conversations/quick-replies';
 import { productLabel } from '@/lib/inventory/product-label';
 import { taskIdSchema } from '@/lib/tasks/schemas';
+import { resolveTaskMessage } from '@/lib/tasks/tasks';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 
 type ConversationPageProps = {
@@ -78,10 +78,11 @@ export default async function ConversationPage({
       id: task.id,
       title: task.title,
       contactId: contact.id,
-      body: resolveQuickReply(task.suggested_message, {
+      body: resolveTaskMessage(task.suggested_message, {
         contactName: contact.name,
         model,
         storeName: storeSettings.data?.store_name ?? null,
+        nextVisitAt: selectedVisit?.starts_at,
       }).text,
       optedOut: contact.opt_out,
     };
