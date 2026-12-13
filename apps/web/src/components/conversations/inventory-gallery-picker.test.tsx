@@ -182,7 +182,7 @@ describe('InventoryGalleryPicker', () => {
           finishRefresh = resolve;
         }),
     );
-    const { container } = render(
+    render(
       <InventoryGalleryPicker
         disabled={false}
         onSend={vi.fn().mockResolvedValue(undefined)}
