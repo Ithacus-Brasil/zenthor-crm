@@ -99,6 +99,8 @@ describe('postProcess', () => {
     'São 12 mil reais.',
     'R$ 9.990',
     'Custa 1.299,90 reais.',
+    'Fica _12.500 reais_.',
+    'Sai por *999 reais*.',
   ])('blocks price text: %s', (text) => {
     const result = postProcess([text], {
       can_state_prices: false,

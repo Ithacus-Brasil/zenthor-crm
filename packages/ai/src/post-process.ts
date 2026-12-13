@@ -20,7 +20,7 @@ const financingPattern = /financ/i;
 const fillerPattern =
   /^(um|só um) (momento|instante|minutinho)|já (te )?(retorno|volto)|aguarde( um)?( momento)?|vou verificar e (já )?te (retorno|falo)/i;
 const pricePattern =
-  /R\$\s?\d|\b\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais\b|\b\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais\b/i;
+  /R\$\s?\d|(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])|(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])/iu;
 const transferPatterns = [
   /\b(vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?(passar|transferir|encaminhar)\s+(você\s+|voce\s+|o senhor\s+|a senhora\s+|a conversa\s+|seu contato\s+|seu atendimento\s+|o seu contato\s+|o seu atendimento\s+)?(para|pro|pra)\s+(o\s+|a\s+|um\s+|uma\s+|nosso\s+|nossa\s+)?(vendedor|vendedora|consultor|consultora|atendente|equipe|time|especialista|setor de vendas|vendas)\b/i,
   /\b(um|uma|o|a|nosso|nossa)\s+(vendedor|vendedora|consultor|consultora|atendente|especialista)\s+(já\s+|ja\s+)?(vai|irá|ira)\s+(te\s+|lhe\s+)?(chamar|atender|falar|entrar em contato|continuar|assumir)\b/i,
