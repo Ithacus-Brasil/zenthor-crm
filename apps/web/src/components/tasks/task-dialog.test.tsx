@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TaskDialog } from './task-dialog';
+import { searchTaskContactsAction } from '@/app/(app)/tarefas/actions';
+import type { TaskPageTask } from '@/lib/tasks/page-data';
+
+vi.mock('@/app/(app)/tarefas/actions', () => ({
+  searchTaskContactsAction: vi.fn().mockResolvedValue({ contacts: [] }),
+  saveTaskAction: vi.fn().mockResolvedValue({ taskId: 'task-1' }),
+}));
+
+const profiles = [
+  { id: 'seller-1', fullName: 'Eduardo Ferreira' },
+  { id: 'seller-2', fullName: 'Ana Lima' },
+];
+
+const cadenceTask: TaskPageTask = {
+  id: '22222222-2222-4222-8222-222222222222',
+  title: 'Enviar mensagem de follow-up',
+  type: 'whatsapp',
+  contact_id: '11111111-1111-4111-8111-111111111111',
+  assignee_id: 'seller-1',
+  due_at: '2026-12-12T16:00:00.000Z',
+  priority: 'high',
+  status: 'open',
+  suggested_message: 'Oi, {name}!',
+  origin: 'cadence',
+  completed_at: null,
+  contact: {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Mariana Costa',
+    phone: '+5511994621347',
+    modelId: 'product-1',
+    modelName: 'Zenthor ZTX Pro',
+    stageId: 'stage-1',
+    stageName: 'Em negociação',
+    stageEnteredAt: '2026-12-01T12:00:00.000Z',
+    assigneeKind: 'user',
+    assigneeId: 'seller-1',
+    assigneeName: 'Eduardo Ferreira',
+    conversationId: '33333333-3333-4333-8333-333333333333',
+    optOut: false,
+  },
+  assigneeName: 'Eduardo Ferreira',
+  conversationId: '33333333-3333-4333-8333-333333333333',
+};
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('TaskDialog field permissions', () => {
+  it('keeps generated-task identity fields read-only while leaving allowed fields editable', () => {
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={cadenceTask}
+      />,
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Título *' })).toHaveProperty(
+      'readOnly',
+      true,
+    );
+    expect(
+      screen.getByRole('radiogroup', { name: 'Tipo' }).closest('fieldset'),
+    ).toHaveProperty('disabled', true);
+    expect(screen.getByText('Mariana Costa')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
+    expect(screen.getByLabelText('Vencimento *')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Mensagem sugerida' }),
+    ).toHaveProperty('disabled', false);
+  });
+
+  it('locks the assignee selector for a seller without reassign permission', () => {
+    render(
+      <TaskDialog
+        canReassign={false}
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+      />,
+    );
+
+    const assignee = screen.getByRole('combobox', { name: 'Responsável' });
+    expect(assignee).toHaveProperty('disabled', true);
+    expect(assignee.textContent).toContain('Eduardo Ferreira');
+  });
+
+  it('preserves the current assignee when editing without reassign permission', () => {
+    render(
+      <TaskDialog
+        canReassign={false}
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={{
+          ...cadenceTask,
+          origin: 'manual',
+          assignee_id: 'seller-2',
+          assigneeName: 'Ana Lima',
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: 'Responsável' }).textContent,
+    ).toContain('Ana Lima');
+  });
+
+  it('defaults the assignee to the selected contact owner when permitted', async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchTaskContactsAction).mockResolvedValue({
+      contacts: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Mariana Costa',
+          phone: '+5511994621347',
+          assigneeUserId: 'seller-2',
+          assigneeName: 'Ana Lima',
+          modelInterestId: 'product-1',
+        },
+      ],
+    });
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: 'Contato' }), 'Mar');
+    const contact = await screen.findByRole('option', {
+      name: /Mariana Costa/,
+    });
+    await user.click(contact);
+
+    expect(
+      screen.getByRole('combobox', { name: 'Responsável' }).textContent,
+    ).toContain('Ana Lima');
+  });
+});

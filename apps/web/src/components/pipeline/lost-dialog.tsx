@@ -31,6 +31,7 @@ import type {
 
 type LostDialogProps = {
   contact: PipelineCardData;
+  initialReasonId?: string;
   onOpenChange: (open: boolean) => void;
   onSuccess: (reasonId: string) => void;
   open: boolean;
@@ -63,19 +64,23 @@ function dateOptionLabel(days: number) {
 
 export function LostDialog({
   contact,
+  initialReasonId,
   onOpenChange,
   onSuccess,
   open,
   products,
   reasons,
 }: LostDialogProps) {
-  const [reasonId, setReasonId] = useState('');
+  const initialReason = reasons.find(({ id }) => id === initialReasonId);
+  const [reasonId, setReasonId] = useState(initialReason?.id ?? '');
   const [comment, setComment] = useState('');
   const [expectedPrice, setExpectedPrice] = useState('');
   const [where, setWhere] = useState('');
   const [variantId, setVariantId] = useState('');
   const [backInStockAlert, setBackInStockAlert] = useState(true);
-  const [recoveryPreset, setRecoveryPreset] = useState('');
+  const [recoveryPreset, setRecoveryPreset] = useState(
+    initialReason?.recovery_delay_days != null ? 'default' : '',
+  );
   const [customRecoveryDate, setCustomRecoveryDate] = useState('');
   const [clientError, setClientError] = useState<string | null>(null);
   const handledSuccess = useRef<object | null>(null);
