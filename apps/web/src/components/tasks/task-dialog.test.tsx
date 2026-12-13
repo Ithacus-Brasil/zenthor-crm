@@ -19,6 +19,7 @@ const profiles = [
   { id: 'seller-1', fullName: 'Eduardo Ferreira' },
   { id: 'seller-2', fullName: 'Ana Lima' },
 ];
+const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
 
 const cadenceTask: TaskPageTask = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -54,6 +55,14 @@ const cadenceTask: TaskPageTask = {
 
 afterEach(() => {
   cleanup();
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: originalScrollIntoView,
+    });
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
 });
 
 describe('TaskDialog field permissions', () => {
@@ -220,10 +229,15 @@ describe('TaskDialog field permissions', () => {
 
     const timeSelect = screen.getByRole('combobox', { name: 'Horário' });
     expect(timeSelect.textContent).toContain('10:17');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    });
     await user.click(timeSelect);
     expect(await screen.findByRole('option', { name: '10:17' })).not.toBeNull();
     expect(screen.getByRole('option', { name: '10:30' })).not.toBeNull();
     expect(screen.queryByRole('option', { name: '10:18' })).toBeNull();
+    await user.click(screen.getByRole('option', { name: '10:17' }));
     await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
 
     expect(saveTaskAction).toHaveBeenLastCalledWith(
