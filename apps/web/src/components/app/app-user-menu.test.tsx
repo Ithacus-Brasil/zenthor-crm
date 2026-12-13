@@ -1,18 +1,54 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUserMenu } from './app-user-menu';
 import { signOutAction } from '@/app/actions';
 import type { CurrentUser } from '@/lib/auth/current-user';
+import type { NotificationItem } from '@/lib/notifications/types';
+
+const mocks = vi.hoisted(() => {
+  const channel = {
+    on: vi.fn(),
+    subscribe: vi.fn(),
+  };
+  channel.on.mockReturnValue(channel);
+  channel.subscribe.mockReturnValue(channel);
+
+  return {
+    channel,
+    client: {
+      channel: vi.fn(() => channel),
+      removeChannel: vi.fn().mockResolvedValue(undefined),
+      rpc: vi.fn().mockResolvedValue({ error: null }),
+    },
+    push: vi.fn(),
+  };
+});
 
 vi.mock('@/app/actions', () => ({
   changePasswordAction: vi.fn(),
   signOutAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push }),
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: () => mocks.client,
+}));
+
 afterEach(cleanup);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.channel.on.mockReturnValue(mocks.channel);
+  mocks.channel.subscribe.mockReturnValue(mocks.channel);
+  mocks.client.channel.mockReturnValue(mocks.channel);
+  mocks.client.rpc.mockResolvedValue({ error: null });
+});
 
 const user: CurrentUser = {
   email: 'ana@example.test',
@@ -22,6 +58,21 @@ const user: CurrentUser = {
   roleKey: 'seller',
   roleName: 'Vendedora',
 };
+
+function notification(
+  overrides: Partial<NotificationItem> = {},
+): NotificationItem {
+  return {
+    id: 'notification-1',
+    type: 'handoff',
+    title: 'Novo lead encaminhado',
+    body: 'Paulo está pronto para atendimento.',
+    link: '/conversas?conversation_id=conversation-1',
+    created_at: new Date().toISOString(),
+    read_at: null,
+    ...overrides,
+  };
+}
 
 describe('AppUserMenu', () => {
   it('closes the menu when opening the password dialog', async () => {
@@ -55,18 +106,123 @@ describe('AppUserMenu', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
-  it('closes the menu when selecting notifications', async () => {
+  it('shows an unread dot and recent notifications, then marks and opens one', async () => {
+    const userEventInstance = userEvent.setup();
+    const items = [
+      notification(),
+      notification({
+        id: 'notification-2',
+        title: 'Tarefa de hoje',
+        read_at: new Date().toISOString(),
+      }),
+    ];
+    render(
+      <AppUserMenu
+        initialNotifications={items}
+        initialUnreadCount={1}
+        user={user}
+      />,
+    );
+
+    expect(
+      screen.getByRole('status', { name: 'Há notificações não lidas' }),
+    ).toBeTruthy();
+
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+    expect(screen.getByRole('heading', { name: 'Notificações' })).toBeTruthy();
+    expect(screen.getByText('Novo lead encaminhado').className).toContain(
+      'font-semibold',
+    );
+    expect(screen.getByText('Tarefa de hoje').className).toContain(
+      'font-medium',
+    );
+    expect(screen.getAllByText('agora')).toHaveLength(2);
+    await userEventInstance.click(
+      screen.getByRole('menuitem', { name: /Novo lead encaminhado/ }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.client.rpc).toHaveBeenCalledWith('mark_notifications_read', {
+        p_ids: ['notification-1'],
+      }),
+    );
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/conversas?conversation_id=conversation-1',
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Há notificações não lidas' }),
+    ).toBeNull();
+  });
+
+  it('marks all notifications as read', async () => {
+    const userEventInstance = userEvent.setup();
+    render(
+      <AppUserMenu
+        initialNotifications={[notification()]}
+        initialUnreadCount={1}
+        user={user}
+      />,
+    );
+
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+    await userEventInstance.click(
+      screen.getByRole('menuitem', { name: 'Marcar todas como lidas' }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.client.rpc).toHaveBeenCalledWith('mark_notifications_read'),
+    );
+    expect(
+      screen.queryByRole('status', { name: 'Há notificações não lidas' }),
+    ).toBeNull();
+    expect(screen.getByText('Novo lead encaminhado').className).toContain(
+      'font-medium',
+    );
+  });
+
+  it('shows the empty notification state', async () => {
     const userEventInstance = userEvent.setup();
     render(<AppUserMenu user={user} />);
 
     await userEventInstance.click(
       screen.getByRole('button', { name: 'Menu do usuário' }),
     );
-    await userEventInstance.click(
-      screen.getByRole('menuitem', { name: 'Notificações' }),
-    );
 
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByText('Nenhuma notificação')).toBeTruthy();
+  });
+
+  it('subscribes to inserts for this user and adds them to the menu', async () => {
+    const userEventInstance = userEvent.setup();
+    const item = notification({ id: 'notification-realtime' });
+    render(<AppUserMenu user={user} />);
+
+    expect(mocks.client.channel).toHaveBeenCalledWith('notifications:user-1');
+    const insertSubscription = mocks.channel.on.mock.calls.find(
+      ([event]) => event === 'postgres_changes',
+    );
+    expect(insertSubscription?.[1]).toEqual({
+      event: 'INSERT',
+      schema: 'public',
+      table: 'notifications',
+      filter: 'user_id=eq.user-1',
+    });
+    const callback = insertSubscription?.[2] as
+      ((payload: { new: NotificationItem }) => void) | undefined;
+    expect(callback).toBeDefined();
+
+    act(() => callback?.({ new: item }));
+    expect(
+      screen.getByRole('status', { name: 'Há notificações não lidas' }),
+    ).toBeTruthy();
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+    expect(screen.getByText('Novo lead encaminhado')).toBeTruthy();
   });
 
   it('submits the sign-out action when selecting Sair', async () => {

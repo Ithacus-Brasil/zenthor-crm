@@ -6,10 +6,13 @@ import type { CurrentUser } from '@/lib/auth/current-user';
 import { cn } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { visibleNavItems, type NavItem } from '@/lib/navigation';
+import type { NotificationItem } from '@/lib/notifications/types';
 import { BrandSymbol } from './brand-symbol';
 import { AppUserMenu } from './app-user-menu';
 
 type AppSidebarProps = {
+  initialNotifications?: NotificationItem[];
+  initialUnreadCount?: number;
   user: CurrentUser;
 };
 
@@ -41,7 +44,11 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
-export function AppSidebar({ user }: AppSidebarProps) {
+export function AppSidebar({
+  initialNotifications,
+  initialUnreadCount,
+  user,
+}: AppSidebarProps) {
   const pathname = usePathname();
   const items = visibleNavItems(user.permissions);
   const settings = items.find(({ href }) => href === '/ajustes');
@@ -66,7 +73,11 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </nav>
       <div className="mt-4 flex w-full shrink-0 flex-col items-center gap-3">
         {settings ? <SidebarLink item={settings} pathname={pathname} /> : null}
-        <AppUserMenu user={user} />
+        <AppUserMenu
+          initialNotifications={initialNotifications}
+          initialUnreadCount={initialUnreadCount}
+          user={user}
+        />
       </div>
     </aside>
   );
