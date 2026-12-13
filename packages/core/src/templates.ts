@@ -1,6 +1,7 @@
 export type TemplateValues = {
   name?: string | null;
   model?: string | null;
+  seller_name?: string | null;
   store_name?: string | null;
   time?: string | null;
 };
@@ -23,6 +24,7 @@ export function renderTemplate(
   const resolvedValues: Record<string, string> = {
     name: values.name?.trim().split(/\s+/)[0] ?? '',
     model: values.model?.trim() ?? '',
+    seller_name: values.seller_name?.trim() ?? '',
     store_name: values.store_name?.trim() ?? '',
     time: values.time?.trim() ?? '',
   };

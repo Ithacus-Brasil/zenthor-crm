@@ -1,0 +1,50 @@
+export type AiPurpose =
+  'reply' | 'transcription_auto' | 'transcription_on_demand' | 'test_reply';
+
+export type AiGuardState = {
+  aiEnabled: boolean;
+  conversationAiPaused: boolean;
+  assigneeKind: 'none' | 'ai' | 'user';
+  inbox: 'sales' | 'others';
+  optOut: boolean;
+  isGroup?: boolean;
+};
+
+export type GuardDecision =
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason:
+        | 'ai_disabled'
+        | 'ai_paused'
+        | 'human_assigned'
+        | 'other_inbox'
+        | 'opted_out';
+    };
+
+export function aiMayAct(
+  purpose: AiPurpose,
+  state: AiGuardState | null,
+): GuardDecision {
+  if (purpose === 'test_reply' || purpose === 'transcription_on_demand') {
+    return { allowed: true };
+  }
+
+  if (state === null) {
+    throw new Error('Guard state is required for a live AI call.');
+  }
+
+  if (!state.aiEnabled) return { allowed: false, reason: 'ai_disabled' };
+  if (state.conversationAiPaused) {
+    return { allowed: false, reason: 'ai_paused' };
+  }
+  if (state.assigneeKind === 'user') {
+    return { allowed: false, reason: 'human_assigned' };
+  }
+  if (state.inbox === 'others') {
+    return { allowed: false, reason: 'other_inbox' };
+  }
+  if (state.optOut) return { allowed: false, reason: 'opted_out' };
+
+  return { allowed: true };
+}

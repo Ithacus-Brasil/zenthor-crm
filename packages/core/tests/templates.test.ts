@@ -29,6 +29,24 @@ describe('renderTemplate', () => {
       ],
     });
   });
+
+  it('renders seller_name without changing the existing template variables', () => {
+    expect(
+      renderTemplate(
+        'Oi, {name}. Vou te passar para {seller_name}, da {store_name}; modelo {model}, às {time}.',
+        {
+          name: '  Mariana de Souza ',
+          seller_name: ' Eduardo Santos ',
+          store_name: ' Zenthor EV ',
+          model: ' ZTX Pro ',
+          time: ' 10h30 ',
+        },
+      ),
+    ).toMatchObject({
+      text: 'Oi, Mariana. Vou te passar para Eduardo Santos, da Zenthor EV; modelo ZTX Pro, às 10h30.',
+      unresolvedVariables: [],
+    });
+  });
 });
 
 describe('formatVisitTime', () => {

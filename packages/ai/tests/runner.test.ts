@@ -1,0 +1,281 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GuardedLlm, AiNotAllowedError } from '../src/guarded-llm.js';
+import { ScriptedLlmProvider } from '../src/fake-provider.js';
+import { runAgentTurn } from '../src/runner.js';
+import type { ToolCall } from '../src/provider.js';
+import {
+  ACTIVE_GUARD_STATE,
+  chatResult,
+  makeConfig,
+  makeContact,
+  makeContext,
+  makeEnvironment,
+  PRODUCT,
+  TEST_NOW,
+} from './fixtures.js';
+
+function getInventoryCall(): ToolCall {
+  return {
+    id: 'call-inventory',
+    name: 'get_inventory',
+    arguments: JSON.stringify({ model: null }),
+  };
+}
+
+function turn(
+  provider: ScriptedLlmProvider,
+  overrides: Partial<Parameters<typeof runAgentTurn>[0]> = {},
+) {
+  const env = makeEnvironment();
+  const llm = new GuardedLlm(provider, { record: async () => {} });
+  return {
+    env,
+    run: runAgentTurn({
+      llm,
+      ctx: makeContext(),
+      model: 'gpt-4.1-mini',
+      config: makeConfig(),
+      contact: makeContact(),
+      history: [],
+      env,
+      now: TEST_NOW,
+      ...overrides,
+    }),
+  };
+}
+
+describe('runAgentTurn', () => {
+  it('drops financiamento from a scripted reply while keeping other messages', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(
+        JSON.stringify({
+          messages: [
+            'Não trabalhamos com financiamento.',
+            'A ZTX está disponível na cor vermelha.',
+          ],
+        }),
+      ),
+    ]);
+
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.messages).toEqual(['A ZTX está disponível na cor vermelha.']);
+    expect(result.dropped).toContainEqual({
+      text: 'Não trabalhamos com financiamento.',
+      reason: 'financing',
+    });
+  });
+
+  it('does not call the LLM after takeover and stops if takeover happens between rounds', async () => {
+    const deniedProvider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Não deve responder.'] })),
+    ]);
+    const denied = turn(deniedProvider, {
+      ctx: makeContext({
+        loadGuardState: async () => ({
+          ...ACTIVE_GUARD_STATE,
+          assigneeKind: 'user',
+        }),
+      }),
+    });
+
+    await expect(denied.run).rejects.toMatchObject({
+      name: 'AiNotAllowedError',
+      reason: 'human_assigned',
+    });
+    expect(deniedProvider.requests).toHaveLength(0);
+
+    const states = [
+      ACTIVE_GUARD_STATE,
+      { ...ACTIVE_GUARD_STATE, assigneeKind: 'user' as const },
+    ];
+    const takeoverProvider = new ScriptedLlmProvider([
+      chatResult(null, [getInventoryCall()]),
+      chatResult(JSON.stringify({ messages: ['Não deve responder.'] })),
+    ]);
+    const takeover = turn(takeoverProvider, {
+      ctx: makeContext({
+        loadGuardState: async () => states.shift() ?? ACTIVE_GUARD_STATE,
+      }),
+    });
+
+    await expect(takeover.run).rejects.toBeInstanceOf(AiNotAllowedError);
+    expect(takeoverProvider.requests).toHaveLength(1);
+  });
+
+  it('refreshes the contact snapshot after update_contact before the next round', async () => {
+    const updatedContact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        {
+          id: 'call-update',
+          name: 'update_contact',
+          arguments: JSON.stringify({
+            name: 'Marina',
+            city: 'Goiânia',
+            model_interest_product_id: PRODUCT.productId,
+          }),
+        },
+      ]),
+      chatResult(JSON.stringify({ messages: ['Olá, Marina!'] })),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const llm = new GuardedLlm(provider, { record: async () => {} });
+
+    const result = await runAgentTurn({
+      llm,
+      ctx: makeContext(),
+      model: 'gpt-4.1-mini',
+      config: makeConfig(),
+      contact: makeContact(),
+      history: [],
+      env,
+      now: TEST_NOW,
+    });
+
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[0]!.messages[0]!.content).toContain(
+      '- Nome: não informado',
+    );
+    expect(provider.requests[1]!.messages[0]!.content).toContain(
+      '- Nome: Marina',
+    );
+    expect(provider.requests[1]!.messages[0]!.content).toContain(
+      '- Cidade: Goiânia',
+    );
+    expect(provider.requests[1]!.messages[0]!.content).toContain(
+      `- Modelo de interesse: ${PRODUCT.label}`,
+    );
+    expect(result.messages).toEqual(['Olá, Marina!']);
+  });
+
+  it('refreshes inventory after product photos are sent', async () => {
+    const emptyProduct = {
+      ...PRODUCT,
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        {
+          id: 'call-photo',
+          name: 'send_product_photos',
+          arguments: JSON.stringify({
+            product_id: PRODUCT.productId,
+            variant_id: 'variant-red',
+            max: 2,
+          }),
+        },
+      ]),
+      chatResult(JSON.stringify({ messages: ['Enviei as fotos.'] })),
+    ]);
+    const env = makeEnvironment([PRODUCT]);
+    vi.mocked(env.getInventory)
+      .mockResolvedValueOnce([PRODUCT])
+      .mockResolvedValueOnce([emptyProduct]);
+    const llm = new GuardedLlm(provider, { record: async () => {} });
+
+    await runAgentTurn({
+      llm,
+      ctx: makeContext(),
+      model: 'gpt-4.1-mini',
+      config: makeConfig(),
+      contact: makeContact(),
+      history: [],
+      env,
+      now: TEST_NOW,
+    });
+
+    expect(env.getInventory).toHaveBeenCalledTimes(2);
+    expect(provider.requests[1]!.messages[0]!.content).toContain(
+      '- Nenhum modelo com estoque no momento.',
+    );
+  });
+
+  it('forces handoff for transfer text and removes the transfer sentence', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(
+        JSON.stringify({
+          messages: [
+            'Vou te passar para um vendedor.',
+            'Posso ajudar com as cores disponíveis.',
+          ],
+        }),
+      ),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.handoff).toEqual({
+      reason: 'other',
+      qualificationComplete: false,
+      source: 'forced_transfer_text',
+    });
+    expect(result.messages).toEqual(['Posso ajudar com as cores disponíveis.']);
+  });
+
+  it('blocks prices and forces handoff only when price disclosure is disabled', async () => {
+    const priceReply = JSON.stringify({
+      messages: ['A scooter custa R$ 12.500.', 'Posso mostrar as cores.'],
+    });
+    const blockedProvider = new ScriptedLlmProvider([chatResult(priceReply)]);
+    const blocked = turn(blockedProvider);
+    const blockedResult = await blocked.run;
+
+    expect(blockedResult.handoff).toEqual({
+      reason: 'price_question',
+      qualificationComplete: false,
+      source: 'forced_price',
+    });
+    expect(blockedResult.messages).toEqual(['Posso mostrar as cores.']);
+    expect(blockedResult.dropped).toContainEqual({
+      text: 'A scooter custa R$ 12.500.',
+      reason: 'price',
+    });
+
+    const allowedProvider = new ScriptedLlmProvider([chatResult(priceReply)]);
+    const allowed = turn(allowedProvider, {
+      config: makeConfig({ can_state_prices: true }),
+    });
+    const allowedResult = await allowed.run;
+    expect(allowedResult.handoff).toBeNull();
+    expect(allowedResult.messages).toContain('A scooter custa R$ 12.500.');
+  });
+
+  it('retries invalid JSON once and reports invalid_output after the retry', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult('não é JSON'),
+      chatResult('ainda não é JSON'),
+    ]);
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.rounds).toBe(2);
+    expect(result.error).toBe('invalid_output');
+    expect(result.messages).toEqual([]);
+    expect(provider.requests[1]!.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'Responda apenas no formato JSON pedido.',
+    });
+  });
+
+  it('stops at four rounds when tool calls remain pending', async () => {
+    const provider = new ScriptedLlmProvider(
+      Array.from({ length: 4 }, () => chatResult(null, [getInventoryCall()])),
+    );
+    const { run } = turn(provider);
+    const result = await run;
+
+    expect(result.rounds).toBe(4);
+    expect(result.error).toBe('too_many_rounds');
+    expect(result.toolCalls).toHaveLength(4);
+    expect(provider.requests).toHaveLength(4);
+  });
+});
