@@ -35,6 +35,7 @@ _Last updated: 12/12/2026_
 - T4.7 — Conversas implementation and local verification are complete. WhatsApp read receipts are out of scope and remain a follow-up.
 - T4.8 — Chat media implementation and local verification are complete; playback on a real phone remains pending without the owner-provided test number.
 - T4.9 — Inventory gallery send and quick-reply composer/settings are implemented and locally verified.
+- T4.10 — Conversation editing, inbox/AI controls, takeover, and the editable contact panel are implemented; contact-panel changes made by other users appear on the next load.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
