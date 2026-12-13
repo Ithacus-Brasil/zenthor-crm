@@ -289,7 +289,14 @@ describe('inbound WhatsApp pipeline integration', () => {
 
     expect(rows[0]).toMatchObject({
       body: 'Mensagem editada no telefone',
-      edited_body_history: [{ body: incoming.body, caption: null }],
+      edited_body_history: [
+        {
+          body: incoming.body,
+          caption: null,
+          new_body: 'Mensagem editada no telefone',
+          source: 'whatsapp',
+        },
+      ],
       last_message_preview: 'Mensagem editada no telefone',
       last_message_at: beforeEdit.last_message_at,
       unread_count: beforeEdit.unread_count,
@@ -352,7 +359,12 @@ describe('inbound WhatsApp pipeline integration', () => {
       body: incoming.body,
       caption: 'Legenda atualizada',
       edited_body_history: [
-        { body: incoming.body, caption: 'Legenda original' },
+        {
+          body: incoming.body,
+          caption: 'Legenda original',
+          new_body: 'Legenda atualizada',
+          source: 'whatsapp',
+        },
       ],
     });
   });
@@ -409,7 +421,7 @@ describe('inbound WhatsApp pipeline integration', () => {
     ).toMatchObject({ body: 'Mensagem corrigida pela loja' });
   });
 
-  it('ignores echoes of current and historical store edits', async () => {
+  it('ignores recent CRM echoes but allows phone edits to restore old text', async () => {
     const activeService = await startService();
     const identity = newIdentity();
     createdJids.push(identity.chatJid);
@@ -421,25 +433,11 @@ describe('inbound WhatsApp pipeline integration', () => {
     expect(activeService.simulateInbound(fromStore)).toBe(true);
     await activeService.flushInbound();
 
-    for (const body of ['Correção A', 'Correção B']) {
-      expect(
-        activeService.simulateInboundEdit({
-          providerMessageId: fromStore.providerMessageId,
-          chatJid: identity.chatJid,
-          fromMe: true,
-          body,
-          caption: null,
-        }),
-      ).toBe(true);
-      await activeService.flushInbound();
-    }
-
     const { rows: beforeEcho } = await pool.query<{
       id: string;
       body: string | null;
-      edited_body_history: { body: string | null }[];
     }>(
-      `select id, body, edited_body_history
+      `select id, body
        from public.messages
        where channel_id = $1
          and provider_message_id = $2`,
@@ -448,22 +446,25 @@ describe('inbound WhatsApp pipeline integration', () => {
     const editedMessage = beforeEcho[0];
     if (!editedMessage) throw new Error('Store message was not persisted.');
 
-    expect(editedMessage).toMatchObject({
-      body: 'Correção B',
-      edited_body_history: [
-        { body: 'Texto original da loja' },
-        { body: 'Correção A' },
-      ],
-    });
-
     await pool.query(
       `update public.messages as message
-       set edited_body_history = (
-         select pg_catalog.jsonb_agg(history.entry - 'caption')
-         from pg_catalog.jsonb_array_elements(
-           message.edited_body_history
-         ) as history(entry)
-       )
+       set body = 'Correção B',
+           edited_body_history = pg_catalog.jsonb_build_array(
+             pg_catalog.jsonb_build_object(
+               'body', 'Texto original da loja',
+               'caption', null,
+               'new_body', 'Correção A',
+               'source', 'crm',
+               'edited_at', pg_catalog.now() - interval '30 seconds'
+             ),
+             pg_catalog.jsonb_build_object(
+               'body', 'Correção A',
+               'caption', null,
+               'new_body', 'Correção B',
+               'source', 'crm',
+               'edited_at', pg_catalog.now()
+             )
+           )
        where message.id = $1`,
       [editedMessage.id],
     );
@@ -481,7 +482,7 @@ describe('inbound WhatsApp pipeline integration', () => {
       await activeService.flushInbound();
     }
 
-    const { rows: afterEcho } = await pool.query<{
+    const { rows: afterRecentEcho } = await pool.query<{
       body: string | null;
       edited_body_history: { body: string | null }[];
     }>(
@@ -490,11 +491,78 @@ describe('inbound WhatsApp pipeline integration', () => {
        where id = $1`,
       [editedMessage.id],
     );
-    expect(afterEcho[0]).toMatchObject({
+    expect(afterRecentEcho[0]).toMatchObject({
       body: 'Correção B',
       edited_body_history: [
-        { body: 'Texto original da loja' },
-        { body: 'Correção A' },
+        { new_body: 'Correção A', source: 'crm' },
+        { new_body: 'Correção B', source: 'crm' },
+      ],
+    });
+
+    await pool.query(
+      `update public.messages
+       set edited_body_history = pg_catalog.jsonb_build_array(
+             pg_catalog.jsonb_build_object(
+               'body', 'Texto legado',
+               'edited_at', pg_catalog.now() - interval '3 minutes'
+             ),
+             pg_catalog.jsonb_build_object(
+               'body', 'Texto original da loja',
+               'caption', null,
+               'new_body', 'Correção A',
+               'source', 'crm',
+               'edited_at', pg_catalog.now() - interval '3 minutes'
+             ),
+             pg_catalog.jsonb_build_object(
+               'body', 'Correção A',
+               'caption', null,
+               'new_body', 'Correção B',
+               'source', 'crm',
+               'edited_at', pg_catalog.now() - interval '3 minutes'
+             )
+           )
+       where id = $1`,
+      [editedMessage.id],
+    );
+
+    for (const body of ['Correção A', 'Texto nunca enviado pelo CRM']) {
+      expect(
+        activeService.simulateInboundEdit({
+          providerMessageId: fromStore.providerMessageId,
+          chatJid: identity.chatJid,
+          fromMe: true,
+          body,
+          caption: null,
+        }),
+      ).toBe(true);
+      await activeService.flushInbound();
+    }
+
+    const { rows: afterRestoration } = await pool.query<{
+      body: string | null;
+      edited_body_history: {
+        body: string | null;
+        new_body: string | null;
+        source: string | null;
+      }[];
+    }>(
+      `select body, edited_body_history
+       from public.messages
+       where id = $1`,
+      [editedMessage.id],
+    );
+    expect(afterRestoration[0]).toMatchObject({
+      body: 'Texto nunca enviado pelo CRM',
+      edited_body_history: [
+        { body: 'Texto legado' },
+        { new_body: 'Correção A', source: 'crm' },
+        { new_body: 'Correção B', source: 'crm' },
+        { body: 'Correção B', new_body: 'Correção A', source: 'whatsapp' },
+        {
+          body: 'Correção A',
+          new_body: 'Texto nunca enviado pelo CRM',
+          source: 'whatsapp',
+        },
       ],
     });
   });

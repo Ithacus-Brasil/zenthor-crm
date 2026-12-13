@@ -1,6 +1,6 @@
 begin;
 
-select plan(67);
+select plan(69);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -478,6 +478,26 @@ select is(
   ),
   'null'::jsonb,
   'outbound edit history keeps the previous caption value'
+);
+
+select is(
+  (
+    select edited_body_history -> 0 ->> 'new_body'
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000001'
+  ),
+  'Updated body',
+  'outbound edit history records the new body'
+);
+
+select is(
+  (
+    select edited_body_history -> 0 ->> 'source'
+    from public.messages
+    where id = 'f7720000-0000-4000-8000-000000000001'
+  ),
+  'crm',
+  'outbound edit history identifies CRM edits'
 );
 
 select is(

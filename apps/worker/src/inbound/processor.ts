@@ -140,6 +140,10 @@ export class InboundProcessor {
                      message.body,
                      'caption',
                      message.caption,
+                     'new_body',
+                     coalesce($5::text, $6::text),
+                     'source',
+                     'whatsapp',
                      'edited_at',
                      pg_catalog.now()
                    )
@@ -169,8 +173,10 @@ export class InboundProcessor {
                          from pg_catalog.jsonb_array_elements(
                            coalesce(target.edited_body_history, '[]'::jsonb)
                          ) as history(entry)
-                         where history.entry ->> 'body' = incoming.value
-                           or history.entry ->> 'caption' = incoming.value
+                         where history.entry ->> 'source' = 'crm'
+                           and history.entry ->> 'new_body' = incoming.value
+                           and (history.entry ->> 'edited_at')::timestamptz
+                             >= pg_catalog.now() - interval '2 minutes'
                        )
                      )
                  )

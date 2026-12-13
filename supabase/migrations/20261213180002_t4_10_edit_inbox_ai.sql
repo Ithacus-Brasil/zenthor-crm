@@ -83,6 +83,8 @@ begin
         pg_catalog.jsonb_build_object(
           'body', target_message.body,
           'caption', target_message.caption,
+          'new_body', normalized_body,
+          'source', 'crm',
           'edited_at', pg_catalog.now()
         )
       ),
