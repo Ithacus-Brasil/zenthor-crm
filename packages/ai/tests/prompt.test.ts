@@ -9,6 +9,7 @@ describe('buildSystemPrompt', () => {
       emojis_enabled: true,
       handoff_notes: 'Atenda com atenção.',
       instructions: 'Priorize scooters urbanas.',
+      qualification_notes: 'Pergunte o que é mais importante para o cliente.',
       tone_formality: 'formal',
       tone_notes: 'Use frases simples.',
       qualification_fields: [
@@ -52,6 +53,9 @@ describe('buildSystemPrompt', () => {
       '# Passagem para um vendedor',
       '# Formato da resposta',
     ]);
+    expect(prompt).toContain(
+      'Pergunte o que é mais importante para o cliente.',
+    );
     expect(prompt).not.toContain('ESTOQUE SYSTEM RULE');
     expect(prompt).toMatchSnapshot();
   });

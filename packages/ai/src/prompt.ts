@@ -156,6 +156,9 @@ export function buildSystemPrompt(
         ]
       : []),
     'Nunca pergunte de novo algo que o cliente já respondeu nesta conversa.',
+    ...(settings.qualification_notes.trim()
+      ? [settings.qualification_notes.trim()]
+      : []),
   ].join('\n');
 
   const instructions = settings.instructions.trim()
