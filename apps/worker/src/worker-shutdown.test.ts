@@ -24,6 +24,11 @@ describe('createWorkerShutdown', () => {
           order.push('channel-status');
         }),
       },
+      automationScheduler: {
+        stop: vi.fn(async () => {
+          order.push('automation-scheduler');
+        }),
+      },
       runner: {
         stop: vi.fn(async () => {
           order.push('runner');
@@ -64,6 +69,7 @@ describe('createWorkerShutdown', () => {
     await onFatal('jobs LISTEN connection');
 
     expect(order).toEqual([
+      'automation-scheduler',
       'runner',
       'channel',
       'channel-status',

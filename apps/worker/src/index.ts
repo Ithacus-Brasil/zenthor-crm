@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import pino from 'pino';
+import { AutomationScheduler } from './automations/scheduler.js';
 import { ChannelService } from './channel/service.js';
 import { parseConfig } from './config.js';
 import { WorkerHeartbeat } from './heartbeat.js';
@@ -49,6 +50,13 @@ async function main(): Promise<void> {
     config,
     onFatal,
   });
+  const automationScheduler = new AutomationScheduler({
+    pool,
+    logger,
+    channelStatus: () => channelService.getStatus(),
+    tickMs: config.AUTOMATION_TICK_MS,
+    batchSize: 10,
+  });
   let singleton: WorkerSingleton | null = null;
   const heartbeat = new WorkerHeartbeat({
     pool,
@@ -82,6 +90,7 @@ async function main(): Promise<void> {
   let lockLossPromise: Promise<void> | null = null;
   const gracefulShutdown = createWorkerShutdown({
     channelService,
+    automationScheduler,
     runner,
     singleton: () => singleton,
     health,
@@ -110,6 +119,14 @@ async function main(): Promise<void> {
         return;
       }
 
+      automationScheduler.start();
+      if (shutdownPromise) {
+        await automationScheduler.stop();
+        await runner.stop();
+        await channelService.stop();
+        return;
+      }
+
       await heartbeat.beatNow();
       if (shutdownPromise) await heartbeat.stop();
     },
@@ -127,6 +144,7 @@ async function main(): Promise<void> {
     lockLossPromise = (async () => {
       logger.info('Fatal worker lock-loss abort started');
       const actions: [string, () => Promise<void> | void][] = [
+        ['automation scheduler', () => automationScheduler.abort()],
         [
           'channel service',
           () =>

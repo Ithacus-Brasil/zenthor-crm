@@ -12,6 +12,7 @@ type Stoppable = {
 
 export type WorkerShutdownOptions = {
   channelService: ShutdownChannel;
+  automationScheduler: Stoppable;
   runner: Stoppable;
   singleton: () => Stoppable | null;
   health: Stoppable;
@@ -22,6 +23,7 @@ export type WorkerShutdownOptions = {
 
 export function createWorkerShutdown({
   channelService,
+  automationScheduler,
   runner,
   singleton,
   health,
@@ -32,6 +34,7 @@ export function createWorkerShutdown({
   return async (signal) => {
     logger.info({ signal }, 'Graceful worker shutdown started');
     const actions: [string, () => Promise<void>][] = [
+      ['automation scheduler', () => automationScheduler.stop()],
       ['job runner', () => runner.stop()],
       [
         'channel service',

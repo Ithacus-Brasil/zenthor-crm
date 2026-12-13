@@ -13,6 +13,7 @@ const configSchema = z
     HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).default(8081),
     POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
     HEARTBEAT_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+    AUTOMATION_TICK_MS: z.coerce.number().int().positive().default(30_000),
     CHANNEL_PROVIDER: z.enum(['fake', 'baileys']).default('fake'),
     SUPABASE_URL: z.string().url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().trim().min(1).optional(),
