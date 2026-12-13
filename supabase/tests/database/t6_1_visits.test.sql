@@ -1691,6 +1691,37 @@ select is(
   'future no-show rejection creates no task'
 );
 
+select throws_ok(
+  $$
+    select public.mark_visit_no_show(
+      '00000000-0000-0000-0000-000000006205'
+    )
+  $$,
+  '22023',
+  'Visit has not started yet',
+  'no-show is rejected before a visit later today starts'
+);
+
+select is(
+  (
+    select status
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006205'
+  ),
+  'scheduled'::public.visit_status,
+  'early no-show rejection leaves the visit scheduled'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.tasks
+    where visit_id = '00000000-0000-0000-0000-000000006205'
+  ),
+  0,
+  'early no-show rejection creates no task'
+);
+
 select is(
   (
     select count(*)::integer

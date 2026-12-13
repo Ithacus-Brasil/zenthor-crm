@@ -1272,6 +1272,12 @@ begin
       message = 'Visit has not happened yet';
   end if;
 
+  if pg_catalog.now() < visit_record.starts_at then
+    raise exception using
+      errcode = '22023',
+      message = 'Visit has not started yet';
+  end if;
+
   contact_label := nullif(pg_catalog.btrim(contact_record.name), '');
 
   if contact_label is null and contact_record.phone_e164 is not null then
