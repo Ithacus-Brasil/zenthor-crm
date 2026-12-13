@@ -127,8 +127,9 @@ describe('ConversationThread media', () => {
     renderThread([
       message('document', {
         id: 'document-message',
-        caption: 'Contrato.pdf',
-        media_path: 'conversation-1/Contrato.pdf',
+        caption: 'Confira a cláusula 2',
+        media_path: 'conversation-1/uuid.pdf',
+        media_file_name: 'Contrato original.pdf',
         media_mime: 'application/pdf',
         media_size: 1024,
         media_status: 'ready',
@@ -145,16 +146,37 @@ describe('ConversationThread media', () => {
       }),
     ]);
 
-    expect(screen.getByText('Contrato.pdf')).not.toBeNull();
+    expect(screen.getByText('Contrato original.pdf')).not.toBeNull();
+    expect(screen.getByText('Confira a cláusula 2')).not.toBeNull();
     expect(screen.getByText('1 KB')).not.toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Baixar' }).getAttribute('href'),
-    ).toBe('https://storage.local/signed-document');
+    const download = screen.getByRole('link', { name: 'Baixar' });
+    expect(download.getAttribute('href')).toBe(
+      'https://storage.local/signed-document',
+    );
+    expect(download.getAttribute('download')).toBe('Contrato original.pdf');
     expect(screen.getByText('Loja')).not.toBeNull();
     expect(screen.getByText('Rua Central, 10')).not.toBeNull();
     expect(
       screen.getByRole('link', { name: 'Abrir no mapa' }).getAttribute('href'),
     ).toBe('https://www.google.com/maps?q=-23.55%2C-46.63');
+  });
+
+  it('uses the document path basename instead of its caption when unnamed', () => {
+    renderThread([
+      message('document', {
+        id: 'unnamed-document',
+        caption: 'Legenda independente',
+        media_file_name: null,
+        media_path: 'conversation-1/file-id.pdf',
+        media_mime: 'application/pdf',
+        media_size: 1024,
+        media_status: 'ready',
+        media_signed_url: 'https://storage.local/signed-unnamed-document',
+      }),
+    ]);
+
+    expect(screen.getByText('file-id.pdf')).not.toBeNull();
+    expect(screen.getByText('Legenda independente')).not.toBeNull();
   });
 
   it('renders the audio waveform and controls', () => {

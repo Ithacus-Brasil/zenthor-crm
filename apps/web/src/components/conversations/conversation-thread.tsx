@@ -813,7 +813,9 @@ export function ConversationThread({
                           {message.body}
                         </p>
                       )}
-                      {(message.type === 'image' || message.type === 'video') &&
+                      {(message.type === 'image' ||
+                        message.type === 'video' ||
+                        message.type === 'document') &&
                       message.caption ? (
                         <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">
                           {message.caption}
