@@ -81,7 +81,7 @@ function taskDateTime(value: string) {
 }
 
 function contactLabel(task: TaskPageTask) {
-  if (!task.contact) return null;
+  if (!task.contact) return task.contact_id ? 'Contato restrito' : null;
   return task.contact.name || task.contact.phone || 'Contato';
 }
 
@@ -411,15 +411,15 @@ function TaskDetailsPanel({
                   {taskTypeLabel(task.type)}
                 </dd>
               </div>
-              {task.contact ? (
+              {task.contact_id ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-texto2">Contato</dt>
                   <dd className="text-right font-medium text-marinho">
                     <Link
                       className="underline underline-offset-2"
-                      href={`/contatos/${task.contact.id}`}
+                      href={`/contatos/${task.contact_id}`}
                     >
-                      {contactLabel(task) ?? 'Contato'}
+                      {contactLabel(task) ?? 'Contato restrito'}
                     </Link>
                   </dd>
                 </div>

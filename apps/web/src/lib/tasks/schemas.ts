@@ -17,7 +17,7 @@ const timeKey = z
 export const taskFormSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título da tarefa.').max(120),
   type: z.enum(['call', 'whatsapp', 'visit', 'other']),
-  contactId: z.string().uuid().nullable(),
+  contactId: z.string().uuid().nullable().optional(),
   assigneeId: z.string().uuid(),
   dueDate: dateKey,
   dueTime: timeKey,

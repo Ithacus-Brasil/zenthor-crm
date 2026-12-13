@@ -4,7 +4,10 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TaskDialog } from './task-dialog';
-import { searchTaskContactsAction } from '@/app/(app)/tarefas/actions';
+import {
+  saveTaskAction,
+  searchTaskContactsAction,
+} from '@/app/(app)/tarefas/actions';
 import type { TaskPageTask } from '@/lib/tasks/page-data';
 
 vi.mock('@/app/(app)/tarefas/actions', () => ({
@@ -122,6 +125,75 @@ describe('TaskDialog field permissions', () => {
     expect(
       screen.getByRole('combobox', { name: 'Responsável' }).textContent,
     ).toContain('Ana Lima');
+  });
+
+  it('keeps an invisible contact linked and omits unchanged contact_id on edit', async () => {
+    const user = userEvent.setup();
+    const restrictedTask = {
+      ...cadenceTask,
+      origin: 'manual' as const,
+      contact: null,
+    };
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={restrictedTask}
+      />,
+    );
+
+    const contactLink = screen.getByRole('link', { name: 'Contato restrito' });
+    expect(contactLink.getAttribute('href')).toBe(
+      '/contatos/11111111-1111-4111-8111-111111111111',
+    );
+    expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
+
+    const values = vi.mocked(saveTaskAction).mock.calls.at(-1)?.[1] as
+      | Record<string, unknown>
+      | undefined;
+    expect(values).not.toHaveProperty('contactId');
+  });
+
+  it('sends contact_id when the selected contact changes during edit', async () => {
+    const user = userEvent.setup();
+    const newContact = {
+      id: '44444444-4444-4444-8444-444444444444',
+      name: 'Ana Lima',
+      phone: '+5511990000000',
+      assigneeUserId: 'seller-2',
+      assigneeName: 'Ana Lima',
+      modelInterestId: 'product-1',
+    };
+    vi.mocked(searchTaskContactsAction).mockResolvedValue({
+      contacts: [newContact],
+    });
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={{ ...cadenceTask, origin: 'manual' }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Trocar' }));
+    await user.type(screen.getByRole('combobox', { name: 'Contato' }), 'Ana');
+    await user.click(await screen.findByRole('option', { name: /Ana Lima/ }));
+    await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
+
+    expect(saveTaskAction).toHaveBeenLastCalledWith(
+      cadenceTask.id,
+      expect.objectContaining({ contactId: newContact.id }),
+    );
   });
 
   it('defaults the assignee to the selected contact owner when permitted', async () => {

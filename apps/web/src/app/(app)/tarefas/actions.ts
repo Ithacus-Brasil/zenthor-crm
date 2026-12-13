@@ -135,7 +135,9 @@ export async function saveTaskAction(
             ...commonFields,
             title: parsed.data.title,
             type: parsed.data.type,
-            contact_id: parsed.data.contactId,
+            ...(parsed.data.contactId !== undefined
+              ? { contact_id: parsed.data.contactId }
+              : {}),
           }
         : commonFields;
     const { data, error } = await supabase
@@ -155,7 +157,7 @@ export async function saveTaskAction(
     .insert({
       title: parsed.data.title,
       type: parsed.data.type,
-      contact_id: parsed.data.contactId,
+      contact_id: parsed.data.contactId ?? null,
       assignee_id: parsed.data.assigneeId,
       due_at: dueAt,
       priority: parsed.data.priority,

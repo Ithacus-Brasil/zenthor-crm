@@ -47,7 +47,17 @@ type TaskDialogProps = {
 };
 
 function taskContact(task: TaskPageTask | null | undefined) {
-  if (!task?.contact) return null;
+  if (!task?.contact_id) return null;
+  if (!task.contact) {
+    return {
+      id: task.contact_id,
+      name: 'Contato restrito',
+      phone: null,
+      modelInterestId: null,
+      assigneeUserId: null,
+      assigneeName: null,
+    };
+  }
   return {
     id: task.contact.id,
     name: task.contact.name,
@@ -79,6 +89,7 @@ export function TaskDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generatedTask = Boolean(task && task.origin !== 'manual');
+  const restrictedContact = Boolean(task?.contact_id && !task.contact);
   const unknownVariables = unknownQuickReplyVariables(suggestedMessage);
 
   useEffect(() => {
@@ -121,10 +132,13 @@ export function TaskDialog({
     setPending(true);
     setError(null);
     try {
+      const contactId = contact?.id ?? null;
+      const contactChanged =
+        !task || contactId !== (task.contact_id ?? null);
       const result = await saveTaskAction(task?.id ?? null, {
         title,
         type,
-        contactId: contact?.id ?? null,
+        ...(contactChanged ? { contactId } : {}),
         assigneeId,
         dueDate,
         dueTime,
@@ -207,10 +221,15 @@ export function TaskDialog({
 
         <ContactSearchCombobox
           contact={contact}
+          contactHref={
+            restrictedContact ? `/contatos/${task!.contact_id}` : undefined
+          }
           disabled={pending || generatedTask || Boolean(fixedContact)}
           id="task-contact"
           label="Contato"
-          locked={generatedTask || Boolean(fixedContact)}
+          locked={
+            generatedTask || Boolean(fixedContact) || restrictedContact
+          }
           onChange={handleContactChange}
           searchAction={searchTaskContactsAction}
         />
