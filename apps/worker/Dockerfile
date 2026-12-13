@@ -10,6 +10,9 @@ FROM base AS dependencies
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/worker/package.json apps/worker/package.json
+COPY packages/ai/package.json packages/ai/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/db/package.json packages/db/package.json
 
 RUN pnpm fetch
 RUN pnpm install --offline --frozen-lockfile --filter @zenthor/worker...
