@@ -3,7 +3,9 @@ import {
   countSavedFileCategories,
   filterSavedFilesByCategory,
   formatSavedFileSize,
+  isAllowedSavedFileMime,
   parseMapsLink,
+  savedFileExtension,
   savedFileTypeLabel,
   savedFileUploadDefaults,
 } from './saved-files';
@@ -65,6 +67,11 @@ describe('saved files', () => {
   });
 
   it('formats saved file types and sizes for the table', () => {
+    expect(savedFileTypeLabel({ kind: 'file', mime: 'text/plain' })).toBe(
+      'Texto',
+    );
+    expect(isAllowedSavedFileMime('text/plain')).toBe(true);
+    expect(savedFileExtension('text/plain')).toBe('txt');
     expect(
       savedFileTypeLabel({
         kind: 'file',
@@ -91,5 +98,8 @@ describe('saved files', () => {
     expect(
       savedFileUploadDefaults({ name: `${'x'.repeat(125)}.pdf`, type: 'application/pdf' }),
     ).toEqual({ title: 'x'.repeat(120), category: 'catalog' });
+    expect(
+      savedFileUploadDefaults({ name: 'instrucoes.txt', type: 'text/plain' }),
+    ).toEqual({ title: 'instrucoes', category: 'other' });
   });
 });

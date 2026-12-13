@@ -237,6 +237,19 @@ describe('BaileysProvider', () => {
     await provider.sendMessage(
       '55119999@s.whatsapp.net',
       {
+        type: 'document',
+        media: {
+          buffer,
+          mimeType: 'text/plain',
+          fileName: 'regras.txt',
+        },
+        caption: 'Rules',
+      },
+      { idempotencyKey: providerMessageId },
+    );
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
         type: 'audio',
         media: {
           buffer,
@@ -268,6 +281,12 @@ describe('BaileysProvider', () => {
         fileName: 'contrato.pdf',
       },
       {
+        document: buffer,
+        mimetype: 'text/plain',
+        caption: 'Rules',
+        fileName: 'regras.txt',
+      },
+      {
         audio: buffer,
         mimetype: 'audio/ogg; codecs=opus',
         ptt: true,
@@ -282,7 +301,7 @@ describe('BaileysProvider', () => {
         },
       },
     ]);
-    expect(sendMessage).toHaveBeenCalledTimes(5);
+    expect(sendMessage).toHaveBeenCalledTimes(6);
   });
 
   it('sends edits with the provider message key and requires a connection', async () => {

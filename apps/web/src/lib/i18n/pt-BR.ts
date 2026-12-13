@@ -497,6 +497,7 @@ export const ptBR = {
       allModels: 'Todos',
       locationModel: '—',
       fileTypePdf: 'PDF',
+      fileTypeText: 'Texto',
       fileTypeDocument: 'Documento',
       fileTypeSpreadsheet: 'Planilha',
       fileTypeImage: 'Imagem',

@@ -46,7 +46,8 @@ select is(
     'video/mp4',
     'video/3gpp',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain'
   ]::text[],
   'the files bucket accepts only the specified MIME types'
 );

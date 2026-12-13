@@ -4,6 +4,7 @@ export const SAVED_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 export const savedFileMimeTypes = [
   'application/pdf',
+  'text/plain',
   'image/jpeg',
   'image/png',
   'image/webp',
@@ -55,6 +56,7 @@ export type SavedFileLike = {
 const savedFileExtensions: Record<(typeof savedFileMimeTypes)[number], string> =
   {
     'application/pdf': 'pdf',
+    'text/plain': 'txt',
     'image/jpeg': 'jpg',
     'image/png': 'png',
     'image/webp': 'webp',
@@ -123,6 +125,8 @@ export function savedFileTypeLabel(file: Pick<SavedFileLike, 'kind' | 'mime'>) {
     return ptBR.inventory.savedFiles.fileTypeLocation;
   if (file.mime === 'application/pdf')
     return ptBR.inventory.savedFiles.fileTypePdf;
+  if (file.mime === 'text/plain')
+    return ptBR.inventory.savedFiles.fileTypeText;
   if (
     file.mime ===
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document'

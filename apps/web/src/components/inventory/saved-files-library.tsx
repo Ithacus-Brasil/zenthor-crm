@@ -890,7 +890,7 @@ function SavedFileUploadDialog({
               aria-label={ptBR.inventory.savedFiles.uploadTitle}
               className="sr-only"
               type="file"
-              accept="application/pdf,image/jpeg,image/png,image/webp,video/mp4,video/3gpp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept="application/pdf,text/plain,.txt,image/jpeg,image/png,image/webp,video/mp4,video/3gpp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               multiple
               onChange={addFiles}
             />
