@@ -797,6 +797,20 @@ export function ConversationsWorkspace({
           index,
         ),
       );
+      const candidateMediaPaths = new Set(
+        optimisticMessages.flatMap((message) =>
+          message.media_path ? [message.media_path] : [],
+        ),
+      );
+      const persistedMediaPaths = new Set<string>();
+      const removeUnsentMedia = async () => {
+        const paths = Array.from(candidateMediaPaths).filter(
+          (path) => !persistedMediaPaths.has(path),
+        );
+        if (paths.length === 0) return;
+        const { error } = await supabase.storage.from('media').remove(paths);
+        if (error) throw new Error('media_cleanup_failed');
+      };
       setMessages((current) =>
         optimisticMessages.reduce(
           (next, message) => mergeRealtimeMessage(next, message),
@@ -875,6 +889,9 @@ export function ConversationsWorkspace({
               message,
               attachment,
             );
+            if (savedMessage.media_path) {
+              persistedMediaPaths.add(savedMessage.media_path);
+            }
             setMessages((current) =>
               mergeRealtimeMessage(current, {
                 ...savedMessage,
@@ -908,6 +925,8 @@ export function ConversationsWorkspace({
         } else {
           failOptimisticMessages();
         }
+      } finally {
+        await removeUnsentMedia();
       }
     },
     [
