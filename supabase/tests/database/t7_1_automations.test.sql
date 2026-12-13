@@ -209,14 +209,14 @@ select throws_ok(
 select throws_ok(
   $$
     select public.update_automation_message(
-      'M7',
+      'M10',
       true,
       'Mensagem',
-      '{"days_after":1}'
+      '{}'
     )
   $$,
   '22023',
-  'Only M5 and M6 can be updated',
+  'Unsupported automation code',
   'automation settings RPC rejects unsupported codes'
 );
 

@@ -198,6 +198,54 @@ export type Database = {
           },
         ];
       };
+      cadence_runs: {
+        Row: {
+          anchor_at: string;
+          contact_id: string;
+          created_at: string;
+          id: string;
+          last_step: number;
+          lost_at: string | null;
+          status: Database['public']['Enums']['cadence_run_status'];
+          stop_reason: string | null;
+          total_steps: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          anchor_at: string;
+          contact_id: string;
+          created_at?: string;
+          id?: string;
+          last_step?: number;
+          lost_at?: string | null;
+          status?: Database['public']['Enums']['cadence_run_status'];
+          stop_reason?: string | null;
+          total_steps: number;
+          updated_at?: string;
+        };
+        Update: {
+          anchor_at?: string;
+          contact_id?: string;
+          created_at?: string;
+          id?: string;
+          last_step?: number;
+          lost_at?: string | null;
+          status?: Database['public']['Enums']['cadence_run_status'];
+          stop_reason?: string | null;
+          total_steps?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cadence_runs_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       channel_auth_state: {
         Row: {
           channel_id: string;
@@ -1713,6 +1761,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'tasks_cadence_run_id_fkey';
+            columns: ['cadence_run_id'];
+            isOneToOne: false;
+            referencedRelation: 'cadence_runs';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'tasks_contact_id_fkey';
             columns: ['contact_id'];
             isOneToOne: false;
@@ -1912,6 +1967,21 @@ export type Database = {
       apply_history_unread: {
         Args: { p_channel_id: string; p_chats: Json };
         Returns: number;
+      };
+      apply_mark_lost: {
+        Args: {
+          p_actor_id: string;
+          p_actor_kind: Database['public']['Enums']['actor_kind'];
+          p_back_in_stock_alert: boolean;
+          p_comment: string;
+          p_contact_id: string;
+          p_expected_price: number;
+          p_reason_id: string;
+          p_recovery_date: string;
+          p_variant_id: string;
+          p_where: string;
+        };
+        Returns: undefined;
       };
       apply_message_status: {
         Args: {
@@ -2150,6 +2220,7 @@ export type Database = {
           scheduled_for: string;
         }[];
       };
+      process_follow_ups: { Args: { p_now?: string }; Returns: Json };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {
@@ -2224,6 +2295,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      update_follow_up_settings: {
+        Args: { p_auto_lost_days: number };
+        Returns: undefined;
+      };
       visit_fits_opening_hours: {
         Args: { p_duration_min: number; p_start: string };
         Returns: boolean;
@@ -2249,11 +2324,15 @@ export type Database = {
         | 'ai_paused'
         | 'ai_resumed'
         | 'inbox_changed'
-        | 'visit_confirmed';
+        | 'visit_confirmed'
+        | 'cadence_started'
+        | 'cadence_stopped'
+        | 'auto_lost';
       actor_kind: 'user' | 'ai' | 'system';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
       automation_send_mode: 'automatic' | 'assisted';
+      cadence_run_status: 'active' | 'stopped' | 'completed' | 'lost';
       channel_command: 'connect' | 'reconnect' | 'logout';
       channel_provider: 'baileys' | 'meta_cloud';
       channel_status:
@@ -2481,11 +2560,15 @@ export const Constants = {
         'ai_resumed',
         'inbox_changed',
         'visit_confirmed',
+        'cadence_started',
+        'cadence_stopped',
+        'auto_lost',
       ],
       actor_kind: ['user', 'ai', 'system'],
       assignee_kind: ['none', 'ai', 'user'],
       automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],
       automation_send_mode: ['automatic', 'assisted'],
+      cadence_run_status: ['active', 'stopped', 'completed', 'lost'],
       channel_command: ['connect', 'reconnect', 'logout'],
       channel_provider: ['baileys', 'meta_cloud'],
       channel_status: [
