@@ -16,7 +16,10 @@ import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InboundProcessor } from '../../src/inbound/processor.js';
 import { parseConfig } from '../../src/config.js';
-import { createAiReplyHandler, jobClientId } from '../../src/jobs/ai-reply.js';
+import {
+  createAiReplyHandler,
+  replyClientId,
+} from '../../src/jobs/ai-reply.js';
 import type { InboundMessage } from '../../src/channel/types.js';
 import type { Job } from '../../src/jobs/runner.js';
 
@@ -573,18 +576,30 @@ describe('ai.reply worker integration', () => {
     ]);
   });
 
-  it('skips a reclaimed job after its deterministic reply was committed', async () => {
+  it('skips a media-retry job after the trigger message already replied', async () => {
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId);
-    const job = makeJob(
+    const originalJob = makeJob(
       conversation.conversationId,
       messageId,
-      'job-reclaimed-reply',
+      'job-original-reply',
     );
+    const retryJob = {
+      ...makeJob(
+        conversation.conversationId,
+        messageId,
+        'job-media-retry',
+      ),
+      payload: {
+        conversationId: conversation.conversationId,
+        messageId,
+        mediaAttempt: 1,
+      },
+    };
     const provider = scriptedProvider(finalResult(['Uma resposta']));
     const handler = createAiReplyHandler({ createProvider: () => provider });
 
-    await invokeReply(handler, job);
+    await invokeReply(handler, originalJob);
     const { rows: before } = await pool.query<{
       turns: number;
       replies: number;
@@ -603,9 +618,11 @@ describe('ai.reply worker integration', () => {
        where conversation_id = $1 and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(messageRows[0]?.client_id).toBe(jobClientId(job.id, 'reply:0'));
+    expect(messageRows[0]?.client_id).toBe(
+      replyClientId(messageId, 'reply:0'),
+    );
 
-    await invokeReply(handler, job);
+    await invokeReply(handler, retryJob);
 
     const { rows: after } = await pool.query<{
       turns: number;

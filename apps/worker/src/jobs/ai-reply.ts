@@ -51,9 +51,9 @@ const MAX_LOCK_ATTEMPTS = 6;
 const MAX_MEDIA_ATTEMPTS = 18;
 const RETRY_DELAY_MS = 5000;
 
-export function jobClientId(jobId: string, label: string): string {
+export function replyClientId(messageId: string, label: string): string {
   const bytes = createHash('sha256')
-    .update(`${jobId}:${label}`)
+    .update(`ai-reply:${messageId}:${label}`)
     .digest()
     .subarray(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50;
@@ -122,10 +122,10 @@ async function hasNewerInbound(
   return rows[0]?.has_newer === true;
 }
 
-async function hasJobMessage(
+async function hasReplyForMessage(
   pool: Pool,
   conversationId: string,
-  jobId: string,
+  messageId: string,
 ): Promise<boolean> {
   const { rows } = await pool.query<{ already_sent: boolean }>(
     `select exists (
@@ -136,8 +136,8 @@ async function hasJobMessage(
      ) as already_sent`,
     [
       conversationId,
-      jobClientId(jobId, 'reply:0'),
-      jobClientId(jobId, 'tool:0'),
+      replyClientId(messageId, 'reply:0'),
+      replyClientId(messageId, 'tool:0'),
     ],
   );
   return rows[0]?.already_sent === true;
@@ -411,14 +411,14 @@ async function insertAgentStage(
 
 async function insertTurnMessages({
   pool,
-  jobId,
+  messageId,
   conversationId,
   contactId,
   channelId,
   result,
 }: {
   pool: Pool;
-  jobId: string;
+  messageId: string;
   conversationId: string;
   contactId: string;
   channelId: string;
@@ -459,7 +459,12 @@ async function insertTurnMessages({
            body, status, client_id
          ) values ($1, $2, 'out', 'ai', 'text', $3, 'queued', $4)
          on conflict (client_id) do nothing`,
-        [conversationId, channelId, body, jobClientId(jobId, `reply:${index}`)],
+        [
+          conversationId,
+          channelId,
+          body,
+          replyClientId(messageId, `reply:${index}`),
+        ],
       );
     }
 
@@ -474,7 +479,7 @@ async function insertTurnMessages({
           conversationId,
           result.handoff.reason,
           result.handoff.qualificationComplete,
-          jobClientId(jobId, 'handoff'),
+          replyClientId(messageId, 'handoff'),
         ],
       );
       transitionMessageId = rows[0]?.transition_message_id ?? null;
@@ -572,9 +577,9 @@ export function createAiReplyHandler({
         return;
       }
 
-      if (await hasJobMessage(pool, conversationId, job.id)) {
+      if (await hasReplyForMessage(pool, conversationId, messageId)) {
         logger.debug(
-          { conversationId, messageId, jobId: job.id },
+          { conversationId, messageId },
           'Skipping AI reply job after its message was already sent',
         );
         return;
@@ -666,7 +671,7 @@ export function createAiReplyHandler({
         inventory: agentInputs.inventory,
         contact: fullConversationInputs.contact,
         nextToolClientId: () =>
-          jobClientId(job.id, `tool:${toolMessageIndex++}`),
+          replyClientId(messageId, `tool:${toolMessageIndex++}`),
         checkGuard: async () => {
           const state = await loadGuardState(pool, conversationId);
           const decision = aiMayAct('reply', state);
@@ -763,7 +768,7 @@ export function createAiReplyHandler({
       try {
         const insertion = await insertTurnMessages({
           pool,
-          jobId: job.id,
+          messageId,
           conversationId,
           contactId: fullConversationInputs.contactId,
           channelId: fullConversationInputs.channelId,
