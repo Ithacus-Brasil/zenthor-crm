@@ -12,7 +12,7 @@ const dateKey = z
 
 const timeKey = z
   .string()
-  .regex(/^([01]\d|2[0-3]):(00|30)$/, 'Selecione um horário válido.');
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Selecione um horário válido.');
 
 export const taskFormSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título da tarefa.').max(120),

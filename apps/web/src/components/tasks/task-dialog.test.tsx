@@ -196,6 +196,39 @@ describe('TaskDialog field permissions', () => {
     );
   });
 
+  it('preserves a no-show task time with arbitrary minutes', async () => {
+    const user = userEvent.setup();
+    const task = {
+      ...cadenceTask,
+      origin: 'manual' as const,
+      due_at: '2026-12-12T13:17:00.000Z',
+    };
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={task}
+      />,
+    );
+
+    const timeSelect = screen.getByRole('combobox', { name: 'Horário' });
+    expect(timeSelect.textContent).toContain('10:17');
+    await user.click(timeSelect);
+    expect(await screen.findByRole('option', { name: '10:17' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: '10:30' })).not.toBeNull();
+    expect(screen.queryByRole('option', { name: '10:18' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
+
+    expect(saveTaskAction).toHaveBeenLastCalledWith(
+      task.id,
+      expect.objectContaining({ dueTime: '10:17' }),
+    );
+  });
+
   it('defaults the assignee to the selected contact owner when permitted', async () => {
     const user = userEvent.setup();
     vi.mocked(searchTaskContactsAction).mockResolvedValue({

@@ -90,6 +90,10 @@ export function TaskDialog({
   const [error, setError] = useState<string | null>(null);
   const generatedTask = Boolean(task && task.origin !== 'manual');
   const restrictedContact = Boolean(task?.contact_id && !task.contact);
+  const availableTimeOptions =
+    dueTime && !timeOptions.includes(dueTime)
+      ? [...timeOptions, dueTime].sort()
+      : timeOptions;
   const unknownVariables = unknownQuickReplyVariables(suggestedMessage);
 
   useEffect(() => {
@@ -272,7 +276,7 @@ export function TaskDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {timeOptions.map((time) => (
+                {availableTimeOptions.map((time) => (
                   <SelectItem key={time} value={time}>
                     {time}
                   </SelectItem>
