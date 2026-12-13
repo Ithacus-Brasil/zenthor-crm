@@ -1178,6 +1178,34 @@ describe('outbound sender integration', () => {
     }
   });
 
+  it('does not supersede a queued AI bubble for imported seller history', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const aiMessageId = await createMessage(channelId, conversationId, {
+      senderKind: 'ai',
+      body: 'AI reply',
+    });
+    await pool.query(
+      `insert into public.messages (
+         channel_id, conversation_id, direction, sender_kind, type,
+         body, status, imported
+       ) values ($1, $2, 'out', 'user', 'text', 'Imported reply', 'sent', true)`,
+      [channelId, conversationId],
+    );
+    const sender = createSender(channelId, provider, {
+      sleep: async () => undefined,
+    });
+    await sender.start();
+
+    await waitForMessage(aiMessageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages.map(({ content }) => content)).toEqual([
+      { type: 'text', text: 'AI reply' },
+    ]);
+  });
+
   it('sends the AI transition message from a handoff while AI is paused', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();

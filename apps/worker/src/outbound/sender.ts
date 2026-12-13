@@ -743,6 +743,7 @@ export class OutboundSender {
              and target.conversation_id = $2
              and human.direction = 'out'
              and human.sender_kind = 'user'
+             and not human.imported
          ) as superseded`,
       [message.id, message.conversation_id],
     );
