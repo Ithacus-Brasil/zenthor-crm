@@ -56,6 +56,49 @@ function fakeClient(
 }
 
 describe('InboundProcessor', () => {
+  it('stores a provider filename on the inbound message', async () => {
+    const incoming = message('named-document', true);
+    incoming.type = 'document';
+    incoming.media = {
+      ...incoming.media!,
+      mime: 'application/pdf',
+      fileName: '  contrato-original.pdf  ',
+    };
+    const { pool, queryMock } = fakeClient(async (text) => {
+      if (text === 'begin' || text === 'commit' || text === 'rollback') {
+        return { rows: [] };
+      }
+      if (text.includes('ingest_inbound_message')) {
+        return {
+          rows: [
+            {
+              message_id: 'id-named-document',
+              conversation_id: 'conversation-1',
+              contact_id: 'contact-1',
+              inserted: true,
+            },
+          ],
+        };
+      }
+      if (text.includes('set media_file_name')) return { rows: [] };
+      if (text.includes('public.enqueue_job'))
+        return { rows: [{ id: 'job-1' }] };
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+    });
+
+    await processor.handle(incoming);
+
+    expect(queryMock).toHaveBeenCalledWith(
+      expect.stringContaining('set media_file_name'),
+      ['id-named-document', 'contrato-original.pdf'],
+    );
+  });
+
   it('serializes arrival order and enqueues media refs with an idempotency key', async () => {
     const order: string[] = [];
     let resolveFirstStarted: () => void = () => undefined;

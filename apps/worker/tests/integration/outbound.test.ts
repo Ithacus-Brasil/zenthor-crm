@@ -31,6 +31,7 @@ type MessageOptions = {
   body?: string | null;
   caption?: string | null;
   mediaPath?: string;
+  mediaFileName?: string | null;
   mediaMime?: string;
   mediaSize?: number;
   mediaDurationS?: number;
@@ -116,14 +117,14 @@ async function createMessage(
   if (options.mediaPath) {
     await pool.query(
       `insert into public.messages (
-         id, channel_id, conversation_id, direction, sender_kind, type,
-         body, caption, media_path, media_mime, media_size, media_duration_s,
-         media_status, quoted_message_id, status, created_at
+       id, channel_id, conversation_id, direction, sender_kind, type,
+         body, caption, media_path, media_file_name, media_mime, media_size,
+         media_duration_s, media_status, quoted_message_id, status, created_at
        )
        values (
          $1, $2, $3, 'out', $4::public.sender_kind, $5::public.message_type,
-         $6, $7, $8, $9, $10, $11, 'ready', $12, 'queued',
-         coalesce($13::timestamptz, pg_catalog.now())
+         $6, $7, $8, $9, $10, $11, $12, 'ready', $13, 'queued',
+         coalesce($14::timestamptz, pg_catalog.now())
        )`,
       [
         id,
@@ -134,6 +135,7 @@ async function createMessage(
         options.body ?? null,
         options.caption ?? null,
         options.mediaPath,
+        options.mediaFileName ?? null,
         options.mediaMime ?? 'application/octet-stream',
         options.mediaSize ?? null,
         options.mediaDurationS ?? null,
@@ -395,6 +397,56 @@ describe('outbound sender integration', () => {
         providerMessageId: providerMessageIdFor(messageId),
       },
     ]);
+  });
+
+  it('uses the stored original filename when sending a document', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const mediaBuffer = Buffer.from('private document bytes');
+    const storage = createServer((_request, response) => {
+      response
+        .writeHead(200, {
+          'content-length': String(mediaBuffer.length),
+          'content-type': 'application/pdf',
+        })
+        .end(mediaBuffer);
+    });
+    await new Promise<void>((resolve, reject) => {
+      storage.once('error', reject);
+      storage.listen(0, '127.0.0.1', resolve);
+    });
+    const address = storage.address() as AddressInfo;
+    const messageId = await createMessage(channelId, conversationId, {
+      type: 'document',
+      mediaPath: `${conversationId}/${randomUUID()}.pdf`,
+      mediaFileName: 'contrato-original.pdf',
+      mediaMime: 'application/pdf',
+      mediaSize: mediaBuffer.length,
+    });
+    const sender = createSender(channelId, provider, {
+      supabaseUrl: `http://127.0.0.1:${address.port}`,
+      serviceRoleKey: 'local-service-role',
+    });
+
+    try {
+      await sender.start();
+      await waitForMessage(messageId, (row) => row.status === 'sent');
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        storage.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'document',
+      media: {
+        buffer: mediaBuffer,
+        mimeType: 'application/pdf',
+        fileName: 'contrato-original.pdf',
+      },
+    });
   });
 
   it('requeues a send interrupted after provider acceptance without duplicating it', async () => {

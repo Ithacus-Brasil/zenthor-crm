@@ -254,6 +254,16 @@ export class InboundProcessor {
       const result = rows[0];
       if (!result) throw new Error('ingest_inbound_message returned no row');
 
+      const fileName = message.media?.fileName?.trim().slice(0, 255);
+      if (fileName) {
+        await client.query(
+          `update public.messages
+           set media_file_name = coalesce(media_file_name, $2)
+           where id = $1`,
+          [result.message_id, fileName],
+        );
+      }
+
       if (result.inserted && message.media && !isImport) {
         await enqueueJob(client, {
           type: 'media.download',

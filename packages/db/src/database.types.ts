@@ -666,6 +666,7 @@ export type Database = {
           imported: boolean;
           location: Json | null;
           media_duration_s: number | null;
+          media_file_name: string | null;
           media_mime: string | null;
           media_path: string | null;
           media_size: number | null;
@@ -702,6 +703,7 @@ export type Database = {
           imported?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
+          media_file_name?: string | null;
           media_mime?: string | null;
           media_path?: string | null;
           media_size?: number | null;
@@ -737,6 +739,7 @@ export type Database = {
           imported?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
+          media_file_name?: string | null;
           media_mime?: string | null;
           media_path?: string | null;
           media_size?: number | null;
@@ -1555,6 +1558,7 @@ export type Database = {
           imported: boolean;
           location: Json | null;
           media_duration_s: number | null;
+          media_file_name: string | null;
           media_mime: string | null;
           media_path: string | null;
           media_size: number | null;

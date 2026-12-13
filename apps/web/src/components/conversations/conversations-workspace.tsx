@@ -196,6 +196,7 @@ function localMediaMessage(
     body: null,
     caption: index === 0 ? caption || null : null,
     sender: { id: currentUserId, full_name: currentUserName },
+    media_file_name: attachment.file.name.trim().slice(0, 255) || null,
     media_path: conversationMediaStoragePath(
       conversation.id,
       clientId,
@@ -662,6 +663,7 @@ export function ConversationsWorkspace({
         client_id: clientId,
         caption: message.caption ?? null,
         media_path: mediaPath,
+        media_file_name: attachment.file.name.trim().slice(0, 255) || null,
         media_mime: attachment.file.type || 'application/octet-stream',
         media_size: attachment.file.size,
         media_status: 'ready',

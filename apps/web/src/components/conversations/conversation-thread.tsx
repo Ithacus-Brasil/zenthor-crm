@@ -508,8 +508,8 @@ function ConversationMediaContent({
 
   if (message.type === 'document') {
     const filename =
-      message.media_path?.split('/').at(-1) ??
-      message.caption ??
+      message.media_file_name?.trim() ||
+      message.media_path?.split('/').at(-1) ||
       ptBR.conversations.message.document;
     return (
       <div className="flex w-[280px] max-w-full items-center gap-3 rounded-control bg-fundo p-3">

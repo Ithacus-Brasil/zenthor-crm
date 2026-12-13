@@ -65,6 +65,7 @@ export type ConversationMessageRow = Pick<
   | 'wa_timestamp'
   | 'client_id'
   | 'media_path'
+  | 'media_file_name'
   | 'media_mime'
   | 'media_size'
   | 'media_status'
@@ -140,6 +141,7 @@ const messageFields = `
   wa_timestamp,
   client_id,
   media_path,
+  media_file_name,
   media_mime,
   media_size,
   media_status,

@@ -30,6 +30,7 @@ export type ClaimedOutboundMessage = {
   body: string | null;
   caption: string | null;
   media_path: string | null;
+  media_file_name: string | null;
   media_mime: string | null;
   media_size: number | string | null;
   media_duration_s: number | string | null;
@@ -682,7 +683,10 @@ export class OutboundSender {
       mimeType: message.media_mime,
       caption: message.caption,
       durationS: Number.isFinite(parsedDuration) ? parsedDuration : null,
-      fileName: message.media_path.split('/').at(-1) ?? 'document',
+      fileName:
+        message.media_file_name?.trim() ||
+        message.media_path.split('/').at(-1) ||
+        'document',
     });
   }
 
