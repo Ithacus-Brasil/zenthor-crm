@@ -17,6 +17,22 @@ type MediaStorageOptions = {
   fetcher?: typeof fetch;
 };
 
+type InventoryStorageOptions = {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  storagePath: string;
+  mediaSize: number | string | null;
+  fetcher?: typeof fetch;
+};
+
+type PrivateObjectOptions = {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  objectPath: string;
+  mediaSize: number | string | null;
+  fetcher?: typeof fetch;
+};
+
 type FfmpegRunner = (
   buffer: Buffer,
   args: readonly string[],
@@ -171,10 +187,6 @@ export async function downloadPrivateMedia({
   mediaSize,
   fetcher = fetch,
 }: MediaStorageOptions): Promise<Buffer> {
-  if (mediaSize !== null && Number(mediaSize) > MAX_OUTBOUND_MEDIA_BYTES) {
-    throw new Error('Outbound media exceeds 50 MB.');
-  }
-
   const segments = mediaPath.split('/');
   if (
     segments.length !== 2 ||
@@ -183,10 +195,63 @@ export async function downloadPrivateMedia({
   ) {
     throw new Error('Invalid outbound media path.');
   }
-  const objectPath = segments.map(encodeURIComponent).join('/');
+  return downloadPrivateObject('media', {
+    supabaseUrl,
+    serviceRoleKey,
+    objectPath: segments.join('/'),
+    mediaSize,
+    fetcher,
+  });
+}
+
+export async function downloadPrivateInventoryMedia({
+  supabaseUrl,
+  serviceRoleKey,
+  storagePath,
+  mediaSize,
+  fetcher = fetch,
+}: InventoryStorageOptions): Promise<Buffer> {
+  const segments = storagePath.split('/');
+  if (
+    segments.length !== 3 ||
+    segments[0] !== 'products' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      segments[1] ?? '',
+    ) ||
+    !/^[a-z0-9][a-z0-9._-]*$/i.test(segments[2] ?? '')
+  ) {
+    throw new Error('Invalid outbound inventory media path.');
+  }
+  return downloadPrivateObject('inventory', {
+    supabaseUrl,
+    serviceRoleKey,
+    objectPath: segments.join('/'),
+    mediaSize,
+    fetcher,
+  });
+}
+
+async function downloadPrivateObject(
+  bucketId: 'media' | 'inventory',
+  {
+    supabaseUrl,
+    serviceRoleKey,
+    objectPath,
+    mediaSize,
+    fetcher = fetch,
+  }: PrivateObjectOptions,
+): Promise<Buffer> {
+  if (mediaSize !== null && Number(mediaSize) > MAX_OUTBOUND_MEDIA_BYTES) {
+    throw new Error('Outbound media exceeds 50 MB.');
+  }
+
+  const encodedPath = objectPath
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
   const url =
     `${supabaseUrl.replace(/\/+$/, '')}` +
-    `/storage/v1/object/media/${objectPath}`;
+    `/storage/v1/object/${bucketId}/${encodedPath}`;
   const response = await fetcher(url, {
     headers: {
       Authorization: `Bearer ${serviceRoleKey}`,

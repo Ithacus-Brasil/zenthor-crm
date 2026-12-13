@@ -30,6 +30,7 @@ type MessageOptions = {
   type?: 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker';
   body?: string | null;
   caption?: string | null;
+  sourceMediaId?: string;
   mediaPath?: string;
   mediaFileName?: string | null;
   mediaMime?: string;
@@ -108,12 +109,58 @@ async function createConversation(
   return conversationId;
 }
 
+async function createProductMedia(): Promise<{
+  id: string;
+  storagePath: string;
+}> {
+  const productId = randomUUID();
+  const mediaId = randomUUID();
+  const storagePath = `products/${productId}/${randomUUID()}.jpg`;
+  await pool.query(
+    `insert into public.products (id, brand, model)
+     values ($1, 'Outbound integration', $2)`,
+    [productId, `ZTX-${productId}`],
+  );
+  await pool.query(
+    `insert into public.product_media (
+       id, product_id, storage_path, mime, kind, position
+     )
+     values ($1, $2, $3, 'image/jpeg', 'image', 0)`,
+    [mediaId, productId, storagePath],
+  );
+  return { id: mediaId, storagePath };
+}
+
 async function createMessage(
   channelId: string,
   conversationId: string,
   options: MessageOptions = {},
 ): Promise<string> {
   const id = randomUUID();
+  if (options.sourceMediaId) {
+    await pool.query(
+      `insert into public.messages (
+         id, channel_id, conversation_id, direction, sender_kind, type,
+         caption, source_media_id, status, created_at
+       )
+       values (
+         $1, $2, $3, 'out', $4::public.sender_kind, $5::public.message_type,
+         $6, $7, 'queued', coalesce($8::timestamptz, pg_catalog.now())
+       )`,
+      [
+        id,
+        channelId,
+        conversationId,
+        options.senderKind ?? 'user',
+        options.type ?? 'image',
+        options.caption ?? null,
+        options.sourceMediaId,
+        options.createdAt ?? null,
+      ],
+    );
+    return id;
+  }
+
   if (options.mediaPath) {
     await pool.query(
       `insert into public.messages (
@@ -447,6 +494,84 @@ describe('outbound sender integration', () => {
         fileName: 'contrato-original.pdf',
       },
     });
+  });
+
+  it('sends gallery media from inventory storage with its stored mime', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const inventoryMedia = await createProductMedia();
+    const mediaBuffer = Buffer.from('gallery-photo-bytes');
+    const storageRequests: string[] = [];
+    const storage = createServer((request, response) => {
+      storageRequests.push(request.url ?? '');
+      response
+        .writeHead(200, {
+          'content-length': String(mediaBuffer.length),
+          'content-type': 'image/jpeg',
+        })
+        .end(mediaBuffer);
+    });
+    await new Promise<void>((resolve, reject) => {
+      storage.once('error', reject);
+      storage.listen(0, '127.0.0.1', resolve);
+    });
+    const address = storage.address() as AddressInfo;
+    const messageId = await createMessage(channelId, conversationId, {
+      sourceMediaId: inventoryMedia.id,
+      caption: 'Zenthor ZTX Premium',
+    });
+    const sender = createSender(channelId, provider, {
+      supabaseUrl: `http://127.0.0.1:${address.port}`,
+      serviceRoleKey: 'local-service-role',
+    });
+
+    try {
+      await sender.start();
+      await waitForMessage(messageId, (row) => row.status === 'sent');
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        storage.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+
+    expect(storageRequests).toEqual([
+      `/storage/v1/object/inventory/${inventoryMedia.storagePath}`,
+    ]);
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'image',
+      media: {
+        buffer: mediaBuffer,
+        mimeType: 'image/jpeg',
+      },
+      caption: 'Zenthor ZTX Premium',
+    });
+  });
+
+  it('fails gallery delivery as media_missing after its inventory row is deleted', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const inventoryMedia = await createProductMedia();
+    const messageId = await createMessage(channelId, conversationId, {
+      sourceMediaId: inventoryMedia.id,
+    });
+    await pool.query('delete from public.product_media where id = $1', [
+      inventoryMedia.id,
+    ]);
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    const message = await waitForMessage(
+      messageId,
+      (row) => row.status === 'failed',
+    );
+
+    expect(message.error).toBe('media_missing');
+    expect(message.attempts).toBe(1);
+    expect(provider.sentMessages).toHaveLength(0);
   });
 
   it('requeues a send interrupted after provider acceptance without duplicating it', async () => {

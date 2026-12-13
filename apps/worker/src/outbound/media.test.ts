@@ -5,6 +5,7 @@ import { NonRetryableError } from '../errors.js';
 import {
   buildOutboundMediaContent,
   convertAudioToOgg,
+  downloadPrivateInventoryMedia,
   downloadPrivateMedia,
   FFMPEG_TIMEOUT_MS,
   MAX_OUTBOUND_MEDIA_BYTES,
@@ -38,6 +39,31 @@ describe('outbound media helpers', () => {
     );
   });
 
+  it('downloads inventory media from its separate private bucket', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(new Uint8Array([4, 5, 6])));
+
+    const result = await downloadPrivateInventoryMedia({
+      supabaseUrl: 'http://127.0.0.1:54321/',
+      serviceRoleKey: 'service-role-token',
+      storagePath: 'products/123e4567-e89b-12d3-a456-426614174000/photo_01.jpg',
+      mediaSize: 3,
+      fetcher,
+    });
+
+    expect(result).toEqual(Buffer.from([4, 5, 6]));
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://127.0.0.1:54321/storage/v1/object/inventory/products/123e4567-e89b-12d3-a456-426614174000/photo_01.jpg',
+      {
+        headers: {
+          Authorization: 'Bearer service-role-token',
+          apikey: 'service-role-token',
+        },
+      },
+    );
+  });
+
   it('rejects paths outside the message conversation and media above 50 MB', async () => {
     const fetcher = vi.fn<typeof fetch>();
     const storage = {
@@ -57,6 +83,29 @@ describe('outbound media helpers', () => {
         ...storage,
         mediaPath: 'conversation-1/media-1.jpg',
         mediaSize: String(MAX_OUTBOUND_MEDIA_BYTES + 1),
+      }),
+    ).rejects.toThrow('Outbound media exceeds 50 MB.');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid inventory paths and oversized inventory objects', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const storage = {
+      supabaseUrl: 'http://127.0.0.1:54321',
+      serviceRoleKey: 'service-role-token',
+      storagePath: 'products/../photo.jpg',
+      mediaSize: null,
+      fetcher,
+    };
+
+    await expect(downloadPrivateInventoryMedia(storage)).rejects.toThrow(
+      'Invalid outbound inventory media path.',
+    );
+    await expect(
+      downloadPrivateInventoryMedia({
+        ...storage,
+        storagePath: 'products/123e4567-e89b-12d3-a456-426614174000/photo.jpg',
+        mediaSize: MAX_OUTBOUND_MEDIA_BYTES + 1,
       }),
     ).rejects.toThrow('Outbound media exceeds 50 MB.');
     expect(fetcher).not.toHaveBeenCalled();

@@ -9,7 +9,11 @@ import type {
 } from '../channel/types.js';
 import { NonRetryableError } from '../errors.js';
 import { capturePermanentOutboundFailure } from '../sentry.js';
-import { buildOutboundMediaContent, downloadPrivateMedia } from './media.js';
+import {
+  buildOutboundMediaContent,
+  downloadPrivateInventoryMedia,
+  downloadPrivateMedia,
+} from './media.js';
 
 export const OUTBOUND_RETRY_DELAYS_MS = [
   5_000, 30_000, 120_000, 600_000,
@@ -30,6 +34,7 @@ export type ClaimedOutboundMessage = {
   body: string | null;
   caption: string | null;
   media_path: string | null;
+  source_media_id: string | null;
   media_file_name: string | null;
   media_mime: string | null;
   media_size: number | string | null;
@@ -48,6 +53,8 @@ type SendContext = {
   quoted_direction: string | null;
   quoted_body: string | null;
   quoted_caption: string | null;
+  source_media_storage_path: string | null;
+  source_media_mime: string | null;
 };
 
 export type OutboundSenderOptions = {
@@ -478,7 +485,7 @@ export class OutboundSender {
       if (!this.options.isConnected()) {
         throw new Error('WhatsApp is not connected.');
       }
-      const content = await this.buildContent(message);
+      const content = await this.buildContent(message, context);
       const body = message.caption ?? message.body ?? '';
       const quoted = this.buildQuote(context, recipient!);
 
@@ -594,7 +601,9 @@ export class OutboundSender {
          quoted.provider_message_id as quoted_provider_message_id,
          quoted.direction::text as quoted_direction,
          quoted.body as quoted_body,
-         quoted.caption as quoted_caption
+         quoted.caption as quoted_caption,
+         source_media.storage_path as source_media_storage_path,
+         source_media.mime as source_media_mime
        from public.messages as message
        join public.conversations as conversation
          on conversation.id = message.conversation_id
@@ -603,6 +612,8 @@ export class OutboundSender {
        left join public.messages as quoted
          on quoted.id = message.quoted_message_id
         and quoted.conversation_id = message.conversation_id
+       left join public.product_media as source_media
+         on source_media.id = message.source_media_id
        where message.id = $1`,
       [messageId],
     );
@@ -635,11 +646,22 @@ export class OutboundSender {
     ) {
       return 'unsupported_type';
     }
-    if (
-      message.type !== 'text' &&
-      (!message.media_path || !message.media_mime)
-    ) {
-      return 'missing_media';
+    if (message.type !== 'text') {
+      if (message.source_media_id === null && message.media_path === null) {
+        return 'media_missing';
+      }
+      if (
+        message.source_media_id !== null &&
+        (!context?.source_media_storage_path || !context.source_media_mime)
+      ) {
+        return 'media_missing';
+      }
+      if (
+        message.source_media_id === null &&
+        (!message.media_path || !message.media_mime)
+      ) {
+        return 'missing_media';
+      }
     }
     if (!recipient) return 'no_recipient';
     return null;
@@ -647,6 +669,7 @@ export class OutboundSender {
 
   private async buildContent(
     message: ClaimedOutboundMessage,
+    context: SendContext | null,
   ): Promise<OutboundContent> {
     if (message.type === 'text') {
       return {
@@ -662,30 +685,44 @@ export class OutboundSender {
     ) {
       throw new Error('unsupported_type');
     }
-    if (!message.media_path || !message.media_mime) {
+    const isInventoryMedia = message.source_media_id !== null;
+    const mediaPath = isInventoryMedia
+      ? context?.source_media_storage_path
+      : message.media_path;
+    const mimeType = isInventoryMedia
+      ? context?.source_media_mime
+      : message.media_mime;
+    if (!mediaPath || !mimeType) {
       throw new Error('missing_media');
     }
     if (!this.options.supabaseUrl || !this.options.serviceRoleKey) {
       throw new Error('media_storage_not_configured');
     }
 
-    const buffer = await downloadPrivateMedia({
-      supabaseUrl: this.options.supabaseUrl,
-      serviceRoleKey: this.options.serviceRoleKey,
-      conversationId: message.conversation_id,
-      mediaPath: message.media_path,
-      mediaSize: message.media_size,
-    });
+    const buffer = isInventoryMedia
+      ? await downloadPrivateInventoryMedia({
+          supabaseUrl: this.options.supabaseUrl,
+          serviceRoleKey: this.options.serviceRoleKey,
+          storagePath: mediaPath,
+          mediaSize: message.media_size,
+        })
+      : await downloadPrivateMedia({
+          supabaseUrl: this.options.supabaseUrl,
+          serviceRoleKey: this.options.serviceRoleKey,
+          conversationId: message.conversation_id,
+          mediaPath: mediaPath,
+          mediaSize: message.media_size,
+        });
     const parsedDuration = Number(message.media_duration_s);
     return buildOutboundMediaContent({
       type: message.type,
       buffer,
-      mimeType: message.media_mime,
+      mimeType,
       caption: message.caption,
       durationS: Number.isFinite(parsedDuration) ? parsedDuration : null,
       fileName:
         message.media_file_name?.trim() ||
-        message.media_path.split('/').at(-1) ||
+        mediaPath.split('/').at(-1) ||
         'document',
     });
   }
