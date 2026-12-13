@@ -177,6 +177,67 @@ before update on public.scheduled_messages
 for each row
 execute function public.set_updated_at();
 
+create or replace function public.cleanup_contact_outcome_visit_work()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  old_stage_kind public.stage_system_kind;
+  new_stage_kind public.stage_system_kind;
+begin
+  select stage.system_kind
+  into old_stage_kind
+  from public.pipeline_stages as stage
+  where stage.id = old.stage_id;
+
+  select stage.system_kind
+  into new_stage_kind
+  from public.pipeline_stages as stage
+  where stage.id = new.stage_id;
+
+  if new_stage_kind = 'won'::public.stage_system_kind
+    and old_stage_kind is distinct from 'won'::public.stage_system_kind
+  then
+    update public.scheduled_messages
+    set status = 'cancelled'::public.scheduled_message_status,
+        skip_reason = 'contact_won'
+    where contact_id = new.id
+      and status = 'scheduled'::public.scheduled_message_status;
+  elsif new_stage_kind = 'lost'::public.stage_system_kind
+    and old_stage_kind is distinct from 'lost'::public.stage_system_kind
+  then
+    update public.visits
+    set status = 'cancelled'::public.visit_status,
+        cancel_reason = 'contact_lost'
+    where contact_id = new.id
+      and status = 'scheduled'::public.visit_status;
+
+    update public.scheduled_messages
+    set status = 'cancelled'::public.scheduled_message_status,
+        skip_reason = 'contact_lost'
+    where contact_id = new.id
+      and status = 'scheduled'::public.scheduled_message_status;
+
+    update public.tasks
+    set status = 'cancelled'::public.task_status
+    where contact_id = new.id
+      and status = 'open'::public.task_status;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.cleanup_contact_outcome_visit_work()
+from public, anon, authenticated;
+
+create trigger contacts_cleanup_outcome_visit_work
+after update of stage_id on public.contacts
+for each row
+execute function public.cleanup_contact_outcome_visit_work();
+
 alter table public.automation_messages enable row level security;
 alter table public.visits enable row level security;
 alter table public.tasks enable row level security;
@@ -1041,6 +1102,7 @@ declare
   visit_record public.visits%rowtype;
   contact_record public.contacts%rowtype;
   store_timezone text;
+  contact_stage_kind public.stage_system_kind;
   attended_stage_id uuid;
 begin
   select visit.*
@@ -1090,16 +1152,23 @@ begin
       message = 'Visit has not happened yet';
   end if;
 
-  select stage.id
-  into attended_stage_id
+  select stage.system_kind
+  into contact_stage_kind
   from public.pipeline_stages as stage
-  where stage.system_kind = 'attended'::public.stage_system_kind
-    and stage.active;
+  where stage.id = contact_record.stage_id;
 
-  if attended_stage_id is null then
-    raise exception using
-      errcode = '22023',
-      message = 'Attended stage must be active';
+  if contact_stage_kind is distinct from 'won'::public.stage_system_kind then
+    select stage.id
+    into attended_stage_id
+    from public.pipeline_stages as stage
+    where stage.system_kind = 'attended'::public.stage_system_kind
+      and stage.active;
+
+    if attended_stage_id is null then
+      raise exception using
+        errcode = '22023',
+        message = 'Attended stage must be active';
+    end if;
   end if;
 
   update public.visits
@@ -1112,10 +1181,12 @@ begin
   where visit_id = p_visit_id
     and status = 'scheduled'::public.scheduled_message_status;
 
-  perform public.move_contact_stage(
-    visit_record.contact_id,
-    attended_stage_id
-  );
+  if contact_stage_kind is distinct from 'won'::public.stage_system_kind then
+    perform public.move_contact_stage(
+      visit_record.contact_id,
+      attended_stage_id
+    );
+  end if;
 
   insert into public.activities (
     contact_id,

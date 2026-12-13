@@ -89,6 +89,14 @@ values
     false
   );
 
+insert into public.product_variants (id, product_id, color, quantity)
+values (
+  '00000000-0000-0000-0000-000000006012',
+  '00000000-0000-0000-0000-000000006010',
+  'T6 Visit Black',
+  2
+);
+
 insert into public.contacts (
   id,
   name,
@@ -209,6 +217,30 @@ values
     (select id from public.pipeline_stages where system_kind = 'negotiating'),
     'none',
     null
+  ),
+  (
+    '00000000-0000-0000-0000-000000006115',
+    'Won Visit Contact',
+    '+5511987654315',
+    (select id from public.pipeline_stages where system_kind = 'visit_scheduled'),
+    'user',
+    '00000000-0000-0000-0000-000000006001'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006116',
+    'Lost Visit Contact',
+    '+5511987654316',
+    (select id from public.pipeline_stages where system_kind = 'visit_scheduled'),
+    'user',
+    '00000000-0000-0000-0000-000000006001'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006117',
+    'Future Today No-Show Contact',
+    '+5511987654317',
+    (select id from public.pipeline_stages where system_kind = 'visit_scheduled'),
+    'user',
+    '00000000-0000-0000-0000-000000006001'
   );
 
 insert into public.holidays (date, label)
@@ -459,6 +491,46 @@ values
     'user',
     '00000000-0000-0000-0000-000000006001',
     true
+  ),
+  (
+    '00000000-0000-0000-0000-000000006205',
+    '00000000-0000-0000-0000-000000006117',
+    '00000000-0000-0000-0000-000000006001',
+    pg_catalog.now() + interval '5 minutes',
+    'scheduled',
+    'user',
+    '00000000-0000-0000-0000-000000006001',
+    true
+  ),
+  (
+    '00000000-0000-0000-0000-000000006206',
+    '00000000-0000-0000-0000-000000006115',
+    '00000000-0000-0000-0000-000000006001',
+    (
+      (
+        (current_setting('test.t6_1.today')::date - 1)::timestamp
+        + time '10:00'
+      ) at time zone 'America/Sao_Paulo'
+    ),
+    'scheduled',
+    'user',
+    '00000000-0000-0000-0000-000000006001',
+    true
+  ),
+  (
+    '00000000-0000-0000-0000-000000006207',
+    '00000000-0000-0000-0000-000000006116',
+    '00000000-0000-0000-0000-000000006001',
+    (
+      (
+        (current_setting('test.t6_1.today')::date - 1)::timestamp
+        + time '10:00'
+      ) at time zone 'America/Sao_Paulo'
+    ),
+    'scheduled',
+    'user',
+    '00000000-0000-0000-0000-000000006001',
+    true
   );
 
 insert into public.scheduled_messages (
@@ -491,6 +563,30 @@ values
     '00000000-0000-0000-0000-000000006202',
     'M6',
     pg_catalog.now() - interval '1 day'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006115',
+    '00000000-0000-0000-0000-000000006206',
+    'M5',
+    pg_catalog.now() + interval '1 day'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006115',
+    '00000000-0000-0000-0000-000000006206',
+    'M6',
+    pg_catalog.now() + interval '1 day'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006116',
+    '00000000-0000-0000-0000-000000006207',
+    'M5',
+    pg_catalog.now() + interval '1 day'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006116',
+    '00000000-0000-0000-0000-000000006207',
+    'M6',
+    pg_catalog.now() + interval '1 day'
   );
 
 insert into public.tasks (
@@ -518,6 +614,25 @@ values
     pg_catalog.now(),
     'manual'
   );
+
+insert into public.tasks (
+  id,
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at,
+  origin
+)
+values (
+  '00000000-0000-0000-0000-000000006303',
+  'Lost contact follow-up',
+  'call',
+  '00000000-0000-0000-0000-000000006116',
+  '00000000-0000-0000-0000-000000006001',
+  pg_catalog.now(),
+  'manual'
+);
 
 set local role authenticated;
 
@@ -1414,6 +1529,124 @@ select is(
   ),
   0,
   'old contact owner cannot read the no-show task'
+);
+
+select lives_ok(
+  $$
+    select public.mark_won(
+      '00000000-0000-0000-0000-000000006115',
+      '00000000-0000-0000-0000-000000006010',
+      '00000000-0000-0000-0000-000000006012',
+      1000,
+      'pix',
+      (pg_catalog.now() at time zone 'America/Sao_Paulo')::date
+    )
+  $$,
+  'mark_won succeeds with a scheduled visit'
+);
+
+select is(
+  (
+    select status
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006206'
+  ),
+  'scheduled'::public.visit_status,
+  'mark_won leaves the scheduled visit available for attendance'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.scheduled_messages
+    where visit_id = '00000000-0000-0000-0000-000000006206'
+      and status = 'cancelled'::public.scheduled_message_status
+      and skip_reason = 'contact_won'
+  ),
+  2,
+  'mark_won cancels scheduled visit messages'
+);
+
+select lives_ok(
+  $$
+    select public.mark_visit_attended(
+      '00000000-0000-0000-0000-000000006206'
+    )
+  $$,
+  'mark_visit_attended succeeds for a Won contact'
+);
+
+select is(
+  (
+    select status
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006206'
+  ),
+  'attended'::public.visit_status,
+  'Won contact visit is marked attended'
+);
+
+select is(
+  (
+    select stage.system_kind
+    from public.contacts as contact
+    join public.pipeline_stages as stage on stage.id = contact.stage_id
+    where contact.id = '00000000-0000-0000-0000-000000006115'
+  ),
+  'won'::public.stage_system_kind,
+  'mark_visit_attended keeps the contact Won'
+);
+
+select lives_ok(
+  $$
+    select public.mark_lost(
+      '00000000-0000-0000-0000-000000006116',
+      (select id from public.lost_reasons where system_kind = 'other')
+    )
+  $$,
+  'mark_lost succeeds with a scheduled visit and open task'
+);
+
+select is(
+  (
+    select status
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006207'
+  ),
+  'cancelled'::public.visit_status,
+  'mark_lost cancels the scheduled visit'
+);
+
+select is(
+  (
+    select cancel_reason
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000006207'
+  ),
+  'contact_lost',
+  'mark_lost records the visit contact_lost reason'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.scheduled_messages
+    where visit_id = '00000000-0000-0000-0000-000000006207'
+      and status = 'cancelled'::public.scheduled_message_status
+      and skip_reason = 'contact_lost'
+  ),
+  2,
+  'mark_lost cancels scheduled visit messages'
+);
+
+select is(
+  (
+    select status
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006303'
+  ),
+  'cancelled'::public.task_status,
+  'mark_lost cancels open contact tasks'
 );
 
 select throws_ok(
