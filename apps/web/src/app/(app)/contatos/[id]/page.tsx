@@ -71,7 +71,7 @@ export default async function ContactPage({
       .order('full_name'),
     supabase
       .from('pipeline_stages')
-      .select('id, name, phase, position, active')
+      .select('id, name, phase, position, active, system_kind')
       .order('phase')
       .order('position'),
     supabase

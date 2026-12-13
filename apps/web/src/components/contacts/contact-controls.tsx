@@ -24,6 +24,7 @@ import {
   updateContactStageAction,
 } from '@/app/(app)/contatos/actions';
 import type { FormActionState } from '@/lib/forms';
+import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type {
   ContactFormProfile,
@@ -50,10 +51,15 @@ export function ContactStageForm({
   stageId: string | null;
   stages: ContactFormStage[];
 }) {
+  const [selectedStageId, setSelectedStageId] = useState(stageId ?? 'none');
   const [state, onSubmit, pending] = useFormAction(
     updateContactStageAction.bind(null, contactId),
   );
   useRefreshOnSuccess(state);
+  const selectedStage = stages.find((stage) => stage.id === selectedStageId);
+  const selectableStages = stages.filter(
+    (stage) => !isTerminalPipelineStage(stage.system_kind),
+  );
 
   return (
     <form
@@ -63,15 +69,24 @@ export function ContactStageForm({
     >
       <div className="min-w-48 flex-1 space-y-2">
         <Label htmlFor="contact-stage">{ptBR.contacts.fields.stage}</Label>
-        <Select defaultValue={stageId ?? 'none'} name="stage_id">
+        <Select
+          defaultValue={stageId ?? 'none'}
+          name="stage_id"
+          onValueChange={setSelectedStageId}
+        >
           <SelectTrigger id="contact-stage">
-            <SelectValue placeholder={ptBR.contacts.fields.outsidePipeline} />
+            <SelectValue placeholder={ptBR.contacts.fields.outsidePipeline}>
+              {selectedStage &&
+              isTerminalPipelineStage(selectedStage.system_kind)
+                ? selectedStage.name
+                : undefined}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">
               {ptBR.contacts.fields.outsidePipeline}
             </SelectItem>
-            {stages.map((stage) => (
+            {selectableStages.map((stage) => (
               <SelectItem key={stage.id} value={stage.id}>
                 {stage.name}
               </SelectItem>

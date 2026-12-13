@@ -30,6 +30,7 @@ import type {
   ConversationStageOption,
   ConversationTagOption,
 } from '@/lib/conversations/page-data';
+import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type ContactPanelProps = {
@@ -96,6 +97,10 @@ function StageControl({
   const [value, setValue] = useState(stageId ?? 'none');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const selectedStage = stages.find((stage) => stage.id === value);
+  const selectableStages = stages.filter(
+    (stage) => !isTerminalPipelineStage(stage.system_kind),
+  );
 
   useEffect(() => setValue(stageId ?? 'none'), [stageId]);
 
@@ -123,13 +128,17 @@ function StageControl({
           aria-label={ptBR.conversations.contactPanel.stage}
           className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
         >
-          <SelectValue />
+          <SelectValue>
+            {selectedStage && isTerminalPipelineStage(selectedStage.system_kind)
+              ? selectedStage.name
+              : undefined}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="none">
             {ptBR.contacts.fields.outsidePipeline}
           </SelectItem>
-          {stages.map((stage) => (
+          {selectableStages.map((stage) => (
             <SelectItem key={stage.id} value={stage.id}>
               {stage.name}
             </SelectItem>

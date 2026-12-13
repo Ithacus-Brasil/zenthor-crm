@@ -42,6 +42,17 @@ function contactMutationError(error: SupabaseError, fallback: string) {
   return errorMessage(error, fallback);
 }
 
+function contactStageMutationError(error: SupabaseError) {
+  if (error?.code === '22023') {
+    return ptBR.contacts.errors.stageTerminal;
+  }
+  if (error?.code === '42501') {
+    return ptBR.contacts.errors.stageSaleRevert;
+  }
+
+  return errorMessage(error, ptBR.contacts.errors.stage);
+}
+
 function parseContactId(value: string) {
   const result = contactRecordIdSchema.safeParse(value);
   return result.success ? result.data : null;
@@ -208,15 +219,13 @@ export async function updateContactStageAction(
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('contacts')
-    .update({ stage_id: result.data.stage_id })
-    .eq('id', id)
-    .select('id')
-    .maybeSingle();
+  const { error } = await supabase.rpc('move_contact_stage', {
+    p_contact_id: id,
+    p_stage_id: result.data.stage_id as string,
+  });
 
-  if (error || !data) {
-    return { error: errorMessage(error, ptBR.contacts.errors.stage) };
+  if (error) {
+    return { error: contactStageMutationError(error) };
   }
 
   revalidateContact(id);

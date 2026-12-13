@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactPanel } from './contact-panel';
 import type { ConversationListRow } from '@/lib/conversations/query';
+import type { ConversationStageOption } from '@/lib/conversations/page-data';
 
 const {
   addContactTag,
@@ -67,10 +68,20 @@ function renderPanel({
   conversation = row,
   currentUserRoleKey = 'manager',
   canReassign = true,
+  stages = [
+    {
+      id: 'stage-1',
+      name: 'Contato',
+      phase: 'presales',
+      position: 1,
+      system_kind: 'new_lead',
+    },
+  ],
 }: {
   conversation?: ConversationListRow;
   currentUserRoleKey?: string;
   canReassign?: boolean;
+  stages?: ConversationStageOption[];
 } = {}) {
   const onContactUpdated = vi.fn();
   render(
@@ -83,14 +94,7 @@ function renderPanel({
         { id: 'product-1', brand: 'Zenthor', model: 'ZTX', version: 'Pro' },
       ]}
       profiles={[{ id: 'user-1', full_name: 'Ana' }]}
-      stages={[
-        {
-          id: 'stage-1',
-          name: 'Contato',
-          phase: 'presales',
-          position: 1,
-        },
-      ]}
+      stages={stages}
       tags={[
         { id: 'tag-1', name: 'Prioridade', color: '#123456' },
         { id: 'tag-2', name: 'Retorno', color: '#654321' },
@@ -115,6 +119,56 @@ describe('ContactPanel', () => {
     expect(
       screen.getByRole('button', { name: 'Remover etiqueta: Prioridade' }),
     ).not.toBeNull();
+  });
+
+  it('keeps terminal stage labels visible but hides them as options', async () => {
+    const conversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        stage_id: 'stage-won',
+      },
+    } as unknown as ConversationListRow;
+    renderPanel({
+      conversation,
+      stages: [
+        {
+          id: 'stage-1',
+          name: 'Contato',
+          phase: 'presales',
+          position: 1,
+          system_kind: 'new_lead',
+        },
+        {
+          id: 'stage-won',
+          name: 'Ganho',
+          phase: 'sales',
+          position: 8,
+          system_kind: 'won',
+        },
+        {
+          id: 'stage-lost',
+          name: 'Perdido',
+          phase: 'sales',
+          position: 9,
+          system_kind: 'lost',
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    const trigger = screen.getByRole('combobox', { name: 'Etapa' });
+
+    expect(trigger.textContent).toContain('Ganho');
+    await user.click(trigger);
+
+    expect(screen.getByRole('option', { name: 'Contato' })).not.toBeNull();
+    expect(screen.queryByRole('option', { name: 'Ganho' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Perdido' })).toBeNull();
+
+    updateStage.mockResolvedValue({ ok: true });
+    await user.click(screen.getByRole('option', { name: 'Contato' }));
+
+    expect(trigger.textContent).toContain('Contato');
   });
 
   it('saves a stage change and refreshes the conversation workspace', async () => {

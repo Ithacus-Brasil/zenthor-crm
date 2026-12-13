@@ -17,7 +17,7 @@ type TagRow = Database['public']['Tables']['tags']['Row'];
 
 export type ConversationStageOption = Pick<
   StageRow,
-  'id' | 'name' | 'phase' | 'position'
+  'id' | 'name' | 'phase' | 'position' | 'system_kind'
 >;
 export type ConversationProfileOption = Pick<ProfileRow, 'id' | 'full_name'>;
 export type ConversationProductOption = Pick<
@@ -153,7 +153,7 @@ export async function loadConversationWorkspaceData(
     fetchUnreadConversationCount(supabase, 'other').catch(() => null),
     supabase
       .from('pipeline_stages')
-      .select('id, name, phase, position')
+      .select('id, name, phase, position, system_kind')
       .eq('active', true)
       .order('phase')
       .order('position'),

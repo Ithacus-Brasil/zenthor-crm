@@ -917,6 +917,8 @@ export const ptBR = {
       invalidOriginal:
         'Não foi possível validar os dados carregados. Recarregue a página.',
       stage: 'Não foi possível atualizar a etapa.',
+      stageTerminal: 'Use Marcar como ganho/perdido para esta etapa.',
+      stageSaleRevert: 'Desfaça a venda antes de mover este contato.',
       assignee: 'Não foi possível atualizar o responsável.',
       tag: 'Não foi possível atualizar as etiquetas.',
       note: 'Não foi possível adicionar a nota.',

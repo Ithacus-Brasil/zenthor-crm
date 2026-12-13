@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatPhoneBR } from '@zenthor/core';
+import type { Database } from '@zenthor/db';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,6 +20,7 @@ import {
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { useFormAction } from '@/components/forms/use-form-action';
 import type { FormActionState } from '@/lib/forms';
+import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type SourceType = 'seeds' | 'nets' | 'spears';
@@ -38,6 +40,7 @@ export type ContactFormProduct = {
 export type ContactFormStage = {
   id: string;
   name: string;
+  system_kind: Database['public']['Enums']['stage_system_kind'] | null;
 };
 
 export type ContactFormProfile = {
@@ -120,6 +123,13 @@ export function ContactForm({
   submitLabel?: string;
 }) {
   const router = useRouter();
+  const [selectedStageId, setSelectedStageId] = useState(
+    initial?.stage_id ?? 'none',
+  );
+  const selectedStage = stages.find((stage) => stage.id === selectedStageId);
+  const selectableStages = stages.filter(
+    (stage) => !isTerminalPipelineStage(stage.system_kind),
+  );
   const [state, onSubmit, pending] = useFormAction(action);
   const [sourceType, setSourceType] = useState(initial?.source_type ?? 'none');
   const [sourceDetailId, setSourceDetailId] = useState(
@@ -264,17 +274,23 @@ export function ContactForm({
               <Select
                 defaultValue={initial?.stage_id ?? 'none'}
                 name="stage_id"
+                onValueChange={setSelectedStageId}
               >
                 <SelectTrigger id="stage_id">
                   <SelectValue
                     placeholder={ptBR.contacts.fields.outsidePipeline}
-                  />
+                  >
+                    {selectedStage &&
+                    isTerminalPipelineStage(selectedStage.system_kind)
+                      ? selectedStage.name
+                      : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
                     {ptBR.contacts.fields.outsidePipeline}
                   </SelectItem>
-                  {stages.map((stage) => (
+                  {selectableStages.map((stage) => (
                     <SelectItem key={stage.id} value={stage.id}>
                       {stage.name}
                     </SelectItem>
