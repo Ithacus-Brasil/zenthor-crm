@@ -1587,6 +1587,51 @@ export type Database = {
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
+      edit_outbound_message: {
+        Args: { p_body: string; p_message_id: string };
+        Returns: {
+          ad_referral: Json | null;
+          attempts: number;
+          body: string | null;
+          caption: string | null;
+          channel_id: string;
+          client_id: string | null;
+          conversation_id: string;
+          created_at: string;
+          direction: Database['public']['Enums']['message_direction'];
+          edited_at: string | null;
+          edited_body_history: NonNullable<Json>;
+          error: string | null;
+          id: string;
+          imported: boolean;
+          location: Json | null;
+          media_duration_s: number | null;
+          media_file_name: string | null;
+          media_mime: string | null;
+          media_path: string | null;
+          media_size: number | null;
+          media_status: Database['public']['Enums']['media_status'];
+          next_attempt_at: string | null;
+          provider_message_id: string | null;
+          quoted_message_id: string | null;
+          quoted_provider_message_id: string | null;
+          sender_kind: Database['public']['Enums']['sender_kind'];
+          sender_user_id: string | null;
+          seq: number;
+          source_media_id: string | null;
+          status: Database['public']['Enums']['message_status'];
+          transcript: string | null;
+          type: Database['public']['Enums']['message_type'];
+          updated_at: string;
+          wa_timestamp: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'messages';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       enqueue_job: {
         Args: {
           p_idempotency_key?: string;
@@ -1629,6 +1674,7 @@ export type Database = {
           p_cursor_at?: string;
           p_cursor_id?: string;
           p_focus?: string;
+          p_inbox?: Database['public']['Enums']['inbox_kind'];
           p_limit?: number;
           p_phone_digits?: string;
           p_query?: string;
@@ -1670,6 +1716,17 @@ export type Database = {
         Args: { p_message_id: string };
         Returns: undefined;
       };
+      set_conversation_ai_paused: {
+        Args: { p_conversation_id: string; p_paused: boolean };
+        Returns: undefined;
+      };
+      set_conversation_inbox: {
+        Args: {
+          p_conversation_id: string;
+          p_inbox: Database['public']['Enums']['inbox_kind'];
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       activity_type:
@@ -1687,7 +1744,10 @@ export type Database = {
         | 'note'
         | 'opt_out'
         | 'ai_handoff'
-        | 'field_changed';
+        | 'field_changed'
+        | 'ai_paused'
+        | 'ai_resumed'
+        | 'inbox_changed';
       actor_kind: 'user' | 'ai' | 'system';
       assignee_kind: 'none' | 'ai' | 'user';
       channel_command: 'connect' | 'reconnect' | 'logout';
@@ -1892,6 +1952,9 @@ export const Constants = {
         'opt_out',
         'ai_handoff',
         'field_changed',
+        'ai_paused',
+        'ai_resumed',
+        'inbox_changed',
       ],
       actor_kind: ['user', 'ai', 'system'],
       assignee_kind: ['none', 'ai', 'user'],

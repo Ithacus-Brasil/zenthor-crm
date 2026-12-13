@@ -109,6 +109,10 @@ cross join lateral (
   where label = 'WhatsApp principal'
 ) as channel;
 
+update public.conversations
+set ai_paused = true
+where id = 'f7210000-0000-4000-8000-000000000001';
+
 insert into public.messages (
   id,
   conversation_id,
@@ -117,7 +121,8 @@ insert into public.messages (
   sender_user_id,
   type,
   body,
-  status
+  status,
+  imported
 )
 values
   (
@@ -128,7 +133,8 @@ values
     'f7200000-0000-4000-8000-000000000001',
     'text',
     'Own message',
-    'sent'
+    'sent',
+    true
   ),
   (
     'f7220000-0000-4000-8000-000000000002',
@@ -138,7 +144,8 @@ values
     null,
     'text',
     'Other seller message',
-    'received'
+    'received',
+    false
   ),
   (
     'f7220000-0000-4000-8000-000000000003',
@@ -148,7 +155,8 @@ values
     null,
     'text',
     'Unassigned message',
-    'received'
+    'received',
+    false
   );
 
 update public.conversations
@@ -658,12 +666,10 @@ select throws_ok(
 select lives_ok(
   $$
     update public.conversations
-    set inbox = 'other',
-        ai_paused = true,
-        unread_count = 0
+    set unread_count = 0
     where id = 'f7210000-0000-4000-8000-000000000001'
   $$,
-  'seller can update inbox, AI pause, and unread count'
+  'seller can update unread count'
 );
 
 select results_eq(
@@ -672,8 +678,8 @@ select results_eq(
     from public.conversations
     where id = 'f7210000-0000-4000-8000-000000000001'
   $$,
-  $$ values ('other'::text, true, 0) $$,
-  'conversation column updates are saved'
+  $$ values ('sales'::text, true, 0) $$,
+  'unread count is saved without changing inbox or AI pause'
 );
 
 select ok(

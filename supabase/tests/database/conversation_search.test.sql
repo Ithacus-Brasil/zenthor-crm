@@ -139,7 +139,7 @@ select is(
     select procedure.prosecdef
     from pg_catalog.pg_proc as procedure
     where procedure.oid =
-      'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer)'::pg_catalog.regprocedure
+      'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer,public.inbox_kind)'::pg_catalog.regprocedure
   ),
   false,
   'list_conversation_page_ids runs as the authenticated caller'
@@ -148,12 +148,12 @@ select is(
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer)',
+    'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer,public.inbox_kind)',
     'EXECUTE'
   )
   and not has_function_privilege(
     'anon',
-    'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer)',
+    'public.list_conversation_page_ids(text,text,text,uuid,boolean,text,uuid,public.source_type,timestamptz,uuid,integer,public.inbox_kind)',
     'EXECUTE'
   ),
   'only authenticated users can execute conversation list search'
