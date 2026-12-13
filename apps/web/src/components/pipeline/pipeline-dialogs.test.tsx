@@ -107,9 +107,9 @@ describe('WonDialog', () => {
     });
     expect(installments.hasAttribute('disabled')).toBe(true);
     expect(
-      (screen.getByRole('radio', { name: 'Pix' }) as HTMLInputElement).checked,
-    ).toBe(false);
-    await user.click(screen.getByRole('radio', { name: 'Cartão de crédito' }));
+      screen.getByRole('button', { name: 'Pix' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Cartão de crédito' }));
     expect(installments.hasAttribute('disabled')).toBe(false);
   });
 
@@ -128,7 +128,7 @@ describe('WonDialog', () => {
     const confirmButton = screen.getByRole('button', {
       name: 'Confirmar venda',
     });
-    await user.click(screen.getByRole('radio', { name: 'Entrada + cartão' }));
+    await user.click(screen.getByRole('button', { name: 'Entrada + cartão' }));
     expect(confirmButton.hasAttribute('disabled')).toBe(true);
 
     await user.type(screen.getByLabelText('Entrada'), 'R$ 100,00');
@@ -151,6 +151,18 @@ describe('LostDialog', () => {
     );
 
     await user.click(screen.getByRole('radio', { name: 'Preço' }));
+    const selectedReason = screen.getByRole('radio', {
+      name: 'Preço',
+    }) as HTMLInputElement;
+    expect(selectedReason.checked).toBe(true);
+    expect(selectedReason.nextElementSibling?.className).toContain(
+      'border-2 border-marinho',
+    );
+    expect(
+      selectedReason.nextElementSibling?.querySelector(
+        '[aria-hidden="true"] span',
+      )?.className,
+    ).toContain('bg-marinho');
     expect(
       screen.getByLabelText('Quanto o cliente esperava pagar?'),
     ).not.toBeNull();

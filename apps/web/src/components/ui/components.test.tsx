@@ -215,6 +215,32 @@ describe('shared UI components', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('submits an associated form from the Modal confirmation button', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+
+    render(
+      <Modal
+        confirmForm="modal-submit-form"
+        confirmType="submit"
+        onOpenChange={vi.fn()}
+        open
+        title="Registrar venda"
+      >
+        <form
+          id="modal-submit-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        />
+      </Modal>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
   it('restores focus to the opener after closing with Escape', async () => {
     function ModalWithOpener() {
       const [open, setOpen] = useState(false);

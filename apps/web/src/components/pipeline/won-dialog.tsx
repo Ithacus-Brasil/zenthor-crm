@@ -9,18 +9,10 @@ import {
   type FormEvent,
 } from 'react';
 import { markWonAction } from '@/app/(app)/pipeline/actions';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioCard } from '@/components/ui/radio-card';
+import { InfoStrip, Modal } from '@/components/ui/modal';
 import {
   Select,
   SelectContent,
@@ -156,232 +148,234 @@ export function WonDialog({
   const error = clientError ?? state?.error;
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-w-[760px]">
-        <DialogHeader>
-          <DialogTitle>Marcar como ganho</DialogTitle>
-          <DialogDescription>{contactSubtitle(contact)}</DialogDescription>
-        </DialogHeader>
-        <form action={formAction} className="space-y-4" onSubmit={handleSubmit}>
-          <input name="product_id" type="hidden" value={productId} />
-          <input name="variant_id" type="hidden" value={variantId} />
-          <input name="value" type="hidden" value={saleValue} />
-          <input name="down_payment" type="hidden" value={downPayment} />
-          <input name="payment_method" type="hidden" value={paymentMethod} />
-          <input
-            name="installments"
-            type="hidden"
-            value={isCardPayment ? installments : ''}
-          />
-          <input name="delivery_type" type="hidden" value={deliveryType} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="won-product">Modelo vendido *</Label>
-              <Select onValueChange={selectProduct} value={productId || 'none'}>
-                <SelectTrigger aria-label="Modelo vendido" id="won-product">
-                  <SelectValue placeholder="Selecione o modelo" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Selecione o modelo</SelectItem>
-                  {products.map((product) => (
-                    <SelectItem key={product.id} value={product.id}>
-                      {product.brand} {product.model}
-                      {product.version ? ` ${product.version}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-variant">Cor *</Label>
-              <Select
-                onValueChange={(value) =>
-                  setVariantId(value === 'none' ? '' : value)
-                }
-                value={variantId || 'none'}
-              >
-                <SelectTrigger
-                  aria-label="Cor"
-                  disabled={!selectedProduct}
-                  id="won-variant"
-                >
-                  <SelectValue placeholder="Selecione a cor" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Selecione a cor</SelectItem>
-                  {variants.map((variant) => (
-                    <SelectItem
-                      disabled={variant.quantity < 1}
-                      key={variant.id}
-                      value={variant.id}
-                    >
-                      {variant.quantity > 0
-                        ? `${variant.color} · ${variant.quantity} no estoque`
-                        : `${variant.color} · sem estoque`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-value">Valor total da venda *</Label>
-              <Input
-                autoComplete="off"
-                id="won-value"
-                inputMode="decimal"
-                onChange={(event) => setSaleValue(event.target.value)}
-                placeholder="R$ 0,00"
-                value={saleValue}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-down-payment">Entrada</Label>
-              <Input
-                autoComplete="off"
-                id="won-down-payment"
-                inputMode="decimal"
-                onChange={(event) => setDownPayment(event.target.value)}
-                placeholder="R$ 0,00"
-                value={downPayment}
-              />
-              <p className="text-meta text-texto2">
-                Deixe em branco se não houve entrada
-              </p>
-            </div>
-          </div>
-
+    <Modal
+      cancelDisabled={pending}
+      confirmDisabled={pending || !canSubmit}
+      confirmForm="won-sale-form"
+      confirmLabel={pending ? 'Salvando…' : 'Confirmar venda'}
+      confirmType="submit"
+      onOpenChange={onOpenChange}
+      open={open}
+      scrollableBody
+      subtitle={contactSubtitle(contact)}
+      title="Marcar como ganho"
+    >
+      <form
+        action={formAction}
+        className="space-y-4"
+        id="won-sale-form"
+        onSubmit={handleSubmit}
+      >
+        <input name="product_id" type="hidden" value={productId} />
+        <input name="variant_id" type="hidden" value={variantId} />
+        <input name="value" type="hidden" value={saleValue} />
+        <input name="down_payment" type="hidden" value={downPayment} />
+        <input name="payment_method" type="hidden" value={paymentMethod} />
+        <input
+          name="installments"
+          type="hidden"
+          value={isCardPayment ? installments : ''}
+        />
+        <input name="delivery_type" type="hidden" value={deliveryType} />
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label>Forma de pagamento *</Label>
-            <RadioCard
-              ariaLabel="Forma de pagamento"
-              name="payment-method-choice"
-              onValueChange={(value) => {
-                setPaymentMethod(value);
-                setClientError(null);
-              }}
-              options={[
-                { value: 'credit_card', label: 'Cartão de crédito' },
-                { value: 'pix', label: 'Pix' },
-                { value: 'cash', label: 'Dinheiro' },
-                { value: 'down_payment_card', label: 'Entrada + cartão' },
-              ]}
-              required
-              value={paymentMethod}
-            />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="won-installments">Parcelas no cartão</Label>
-              <Select
-                disabled={!isCardPayment}
-                onValueChange={setInstallments}
-                value={installments}
-              >
-                <SelectTrigger
-                  aria-label="Parcelas no cartão"
-                  disabled={!isCardPayment}
-                  id="won-installments"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.from({ length: 24 }, (_, index) => {
-                    const value = String(index + 1);
-                    return (
-                      <SelectItem key={value} value={value}>
-                        {value}x
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-sale-date">Data da venda *</Label>
-              <Input
-                id="won-sale-date"
-                max={saoPauloToday()}
-                name="sale_date"
-                onChange={(event) => setSaleDate(event.target.value)}
-                required
-                type="date"
-                value={saleDate}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-delivery-type">Entrega</Label>
-              <Select
-                onValueChange={(value) =>
-                  setDeliveryType(value === 'none' ? '' : value)
-                }
-                value={deliveryType || 'none'}
-              >
-                <SelectTrigger aria-label="Entrega" id="won-delivery-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Não informado</SelectItem>
-                  <SelectItem value="store_pickup">Retirada na loja</SelectItem>
-                  <SelectItem value="home_delivery">Entrega em casa</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="won-delivery-date">Data da entrega</Label>
-              <Input
-                id="won-delivery-date"
-                min={saleDate}
-                onChange={(event) => setDeliveryDate(event.target.value)}
-                type="date"
-                value={deliveryDate}
-              />
-            </div>
+            <Label htmlFor="won-product">Modelo vendido *</Label>
+            <Select onValueChange={selectProduct} value={productId || 'none'}>
+              <SelectTrigger aria-label="Modelo vendido" id="won-product">
+                <SelectValue placeholder="Selecione o modelo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Selecione o modelo</SelectItem>
+                {products.map((product) => (
+                  <SelectItem key={product.id} value={product.id}>
+                    {product.brand} {product.model}
+                    {product.version ? ` ${product.version}` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="won-note">Observação</Label>
-            <textarea
-              className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
-              id="won-note"
-              maxLength={1000}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Ex.: cliente leva o capacete de brinde"
-              value={note}
+            <Label htmlFor="won-variant">Cor *</Label>
+            <Select
+              onValueChange={(value) =>
+                setVariantId(value === 'none' ? '' : value)
+              }
+              value={variantId || 'none'}
+            >
+              <SelectTrigger
+                aria-label="Cor"
+                disabled={!selectedProduct}
+                id="won-variant"
+              >
+                <SelectValue placeholder="Selecione a cor" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Selecione a cor</SelectItem>
+                {variants.map((variant) => (
+                  <SelectItem
+                    disabled={variant.quantity < 1}
+                    key={variant.id}
+                    value={variant.id}
+                  >
+                    {variant.quantity > 0
+                      ? `${variant.color} · ${variant.quantity} no estoque`
+                      : `${variant.color} · sem estoque`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="won-value">Valor total da venda *</Label>
+            <Input
+              autoComplete="off"
+              id="won-value"
+              inputMode="decimal"
+              onChange={(event) => setSaleValue(event.target.value)}
+              placeholder="R$ 0,00"
+              value={saleValue}
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="won-down-payment">Entrada</Label>
+            <Input
+              autoComplete="off"
+              id="won-down-payment"
+              inputMode="decimal"
+              onChange={(event) => setDownPayment(event.target.value)}
+              placeholder="R$ 0,00"
+              value={downPayment}
+            />
+            <p className="text-meta text-texto2">
+              Deixe em branco se não houve entrada
+            </p>
+          </div>
+        </div>
 
+        <div className="space-y-2">
+          <Label>Forma de pagamento *</Label>
           <div
-            className="rounded-control bg-faixa px-3 py-2.5 text-[13px] text-marinho"
-            role="status"
+            aria-label="Forma de pagamento"
+            className="flex flex-nowrap gap-2"
+            role="group"
           >
+            {[
+              { value: 'credit_card', label: 'Cartão de crédito' },
+              { value: 'pix', label: 'Pix' },
+              { value: 'cash', label: 'Dinheiro' },
+              { value: 'down_payment_card', label: 'Entrada + cartão' },
+            ].map(({ value, label }) => (
+              <Chip
+                key={value}
+                onClick={() => {
+                  setPaymentMethod(value);
+                  setClientError(null);
+                }}
+                selected={paymentMethod === value}
+              >
+                {label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="won-installments">Parcelas no cartão</Label>
+            <Select
+              disabled={!isCardPayment}
+              onValueChange={setInstallments}
+              value={installments}
+            >
+              <SelectTrigger
+                aria-label="Parcelas no cartão"
+                disabled={!isCardPayment}
+                id="won-installments"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: 24 }, (_, index) => {
+                  const value = String(index + 1);
+                  return (
+                    <SelectItem key={value} value={value}>
+                      {value}x
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="won-sale-date">Data da venda *</Label>
+            <Input
+              id="won-sale-date"
+              max={saoPauloToday()}
+              name="sale_date"
+              onChange={(event) => setSaleDate(event.target.value)}
+              required
+              type="date"
+              value={saleDate}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="won-delivery-type">Entrega</Label>
+            <Select
+              onValueChange={(value) =>
+                setDeliveryType(value === 'none' ? '' : value)
+              }
+              value={deliveryType || 'none'}
+            >
+              <SelectTrigger aria-label="Entrega" id="won-delivery-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Não informado</SelectItem>
+                <SelectItem value="store_pickup">Retirada na loja</SelectItem>
+                <SelectItem value="home_delivery">Entrega em casa</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="won-delivery-date">Data da entrega</Label>
+            <Input
+              id="won-delivery-date"
+              min={saleDate}
+              onChange={(event) => setDeliveryDate(event.target.value)}
+              type="date"
+              value={deliveryDate}
+            />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="won-note">Observação</Label>
+          <textarea
+            className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+            id="won-note"
+            maxLength={1000}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Ex.: cliente leva o capacete de brinde"
+            value={note}
+          />
+        </div>
+
+        {error ? (
+          <p className="text-sm text-alerta" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <InfoStrip>
+          <div role="status">
             Ao confirmar, o estoque da {selectedProduct?.model ?? 'modelo'}{' '}
             {selectedVariant?.color ?? 'cor'} passa de{' '}
             {selectedVariant?.quantity ?? 0} para{' '}
             {Math.max(0, (selectedVariant?.quantity ?? 0) - 1)} e o negócio vai
             para Ganho.
           </div>
-
-          {error ? (
-            <p className="text-sm text-alerta" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <DialogFooter>
-            <Button
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-              type="button"
-              variant="outline"
-            >
-              Cancelar
-            </Button>
-            <Button disabled={pending || !canSubmit} type="submit">
-              {pending ? 'Salvando…' : 'Confirmar venda'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </InfoStrip>
+      </form>
+    </Modal>
   );
 }

@@ -9,18 +9,9 @@ import {
   type FormEvent,
 } from 'react';
 import { markLostAction } from '@/app/(app)/pipeline/actions';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioCard } from '@/components/ui/radio-card';
+import { InfoStrip, Modal } from '@/components/ui/modal';
 import {
   Select,
   SelectContent,
@@ -30,6 +21,7 @@ import {
 } from '@/components/ui/select';
 import { lostContactSchema } from '@/lib/pipeline/schemas';
 import { saoPauloToday } from '@/lib/pipeline/board';
+import { cn } from '@/lib/utils';
 import type {
   PipelineCardData,
   PipelineLostReasonOption,
@@ -120,6 +112,10 @@ export function LostDialog({
   };
   const validation = lostContactSchema.safeParse(values);
   const requiresVariant = selectedReason?.system_kind === 'unavailable';
+  const hasReasonFields =
+    selectedReason?.system_kind === 'price' ||
+    selectedReason?.system_kind === 'bought_elsewhere' ||
+    requiresVariant;
   const canSubmit =
     validation.success &&
     Boolean(selectedReason) &&
@@ -186,42 +182,85 @@ export function LostDialog({
   const error = clientError ?? state?.error;
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-w-[680px]">
-        <DialogHeader>
-          <DialogTitle>Marcar como perdido</DialogTitle>
-          <DialogDescription>{contactSubtitle(contact)}</DialogDescription>
-        </DialogHeader>
-        <form action={formAction} className="space-y-4" onSubmit={handleSubmit}>
-          <input name="reason_id" type="hidden" value={reasonId} />
-          <input name="expected_price" type="hidden" value={expectedPrice} />
-          <input name="where" type="hidden" value={where} />
-          <input name="variant_id" type="hidden" value={variantId} />
-          <input
-            name="back_in_stock_alert"
-            type="hidden"
-            value={backInStockAlert ? 'true' : 'false'}
-          />
-          <input name="recovery_date" type="hidden" value={recoveryDate} />
-          <input name="comment" type="hidden" value={comment} />
+    <Modal
+      cancelDisabled={pending}
+      confirmDisabled={pending || !canSubmit}
+      confirmForm="lost-contact-form"
+      confirmLabel={pending ? 'Salvando…' : 'Marcar como perdido'}
+      confirmType="submit"
+      onOpenChange={onOpenChange}
+      open={open}
+      scrollableBody
+      subtitle={contactSubtitle(contact)}
+      title="Marcar como perdido"
+    >
+      <form
+        action={formAction}
+        className="space-y-4"
+        id="lost-contact-form"
+        onSubmit={handleSubmit}
+      >
+        <input name="reason_id" type="hidden" value={reasonId} />
+        <input name="expected_price" type="hidden" value={expectedPrice} />
+        <input name="where" type="hidden" value={where} />
+        <input name="variant_id" type="hidden" value={variantId} />
+        <input
+          name="back_in_stock_alert"
+          type="hidden"
+          value={backInStockAlert ? 'true' : 'false'}
+        />
+        <input name="recovery_date" type="hidden" value={recoveryDate} />
+        <input name="comment" type="hidden" value={comment} />
 
-          <div className="space-y-2">
-            <Label>Motivo *</Label>
-            <RadioCard
-              ariaLabel="Motivo da perda"
-              name="reason-choice"
-              onValueChange={changeReason}
-              options={reasons.map(({ id, label }) => ({ value: id, label }))}
-              required
-              value={reasonId}
-            />
-          </div>
+        <div className="space-y-2">
+          <Label>Motivo *</Label>
+          <fieldset
+            aria-label="Motivo da perda"
+            className="grid gap-2 sm:grid-cols-2"
+            role="radiogroup"
+          >
+            {reasons.map(({ id, label }) => {
+              const selected = reasonId === id;
+              return (
+                <label className="cursor-pointer" key={id}>
+                  <input
+                    checked={selected}
+                    className="peer sr-only"
+                    name="reason-choice"
+                    onChange={() => changeReason(id)}
+                    required
+                    type="radio"
+                    value={id}
+                  />
+                  <span
+                    className={`flex min-h-10 items-center gap-2 rounded-control bg-branco px-3 py-2 text-[13px] text-marinho transition-colors ${
+                      selected ? 'border-2 border-marinho' : 'border border-fio'
+                    } peer-focus-visible:ring-2 peer-focus-visible:ring-marinho`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-[18px] shrink-0 items-center justify-center rounded-full border ${
+                        selected ? 'border-marinho' : 'border-fio'
+                      }`}
+                    >
+                      {selected ? (
+                        <span className="size-2 rounded-full bg-marinho" />
+                      ) : null}
+                    </span>
+                    <span>{label}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+        </div>
 
-          {selectedReason ? (
-            <section className="space-y-3 rounded-control bg-fundo p-3">
-              <h3 className="text-label">
-                Para o motivo &quot;{selectedReason.label}&quot;
-              </h3>
+        {selectedReason ? (
+          <section className="space-y-3 rounded-control bg-fundo p-3">
+            <h3 className="text-label">
+              Para o motivo &quot;{selectedReason.label}&quot;
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
               {selectedReason.system_kind === 'price' ? (
                 <div className="space-y-2">
                   <Label htmlFor="lost-expected-price">
@@ -290,7 +329,9 @@ export function LostDialog({
                 </div>
               ) : null}
 
-              <div className="space-y-2">
+              <div
+                className={cn('space-y-2', !hasReasonFields && 'sm:col-span-2')}
+              >
                 <Label htmlFor="lost-recovery">Retomar contato em</Label>
                 <Select
                   onValueChange={(value) => {
@@ -337,49 +378,30 @@ export function LostDialog({
                   />
                 ) : null}
               </div>
-            </section>
-          ) : null}
+            </div>
+          </section>
+        ) : null}
 
-          <div className="space-y-2">
-            <Label htmlFor="lost-comment">Comentário (opcional)</Label>
-            <textarea
-              className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
-              id="lost-comment"
-              maxLength={1000}
-              onChange={(event) => setComment(event.target.value)}
-              placeholder="O que o cliente disse?"
-              value={comment}
-            />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="lost-comment">Comentário (opcional)</Label>
+          <textarea
+            className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+            id="lost-comment"
+            maxLength={1000}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder="O que o cliente disse?"
+            value={comment}
+          />
+        </div>
 
-          <div
-            className="rounded-control bg-faixa px-3 py-2.5 text-[13px] text-marinho"
-            role="status"
-          >
-            Ao confirmar, o negócio vai para Perdido.
-          </div>
+        {error ? (
+          <p className="text-sm text-alerta" role="alert">
+            {error}
+          </p>
+        ) : null}
 
-          {error ? (
-            <p className="text-sm text-alerta" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <DialogFooter>
-            <Button
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-              type="button"
-              variant="outline"
-            >
-              Cancelar
-            </Button>
-            <Button disabled={pending || !canSubmit} type="submit">
-              {pending ? 'Salvando…' : 'Marcar como perdido'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <InfoStrip>Ao confirmar, o negócio vai para Perdido.</InfoStrip>
+      </form>
+    </Modal>
   );
 }

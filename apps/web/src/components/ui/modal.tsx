@@ -40,29 +40,36 @@ function ModalHeader({ subtitle, title }: ModalHeaderProps) {
 }
 
 type ModalFooterProps = {
+  cancelDisabled?: boolean;
   cancelLabel?: string;
   confirmDisabled?: boolean;
+  confirmForm?: string;
   confirmLabel?: string;
+  confirmType?: 'button' | 'reset' | 'submit';
   onConfirm?: () => void;
 };
 
 function ModalFooter({
+  cancelDisabled = false,
   cancelLabel = 'Cancelar',
   confirmDisabled = false,
+  confirmForm,
   confirmLabel = 'Salvar',
+  confirmType = 'button',
   onConfirm,
 }: ModalFooterProps) {
   return (
     <DialogFooterBase>
       <DialogClose asChild>
-        <Button type="button" variant="secondary">
+        <Button disabled={cancelDisabled} type="button" variant="secondary">
           {cancelLabel}
         </Button>
       </DialogClose>
       <Button
         disabled={confirmDisabled}
+        form={confirmForm}
         onClick={onConfirm}
-        type="button"
+        type={confirmType}
         variant="primary"
       >
         {confirmLabel}
@@ -94,10 +101,13 @@ function InfoStrip({ children }: InfoStripProps) {
 }
 
 type ModalProps = {
+  cancelDisabled?: boolean;
   cancelLabel?: string;
   children: ReactNode;
   confirmDisabled?: boolean;
+  confirmForm?: string;
   confirmLabel?: string;
+  confirmType?: 'button' | 'reset' | 'submit';
   info?: ReactNode;
   onConfirm?: () => void;
   onOpenChange: (open: boolean) => void;
@@ -109,10 +119,13 @@ type ModalProps = {
 };
 
 function Modal({
+  cancelDisabled,
   cancelLabel,
   children,
   confirmDisabled,
+  confirmForm,
   confirmLabel,
+  confirmType,
   info,
   onConfirm,
   onOpenChange,
@@ -163,9 +176,12 @@ function Modal({
         )}
         <div className={scrollableBody ? 'shrink-0' : undefined}>
           <ModalFooter
+            cancelDisabled={cancelDisabled}
             cancelLabel={cancelLabel}
             confirmDisabled={confirmDisabled}
+            confirmForm={confirmForm}
             confirmLabel={confirmLabel}
+            confirmType={confirmType}
             onConfirm={onConfirm}
           />
         </div>
