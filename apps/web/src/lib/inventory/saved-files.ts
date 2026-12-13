@@ -125,8 +125,7 @@ export function savedFileTypeLabel(file: Pick<SavedFileLike, 'kind' | 'mime'>) {
     return ptBR.inventory.savedFiles.fileTypeLocation;
   if (file.mime === 'application/pdf')
     return ptBR.inventory.savedFiles.fileTypePdf;
-  if (file.mime === 'text/plain')
-    return ptBR.inventory.savedFiles.fileTypeText;
+  if (file.mime === 'text/plain') return ptBR.inventory.savedFiles.fileTypeText;
   if (
     file.mime ===
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -209,9 +208,7 @@ export function parseSavedCoordinate(value: unknown): number | null {
 }
 
 function coordinatesFrom(value: string) {
-  const match = value.match(
-    /(-?\d+(?:[.,]\d+)?)\s*,\s*(-?\d+(?:[.,]\d+)?)/,
-  );
+  const match = value.match(/(-?\d+(?:[.,]\d+)?)\s*,\s*(-?\d+(?:[.,]\d+)?)/);
   if (!match) return null;
 
   const latitude = parseSavedCoordinate(match[1]);

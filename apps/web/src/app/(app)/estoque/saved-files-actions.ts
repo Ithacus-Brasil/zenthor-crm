@@ -133,7 +133,8 @@ export async function registerSavedFileAction(
   let storedObject: { size?: number; contentType?: string } | null = null;
   let infoError: { message: string } | null = null;
   try {
-    ({ data: storedObject, error: infoError } = await storage.info(storagePath));
+    ({ data: storedObject, error: infoError } =
+      await storage.info(storagePath));
   } catch {
     await removeUploadedFile(cleanupPath);
     return { ok: false, error: ptBR.inventory.savedFiles.uploadError };

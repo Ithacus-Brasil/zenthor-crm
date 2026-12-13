@@ -25,6 +25,9 @@ const {
 
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser }));
+vi.mock('@/lib/inventory/saved-files-server', () => ({
+  getSavedFilesPickerData: vi.fn(),
+}));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient }));
 vi.mock('@/lib/supabase/server', () => ({ createClient }));
 

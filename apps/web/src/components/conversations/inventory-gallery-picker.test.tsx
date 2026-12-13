@@ -28,6 +28,7 @@ vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  loadGalleryMock.mockReset();
   loadSavedFilesMock.mockReset().mockResolvedValue([]);
   vi.useRealTimers();
 });
@@ -190,16 +191,19 @@ describe('InventoryGalleryPicker', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Arquivos salvos' }));
-    await screen.findByText('Fotos dos modelos');
-    expect(container.querySelector('img')).not.toBeNull();
+    const photoButton = await screen.findByRole('button', {
+      name: 'ZTX · Geral, foto 1',
+    });
+    const image = photoButton.querySelector('img');
+    expect(image).not.toBeNull();
 
-    fireEvent.error(container.querySelector('img')!);
+    fireEvent.error(image!);
     await waitFor(() => expect(loadGalleryMock).toHaveBeenCalledTimes(2));
     await act(async () => {
       finishRefresh?.(library);
       await Promise.resolve();
     });
-    fireEvent.error(container.querySelector('img')!);
+    fireEvent.error(image!);
 
     expect(loadGalleryMock).toHaveBeenCalledTimes(2);
   });
@@ -262,9 +266,7 @@ describe('InventoryGalleryPicker', () => {
     fireEvent.click(
       await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
     );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'ZTX Premium' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'ZTX Premium' }));
 
     expect(screen.getByText('Todos os modelos')).not.toBeNull();
     expect(

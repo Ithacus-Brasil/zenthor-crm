@@ -81,10 +81,7 @@ const library: MediaLibrary = [
 describe('gallery media', () => {
   it('matches every normalized search token across item labels and types', () => {
     expect(
-      matchesPickerSearch(
-        'ZTX Premium',
-        'Ficha ZTX / Premium Texto',
-      ),
+      matchesPickerSearch('ZTX Premium', 'Ficha ZTX / Premium Texto'),
     ).toBe(true);
     expect(matchesPickerSearch('PREMÍUM texto', 'ZTX / Premium Texto')).toBe(
       true,

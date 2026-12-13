@@ -34,7 +34,10 @@ vi.mock('@/lib/conversations/media-upload', () => ({
   uploadConversationMedia: upload,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 function renderLibrary() {
   return render(
@@ -107,7 +110,10 @@ describe('SavedFilesLibrary layout', () => {
         name: ptBR.inventory.savedFiles.upload,
       }),
     );
-    await user.upload(screen.getByLabelText(ptBR.inventory.savedFiles.uploadTitle), [
+    const fileInput =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput).not.toBeNull();
+    await user.upload(fileInput!, [
       new File(['document'], 'catalogo.pdf', { type: 'application/pdf' }),
       new File(['document'], 'ficha.pdf', { type: 'application/pdf' }),
     ]);
@@ -121,7 +127,7 @@ describe('SavedFilesLibrary layout', () => {
     );
 
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('alert').textContent).toContain(
       ptBR.inventory.savedFiles.titleRequired,
     );
     expect(upload).not.toHaveBeenCalled();
@@ -146,8 +152,14 @@ describe('SavedFilesLibrary layout', () => {
       screen.getByLabelText(ptBR.inventory.savedFiles.fileTitle),
       'Loja de teste',
     );
-    await user.type(screen.getByLabelText(ptBR.inventory.savedFiles.latitude), '-16,6869');
-    await user.type(screen.getByLabelText(ptBR.inventory.savedFiles.longitude), '-49,2648');
+    await user.type(
+      screen.getByLabelText(ptBR.inventory.savedFiles.latitude),
+      '-16,6869',
+    );
+    await user.type(
+      screen.getByLabelText(ptBR.inventory.savedFiles.longitude),
+      '-49,2648',
+    );
     await user.click(
       screen.getByRole('button', { name: ptBR.inventory.savedFiles.save }),
     );

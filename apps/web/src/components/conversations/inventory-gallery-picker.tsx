@@ -177,19 +177,18 @@ export function InventoryGalleryPicker({
         productFilters.map((product) => [product.id, product.label] as const),
       ),
     ).flatMap((group) => {
-      const items = group.items.filter(
-        (item) =>
-          matchesPickerSearch(
-            search,
-            [
-              item.title,
-              item.product_label ?? '',
-              group.label,
-              savedFileTypeLabel(item),
-              item.location?.address ?? '',
-              item.location?.name ?? '',
-            ].join(' '),
-          ),
+      const items = group.items.filter((item) =>
+        matchesPickerSearch(
+          search,
+          [
+            item.title,
+            item.product_label ?? '',
+            group.label,
+            savedFileTypeLabel(item),
+            item.location?.address ?? '',
+            item.location?.name ?? '',
+          ].join(' '),
+        ),
       );
       return items.length > 0 ? [{ ...group, items }] : [];
     });

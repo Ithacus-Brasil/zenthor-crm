@@ -16,9 +16,7 @@ describe('saved files', () => {
     expect(parseSavedCoordinate(' -16,6869 ')).toBe(-16.6869);
     expect(parseSavedCoordinate('16,68,69')).toBeNull();
     expect(
-      parseMapsLink(
-        'https://maps.google.com/?q=-16%2C6869%2C-49%2C2648',
-      ),
+      parseMapsLink('https://maps.google.com/?q=-16%2C6869%2C-49%2C2648'),
     ).toEqual({ latitude: -16.6869, longitude: -49.2648 });
   });
 
@@ -41,7 +39,9 @@ describe('saved files', () => {
       parseMapsLink('https://maps.google.com/maps/@-23.55,-46.63,15z?q=-1%2C2'),
     ).toEqual({ latitude: -1, longitude: 2 });
     expect(
-      parseMapsLink('https://maps.google.com/maps/@-23.55,-46.63,15z?ll=-1%2C2'),
+      parseMapsLink(
+        'https://maps.google.com/maps/@-23.55,-46.63,15z?ll=-1%2C2',
+      ),
     ).toEqual({ latitude: -1, longitude: 2 });
     expect(parseMapsLink('https://maps.google.com/?q=-23.55%2C-46.63')).toEqual(
       {
@@ -107,7 +107,10 @@ describe('saved files', () => {
       savedFileUploadDefaults({ name: 'video.mp4', type: 'video/mp4' }),
     ).toEqual({ title: 'video', category: 'video' });
     expect(
-      savedFileUploadDefaults({ name: `${'x'.repeat(125)}.pdf`, type: 'application/pdf' }),
+      savedFileUploadDefaults({
+        name: `${'x'.repeat(125)}.pdf`,
+        type: 'application/pdf',
+      }),
     ).toEqual({ title: 'x'.repeat(120), category: 'catalog' });
     expect(
       savedFileUploadDefaults({ name: 'instrucoes.txt', type: 'text/plain' }),
