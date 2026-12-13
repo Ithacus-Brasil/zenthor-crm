@@ -164,12 +164,42 @@ describe('TaskDialog field permissions', () => {
       '/contatos/11111111-1111-4111-8111-111111111111',
     );
     expect(screen.queryByRole('button', { name: 'Trocar' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Remover contato' }),
+    ).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
 
     const values = vi.mocked(saveTaskAction).mock.calls.at(-1)?.[1] as
       Record<string, unknown> | undefined;
     expect(values).not.toHaveProperty('contactId');
+  });
+
+  it('allows removing a restricted contact when editing a task', async () => {
+    const user = userEvent.setup();
+    render(
+      <TaskDialog
+        canReassign
+        currentUserId="seller-1"
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        profiles={profiles}
+        task={{
+          ...cadenceTask,
+          origin: 'manual',
+          contact: null,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remover contato' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar tarefa' }));
+
+    expect(saveTaskAction).toHaveBeenLastCalledWith(
+      cadenceTask.id,
+      expect.objectContaining({ contactId: null }),
+    );
   });
 
   it('sends contact_id when the selected contact changes during edit', async () => {

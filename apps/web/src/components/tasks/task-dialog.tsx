@@ -6,6 +6,7 @@ import {
   saveTaskAction,
 } from '@/app/(app)/tarefas/actions';
 import { ContactSearchCombobox } from '@/components/contacts/contact-search-combobox';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -89,7 +90,11 @@ export function TaskDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generatedTask = Boolean(task && task.origin !== 'manual');
-  const restrictedContact = Boolean(task?.contact_id && !task.contact);
+  const restrictedContact = Boolean(
+    task?.contact_id &&
+      !task.contact &&
+      contact?.id === task.contact_id,
+  );
   const availableTimeOptions =
     dueTime && !timeOptions.includes(dueTime)
       ? [...timeOptions, dueTime].sort()
@@ -222,18 +227,33 @@ export function TaskDialog({
           </div>
         </fieldset>
 
-        <ContactSearchCombobox
-          contact={contact}
-          contactHref={
-            restrictedContact ? `/contatos/${task!.contact_id}` : undefined
-          }
-          disabled={pending || generatedTask || Boolean(fixedContact)}
-          id="task-contact"
-          label="Contato"
-          locked={generatedTask || Boolean(fixedContact) || restrictedContact}
-          onChange={handleContactChange}
-          searchAction={searchTaskContactsAction}
-        />
+        <div className="space-y-2">
+          <ContactSearchCombobox
+            contact={contact}
+            contactHref={
+              restrictedContact ? `/contatos/${task!.contact_id}` : undefined
+            }
+            disabled={pending || generatedTask || Boolean(fixedContact)}
+            id="task-contact"
+            label="Contato"
+            locked={
+              generatedTask || Boolean(fixedContact) || restrictedContact
+            }
+            onChange={handleContactChange}
+            searchAction={searchTaskContactsAction}
+          />
+          {restrictedContact && !generatedTask ? (
+            <Button
+              disabled={pending}
+              onClick={() => handleContactChange(null)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Remover contato
+            </Button>
+          ) : null}
+        </div>
 
         <div className="space-y-2">
           <Label htmlFor="task-assignee">Responsável *</Label>

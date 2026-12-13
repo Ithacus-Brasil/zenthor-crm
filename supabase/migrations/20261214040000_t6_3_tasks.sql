@@ -121,3 +121,53 @@ when (
   and new.status = 'done'::public.task_status
 )
 execute function public.record_task_activity();
+
+create or replace function public.guard_task_contact_visibility()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null
+    and new.contact_id is distinct from old.contact_id
+    and new.contact_id is not null
+    and not public.can_see_contact(new.contact_id)
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Task contact is not visible to current user';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_task_contact_visibility()
+from public, anon, authenticated;
+
+create trigger tasks_guard_contact_visibility
+before update of contact_id on public.tasks
+for each row
+execute function public.guard_task_contact_visibility();
+
+drop policy tasks_update_assigned_or_manager on public.tasks;
+
+create policy tasks_update_assigned_or_manager
+on public.tasks
+for update
+to authenticated
+using (
+  public.current_role_key() is not null
+  and (
+    assignee_id = auth.uid()
+    or public.has_permission('contacts.view_all')
+  )
+)
+with check (
+  public.current_role_key() is not null
+  and (
+    public.has_permission('contacts.view_all')
+    or assignee_id = auth.uid()
+  )
+);
