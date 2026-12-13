@@ -188,7 +188,19 @@ from public, anon, authenticated;
 
 grant select, update on public.automation_messages to authenticated;
 grant select on public.visits, public.scheduled_messages to authenticated;
-grant select, insert, update on public.tasks to authenticated;
+grant select, insert on public.tasks to authenticated;
+grant update (
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at,
+  priority,
+  status,
+  suggested_message,
+  completed_at
+)
+on public.tasks to authenticated;
 
 create policy automation_messages_select_active
 on public.automation_messages
@@ -238,6 +250,10 @@ with check (
       and assignee.active
       and assignee.role_key is not null
   )
+  and origin = 'manual'::public.task_origin
+  and dedupe_key is null
+  and visit_id is null
+  and cadence_run_id is null
   and (contact_id is null or public.can_see_contact(contact_id))
 );
 

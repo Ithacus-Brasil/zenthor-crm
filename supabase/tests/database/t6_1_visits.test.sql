@@ -1320,6 +1320,86 @@ select throws_ok(
   'seller cannot insert a task assigned to another seller'
 );
 
+select throws_ok(
+  $$
+    insert into public.tasks (title, type, assignee_id, due_at, origin)
+    values (
+      'Seller system task',
+      'call',
+      '00000000-0000-0000-0000-000000006001',
+      pg_catalog.now(),
+      'no_show'
+    )
+  $$,
+  '42501',
+  'new row violates row-level security policy for table "tasks"',
+  'seller cannot insert a no-show task'
+);
+
+select throws_ok(
+  $$
+    insert into public.tasks (
+      title,
+      type,
+      assignee_id,
+      due_at,
+      dedupe_key
+    )
+    values (
+      'Seller deduplicated task',
+      'call',
+      '00000000-0000-0000-0000-000000006001',
+      pg_catalog.now(),
+      'seller-system-task'
+    )
+  $$,
+  '42501',
+  'new row violates row-level security policy for table "tasks"',
+  'seller cannot insert a task with a dedupe key'
+);
+
+select throws_ok(
+  $$
+    update public.tasks
+    set origin = 'no_show'
+    where id = '00000000-0000-0000-0000-000000006301'
+  $$,
+  '42501',
+  'permission denied for table tasks',
+  'seller cannot update task origin'
+);
+
+select throws_ok(
+  $$
+    update public.tasks
+    set dedupe_key = 'seller-system-task'
+    where id = '00000000-0000-0000-0000-000000006301'
+  $$,
+  '42501',
+  'permission denied for table tasks',
+  'seller cannot update task dedupe key'
+);
+
+select lives_ok(
+  $$
+    update public.tasks
+    set status = 'done',
+        completed_at = pg_catalog.now()
+    where id = '00000000-0000-0000-0000-000000006301'
+  $$,
+  'assignee can mark their task done'
+);
+
+select is(
+  (
+    select status
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000006301'
+  ),
+  'done'::public.task_status,
+  'assignee task completion is saved'
+);
+
 select set_config(
   'request.jwt.claims',
   jsonb_build_object(
