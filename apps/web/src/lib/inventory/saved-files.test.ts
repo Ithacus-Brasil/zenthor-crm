@@ -12,12 +12,12 @@ import {
 } from './saved-files';
 
 describe('saved files', () => {
-  it('parses comma decimal coordinates', () => {
+  it('normalizes comma decimals only for manual coordinate inputs', () => {
     expect(parseSavedCoordinate(' -16,6869 ')).toBe(-16.6869);
     expect(parseSavedCoordinate('16,68,69')).toBeNull();
     expect(
       parseMapsLink('https://maps.google.com/?q=-16%2C6869%2C-49%2C2648'),
-    ).toEqual({ latitude: -16.6869, longitude: -49.2648 });
+    ).toBeNull();
   });
 
   it('parses supported Google Maps coordinate formats and rejects invalid ranges', () => {
@@ -26,6 +26,18 @@ describe('saved files', () => {
     ).toEqual({
       latitude: -23.55,
       longitude: -46.63,
+    });
+    expect(
+      parseMapsLink('https://maps.google.com/maps/@-23.5,-46,15z'),
+    ).toEqual({
+      latitude: -23.5,
+      longitude: -46,
+    });
+    expect(
+      parseMapsLink('https://maps.google.com/maps/@-16.6869,-49.2648,17z'),
+    ).toEqual({
+      latitude: -16.6869,
+      longitude: -49.2648,
     });
     expect(
       parseMapsLink(

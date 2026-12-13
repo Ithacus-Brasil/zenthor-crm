@@ -208,19 +208,12 @@ export function parseSavedCoordinate(value: unknown): number | null {
 }
 
 function coordinatesFrom(value: string) {
-  const match = value.match(/(-?\d+(?:[.,]\d+)?)\s*,\s*(-?\d+(?:[.,]\d+)?)/);
+  const match = value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
   if (!match) return null;
 
-  const latitude = parseSavedCoordinate(match[1]);
-  const longitude = parseSavedCoordinate(match[2]);
-  if (
-    latitude === null ||
-    longitude === null ||
-    latitude < -90 ||
-    latitude > 90 ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     return null;
   }
 
@@ -238,7 +231,7 @@ export function parseMapsLink(value: string) {
   const dataSegment =
     url.pathname.split('/data=')[1] ?? url.searchParams.get('data') ?? '';
   const pinnedCoordinates = dataSegment.match(
-    /!3d(-?\d+(?:[.,]\d+)?)!4d(-?\d+(?:[.,]\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
   );
   if (pinnedCoordinates) {
     return coordinatesFrom(`${pinnedCoordinates[1]},${pinnedCoordinates[2]}`);
@@ -252,7 +245,7 @@ export function parseMapsLink(value: string) {
   }
 
   const atCoordinates = url.href.match(
-    /@(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,|$)/,
   );
   return atCoordinates
     ? coordinatesFrom(`${atCoordinates[1]},${atCoordinates[2]}`)
