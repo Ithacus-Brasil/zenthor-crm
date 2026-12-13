@@ -16,7 +16,10 @@ import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InboundProcessor } from '../../src/inbound/processor.js';
 import { parseConfig } from '../../src/config.js';
-import { createAiReplyHandler } from '../../src/jobs/ai-reply.js';
+import {
+  createAiReplyHandler,
+  jobClientId,
+} from '../../src/jobs/ai-reply.js';
 import type { InboundMessage } from '../../src/channel/types.js';
 import type { Job } from '../../src/jobs/runner.js';
 
@@ -516,6 +519,114 @@ describe('ai.reply worker integration', () => {
     await invokeForEvent(optedOut, optedOutEvent);
     await invokeForEvent(assigned, assignedEvent);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it('runs a follow-up whose inbound message precedes the earlier reply', async () => {
+    const conversation = await createConversation();
+    const firstMessageId = await createInboundMessage(
+      conversation.conversationId,
+      { body: 'Mensagem A' },
+    );
+    const firstProvider: LlmProvider = {
+      async chat(request: ChatRequest) {
+        void request;
+        await processor().handle(
+          inboundEvent(conversation, { body: 'Mensagem B' }),
+        );
+        return finalResult(['Resposta A']);
+      },
+      async transcribe(request: TranscriptionRequest) {
+        return fakeTranscription(request);
+      },
+    };
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => firstProvider }),
+      makeJob(conversation.conversationId, firstMessageId, 'job-follow-up-a'),
+    );
+
+    const { rows: followUps } = await pool.query<{ id: string }>(
+      `select id
+       from public.messages
+       where conversation_id = $1
+         and direction = 'in'
+         and body = 'Mensagem B'`,
+      [conversation.conversationId],
+    );
+    expect(followUps).toHaveLength(1);
+
+    const secondProvider = scriptedProvider(finalResult(['Resposta B']));
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => secondProvider }),
+      makeJob(
+        conversation.conversationId,
+        followUps[0]!.id,
+        'job-follow-up-b',
+      ),
+    );
+
+    const { rows: replies } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+       order by seq`,
+      [conversation.conversationId],
+    );
+    expect(replies.map(({ body }) => body)).toEqual([
+      'Resposta A',
+      'Resposta B',
+    ]);
+  });
+
+  it('skips a reclaimed job after its deterministic reply was committed', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId);
+    const job = makeJob(
+      conversation.conversationId,
+      messageId,
+      'job-reclaimed-reply',
+    );
+    const provider = scriptedProvider(finalResult(['Uma resposta']));
+    const handler = createAiReplyHandler({ createProvider: () => provider });
+
+    await invokeReply(handler, job);
+    const { rows: before } = await pool.query<{
+      turns: number;
+      replies: number;
+    }>(
+      `select
+         (select count(*)::integer from public.ai_turns
+          where conversation_id = $1) as turns,
+         (select count(*)::integer from public.messages
+          where conversation_id = $1 and sender_kind = 'ai') as replies`,
+      [conversation.conversationId],
+    );
+    expect(before[0]).toEqual({ turns: 1, replies: 1 });
+    const { rows: messageRows } = await pool.query<{ client_id: string }>(
+      `select client_id
+       from public.messages
+       where conversation_id = $1 and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(messageRows[0]?.client_id).toBe(jobClientId(job.id, 'reply:0'));
+
+    await invokeReply(handler, job);
+
+    const { rows: after } = await pool.query<{
+      turns: number;
+      replies: number;
+    }>(
+      `select
+         (select count(*)::integer from public.ai_turns
+          where conversation_id = $1) as turns,
+         (select count(*)::integer from public.messages
+          where conversation_id = $1 and sender_kind = 'ai') as replies`,
+      [conversation.conversationId],
+    );
+    expect(after[0]).toEqual(before[0]);
+    expect(provider.requests).toHaveLength(1);
   });
 
   it('coalesces bursts, preserves reply order, and links usage to the turn', async () => {

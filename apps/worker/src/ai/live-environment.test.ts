@@ -27,6 +27,11 @@ const options = {
     city: null,
     modelInterest: null,
   },
+  nextToolClientId: (() => {
+    let sequence = 0;
+    return () =>
+      `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`;
+  })(),
 };
 
 function fakePool({

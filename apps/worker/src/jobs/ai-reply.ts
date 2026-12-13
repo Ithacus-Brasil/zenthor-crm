@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   AiNotAllowedError,
   GuardedLlm,
@@ -49,6 +49,17 @@ type AiReplyHandlerOptions = {
 const MAX_LOCK_ATTEMPTS = 6;
 const MAX_MEDIA_ATTEMPTS = 18;
 const RETRY_DELAY_MS = 5000;
+
+export function jobClientId(jobId: string, label: string): string {
+  const bytes = createHash('sha256')
+    .update(`${jobId}:${label}`)
+    .digest()
+    .subarray(0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 function attemptCount(value: unknown): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
@@ -109,24 +120,23 @@ async function hasNewerInbound(
   return rows[0]?.has_newer === true;
 }
 
-async function hasCustomerVisibleAiMessage(
+async function hasJobMessage(
   pool: Pool,
   conversationId: string,
-  messageId: string,
+  jobId: string,
 ): Promise<boolean> {
   const { rows } = await pool.query<{ already_sent: boolean }>(
     `select exists (
        select 1
-       from public.messages as target
-       join public.messages as response
-         on response.conversation_id = target.conversation_id
-        and response.seq > target.seq
-       where target.id = $2
-         and target.conversation_id = $1
-         and response.direction = 'out'
-         and response.sender_kind = 'ai'
+       from public.messages
+       where conversation_id = $1
+         and client_id in ($2::uuid, $3::uuid)
      ) as already_sent`,
-    [conversationId, messageId],
+    [
+      conversationId,
+      jobClientId(jobId, 'reply:0'),
+      jobClientId(jobId, 'tool:0'),
+    ],
   );
   return rows[0]?.already_sent === true;
 }
@@ -400,12 +410,14 @@ async function insertAgentStage(
 
 async function insertTurnMessages({
   pool,
+  jobId,
   conversationId,
   contactId,
   channelId,
   result,
 }: {
   pool: Pool;
+  jobId: string;
   conversationId: string;
   contactId: string;
   channelId: string;
@@ -439,13 +451,14 @@ async function insertTurnMessages({
     }
 
     if (!result.handoff) await insertAgentStage(client, contactId);
-    for (const body of result.messages) {
+    for (const [index, body] of result.messages.entries()) {
       await client.query(
         `insert into public.messages (
            conversation_id, channel_id, direction, sender_kind, type,
            body, status, client_id
-         ) values ($1, $2, 'out', 'ai', 'text', $3, 'queued', $4)`,
-        [conversationId, channelId, body, randomUUID()],
+         ) values ($1, $2, 'out', 'ai', 'text', $3, 'queued', $4)
+         on conflict (client_id) do nothing`,
+        [conversationId, channelId, body, jobClientId(jobId, `reply:${index}`)],
       );
     }
 
@@ -460,7 +473,7 @@ async function insertTurnMessages({
           conversationId,
           result.handoff.reason,
           result.handoff.qualificationComplete,
-          randomUUID(),
+          jobClientId(jobId, 'handoff'),
         ],
       );
       transitionMessageId = rows[0]?.transition_message_id ?? null;
@@ -558,17 +571,17 @@ export function createAiReplyHandler({
         return;
       }
 
+      if (await hasJobMessage(pool, conversationId, job.id)) {
+        logger.debug(
+          { conversationId, messageId, jobId: job.id },
+          'Skipping AI reply job after its message was already sent',
+        );
+        return;
+      }
       if (await hasNewerInbound(pool, conversationId, messageId)) {
         logger.debug(
           { conversationId, messageId },
           'Skipping stale AI reply job',
-        );
-        return;
-      }
-      if (await hasCustomerVisibleAiMessage(pool, conversationId, messageId)) {
-        logger.debug(
-          { conversationId, messageId },
-          'Skipping AI reply job after an AI message was already sent',
         );
         return;
       }
@@ -642,6 +655,7 @@ export function createAiReplyHandler({
         throw error;
       }
 
+      let toolMessageIndex = 0;
       const liveEnvironment = createLiveEnvironment({
         pool,
         conversationId,
@@ -649,6 +663,8 @@ export function createAiReplyHandler({
         contactId: fullConversationInputs.contactId,
         inventory: agentInputs.inventory,
         contact: fullConversationInputs.contact,
+        nextToolClientId: () =>
+          jobClientId(job.id, `tool:${toolMessageIndex++}`),
         onCustomerVisibleSend: () => {
           customerVisible = true;
         },
@@ -734,6 +750,7 @@ export function createAiReplyHandler({
       try {
         const insertion = await insertTurnMessages({
           pool,
+          jobId: job.id,
           conversationId,
           contactId: fullConversationInputs.contactId,
           channelId: fullConversationInputs.channelId,

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { offerableInventory } from '@zenthor/ai';
 import type {
   AgentEnvironment,
@@ -34,6 +33,7 @@ export type LiveEnvironmentOptions = {
   contactId: string;
   inventory: InventoryItem[];
   contact: ContactSnapshot;
+  nextToolClientId: () => string;
   onCustomerVisibleSend?: () => void;
 };
 
@@ -75,6 +75,7 @@ export function createLiveEnvironment({
   contactId,
   inventory,
   contact: initialContact,
+  nextToolClientId,
   onCustomerVisibleSend,
 }: LiveEnvironmentOptions): AgentEnvironment {
   let contact = structuredClone(initialContact);
@@ -116,8 +117,9 @@ export function createLiveEnvironment({
                status, caption, source_media_id, client_id
              ) values (
                $1, $2, 'out', 'ai', 'image', 'queued', null, $3, $4
-             )`,
-            [conversationId, channelId, photo.id, randomUUID()],
+             )
+             on conflict (client_id) do nothing`,
+            [conversationId, channelId, photo.id, nextToolClientId()],
           );
         }
         await client.query('commit');
@@ -153,8 +155,9 @@ export function createLiveEnvironment({
         `insert into public.messages (
            conversation_id, channel_id, direction, sender_kind, type,
            status, saved_file_id, client_id
-         ) values ($1, $2, 'out', 'ai', $3, 'queued', $4, $5)`,
-        [conversationId, channelId, type, catalog.id, randomUUID()],
+         ) values ($1, $2, 'out', 'ai', $3, 'queued', $4, $5)
+         on conflict (client_id) do nothing`,
+        [conversationId, channelId, type, catalog.id, nextToolClientId()],
       );
       onCustomerVisibleSend?.();
       return { sent: 1 };
