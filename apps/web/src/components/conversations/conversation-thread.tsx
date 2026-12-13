@@ -981,6 +981,13 @@ export function ConversationThread({
                               setEditDraft(event.target.value)
                             }
                             onKeyDown={(event) => {
+                              if (
+                                event.key === 'Enter' &&
+                                (event.nativeEvent.isComposing ||
+                                  event.keyCode === 229)
+                              ) {
+                                return;
+                              }
                               if (event.key === 'Escape') {
                                 event.preventDefault();
                                 event.stopPropagation();

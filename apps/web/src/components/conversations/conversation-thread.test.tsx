@@ -227,6 +227,38 @@ describe('ConversationThread message editing', () => {
     expect(screen.getByRole('textbox', { name: 'Editar' })).not.toBeNull();
   });
 
+  it.each([
+    ['composition state', { isComposing: true, keyCode: 13 }],
+    ['IME key code', { isComposing: false, keyCode: 229 }],
+  ])('ignores Enter during %s in the editor', (_name, keyboardEvent) => {
+    const onEditMessage = vi.fn().mockResolvedValue(undefined);
+    renderThread(
+      [
+        message('text', {
+          created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+          direction: 'out',
+          sender_kind: 'user',
+          sender_user_id: 'user-1',
+          status: 'sent',
+          provider_message_id: 'provider-1',
+          body: 'Olá',
+        }),
+      ],
+      undefined,
+      undefined,
+      { onEditMessage },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editor = screen.getByRole('textbox', { name: 'Editar' });
+    fireEvent.change(editor, { target: { value: 'Olá, em edição' } });
+    fireEvent.keyDown(editor, { key: 'Enter', ...keyboardEvent });
+
+    expect(onEditMessage).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Editar' })).not.toBeNull();
+  });
+
   it('shows edit metadata and a failed WhatsApp edit warning', () => {
     renderThread([
       message('text', {
