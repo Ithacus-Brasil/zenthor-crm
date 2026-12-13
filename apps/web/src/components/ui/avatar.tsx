@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
-type AvatarSize = 26 | 36 | 40 | 48 | 52 | 60;
+type AvatarSize = 26 | 36 | 40 | 48 | 52 | 60 | 64;
 
 const sizeClasses: Record<AvatarSize, string> = {
   26: 'size-[26px] text-[9px]',
@@ -10,6 +10,7 @@ const sizeClasses: Record<AvatarSize, string> = {
   48: 'size-12 text-sm',
   52: 'size-[52px] text-sm',
   60: 'size-[60px] text-base',
+  64: 'size-16 text-base',
 };
 
 function initialsFromName(name: string) {

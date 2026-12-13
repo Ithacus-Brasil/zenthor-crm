@@ -24,6 +24,7 @@ import {
   updateContactStageAction,
 } from '@/app/(app)/contatos/actions';
 import type { FormActionState } from '@/lib/forms';
+import { Input } from '@/components/ui/input';
 import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type {
@@ -46,15 +47,20 @@ export function ContactStageForm({
   contactId,
   stageId,
   stages,
+  compact = false,
 }: {
   contactId: string;
   stageId: string | null;
   stages: ContactFormStage[];
+  compact?: boolean;
 }) {
   const [selectedStageId, setSelectedStageId] = useState(stageId ?? 'none');
   const [state, onSubmit, pending] = useFormAction(
     updateContactStageAction.bind(null, contactId),
   );
+  useEffect(() => {
+    setSelectedStageId(stageId ?? 'none');
+  }, [stageId]);
   useRefreshOnSuccess(state);
   const selectedStage = stages.find((stage) => stage.id === selectedStageId);
   const currentStage = stages.find((stage) => stage.id === stageId);
@@ -68,16 +74,25 @@ export function ContactStageForm({
 
   return (
     <form
-      className="flex flex-wrap items-end gap-3"
+      className={`flex flex-wrap items-end ${compact ? 'gap-2' : 'gap-3'}`}
       method="post"
       onSubmit={onSubmit}
     >
-      <div className="min-w-48 flex-1 space-y-2">
-        <Label htmlFor="contact-stage">{ptBR.contacts.fields.stage}</Label>
+      <div
+        className={
+          compact ? 'min-w-0 flex-1 space-y-1' : 'min-w-48 flex-1 space-y-2'
+        }
+      >
+        <Label
+          className={compact ? 'sr-only' : undefined}
+          htmlFor="contact-stage"
+        >
+          {ptBR.contacts.fields.stage}
+        </Label>
         <Select
-          defaultValue={stageId ?? 'none'}
           name="stage_id"
           onValueChange={setSelectedStageId}
+          value={selectedStageId}
         >
           <SelectTrigger id="contact-stage">
             <SelectValue placeholder={ptBR.contacts.fields.outsidePipeline}>
@@ -104,7 +119,12 @@ export function ContactStageForm({
           </SelectContent>
         </Select>
       </div>
-      <Button disabled={pending} type="submit" variant="outline">
+      <Button
+        disabled={pending}
+        size={compact ? 'sm' : 'default'}
+        type="submit"
+        variant="outline"
+      >
         {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.saveStage}
       </Button>
       <div className="w-full">
@@ -349,9 +369,11 @@ function InlineAssigneeControl({
 function RemoveTagForm({
   contactId,
   tag,
+  compact = false,
 }: {
   contactId: string;
   tag: ContactFormTag;
+  compact?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(
     removeContactTagAction.bind(null, contactId),
@@ -365,6 +387,7 @@ function RemoveTagForm({
         <Button
           aria-label={`${ptBR.contacts.fields.removeTag}: ${tag.name}`}
           disabled={pending}
+          className={compact ? 'size-6' : undefined}
           size="icon"
           type="submit"
           variant="ghost"
@@ -383,9 +406,11 @@ function RemoveTagForm({
 function AddTagForm({
   contactId,
   availableTags,
+  compact = false,
 }: {
   contactId: string;
   availableTags: ContactFormTag[];
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [selectedTag, setSelectedTag] = useState('none');
@@ -407,18 +432,30 @@ function AddTagForm({
 
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className={
+        compact
+          ? 'flex min-w-0 flex-wrap items-center gap-2'
+          : 'flex flex-wrap items-end gap-2'
+      }
       method="post"
       onSubmit={onSubmit}
     >
-      <div className="min-w-48 flex-1 space-y-2">
-        <Label htmlFor="contact-tag">{ptBR.contacts.fields.addTag}</Label>
+      <div className={compact ? 'min-w-0 flex-1' : 'min-w-48 flex-1 space-y-2'}>
+        <Label
+          className={compact ? 'sr-only' : undefined}
+          htmlFor="contact-tag"
+        >
+          {ptBR.contacts.fields.addTag}
+        </Label>
         <Select
           name="tag_id"
           onValueChange={setSelectedTag}
           value={selectedTag}
         >
-          <SelectTrigger id="contact-tag">
+          <SelectTrigger
+            className={compact ? 'h-8' : undefined}
+            id="contact-tag"
+          >
             <SelectValue placeholder={ptBR.contacts.fields.addTag} />
           </SelectTrigger>
           <SelectContent>
@@ -433,10 +470,15 @@ function AddTagForm({
       </div>
       <Button
         disabled={pending || selectedTag === 'none'}
+        size={compact ? 'sm' : undefined}
         type="submit"
         variant="outline"
       >
-        {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.addTag}
+        {pending
+          ? ptBR.contacts.fields.saving
+          : compact
+            ? 'Adicionar'
+            : ptBR.contacts.fields.addTag}
       </Button>
       <div className="w-full">
         <SettingsActionMessage
@@ -452,11 +494,50 @@ export function ContactTagEditor({
   contactId,
   currentTags,
   availableTags,
+  compact = false,
 }: {
   contactId: string;
   currentTags: ContactFormTag[];
   availableTags: ContactFormTag[];
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <section
+        aria-label={ptBR.contacts.fields.tags}
+        className="border-t border-fio pt-3"
+      >
+        <h3 className="mb-2 text-[12px] font-medium text-texto2">
+          {ptBR.contacts.fields.tags}
+        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          {currentTags.map((tag) => (
+            <div
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px]"
+              key={tag.id}
+              style={{ borderColor: tag.color, color: tag.color }}
+            >
+              {tag.name}
+              <RemoveTagForm compact contactId={contactId} tag={tag} />
+            </div>
+          ))}
+          {currentTags.length === 0 ? (
+            <p className="text-[12px] text-texto2">
+              {ptBR.contacts.fields.noCurrentTags}
+            </p>
+          ) : null}
+          {availableTags.length > 0 ? (
+            <AddTagForm
+              availableTags={availableTags}
+              compact
+              contactId={contactId}
+            />
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -492,7 +573,13 @@ export function ContactTagEditor({
   );
 }
 
-export function ContactNoteForm({ contactId }: { contactId: string }) {
+export function ContactNoteForm({
+  contactId,
+  compact = false,
+}: {
+  contactId: string;
+  compact?: boolean;
+}) {
   const router = useRouter();
   const [state, onSubmit, pending] = useFormAction(
     addContactNoteAction.bind(null, contactId),
@@ -505,7 +592,35 @@ export function ContactNoteForm({ contactId }: { contactId: string }) {
     }
   }, [router, state]);
 
-  return (
+  return compact ? (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      method="post"
+      onSubmit={onSubmit}
+    >
+      <div className="min-w-40 flex-1">
+        <Label className="sr-only" htmlFor="contact-note">
+          {ptBR.contacts.fields.notePlaceholder}
+        </Label>
+        <Input
+          id="contact-note"
+          maxLength={4000}
+          name="text"
+          placeholder={ptBR.contacts.fields.notePlaceholder}
+          required
+        />
+      </div>
+      <Button disabled={pending} size="sm" type="submit">
+        {pending ? ptBR.contacts.fields.savingNote : 'Adicionar'}
+      </Button>
+      <div className="w-full">
+        <SettingsActionMessage
+          state={state}
+          successMessage={ptBR.contacts.fields.noteSaved}
+        />
+      </div>
+    </form>
+  ) : (
     <form className="space-y-3" method="post" onSubmit={onSubmit}>
       <div className="space-y-2">
         <Label htmlFor="contact-note">

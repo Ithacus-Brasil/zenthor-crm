@@ -81,4 +81,34 @@ describe('ContactStageForm', () => {
 
     expect(trigger.textContent).toContain('Qualificado');
   });
+
+  it('keeps the compact stage selector in sync after a refreshed contact', () => {
+    const stages: ContactFormStage[] = [
+      {
+        id: 'stage-qualified',
+        name: 'Qualificado',
+        system_kind: 'qualified',
+      },
+      {
+        id: 'stage-lost',
+        name: 'Perdido',
+        system_kind: 'lost',
+      },
+    ];
+    const props = {
+      compact: true,
+      contactId: '11111111-1111-4111-8111-111111111111',
+      stages,
+    };
+    const { rerender } = render(
+      <ContactStageForm {...props} stageId="stage-lost" />,
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Etapa' });
+
+    expect(trigger.textContent).toContain('Perdido');
+
+    rerender(<ContactStageForm {...props} stageId="stage-qualified" />);
+
+    expect(trigger.textContent).toContain('Qualificado');
+  });
 });

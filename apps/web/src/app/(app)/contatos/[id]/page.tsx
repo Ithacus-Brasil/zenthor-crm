@@ -1,27 +1,21 @@
-import Link from 'next/link';
-import { formatDateTimeBR, formatPhoneBR } from '@zenthor/core';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  ContactAssigneeControl,
-  ContactNoteForm,
-  ContactStageForm,
-  ContactTagEditor,
-} from '@/components/contacts/contact-controls';
-import { ContactForm } from '@/components/contacts/contact-form';
+import type { Database } from '@zenthor/db';
+import { ContactRecord } from '@/components/contacts/contact-record';
 import { updateContactAction } from '@/app/(app)/contatos/actions';
 import { notFound } from 'next/navigation';
-import { actorLabel, describeActivity } from '@/lib/contacts/activities';
 import { contactRecordIdSchema } from '@/lib/contacts/schemas';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { createClient } from '@/lib/supabase/server';
-import { ptBR } from '@/lib/i18n/pt-BR';
+import type { ActivityLookups } from '@/lib/contacts/activities';
+import type { PipelineProductOption } from '@/lib/pipeline/page-data';
+import type { ContactFormProduct } from '@/components/contacts/contact-form';
 
 type ContactPageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ aviso?: string | string[] }>;
 };
+
+type ProductRow = Database['public']['Tables']['products']['Row'];
+type SaleRow = Database['public']['Tables']['sales']['Row'];
 
 export default async function ContactPage({
   params,
@@ -58,6 +52,9 @@ export default async function ContactPage({
     sourceDetailsResult,
     tagsResult,
     contactTagsResult,
+    lostReasonsResult,
+    salesResult,
+    salesConversationResult,
   ] = await Promise.all([
     supabase
       .from('activities')
@@ -76,23 +73,61 @@ export default async function ContactPage({
       .order('position'),
     supabase
       .from('products')
-      .select('id, brand, model, version, active')
+      .select('id, brand, model, version, price, active')
       .order('brand')
       .order('model'),
-    supabase.from('product_variants').select('id, color'),
+    supabase.from('product_variants').select('id, product_id, color, quantity'),
     supabase
       .from('source_details')
       .select('id, source_type, label, active')
       .order('label'),
     supabase.from('tags').select('id, name, color').order('name'),
     supabase.from('contact_tags').select('tag_id').eq('contact_id', contact.id),
+    supabase
+      .from('lost_reasons')
+      .select('id, label, system_kind, recovery_delay_days, position, active')
+      .order('position'),
+    supabase
+      .from('sales')
+      .select(
+        'id, product_id, variant_id, value, payment_method, down_payment, installments, delivery_type, delivery_date, note, sold_at, reverted_at',
+      )
+      .eq('contact_id', contact.id)
+      .order('sold_at', { ascending: false }),
+    supabase
+      .from('conversations')
+      .select('id, created_at')
+      .eq('contact_id', contact.id)
+      .eq('inbox', 'sales')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const profiles = profilesResult.data ?? [];
-  const stages = stagesResult.data ?? [];
-  const products = productsResult.data ?? [];
+  const allStages = stagesResult.data ?? [];
+  const allProducts = (productsResult.data ?? []) as Pick<
+    ProductRow,
+    'id' | 'brand' | 'model' | 'version' | 'price' | 'active'
+  >[];
   const variants = variantsResult.data ?? [];
   const sourceDetails = sourceDetailsResult.data ?? [];
+  const lostReasons = lostReasonsResult.data ?? [];
+  const sales = (salesResult.data ?? []) as Pick<
+    SaleRow,
+    | 'id'
+    | 'product_id'
+    | 'variant_id'
+    | 'value'
+    | 'payment_method'
+    | 'down_payment'
+    | 'installments'
+    | 'delivery_type'
+    | 'delivery_date'
+    | 'note'
+    | 'sold_at'
+    | 'reverted_at'
+  >[];
   const allTags = tagsResult.data ?? [];
   const tagsById = new Map(allTags.map((tag) => [tag.id, tag]));
   const currentTags = (contactTagsResult.data ?? []).flatMap(({ tag_id }) => {
@@ -100,50 +135,107 @@ export default async function ContactPage({
     return tag ? [tag] : [];
   });
   const currentTagIds = new Set(currentTags.map((tag) => tag.id));
-  const activeProducts = products.filter(
-    (product) => product.active || product.id === contact.model_interest_id,
+  const productsById = new Map(
+    allProducts.map((product) => [product.id, product]),
   );
+  const variantsById = new Map(
+    variants.map((variant) => [variant.id, variant] as const),
+  );
+  const variantsByProduct = new Map<
+    string,
+    PipelineProductOption['variants']
+  >();
+  for (const variant of variants) {
+    const productVariants = variantsByProduct.get(variant.product_id) ?? [];
+    productVariants.push({
+      id: variant.id,
+      color: variant.color,
+      quantity: variant.quantity,
+    });
+    variantsByProduct.set(variant.product_id, productVariants);
+  }
+  const products: PipelineProductOption[] = allProducts
+    .filter(({ active }) => active)
+    .map((product) => ({
+      id: product.id,
+      brand: product.brand,
+      model: product.model,
+      version: product.version,
+      price: product.price,
+      variants: variantsByProduct.get(product.id) ?? [],
+    }));
+  const formProducts: ContactFormProduct[] = allProducts
+    .filter(
+      (product) => product.active || product.id === contact.model_interest_id,
+    )
+    .map(({ id, brand, model, version }) => ({
+      id,
+      brand,
+      model,
+      version,
+    }));
   const activeDetails = sourceDetails.filter(
     (detail) => detail.active || detail.id === contact.source_detail_id,
   );
-  const activeStages = stages.filter(
-    (stage) => stage.active || stage.id === contact.stage_id,
+  const activeStages = allStages.filter(
+    (stage) =>
+      stage.active ||
+      stage.id === contact.stage_id ||
+      stage.system_kind === 'won',
   );
   const activeProfiles = profiles.filter(
     (profile) => profile.active || profile.id === contact.assignee_user_id,
   );
-  const activityLookups = {
+  const productLabels = Object.fromEntries(
+    allProducts.map((product) => [
+      product.id,
+      [product.brand, product.model, product.version].filter(Boolean).join(' '),
+    ]),
+  );
+  const activitySales = Object.fromEntries(
+    sales.map((sale) => {
+      const product = productsById.get(sale.product_id);
+      const variant = variantsById.get(sale.variant_id);
+      return [
+        sale.id,
+        {
+          productLabel: product
+            ? [product.brand, product.model, product.version]
+                .filter(Boolean)
+                .join(' ')
+            : null,
+          variantColor: variant?.color ?? null,
+          value: Number(sale.value),
+          paymentMethod: sale.payment_method,
+          installments:
+            sale.installments === null ? null : Number(sale.installments),
+          deliveryDate: sale.delivery_date,
+        },
+      ];
+    }),
+  );
+  const activityLookups: ActivityLookups = {
     profiles: Object.fromEntries(
       profiles.map((profile) => [profile.id, profile.full_name]),
     ),
-    stages: Object.fromEntries(stages.map((stage) => [stage.id, stage.name])),
-    products: Object.fromEntries(
-      products.map((product) => [
-        product.id,
-        [product.brand, product.model, product.version]
-          .filter(Boolean)
-          .join(' '),
-      ]),
+    stages: Object.fromEntries(
+      allStages.map((stage) => [stage.id, stage.name]),
     ),
+    products: productLabels,
     variants: Object.fromEntries(
       variants.map((variant) => [variant.id, variant.color]),
     ),
     sourceDetails: Object.fromEntries(
       sourceDetails.map((detail) => [detail.id, detail.label]),
     ),
+    lostReasons: Object.fromEntries(
+      lostReasons.map((reason) => [
+        reason.id,
+        { label: reason.label, systemKind: reason.system_kind },
+      ]),
+    ),
+    sales: activitySales,
   };
-  const profileNames = new Map(
-    profiles.map((profile) => [profile.id, profile.full_name] as const),
-  );
-  const assigneeLabel =
-    contact.assignee_kind === 'ai'
-      ? ptBR.contacts.activity.ai
-      : contact.assignee_kind === 'none'
-        ? ptBR.contacts.activity.noAssignee
-        : contact.assignee_user_id
-          ? (profileNames.get(contact.assignee_user_id) ??
-            ptBR.contacts.unknown)
-          : ptBR.contacts.unknown;
   const loadError = [
     activitiesResult.error,
     profilesResult.error,
@@ -153,156 +245,87 @@ export default async function ContactPage({
     sourceDetailsResult.error,
     tagsResult.error,
     contactTagsResult.error,
+    lostReasonsResult.error,
+    salesResult.error,
+    salesConversationResult.error,
   ].some(Boolean);
+  const contactSales = sales.map((sale) => {
+    const product = productsById.get(sale.product_id);
+    return {
+      ...sale,
+      productLabel: product
+        ? [product.brand, product.model, product.version]
+            .filter(Boolean)
+            .join(' ')
+        : null,
+      variantColor: variantsById.get(sale.variant_id)?.color ?? null,
+    };
+  });
+  const currentLostReason =
+    lostReasons.find(
+      ({ id: reasonId }) => reasonId === contact.lost_reason_id,
+    ) ?? null;
+  const currentLostVariant = contact.lost_variant_id
+    ? variantsById.get(contact.lost_variant_id)
+    : null;
+  const currentLostProduct = currentLostVariant
+    ? productsById.get(currentLostVariant.product_id)
+    : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <Button asChild variant="link">
-        <Link href="/contatos">{ptBR.contacts.fields.backToContacts}</Link>
-      </Button>
-
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-marinho">
-            {contact.name ??
-              (contact.phone_e164
-                ? formatPhoneBR(contact.phone_e164)
-                : ptBR.contacts.unknown)}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {contact.phone_e164 ? (
-              <span className="text-sm text-texto2">
-                {formatPhoneBR(contact.phone_e164)}
-              </span>
-            ) : null}
-            <Badge
-              variant={contact.status === 'customer' ? 'default' : 'secondary'}
-            >
-              {ptBR.contacts.activity.status[contact.status]}
-            </Badge>
-            {contact.opt_out ? (
-              <Badge variant="outline">{ptBR.contacts.optOutBadge}</Badge>
-            ) : null}
-            <Badge variant="outline">{assigneeLabel}</Badge>
-          </div>
-        </div>
-      </header>
-
-      {aviso === 'etiquetas' ? (
-        <Card
-          className="border-atencao/20 p-4 text-sm text-atencao bg-atencao/8"
-          role="status"
-        >
-          {ptBR.contacts.notices.tagsNotAdded}
-        </Card>
-      ) : null}
-
-      {loadError ? (
-        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
-          {ptBR.contacts.errors.loadHistory}
-        </Card>
-      ) : null}
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.9fr)]">
-        <div className="space-y-5">
-          <ContactForm
-            action={updateContactAction.bind(null, contact.id)}
-            editing
-            initial={contact}
-            products={activeProducts}
-            profiles={activeProfiles}
-            sourceDetails={activeDetails}
-            stages={activeStages}
-            submitLabel={ptBR.contacts.fields.saveChanges}
-          />
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ptBR.contacts.fields.stage}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ContactStageForm
-                contactId={contact.id}
-                stageId={contact.stage_id}
-                stages={activeStages}
-              />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{ptBR.contacts.fields.assignee}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ContactAssigneeControl
-                assigneeLabel={assigneeLabel}
-                assigneeUserId={contact.assignee_user_id}
-                canClaim={
-                  user.roleKey === 'seller' && contact.assignee_user_id === null
-                }
-                canReassign={user.permissions.includes('contacts.reassign')}
-                contactId={contact.id}
-                profiles={activeProfiles}
-              />
-            </CardContent>
-          </Card>
-
-          <ContactTagEditor
-            availableTags={allTags.filter((tag) => !currentTagIds.has(tag.id))}
-            contactId={contact.id}
-            currentTags={currentTags}
-          />
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{ptBR.contacts.fields.history}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <ContactNoteForm contactId={contact.id} />
-            {(activitiesResult.data ?? []).length === 0 ? (
-              <p className="text-sm text-texto2">{ptBR.contacts.noHistory}</p>
-            ) : (
-              <ol className="space-y-4">
-                {(activitiesResult.data ?? []).map((activity) => {
-                  const description = describeActivity(
-                    activity,
-                    activityLookups,
-                  );
-
-                  return (
-                    <li
-                      className="border-l-2 border-fio pl-4"
-                      key={activity.id}
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <h3 className="font-medium text-marinho">
-                          {description.title}
-                        </h3>
-                        <time
-                          className="text-xs text-texto2"
-                          dateTime={activity.created_at}
-                        >
-                          {formatDateTimeBR(activity.created_at)}
-                        </time>
-                      </div>
-                      {description.detail ? (
-                        <p className="mt-1 whitespace-pre-wrap text-sm text-marinho">
-                          {description.detail}
-                        </p>
-                      ) : null}
-                      <p className="mt-1 text-xs text-texto2">
-                        {ptBR.contacts.fields.actor}:{' '}
-                        {actorLabel(activity, activityLookups)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <ContactRecord
+      activities={activitiesResult.data ?? []}
+      activityLookups={activityLookups}
+      availableTags={allTags.filter((tag) => !currentTagIds.has(tag.id))}
+      canClaim={
+        user.roleKey === 'seller' &&
+        contact.assignee_kind === 'none' &&
+        contact.assignee_user_id === null
+      }
+      canReassign={user.permissions.includes('contacts.reassign')}
+      contact={contact}
+      currentLostReason={
+        currentLostReason
+          ? {
+              label: currentLostReason.label,
+              system_kind: currentLostReason.system_kind,
+            }
+          : null
+      }
+      currentLostVariant={
+        currentLostVariant && currentLostProduct
+          ? {
+              productLabel: [
+                currentLostProduct.brand,
+                currentLostProduct.model,
+                currentLostProduct.version,
+              ]
+                .filter(Boolean)
+                .join(' '),
+              color: currentLostVariant.color,
+            }
+          : null
+      }
+      currentTags={currentTags}
+      formProducts={formProducts}
+      loadError={loadError}
+      lostReasons={lostReasons
+        .filter((reason) => reason.active)
+        .map((reason) => ({
+          id: reason.id,
+          label: reason.label,
+          system_kind: reason.system_kind,
+          recovery_delay_days: reason.recovery_delay_days,
+          position: reason.position,
+        }))}
+      products={products}
+      profiles={activeProfiles}
+      sales={contactSales}
+      salesConversationId={salesConversationResult.data?.id ?? null}
+      showTagsNotice={aviso === 'etiquetas'}
+      sourceDetails={activeDetails}
+      stages={activeStages}
+      updateAction={updateContactAction.bind(null, contact.id)}
+    />
   );
 }

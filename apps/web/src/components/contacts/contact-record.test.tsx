@@ -1,0 +1,402 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Database } from '@zenthor/db';
+import { ContactRecord, ContactStageStepper } from './contact-record';
+
+const {
+  refresh,
+  addNote,
+  addTag,
+  removeTag,
+  updateAssignee,
+  updateModel,
+  updateStage,
+} = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  addNote: vi.fn(),
+  addTag: vi.fn(),
+  removeTag: vi.fn(),
+  updateAssignee: vi.fn(),
+  updateModel: vi.fn(),
+  updateStage: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh }),
+}));
+
+vi.mock('@/app/(app)/contatos/actions', () => ({
+  addContactNoteAction: addNote,
+  addContactTagAction: addTag,
+  removeContactTagAction: removeTag,
+  updateContactAssigneeAction: updateAssignee,
+  updateContactModelInterestAction: updateModel,
+  updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/components/pipeline/lost-dialog', () => ({
+  LostDialog: ({ open }: { open: boolean }) =>
+    open ? <div role="dialog">Lost dialog</div> : null,
+}));
+
+vi.mock('@/components/pipeline/won-dialog', () => ({
+  WonDialog: ({ open }: { open: boolean }) =>
+    open ? <div role="dialog">Won dialog</div> : null,
+}));
+
+Element.prototype.scrollIntoView = vi.fn();
+
+type ContactRecordProps = Parameters<typeof ContactRecord>[0];
+type ActivityType = Database['public']['Enums']['activity_type'];
+type ActivityRow = ContactRecordProps['activities'][number];
+
+const stages: ContactRecordProps['stages'] = [
+  {
+    id: 'stage-new',
+    name: 'Novo lead',
+    phase: 'presales',
+    position: 1,
+    system_kind: 'new_lead',
+    active: true,
+  },
+  {
+    id: 'stage-negotiation',
+    name: 'Em negociação',
+    phase: 'sales',
+    position: 1,
+    system_kind: 'negotiating',
+    active: true,
+  },
+  {
+    id: 'stage-won',
+    name: 'Ganho',
+    phase: 'sales',
+    position: 9,
+    system_kind: 'won',
+    active: true,
+  },
+  {
+    id: 'stage-lost',
+    name: 'Perdido',
+    phase: 'sales',
+    position: 10,
+    system_kind: 'lost',
+    active: true,
+  },
+];
+
+const contact = {
+  id: '11111111-1111-4111-8111-111111111111',
+  name: 'Mariana Costa',
+  phone_e164: '+5511999001008',
+  city: 'Goiânia',
+  created_at: '2026-12-10T13:00:00.000Z',
+  stage_id: 'stage-negotiation',
+  stage_entered_at: '2026-12-12T13:00:00.000Z',
+  assignee_kind: 'user',
+  assignee_user_id: 'seller-1',
+  source_type: 'nets',
+  source_detail_id: 'source-1',
+  model_interest_id: 'product-1',
+  opt_out: false,
+  status: 'lead',
+  notes: 'Uso urbano',
+  handoff_at: null,
+  lost_reason_id: null,
+  lost_comment: null,
+  lost_at: null,
+  lost_variant_id: null,
+  lost_expected_price: null,
+  lost_where: null,
+  lost_back_in_stock_alert: false,
+  recovery_date: null,
+} as unknown as ContactRecordProps['contact'];
+
+const baseProps = {
+  activityLookups: {
+    profiles: { 'seller-1': 'Eduardo Ferreira' },
+    stages: { 'stage-new': 'Novo lead', 'stage-negotiation': 'Em negociação' },
+    lostReasons: {
+      'reason-price': { label: 'Preço', systemKind: 'price' },
+    },
+  },
+  stages,
+  products: [
+    {
+      id: 'product-1',
+      brand: 'Zenthor',
+      model: 'ZTX',
+      version: 'Pro',
+      price: 18990,
+      variants: [{ id: 'variant-1', color: 'Preto', quantity: 2 }],
+    },
+  ],
+  formProducts: [
+    {
+      id: 'product-1',
+      brand: 'Zenthor',
+      model: 'ZTX',
+      version: 'Pro',
+    },
+  ],
+  lostReasons: [
+    {
+      id: 'reason-price',
+      label: 'Preço',
+      system_kind: 'price',
+      recovery_delay_days: 30,
+      position: 1,
+    },
+  ],
+  currentLostReason: null,
+  currentLostVariant: null,
+  profiles: [{ id: 'seller-1', full_name: 'Eduardo Ferreira' }],
+  sourceDetails: [
+    { id: 'source-1', source_type: 'nets', label: 'Anúncio no Instagram' },
+  ],
+  currentTags: [],
+  availableTags: [],
+  sales: [],
+  salesConversationId: 'conversation-1',
+  canReassign: true,
+  canClaim: false,
+  updateAction: vi.fn().mockResolvedValue({ ok: true }),
+  loadError: false,
+  showTagsNotice: false,
+} satisfies Omit<ContactRecordProps, 'contact' | 'activities'>;
+
+function renderRecord(props: Partial<ContactRecordProps> = {}) {
+  return render(
+    <ContactRecord
+      {...baseProps}
+      {...props}
+      contact={props.contact ?? contact}
+      activities={props.activities ?? []}
+    />,
+  );
+}
+
+function makeActivity(
+  type: ActivityType,
+  payload: Record<string, unknown>,
+  id: number,
+): ActivityRow {
+  return {
+    id,
+    type,
+    payload: payload as ActivityRow['payload'],
+    actor_kind: 'system',
+    actor_id: null,
+    created_at: '2026-12-13T12:00:00.000Z',
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  refresh.mockReset();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+describe('ContactRecord header actions', () => {
+  it('shows both outcome actions and the sales conversation for an open contact', () => {
+    renderRecord();
+
+    expect(
+      screen.getByRole('button', { name: 'Marcar como perdido' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Marcar como ganho' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Abrir conversa' }).getAttribute('href'),
+    ).toBe('/conversas?c=conversation-1');
+  });
+
+  it('keeps only the gain action for a lost contact', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        stage_id: 'stage-lost',
+        lost_reason_id: 'reason-price',
+      },
+      currentLostReason: {
+        label: 'Preço',
+        system_kind: 'price',
+      },
+      activities: [
+        makeActivity(
+          'stage_changed',
+          { from_stage_id: 'stage-negotiation', to_stage_id: 'stage-lost' },
+          1,
+        ),
+      ],
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'Marcar como perdido' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Marcar como ganho' }),
+    ).not.toBeNull();
+    expect(screen.getByText('Perdido · Preço')).not.toBeNull();
+  });
+
+  it('hides both outcome actions and shows the won date for a won contact', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        stage_id: 'stage-won',
+      },
+      sales: [
+        {
+          id: 'sale-1',
+          product_id: 'product-1',
+          variant_id: 'variant-1',
+          value: 18990,
+          payment_method: 'pix',
+          down_payment: null,
+          installments: null,
+          delivery_type: null,
+          delivery_date: null,
+          note: null,
+          sold_at: '2026-12-12T12:00:00.000Z',
+          reverted_at: null,
+          productLabel: 'Zenthor ZTX Pro',
+          variantColor: 'Preto',
+        },
+      ],
+    });
+
+    expect(
+      screen.queryByRole('button', { name: 'Marcar como perdido' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Marcar como ganho' }),
+    ).toBeNull();
+    expect(screen.getByText('Ganho em 12/12/2026')).not.toBeNull();
+  });
+});
+
+describe('ContactStageStepper', () => {
+  it('renders completed, current, upcoming and lost states', () => {
+    const { container } = render(
+      <ContactStageStepper
+        handoffAt={null}
+        isLost
+        lostReasonLabel="Preço"
+        selectedStageId="stage-negotiation"
+        stages={stages}
+      />,
+    );
+
+    expect(container.querySelector('[data-step-state="done"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-step-state="current"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-step-state="upcoming"]'),
+    ).not.toBeNull();
+    expect(screen.getByText('Perdido · Preço')).not.toBeNull();
+  });
+});
+
+describe('ContactRecord history', () => {
+  it('filters stage and conversation-state events and shows the task empty state', async () => {
+    renderRecord({
+      activities: [
+        makeActivity(
+          'stage_changed',
+          {
+            from_stage_id: 'stage-new',
+            to_stage_id: 'stage-negotiation',
+          },
+          2,
+        ),
+        makeActivity('inbox_changed', { from: 'other', to: 'sales' }, 3),
+        makeActivity('note', { text: 'Retornar amanhã.' }, 4),
+      ],
+    });
+    const user = userEvent.setup();
+
+    expect(
+      screen.getByText('Etapa alterada: Novo lead → Em negociação'),
+    ).not.toBeNull();
+    expect(screen.getByText('Caixa de entrada alterada')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Etapas' }));
+    expect(
+      screen.getByText('Etapa alterada: Novo lead → Em negociação'),
+    ).not.toBeNull();
+    expect(screen.queryByText('Caixa de entrada alterada')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Mensagens' }));
+    expect(screen.getByText('Caixa de entrada alterada')).not.toBeNull();
+    expect(
+      screen.queryByText('Etapa alterada: Novo lead → Em negociação'),
+    ).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Tarefas' }));
+    expect(screen.getByText('Nenhuma tarefa ainda.')).not.toBeNull();
+  });
+
+  it('uses current lost fields only for the latest loss activity', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        stage_id: 'stage-lost',
+        lost_reason_id: 'reason-price',
+        lost_comment: 'Comentário atual',
+        lost_expected_price: 17000,
+      },
+      currentLostReason: {
+        label: 'Preço',
+        system_kind: 'price',
+      },
+      activities: [
+        makeActivity('lost', { reason_id: 'reason-price' }, 5),
+        makeActivity('lost', { reason_id: 'reason-price' }, 6),
+      ],
+    });
+
+    const timeline = screen.getByRole('list');
+    expect(within(timeline).getAllByText(/Comentário atual/)).toHaveLength(1);
+    expect(within(timeline).getAllByText(/esperava R\$/)).toHaveLength(1);
+  });
+
+  it('opens the edit sheet with the existing contact form', async () => {
+    renderRecord();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Editar contato' }));
+
+    const sheet = screen.getByRole('dialog');
+    expect(
+      within(sheet).getByRole('heading', { name: 'Editar contato' }),
+    ).not.toBeNull();
+    expect(
+      within(sheet).getByRole('textbox', { name: 'Telefone' }),
+    ).not.toBeNull();
+  });
+
+  it('shows the assigned seller as read-only without a reassignment control', () => {
+    renderRecord({ canReassign: false, canClaim: false });
+
+    expect(screen.queryByRole('combobox', { name: 'Responsável' })).toBeNull();
+    expect(screen.getByText('Eduardo Ferreira')).not.toBeNull();
+  });
+});
