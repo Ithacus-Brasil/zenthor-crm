@@ -153,6 +153,51 @@ export type Database = {
         };
         Relationships: [];
       };
+      automation_messages: {
+        Row: {
+          code: Database['public']['Enums']['automation_code'];
+          created_at: string;
+          enabled: boolean;
+          name_pt: string;
+          send_mode: Database['public']['Enums']['automation_send_mode'];
+          template: string;
+          timing: NonNullable<Json>;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: Database['public']['Enums']['automation_code'];
+          created_at?: string;
+          enabled: boolean;
+          name_pt: string;
+          send_mode: Database['public']['Enums']['automation_send_mode'];
+          template: string;
+          timing: NonNullable<Json>;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          code?: Database['public']['Enums']['automation_code'];
+          created_at?: string;
+          enabled?: boolean;
+          name_pt?: string;
+          send_mode?: Database['public']['Enums']['automation_send_mode'];
+          template?: string;
+          timing?: NonNullable<Json>;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'automation_messages_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       channel_auth_state: {
         Row: {
           channel_id: string;
@@ -1371,6 +1416,78 @@ export type Database = {
           },
         ];
       };
+      scheduled_messages: {
+        Row: {
+          code: Database['public']['Enums']['automation_code'];
+          contact_id: string;
+          conversation_id: string | null;
+          created_at: string;
+          id: string;
+          message_id: string | null;
+          scheduled_for: string;
+          skip_reason: string | null;
+          status: Database['public']['Enums']['scheduled_message_status'];
+          updated_at: string;
+          visit_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: Database['public']['Enums']['automation_code'];
+          contact_id: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id?: string | null;
+          scheduled_for: string;
+          skip_reason?: string | null;
+          status?: Database['public']['Enums']['scheduled_message_status'];
+          updated_at?: string;
+          visit_id?: string | null;
+        };
+        Update: {
+          code?: Database['public']['Enums']['automation_code'];
+          contact_id?: string;
+          conversation_id?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id?: string | null;
+          scheduled_for?: string;
+          skip_reason?: string | null;
+          status?: Database['public']['Enums']['scheduled_message_status'];
+          updated_at?: string;
+          visit_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'scheduled_messages_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'scheduled_messages_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'scheduled_messages_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'scheduled_messages_visit_id_fkey';
+            columns: ['visit_id'];
+            isOneToOne: false;
+            referencedRelation: 'visits';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       source_details: {
         Row: {
           active: boolean;
@@ -1531,6 +1648,177 @@ export type Database = {
         };
         Relationships: [];
       };
+      tasks: {
+        Row: {
+          assignee_id: string;
+          cadence_run_id: string | null;
+          completed_at: string | null;
+          contact_id: string | null;
+          created_at: string;
+          dedupe_key: string | null;
+          due_at: string;
+          id: string;
+          origin: Database['public']['Enums']['task_origin'];
+          priority: Database['public']['Enums']['task_priority'];
+          status: Database['public']['Enums']['task_status'];
+          suggested_message: string | null;
+          title: string;
+          type: Database['public']['Enums']['task_type'];
+          updated_at: string;
+          visit_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignee_id: string;
+          cadence_run_id?: string | null;
+          completed_at?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          due_at: string;
+          id?: string;
+          origin?: Database['public']['Enums']['task_origin'];
+          priority?: Database['public']['Enums']['task_priority'];
+          status?: Database['public']['Enums']['task_status'];
+          suggested_message?: string | null;
+          title: string;
+          type: Database['public']['Enums']['task_type'];
+          updated_at?: string;
+          visit_id?: string | null;
+        };
+        Update: {
+          assignee_id?: string;
+          cadence_run_id?: string | null;
+          completed_at?: string | null;
+          contact_id?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          due_at?: string;
+          id?: string;
+          origin?: Database['public']['Enums']['task_origin'];
+          priority?: Database['public']['Enums']['task_priority'];
+          status?: Database['public']['Enums']['task_status'];
+          suggested_message?: string | null;
+          title?: string;
+          type?: Database['public']['Enums']['task_type'];
+          updated_at?: string;
+          visit_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'tasks_assignee_id_fkey';
+            columns: ['assignee_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'tasks_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'tasks_visit_id_fkey';
+            columns: ['visit_id'];
+            isOneToOne: false;
+            referencedRelation: 'visits';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      visits: {
+        Row: {
+          cancel_reason: string | null;
+          contact_id: string;
+          created_at: string;
+          created_by: string | null;
+          created_by_kind: Database['public']['Enums']['visit_created_by_kind'];
+          duration_min: number;
+          id: string;
+          notes: string | null;
+          product_id: string | null;
+          rescheduled_to: string | null;
+          seller_id: string;
+          send_reminder_m6: boolean;
+          starts_at: string;
+          status: Database['public']['Enums']['visit_status'];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancel_reason?: string | null;
+          contact_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_by_kind?: Database['public']['Enums']['visit_created_by_kind'];
+          duration_min?: number;
+          id?: string;
+          notes?: string | null;
+          product_id?: string | null;
+          rescheduled_to?: string | null;
+          seller_id: string;
+          send_reminder_m6?: boolean;
+          starts_at: string;
+          status?: Database['public']['Enums']['visit_status'];
+          updated_at?: string;
+        };
+        Update: {
+          cancel_reason?: string | null;
+          contact_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          created_by_kind?: Database['public']['Enums']['visit_created_by_kind'];
+          duration_min?: number;
+          id?: string;
+          notes?: string | null;
+          product_id?: string | null;
+          rescheduled_to?: string | null;
+          seller_id?: string;
+          send_reminder_m6?: boolean;
+          starts_at?: string;
+          status?: Database['public']['Enums']['visit_status'];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'visits_contact_id_fkey';
+            columns: ['contact_id'];
+            isOneToOne: false;
+            referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'visits_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'visits_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'visits_rescheduled_to_fkey';
+            columns: ['rescheduled_to'];
+            isOneToOne: false;
+            referencedRelation: 'visits';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'visits_seller_id_fkey';
+            columns: ['seller_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       worker_heartbeats: {
         Row: {
           app_env: string;
@@ -1604,6 +1892,16 @@ export type Database = {
           actor_kind: Database['public']['Enums']['actor_kind'];
         }[];
       };
+      add_visit_scheduled_messages: {
+        Args: {
+          p_contact_id: string;
+          p_planned_at: string;
+          p_send_reminder_m6: boolean;
+          p_starts_at: string;
+          p_visit_id: string;
+        };
+        Returns: undefined;
+      };
       apply_history_contacts: {
         Args: { p_channel_id: string; p_contacts: Json };
         Returns: number;
@@ -1624,6 +1922,10 @@ export type Database = {
       can_see_conversation: {
         Args: { p_conversation_id: string };
         Returns: boolean;
+      };
+      cancel_visit: {
+        Args: { p_reason?: string; p_visit_id: string };
+        Returns: undefined;
       };
       claim_jobs: {
         Args: { p_limit: number; p_types: string[]; p_worker: string };
@@ -1811,6 +2113,8 @@ export type Database = {
         };
         Returns: undefined;
       };
+      mark_visit_attended: { Args: { p_visit_id: string }; Returns: undefined };
+      mark_visit_no_show: { Args: { p_visit_id: string }; Returns: string };
       mark_won: {
         Args: {
           p_contact_id: string;
@@ -1835,6 +2139,13 @@ export type Database = {
         Args: { p_direction: string; p_id: string };
         Returns: undefined;
       };
+      plan_visit_confirmations: {
+        Args: { p_planned_at: string; p_send_m6: boolean; p_starts_at: string };
+        Returns: {
+          code: Database['public']['Enums']['automation_code'];
+          scheduled_for: string;
+        }[];
+      };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {
@@ -1857,6 +2168,15 @@ export type Database = {
         Returns: number;
       };
       requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
+      reschedule_visit: {
+        Args: {
+          p_seller_id?: string;
+          p_send_reminder_m6?: boolean;
+          p_starts_at: string;
+          p_visit_id: string;
+        };
+        Returns: string;
+      };
       retry_outbound_message: {
         Args: { p_message_id: string };
         Returns: undefined;
@@ -1868,6 +2188,18 @@ export type Database = {
           sends: number;
         }[];
       };
+      schedule_visit: {
+        Args: {
+          p_contact_id: string;
+          p_duration_min?: number;
+          p_notes?: string;
+          p_product_id?: string;
+          p_seller_id?: string;
+          p_send_reminder_m6?: boolean;
+          p_starts_at: string;
+        };
+        Returns: string;
+      };
       set_conversation_ai_paused: {
         Args: { p_conversation_id: string; p_paused: boolean };
         Returns: undefined;
@@ -1878,6 +2210,10 @@ export type Database = {
           p_inbox: Database['public']['Enums']['inbox_kind'];
         };
         Returns: undefined;
+      };
+      visit_fits_opening_hours: {
+        Args: { p_duration_min: number; p_start: string };
+        Returns: boolean;
       };
     };
     Enums: {
@@ -1902,6 +2238,8 @@ export type Database = {
         | 'inbox_changed';
       actor_kind: 'user' | 'ai' | 'system';
       assignee_kind: 'none' | 'ai' | 'user';
+      automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
+      automation_send_mode: 'automatic' | 'assisted';
       channel_command: 'connect' | 'reconnect' | 'logout';
       channel_provider: 'baileys' | 'meta_cloud';
       channel_status:
@@ -1951,6 +2289,8 @@ export type Database = {
       saved_file_category:
         'catalog' | 'spec_sheet' | 'video' | 'location' | 'other';
       saved_file_kind: 'file' | 'location';
+      scheduled_message_status:
+        'scheduled' | 'sent' | 'skipped' | 'cancelled' | 'failed';
       sender_kind: 'contact' | 'user' | 'ai' | 'automation' | 'system';
       source_type: 'seeds' | 'nets' | 'spears';
       stage_system_kind:
@@ -1963,6 +2303,20 @@ export type Database = {
         | 'won'
         | 'lost';
       stock_movement_reason: 'initial' | 'manual' | 'sale' | 'sale_reverted';
+      task_origin:
+        | 'manual'
+        | 'post_visit'
+        | 'no_show'
+        | 'cadence'
+        | 'recovery'
+        | 'back_in_stock'
+        | 'reschedule';
+      task_priority: 'low' | 'normal' | 'high';
+      task_status: 'open' | 'done' | 'cancelled';
+      task_type: 'call' | 'whatsapp' | 'visit' | 'other';
+      visit_created_by_kind: 'user' | 'ai';
+      visit_status:
+        'scheduled' | 'attended' | 'no_show' | 'cancelled' | 'rescheduled';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -2115,6 +2469,8 @@ export const Constants = {
       ],
       actor_kind: ['user', 'ai', 'system'],
       assignee_kind: ['none', 'ai', 'user'],
+      automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],
+      automation_send_mode: ['automatic', 'assisted'],
       channel_command: ['connect', 'reconnect', 'logout'],
       channel_provider: ['baileys', 'meta_cloud'],
       channel_status: [
@@ -2173,6 +2529,13 @@ export const Constants = {
         'other',
       ],
       saved_file_kind: ['file', 'location'],
+      scheduled_message_status: [
+        'scheduled',
+        'sent',
+        'skipped',
+        'cancelled',
+        'failed',
+      ],
       sender_kind: ['contact', 'user', 'ai', 'automation', 'system'],
       source_type: ['seeds', 'nets', 'spears'],
       stage_system_kind: [
@@ -2186,6 +2549,26 @@ export const Constants = {
         'lost',
       ],
       stock_movement_reason: ['initial', 'manual', 'sale', 'sale_reverted'],
+      task_origin: [
+        'manual',
+        'post_visit',
+        'no_show',
+        'cadence',
+        'recovery',
+        'back_in_stock',
+        'reschedule',
+      ],
+      task_priority: ['low', 'normal', 'high'],
+      task_status: ['open', 'done', 'cancelled'],
+      task_type: ['call', 'whatsapp', 'visit', 'other'],
+      visit_created_by_kind: ['user', 'ai'],
+      visit_status: [
+        'scheduled',
+        'attended',
+        'no_show',
+        'cancelled',
+        'rescheduled',
+      ],
     },
   },
 } as const;
