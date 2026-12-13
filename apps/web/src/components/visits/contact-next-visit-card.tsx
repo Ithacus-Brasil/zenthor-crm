@@ -10,6 +10,7 @@ import { VisitDetails } from '@/components/visits/visit-details';
 import { VisitDialog } from '@/components/visits/visit-dialog';
 import { formatAgendaTime } from '@/lib/agenda/calendar';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
+import { automationMessageStatusLabel } from '@/lib/visits/automation-status';
 import type { VisitContactOption } from '@/lib/visits/types';
 
 type ContactNextVisitCardProps = {
@@ -42,11 +43,6 @@ function visitHeadline(visit: AgendaVisit) {
   );
 }
 
-function m5TimeLabel(value: string) {
-  const [hour, minute] = value.split(':');
-  return `${Number(hour)}h${minute === '00' ? '' : minute}`;
-}
-
 export function ContactNextVisitCard({
   canSchedule = true,
   contact,
@@ -68,10 +64,8 @@ export function ContactNextVisitCard({
   const confirmation = visit?.scheduledMessages.find(
     ({ code }) => code === 'M5',
   );
-  const m5Automatic =
-    confirmation?.status === 'scheduled' || confirmation?.status === 'sent';
+  const reminder = visit?.scheduledMessages.find(({ code }) => code === 'M6');
   const date = visit ? dateBlock(visit.starts_at) : null;
-  const confirmationTime = m5TimeLabel(data.m5At);
 
   function openCreateDialog() {
     setRescheduleVisit(null);
@@ -114,12 +108,28 @@ export function ContactNextVisitCard({
             </div>
             <div className="mt-4 space-y-2 border-t border-fio pt-3 text-[12px] text-texto2">
               <p>
-                Confirmação às {confirmationTime} do dia:{' '}
-                {m5Automatic ? 'Automática' : '—'}
+                Confirmação:{' '}
+                {confirmation
+                  ? automationMessageStatusLabel(
+                      confirmation.status,
+                      confirmation.skip_reason,
+                      confirmation.scheduled_for,
+                      confirmation.updated_at,
+                    )
+                  : 'não agendada'}
               </p>
               <p>
-                Lembrete 30 min antes (opcional):{' '}
-                {visit.send_reminder_m6 ? 'Ligado' : 'Desligado'}
+                Lembrete {data.m6MinutesBefore} min antes (opcional):{' '}
+                {reminder
+                  ? automationMessageStatusLabel(
+                      reminder.status,
+                      reminder.skip_reason,
+                      reminder.scheduled_for,
+                      reminder.updated_at,
+                    )
+                  : visit.send_reminder_m6
+                    ? 'agendada'
+                    : 'desligado'}
               </p>
               <p>Se não vier: Tarefa de reagendamento</p>
             </div>

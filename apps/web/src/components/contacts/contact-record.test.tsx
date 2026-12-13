@@ -511,9 +511,7 @@ describe('ContactRecord header actions', () => {
       visitDialogData: { ...visitDialogData, m5At: '09:30' },
     });
 
-    expect(
-      screen.getByText('Confirmação às 9h30 do dia: Automática'),
-    ).not.toBeNull();
+    expect(screen.getByText('Confirmação: agendada')).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Registrar visita' }));
 

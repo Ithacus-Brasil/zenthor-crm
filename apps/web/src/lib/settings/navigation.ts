@@ -50,6 +50,11 @@ export const settingsNavGroups: SubNavGroup[] = [
         anyOf: ['templates.edit'],
       },
       {
+        href: '/ajustes/mensagens-automaticas',
+        label: ptBR.settings.nav.automations,
+        anyOf: ['templates.edit'],
+      },
+      {
         href: '/ajustes/origens',
         label: ptBR.settings.nav.sources,
         anyOf: ['settings.edit'],

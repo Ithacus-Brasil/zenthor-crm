@@ -131,6 +131,54 @@ describe('VisitDetails', () => {
     expect(screen.getByText('Confirmada em 14/12 10:20')).not.toBeNull();
   });
 
+  it('shows sent, skipped, and deferred automation states', () => {
+    renderDetails({
+      scheduledMessages: [
+        {
+          id: 'message-m5',
+          code: 'M5',
+          scheduled_for: '2026-12-15T13:00:00.000Z',
+          status: 'sent',
+          skip_reason: null,
+        },
+        {
+          id: 'message-m6',
+          code: 'M6',
+          scheduled_for: '2026-12-15T13:30:00.000Z',
+          status: 'skipped',
+          skip_reason: 'lead_messaged_today',
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText(/Confirmação 10:00 — enviada às 10:00/),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        /Lembrete 10:30 — não enviada: o cliente já falou no dia/,
+      ),
+    ).not.toBeNull();
+  });
+
+  it('shows deferred automation messages in visit details', () => {
+    renderDetails({
+      scheduledMessages: [
+        {
+          id: 'message-m5',
+          code: 'M5',
+          scheduled_for: '2026-12-15T14:00:00.000Z',
+          status: 'scheduled',
+          skip_reason: 'deferred:min_gap',
+        },
+      ],
+    });
+
+    expect(
+      screen.getByText(/adiada: intervalo mínimo entre mensagens/),
+    ).not.toBeNull();
+  });
+
   it('shows the rescheduling-task toast after a successful no-show', async () => {
     const { onUpdated } = renderDetails({
       starts_at: '2026-12-14T13:00:00.000Z',

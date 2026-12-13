@@ -77,6 +77,39 @@ const visit = {
 } satisfies AgendaVisit;
 
 describe('ContactNextVisitCard', () => {
+  it('shows translated sent and skipped automation states', () => {
+    render(
+      <ContactNextVisitCard
+        contact={contact}
+        data={data}
+        visit={{
+          ...visit,
+          scheduledMessages: [
+            {
+              id: 'message-m5',
+              code: 'M5',
+              scheduled_for: '2026-12-15T13:00:00.000Z',
+              status: 'sent',
+              skip_reason: null,
+            },
+            {
+              id: 'message-m6',
+              code: 'M6',
+              scheduled_for: '2026-12-15T13:30:00.000Z',
+              status: 'skipped',
+              skip_reason: 'opt_out',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/Confirmação: enviada às 10:00/)).not.toBeNull();
+    expect(
+      screen.getByText(/não enviada: contato não quer receber mensagens/),
+    ).not.toBeNull();
+  });
+
   it('reschedules its visit after the details selection is closed', () => {
     render(
       <ContactNextVisitCard contact={contact} data={data} visit={visit} />,

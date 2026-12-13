@@ -1,5 +1,10 @@
 import type { Database } from '@zenthor/db';
-import { zonedLocalDayKey, zonedLocalTimeToDate } from '@zenthor/core';
+import {
+  formatVisitTime,
+  TIMEZONE,
+  zonedLocalDayKey,
+  zonedLocalTimeToDate,
+} from '@zenthor/core';
 import {
   resolveQuickReply,
   type QuickReplyContext,
@@ -27,7 +32,7 @@ export type TaskConversationChoice = {
   inbox: 'sales' | 'other';
 };
 
-const timeZone = 'America/Sao_Paulo';
+const timeZone = TIMEZONE;
 const timePartsFormatter = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
   hourCycle: 'h23',
@@ -86,8 +91,7 @@ export function taskLocalDateTime(value: string) {
 
 export function taskVisitTimeLabel(value: string | null | undefined) {
   if (!value) return null;
-  const { hour, minute } = timeParts(value);
-  return `${Number(hour)}h${minute === '00' ? '' : minute}`;
+  return formatVisitTime(new Date(value), TIMEZONE);
 }
 
 export function futureTaskVisitAt(

@@ -36,6 +36,7 @@ describe('visibleSettingsGroups', () => {
       '/ajustes/loja',
       '/ajustes/etiquetas',
       '/ajustes/respostas-rapidas',
+      '/ajustes/mensagens-automaticas',
     ]);
     expect(
       visibleSettingsTabs(['settings.edit']).map(({ href }) => href),
@@ -57,6 +58,14 @@ describe('visibleSettingsGroups', () => {
     expect(canAccessSettingsTab('/ajustes/usuarios', ['templates.edit'])).toBe(
       false,
     );
+    expect(
+      canAccessSettingsTab('/ajustes/mensagens-automaticas', [
+        'templates.edit',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessSettingsTab('/ajustes/mensagens-automaticas', ['settings.edit']),
+    ).toBe(false);
     expect(canAccessSettingsTab('/ajustes/whatsapp', ['templates.edit'])).toBe(
       false,
     );

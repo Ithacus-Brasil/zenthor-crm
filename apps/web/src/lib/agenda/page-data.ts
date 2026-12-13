@@ -25,7 +25,7 @@ export type AgendaContact = {
 export type AgendaScheduledMessage = Pick<
   ScheduledMessageRow,
   'id' | 'code' | 'scheduled_for' | 'status' | 'skip_reason'
->;
+> & { updated_at?: string };
 
 export type AgendaVisit = Pick<
   VisitRow,
@@ -327,7 +327,9 @@ export async function loadAgendaPageData(
     visitIds.length > 0
       ? supabase
           .from('scheduled_messages')
-          .select('id, visit_id, code, scheduled_for, status, skip_reason')
+          .select(
+            'id, visit_id, code, scheduled_for, status, skip_reason, updated_at',
+          )
           .in('visit_id', visitIds)
           .order('scheduled_for')
       : Promise.resolve({ data: [], error: null }),
@@ -457,7 +459,7 @@ export async function loadNextScheduledVisit(
       .maybeSingle(),
     supabase
       .from('scheduled_messages')
-      .select('id, code, scheduled_for, status, skip_reason')
+      .select('id, code, scheduled_for, status, skip_reason, updated_at')
       .eq('visit_id', visit.id)
       .order('scheduled_for'),
   ]);

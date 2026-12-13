@@ -34,6 +34,7 @@ _Last updated: 14/12/2026_
 - T6.2 — Agenda calendar, visit scheduling/details, confirmation, and contact/pipeline/conversation entry points; local acceptance and screenshots complete.
 - T6.3 — Meu dia tasks, task CRUD and assisted send, contact-record task card, task activities, and pgTAP coverage.
 - Phase 6 — Visits and tasks complete.
+- T7.1 — Shared templates, automated-send rules, settings RPC/UI, worker scheduler, visit confirmation status, local acceptance, and screenshots complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

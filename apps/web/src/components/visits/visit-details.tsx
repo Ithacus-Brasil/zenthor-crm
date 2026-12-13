@@ -17,6 +17,7 @@ import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
 import { formatAgendaTime } from '@/lib/agenda/calendar';
 import type { AgendaVisit } from '@/lib/agenda/page-data';
+import { automationMessageStatusLabel } from '@/lib/visits/automation-status';
 import { cn } from '@/lib/utils';
 
 type VisitDetailsProps = {
@@ -82,21 +83,16 @@ function confirmedAtLabel(value: string) {
   return `${day}/${month} ${clockLabel(value)}`;
 }
 
-function messageStatusLabel(status: string, skipReason: string | null) {
-  if (status === 'scheduled') return 'agendada';
-  if (status === 'sent') return 'enviada';
-  if (skipReason) return 'não enviada';
-  return 'cancelada';
-}
-
 function MessageRow({
   code,
   scheduledFor,
+  updatedAt,
   status,
   skipReason,
 }: {
   code: string;
   scheduledFor: string;
+  updatedAt?: string;
   status: string;
   skipReason: string | null;
 }) {
@@ -104,7 +100,12 @@ function MessageRow({
   return (
     <p className="text-[13px] text-texto2">
       {title} {clockLabel(scheduledFor)} —{' '}
-      {messageStatusLabel(status, skipReason)}
+      {automationMessageStatusLabel(
+        status,
+        skipReason,
+        scheduledFor,
+        updatedAt,
+      )}
     </p>
   );
 }
@@ -245,6 +246,7 @@ export function VisitDetails({
                 scheduledFor={confirmation.scheduled_for}
                 status={confirmation.status}
                 skipReason={confirmation.skip_reason}
+                updatedAt={confirmation.updated_at}
               />
             ) : (
               <p className="text-[13px] text-texto2">
@@ -257,6 +259,7 @@ export function VisitDetails({
                 scheduledFor={reminder.scheduled_for}
                 status={reminder.status}
                 skipReason={reminder.skip_reason}
+                updatedAt={reminder.updated_at}
               />
             ) : (
               <p className="text-[13px] text-texto2">

@@ -165,6 +165,7 @@ export const ptBR = {
       lostReasons: 'Motivos de perda e retomada',
       tags: 'Etiquetas',
       quickReplies: 'Respostas rápidas',
+      automations: 'Mensagens automáticas',
       sources: 'Origens',
       whatsapp: 'WhatsApp',
       subnavLabel: 'Navegação de ajustes',
@@ -330,6 +331,49 @@ export const ptBR = {
       shortcutHint: 'Use letras, números, hífen ou sublinhado.',
       moveUp: 'Mover {shortcut} para cima',
       moveDown: 'Mover {shortcut} para baixo',
+    },
+    automations: {
+      title: 'Mensagens automáticas',
+      description:
+        'Configure as confirmações e os lembretes automáticos das visitas.',
+      globalTitle: 'Envio automático',
+      globalSwitch: 'Mensagens automáticas ligadas',
+      globalDescription:
+        'Quando desligado, nenhuma mensagem automática é enviada. Mensagens já agendadas ficam como não enviadas.',
+      enabled: 'Ligado',
+      disabled: 'Desligado',
+      m5Title: 'Bom dia do dia da visita',
+      m6Title: 'Lembrete antes da visita',
+      activated: 'Ativada',
+      m6Default: 'Ligado por padrão em novas visitas',
+      time: 'Horário',
+      leadTime: 'Antecedência',
+      template: 'Mensagem',
+      insertVariable: 'Inserir variável:',
+      name: 'Nome',
+      model: 'Modelo',
+      storeName: 'Loja',
+      visitTime: 'Horário',
+      timeHint: '{time}: horário da próxima visita',
+      preview: 'Pré-visualização',
+      m5Info:
+        'Não é enviada se a visita foi marcada no mesmo dia, se o cliente já mandou mensagem no dia, fora do horário da loja (vai no primeiro horário aberto) ou se o contato pediu para não receber mensagens.',
+      m6Info:
+        'Cada visita pode ligar ou desligar o lembrete. Não é enviado se a visita foi marcada com menos de 2 horas de antecedência.',
+      unknownVariable: 'Variável desconhecida: {variable}',
+      templateRequired: 'Informe uma mensagem.',
+      templateTooLong: 'A mensagem deve ter no máximo 1000 caracteres.',
+      invalidTime:
+        'Escolha um horário entre 06:00 e 12:00, de 30 em 30 minutos.',
+      invalidLeadTime: 'Escolha uma antecedência válida.',
+      save: 'Salvar',
+      saved: 'Alterações salvas.',
+      saveError: 'Não foi possível salvar as mensagens automáticas.',
+      noTemplatePermission:
+        'Você não tem permissão para alterar as mensagens automáticas.',
+      noSettingsPermission:
+        'Você não tem permissão para alterar o envio automático.',
+      loadError: 'Não foi possível carregar as mensagens automáticas.',
     },
     sources: {
       title: 'Origens',
