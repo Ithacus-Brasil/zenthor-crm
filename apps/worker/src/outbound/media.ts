@@ -25,6 +25,14 @@ type InventoryStorageOptions = {
   fetcher?: typeof fetch;
 };
 
+type SavedFileStorageOptions = {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  storagePath: string;
+  mediaSize: number | string | null;
+  fetcher?: typeof fetch;
+};
+
 type UploadMediaOptions = {
   supabaseUrl: string;
   serviceRoleKey: string;
@@ -283,8 +291,31 @@ export async function downloadPrivateInventoryMedia({
   });
 }
 
+export async function downloadPrivateSavedFile({
+  supabaseUrl,
+  serviceRoleKey,
+  storagePath,
+  mediaSize,
+  fetcher = fetch,
+}: SavedFileStorageOptions): Promise<Buffer> {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,10}$/i.test(
+      storagePath,
+    )
+  ) {
+    throw new Error('Invalid outbound saved file path.');
+  }
+  return downloadPrivateObject('files', {
+    supabaseUrl,
+    serviceRoleKey,
+    objectPath: storagePath,
+    mediaSize,
+    fetcher,
+  });
+}
+
 async function downloadPrivateObject(
-  bucketId: 'media' | 'inventory',
+  bucketId: 'media' | 'inventory' | 'files',
   {
     supabaseUrl,
     serviceRoleKey,

@@ -27,10 +27,18 @@ type ContactOptions = {
 
 type MessageOptions = {
   senderKind?: 'user' | 'ai' | 'automation';
-  type?: 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker';
+  type?:
+    'text' | 'image' | 'video' | 'audio' | 'document' | 'location' | 'sticker';
   body?: string | null;
   caption?: string | null;
   sourceMediaId?: string;
+  savedFileId?: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    address?: string;
+  };
   mediaPath?: string;
   mediaFileName?: string | null;
   mediaMime?: string;
@@ -131,12 +139,53 @@ async function createProductMedia(): Promise<{
   return { id: mediaId, storagePath };
 }
 
+async function createSavedFile(
+  sizeBytes: number,
+  fileName = 'catalogo-original.pdf',
+): Promise<{ id: string; storagePath: string }> {
+  const id = randomUUID();
+  const extension = fileName.split('.').at(-1) ?? 'bin';
+  const storagePath = `${id}.${extension}`;
+  await pool.query(
+    `insert into public.saved_files (
+       id, title, category, kind, storage_path, mime, size_bytes, file_name
+     )
+     values ($1, 'Catálogo de teste', 'catalog', 'file', $2, 'application/pdf', $3, $4)`,
+    [id, storagePath, sizeBytes, fileName],
+  );
+  return { id, storagePath };
+}
+
 async function createMessage(
   channelId: string,
   conversationId: string,
   options: MessageOptions = {},
 ): Promise<string> {
   const id = randomUUID();
+  if (options.savedFileId) {
+    await pool.query(
+      `insert into public.messages (
+         id, channel_id, conversation_id, direction, sender_kind, type,
+         caption, saved_file_id, status, created_at
+       )
+       values (
+         $1, $2, $3, 'out', $4::public.sender_kind, $5::public.message_type,
+         $6, $7, 'queued', coalesce($8::timestamptz, pg_catalog.now())
+       )`,
+      [
+        id,
+        channelId,
+        conversationId,
+        options.senderKind ?? 'user',
+        options.type ?? 'document',
+        options.caption ?? null,
+        options.savedFileId,
+        options.createdAt ?? null,
+      ],
+    );
+    return id;
+  }
+
   if (options.sourceMediaId) {
     await pool.query(
       `insert into public.messages (
@@ -187,6 +236,28 @@ async function createMessage(
         options.mediaSize ?? null,
         options.mediaDurationS ?? null,
         options.quotedMessageId ?? null,
+        options.createdAt ?? null,
+      ],
+    );
+    return id;
+  }
+
+  if (options.type === 'location') {
+    await pool.query(
+      `insert into public.messages (
+         id, channel_id, conversation_id, direction, sender_kind, type,
+         location, status, created_at
+       )
+       values (
+         $1, $2, $3, 'out', $4::public.sender_kind, 'location',
+         $5::jsonb, 'queued', coalesce($6::timestamptz, pg_catalog.now())
+       )`,
+      [
+        id,
+        channelId,
+        conversationId,
+        options.senderKind ?? 'user',
+        JSON.stringify(options.location ?? null),
         options.createdAt ?? null,
       ],
     );
@@ -654,6 +725,203 @@ describe('outbound sender integration', () => {
       },
       caption: 'Zenthor ZTX Premium',
     });
+  });
+
+  it('sends saved files from their private bucket and archives them for retries', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const sendMessage = provider.sendMessage.bind(provider);
+    let sendAttempts = 0;
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        sendAttempts += 1;
+        if (sendAttempts === 1) throw new Error('Temporary provider failure.');
+        return sendMessage(to, content, options);
+      },
+    );
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const mediaBuffer = Buffer.from('%PDF-saved-file-bytes');
+    const savedFile = await createSavedFile(
+      mediaBuffer.length,
+      'catalogo-original.pdf',
+    );
+    const messageId = await createMessage(channelId, conversationId, {
+      savedFileId: savedFile.id,
+      type: 'document',
+    });
+    const archivedMediaPath = `${conversationId}/${messageId}.pdf`;
+    const storageRequests: { method: string; url: string }[] = [];
+    const storedObjects = new Map<string, Buffer>();
+    const storage = createServer((request, response) => {
+      const url = request.url ?? '';
+      storageRequests.push({ method: request.method ?? '', url });
+      if (
+        request.headers.authorization !== 'Bearer local-service-role' ||
+        request.headers.apikey !== 'local-service-role'
+      ) {
+        response.writeHead(401).end();
+        return;
+      }
+      if (
+        request.method === 'GET' &&
+        url === `/storage/v1/object/files/${savedFile.storagePath}`
+      ) {
+        response
+          .writeHead(200, {
+            'content-length': String(mediaBuffer.length),
+            'content-type': 'application/pdf',
+          })
+          .end(mediaBuffer);
+        return;
+      }
+      if (
+        request.method === 'GET' &&
+        url === `/storage/v1/object/media/${archivedMediaPath}`
+      ) {
+        const archived = storedObjects.get(archivedMediaPath);
+        if (!archived) {
+          response.writeHead(404).end();
+          return;
+        }
+        response
+          .writeHead(200, {
+            'content-length': String(archived.length),
+            'content-type': 'application/pdf',
+          })
+          .end(archived);
+        return;
+      }
+      if (
+        request.method === 'POST' &&
+        url === `/storage/v1/object/media/${archivedMediaPath}`
+      ) {
+        const chunks: Buffer[] = [];
+        request.on('data', (chunk: Buffer | string) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        request.on('end', () => {
+          storedObjects.set(archivedMediaPath, Buffer.concat(chunks));
+          response.writeHead(200).end();
+        });
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    await new Promise<void>((resolve, reject) => {
+      storage.once('error', reject);
+      storage.listen(0, '127.0.0.1', resolve);
+    });
+    const address = storage.address() as AddressInfo;
+    const sender = createSender(channelId, provider, {
+      supabaseUrl: `http://127.0.0.1:${address.port}`,
+      serviceRoleKey: 'local-service-role',
+      pollIntervalMs: 10,
+      retryDelaysMs: [10],
+    });
+
+    try {
+      await sender.start();
+      await waitForMessage(messageId, (row) => row.status === 'sent');
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        storage.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+
+    const { rows } = await pool.query<{
+      media_path: string | null;
+      media_size: number | string | null;
+      media_file_name: string | null;
+    }>(
+      `select media_path, media_size, media_file_name
+       from public.messages
+       where id = $1`,
+      [messageId],
+    );
+    expect(sendAttempts).toBe(2);
+    expect(rows[0]).toEqual({
+      media_path: archivedMediaPath,
+      media_size: String(mediaBuffer.length),
+      media_file_name: 'catalogo-original.pdf',
+    });
+    expect(storedObjects.get(archivedMediaPath)).toEqual(mediaBuffer);
+    expect(storageRequests).toEqual([
+      {
+        method: 'GET',
+        url: `/storage/v1/object/files/${savedFile.storagePath}`,
+      },
+      {
+        method: 'POST',
+        url: `/storage/v1/object/media/${archivedMediaPath}`,
+      },
+      {
+        method: 'GET',
+        url: `/storage/v1/object/media/${archivedMediaPath}`,
+      },
+    ]);
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'document',
+      media: {
+        buffer: mediaBuffer,
+        mimeType: 'application/pdf',
+        fileName: 'catalogo-original.pdf',
+      },
+    });
+  });
+
+  it('sends location messages with their saved coordinates', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const messageId = await createMessage(channelId, conversationId, {
+      type: 'location',
+      location: {
+        latitude: -23.55,
+        longitude: -46.63,
+        name: 'Loja',
+        address: 'Centro',
+      },
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    await waitForMessage(messageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'location',
+      latitude: -23.55,
+      longitude: -46.63,
+      name: 'Loja',
+      address: 'Centro',
+    });
+  });
+
+  it('fails with media_missing when a saved file is deleted before delivery', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const savedFile = await createSavedFile(120);
+    const messageId = await createMessage(channelId, conversationId, {
+      savedFileId: savedFile.id,
+      type: 'document',
+    });
+    await pool.query('delete from public.saved_files where id = $1', [
+      savedFile.id,
+    ]);
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    const failed = await waitForMessage(
+      messageId,
+      (row) => row.status === 'failed',
+    );
+
+    expect(failed.error).toBe('media_missing');
+    expect(failed.attempts).toBe(1);
+    expect(provider.sentMessages).toHaveLength(0);
   });
 
   it('fails gallery delivery as media_missing after its inventory row is deleted', async () => {

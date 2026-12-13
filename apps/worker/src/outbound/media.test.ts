@@ -7,6 +7,7 @@ import {
   convertAudioToOgg,
   downloadPrivateInventoryMedia,
   downloadPrivateMedia,
+  downloadPrivateSavedFile,
   FFMPEG_TIMEOUT_MS,
   MAX_OUTBOUND_MEDIA_BYTES,
   runFfmpeg,
@@ -96,6 +97,31 @@ describe('outbound media helpers', () => {
     );
   });
 
+  it('downloads saved files from their private bucket', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(new Uint8Array([7, 8, 9])));
+
+    const result = await downloadPrivateSavedFile({
+      supabaseUrl: 'http://127.0.0.1:54321/',
+      serviceRoleKey: 'service-role-token',
+      storagePath: '123e4567-e89b-12d3-a456-426614174000.pdf',
+      mediaSize: 3,
+      fetcher,
+    });
+
+    expect(result).toEqual(Buffer.from([7, 8, 9]));
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://127.0.0.1:54321/storage/v1/object/files/123e4567-e89b-12d3-a456-426614174000.pdf',
+      {
+        headers: {
+          Authorization: 'Bearer service-role-token',
+          apikey: 'service-role-token',
+        },
+      },
+    );
+  });
+
   it('rejects paths outside the message conversation and media above 50 MB', async () => {
     const fetcher = vi.fn<typeof fetch>();
     const storage = {
@@ -137,6 +163,29 @@ describe('outbound media helpers', () => {
       downloadPrivateInventoryMedia({
         ...storage,
         storagePath: 'products/123e4567-e89b-12d3-a456-426614174000/photo.jpg',
+        mediaSize: MAX_OUTBOUND_MEDIA_BYTES + 1,
+      }),
+    ).rejects.toThrow('Outbound media exceeds 50 MB.');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid saved file paths and oversized saved files', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const storage = {
+      supabaseUrl: 'http://127.0.0.1:54321',
+      serviceRoleKey: 'service-role-token',
+      storagePath: '../unsafe.pdf',
+      mediaSize: null,
+      fetcher,
+    };
+
+    await expect(downloadPrivateSavedFile(storage)).rejects.toThrow(
+      'Invalid outbound saved file path.',
+    );
+    await expect(
+      downloadPrivateSavedFile({
+        ...storage,
+        storagePath: '123e4567-e89b-12d3-a456-426614174000.pdf',
         mediaSize: MAX_OUTBOUND_MEDIA_BYTES + 1,
       }),
     ).rejects.toThrow('Outbound media exceeds 50 MB.');

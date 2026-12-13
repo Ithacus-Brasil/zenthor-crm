@@ -185,7 +185,7 @@ describe('BaileysProvider', () => {
     );
   });
 
-  it('maps image, video, document, and audio content to Baileys', async () => {
+  it('maps media and location content to Baileys', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,
       channelId: 'f7200000-0000-4000-8000-000000000001',
@@ -246,6 +246,17 @@ describe('BaileysProvider', () => {
       },
       { idempotencyKey: providerMessageId },
     );
+    await provider.sendMessage(
+      '55119999@s.whatsapp.net',
+      {
+        type: 'location',
+        latitude: -23.55,
+        longitude: -46.63,
+        name: 'Loja',
+        address: 'Centro',
+      },
+      { idempotencyKey: providerMessageId },
+    );
 
     expect(sendMessage.mock.calls.map((call) => call[1])).toEqual([
       { image: buffer, mimetype: 'image/jpeg', caption: 'Photo' },
@@ -262,8 +273,16 @@ describe('BaileysProvider', () => {
         ptt: true,
         seconds: 3,
       },
+      {
+        location: {
+          degreesLatitude: -23.55,
+          degreesLongitude: -46.63,
+          name: 'Loja',
+          address: 'Centro',
+        },
+      },
     ]);
-    expect(sendMessage).toHaveBeenCalledTimes(4);
+    expect(sendMessage).toHaveBeenCalledTimes(5);
   });
 
   it('sends edits with the provider message key and requires a connection', async () => {

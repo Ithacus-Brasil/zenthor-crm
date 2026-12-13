@@ -14,6 +14,7 @@ import {
   buildOutboundMediaContent,
   downloadPrivateInventoryMedia,
   downloadPrivateMedia,
+  downloadPrivateSavedFile,
   uploadPrivateMedia,
 } from './media.js';
 
@@ -35,8 +36,15 @@ export type ClaimedOutboundMessage = {
   type: string;
   body: string | null;
   caption: string | null;
+  location: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    address?: string;
+  } | null;
   media_path: string | null;
   source_media_id: string | null;
+  saved_file_id: string | null;
   media_file_name: string | null;
   media_mime: string | null;
   media_size: number | string | null;
@@ -57,6 +65,9 @@ type SendContext = {
   quoted_caption: string | null;
   source_media_storage_path: string | null;
   source_media_mime: string | null;
+  saved_file_storage_path: string | null;
+  saved_file_mime: string | null;
+  saved_file_name: string | null;
 };
 
 export type OutboundSenderOptions = {
@@ -605,7 +616,10 @@ export class OutboundSender {
          quoted.body as quoted_body,
          quoted.caption as quoted_caption,
          source_media.storage_path as source_media_storage_path,
-         source_media.mime as source_media_mime
+         source_media.mime as source_media_mime,
+         saved_file.storage_path as saved_file_storage_path,
+         saved_file.mime as saved_file_mime,
+         saved_file.file_name as saved_file_name
        from public.messages as message
        join public.conversations as conversation
          on conversation.id = message.conversation_id
@@ -616,6 +630,8 @@ export class OutboundSender {
         and quoted.conversation_id = message.conversation_id
        left join public.product_media as source_media
          on source_media.id = message.source_media_id
+       left join public.saved_files as saved_file
+         on saved_file.id = message.saved_file_id
        where message.id = $1`,
       [messageId],
     );
@@ -644,11 +660,26 @@ export class OutboundSender {
       return 'opt_out';
     }
     if (
-      !['text', 'image', 'video', 'document', 'audio'].includes(message.type)
+      !['text', 'image', 'video', 'document', 'audio', 'location'].includes(
+        message.type,
+      )
     ) {
       return 'unsupported_type';
     }
-    if (message.type !== 'text') {
+    if (message.type === 'location') {
+      const location = message.location;
+      if (
+        !location ||
+        !Number.isFinite(location.latitude) ||
+        !Number.isFinite(location.longitude) ||
+        location.latitude < -90 ||
+        location.latitude > 90 ||
+        location.longitude < -180 ||
+        location.longitude > 180
+      ) {
+        return 'location_missing';
+      }
+    } else if (message.type !== 'text') {
       if (message.media_path !== null && !message.media_mime) {
         return 'missing_media';
       }
@@ -659,7 +690,18 @@ export class OutboundSender {
       ) {
         return 'media_missing';
       }
-      if (message.media_path === null && message.source_media_id === null) {
+      if (
+        message.media_path === null &&
+        message.saved_file_id !== null &&
+        (!context?.saved_file_storage_path || !context.saved_file_mime)
+      ) {
+        return 'media_missing';
+      }
+      if (
+        message.media_path === null &&
+        message.source_media_id === null &&
+        message.saved_file_id === null
+      ) {
         return 'media_missing';
       }
     }
@@ -677,6 +719,17 @@ export class OutboundSender {
         text: message.body ?? message.caption ?? '',
       };
     }
+    if (message.type === 'location') {
+      const location = message.location;
+      if (!location) throw new NonRetryableError('location_missing');
+      return {
+        type: 'location',
+        latitude: location.latitude,
+        longitude: location.longitude,
+        ...(location.name ? { name: location.name } : {}),
+        ...(location.address ? { address: location.address } : {}),
+      };
+    }
     if (
       message.type !== 'image' &&
       message.type !== 'video' &&
@@ -686,7 +739,11 @@ export class OutboundSender {
       throw new Error('unsupported_type');
     }
     const sourceMediaPath = context?.source_media_storage_path;
-    const mimeType = message.media_mime ?? context?.source_media_mime;
+    const savedFilePath = context?.saved_file_storage_path;
+    const mimeType =
+      message.media_mime ??
+      context?.source_media_mime ??
+      context?.saved_file_mime;
     if (!mimeType) {
       throw new Error('missing_media');
     }
@@ -706,21 +763,33 @@ export class OutboundSender {
         mediaSize: message.media_size,
       });
     } else {
-      if (!message.source_media_id || !sourceMediaPath) {
+      let sourcePath: string;
+      if (message.source_media_id && sourceMediaPath) {
+        sourcePath = sourceMediaPath;
+        buffer = await downloadPrivateInventoryMedia({
+          supabaseUrl: this.options.supabaseUrl,
+          serviceRoleKey: this.options.serviceRoleKey,
+          storagePath: sourcePath,
+          mediaSize: message.media_size,
+        });
+      } else if (message.saved_file_id && savedFilePath) {
+        sourcePath = savedFilePath;
+        buffer = await downloadPrivateSavedFile({
+          supabaseUrl: this.options.supabaseUrl,
+          serviceRoleKey: this.options.serviceRoleKey,
+          storagePath: sourcePath,
+          mediaSize: message.media_size,
+        });
+      } else {
         throw new Error('missing_media');
       }
 
-      buffer = await downloadPrivateInventoryMedia({
-        supabaseUrl: this.options.supabaseUrl,
-        serviceRoleKey: this.options.serviceRoleKey,
-        storagePath: sourceMediaPath,
-        mediaSize: message.media_size,
-      });
-      const extension =
-        extname(sourceMediaPath).slice(1).toLowerCase() || 'bin';
+      const extension = extname(sourcePath).slice(1).toLowerCase() || 'bin';
       mediaPath = `${message.conversation_id}/${message.id}.${extension}`;
       const mediaFileName =
-        message.media_file_name?.trim() || basename(sourceMediaPath);
+        message.media_file_name?.trim() ||
+        context?.saved_file_name?.trim() ||
+        basename(sourcePath);
 
       await uploadPrivateMedia({
         supabaseUrl: this.options.supabaseUrl,
