@@ -91,7 +91,7 @@ const stages: ContactRecordProps['stages'] = [
 const contact = {
   id: '11111111-1111-4111-8111-111111111111',
   name: 'Mariana Costa',
-  phone_e164: '+5511999001008',
+  phone_e164: '+5511994621347',
   city: 'Goiânia',
   created_at: '2026-12-10T13:00:00.000Z',
   stage_id: 'stage-negotiation',
@@ -227,6 +227,28 @@ describe('ContactRecord header actions', () => {
     ).toBe('/conversas?c=conversation-1');
   });
 
+  it('formats the phone and uses design tags and default-size header actions', () => {
+    renderRecord();
+
+    expect(screen.getByText(/\(11\) 99462-1347 · Goiânia/)).not.toBeNull();
+    expect(screen.getByText('(11) 99462-1347')).not.toBeNull();
+
+    const heading = screen.getByRole('heading', { name: 'Mariana Costa' });
+    const header = heading.closest('[data-slot="card"]');
+    const tagLabels = Array.from(
+      header?.querySelectorAll('[data-slot="tag"]') ?? [],
+    ).map((tag) => tag.textContent);
+    expect(tagLabels).toEqual(['Em negociação', 'ZTX', 'Anúncio no Instagram']);
+
+    for (const action of [
+      screen.getByRole('link', { name: 'Abrir conversa' }),
+      screen.getByRole('button', { name: 'Marcar como perdido' }),
+      screen.getByRole('button', { name: 'Marcar como ganho' }),
+    ]) {
+      expect(action.className).toContain('py-2.5');
+    }
+  });
+
   it('keeps only the gain action for a lost contact', () => {
     renderRecord({
       contact: {
@@ -288,7 +310,9 @@ describe('ContactRecord header actions', () => {
     expect(
       screen.queryByRole('button', { name: 'Marcar como ganho' }),
     ).toBeNull();
-    expect(screen.getByText('Ganho em 12/12/2026')).not.toBeNull();
+    const wonTag = screen.getByText('Ganho em 12/12/2026');
+    expect(wonTag.getAttribute('data-slot')).toBe('tag');
+    expect(screen.queryByRole('combobox', { name: 'Etapa' })).toBeNull();
   });
 });
 
@@ -312,6 +336,9 @@ describe('ContactStageStepper', () => {
       container.querySelector('[data-step-state="upcoming"]'),
     ).not.toBeNull();
     expect(screen.getByText('Perdido · Preço')).not.toBeNull();
+    const stageLabel = screen.getByText('Novo lead');
+    expect(stageLabel.className).toContain('text-[13px]');
+    expect(stageLabel.className).toContain('font-medium');
   });
 });
 

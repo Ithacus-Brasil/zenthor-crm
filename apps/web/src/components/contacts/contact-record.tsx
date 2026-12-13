@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
+import { Tag } from '@/components/ui/tag';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -323,9 +324,9 @@ export function ContactStageStepper({
                 </span>
                 <span
                   className={[
-                    'min-w-0 text-[11px] leading-tight',
+                    'min-w-0 text-[13px] font-medium leading-tight',
                     state === 'current'
-                      ? 'font-semibold text-marinho'
+                      ? 'text-marinho'
                       : state === 'upcoming'
                         ? 'text-texto2'
                         : 'text-marinho',
@@ -636,15 +637,17 @@ function ContactBusinessCard({
           </p>
         )}
       </div>
-      <div className="mt-5 border-t border-fio pt-4">
-        <h3 className="mb-3 text-[13px] font-medium text-marinho">Etapa</h3>
-        <ContactStageForm
-          compact
-          contactId={contact.id}
-          stageId={contact.stage_id}
-          stages={stages}
-        />
-      </div>
+      {!isWon ? (
+        <div className="mt-5 border-t border-fio pt-4">
+          <h3 className="mb-3 text-[13px] font-medium text-marinho">Etapa</h3>
+          <ContactStageForm
+            compact
+            contactId={contact.id}
+            stageId={contact.stage_id}
+            stages={stages}
+          />
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -823,27 +826,21 @@ export function ContactRecord({
             </h1>
             <p className="mt-1 text-[13px] text-texto2">{meta.join(' · ')}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {currentStage ? (
-                <Badge variant="secondary">{currentStage.name}</Badge>
-              ) : null}
-              {product ? (
-                <Badge variant="secondary">{product.model}</Badge>
-              ) : null}
-              {sourceLabel !== '—' ? (
-                <Badge variant="secondary">{sourceLabel}</Badge>
-              ) : null}
+              {currentStage ? <Tag>{currentStage.name}</Tag> : null}
+              {product ? <Tag>{product.model}</Tag> : null}
+              {sourceLabel !== '—' ? <Tag>{sourceLabel}</Tag> : null}
               {contact.opt_out ? (
                 <Badge className="border-alerta/20 bg-alerta/8 text-alerta">
                   Não quer receber mensagens
                 </Badge>
               ) : null}
-              {isWon ? <Badge variant="outline">{wonLabel}</Badge> : null}
+              {isWon ? <Tag>{wonLabel}</Tag> : null}
             </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {salesConversationId ? (
-            <Button asChild size="sm" variant="secondary">
+            <Button asChild variant="secondary">
               <Link href={`/conversas?c=${salesConversationId}`}>
                 Abrir conversa
               </Link>
@@ -852,7 +849,6 @@ export function ContactRecord({
           {!isWon && !isLost ? (
             <Button
               onClick={() => setLostOpen(true)}
-              size="sm"
               type="button"
               variant="secondary"
             >
@@ -862,7 +858,6 @@ export function ContactRecord({
           {!isWon ? (
             <Button
               onClick={() => setWonOpen(true)}
-              size="sm"
               type="button"
               variant="primary"
             >
