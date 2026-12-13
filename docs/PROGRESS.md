@@ -35,6 +35,7 @@ _Last updated: 14/12/2026_
 - T6.3 — Meu dia tasks, task CRUD and assisted send, contact-record task card, task activities, and pgTAP coverage.
 - Phase 6 — Visits and tasks complete.
 - T7.1 — Shared templates, automated-send rules, settings RPC/UI, worker scheduler, visit confirmation status, local acceptance, and screenshots complete.
+- T7.2 — M7/M8/M9 assisted follow-ups, `cadence_runs`, `process_follow_ups` worker tick, stop on reply/pause/opt-out, auto-lost "Parou de responder", per-contact pause, settings UI, local acceptance, and screenshots complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
