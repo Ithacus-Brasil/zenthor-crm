@@ -258,17 +258,22 @@ function contactField(
 function resolveModel(
   value: string,
   inventory: InventoryItem[],
-): InventoryItem | null {
+): InventoryItem | { error: 'out_of_stock' } | null {
   const search = normalizeSearchText(value);
   if (!search) return null;
 
-  const offerable = offerableInventory(inventory);
-  const exact = offerable.filter(
+  const exact = inventory.filter(
     (item) => normalizeSearchText(item.label) === search,
   );
-  if (exact.length === 1) return exact[0]!;
+  if (exact.length === 1) {
+    const product = exact[0]!;
+    return offerableInventory([product]).length > 0
+      ? product
+      : { error: 'out_of_stock' };
+  }
   if (exact.length > 1) return null;
 
+  const offerable = offerableInventory(inventory);
   const withoutBrand = offerable.filter((item) => {
     const brand = normalizeSearchText(item.brand);
     const label = normalizeSearchText(item.label);
@@ -327,8 +332,10 @@ export async function executeToolCall(
     }
     case 'send_product_photos': {
       const args = parsed.data as z.infer<typeof schemas.send_product_photos>;
-      const product = resolveModel(args.model, inventory);
-      if (!product) return { result: { error: 'unknown_product' } };
+      const resolution = resolveModel(args.model, inventory);
+      if (!resolution) return { result: { error: 'unknown_product' } };
+      if ('error' in resolution) return { result: resolution };
+      const product = resolution;
       const sourceProduct = inventory.find(
         (item) => item.productId === product.productId,
       );
@@ -365,12 +372,12 @@ export async function executeToolCall(
     }
     case 'update_contact': {
       const args = parsed.data as z.infer<typeof schemas.update_contact>;
-      const modelInterest =
-        args.model_interest === null
-          ? null
-          : resolveModel(args.model_interest, inventory);
-      if (args.model_interest !== null && modelInterest === null) {
-        return { result: { error: 'unknown_product' } };
+      let modelInterest: InventoryItem | null = null;
+      if (args.model_interest !== null) {
+        const resolution = resolveModel(args.model_interest, inventory);
+        if (!resolution) return { result: { error: 'unknown_product' } };
+        if ('error' in resolution) return { result: resolution };
+        modelInterest = resolution;
       }
       const modelNotSaid =
         modelInterest !== null &&
@@ -397,10 +404,12 @@ export async function executeToolCall(
     }
     case 'schedule_visit': {
       const args = parsed.data as z.infer<typeof schemas.schedule_visit>;
-      const product =
-        args.model === null ? null : resolveModel(args.model, inventory);
-      if (args.model !== null && product === null) {
-        return { result: { error: 'unknown_product' } };
+      let product: InventoryItem | null = null;
+      if (args.model !== null) {
+        const resolution = resolveModel(args.model, inventory);
+        if (!resolution) return { result: { error: 'unknown_product' } };
+        if ('error' in resolution) return { result: resolution };
+        product = resolution;
       }
       return {
         result: await environment.scheduleVisit({

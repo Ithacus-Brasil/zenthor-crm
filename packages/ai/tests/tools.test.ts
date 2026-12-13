@@ -256,7 +256,7 @@ describe('AI tools', () => {
     expect(environment.sendProductPhotos).not.toHaveBeenCalled();
   });
 
-  it('reports unknown_product for a product outside offerable inventory', async () => {
+  it('reports out_of_stock for an exact label outside offerable inventory', async () => {
     const unavailableProduct = {
       ...PRODUCT,
       colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
@@ -273,8 +273,55 @@ describe('AI tools', () => {
       [unavailableProduct],
     );
 
-    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(result.result).toEqual({ error: 'out_of_stock' });
     expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('keeps an exact sold-out label from resolving to a similar in-stock model', async () => {
+    const soldOutProduct = {
+      ...PRODUCT,
+      label: 'Zenthor ZTX',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStockProduct = {
+      ...PRODUCT,
+      productId: 'product-ztx-pro',
+      label: 'Zenthor ZTX Pro',
+      colors: [
+        { variantId: 'variant-ztx-pro', color: 'Vermelha', quantity: 1 },
+      ],
+    };
+    const inventory = [soldOutProduct, inStockProduct];
+    const environment = makeEnvironment(inventory);
+    const soldOutResult = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: 'Zenthor ZTX',
+        color: null,
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      inventory,
+    );
+    const inStockResult = await executeToolCall(
+      toolCall('send_product_photos', {
+        model: 'ZTX Pro',
+        color: null,
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      inventory,
+    );
+
+    expect(soldOutResult.result).toEqual({ error: 'out_of_stock' });
+    expect(inStockResult.result).toEqual({ sent: 1 });
+    expect(environment.sendProductPhotos).toHaveBeenCalledOnce();
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith({
+      productId: 'product-ztx-pro',
+      variantId: null,
+      max: 2,
+    });
   });
 
   it('keeps out_of_stock for a known zero-stock variant', async () => {
