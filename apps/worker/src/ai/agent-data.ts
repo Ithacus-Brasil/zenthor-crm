@@ -92,7 +92,9 @@ export async function loadAgentInputs(
       'select * from public.opening_hours order by weekday',
     ),
     pool.query<AgentConfigRows['holidays'][number]>(
-      'select * from public.holidays order by date',
+      `select id, date::text as date, label, created_at
+       from public.holidays
+       order by date`,
     ),
     pool.query<ProductRow>(
       `select * from public.products

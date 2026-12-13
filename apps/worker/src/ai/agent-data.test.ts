@@ -58,7 +58,20 @@ describe('loadAgentInputs', () => {
         };
       }
       if (text.includes('public.opening_hours')) return { rows: [] };
-      if (text.includes('public.holidays')) return { rows: [] };
+      if (text.includes('public.holidays')) {
+        return {
+          rows: [
+            {
+              id: 'holiday-1',
+              date: text.includes('date::text as date')
+                ? '2026-12-25'
+                : new Date('2026-12-25T00:00:00.000Z'),
+              label: 'Natal',
+              created_at: '2026-12-14T12:00:00.000Z',
+            },
+          ],
+        };
+      }
       if (text.includes('public.products')) {
         return {
           rows: [
@@ -113,6 +126,9 @@ describe('loadAgentInputs', () => {
     expect(inputs.photoCounts.get('product-1:variant-1')).toBe(3);
     expect(inputs.catalogFileIds).toEqual(['catalog-1']);
     expect(inputs.config.settings.enabled).toBe(false);
+    expect(inputs.config.upcomingHolidays).toEqual([
+      { date: '2026-12-25', label: 'Natal' },
+    ]);
   });
 });
 
