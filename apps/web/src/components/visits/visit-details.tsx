@@ -362,7 +362,7 @@ export function VisitDetails({
               {toast}
             </p>
           ) : null}
-          {error ? (
+          {error && !cancelOpen ? (
             <p className="text-[13px] text-alerta" role="alert">
               {error}
             </p>
@@ -384,11 +384,22 @@ export function VisitDetails({
           <Label htmlFor="visit-cancel-reason">Motivo (opcional)</Label>
           <Textarea
             id="visit-cancel-reason"
-            onChange={(event) => setCancelReason(event.target.value)}
+            maxLength={500}
+            onChange={(event) =>
+              setCancelReason(event.target.value.slice(0, 500))
+            }
             placeholder="Informe o motivo do cancelamento"
             rows={2}
             value={cancelReason}
           />
+          <p aria-live="polite" className="text-right text-[11px] text-texto2">
+            {cancelReason.length}/500
+          </p>
+          {error ? (
+            <p className="text-[13px] text-alerta" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </Modal>
     </>

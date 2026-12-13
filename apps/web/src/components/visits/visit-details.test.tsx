@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisitDetails } from './visit-details';
@@ -159,6 +160,47 @@ describe('VisitDetails', () => {
     expect(
       screen.getByRole('textbox', { name: 'Motivo (opcional)' }),
     ).not.toBeNull();
+  });
+
+  it('shows cancellation errors inside the cancellation dialog', async () => {
+    actions.cancel.mockResolvedValue({
+      error: 'O motivo é inválido.',
+      ok: false,
+    });
+    renderDetails();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar visita' }));
+    const cancelHeading = screen.getByRole('heading', {
+      name: 'Cancelar visita',
+    });
+    const cancelDialog = cancelHeading.closest<HTMLElement>('[role="dialog"]');
+
+    await act(async () => {
+      fireEvent.click(
+        within(cancelDialog!).getByRole('button', {
+          name: 'Cancelar visita',
+        }),
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(within(cancelDialog!).getByRole('alert').textContent).toBe(
+      'O motivo é inválido.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('limits the cancellation reason to 500 characters and shows a counter', () => {
+    renderDetails();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar visita' }));
+
+    const reason = screen.getByRole('textbox', { name: 'Motivo (opcional)' });
+    expect(reason).toHaveProperty('maxLength', 500);
+    fireEvent.change(reason, { target: { value: 'a'.repeat(501) } });
+
+    expect(reason).toHaveProperty('value', 'a'.repeat(500));
+    expect(screen.getByText('500/500')).not.toBeNull();
   });
 
   it('closes the details after a successful confirmation', async () => {
