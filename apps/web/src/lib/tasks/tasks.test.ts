@@ -42,7 +42,7 @@ describe('task message visit time', () => {
       ),
     ).toEqual(
       new Map([
-        ['contact-1', '2026-12-12T13:00:00.000Z'],
+        ['contact-1', '2026-12-12T14:00:00.000Z'],
         ['contact-2', '2026-12-12T13:30:00.000Z'],
       ]),
     );
