@@ -55,6 +55,7 @@ export function SubNavLayout({
               {group.items.length > 0 ? (
                 <ul className={cn('space-y-1', group.label && 'mt-2')}>
                   {group.items.map((item) => {
+                    const ItemIcon = item.icon;
                     const [itemPath] = item.href.split('?');
                     const pathMatches =
                       pathname === itemPath ||
@@ -71,6 +72,11 @@ export function SubNavLayout({
                     return (
                       <li key={item.href}>
                         <Link
+                          aria-label={
+                            item.count !== undefined
+                              ? `${item.label} ${numberFormatter.format(item.count)}`
+                              : undefined
+                          }
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
                             'flex items-center justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
@@ -78,7 +84,15 @@ export function SubNavLayout({
                           )}
                           href={item.href}
                         >
-                          <span>{item.label}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            {ItemIcon ? (
+                              <ItemIcon
+                                aria-hidden="true"
+                                className="h-4 w-4 shrink-0"
+                              />
+                            ) : null}
+                            <span className="truncate">{item.label}</span>
+                          </span>
                           {item.count !== undefined ? (
                             <span className="text-[12px] font-normal text-texto2">
                               {numberFormatter.format(item.count)}
@@ -93,6 +107,7 @@ export function SubNavLayout({
               {group.description ? (
                 <p className="mt-2 px-3 text-meta">{group.description}</p>
               ) : null}
+              {group.action ? <div className="mt-2">{group.action}</div> : null}
             </section>
           ))}
         </nav>

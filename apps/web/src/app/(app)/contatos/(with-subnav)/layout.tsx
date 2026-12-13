@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { List } from 'lucide-react';
 import { SubNavLayout } from '@/components/app/sub-nav-layout';
+import { NewSavedListDialog } from '@/components/contacts/new-saved-list-dialog';
 import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -13,13 +15,41 @@ export default async function ContactsLayout({
     getCurrentUser(),
     createClient(),
   ]);
-  const [allContacts, myContacts] = await Promise.all([
+  const [allContacts, myContacts, savedListsResult] = await Promise.all([
     supabase.from('contacts').select('id', { count: 'exact', head: true }),
     supabase
       .from('contacts')
       .select('id', { count: 'exact', head: true })
       .eq('assignee_user_id', user.id),
+    supabase
+      .from('saved_lists')
+      .select('id, name, owner_id, shared, filters')
+      .order('name'),
   ]);
+  const savedLists = (savedListsResult.data ?? [])
+    .map((list) => ({ ...list, count: 0 }))
+    .sort((first, second) => {
+      const ownershipOrder =
+        Number(second.owner_id === user.id) -
+        Number(first.owner_id === user.id);
+      return (
+        ownershipOrder ||
+        first.name.localeCompare(second.name, 'pt-BR', {
+          sensitivity: 'base',
+        })
+      );
+    });
+  const savedListCounts = await Promise.all(
+    savedLists.map(async (list) => {
+      const { count } = await supabase.rpc(
+        'list_contacts',
+        { p_filters: list.filters },
+        { count: 'exact', head: true },
+      );
+      return [list.id, count ?? 0] as const;
+    }),
+  );
+  const savedListCountById = new Map(savedListCounts);
   const groups: SubNavGroup[] = [
     {
       label: '',
@@ -40,8 +70,22 @@ export default async function ContactsLayout({
     },
     {
       label: ptBR.contacts.savedLists,
-      items: [],
-      description: ptBR.contacts.savedListsPlaceholder,
+      items: savedLists.map((list) => ({
+        href: `/contatos/listas/${list.id}`,
+        label: list.name,
+        count: savedListCountById.get(list.id) ?? 0,
+        icon: List,
+      })),
+      description:
+        savedLists.length === 0
+          ? ptBR.contacts.savedListsPlaceholder
+          : undefined,
+      action: (
+        <NewSavedListDialog
+          canShare={user.permissions.includes('contacts.view_all')}
+          currentUserId={user.id}
+        />
+      ),
     },
   ];
 

@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Bot } from 'lucide-react';
+import { Bot, List } from 'lucide-react';
 import { SubNavLayout } from './sub-nav-layout';
 
 vi.mock('next/navigation', () => ({
@@ -32,5 +32,54 @@ describe('SubNavLayout', () => {
       name: 'IA Z-Thor',
     });
     expect(heading.querySelector('svg')).not.toBeNull();
+  });
+
+  it('renders an optional icon beside a sub-navigation item label', () => {
+    render(
+      <SubNavLayout
+        groups={[
+          {
+            label: 'LISTAS SALVAS',
+            items: [
+              {
+                href: '/contatos/listas/list-1',
+                label: 'Perdidos por preço',
+                icon: List,
+                count: 4,
+              },
+            ],
+          },
+        ]}
+        navigationLabel="Navegação de contatos"
+        title="Contatos"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Perdidos por preço 4' });
+    expect(link.querySelector('svg')).not.toBeNull();
+  });
+
+  it('renders a group action after its items and description', () => {
+    render(
+      <SubNavLayout
+        groups={[
+          {
+            label: 'LISTAS SALVAS',
+            items: [],
+            description: 'Nenhuma lista salva.',
+            action: <button type="button">+ Nova lista</button>,
+          },
+        ]}
+        navigationLabel="Navegação de contatos"
+        title="Contatos"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    expect(screen.getByText('Nenhuma lista salva.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+ Nova lista' })).toBeTruthy();
   });
 });
