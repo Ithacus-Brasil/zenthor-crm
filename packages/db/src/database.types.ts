@@ -1614,6 +1614,10 @@ export type Database = {
           message_id: string;
         }[];
       };
+      is_message_media_path_referenced: {
+        Args: { p_name: string };
+        Returns: boolean;
+      };
       list_conversation_page_ids: {
         Args: {
           p_assignee_id?: string;

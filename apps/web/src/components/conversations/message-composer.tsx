@@ -327,8 +327,11 @@ export const MessageComposer = forwardRef<
         clearTray();
         setTrayOpen(false);
       }
-    } catch {
-      if (!controller.signal.aborted) {
+    } catch (error) {
+      if (
+        !controller.signal.aborted ||
+        (error instanceof Error && error.message === 'media_cleanup_failed')
+      ) {
         showToast('Não foi possível enviar os arquivos.');
       }
     } finally {
@@ -343,8 +346,11 @@ export const MessageComposer = forwardRef<
       '',
       controller.signal,
     )
-      .catch(() => {
-        if (!controller.signal.aborted) {
+      .catch((error: unknown) => {
+        if (
+          !controller.signal.aborted ||
+          (error instanceof Error && error.message === 'media_cleanup_failed')
+        ) {
           showToast('Não foi possível enviar o áudio.');
         }
       })
