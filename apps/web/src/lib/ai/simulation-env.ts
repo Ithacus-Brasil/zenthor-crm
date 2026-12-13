@@ -1,6 +1,11 @@
 import { isWithinOpeningHours, type OpeningHours } from '@zenthor/core';
-import type { AgentConfig, ContactSnapshot, InventoryItem } from '@zenthor/ai';
-import type { AgentEnvironment } from '@zenthor/ai';
+import {
+  photoCountKey,
+  type AgentConfig,
+  type AgentEnvironment,
+  type ContactSnapshot,
+  type InventoryItem,
+} from '@zenthor/ai';
 
 export type SimulationEvent =
   | { kind: 'contact'; field: 'name' | 'city'; value: string }
@@ -28,10 +33,6 @@ export type CreateSimulationEnvironmentInput = {
   products: InventoryItem[];
   now: Date;
 };
-
-export function photoCountKey(productId: string, variantId: string | null) {
-  return `${productId}:${variantId ?? ''}`;
-}
 
 export function createSimulationEnvironment({
   inventory,

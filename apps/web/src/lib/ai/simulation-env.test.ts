@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSimulationEnvironment, photoCountKey } from './simulation-env';
+import { photoCountKey } from '@zenthor/ai';
+import { createSimulationEnvironment } from './simulation-env';
 import {
   makeAgentConfig,
   makeContact,

@@ -1,9 +1,12 @@
 import 'server-only';
 
-import { toAgentConfig, toInventoryItems } from '@zenthor/ai';
+import {
+  buildPhotoCounts,
+  toAgentConfig,
+  toInventoryItems,
+} from '@zenthor/ai';
 import type { Database, Tables } from '@zenthor/db';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { photoCountKey } from './simulation-env';
 
 export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   const [
@@ -67,6 +70,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
       supabase
         .from('product_media')
         .select('product_id, variant_id')
+        .eq('kind', 'image')
         .in('product_id', productIds),
     ]);
 
@@ -93,11 +97,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     openingHours: openingHoursResult.data,
     holidays: holidaysResult.data,
   });
-  const photoCounts = new Map<string, number>();
-  for (const row of media) {
-    const key = photoCountKey(row.product_id, row.variant_id);
-    photoCounts.set(key, (photoCounts.get(key) ?? 0) + 1);
-  }
+  const photoCounts = buildPhotoCounts(media);
 
   return {
     config,

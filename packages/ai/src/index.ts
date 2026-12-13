@@ -8,6 +8,7 @@ export * from './history.js';
 export * from './inventory.js';
 export * from './openai-provider.js';
 export * from './post-process.js';
+export * from './photos.js';
 export * from './pricing.js';
 export * from './prompt.js';
 export * from './provider.js';
