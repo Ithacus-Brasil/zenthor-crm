@@ -37,9 +37,10 @@ _Last updated: 14/12/2026_
 - T7.1 — Shared templates, automated-send rules, settings RPC/UI, worker scheduler, visit confirmation status, local acceptance, and screenshots complete.
 - T7.2 — M7/M8/M9 assisted follow-ups, `cadence_runs`, `process_follow_ups` worker tick, stop on reply/pause/opt-out, auto-lost "Parou de responder", per-contact pause, settings UI, local acceptance, and screenshots complete.
 - T8.1 — Typed AI settings schema, IA routes, forms and actions, local verification, screenshots, and fixture cleanup complete.
-- T8.2 — Pure AI engine library, OpenAI provider, guarded usage recorder, prompt/tools/history, turn and usage logs, worker PostgreSQL recorders, and scripted tests complete; the web test chat is in T8.3 and live worker wiring remains in T8.4.
-- T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring remains in T8.4.
-- T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring remains in T8.4.
+- T8.2 — Pure AI engine library, OpenAI provider, guarded usage recorder, prompt/tools/history, turn and usage logs, worker PostgreSQL recorders, and scripted tests complete; the web test chat was delivered in T8.3 and live worker wiring in T8.4.
+- T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring was completed in T8.4.
+- T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring was completed in T8.4.
+- T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
