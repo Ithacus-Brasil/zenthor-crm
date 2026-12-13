@@ -186,7 +186,9 @@ revoke all on public.automation_messages, public.visits, public.tasks,
   public.scheduled_messages
 from public, anon, authenticated;
 
-grant select, update on public.automation_messages to authenticated;
+grant select on public.automation_messages to authenticated;
+grant update (enabled, template, timing, updated_by)
+on public.automation_messages to authenticated;
 grant select on public.visits, public.scheduled_messages to authenticated;
 grant select, insert on public.tasks to authenticated;
 grant update (

@@ -1490,6 +1490,28 @@ select is(
   'manager template update is saved'
 );
 
+select throws_ok(
+  $$
+    update public.automation_messages
+    set send_mode = 'assisted'::public.automation_send_mode
+    where code = 'M5'::public.automation_code
+  $$,
+  '42501',
+  'permission denied for table automation_messages',
+  'manager cannot update automation send mode'
+);
+
+select throws_ok(
+  $$
+    update public.automation_messages
+    set code = 'M7'::public.automation_code
+    where code = 'M5'::public.automation_code
+  $$,
+  '42501',
+  'permission denied for table automation_messages',
+  'manager cannot update automation code'
+);
+
 select ok(
   exists (
     select 1
