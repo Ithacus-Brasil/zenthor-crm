@@ -88,6 +88,15 @@ export function buildTestAnnotations(
   for (const call of result.toolCalls) {
     const error = toolError(call.result);
     if (!error || !Object.hasOwn(copy.errors, error)) continue;
+    if (
+      call.name === 'schedule_visit' &&
+      Object.hasOwn(copy.visitCityErrors, error)
+    ) {
+      annotations.push(
+        copy.visitCityErrors[error as keyof typeof copy.visitCityErrors],
+      );
+      continue;
+    }
     annotations.push(
       copy.toolError
         .replace('{name}', call.name)
@@ -106,10 +115,14 @@ export function buildTestAnnotations(
   }
 
   if (result.handoff) {
+    const reason =
+      result.handoff.source === 'visit_scheduled'
+        ? copy.handoffReasons.visit_scheduled
+        : copy.handoffReasons[result.handoff.reason];
     annotations.push(
       copy.handoff
         .replace('{seller}', seller?.name ?? copy.emptySeller)
-        .replace('{reason}', copy.handoffReasons[result.handoff.reason]),
+        .replace('{reason}', reason),
     );
   }
 

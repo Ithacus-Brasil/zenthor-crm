@@ -746,11 +746,17 @@ export const ptBR = {
         savedName: 'Nome salvo: {value}',
         savedCity: 'Cidade salva: {value}',
         modelInterest: 'Modelo de interesse: {label}',
+        visitCityErrors: {
+          city_unknown: 'Visita não agendada · cidade não informada',
+          other_city: 'Visita não agendada · cliente de outra cidade',
+        },
         errors: {
           no_photos: 'sem fotos cadastradas',
           no_catalog: 'nenhum catálogo liberado para a IA',
           unknown_product: 'modelo não encontrado',
           out_of_stock: 'sem estoque',
+          city_unknown: 'cidade não informada',
+          other_city: 'cliente de outra cidade',
           in_past: 'horário já passou',
           outside_opening_hours: 'fora do horário da loja',
           invalid_arguments: 'dados inválidos',

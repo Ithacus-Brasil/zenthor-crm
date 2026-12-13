@@ -54,6 +54,16 @@ describe('buildTestAnnotations', () => {
           result: { error: 'outside_opening_hours' },
         },
         {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'city_unknown' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'other_city' },
+        },
+        {
           name: 'update_contact',
           arguments: { name: null, city: null, model_interest: null },
           result: { error: 'invalid_arguments' },
@@ -112,6 +122,8 @@ describe('buildTestAnnotations', () => {
       'Ferramenta send_product_photos: sem estoque',
       'Ferramenta schedule_visit: horário já passou',
       'Ferramenta schedule_visit: fora do horário da loja',
+      'Visita não agendada · cidade não informada',
+      'Visita não agendada · cliente de outra cidade',
       'Ferramenta update_contact: dados inválidos',
       'Mensagem removida: falava em financiamento',
       'Mensagem removida: frase de espera',
@@ -157,5 +169,22 @@ describe('buildTestAnnotations', () => {
         [`Passaria para ninguém (rodízio vazio) · ${label}`],
       );
     }
+  });
+
+  it('uses the visit-scheduled annotation for visit handoff sources', () => {
+    const result = makeTurnResult({
+      handoff: {
+        reason: 'qualified',
+        qualificationComplete: true,
+        source: 'visit_scheduled',
+      },
+    });
+
+    expect(
+      buildTestAnnotations(result, [], makeAgentConfig(), {
+        id: 'seller-1',
+        name: 'Eduardo',
+      }),
+    ).toEqual(['Passaria para Eduardo · visita agendada']);
   });
 });
