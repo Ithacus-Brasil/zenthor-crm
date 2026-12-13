@@ -245,16 +245,17 @@ export async function executeToolCall(
       const product = inventory.find(
         (item) => item.productId === args.product_id,
       );
-      if (!product) return { result: { error: 'out_of_stock' } };
+      if (!product) return { result: { error: 'unknown_product' } };
       if (args.variant_id !== null) {
         const variant = product.colors.find(
           (color) => color.variantId === args.variant_id,
         );
-        if (!variant || variant.quantity <= 0) {
+        if (!variant) return { result: { error: 'unknown_product' } };
+        if (variant.quantity <= 0) {
           return { result: { error: 'out_of_stock' } };
         }
-      } else if (!product.colors.some((color) => color.quantity > 0)) {
-        return { result: { error: 'out_of_stock' } };
+      } else if (offerableInventory([product]).length === 0) {
+        return { result: { error: 'unknown_product' } };
       }
       const result = await environment.sendProductPhotos({
         productId: args.product_id,
@@ -274,9 +275,11 @@ export async function executeToolCall(
       const modelInterestProductId = args.model_interest_product_id;
       if (
         modelInterestProductId !== null &&
-        !inventory.some((item) => item.productId === modelInterestProductId)
+        !offerableInventory(inventory).some(
+          (item) => item.productId === modelInterestProductId,
+        )
       ) {
-        return { result: { error: 'invalid_arguments' } };
+        return { result: { error: 'unknown_product' } };
       }
       const update: {
         name?: string;

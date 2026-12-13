@@ -131,11 +131,11 @@ describe('AI tools', () => {
       variantId: 'variant-red',
       max: 3,
     });
-    expect(unknownVariant.result).toEqual({ error: 'out_of_stock' });
+    expect(unknownVariant.result).toEqual({ error: 'unknown_product' });
     expect(environment.sendProductPhotos).toHaveBeenCalledTimes(1);
   });
 
-  it('reports out_of_stock for an unknown product photo request', async () => {
+  it('reports unknown_product for an unknown product photo request', async () => {
     const environment = makeEnvironment([PRODUCT]);
     const result = await executeToolCall(
       toolCall('send_product_photos', {
@@ -148,8 +148,84 @@ describe('AI tools', () => {
       [PRODUCT],
     );
 
+    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('reports unknown_product for a product outside offerable inventory', async () => {
+    const unavailableProduct = {
+      ...PRODUCT,
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const environment = makeEnvironment([unavailableProduct]);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        product_id: PRODUCT.productId,
+        variant_id: null,
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      [unavailableProduct],
+    );
+
+    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('keeps out_of_stock for a known zero-stock variant', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('send_product_photos', {
+        product_id: PRODUCT.productId,
+        variant_id: 'variant-blue',
+        max: 2,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+
     expect(result.result).toEqual({ error: 'out_of_stock' });
     expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('returns unknown_product for model interests outside offerable inventory', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest_product_id: 'unknown-product',
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+    );
+
+    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(environment.updateContact).not.toHaveBeenCalled();
+  });
+
+  it('rejects model interest in a known product without offerable stock', async () => {
+    const unavailableProduct = {
+      ...PRODUCT,
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const environment = makeEnvironment([unavailableProduct]);
+    const result = await executeToolCall(
+      toolCall('update_contact', {
+        name: null,
+        city: null,
+        model_interest_product_id: PRODUCT.productId,
+      }),
+      environment,
+      makeConfig(),
+      [unavailableProduct],
+    );
+
+    expect(result.result).toEqual({ error: 'unknown_product' });
+    expect(environment.updateContact).not.toHaveBeenCalled();
   });
 
   it('rejects invalid tool arguments without calling the environment', async () => {
