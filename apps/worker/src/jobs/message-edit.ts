@@ -49,19 +49,14 @@ export const handleMessageEdit: JobHandler = async (
     if (!message.provider_message_id) {
       throw new Error('Outbound message has no provider message id.');
     }
-    const body =
-      typeof payload.body === 'string' ? payload.body : message.body;
+    const body = typeof payload.body === 'string' ? payload.body : message.body;
     if (body === null) throw new Error('Outbound message has no body.');
     if (!provider) throw new Error('Channel provider is not ready.');
 
     const recipient = resolveRecipientJid(message.wa_jid, message.phone_e164);
     if (!recipient) throw new Error('Outbound message has no recipient JID.');
 
-    await provider.editMessage(
-      recipient,
-      message.provider_message_id,
-      body,
-    );
+    await provider.editMessage(recipient, message.provider_message_id, body);
   } catch (error) {
     if (job.attempts >= job.max_attempts) {
       try {

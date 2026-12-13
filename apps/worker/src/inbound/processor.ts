@@ -35,7 +35,7 @@ function retryLogPayload(
     };
   }
 
-  if (!('fromMe' in payload)) {
+  if (!('type' in payload)) {
     return { providerMessageId: payload.providerMessageId };
   }
 

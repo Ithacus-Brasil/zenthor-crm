@@ -7,11 +7,7 @@ import { handleMessageEdit } from './message-edit.js';
 
 const messageId = 'f7730000-0000-4000-8000-000000000001';
 
-function messageEditJob(
-  attempts = 1,
-  maxAttempts = 3,
-  body?: string,
-): Job {
+function messageEditJob(attempts = 1, maxAttempts = 3, body?: string): Job {
   return {
     id: 'f7730000-0000-4000-8000-000000000002',
     type: 'message.edit',

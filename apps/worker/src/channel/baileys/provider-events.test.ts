@@ -122,11 +122,15 @@ describe('Baileys inbound provider events', () => {
     expect(edits).toEqual([
       {
         providerMessageId: 'target-text',
+        chatJid: '5511991234567@s.whatsapp.net',
+        fromMe: false,
         body: 'Texto editado',
         caption: null,
       },
       {
         providerMessageId: 'target-image',
+        chatJid: '5511991234567@s.whatsapp.net',
+        fromMe: false,
         body: null,
         caption: 'Legenda editada',
       },
