@@ -41,7 +41,16 @@ vi.mock('@/app/(app)/tarefas/actions', () => ({
 }));
 
 vi.mock('./task-dialog', () => ({
-  TaskDialog: () => null,
+  TaskDialog: ({
+    open,
+    task,
+  }: {
+    open: boolean;
+    task?: TaskPageTask | null;
+  }) =>
+    open ? (
+      <div data-testid="task-dialog">{task?.title ?? 'Nova tarefa'}</div>
+    ) : null,
 }));
 
 vi.mock('@/components/visits/visit-details', () => ({
@@ -240,6 +249,17 @@ describe('TasksClient', () => {
         name: 'Marcar como perdido (parou de responder)',
       }),
     ).not.toBeNull();
+  });
+
+  it('opens the task editor from the suggested-message panel', async () => {
+    const user = userEvent.setup();
+    const task = makeTask();
+    navigation.search = `?tarefa=${task.id}`;
+    render(<TasksClient data={makeData({ selectedTask: task })} />);
+
+    await user.click(screen.getByRole('button', { name: 'Editar tarefa' }));
+
+    expect(screen.getByTestId('task-dialog').textContent).toBe(task.title);
   });
 
   it('shows editable details for a task without a suggested message', () => {

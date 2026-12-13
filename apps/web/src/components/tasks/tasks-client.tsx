@@ -475,6 +475,18 @@ function TaskDetailsPanel({
             </div>
           ) : null}
 
+          {suggestedMessage ? (
+            <Button
+              className="w-full"
+              disabled={pendingTaskId === task.id}
+              onClick={() => onEdit(task)}
+              type="button"
+              variant="secondary"
+            >
+              Editar tarefa
+            </Button>
+          ) : null}
+
           {!suggestedMessage ? (
             <div className="mt-auto space-y-2 border-t border-fio pt-3">
               <Button
