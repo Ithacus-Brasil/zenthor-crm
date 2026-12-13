@@ -110,7 +110,8 @@ Lists are evaluated by SQL function `list_contacts(filters jsonb)` (security inv
 | `ai_rules` | `id uuid`, `kind ai_rule_kind`, `text text`, `enabled bool`, `system_key text null`, `position int`, timestamps | Editable behavior rules and locked system rules. |
 | `ai_faqs` | `id uuid`, `question text`, `answer text default ''`, `enabled bool default false`, `position int`, timestamps | An enabled FAQ must have a nonblank answer; seeded questions have blank answers. |
 | `round_robin_state` (singleton, `id = 1`) | `last_user_id FK profiles null`, `updated_at` | SET-08, AI-12; service role only. |
-| `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb`, `output jsonb`, `tool_calls jsonb`, `handoff_reason text null`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`, `error`, `created_at` | AI-41. |
+| `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb` (system prompt and messages snapshot), `output jsonb` (messages and dropped content), `tool_calls jsonb`, `handoff jsonb null`, `model`, `prompt_tokens`, `cached_prompt_tokens`, `completion_tokens`, `latency_ms`, `rounds`, `error`, `created_at` | AI-41. |
+| `ai_usage_events` | `id bigint`, `created_at`, `purpose` (`reply/transcription_auto/transcription_on_demand/test_reply`), `mode` (`live/test`), `model`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `audio_seconds numeric(10,3)`, `cost_usd numeric(12,6)`, `price_version`, nullable `conversation_id`/`ai_turn_id`/`user_id` FKs, `latency_ms`, `error` | Append-only usage and cost record for every provider call (D-39); service role can select/insert, not update/delete. |
 
 ## 9. Infrastructure tables
 
@@ -147,7 +148,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `channels` | `whatsapp.manage`; active users read status-only `channels_public` view | update requires `whatsapp.manage`; insert/delete service role only |
 | `channel_commands` | `whatsapp.manage` | insert own pending command; no authenticated update |
 | `channel_auth_state` | none | service role only; no policies or authenticated grants |
-| `ai_settings`, `ai_rules`, `ai_faqs`, `ai_turns` | `ai.configure` (admin) | `ai.configure`; AI rules and FAQs are written through RPCs |
+| `ai_settings`, `ai_rules`, `ai_faqs`, `ai_turns`, `ai_usage_events` | `ai.configure` (admin) | `ai.configure`; AI rules and FAQs are written through RPCs |
 | `round_robin_state` | none | service role only |
 | `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
 | `notifications` | `user_id = auth.uid()` | update own (`read_at`) |
