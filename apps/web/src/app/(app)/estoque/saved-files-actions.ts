@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth/current-user';
-import { createAdminClient } from '@/lib/supabase/admin';
 import {
   SAVED_FILE_MAX_BYTES,
   isAllowedSavedFileMime,
@@ -62,7 +61,8 @@ function uploadedStoragePath(input: Record<string, unknown>) {
 async function removeUploadedFile(storagePath: string | null) {
   if (!storagePath) return;
   try {
-    await createAdminClient().storage.from('files').remove([storagePath]);
+    const supabase = await createClient();
+    await supabase.storage.from('files').remove([storagePath]);
   } catch {
     return;
   }

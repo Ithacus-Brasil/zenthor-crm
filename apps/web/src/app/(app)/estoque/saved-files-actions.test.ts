@@ -6,21 +6,19 @@ import {
 } from './saved-files-actions';
 
 const {
-  adminRemove,
-  createAdminClient,
   createClient,
   getCurrentUser,
   revalidatePath,
   savedFilesInsert,
   storageInfo,
+  storageRemove,
 } = vi.hoisted(() => ({
-  adminRemove: vi.fn(),
-  createAdminClient: vi.fn(),
   createClient: vi.fn(),
   getCurrentUser: vi.fn(),
   revalidatePath: vi.fn(),
   savedFilesInsert: vi.fn(),
   storageInfo: vi.fn(),
+  storageRemove: vi.fn(),
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath }));
@@ -28,7 +26,6 @@ vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser }));
 vi.mock('@/lib/inventory/saved-files-server', () => ({
   getSavedFilesPickerData: vi.fn(),
 }));
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient }));
 vi.mock('@/lib/supabase/server', () => ({ createClient }));
 
 const savedFile = {
@@ -54,11 +51,13 @@ beforeEach(() => {
   });
   savedFilesInsert.mockResolvedValue({ error: null });
   createClient.mockResolvedValue({
-    storage: { from: vi.fn(() => ({ info: storageInfo })) },
+    storage: {
+      from: vi.fn(() => ({
+        info: storageInfo,
+        remove: storageRemove,
+      })),
+    },
     from: vi.fn(() => ({ insert: savedFilesInsert })),
-  });
-  createAdminClient.mockReturnValue({
-    storage: { from: vi.fn(() => ({ remove: adminRemove })) },
   });
 });
 
@@ -77,7 +76,7 @@ describe('registerSavedFileAction', () => {
       ok: false,
       error: ptBR.inventory.savedFiles.saveError,
     });
-    expect(adminRemove).toHaveBeenCalledWith([savedFile.storagePath]);
+    expect(storageRemove).toHaveBeenCalledWith([savedFile.storagePath]);
     expect(storageInfo).not.toHaveBeenCalled();
   });
 
@@ -92,7 +91,7 @@ describe('registerSavedFileAction', () => {
       ok: false,
       error: ptBR.inventory.savedFiles.saveError,
     });
-    expect(adminRemove).toHaveBeenCalledWith([savedFile.storagePath]);
+    expect(storageRemove).toHaveBeenCalledWith([savedFile.storagePath]);
   });
 
   it('normalizes comma-decimal coordinates before inserting a location', async () => {
