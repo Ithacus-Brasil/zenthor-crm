@@ -597,7 +597,9 @@ begin
       message = 'Scheduling for another seller requires contacts.reassign';
   end if;
 
-  if contact_record.assignee_user_id is null then
+  if contact_record.assignee_user_id is distinct from seller_id
+    or contact_record.assignee_kind is distinct from 'user'::public.assignee_kind
+  then
     update public.contacts
     set assignee_kind = 'user'::public.assignee_kind,
         assignee_user_id = seller_id
@@ -805,6 +807,15 @@ begin
     raise exception using
       errcode = '42501',
       message = 'Scheduling for another seller requires contacts.reassign';
+  end if;
+
+  if contact_record.assignee_user_id is distinct from seller_id
+    or contact_record.assignee_kind is distinct from 'user'::public.assignee_kind
+  then
+    update public.contacts
+    set assignee_kind = 'user'::public.assignee_kind,
+        assignee_user_id = seller_id
+    where id = old_visit.contact_id;
   end if;
 
   send_reminder_m6 :=

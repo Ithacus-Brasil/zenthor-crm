@@ -884,6 +884,93 @@ select is(
   'manager visit is assigned to the selected seller'
 );
 
+select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000006104'
+  ),
+  '00000000-0000-0000-0000-000000006002'::uuid,
+  'manager scheduling assigns the contact to the visit seller'
+);
+
+reset role;
+
+update public.visits
+set starts_at = pg_catalog.now() - interval '1 hour'
+where contact_id = '00000000-0000-0000-0000-000000006104'
+  and status = 'scheduled'::public.visit_status;
+
+set local role authenticated;
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006002',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.visits
+    where contact_id = '00000000-0000-0000-0000-000000006104'
+      and status = 'scheduled'::public.visit_status
+  ),
+  1,
+  'selected seller can see the manager-scheduled visit'
+);
+
+select lives_ok(
+  $$
+    select public.mark_visit_attended(
+      (
+        select id
+        from public.visits
+        where contact_id = '00000000-0000-0000-0000-000000006104'
+          and status = 'scheduled'::public.visit_status
+      )
+    )
+  $$,
+  'selected seller can mark the manager-scheduled visit attended'
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.visits
+    where contact_id = '00000000-0000-0000-0000-000000006104'
+  ),
+  0,
+  'old contact owner cannot see the manager-scheduled visit'
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006003',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
 select lives_ok(
   $$
     select public.schedule_visit(
@@ -940,6 +1027,17 @@ select lives_ok(
   'seller schedules the visit that will be rescheduled'
 );
 
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006003',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
 select lives_ok(
   $$
     select public.reschedule_visit(
@@ -954,10 +1052,32 @@ select lives_ok(
           (current_setting('test.t6_1.weekday')::date + 14)::timestamp
           + time '10:00'
         ) at time zone 'America/Sao_Paulo'
-      )
+      ),
+      '00000000-0000-0000-0000-000000006002'
     )
   $$,
   'reschedule_visit creates a replacement visit'
+);
+
+select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000006107'
+  ),
+  '00000000-0000-0000-0000-000000006002'::uuid,
+  'rescheduling with another seller reassigns the contact'
+);
+
+select is(
+  (
+    select seller_id
+    from public.visits
+    where contact_id = '00000000-0000-0000-0000-000000006107'
+      and status = 'scheduled'::public.visit_status
+  ),
+  '00000000-0000-0000-0000-000000006002'::uuid,
+  'replacement visit uses the selected seller'
 );
 
 select is(
@@ -1027,6 +1147,17 @@ select is(
   ),
   1,
   'rescheduling records one visit_scheduled activity with rescheduled_from'
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006001',
+    'role',
+    'authenticated'
+  )::text,
+  true
 );
 
 select lives_ok(
