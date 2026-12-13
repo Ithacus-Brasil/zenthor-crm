@@ -4,8 +4,31 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   signConversationMessageMedia,
   signConversationMessageDownloadUrl,
+  fetchUnreadConversationCount,
   type ConversationMessageRow,
 } from './query';
+
+describe('fetchUnreadConversationCount', () => {
+  it('counts only unread conversations in the requested inbox under RLS', async () => {
+    const query = {
+      eq: vi.fn(),
+      gt: vi.fn().mockResolvedValue({ count: 4, error: null }),
+    };
+    query.eq.mockReturnValue(query);
+    const select = vi.fn(() => query);
+    const from = vi.fn(() => ({ select }));
+    const supabase = { from } as unknown as SupabaseClient<Database>;
+
+    await expect(fetchUnreadConversationCount(supabase, 'other')).resolves.toBe(
+      4,
+    );
+
+    expect(from).toHaveBeenCalledWith('conversations');
+    expect(select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
+    expect(query.eq).toHaveBeenCalledWith('inbox', 'other');
+    expect(query.gt).toHaveBeenCalledWith('unread_count', 0);
+  });
+});
 
 describe('signConversationMessageMedia', () => {
   it('signs unique ready paths in one one-hour batch per page', async () => {

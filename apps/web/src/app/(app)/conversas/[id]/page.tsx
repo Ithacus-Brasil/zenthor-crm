@@ -44,6 +44,7 @@ export default async function ConversationPage({
       key={data.selected.id}
       currentUserId={user.id}
       currentUserName={user.fullName}
+      currentUserRoleKey={user.roleKey}
       filters={filters}
       hasMoreMessages={messagePage?.hasMore ?? false}
       hasMoreRows={data.hasMore}
@@ -52,12 +53,16 @@ export default async function ConversationPage({
       loadError={data.loadError}
       messageLoadError={messagePage === null}
       profiles={data.profiles}
+      products={data.products}
       rowCursor={data.cursor}
       rows={data.rows}
       selectedConversation={data.selected}
       stages={data.stages}
       storeName={storeSettings.data?.store_name ?? null}
+      tags={data.tags}
       unreadCount={data.unreadCount}
+      otherUnreadCount={data.otherUnreadCount}
+      canReassign={user.permissions.includes('contacts.reassign')}
     />
   );
 }

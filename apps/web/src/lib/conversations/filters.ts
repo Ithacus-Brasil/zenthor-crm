@@ -1,6 +1,7 @@
 import type { Database } from '@zenthor/db';
 
 type SourceType = Database['public']['Enums']['source_type'];
+type InboxKind = Database['public']['Enums']['inbox_kind'];
 type FilterSearchParams =
   URLSearchParams | Record<string, string | string[] | undefined>;
 
@@ -9,9 +10,11 @@ const uuidPattern =
 const sourceTypes: readonly SourceType[] = ['seeds', 'nets', 'spears'];
 
 export type ConversationFocus = 'all' | 'unread' | 'mine' | 'ai';
+export type ConversationInbox = Database['public']['Enums']['inbox_kind'];
 
 export type ConversationFilters = {
   f: ConversationFocus;
+  inbox?: InboxKind;
   q?: string;
   etapa?: string | 'fora';
   responsavel?: string | 'eu' | 'nenhum' | 'ia';
@@ -22,6 +25,13 @@ export type ConversationCursor = {
   lastMessageAt: string | null;
   id: string;
 };
+
+export function matchesConversationInbox(
+  conversationInbox: ConversationInbox,
+  selectedInbox: ConversationInbox = 'sales',
+) {
+  return conversationInbox === selectedInbox;
+}
 
 function readParam(params: FilterSearchParams, name: string) {
   if (params instanceof URLSearchParams) {
@@ -40,9 +50,11 @@ export function parseConversationFilters(
   const stage = readParam(searchParams, 'etapa');
   const assignee = readParam(searchParams, 'responsavel');
   const sourceType = readParam(searchParams, 'origem');
+  const inbox = readParam(searchParams, 'inbox');
 
   const filters: ConversationFilters = {
     f: focus === 'unread' || focus === 'mine' || focus === 'ai' ? focus : 'all',
+    inbox: inbox === 'other' ? 'other' : 'sales',
   };
 
   if (query) filters.q = query;
@@ -90,6 +102,7 @@ export function buildConversationPageArgs(
   const args: Database['public']['Functions']['list_conversation_page_ids']['Args'] =
     {
       p_focus: filters.f,
+      p_inbox: filters.inbox ?? 'sales',
       p_stage_none: filters.etapa === 'fora',
       p_assignee_mode: assigneeMode,
       p_limit: pageSize + 1,

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildConversationPageArgs, parseConversationFilters } from './filters';
+import {
+  buildConversationPageArgs,
+  matchesConversationInbox,
+  parseConversationFilters,
+} from './filters';
 
 const uuid = '550e8400-e29b-41d4-a716-446655440000';
 
@@ -17,6 +21,7 @@ describe('parseConversationFilters', () => {
       ),
     ).toEqual({
       f: 'unread',
+      inbox: 'sales',
       q: 'autonomia',
       etapa: uuid,
       responsavel: 'eu',
@@ -34,6 +39,7 @@ describe('parseConversationFilters', () => {
       }),
     ).toEqual({
       f: 'ai',
+      inbox: 'sales',
       etapa: 'fora',
       responsavel: 'nenhum',
       origem: 'seeds',
@@ -45,7 +51,7 @@ describe('parseConversationFilters', () => {
         responsavel: 'admin',
         origem: 'whatsapp',
       }),
-    ).toEqual({ f: 'all' });
+    ).toEqual({ f: 'all', inbox: 'sales' });
   });
 
   it('uses the first value of array-backed search parameters', () => {
@@ -55,7 +61,19 @@ describe('parseConversationFilters', () => {
         f: ['mine', 'ai'],
         responsavel: [uuid, 'eu'],
       }),
-    ).toEqual({ f: 'mine', q: 'Ana', responsavel: uuid });
+    ).toEqual({
+      f: 'mine',
+      inbox: 'sales',
+      q: 'Ana',
+      responsavel: uuid,
+    });
+  });
+
+  it('parses the Outros inbox from the URL', () => {
+    expect(parseConversationFilters({ inbox: 'other' })).toEqual({
+      f: 'all',
+      inbox: 'other',
+    });
   });
 });
 
@@ -76,6 +94,7 @@ describe('buildConversationPageArgs', () => {
       p_query: ' ZTX 12.990 ',
       p_phone_digits: '12990',
       p_focus: 'mine',
+      p_inbox: 'sales',
       p_stage_none: true,
       p_assignee_mode: 'ai',
       p_source_type: 'spears',
@@ -96,5 +115,18 @@ describe('buildConversationPageArgs', () => {
       p_assignee_id: uuid,
       p_limit: 41,
     });
+  });
+
+  it('passes the selected inbox to the page RPC', () => {
+    expect(
+      buildConversationPageArgs({ f: 'all', inbox: 'other' }).p_inbox,
+    ).toBe('other');
+  });
+});
+
+describe('matchesConversationInbox', () => {
+  it('filters realtime rows to the currently selected inbox', () => {
+    expect(matchesConversationInbox('other', 'sales')).toBe(false);
+    expect(matchesConversationInbox('other', 'other')).toBe(true);
   });
 });

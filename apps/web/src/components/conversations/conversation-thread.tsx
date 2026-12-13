@@ -13,6 +13,7 @@ import {
   Bot,
   Check,
   CheckCheck,
+  ChevronDown,
   CircleAlert,
   Clock,
   FileText,
@@ -20,16 +21,21 @@ import {
   ImageOff,
   MapPin,
   Mic,
+  MoreVertical,
   Pause,
   Play,
   Smile,
+  Tag as TagIcon,
   Video,
+  X,
 } from 'lucide-react';
 import NextImage from 'next/image';
 import { Avatar } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tag } from '@/components/ui/tag';
+import { Textarea } from '@/components/ui/textarea';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
+import { canEditMessage } from '@/lib/conversations/message-edit';
 import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
 import { isContactTyping } from '@/lib/conversations/typing';
 import {
@@ -88,6 +94,7 @@ export type ConversationMessageView = Pick<
 
 type ConversationThreadProps = {
   conversation: ConversationListRow;
+  currentUserId: string;
   quickReplyContext: QuickReplyContext;
   messages: ConversationMessageView[];
   hasMoreMessages: boolean;
@@ -108,6 +115,12 @@ type ConversationThreadProps = {
   onSendGallery: (items: readonly GallerySendItem[]) => Promise<void>;
   onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
+  onEditMessage: (
+    message: ConversationMessageView,
+    body: string,
+  ) => Promise<void>;
+  onSetAiPaused: (paused: boolean) => Promise<void>;
+  onSetInbox: (inbox: ConversationListRow['inbox']) => Promise<void>;
 };
 
 function originLabel(sourceType: string | null | undefined) {
@@ -557,6 +570,7 @@ function ConversationMediaContent({
 
 export function ConversationThread({
   conversation,
+  currentUserId,
   quickReplyContext,
   messages,
   hasMoreMessages,
@@ -573,12 +587,22 @@ export function ConversationThread({
   onDownloadDocument,
   onRefreshMedia,
   onRetry,
+  onEditMessage,
+  onSetAiPaused,
+  onSetInbox,
 }: ConversationThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<MessageComposerHandle>(null);
   const pendingAnchorRef = useRef<{ top: number; height: number } | null>(null);
   const stickToBottomRef = useRef(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [threadToast, setThreadToast] = useState<string | null>(null);
+  const threadToastTimerRef = useRef<number | null>(null);
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(
     null,
   );
@@ -589,6 +613,64 @@ export function ConversationThread({
     contact?.name ??
     (contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : 'Contato');
   const typing = isContactTyping(conversation.contact_typing_at, now);
+
+  useEffect(
+    () => () => {
+      if (threadToastTimerRef.current !== null) {
+        window.clearTimeout(threadToastTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function showToast(message: string) {
+    setThreadToast(message);
+    if (threadToastTimerRef.current !== null) {
+      window.clearTimeout(threadToastTimerRef.current);
+    }
+    threadToastTimerRef.current = window.setTimeout(
+      () => setThreadToast(null),
+      3500,
+    );
+  }
+
+  function beginEdit(message: ConversationMessageView) {
+    setMessageMenuId(null);
+    setEditingMessageId(message.id);
+    setEditDraft(message.body ?? '');
+  }
+
+  function cancelEdit() {
+    setEditingMessageId(null);
+    setEditDraft('');
+    setSavingEdit(false);
+  }
+
+  async function saveEdit(message: ConversationMessageView) {
+    const body = editDraft.trim();
+    if (!body || body === message.body || savingEdit) {
+      cancelEdit();
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await onEditMessage(message, body);
+      cancelEdit();
+    } catch {
+      setSavingEdit(false);
+      showToast(ptBR.conversations.message.editError);
+    }
+  }
+
+  async function runHeaderAction(action: () => Promise<void>) {
+    setHeaderMenuOpen(false);
+    try {
+      await action();
+    } catch {
+      showToast(ptBR.conversations.actionError);
+    }
+  }
 
   useLayoutEffect(() => {
     const scrollElement = scrollRef.current;
@@ -654,7 +736,7 @@ export function ConversationThread({
         composerRef.current?.addFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
+      <header className="relative flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
         <Avatar name={name} size={40} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold text-marinho">
@@ -669,7 +751,85 @@ export function ConversationThread({
           </p>
         </div>
         {stage ? <Tag className="shrink-0">{stage}</Tag> : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {conversation.inbox === 'other' ? (
+            <Tag className="inline-flex items-center gap-1">
+              <TagIcon aria-hidden="true" size={13} />
+              {ptBR.conversations.inboxOther}
+            </Tag>
+          ) : null}
+          {conversation.ai_paused ? (
+            <>
+              <Tag className="inline-flex items-center gap-1 bg-faixa text-marinho">
+                <Bot aria-hidden="true" size={14} />
+                {ptBR.conversations.aiPaused}
+              </Tag>
+              <button
+                className="rounded-control px-2 py-1 text-[12px] font-medium text-marinho hover:bg-faixa"
+                onClick={() => void runHeaderAction(() => onSetAiPaused(false))}
+                type="button"
+              >
+                {ptBR.conversations.resumeAi}
+              </button>
+            </>
+          ) : null}
+          <div className="relative">
+            <button
+              aria-expanded={headerMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Mais ações da conversa"
+              className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-faixa"
+              onClick={() => setHeaderMenuOpen((open) => !open)}
+              type="button"
+            >
+              <MoreVertical aria-hidden="true" size={17} />
+            </button>
+            {headerMenuOpen ? (
+              <div
+                className="absolute right-0 top-full z-30 mt-1 min-w-48 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                role="menu"
+              >
+                {!conversation.ai_paused ? (
+                  <button
+                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
+                    onClick={() =>
+                      void runHeaderAction(() => onSetAiPaused(true))
+                    }
+                    role="menuitem"
+                    type="button"
+                  >
+                    {ptBR.conversations.pauseAi}
+                  </button>
+                ) : null}
+                <button
+                  className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
+                  onClick={() =>
+                    void runHeaderAction(() =>
+                      onSetInbox(
+                        conversation.inbox === 'sales' ? 'other' : 'sales',
+                      ),
+                    )
+                  }
+                  role="menuitem"
+                  type="button"
+                >
+                  {conversation.inbox === 'sales'
+                    ? ptBR.conversations.moveToOtherInbox
+                    : ptBR.conversations.moveToSalesInbox}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
       </header>
+      {threadToast ? (
+        <p
+          className="shrink-0 border-b border-fio bg-branco px-5 py-2 text-[12px] text-alerta"
+          role="alert"
+        >
+          {threadToast}
+        </p>
+      ) : null}
 
       {isReconnecting ? (
         <p className="shrink-0 border-b border-fio bg-branco px-5 py-1 text-[11px] text-texto2">
@@ -742,6 +902,7 @@ export function ConversationThread({
               const kind = messageKind(message);
               const KindIcon = kind?.icon;
               const label = senderLabel(message, currentUserName);
+              const canEdit = canEditMessage(message, currentUserId, now);
               const hasMedia = [
                 'image',
                 'video',
@@ -760,7 +921,7 @@ export function ConversationThread({
                     }`}
                   >
                     <article
-                      className={`max-w-[65%] ${
+                      className={`group relative max-w-[65%] ${
                         sticker
                           ? 'bg-transparent p-0'
                           : `rounded-xl px-3 py-2.5 ${
@@ -775,7 +936,87 @@ export function ConversationThread({
                           {label}
                         </p>
                       ) : null}
-                      {message.localFile ? (
+                      {canEdit && editingMessageId !== message.id ? (
+                        <div className="relative mb-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            aria-expanded={messageMenuId === message.id}
+                            aria-haspopup="menu"
+                            aria-label={
+                              ptBR.conversations.message.messageActions
+                            }
+                            className="inline-flex size-6 items-center justify-center rounded-control text-texto2 hover:bg-branco/70"
+                            onClick={() =>
+                              setMessageMenuId((openId) =>
+                                openId === message.id ? null : message.id,
+                              )
+                            }
+                            type="button"
+                          >
+                            <ChevronDown aria-hidden="true" size={15} />
+                          </button>
+                          {messageMenuId === message.id ? (
+                            <div
+                              className="absolute right-0 top-full z-20 min-w-28 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                              role="menu"
+                            >
+                              <button
+                                className="block w-full rounded-control px-3 py-2 text-left text-[12px] text-marinho hover:bg-faixa"
+                                onClick={() => beginEdit(message)}
+                                role="menuitem"
+                                type="button"
+                              >
+                                {ptBR.conversations.message.edit}
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {editingMessageId === message.id ? (
+                        <div className="min-w-56 space-y-2">
+                          <Textarea
+                            aria-label={ptBR.conversations.message.edit}
+                            autoFocus
+                            className="min-h-16 resize-y bg-branco text-[14px]"
+                            onChange={(event) =>
+                              setEditDraft(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                cancelEdit();
+                              } else if (
+                                event.key === 'Enter' &&
+                                !event.shiftKey
+                              ) {
+                                event.preventDefault();
+                                void saveEdit(message);
+                              }
+                            }}
+                            value={editDraft}
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-branco"
+                              disabled={savingEdit}
+                              onClick={cancelEdit}
+                              type="button"
+                            >
+                              <X aria-hidden="true" size={13} />
+                              {ptBR.conversations.message.cancel}
+                            </button>
+                            <button
+                              className="inline-flex items-center gap-1 rounded-control bg-marinho px-2 py-1 text-[12px] font-medium text-branco disabled:opacity-50"
+                              disabled={savingEdit || !editDraft.trim()}
+                              onClick={() => void saveEdit(message)}
+                              type="button"
+                            >
+                              <Check aria-hidden="true" size={13} />
+                              {ptBR.conversations.message.save}
+                            </button>
+                          </div>
+                        </div>
+                      ) : message.localFile ? (
                         <div className="min-w-48">
                           <p className="max-w-64 truncate text-[13px]">
                             {message.localFile.name}
@@ -837,6 +1078,16 @@ export function ConversationThread({
                         </p>
                       ) : null}
                       <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-texto2">
+                        {message.edited_at ? (
+                          <span
+                            title={new Intl.DateTimeFormat('pt-BR', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            }).format(new Date(message.edited_at))}
+                          >
+                            {ptBR.conversations.message.edited}
+                          </span>
+                        ) : null}
                         <time>{formatMessageTime(message.created_at)}</time>
                         {outgoing ? (
                           <MessageStatus
@@ -845,6 +1096,11 @@ export function ConversationThread({
                           />
                         ) : null}
                       </div>
+                      {message.error === 'edit_failed' ? (
+                        <p className="mt-1 text-right text-[11px] text-alerta">
+                          {ptBR.conversations.message.editFailed}
+                        </p>
+                      ) : null}
                     </article>
                   </div>
                 </div>

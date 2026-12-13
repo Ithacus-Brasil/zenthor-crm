@@ -141,6 +141,9 @@ function getTitle(type: ActivityType) {
     opt_out: ptBR.contacts.activity.optOut,
     ai_handoff: ptBR.contacts.activity.aiHandoff,
     field_changed: ptBR.contacts.activity.fieldChanged,
+    ai_paused: ptBR.contacts.activity.aiPaused,
+    ai_resumed: ptBR.contacts.activity.aiResumed,
+    inbox_changed: ptBR.contacts.activity.inboxChanged,
   };
 
   return titles[type];
@@ -222,7 +225,21 @@ export function describeActivity(
     case 'task_done':
     case 'opt_out':
     case 'ai_handoff':
+    case 'ai_paused':
+    case 'ai_resumed':
       return { title };
+    case 'inbox_changed': {
+      const inboxLabel = (value: unknown) =>
+        value === 'other'
+          ? ptBR.conversations.inboxOther
+          : value === 'sales'
+            ? ptBR.conversations.inboxSales
+            : ptBR.contacts.activity.unknown;
+      return {
+        title,
+        detail: `${inboxLabel(payload.from)} → ${inboxLabel(payload.to)}`,
+      };
+    }
   }
 }
 

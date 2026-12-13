@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
@@ -174,6 +174,8 @@ export function ContactAssigneeControl({
   assigneeUserId,
   assigneeLabel,
   profiles,
+  compact = false,
+  onUpdated,
 }: {
   contactId: string;
   canReassign: boolean;
@@ -181,7 +183,23 @@ export function ContactAssigneeControl({
   assigneeUserId: string | null;
   assigneeLabel: string;
   profiles: ContactFormProfile[];
+  compact?: boolean;
+  onUpdated?: () => void;
 }) {
+  if (compact) {
+    return (
+      <InlineAssigneeControl
+        assigneeLabel={assigneeLabel}
+        assigneeUserId={assigneeUserId}
+        canClaim={canClaim}
+        canReassign={canReassign}
+        contactId={contactId}
+        onUpdated={onUpdated}
+        profiles={profiles}
+      />
+    );
+  }
+
   if (canReassign) {
     return (
       <AssigneeForm
@@ -197,6 +215,110 @@ export function ContactAssigneeControl({
   }
 
   return <p className="text-sm text-marinho">{assigneeLabel}</p>;
+}
+
+function InlineAssigneeControl({
+  contactId,
+  canReassign,
+  canClaim,
+  assigneeUserId,
+  assigneeLabel,
+  profiles,
+  onUpdated,
+}: {
+  contactId: string;
+  canReassign: boolean;
+  canClaim: boolean;
+  assigneeUserId: string | null;
+  assigneeLabel: string;
+  profiles: ContactFormProfile[];
+  onUpdated?: () => void;
+}) {
+  const [value, setValue] = useState(assigneeUserId ?? 'none');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setValue(assigneeUserId ?? 'none');
+  }, [assigneeUserId]);
+
+  function updateAssignee(assigneeId: string) {
+    const previous = value;
+    setValue(assigneeId);
+    setError(null);
+    const formData = new FormData();
+    formData.set('assignee_id', assigneeId);
+
+    startTransition(async () => {
+      const state = await updateContactAssigneeAction(
+        contactId,
+        null,
+        formData,
+      );
+      if (state?.ok) {
+        onUpdated?.();
+      } else {
+        setValue(previous);
+        setError(state?.error ?? ptBR.contacts.errors.assignee);
+      }
+    });
+  }
+
+  if (canReassign) {
+    return (
+      <div className="min-w-0 text-right">
+        <Select disabled={pending} onValueChange={updateAssignee} value={value}>
+          <SelectTrigger
+            aria-label={ptBR.contacts.fields.assignee}
+            className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">
+              {ptBR.contacts.fields.noAssignee}
+            </SelectItem>
+            {profiles.map((profile) => (
+              <SelectItem key={profile.id} value={profile.id}>
+                {profile.full_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {error ? (
+          <p className="mt-1 text-[11px] text-alerta" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (canClaim) {
+    return (
+      <div className="text-right">
+        <button
+          className="rounded-control px-2 py-1 text-[13px] font-medium text-marinho hover:bg-faixa disabled:opacity-50"
+          disabled={pending}
+          onClick={() => updateAssignee('none')}
+          type="button"
+        >
+          {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.claim}
+        </button>
+        {error ? (
+          <p className="mt-1 text-[11px] text-alerta" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <span className="block text-right font-medium text-marinho">
+      {assigneeLabel}
+    </span>
+  );
 }
 
 function RemoveTagForm({

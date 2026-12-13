@@ -21,6 +21,7 @@ export default async function ConversasPage({
       key="conversation-list"
       currentUserId={user.id}
       currentUserName={user.fullName}
+      currentUserRoleKey={user.roleKey}
       filters={filters}
       hasMoreMessages={false}
       hasMoreRows={data.hasMore}
@@ -29,12 +30,16 @@ export default async function ConversasPage({
       loadError={data.loadError}
       messageLoadError={false}
       profiles={data.profiles}
+      products={data.products}
       rowCursor={data.cursor}
       rows={data.rows}
       selectedConversation={null}
       stages={data.stages}
       storeName={null}
+      tags={data.tags}
       unreadCount={data.unreadCount}
+      otherUnreadCount={data.otherUnreadCount}
+      canReassign={user.permissions.includes('contacts.reassign')}
     />
   );
 }

@@ -18,9 +18,10 @@ import {
   signConversationMessageDownloadUrl,
   signConversationMessageMedia,
 } from '@/lib/conversations/query';
-import type {
-  ConversationCursor,
-  ConversationFilters,
+import {
+  matchesConversationInbox,
+  type ConversationCursor,
+  type ConversationFilters,
 } from '@/lib/conversations/filters';
 import type {
   ConversationMessageRow,
@@ -29,7 +30,9 @@ import type {
 import type { Database } from '@zenthor/db';
 import type {
   ConversationProfileOption,
+  ConversationProductOption,
   ConversationStageOption,
+  ConversationTagOption,
 } from '@/lib/conversations/page-data';
 import { mergeRealtimeMessage } from '@/lib/conversations/message-reducer';
 import {
@@ -55,13 +58,18 @@ type ConversationsWorkspaceProps = {
   filters: ConversationFilters;
   currentUserId: string;
   currentUserName: string;
+  currentUserRoleKey: string;
+  canReassign: boolean;
   storeName: string | null;
   rows: ConversationListRow[];
   hasMoreRows: boolean;
   rowCursor: ConversationCursor | null;
   unreadCount: number;
+  otherUnreadCount: number;
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
+  products: ConversationProductOption[];
+  tags: ConversationTagOption[];
   selectedConversation: ConversationListRow | null;
   initialMessages: ConversationMessageRow[];
   initialMessageCursor: { createdAt: string; seq: number } | null;
@@ -108,6 +116,9 @@ function matchesContactFilters(
 ) {
   const contact = conversation.contact;
   if (!contact) return false;
+  if (!matchesConversationInbox(conversation.inbox, filters.inbox ?? 'sales')) {
+    return false;
+  }
 
   if (filters.f === 'unread' && conversation.unread_count === 0) return false;
   if (filters.f === 'mine' && contact.assignee_user_id !== currentUserId) {
@@ -115,7 +126,9 @@ function matchesContactFilters(
   }
   if (
     filters.f === 'ai' &&
-    (contact.assignee_kind !== 'ai' || conversation.ai_paused)
+    (conversation.inbox !== 'sales' ||
+      contact.assignee_kind !== 'ai' ||
+      conversation.ai_paused)
   ) {
     return false;
   }
@@ -257,13 +270,18 @@ export function ConversationsWorkspace({
   filters,
   currentUserId,
   currentUserName,
+  currentUserRoleKey,
+  canReassign,
   storeName,
   rows: initialRows,
   hasMoreRows: initialHasMoreRows,
   rowCursor: initialRowCursor,
   unreadCount: initialUnreadCount,
+  otherUnreadCount: initialOtherUnreadCount,
   stages,
   profiles,
+  products,
+  tags,
   selectedConversation,
   initialMessages,
   initialMessageCursor,
@@ -278,6 +296,9 @@ export function ConversationsWorkspace({
   const [rowCursor, setRowCursor] = useState(initialRowCursor);
   const [hasMoreRows, setHasMoreRows] = useState(initialHasMoreRows);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
+  const [otherUnreadCount, setOtherUnreadCount] = useState(
+    initialOtherUnreadCount,
+  );
   const [messages, setMessages] =
     useState<ConversationMessageView[]>(initialMessages);
   const [messageCursor, setMessageCursor] = useState(initialMessageCursor);
@@ -306,6 +327,7 @@ export function ConversationsWorkspace({
     setRowCursor(initialRowCursor);
     setHasMoreRows(initialHasMoreRows);
     setUnreadCount(initialUnreadCount);
+    setOtherUnreadCount(initialOtherUnreadCount);
     setLoadError(initialLoadError);
   }, [
     initialHasMoreRows,
@@ -313,6 +335,7 @@ export function ConversationsWorkspace({
     initialRowCursor,
     initialRows,
     initialUnreadCount,
+    initialOtherUnreadCount,
   ]);
 
   useEffect(() => {
@@ -372,6 +395,28 @@ export function ConversationsWorkspace({
     [supabase],
   );
 
+  const refreshConversation = useCallback(
+    async (conversationId: string) => {
+      const conversation = await fetchConversationById(
+        supabase,
+        conversationId,
+        true,
+      );
+      if (conversationId === selectedId) {
+        setActiveConversationState(conversation);
+      }
+      if (
+        !conversation ||
+        !matchesContactFilters(conversation, filters, currentUserId)
+      ) {
+        setRows((current) => current.filter(({ id }) => id !== conversationId));
+        return;
+      }
+      setRows((current) => upsertConversation(current, conversation));
+    },
+    [currentUserId, filters, selectedId, supabase],
+  );
+
   useEffect(() => {
     if (!selectedId) return;
     void markConversationRead(selectedId);
@@ -404,14 +449,21 @@ export function ConversationsWorkspace({
 
   useEffect(() => {
     async function syncConversation(conversationId: string) {
-      void fetchUnreadConversationCount(supabase)
-        .then(setUnreadCount)
+      void Promise.all([
+        fetchUnreadConversationCount(supabase, filters.inbox ?? 'sales'),
+        fetchUnreadConversationCount(supabase, 'other'),
+      ])
+        .then(([selectedInboxCount, otherInboxCount]) => {
+          setUnreadCount(selectedInboxCount);
+          setOtherUnreadCount(otherInboxCount);
+        })
         .catch(() => setLoadError(true));
 
       try {
         const conversation = await fetchConversationById(
           supabase,
           conversationId,
+          conversationId === selectedId,
         );
         if (conversationId === selectedId) {
           setActiveConversationState(conversation);
@@ -658,6 +710,84 @@ export function ConversationsWorkspace({
         .catch(() => downloadWindow?.close());
     },
     [supabase],
+  );
+
+  const editOutboundMessage = useCallback(
+    async (message: ConversationMessageView, body: string) => {
+      const previousBody = message.body;
+      const previousEditedAt = message.edited_at;
+      const previousError = message.error;
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === message.id
+            ? {
+                ...item,
+                body,
+                edited_at: new Date().toISOString(),
+                error: null,
+              }
+            : item,
+        ),
+      );
+      const { error } = await supabase.rpc('edit_outbound_message', {
+        p_message_id: message.id,
+        p_body: body,
+      });
+      if (error) {
+        setMessages((current) =>
+          current.map((item) =>
+            item.id === message.id
+              ? {
+                  ...item,
+                  body: previousBody,
+                  edited_at: previousEditedAt,
+                  error: previousError,
+                }
+              : item,
+          ),
+        );
+        throw error;
+      }
+      const savedMessage = await fetchConversationMessageById(
+        supabase,
+        message.id,
+      );
+      if (savedMessage) {
+        setMessages((current) =>
+          mergeRealtimeMessage(
+            current,
+            savedMessage as ConversationMessageView,
+          ),
+        );
+      }
+    },
+    [supabase],
+  );
+
+  const setConversationAiPaused = useCallback(
+    async (paused: boolean) => {
+      if (!selectedId) return;
+      const { error } = await supabase.rpc('set_conversation_ai_paused', {
+        p_conversation_id: selectedId,
+        p_paused: paused,
+      });
+      if (error) throw error;
+      await refreshConversation(selectedId);
+    },
+    [refreshConversation, selectedId, supabase],
+  );
+
+  const setConversationInbox = useCallback(
+    async (inbox: ConversationListRow['inbox']) => {
+      if (!selectedId) return;
+      const { error } = await supabase.rpc('set_conversation_inbox', {
+        p_conversation_id: selectedId,
+        p_inbox: inbox,
+      });
+      if (error) throw error;
+      await refreshConversation(selectedId);
+    },
+    [refreshConversation, selectedId, supabase],
   );
 
   const persistOutboundMessage = useCallback(
@@ -1259,6 +1389,7 @@ export function ConversationsWorkspace({
         </header>
         <ConversationFiltersToolbar
           filters={filters}
+          otherUnreadCount={otherUnreadCount}
           profiles={profiles}
           stages={stages}
           unreadCount={unreadCount}
@@ -1301,6 +1432,7 @@ export function ConversationsWorkspace({
         {activeConversation ? (
           <ConversationThread
             currentUserName={currentUserName}
+            currentUserId={currentUserId}
             conversation={activeConversation}
             quickReplyContext={{
               contactName: activeConversation.contact?.name ?? null,
@@ -1320,6 +1452,7 @@ export function ConversationsWorkspace({
             newMessagesCount={newMessagesCount}
             now={now}
             onDownloadDocument={downloadDocument}
+            onEditMessage={editOutboundMessage}
             onLoadOlder={loadOlderMessages}
             onReachedBottom={handleThreadReachedBottom}
             onRefreshMedia={refreshMediaUrl}
@@ -1328,6 +1461,8 @@ export function ConversationsWorkspace({
             onSend={sendMessage}
             onSendMedia={sendMedia}
             onSendGallery={sendGallery}
+            onSetAiPaused={setConversationAiPaused}
+            onSetInbox={setConversationInbox}
           />
         ) : (
           <div className="flex h-full items-center justify-center bg-fundo text-[13px] text-texto2">
@@ -1341,7 +1476,22 @@ export function ConversationsWorkspace({
         ) : null}
       </div>
 
-      <ContactPanel conversation={activeConversation ?? null} />
+      <ContactPanel
+        canReassign={canReassign}
+        conversation={activeConversation ?? null}
+        currentUserRoleKey={currentUserRoleKey}
+        onContactUpdated={() =>
+          activeConversation
+            ? void refreshConversation(activeConversation.id).catch(() =>
+                setLoadError(true),
+              )
+            : undefined
+        }
+        profiles={profiles}
+        products={products}
+        stages={stages}
+        tags={tags}
+      />
     </div>
   );
 }

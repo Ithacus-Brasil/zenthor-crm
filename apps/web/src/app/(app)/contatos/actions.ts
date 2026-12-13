@@ -8,6 +8,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   contactAssigneeSchema,
   contactEditSchema,
+  contactModelInterestSchema,
   contactNoteSchema,
   contactOriginalSchema,
   contactRecordIdSchema,
@@ -216,6 +217,51 @@ export async function updateContactStageAction(
 
   if (error || !data) {
     return { error: errorMessage(error, ptBR.contacts.errors.stage) };
+  }
+
+  revalidateContact(id);
+  return { ok: true };
+}
+
+export async function updateContactModelInterestAction(
+  contactId: string,
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
+  const id = parseContactId(contactId);
+  const result = contactModelInterestSchema.safeParse({
+    model_interest_id: formData.get('model_interest_id') ?? '',
+  });
+
+  if (!id || !result.success) {
+    return {
+      error: result.success
+        ? ptBR.contacts.errors.save
+        : firstIssue(result.error),
+    };
+  }
+
+  const supabase = await createClient();
+  if (result.data.model_interest_id) {
+    const { data: product, error: productError } = await supabase
+      .from('products')
+      .select('id')
+      .eq('id', result.data.model_interest_id)
+      .eq('active', true)
+      .maybeSingle();
+    if (productError || !product) {
+      return { error: ptBR.contacts.errors.invalidOptions };
+    }
+  }
+  const { data, error } = await supabase
+    .from('contacts')
+    .update({ model_interest_id: result.data.model_interest_id })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { error: errorMessage(error, ptBR.contacts.errors.save) };
   }
 
   revalidateContact(id);

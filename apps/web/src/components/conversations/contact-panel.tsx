@@ -1,14 +1,46 @@
 'use client';
 
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
+import { X } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ContactAssigneeControl } from '@/components/contacts/contact-controls';
+import {
+  addContactTagAction,
+  removeContactTagAction,
+  updateContactModelInterestAction,
+  updateContactStageAction,
+} from '@/app/(app)/contatos/actions';
+import type {
+  ConversationListRow,
+  ConversationContactTag,
+} from '@/lib/conversations/query';
+import type {
+  ConversationProductOption,
+  ConversationProfileOption,
+  ConversationStageOption,
+  ConversationTagOption,
+} from '@/lib/conversations/page-data';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import type { ConversationListRow } from '@/lib/conversations/query';
 
 type ContactPanelProps = {
   conversation: ConversationListRow | null;
+  stages: ConversationStageOption[];
+  profiles: ConversationProfileOption[];
+  products: ConversationProductOption[];
+  tags: ConversationTagOption[];
+  canReassign: boolean;
+  currentUserRoleKey: string;
+  onContactUpdated: () => void;
 };
 
 function formatCreatedDate(value: string) {
@@ -39,18 +71,259 @@ function valueForAssignee(conversation: ConversationListRow) {
   return contact?.assignee?.full_name ?? ptBR.contacts.unknown;
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-start gap-2 py-1.5 text-[13px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-2 py-1 text-[13px]">
       <span className="text-texto2">{label}</span>
-      <span className="break-words text-right font-medium text-marinho">
-        {value}
-      </span>
+      <div className="min-w-0 text-right font-medium text-marinho">
+        {children}
+      </div>
     </div>
   );
 }
 
-export function ContactPanel({ conversation }: ContactPanelProps) {
+function StageControl({
+  contactId,
+  stageId,
+  stages,
+  onUpdated,
+}: {
+  contactId: string;
+  stageId: string | null;
+  stages: ConversationStageOption[];
+  onUpdated: () => void;
+}) {
+  const [value, setValue] = useState(stageId ?? 'none');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => setValue(stageId ?? 'none'), [stageId]);
+
+  function updateStage(nextValue: string) {
+    const previous = value;
+    setValue(nextValue);
+    setError(null);
+    const formData = new FormData();
+    formData.set('stage_id', nextValue === 'none' ? '' : nextValue);
+    startTransition(async () => {
+      const state = await updateContactStageAction(contactId, null, formData);
+      if (state?.ok) {
+        onUpdated();
+      } else {
+        setValue(previous);
+        setError(state?.error ?? ptBR.contacts.errors.stage);
+      }
+    });
+  }
+
+  return (
+    <div>
+      <Select disabled={pending} onValueChange={updateStage} value={value}>
+        <SelectTrigger
+          aria-label={ptBR.conversations.contactPanel.stage}
+          className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">
+            {ptBR.contacts.fields.outsidePipeline}
+          </SelectItem>
+          {stages.map((stage) => (
+            <SelectItem key={stage.id} value={stage.id}>
+              {stage.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {error ? (
+        <p className="mt-1 text-[11px] text-alerta" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ModelControl({
+  contactId,
+  modelId,
+  products,
+  onUpdated,
+}: {
+  contactId: string;
+  modelId: string | null;
+  products: ConversationProductOption[];
+  onUpdated: () => void;
+}) {
+  const [value, setValue] = useState(modelId ?? 'none');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => setValue(modelId ?? 'none'), [modelId]);
+
+  function updateModel(nextValue: string) {
+    const previous = value;
+    setValue(nextValue);
+    setError(null);
+    const formData = new FormData();
+    formData.set('model_interest_id', nextValue === 'none' ? '' : nextValue);
+    startTransition(async () => {
+      const state = await updateContactModelInterestAction(
+        contactId,
+        null,
+        formData,
+      );
+      if (state?.ok) {
+        onUpdated();
+      } else {
+        setValue(previous);
+        setError(state?.error ?? ptBR.contacts.errors.save);
+      }
+    });
+  }
+
+  return (
+    <div>
+      <Select disabled={pending} onValueChange={updateModel} value={value}>
+        <SelectTrigger
+          aria-label={ptBR.conversations.contactPanel.model}
+          className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">
+            {ptBR.conversations.contactPanel.noModel}
+          </SelectItem>
+          {products.map((product) => (
+            <SelectItem key={product.id} value={product.id}>
+              {[product.brand, product.model, product.version]
+                .filter(Boolean)
+                .join(' ')}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {error ? (
+        <p className="mt-1 text-[11px] text-alerta" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ContactTags({
+  contactId,
+  currentTags,
+  tags,
+  onUpdated,
+}: {
+  contactId: string;
+  currentTags: ConversationContactTag[];
+  tags: ConversationTagOption[];
+  onUpdated: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const currentIds = new Set(currentTags.map(({ id }) => id));
+  const availableTags = tags.filter(({ id }) => !currentIds.has(id));
+
+  function changeTag(tagId: string, add: boolean) {
+    setError(null);
+    const formData = new FormData();
+    formData.set('tag_id', tagId);
+    startTransition(async () => {
+      const state = add
+        ? await addContactTagAction(contactId, null, formData)
+        : await removeContactTagAction(contactId, null, formData);
+      if (state?.ok) {
+        setOpen(false);
+        onUpdated();
+      } else {
+        setError(state?.error ?? ptBR.contacts.errors.tag);
+      }
+    });
+  }
+
+  return (
+    <section className="mt-5 border-t border-fio pt-4">
+      <h3 className="text-[13px] font-medium text-texto2">
+        {ptBR.contacts.fields.tags}
+      </h3>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {currentTags.map((tag) => (
+          <span
+            className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px]"
+            key={tag.id}
+            style={{ borderColor: tag.color, color: tag.color }}
+          >
+            {tag.name}
+            <button
+              aria-label={`${ptBR.contacts.fields.removeTag}: ${tag.name}`}
+              className="inline-flex size-4 items-center justify-center rounded-full hover:bg-faixa disabled:opacity-50"
+              disabled={pending}
+              onClick={() => changeTag(tag.id, false)}
+              type="button"
+            >
+              <X aria-hidden="true" size={12} />
+            </button>
+          </span>
+        ))}
+        {availableTags.length > 0 ? (
+          <div className="relative">
+            <button
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              className="rounded-control px-2 py-1 text-[12px] font-medium text-marinho hover:bg-faixa disabled:opacity-50"
+              disabled={pending}
+              onClick={() => setOpen((isOpen) => !isOpen)}
+              type="button"
+            >
+              + {ptBR.conversations.contactPanel.addTag}
+            </button>
+            {open ? (
+              <div
+                aria-label={ptBR.contacts.fields.addTag}
+                className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                role="dialog"
+              >
+                {availableTags.map((tag) => (
+                  <button
+                    className="block w-full rounded-control px-3 py-2 text-left text-[12px] text-marinho hover:bg-faixa"
+                    key={tag.id}
+                    onClick={() => changeTag(tag.id, true)}
+                    type="button"
+                  >
+                    {tag.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+      {error ? (
+        <p className="mt-1 text-[11px] text-alerta" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+export function ContactPanel({
+  conversation,
+  stages,
+  profiles,
+  products,
+  tags,
+  canReassign,
+  currentUserRoleKey,
+  onContactUpdated,
+}: ContactPanelProps) {
   if (!conversation?.contact) {
     return <aside aria-label="Dados do contato" className="h-full bg-branco" />;
   }
@@ -59,11 +332,6 @@ export function ContactPanel({ conversation }: ContactPanelProps) {
   const name =
     contact.name ??
     (contact.phone_e164 ? formatPhoneBR(contact.phone_e164) : 'Contato');
-  const model = contact.model
-    ? [contact.model.brand, contact.model.model, contact.model.version]
-        .filter(Boolean)
-        .join(' ')
-    : ptBR.contacts.unknown;
   const funnel =
     contact.stage?.phase === 'presales'
       ? ptBR.conversations.contactPanel.presales
@@ -71,6 +339,7 @@ export function ContactPanel({ conversation }: ContactPanelProps) {
         ? ptBR.conversations.contactPanel.sales
         : ptBR.contacts.unknown;
   const sinceDate = formatCreatedDate(contact.created_at);
+  const assigneeLabel = valueForAssignee(conversation);
 
   return (
     <aside
@@ -98,40 +367,64 @@ export function ContactPanel({ conversation }: ContactPanelProps) {
         </div>
 
         <section className="mt-7 border-t border-fio pt-4">
-          <h3 className="text-[12px] font-medium text-texto2">
+          <h3 className="text-[13px] font-medium text-texto2">
             {ptBR.conversations.contactPanel.business}
           </h3>
           <div className="mt-2">
-            <InfoRow
-              label={ptBR.conversations.contactPanel.funnel}
-              value={funnel}
-            />
-            <InfoRow
-              label={ptBR.conversations.contactPanel.stage}
-              value={contact.stage?.name ?? ptBR.contacts.unknown}
-            />
-            <InfoRow
-              label={ptBR.conversations.contactPanel.assignee}
-              value={valueForAssignee(conversation)}
-            />
-            <InfoRow
-              label={ptBR.conversations.contactPanel.source}
-              value={originLabel(contact.source_type)}
-            />
+            <InfoRow label={ptBR.conversations.contactPanel.funnel}>
+              {funnel}
+            </InfoRow>
+            <InfoRow label={ptBR.conversations.contactPanel.stage}>
+              <StageControl
+                contactId={contact.id}
+                onUpdated={onContactUpdated}
+                stageId={contact.stage_id}
+                stages={stages}
+              />
+            </InfoRow>
+            <InfoRow label={ptBR.conversations.contactPanel.assignee}>
+              <ContactAssigneeControl
+                assigneeLabel={assigneeLabel}
+                assigneeUserId={contact.assignee_user_id}
+                canClaim={
+                  currentUserRoleKey === 'seller' &&
+                  contact.assignee_kind === 'none'
+                }
+                canReassign={canReassign}
+                compact
+                contactId={contact.id}
+                onUpdated={onContactUpdated}
+                profiles={profiles}
+              />
+            </InfoRow>
+            <InfoRow label={ptBR.conversations.contactPanel.source}>
+              {originLabel(contact.source_type)}
+            </InfoRow>
           </div>
         </section>
 
-        <section className="mt-6 border-t border-fio pt-4">
-          <h3 className="text-[12px] font-medium text-texto2">
+        <section className="mt-5 border-t border-fio pt-4">
+          <h3 className="text-[13px] font-medium text-texto2">
             {ptBR.conversations.contactPanel.interest}
           </h3>
           <div className="mt-2">
-            <InfoRow
-              label={ptBR.conversations.contactPanel.model}
-              value={model}
-            />
+            <InfoRow label={ptBR.conversations.contactPanel.model}>
+              <ModelControl
+                contactId={contact.id}
+                modelId={contact.model_interest_id}
+                onUpdated={onContactUpdated}
+                products={products}
+              />
+            </InfoRow>
           </div>
         </section>
+
+        <ContactTags
+          contactId={contact.id}
+          currentTags={contact.tags ?? []}
+          onUpdated={onContactUpdated}
+          tags={tags}
+        />
       </div>
 
       <div className="shrink-0 border-t border-fio p-4">

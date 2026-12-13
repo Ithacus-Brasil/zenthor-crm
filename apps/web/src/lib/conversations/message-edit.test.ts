@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import {
+  canEditMessage,
+  type EditableConversationMessage,
+} from './message-edit';
+
+const message: EditableConversationMessage = {
+  created_at: '2026-12-12T20:00:00.000Z',
+  direction: 'out',
+  sender_kind: 'user',
+  sender_user_id: 'user-1',
+  status: 'sent',
+  type: 'text',
+  provider_message_id: 'provider-1',
+};
+const now = Date.parse(message.created_at) + 10 * 60 * 1000;
+
+describe('canEditMessage', () => {
+  it('allows the author to edit a sent text message within 15 minutes', () => {
+    expect(canEditMessage(message, 'user-1', now)).toBe(true);
+  });
+
+  it('expires edits at the 15-minute boundary', () => {
+    expect(
+      canEditMessage(
+        message,
+        'user-1',
+        Date.parse(message.created_at) + 15 * 60 * 1000 + 1,
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects a future message timestamp', () => {
+    const futureMessage = {
+      ...message,
+      created_at: new Date(now + 1_000).toISOString(),
+    };
+
+    expect(canEditMessage(futureMessage, 'user-1', now)).toBe(false);
+  });
+
+  it.each([
+    { reason: 'another user', override: { sender_user_id: 'user-2' } },
+    { reason: 'inbound messages', override: { direction: 'in' } },
+    { reason: 'automation messages', override: { sender_kind: 'automation' } },
+    { reason: 'media messages', override: { type: 'image' } },
+    { reason: 'queued messages', override: { status: 'queued' } },
+    {
+      reason: 'messages without a provider id',
+      override: { provider_message_id: null },
+    },
+  ])('rejects $reason', ({ override }) => {
+    expect(canEditMessage({ ...message, ...override }, 'user-1', now)).toBe(
+      false,
+    );
+  });
+});

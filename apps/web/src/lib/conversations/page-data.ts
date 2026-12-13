@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@zenthor/db';
 import { escapeLikePattern } from '@/lib/contacts/filters';
-import type { ConversationFilters } from './filters';
+import { matchesConversationInbox, type ConversationFilters } from './filters';
 import {
   fetchConversationById,
   fetchConversationPage,
@@ -12,20 +12,30 @@ import {
 
 type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
+type ProductRow = Database['public']['Tables']['products']['Row'];
+type TagRow = Database['public']['Tables']['tags']['Row'];
 
 export type ConversationStageOption = Pick<
   StageRow,
   'id' | 'name' | 'phase' | 'position'
 >;
 export type ConversationProfileOption = Pick<ProfileRow, 'id' | 'full_name'>;
+export type ConversationProductOption = Pick<
+  ProductRow,
+  'id' | 'brand' | 'model' | 'version'
+>;
+export type ConversationTagOption = Pick<TagRow, 'id' | 'name' | 'color'>;
 
 export type ConversationWorkspaceData = {
   rows: ConversationListRow[];
   hasMore: boolean;
   cursor: ConversationPage['cursor'];
   unreadCount: number;
+  otherUnreadCount: number;
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
+  products: ConversationProductOption[];
+  tags: ConversationTagOption[];
   selected: ConversationListRow | null;
   loadError: boolean;
 };
@@ -54,6 +64,9 @@ async function matchesSelectedFilters(
 ) {
   const contact = conversation.contact;
   if (!contact) return false;
+  if (!matchesConversationInbox(conversation.inbox, filters.inbox ?? 'sales')) {
+    return false;
+  }
 
   if (filters.f === 'unread' && conversation.unread_count === 0) return false;
   if (
@@ -64,7 +77,9 @@ async function matchesSelectedFilters(
   }
   if (
     filters.f === 'ai' &&
-    (contact.assignee_kind !== 'ai' || conversation.ai_paused)
+    (conversation.inbox !== 'sales' ||
+      contact.assignee_kind !== 'ai' ||
+      conversation.ai_paused)
   ) {
     return false;
   }
@@ -124,12 +139,18 @@ export async function loadConversationWorkspaceData(
   const [
     pageResult,
     unreadResult,
+    otherUnreadResult,
     stagesResult,
     profilesResult,
+    productsResult,
+    tagsResult,
     selectedResult,
   ] = await Promise.all([
     fetchConversationPage(supabase, filters).catch(() => null),
-    fetchUnreadConversationCount(supabase).catch(() => null),
+    fetchUnreadConversationCount(supabase, filters.inbox ?? 'sales').catch(
+      () => null,
+    ),
+    fetchUnreadConversationCount(supabase, 'other').catch(() => null),
     supabase
       .from('pipeline_stages')
       .select('id, name, phase, position')
@@ -141,8 +162,15 @@ export async function loadConversationWorkspaceData(
       .select('id, full_name')
       .eq('active', true)
       .order('full_name'),
+    supabase
+      .from('products')
+      .select('id, brand, model, version')
+      .eq('active', true)
+      .order('brand')
+      .order('model'),
+    supabase.from('tags').select('id, name, color').order('name'),
     selectedConversationId
-      ? fetchConversationById(supabase, selectedConversationId).catch(
+      ? fetchConversationById(supabase, selectedConversationId, true).catch(
           () => null,
         )
       : Promise.resolve(null),
@@ -169,14 +197,20 @@ export async function loadConversationWorkspaceData(
     hasMore: pageResult?.hasMore ?? false,
     cursor: pageResult?.cursor ?? null,
     unreadCount: unreadResult ?? 0,
+    otherUnreadCount: otherUnreadResult ?? 0,
     stages: stagesResult.data ?? [],
     profiles: profilesResult.data ?? [],
+    products: productsResult.data ?? [],
+    tags: tagsResult.data ?? [],
     selected,
     loadError:
       !pageResult ||
       unreadResult === null ||
+      otherUnreadResult === null ||
       Boolean(stagesResult.error) ||
       Boolean(profilesResult.error) ||
+      Boolean(productsResult.error) ||
+      Boolean(tagsResult.error) ||
       selectedFilterError,
   };
 }

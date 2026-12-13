@@ -66,6 +66,7 @@ export function ConversationList({
         const selected = conversation.id === selectedId;
         const typing = isContactTyping(conversation.contact_typing_at, now);
         const aiAttending =
+          conversation.inbox === 'sales' &&
           conversation.contact?.assignee_kind === 'ai' &&
           !conversation.ai_paused;
         const unreadCount = conversation.unread_count;

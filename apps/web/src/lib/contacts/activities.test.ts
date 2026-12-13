@@ -21,6 +21,9 @@ describe('describeActivity', () => {
     ['opt_out', 'Opt-out registrado'],
     ['ai_handoff', 'Atendimento transferido para a equipe'],
     ['field_changed', 'Dados alterados'],
+    ['ai_paused', 'IA pausada'],
+    ['ai_resumed', 'IA retomada'],
+    ['inbox_changed', 'Caixa de entrada alterada'],
   ] as const satisfies readonly [ActivityType, string][])(
     'provides a localized title for %s',
     (type, title) => {
@@ -128,6 +131,18 @@ describe('describeActivity', () => {
         payload: { from_stage_id: 'missing', to_stage_id: 'missing' },
       }),
     ).toEqual({ title: 'Etapa alterada', detail: '— → —' });
+  });
+
+  it('describes inbox moves', () => {
+    expect(
+      describeActivity({
+        type: 'inbox_changed',
+        payload: { from: 'sales', to: 'other' },
+      }),
+    ).toEqual({
+      title: 'Caixa de entrada alterada',
+      detail: 'Vendas → Outros',
+    });
   });
 });
 

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ConversationThread,
@@ -23,6 +29,10 @@ afterEach(() => {
 
 const conversation = {
   id: 'conversation-1',
+  channel_id: 'channel-1',
+  contact_id: 'contact-1',
+  inbox: 'sales',
+  ai_paused: false,
   contact: {
     id: 'contact-1',
     name: 'Mariana',
@@ -65,10 +75,21 @@ function renderThread(
   onRefreshMedia: (message: ConversationMessageView) => Promise<void> = vi
     .fn()
     .mockResolvedValue(undefined),
+  options: {
+    conversation?: ConversationListRow;
+    currentUserId?: string;
+    onEditMessage?: (
+      message: ConversationMessageView,
+      body: string,
+    ) => Promise<void>;
+    onSetAiPaused?: (paused: boolean) => Promise<void>;
+    onSetInbox?: (inbox: ConversationListRow['inbox']) => Promise<void>;
+  } = {},
 ) {
   return render(
     <ConversationThread
-      conversation={conversation}
+      conversation={options.conversation ?? conversation}
+      currentUserId={options.currentUserId ?? 'user-1'}
       currentUserName="Vendedor"
       hasMoreMessages={false}
       isReconnecting={false}
@@ -84,11 +105,18 @@ function renderThread(
       onReachedBottom={vi.fn()}
       onRefreshMedia={onRefreshMedia}
       onDownloadDocument={onDownloadDocument}
+      onEditMessage={
+        options.onEditMessage ?? vi.fn().mockResolvedValue(undefined)
+      }
       onRetry={vi.fn().mockResolvedValue(undefined)}
       onScrollDistanceChange={vi.fn()}
       onSend={vi.fn().mockResolvedValue(undefined)}
       onSendMedia={vi.fn().mockResolvedValue(undefined)}
       onSendGallery={vi.fn().mockResolvedValue(undefined)}
+      onSetAiPaused={
+        options.onSetAiPaused ?? vi.fn().mockResolvedValue(undefined)
+      }
+      onSetInbox={options.onSetInbox ?? vi.fn().mockResolvedValue(undefined)}
     />,
   );
 }
@@ -100,6 +128,155 @@ describe('ConversationThread header', () => {
     expect(screen.getByText('(11) 99900-1008')).not.toBeNull();
     expect(screen.queryByText('—')).toBeNull();
     expect(container.querySelector('header [data-slot="tag"]')).toBeNull();
+  });
+
+  it('pauses and resumes AI from the conversation header', async () => {
+    const onSetAiPaused = vi.fn().mockResolvedValue(undefined);
+    renderThread([], undefined, undefined, { onSetAiPaused });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mais ações da conversa' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pausar IA' }));
+    await waitFor(() => expect(onSetAiPaused).toHaveBeenCalledWith(true));
+
+    cleanup();
+    renderThread([], undefined, undefined, {
+      conversation: { ...conversation, ai_paused: true },
+      onSetAiPaused,
+    });
+    expect(screen.getByText('IA pausada')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Devolver à IA' }));
+    await waitFor(() => expect(onSetAiPaused).toHaveBeenCalledWith(false));
+  });
+
+  it('moves the selected conversation to the other inbox from the menu', async () => {
+    const onSetInbox = vi.fn().mockResolvedValue(undefined);
+    renderThread([], undefined, undefined, { onSetInbox });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mais ações da conversa' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Mover para Outros' }),
+    );
+    await waitFor(() => expect(onSetInbox).toHaveBeenCalledWith('other'));
+  });
+});
+
+describe('ConversationThread message editing', () => {
+  it('opens the edit menu and saves with Enter', async () => {
+    const onEditMessage = vi.fn().mockResolvedValue(undefined);
+    renderThread(
+      [
+        message('text', {
+          created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+          direction: 'out',
+          sender_kind: 'user',
+          sender_user_id: 'user-1',
+          status: 'sent',
+          provider_message_id: 'provider-1',
+          body: 'Olá',
+        }),
+      ],
+      undefined,
+      undefined,
+      { onEditMessage },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editor = screen.getByRole('textbox', { name: 'Editar' });
+    fireEvent.change(editor, { target: { value: 'Olá, tudo bem?' } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(onEditMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ body: 'Olá' }),
+        'Olá, tudo bem?',
+      ),
+    );
+    expect(screen.queryByRole('textbox', { name: 'Editar' })).toBeNull();
+  });
+
+  it('leaves Shift+Enter in the editor for a newline', () => {
+    const onEditMessage = vi.fn().mockResolvedValue(undefined);
+    renderThread(
+      [
+        message('text', {
+          created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+          direction: 'out',
+          sender_kind: 'user',
+          sender_user_id: 'user-1',
+          status: 'sent',
+          provider_message_id: 'provider-1',
+          body: 'Olá',
+        }),
+      ],
+      undefined,
+      undefined,
+      { onEditMessage },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editor = screen.getByRole('textbox', { name: 'Editar' });
+    fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
+
+    expect(onEditMessage).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Editar' })).not.toBeNull();
+  });
+
+  it('shows edit metadata and a failed WhatsApp edit warning', () => {
+    renderThread([
+      message('text', {
+        created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+        direction: 'out',
+        sender_kind: 'user',
+        sender_user_id: 'user-1',
+        status: 'sent',
+        provider_message_id: 'provider-1',
+        edited_at: new Date().toISOString(),
+        error: 'edit_failed',
+        body: 'Mensagem editada',
+      }),
+    ]);
+
+    expect(screen.getByText('Editada').getAttribute('title')).toBeTruthy();
+    expect(screen.getByText('Edição não enviada ao WhatsApp')).not.toBeNull();
+  });
+
+  it('shows an error toast and keeps the editor open after an RPC failure', async () => {
+    const onEditMessage = vi.fn().mockRejectedValue(new Error('RPC failed'));
+    renderThread(
+      [
+        message('text', {
+          created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+          direction: 'out',
+          sender_kind: 'user',
+          sender_user_id: 'user-1',
+          status: 'sent',
+          provider_message_id: 'provider-1',
+          body: 'Olá',
+        }),
+      ],
+      undefined,
+      undefined,
+      { onEditMessage },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editor = screen.getByRole('textbox', { name: 'Editar' });
+    fireEvent.change(editor, { target: { value: 'Olá novamente' } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Não foi possível editar a mensagem.',
+      );
+      expect(screen.getByRole('textbox', { name: 'Editar' })).not.toBeNull();
+    });
   });
 });
 

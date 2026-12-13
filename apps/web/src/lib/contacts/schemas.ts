@@ -122,6 +122,9 @@ export const createContactSchema = z
   .superRefine(validateSourceDetail);
 
 export const contactStageSchema = z.object({ stage_id: nullableUuid });
+export const contactModelInterestSchema = z.object({
+  model_interest_id: nullableUuid,
+});
 export const contactAssigneeSchema = z.object({ assignee_id: assigneeId });
 export const contactTagSchema = z.object({
   tag_id: z.string().regex(uuidPattern, { message: validation.invalidId }),

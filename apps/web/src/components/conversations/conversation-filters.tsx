@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { ConversationFilters } from '@/lib/conversations/filters';
 import type {
@@ -18,6 +19,7 @@ type FilterOption = { value: string; label: string };
 type ConversationFiltersProps = {
   filters: ConversationFilters;
   unreadCount: number;
+  otherUnreadCount: number;
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
 };
@@ -30,6 +32,7 @@ function filterHref(pathname: string, params: URLSearchParams) {
 export function ConversationFiltersToolbar({
   filters,
   unreadCount,
+  otherUnreadCount,
   stages,
   profiles,
 }: ConversationFiltersProps) {
@@ -69,6 +72,16 @@ export function ConversationFiltersToolbar({
       params.delete('f');
     } else {
       params.set('f', focus);
+    }
+    router.push(filterHref(pathname, params), { scroll: false });
+  }
+
+  function setInbox(inbox: 'sales' | 'other') {
+    const params = new URLSearchParams(searchParams.toString());
+    if (inbox === 'sales') params.delete('inbox');
+    else {
+      params.set('inbox', inbox);
+      if (params.get('f') === 'ai') params.delete('f');
     }
     router.push(filterHref(pathname, params), { scroll: false });
   }
@@ -253,6 +266,20 @@ export function ConversationFiltersToolbar({
 
   return (
     <div className="space-y-2 border-b border-fio px-3 py-3">
+      <SegmentedControl
+        ariaLabel="Caixa de entrada"
+        className="w-full justify-center"
+        onValueChange={(value) => setInbox(value as 'sales' | 'other')}
+        options={[
+          { value: 'sales', label: 'Vendas' },
+          {
+            value: 'other',
+            label:
+              otherUnreadCount > 0 ? `Outros · ${otherUnreadCount}` : 'Outros',
+          },
+        ]}
+        value={filters.inbox ?? 'sales'}
+      />
       <form className="relative" onSubmit={applySearch}>
         <Search
           aria-hidden="true"
@@ -291,13 +318,15 @@ export function ConversationFiltersToolbar({
         >
           {ptBR.conversations.mine}
         </Chip>
-        <Chip
-          className="h-7 shrink-0 px-2 text-[11px]"
-          onClick={() => setFocus('ai')}
-          selected={filters.f === 'ai'}
-        >
-          {ptBR.conversations.aiAttending}
-        </Chip>
+        {filters.inbox !== 'other' ? (
+          <Chip
+            className="h-7 shrink-0 px-2 text-[11px]"
+            onClick={() => setFocus('ai')}
+            selected={filters.f === 'ai'}
+          >
+            {ptBR.conversations.aiAttending}
+          </Chip>
+        ) : null}
         {filterMenu}
       </div>
 

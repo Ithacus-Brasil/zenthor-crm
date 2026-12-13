@@ -12,6 +12,9 @@ type MessageRow = Database['public']['Tables']['messages']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
+type TagRow = Database['public']['Tables']['tags']['Row'];
+
+export type ConversationContactTag = Pick<TagRow, 'id' | 'name' | 'color'>;
 
 export type ConversationContact = Pick<
   ContactRow,
@@ -30,6 +33,7 @@ export type ConversationContact = Pick<
   stage: Pick<StageRow, 'id' | 'name' | 'phase'> | null;
   assignee: Pick<ProfileRow, 'id' | 'full_name'> | null;
   model: Pick<ProductRow, 'id' | 'brand' | 'model' | 'version'> | null;
+  tags?: ConversationContactTag[];
 };
 
 export type ConversationListRow = Pick<
@@ -75,6 +79,8 @@ export type ConversationMessageRow = Pick<
   | 'quoted_message_id'
   | 'quoted_provider_message_id'
   | 'source_media_id'
+  | 'provider_message_id'
+  | 'edited_at'
 > & {
   sender: Pick<ProfileRow, 'id' | 'full_name'> | null;
   source_media: Pick<
@@ -155,6 +161,8 @@ const messageFields = `
   transcript,
   quoted_message_id,
   quoted_provider_message_id,
+  provider_message_id,
+  edited_at,
   sender:profiles!messages_sender_user_id_fkey(id,full_name),
   source_media:product_media!messages_source_media_id_fkey(storage_path,mime)
 `;
@@ -182,7 +190,7 @@ export async function fetchConversationPage(
   const { data, error } = await supabase
     .from('conversations')
     .select(conversationFields)
-    .eq('inbox', 'sales')
+    .eq('inbox', filters.inbox ?? 'sales')
     .in('id', pageIds)
     .returns<ConversationListRow[]>();
   if (error) throw error;
@@ -205,25 +213,45 @@ export async function fetchConversationPage(
 export async function fetchConversationById(
   supabase: SupabaseClient<Database>,
   conversationId: string,
+  includeContactTags = false,
 ): Promise<ConversationListRow | null> {
   const { data, error } = await supabase
     .from('conversations')
     .select(conversationFields)
     .eq('id', conversationId)
-    .eq('inbox', 'sales')
     .maybeSingle()
     .returns<ConversationListRow>();
   if (error) throw error;
-  return data;
+  if (!includeContactTags || !data?.contact) return data;
+
+  const { data: contactTagRows, error: contactTagsError } = await supabase
+    .from('contact_tags')
+    .select('tag_id')
+    .eq('contact_id', data.contact.id);
+  if (contactTagsError) throw contactTagsError;
+
+  const tagIds = contactTagRows.map(({ tag_id }) => tag_id);
+  if (tagIds.length === 0) {
+    return { ...data, contact: { ...data.contact, tags: [] } };
+  }
+
+  const { data: tags, error: tagsError } = await supabase
+    .from('tags')
+    .select('id, name, color')
+    .in('id', tagIds);
+  if (tagsError) throw tagsError;
+
+  return { ...data, contact: { ...data.contact, tags: tags ?? [] } };
 }
 
 export async function fetchUnreadConversationCount(
   supabase: SupabaseClient<Database>,
+  inbox: Database['public']['Enums']['inbox_kind'] = 'sales',
 ): Promise<number> {
   const { count, error } = await supabase
     .from('conversations')
     .select('id', { count: 'exact', head: true })
-    .eq('inbox', 'sales')
+    .eq('inbox', inbox)
     .gt('unread_count', 0);
   if (error) throw error;
   return count ?? 0;
