@@ -3,6 +3,7 @@ import type { Database } from '@zenthor/db';
 import { describe, expect, it, vi } from 'vitest';
 import {
   signConversationMessageMedia,
+  signConversationMessageDownloadUrl,
   type ConversationMessageRow,
 } from './query';
 
@@ -81,5 +82,29 @@ describe('signConversationMessageMedia', () => {
 
     expect(message?.media_signed_url).toBeNull();
     expect(message?.media_unavailable).toBe(true);
+  });
+
+  it('signs document downloads with the original filename', async () => {
+    const createSignedUrl = vi.fn().mockResolvedValue({
+      data: { signedUrl: 'signed-download' },
+      error: null,
+    });
+    const supabase = {
+      storage: {
+        from: vi.fn(() => ({ createSignedUrl })),
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const signedUrl = await signConversationMessageDownloadUrl(supabase, {
+      media_path: 'conversation-1/uuid.pdf',
+      media_file_name: 'Contrato original.pdf',
+    });
+
+    expect(createSignedUrl).toHaveBeenCalledWith(
+      'conversation-1/uuid.pdf',
+      3600,
+      { download: 'Contrato original.pdf' },
+    );
+    expect(signedUrl).toBe('signed-download');
   });
 });

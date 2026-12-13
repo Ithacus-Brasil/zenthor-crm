@@ -51,7 +51,10 @@ function message(
   } as ConversationMessageView;
 }
 
-function renderThread(messages: ConversationMessageView[]) {
+function renderThread(
+  messages: ConversationMessageView[],
+  onDownloadDocument: (message: ConversationMessageView) => void = vi.fn(),
+) {
   return render(
     <ConversationThread
       conversation={conversation}
@@ -64,6 +67,7 @@ function renderThread(messages: ConversationMessageView[]) {
       onLoadOlder={vi.fn().mockResolvedValue(false)}
       onReachedBottom={vi.fn()}
       onRefreshMedia={vi.fn().mockResolvedValue(undefined)}
+      onDownloadDocument={onDownloadDocument}
       onRetry={vi.fn().mockResolvedValue(undefined)}
       onScrollDistanceChange={vi.fn()}
       onSend={vi.fn().mockResolvedValue(undefined)}
@@ -124,27 +128,31 @@ describe('ConversationThread media', () => {
   });
 
   it('renders document details and a location map link', () => {
-    renderThread([
-      message('document', {
-        id: 'document-message',
-        caption: 'Confira a cláusula 2',
-        media_path: 'conversation-1/uuid.pdf',
-        media_file_name: 'Contrato original.pdf',
-        media_mime: 'application/pdf',
-        media_size: 1024,
-        media_status: 'ready',
-        media_signed_url: 'https://storage.local/signed-document',
-      }),
-      message('location', {
-        id: 'location-message',
-        location: {
-          lat: -23.55,
-          lng: -46.63,
-          name: 'Loja',
-          address: 'Rua Central, 10',
-        },
-      }),
-    ]);
+    const onDownloadDocument = vi.fn();
+    renderThread(
+      [
+        message('document', {
+          id: 'document-message',
+          caption: 'Confira a cláusula 2',
+          media_path: 'conversation-1/uuid.pdf',
+          media_file_name: 'Contrato original.pdf',
+          media_mime: 'application/pdf',
+          media_size: 1024,
+          media_status: 'ready',
+          media_signed_url: 'https://storage.local/signed-document',
+        }),
+        message('location', {
+          id: 'location-message',
+          location: {
+            lat: -23.55,
+            lng: -46.63,
+            name: 'Loja',
+            address: 'Rua Central, 10',
+          },
+        }),
+      ],
+      onDownloadDocument,
+    );
 
     expect(screen.getByText('Contrato original.pdf')).not.toBeNull();
     expect(screen.getByText('Confira a cláusula 2')).not.toBeNull();
@@ -154,6 +162,12 @@ describe('ConversationThread media', () => {
       'https://storage.local/signed-document',
     );
     expect(download.getAttribute('download')).toBe('Contrato original.pdf');
+    fireEvent.click(download);
+    expect(onDownloadDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        media_file_name: 'Contrato original.pdf',
+      }),
+    );
     expect(screen.getByText('Loja')).not.toBeNull();
     expect(screen.getByText('Rua Central, 10')).not.toBeNull();
     expect(

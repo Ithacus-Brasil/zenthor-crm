@@ -15,6 +15,7 @@ import {
   fetchConversationMessages,
   fetchConversationPage,
   fetchUnreadConversationCount,
+  signConversationMessageDownloadUrl,
   signConversationMessageMedia,
 } from '@/lib/conversations/query';
 import type {
@@ -601,6 +602,27 @@ export function ConversationsWorkspace({
     [selectedId, supabase],
   );
 
+  const downloadDocument = useCallback(
+    (message: ConversationMessageView) => {
+      const downloadWindow = window.open('about:blank', '_blank');
+      if (downloadWindow) downloadWindow.opener = null;
+      void signConversationMessageDownloadUrl(supabase, message)
+        .then((signedUrl) => {
+          if (!signedUrl) {
+            downloadWindow?.close();
+            return;
+          }
+          if (downloadWindow) {
+            downloadWindow.location.href = signedUrl;
+          } else {
+            window.location.assign(signedUrl);
+          }
+        })
+        .catch(() => downloadWindow?.close());
+    },
+    [supabase],
+  );
+
   const persistOutboundMessage = useCallback(
     async (message: ConversationMessageView) => {
       if (activeConversation?.id !== message.conversation_id) {
@@ -1159,6 +1181,7 @@ export function ConversationsWorkspace({
             messages={messages}
             newMessagesCount={newMessagesCount}
             now={now}
+            onDownloadDocument={downloadDocument}
             onLoadOlder={loadOlderMessages}
             onReachedBottom={handleThreadReachedBottom}
             onRefreshMedia={refreshMediaUrl}

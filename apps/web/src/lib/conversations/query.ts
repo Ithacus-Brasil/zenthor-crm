@@ -305,6 +305,26 @@ export async function signConversationMessageMedia(
   });
 }
 
+export async function signConversationMessageDownloadUrl(
+  supabase: SupabaseClient<Database>,
+  message: {
+    media_path?: string | null;
+    media_file_name?: string | null;
+  },
+): Promise<string | null> {
+  if (!message.media_path) return null;
+
+  const filename =
+    message.media_file_name?.trim() ||
+    message.media_path.split('/').at(-1) ||
+    'document';
+  const { data, error } = await supabase.storage
+    .from('media')
+    .createSignedUrl(message.media_path, 3600, { download: filename });
+  if (error) throw error;
+  return data?.signedUrl ?? null;
+}
+
 export async function fetchConversationMessageById(
   supabase: SupabaseClient<Database>,
   messageId: string,

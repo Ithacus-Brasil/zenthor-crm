@@ -95,6 +95,7 @@ type ConversationThreadProps = {
   onLoadOlder: () => Promise<boolean>;
   onReachedBottom: (distanceFromBottom: number) => void;
   onScrollDistanceChange: (distanceFromBottom: number) => void;
+  onDownloadDocument: (message: ConversationMessageView) => void;
   onSend: (body: string) => Promise<void>;
   onSendMedia: (
     attachments: readonly MediaAttachment[],
@@ -395,10 +396,12 @@ function ConversationMediaContent({
   message,
   onOpenImage,
   onRefresh,
+  onDownloadDocument,
 }: {
   message: ConversationMessageView;
   onOpenImage: (message: ConversationMessageView) => void;
   onRefresh: (message: ConversationMessageView) => Promise<void>;
+  onDownloadDocument: (message: ConversationMessageView) => void;
 }) {
   const [refreshing, setRefreshing] = useState(false);
   const [localError, setLocalError] = useState(false);
@@ -532,6 +535,10 @@ function ConversationMediaContent({
           className="shrink-0 text-[12px] font-medium text-marinho hover:underline"
           download={filename}
           href={message.media_signed_url}
+          onClick={(event) => {
+            event.preventDefault();
+            onDownloadDocument(message);
+          }}
           rel="noreferrer"
           target="_blank"
         >
@@ -557,6 +564,7 @@ export function ConversationThread({
   onScrollDistanceChange,
   onSend,
   onSendMedia,
+  onDownloadDocument,
   onRefreshMedia,
   onRetry,
 }: ConversationThreadProps) {
@@ -794,6 +802,7 @@ export function ConversationThread({
                       ) : hasMedia ? (
                         <ConversationMediaContent
                           message={message}
+                          onDownloadDocument={onDownloadDocument}
                           onOpenImage={(imageMessage) =>
                             setLightboxMessageId(imageMessage.id)
                           }
