@@ -5,6 +5,7 @@ export type RecordedTurn = TurnResult & {
   conversationId: string | null;
   testSessionId: string | null;
   mode: 'live' | 'test';
+  id?: string;
 };
 
 export class PgUsageRecorder implements UsageRecorder {
@@ -60,48 +61,52 @@ export class PgTurnRecorder {
       typeof initialSystemMessage.content === 'string'
         ? initialSystemMessage.content
         : turn.systemPrompt;
+    const columns = [
+      ...(turn.id === undefined ? [] : ['id']),
+      'conversation_id',
+      'test_session_id',
+      'mode',
+      'input',
+      'output',
+      'tool_calls',
+      'handoff',
+      'model',
+      'prompt_tokens',
+      'cached_prompt_tokens',
+      'completion_tokens',
+      'latency_ms',
+      'rounds',
+      'error',
+    ];
+    const values = [
+      ...(turn.id === undefined ? [] : [turn.id]),
+      turn.conversationId,
+      turn.testSessionId,
+      turn.mode,
+      {
+        systemPrompt,
+        messages: turn.inputMessages,
+      },
+      {
+        messages: turn.messages,
+        dropped: turn.dropped,
+      },
+      JSON.stringify(turn.toolCalls),
+      turn.handoff,
+      turn.model,
+      turn.usage.inputTokens,
+      turn.usage.cachedInputTokens,
+      turn.usage.outputTokens,
+      turn.latencyMs,
+      turn.rounds,
+      turn.error,
+    ];
+    const placeholders = values.map((_, index) => `$${index + 1}`);
     const result = await this.pool.query<{ id: string }>(
-      `insert into public.ai_turns (
-         conversation_id,
-         test_session_id,
-         mode,
-         input,
-         output,
-         tool_calls,
-         handoff,
-         model,
-         prompt_tokens,
-         cached_prompt_tokens,
-         completion_tokens,
-         latency_ms,
-         rounds,
-         error
-       ) values (
-         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
-       )
+      `insert into public.ai_turns (${columns.join(', ')})
+       values (${placeholders.join(', ')})
        returning id`,
-      [
-        turn.conversationId,
-        turn.testSessionId,
-        turn.mode,
-        {
-          systemPrompt,
-          messages: turn.inputMessages,
-        },
-        {
-          messages: turn.messages,
-          dropped: turn.dropped,
-        },
-        JSON.stringify(turn.toolCalls),
-        turn.handoff,
-        turn.model,
-        turn.usage.inputTokens,
-        turn.usage.cachedInputTokens,
-        turn.usage.outputTokens,
-        turn.latencyMs,
-        turn.rounds,
-        turn.error,
-      ],
+      values,
     );
 
     const id = result.rows[0]?.id;

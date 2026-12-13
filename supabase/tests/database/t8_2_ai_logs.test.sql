@@ -303,23 +303,6 @@ values (
   '00000000-0000-0000-0000-000000008402'
 );
 
-insert into public.ai_turns (
-  id,
-  conversation_id,
-  mode,
-  input,
-  output,
-  model
-)
-values (
-  '00000000-0000-0000-0000-000000008204',
-  '00000000-0000-0000-0000-000000008403',
-  'live',
-  '{}'::jsonb,
-  '{}'::jsonb,
-  'gpt-4.1-mini'
-);
-
 insert into public.ai_usage_events (
   purpose,
   mode,
@@ -337,6 +320,56 @@ values (
   '00000000-0000-0000-0000-000000008403',
   '00000000-0000-0000-0000-000000008204',
   '00000000-0000-0000-0000-000000008093'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.ai_turns
+    where id = '00000000-0000-0000-0000-000000008204'
+  ),
+  0,
+  'usage can reference an AI turn before its row exists'
+);
+
+select is(
+  (
+    select ai_turn_id
+    from public.ai_usage_events
+    where ai_turn_id = '00000000-0000-0000-0000-000000008204'
+    order by id desc
+    limit 1
+  ),
+  '00000000-0000-0000-0000-000000008204'::uuid,
+  'usage retains the pre-generated AI turn id'
+);
+
+insert into public.ai_turns (
+  id,
+  conversation_id,
+  mode,
+  input,
+  output,
+  model
+)
+values (
+  '00000000-0000-0000-0000-000000008204',
+  '00000000-0000-0000-0000-000000008403',
+  'live',
+  '{}'::jsonb,
+  '{}'::jsonb,
+  'gpt-4.1-mini'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.ai_usage_events as usage
+    join public.ai_turns as turn on turn.id = usage.ai_turn_id
+    where usage.ai_turn_id = '00000000-0000-0000-0000-000000008204'
+  ),
+  1,
+  'usage joins to the AI turn after its row is recorded'
 );
 
 reset role;
@@ -363,20 +396,6 @@ select is(
   ),
   null::uuid,
   'deleting a conversation clears the usage event conversation reference'
-);
-
-delete from public.ai_turns
-where id = '00000000-0000-0000-0000-000000008204';
-
-select is(
-  (
-    select ai_turn_id
-    from public.ai_usage_events
-    order by id desc
-    limit 1
-  ),
-  null::uuid,
-  'deleting an AI turn clears the usage event turn reference'
 );
 
 delete from public.contacts

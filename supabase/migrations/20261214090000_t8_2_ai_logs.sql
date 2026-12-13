@@ -67,8 +67,7 @@ create table public.ai_usage_events (
   price_version text not null,
   conversation_id uuid
     references public.conversations (id) on delete set null,
-  ai_turn_id uuid
-    references public.ai_turns (id) on delete set null,
+  ai_turn_id uuid,
   user_id uuid
     references public.profiles (id) on delete set null,
   latency_ms integer
@@ -82,6 +81,10 @@ on public.ai_usage_events (created_at desc);
 
 create index ai_usage_events_purpose_created_at_idx
 on public.ai_usage_events (purpose, created_at);
+
+create index ai_usage_events_ai_turn_id_idx
+on public.ai_usage_events (ai_turn_id)
+where ai_turn_id is not null;
 
 alter table public.ai_turns enable row level security;
 alter table public.ai_usage_events enable row level security;

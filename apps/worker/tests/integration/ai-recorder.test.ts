@@ -6,6 +6,7 @@ import { PgTurnRecorder, PgUsageRecorder } from '../../src/ai/pg-recorder.js';
 
 const testPrefix = `ai-recorder-${randomUUID()}`;
 const model = `${testPrefix}-model`;
+const linkingModel = `${testPrefix}-linking-model`;
 const pool = new Pool({
   connectionString:
     process.env.DATABASE_URL ??
@@ -108,6 +109,43 @@ describe('AI PostgreSQL recorders', () => {
         error: null,
       },
     ]);
+  });
+
+  it('records usage before its turn and resolves the soft reference later', async () => {
+    const id = randomUUID();
+    await new PgUsageRecorder(pool).record({
+      ...usageEvent,
+      model: linkingModel,
+      aiTurnId: id,
+    });
+
+    const beforeTurn = await pool.query(
+      `select usage.ai_turn_id, turn.id as turn_id
+       from public.ai_usage_events as usage
+       left join public.ai_turns as turn on turn.id = usage.ai_turn_id
+       where usage.model = $1`,
+      [linkingModel],
+    );
+    expect(beforeTurn.rows).toEqual([{ ai_turn_id: id, turn_id: null }]);
+
+    const recordedId = await new PgTurnRecorder(pool).record({
+      ...turn,
+      id,
+      model: linkingModel,
+      conversationId: null,
+      testSessionId: randomUUID(),
+      mode: 'test',
+    });
+    expect(recordedId).toBe(id);
+
+    const afterTurn = await pool.query(
+      `select usage.ai_turn_id, turn.id as turn_id
+       from public.ai_usage_events as usage
+       join public.ai_turns as turn on turn.id = usage.ai_turn_id
+       where usage.model = $1`,
+      [linkingModel],
+    );
+    expect(afterTurn.rows).toEqual([{ ai_turn_id: id, turn_id: id }]);
   });
 
   it('records a turn snapshot, tool results, usage and returns its id', async () => {

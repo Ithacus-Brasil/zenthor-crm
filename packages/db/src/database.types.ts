@@ -359,13 +359,6 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: 'ai_usage_events_ai_turn_id_fkey';
-            columns: ['ai_turn_id'];
-            isOneToOne: false;
-            referencedRelation: 'ai_turns';
-            referencedColumns: ['id'];
-          },
-          {
             foreignKeyName: 'ai_usage_events_conversation_id_fkey';
             columns: ['conversation_id'];
             isOneToOne: false;
