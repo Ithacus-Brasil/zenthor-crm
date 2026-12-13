@@ -88,5 +88,8 @@ describe('saved files', () => {
     expect(
       savedFileUploadDefaults({ name: 'video.mp4', type: 'video/mp4' }),
     ).toEqual({ title: 'video', category: 'video' });
+    expect(
+      savedFileUploadDefaults({ name: `${'x'.repeat(125)}.pdf`, type: 'application/pdf' }),
+    ).toEqual({ title: 'x'.repeat(120), category: 'catalog' });
   });
 });

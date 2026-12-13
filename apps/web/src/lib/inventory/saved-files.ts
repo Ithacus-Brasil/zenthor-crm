@@ -109,10 +109,12 @@ export function savedFileExtension(
 
 export function savedFileUploadDefaults(file: Pick<File, 'name' | 'type'>) {
   return {
-    title: file.name.replace(/\.[^.]+$/, ''),
+    title: file.name.replace(/\.[^.]+$/, '').slice(0, 120),
     category: file.type.toLowerCase().startsWith('video/')
       ? ('video' as const)
-      : ('catalog' as const),
+      : file.type.toLowerCase() === 'text/plain'
+        ? ('other' as const)
+        : ('catalog' as const),
   };
 }
 

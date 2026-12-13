@@ -6,9 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedFilesLibrary } from './saved-files-library';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
-const { push, refresh } = vi.hoisted(() => ({
+const { push, refresh, upload } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
+  upload: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -26,6 +27,10 @@ vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
 
 vi.mock('@/lib/supabase/client', () => ({
   createClient: vi.fn(),
+}));
+
+vi.mock('@/lib/conversations/media-upload', () => ({
+  uploadConversationMedia: upload,
 }));
 
 afterEach(cleanup);
@@ -90,5 +95,34 @@ describe('SavedFilesLibrary layout', () => {
     await user.keyboard('{Enter}');
 
     expect(openFileChooser).toHaveBeenCalledOnce();
+  });
+
+  it('validates all upload titles before uploading any file', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: ptBR.inventory.savedFiles.upload,
+      }),
+    );
+    await user.upload(screen.getByLabelText(ptBR.inventory.savedFiles.uploadTitle), [
+      new File(['document'], 'catalogo.pdf', { type: 'application/pdf' }),
+      new File(['document'], 'ficha.pdf', { type: 'application/pdf' }),
+    ]);
+
+    const titleInputs = await screen.findAllByLabelText(
+      ptBR.inventory.savedFiles.fileTitle,
+    );
+    await user.clear(titleInputs[1]!);
+    await user.click(
+      screen.getByRole('button', { name: ptBR.inventory.savedFiles.save }),
+    );
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      ptBR.inventory.savedFiles.titleRequired,
+    );
+    expect(upload).not.toHaveBeenCalled();
   });
 });

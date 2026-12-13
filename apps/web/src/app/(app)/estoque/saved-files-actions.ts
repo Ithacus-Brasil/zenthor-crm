@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth/current-user';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   SAVED_FILE_MAX_BYTES,
   isAllowedSavedFileMime,
@@ -41,6 +42,31 @@ function revalidateSavedFiles() {
   revalidatePath('/conversas');
 }
 
+function uploadedStoragePath(input: Record<string, unknown>) {
+  const { id, fileName, mime, storagePath } = input;
+  if (
+    typeof id !== 'string' ||
+    !uuidPattern.test(id) ||
+    typeof fileName !== 'string' ||
+    typeof mime !== 'string' ||
+    typeof storagePath !== 'string'
+  ) {
+    return null;
+  }
+
+  const extension = savedFileExtension(mime, fileName);
+  return extension && storagePath === `${id}.${extension}` ? storagePath : null;
+}
+
+async function removeUploadedFile(storagePath: string | null) {
+  if (!storagePath) return;
+  try {
+    await createAdminClient().storage.from('files').remove([storagePath]);
+  } catch {
+    return;
+  }
+}
+
 export async function registerSavedFileAction(
   input: unknown,
 ): Promise<SavedFileActionResult> {
@@ -51,6 +77,7 @@ export async function registerSavedFileAction(
     return { ok: false, error: ptBR.inventory.savedFiles.saveError };
   }
 
+  const cleanupPath = uploadedStoragePath(input);
   const {
     id,
     title,
@@ -90,36 +117,58 @@ export async function registerSavedFileAction(
     !extension ||
     storagePath !== `${id}.${extension}`
   ) {
+    await removeUploadedFile(cleanupPath);
     return { ok: false, error: ptBR.inventory.savedFiles.saveError };
   }
 
-  const supabase = await createClient();
+  let supabase: Awaited<ReturnType<typeof createClient>>;
+  try {
+    supabase = await createClient();
+  } catch {
+    await removeUploadedFile(cleanupPath);
+    return { ok: false, error: ptBR.inventory.savedFiles.uploadError };
+  }
   const storage = supabase.storage.from('files');
-  const { data: storedObject, error: infoError } =
-    await storage.info(storagePath);
+  let storedObject: { size?: number; contentType?: string } | null = null;
+  let infoError: { message: string } | null = null;
+  try {
+    ({ data: storedObject, error: infoError } = await storage.info(storagePath));
+  } catch {
+    await removeUploadedFile(cleanupPath);
+    return { ok: false, error: ptBR.inventory.savedFiles.uploadError };
+  }
   if (
     infoError ||
     !isValidStoredSavedFile(storedObject, normalizedMime, sizeBytes)
   ) {
-    await storage.remove([storagePath]);
+    await removeUploadedFile(cleanupPath);
     return { ok: false, error: ptBR.inventory.savedFiles.uploadError };
   }
 
-  const { error } = await supabase.from('saved_files').insert({
-    id,
-    title: title.trim(),
-    category,
-    kind: 'file',
-    product_id:
-      typeof productId === 'string' && productId.length > 0 ? productId : null,
-    storage_path: storagePath,
-    mime: normalizedMime,
-    size_bytes: sizeBytes,
-    file_name: fileName,
-    ai_can_send: aiCanSend,
-  });
-  if (error) {
-    await storage.remove([storagePath]);
+  let insertError: { message: string } | null = null;
+  try {
+    const { error } = await supabase.from('saved_files').insert({
+      id,
+      title: title.trim(),
+      category,
+      kind: 'file',
+      product_id:
+        typeof productId === 'string' && productId.length > 0
+          ? productId
+          : null,
+      storage_path: storagePath,
+      mime: normalizedMime,
+      size_bytes: sizeBytes,
+      file_name: fileName,
+      ai_can_send: aiCanSend,
+    });
+    insertError = error;
+  } catch {
+    await removeUploadedFile(cleanupPath);
+    return { ok: false, error: ptBR.inventory.savedFiles.saveError };
+  }
+  if (insertError) {
+    await removeUploadedFile(cleanupPath);
     return { ok: false, error: ptBR.inventory.savedFiles.saveError };
   }
 

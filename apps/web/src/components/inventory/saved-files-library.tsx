@@ -86,6 +86,7 @@ type UploadEntry = {
   id: string;
   file: File;
   title: string;
+  titleError: string | null;
   category: Exclude<SavedFileCategory, 'location'>;
   productId: string;
   aiCanSend: boolean;
@@ -684,6 +685,7 @@ function SavedFileUploadDialog({
         id: crypto.randomUUID(),
         file,
         title: defaults.title,
+        titleError: null,
         category: defaults.category,
         productId: '',
         aiCanSend: false,
@@ -723,6 +725,29 @@ function SavedFileUploadDialog({
       setError(ptBR.inventory.savedFiles.uploadError);
       return;
     }
+    const invalidTitleIds = new Set(
+      entries
+        .filter((entry) => {
+          const titleLength = entry.title.trim().length;
+          return titleLength < 1 || titleLength > 120;
+        })
+        .map(({ id }) => id),
+    );
+    if (invalidTitleIds.size > 0) {
+      setEntries((current) =>
+        current.map((entry) => ({
+          ...entry,
+          titleError: invalidTitleIds.has(entry.id)
+            ? ptBR.inventory.savedFiles.titleRequired
+            : null,
+        })),
+      );
+      setError(null);
+      return;
+    }
+    setEntries((current) =>
+      current.map((entry) => ({ ...entry, titleError: null })),
+    );
     setError(null);
     setIsSaving(true);
     let successCount = 0;
@@ -859,7 +884,7 @@ function SavedFileUploadDialog({
         </div>
 
         {mode === 'files' ? (
-          <form className="space-y-4" onSubmit={uploadFiles}>
+          <form className="space-y-4" noValidate onSubmit={uploadFiles}>
             <input
               ref={fileInputRef}
               aria-label={ptBR.inventory.savedFiles.uploadTitle}
@@ -901,11 +926,20 @@ function SavedFileUploadDialog({
                         value={entry.title}
                         maxLength={120}
                         required
+                        aria-invalid={entry.titleError ? true : undefined}
                         disabled={isSaving || entry.done}
                         onChange={(event) =>
-                          updateEntry(entry.id, { title: event.target.value })
+                          updateEntry(entry.id, {
+                            title: event.target.value,
+                            titleError: null,
+                          })
                         }
                       />
+                      {entry.titleError ? (
+                        <p role="alert" className="text-xs text-alerta">
+                          {entry.titleError}
+                        </p>
+                      ) : null}
                     </label>
                     <label className="space-y-1 text-xs">
                       <span>{ptBR.inventory.savedFiles.category}</span>
