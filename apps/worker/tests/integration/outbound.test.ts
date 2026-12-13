@@ -1155,9 +1155,9 @@ describe('outbound sender integration', () => {
       await secondBubbleStarted;
       await pool.query(
         `insert into public.activities (
-           contact_id, type, payload, actor_kind, actor_id
+         contact_id, type, payload, actor_kind, actor_id
          ) values (
-           $1, 'ai_paused', jsonb_build_object('conversation_id', $2),
+           $1, 'ai_paused', jsonb_build_object('conversation_id', $2::text),
            'user', null
          )`,
         [contact.id, conversationId],
