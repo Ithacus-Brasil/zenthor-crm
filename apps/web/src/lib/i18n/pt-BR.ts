@@ -720,6 +720,8 @@ export const ptBR = {
       disabledNotice:
         'A IA está desligada para clientes. O teste funciona mesmo assim.',
       transition: 'Mensagem de transição (enviada pelo sistema)',
+      handoffComplete:
+        'Conversa passada para {seller}. A IA não responde mais. Clique em Limpar para testar de novo.',
       errors: {
         forbidden: 'Você não tem permissão para configurar a IA.',
         invalid_input: 'Confira os dados informados.',

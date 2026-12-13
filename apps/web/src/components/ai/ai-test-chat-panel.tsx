@@ -50,6 +50,7 @@ function PanelContents({
   thread,
   waiting,
   composer,
+  handoffNotice,
   onClear,
   onComposerChange,
   onKeyDown,
@@ -60,6 +61,7 @@ function PanelContents({
   thread: ThreadItem[];
   waiting: boolean;
   composer: string;
+  handoffNotice: string | null;
   onClear: () => void;
   onComposerChange: (value: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -68,6 +70,7 @@ function PanelContents({
   const copy = ptBR.aiSettings.testChat;
   const scrollRef = useRef<HTMLDivElement>(null);
   const atLimit = transcript.length >= 40;
+  const composerDisabled = waiting || atLimit || handoffNotice !== null;
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -163,6 +166,11 @@ function PanelContents({
             ),
           )
         )}
+        {handoffNotice ? (
+          <p className="py-1 text-center text-[12px] text-texto2">
+            {handoffNotice}
+          </p>
+        ) : null}
         {waiting ? (
           <p className="text-center text-[12px] text-texto2">{copy.typing}</p>
         ) : null}
@@ -177,7 +185,7 @@ function PanelContents({
         <Textarea
           aria-label={copy.composerPlaceholder}
           className="max-h-32 min-h-10 resize-none bg-branco py-2 text-[13px]"
-          disabled={waiting || atLimit}
+          disabled={composerDisabled}
           onChange={(event) => onComposerChange(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={copy.composerPlaceholder}
@@ -186,7 +194,7 @@ function PanelContents({
         <Button
           aria-label={copy.send}
           className="size-10 shrink-0 rounded-full"
-          disabled={waiting || atLimit || composer.length === 0}
+          disabled={composerDisabled || composer.length === 0}
           size="icon"
           type="submit"
         >
@@ -210,6 +218,7 @@ export function AiTestChatPanel({
   const [sessionId, setSessionId] = useState('');
   const [composer, setComposer] = useState('');
   const [waiting, setWaiting] = useState(false);
+  const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const copy = ptBR.aiSettings.testChat;
 
@@ -223,12 +232,15 @@ export function AiTestChatPanel({
     setContact(emptyContact());
     setSessionId(globalThis.crypto.randomUUID());
     setComposer('');
+    setHandoffNotice(null);
   }
 
   async function send(event?: React.FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     const text = composer;
-    if (!text || waiting || transcript.length >= 40) return;
+    if (!text || waiting || handoffNotice !== null || transcript.length >= 40) {
+      return;
+    }
 
     const nextTranscript = [...transcript, { role: 'customer' as const, text }];
     const activeSessionId = sessionId || globalThis.crypto.randomUUID();
@@ -255,6 +267,14 @@ export function AiTestChatPanel({
         return;
       }
 
+      if (result.transitionMessage) {
+        setHandoffNotice(
+          copy.handoffComplete.replace(
+            '{seller}',
+            result.sellerName || 'um vendedor',
+          ),
+        );
+      }
       setContact({
         name: result.contact.name,
         city: result.contact.city,
@@ -320,6 +340,7 @@ export function AiTestChatPanel({
     <PanelContents
       composer={composer}
       enabled={enabled}
+      handoffNotice={handoffNotice}
       onClear={clear}
       onComposerChange={setComposer}
       onKeyDown={onKeyDown}

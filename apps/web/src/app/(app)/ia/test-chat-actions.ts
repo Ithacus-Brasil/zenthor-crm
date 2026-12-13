@@ -170,6 +170,7 @@ export async function runAiTestTurnAction(input: unknown) {
     turnId,
     messages: result.messages,
     transitionMessage,
+    sellerName: seller?.name ?? null,
     annotations: buildTestAnnotations(
       result,
       simulation.events,

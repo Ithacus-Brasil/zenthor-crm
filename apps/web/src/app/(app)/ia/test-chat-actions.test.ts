@@ -216,6 +216,7 @@ describe('runAiTestTurnAction', () => {
       ok: true,
       transitionMessage:
         'Vou te passar para Marina, da nossa equipe de vendas. Já já falam com você por aqui!',
+      sellerName: 'Marina',
       annotations: ['Passaria para Marina · cliente pediu uma pessoa'],
     });
     expect(nextRoundRobinSeller).toHaveBeenCalledWith(admin);

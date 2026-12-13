@@ -24,6 +24,7 @@ const reply = {
   turnId: '00000000-0000-4000-8000-000000000010',
   messages: ['Olá, Paulo!'],
   transitionMessage: null,
+  sellerName: null,
   annotations: ['Regra: responder com gentileza'],
   contact,
   error: null,
@@ -113,28 +114,52 @@ describe('AiTestChatPanel', () => {
     });
   });
 
-  it('shows a transition as a separate annotated AI bubble', async () => {
-    vi.mocked(runAiTestTurnAction).mockResolvedValue({
-      ...reply,
-      transitionMessage: 'Vou te passar para Marina.',
-      annotations: ['Passaria para Marina · cliente pediu uma pessoa'],
-    });
-    const user = userEvent.setup();
-    render(<AiTestChatPanel enabled visible />);
-
-    await user.type(
-      screen.getByRole('textbox', {
+  it.each([
+    [
+      'Marina',
+      'Conversa passada para Marina. A IA não responde mais. Clique em Limpar para testar de novo.',
+    ],
+    [
+      null,
+      'Conversa passada para um vendedor. A IA não responde mais. Clique em Limpar para testar de novo.',
+    ],
+  ] as const)(
+    'stops the test chat after handing off to %s',
+    async (sellerName, handoffNotice) => {
+      vi.mocked(runAiTestTurnAction).mockResolvedValue({
+        ...reply,
+        transitionMessage: 'Vou te passar para Marina.',
+        sellerName,
+        annotations: ['Passaria para Marina · cliente pediu uma pessoa'],
+      });
+      const user = userEvent.setup();
+      render(<AiTestChatPanel enabled visible />);
+      const composer = screen.getByRole('textbox', {
         name: 'Escreva como se fosse o cliente',
-      }),
-      'Quero falar com uma pessoa',
-    );
-    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+      }) as HTMLTextAreaElement;
 
-    expect(await screen.findByText('Vou te passar para Marina.')).toBeTruthy();
-    expect(
-      screen.getByText('Mensagem de transição (enviada pelo sistema)'),
-    ).toBeTruthy();
-  });
+      await user.type(composer, 'Quero falar com uma pessoa');
+      await user.click(screen.getByRole('button', { name: 'Enviar' }));
+
+      expect(
+        await screen.findByText('Vou te passar para Marina.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Mensagem de transição (enviada pelo sistema)'),
+      ).toBeTruthy();
+      expect(screen.getByText(handoffNotice)).toBeTruthy();
+      expect(composer.disabled).toBe(true);
+      expect(
+        (screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+
+      await user.click(screen.getByRole('button', { name: 'Limpar' }));
+
+      expect(screen.queryByText(handoffNotice)).toBeNull();
+      expect(composer.disabled).toBe(false);
+    },
+  );
 
   it('shows errors in the thread without adding them to the transcript', async () => {
     vi.mocked(runAiTestTurnAction)
