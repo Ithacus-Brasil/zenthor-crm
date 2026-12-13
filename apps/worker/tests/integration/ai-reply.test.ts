@@ -892,6 +892,13 @@ describe('ai.reply worker integration', () => {
         duration: 2,
       },
     });
+    await pool.query(
+      `insert into public.messages (
+         conversation_id, channel_id, direction, sender_kind, type,
+         body, status, client_id
+       ) values ($1, $2, 'out', 'ai', 'text', 'Resposta A', 'sent', $3)`,
+      [conversation.conversationId, channelId, randomUUID()],
+    );
     const pendingProvider = scriptedProvider(finalResult(['não enviado']));
     await invokeReply(
       createAiReplyHandler({ createProvider: () => pendingProvider }),
@@ -981,6 +988,87 @@ describe('ai.reply worker integration', () => {
         'transcription_auto',
       ]);
       expect(usage[0]?.ai_turn_id).toBe(usage[1]?.ai_turn_id);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('transcribes audio that arrived during an earlier AI turn', async () => {
+    const conversation = await createConversation();
+    const firstMessageId = await createInboundMessage(
+      conversation.conversationId,
+      { body: 'Mensagem A' },
+    );
+    let audioMessageId = '';
+    const firstProvider: LlmProvider = {
+      async chat(request: ChatRequest) {
+        void request;
+        audioMessageId = await createInboundMessage(
+          conversation.conversationId,
+          {
+            media: {
+              type: 'audio',
+              path: `${conversation.conversationId}/during-turn.ogg`,
+              mime: 'audio/ogg',
+              status: 'ready',
+              size: 3,
+              duration: 2,
+            },
+          },
+        );
+        return finalResult(['Resposta A']);
+      },
+      async transcribe(request: TranscriptionRequest) {
+        return fakeTranscription(request);
+      },
+    };
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => firstProvider }),
+      makeJob(conversation.conversationId, firstMessageId, 'job-audio-a'),
+    );
+    const { rows: seqs } = await pool.query<{
+      audio_seq: number;
+      reply_seq: number;
+    }>(
+      `select audio.seq as audio_seq, reply.seq as reply_seq
+       from public.messages as audio
+       cross join public.messages as reply
+       where audio.id = $1
+         and reply.conversation_id = audio.conversation_id
+         and reply.direction = 'out'
+         and reply.sender_kind = 'ai'`,
+      [audioMessageId],
+    );
+    expect(seqs[0]?.reply_seq).toBeGreaterThan(seqs[0]?.audio_seq ?? 0);
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/ogg' },
+        }),
+    );
+    try {
+      const provider = scriptedProvider(finalResult(['Resposta B']));
+      await invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(
+          conversation.conversationId,
+          audioMessageId,
+          'job-audio-b',
+        ),
+      );
+
+      expect(provider.transcriptionRequests).toHaveLength(1);
+      expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+        'Transcrição de teste',
+      );
+      const { rows: transcript } = await pool.query<{ transcript: string }>(
+        'select transcript from public.messages where id = $1',
+        [audioMessageId],
+      );
+      expect(transcript[0]?.transcript).toBe('Transcrição de teste');
     } finally {
       fetchMock.mockRestore();
     }

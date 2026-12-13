@@ -153,19 +153,10 @@ async function hasRecentPendingMedia(
        from public.messages as inbound
        where inbound.conversation_id = $1
          and inbound.direction = 'in'
+         and not inbound.imported
          and inbound.type in ('image', 'audio')
          and inbound.media_status = 'pending'
          and inbound.created_at >= pg_catalog.now() - interval '90 seconds'
-         and inbound.created_at > coalesce(
-           (
-             select max(outbound.created_at)
-             from public.messages as outbound
-             where outbound.conversation_id = $1
-               and outbound.direction = 'out'
-               and outbound.sender_kind <> 'system'
-           ),
-           '-infinity'::timestamptz
-         )
      ) as pending`,
     [conversationId],
   );
@@ -230,6 +221,7 @@ function audioFileName(mime: string, name: string | null): string {
 async function transcribeRecentAudio({
   pool,
   conversationId,
+  triggerMessageId,
   config,
   llm,
   model,
@@ -239,6 +231,7 @@ async function transcribeRecentAudio({
 }: {
   pool: Pool;
   conversationId: string;
+  triggerMessageId: string;
   config: WorkerConfig;
   llm: GuardedLlm;
   model: string;
@@ -252,21 +245,27 @@ async function transcribeRecentAudio({
      from public.messages as inbound
      where inbound.conversation_id = $1
        and inbound.direction = 'in'
+       and not inbound.imported
        and inbound.type = 'audio'
        and inbound.media_status = 'ready'
        and inbound.transcript is null
-       and inbound.created_at > coalesce(
-         (
-           select max(outbound.created_at)
-           from public.messages as outbound
-           where outbound.conversation_id = $1
-             and outbound.direction = 'out'
-             and outbound.sender_kind <> 'system'
-         ),
-         '-infinity'::timestamptz
+       and inbound.seq <= (
+         select trigger.seq
+         from public.messages as trigger
+         where trigger.id = $2
+           and trigger.conversation_id = $1
        )
+       and inbound.id in (
+         select recent.id
+         from public.messages as recent
+         where recent.conversation_id = $1
+         order by recent.created_at desc, recent.seq desc
+         limit 30
+       )
+       and inbound.created_at >=
+           pg_catalog.now() - interval '24 hours'
      order by inbound.seq`,
-    [conversationId],
+    [conversationId, triggerMessageId],
   );
 
   for (const audio of rows) {
@@ -635,6 +634,7 @@ export function createAiReplyHandler({
         await transcribeRecentAudio({
           pool,
           conversationId,
+          triggerMessageId: messageId,
           config,
           llm,
           model: models.transcribeModel,
