@@ -260,6 +260,86 @@ describe('VisitDialog', () => {
     ).not.toBeNull();
   });
 
+  it('uses the active contact owner when the visit seller is inactive', () => {
+    const visit = {
+      id: 'visit-inactive',
+      contact_id: 'contact-1',
+      seller_id: 'inactive-seller',
+      product_id: null,
+      starts_at: '2026-12-15T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: {
+        assigneeUserId: 'user-2',
+        conversationId: null,
+        id: 'contact-1',
+        modelInterestId: 'product-1',
+        name: 'Mariana Costa',
+        phone: '+5511999001008',
+      },
+      productModel: null,
+      scheduledMessages: [],
+      sellerName: 'Pedro Inativo',
+    } satisfies AgendaVisit;
+    renderDialog({
+      contact: undefined,
+      currentUserId: 'user-1',
+      mode: 'reschedule',
+      visit,
+    });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Vendedor' }).textContent,
+    ).toContain('Paulo Lima');
+    expect(
+      screen.getByText('Pedro Inativo está inativo; escolha outro vendedor'),
+    ).not.toBeNull();
+  });
+
+  it('falls back to the active current user when the contact has no active owner', () => {
+    const visit = {
+      id: 'visit-inactive',
+      contact_id: 'contact-1',
+      seller_id: 'inactive-seller',
+      product_id: null,
+      starts_at: '2026-12-15T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: {
+        assigneeUserId: 'inactive-owner',
+        conversationId: null,
+        id: 'contact-1',
+        modelInterestId: 'product-1',
+        name: 'Mariana Costa',
+        phone: '+5511999001008',
+      },
+      productModel: null,
+      scheduledMessages: [],
+      sellerName: 'Pedro Inativo',
+    } satisfies AgendaVisit;
+    renderDialog({
+      contact: undefined,
+      currentUserId: 'user-1',
+      mode: 'reschedule',
+      visit,
+    });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Vendedor' }).textContent,
+    ).toContain('Ana Costa');
+    expect(
+      screen.getByText('Pedro Inativo está inativo; escolha outro vendedor'),
+    ).not.toBeNull();
+  });
+
   it('keeps the reschedule model, duration, and notes read-only', () => {
     const visit = {
       id: 'visit-2',

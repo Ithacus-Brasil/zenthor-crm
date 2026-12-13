@@ -94,29 +94,34 @@ function contactLabel(contact: VisitContactOption) {
 
 function defaultSellerSelection({
   canReassign,
+  contactAssigneeId,
   currentUserId,
   preferredSellerId,
   preferredSellerName,
   profiles,
 }: {
   canReassign: boolean;
+  contactAssigneeId: string | null;
   currentUserId: string;
   preferredSellerId: string | null;
   preferredSellerName: string | null;
   profiles: AgendaProfileOption[];
 }) {
   const preferredSeller = profiles.find(({ id }) => id === preferredSellerId);
+  const contactAssignee = profiles.find(({ id }) => id === contactAssigneeId);
   const notice =
     preferredSellerId && !preferredSeller && preferredSellerName
       ? `${preferredSellerName} está inativo; escolha outro vendedor`
       : null;
   if (!canReassign) return { id: currentUserId, notice };
-  if (preferredSeller) return { id: preferredSeller.id, notice: null };
 
-  const fallbackSeller =
-    profiles.find(({ id }) => id === currentUserId) ?? profiles[0];
+  const seller =
+    preferredSeller ??
+    contactAssignee ??
+    profiles.find(({ id }) => id === currentUserId) ??
+    profiles[0];
   return {
-    id: fallbackSeller?.id ?? '',
+    id: seller?.id ?? '',
     notice,
   };
 }
@@ -148,6 +153,9 @@ export function VisitDialog({
   const fixedContact = contact ?? visitContact;
   const preferredSeller = defaultSellerSelection({
     canReassign,
+    contactAssigneeId: visit?.contact
+      ? visit.contact.assigneeUserId
+      : (fixedContact?.assigneeUserId ?? null),
     currentUserId,
     preferredSellerId: visit?.seller_id ?? fixedContact?.assigneeUserId ?? null,
     preferredSellerName: visit
@@ -288,6 +296,7 @@ export function VisitDialog({
     setSelectedContact(next);
     const sellerSelection = defaultSellerSelection({
       canReassign,
+      contactAssigneeId: next.assigneeUserId,
       currentUserId,
       preferredSellerId: next.assigneeUserId,
       preferredSellerName: next.assigneeName ?? null,
