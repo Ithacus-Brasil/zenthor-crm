@@ -39,6 +39,16 @@ describe('saved files', () => {
       latitude: -16.6869,
       longitude: -49.2648,
     });
+    for (const suffix of ['?entry=ttu', '/data=viewport', '#map', '']) {
+      expect(
+        parseMapsLink(
+          `https://maps.google.com/maps/@-16.6869,-49.2648${suffix}`,
+        ),
+      ).toEqual({
+        latitude: -16.6869,
+        longitude: -49.2648,
+      });
+    }
     expect(
       parseMapsLink(
         'https://www.google.com/maps/place/Cafe/@-16.6869,-49.2648,17z/data=!3m1!4b1!4m6!3m5!1s0x935ef0a1b2c3d4e5!8m2!3d-16.6791!4d-49.2569!16s%2Fg%2Fexample?entry=ttu',

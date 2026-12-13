@@ -245,7 +245,7 @@ export function parseMapsLink(value: string) {
   }
 
   const atCoordinates = url.href.match(
-    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,|$)/,
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:[,/?#]|$)/,
   );
   return atCoordinates
     ? coordinatesFrom(`${atCoordinates[1]},${atCoordinates[2]}`)
