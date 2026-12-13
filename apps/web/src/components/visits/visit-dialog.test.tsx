@@ -209,6 +209,57 @@ describe('VisitDialog', () => {
     expect(seller.textContent).toBe('Ana Costa');
   });
 
+  it('falls back from an inactive contact assignee to the active current user', () => {
+    renderDialog({
+      contact: {
+        ...contact,
+        assigneeUserId: 'inactive-user',
+        assigneeName: 'Pedro Inativo',
+      },
+    });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Vendedor' }).textContent,
+    ).toContain('Ana Costa');
+    expect(
+      screen.getByText('Pedro Inativo está inativo; escolha outro vendedor'),
+    ).not.toBeNull();
+  });
+
+  it('falls back to the first active seller when the visit seller and current user are inactive', () => {
+    const visit = {
+      id: 'visit-inactive',
+      contact_id: 'contact-1',
+      seller_id: 'inactive-seller',
+      product_id: null,
+      starts_at: '2026-12-15T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: null,
+      productModel: null,
+      scheduledMessages: [],
+      sellerName: 'Pedro Inativo',
+    } satisfies AgendaVisit;
+    renderDialog({
+      contact: undefined,
+      currentUserId: 'inactive-current',
+      mode: 'reschedule',
+      profiles: [{ id: 'user-2', fullName: 'Paulo Lima' }],
+      visit,
+    });
+
+    const seller = screen.getByRole('combobox', { name: 'Vendedor' });
+    expect(seller.textContent).toContain('Paulo Lima');
+    expect(seller).toHaveProperty('disabled', false);
+    expect(
+      screen.getByText('Pedro Inativo está inativo; escolha outro vendedor'),
+    ).not.toBeNull();
+  });
+
   it('keeps the reschedule model, duration, and notes read-only', () => {
     const visit = {
       id: 'visit-2',

@@ -441,6 +441,7 @@ export function ContactPanel({
     phone: contact.phone_e164,
     modelInterestId: contact.model_interest_id,
     assigneeUserId: contact.assignee_user_id,
+    assigneeName: contact.assignee?.full_name ?? null,
   };
 
   function refreshContact() {

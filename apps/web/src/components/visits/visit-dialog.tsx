@@ -92,6 +92,35 @@ function contactLabel(contact: VisitContactOption) {
   );
 }
 
+function defaultSellerSelection({
+  canReassign,
+  currentUserId,
+  preferredSellerId,
+  preferredSellerName,
+  profiles,
+}: {
+  canReassign: boolean;
+  currentUserId: string;
+  preferredSellerId: string | null;
+  preferredSellerName: string | null;
+  profiles: AgendaProfileOption[];
+}) {
+  const preferredSeller = profiles.find(({ id }) => id === preferredSellerId);
+  const notice =
+    preferredSellerId && !preferredSeller && preferredSellerName
+      ? `${preferredSellerName} está inativo; escolha outro vendedor`
+      : null;
+  if (!canReassign) return { id: currentUserId, notice };
+  if (preferredSeller) return { id: preferredSeller.id, notice: null };
+
+  const fallbackSeller =
+    profiles.find(({ id }) => id === currentUserId) ?? profiles[0];
+  return {
+    id: fallbackSeller?.id ?? '',
+    notice,
+  };
+}
+
 export function VisitDialog({
   canReassign,
   contact,
@@ -117,6 +146,15 @@ export function VisitDialog({
     [visit],
   );
   const fixedContact = contact ?? visitContact;
+  const preferredSeller = defaultSellerSelection({
+    canReassign,
+    currentUserId,
+    preferredSellerId: visit?.seller_id ?? fixedContact?.assigneeUserId ?? null,
+    preferredSellerName: visit
+      ? visit.sellerName
+      : (fixedContact?.assigneeName ?? null),
+    profiles,
+  });
   const [selectedContact, setSelectedContact] =
     useState<VisitContactOption | null>(fixedContact ?? null);
   const [searchValue, setSearchValue] = useState('');
@@ -134,12 +172,12 @@ export function VisitDialog({
   const [time, setTime] = useState(
     initialTime ?? (visit ? timeValue(visit.starts_at) : ''),
   );
-  const [sellerId, setSellerId] = useState(() => {
-    if (!canReassign) return currentUserId;
-    return visit?.seller_id ?? fixedContact?.assigneeUserId ?? currentUserId;
-  });
   const initialSlotResolved = useRef(false);
   const userSelectedTime = useRef(Boolean(initialTime || visit));
+  const [sellerId, setSellerId] = useState(preferredSeller.id);
+  const [inactiveSellerNotice, setInactiveSellerNotice] = useState(
+    preferredSeller.notice,
+  );
   const [productId, setProductId] = useState(
     visit?.product_id ??
       (products.some(({ id }) => id === fixedContact?.modelInterestId)
@@ -248,9 +286,15 @@ export function VisitDialog({
 
   function selectContact(next: VisitContactOption) {
     setSelectedContact(next);
-    setSellerId(
-      canReassign ? (next.assigneeUserId ?? currentUserId) : currentUserId,
-    );
+    const sellerSelection = defaultSellerSelection({
+      canReassign,
+      currentUserId,
+      preferredSellerId: next.assigneeUserId,
+      preferredSellerName: next.assigneeName ?? null,
+      profiles,
+    });
+    setSellerId(sellerSelection.id);
+    setInactiveSellerNotice(sellerSelection.notice);
     setProductId(
       products.some(({ id }) => id === next.modelInterestId)
         ? (next.modelInterestId ?? 'none')
@@ -518,10 +562,11 @@ export function VisitDialog({
           <div className="space-y-2">
             <Label htmlFor="visit-seller">Vendedor</Label>
             <Select
-              disabled={
-                !canReassign || availableProfiles.length <= 1 || pending
-              }
-              onValueChange={setSellerId}
+              disabled={!canReassign || pending}
+              onValueChange={(value) => {
+                setSellerId(value);
+                setInactiveSellerNotice(null);
+              }}
               value={sellerId}
             >
               <SelectTrigger aria-label="Vendedor" id="visit-seller">
@@ -535,6 +580,11 @@ export function VisitDialog({
                 ))}
               </SelectContent>
             </Select>
+            {inactiveSellerNotice ? (
+              <p className="text-[11px] text-alerta" role="status">
+                {inactiveSellerNotice}
+              </p>
+            ) : null}
           </div>
         </div>
 

@@ -83,7 +83,34 @@ export async function searchVisitContactsAction(
     offset += pageSize;
   }
 
-  return { contacts };
+  const assigneeIds = [
+    ...new Set(
+      contacts.flatMap(({ assigneeUserId }) =>
+        assigneeUserId ? [assigneeUserId] : [],
+      ),
+    ),
+  ];
+  if (assigneeIds.length === 0) return { contacts };
+
+  const { data: assignees, error: assigneesError } = await supabase
+    .from('profiles')
+    .select('id, full_name')
+    .in('id', assigneeIds);
+  if (assigneesError) {
+    return { contacts: [], error: 'Não foi possível buscar contatos.' };
+  }
+  const assigneeNames = new Map(
+    (assignees ?? []).map(({ id, full_name }) => [id, full_name]),
+  );
+
+  return {
+    contacts: contacts.map((contact) => ({
+      ...contact,
+      assigneeName: contact.assigneeUserId
+        ? (assigneeNames.get(contact.assigneeUserId) ?? null)
+        : null,
+    })),
+  };
 }
 
 export async function scheduleVisitAction(

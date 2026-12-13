@@ -772,6 +772,7 @@ export function PipelineBoard({
             phone: dialog.contact.phone,
             modelInterestId: dialog.contact.modelId,
             assigneeUserId: dialog.contact.assigneeUserId ?? null,
+            assigneeName: dialog.contact.assigneeName,
           }}
           currentUserId={visitDialogData.currentUserId}
           defaultM6Enabled={visitDialogData.defaultM6Enabled}
