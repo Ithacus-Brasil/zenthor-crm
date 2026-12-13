@@ -39,6 +39,7 @@ _Last updated: 14/12/2026_
 - T8.1 — Typed AI settings schema, IA routes, forms and actions, local verification, screenshots, and fixture cleanup complete.
 - T8.2 — Pure AI engine library, OpenAI provider, guarded usage recorder, prompt/tools/history, turn and usage logs, worker PostgreSQL recorders, and scripted tests complete; the web test chat is in T8.3 and live worker wiring remains in T8.4.
 - T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring remains in T8.4.
+- T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring remains in T8.4.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

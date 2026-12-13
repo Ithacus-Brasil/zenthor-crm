@@ -59,6 +59,8 @@ Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(
 - `mark_lost(contact, reason, comment, variant?)` — requires a reason (PIPE-04); schedules recovery task at `now() + recovery_delay_days` if set (LIST-02); cancels pending `scheduled_messages` and cadences.
 - `mark_won(contact, product, variant, value)` — inserts `sales`, `quantity = quantity - 1` (error if 0), sets status `customer` (PIPE-05).
 - `schedule_visit(contact, starts_at, seller, product?, actor_kind)` / `reschedule_visit(visit, starts_at)` / `cancel_visit(visit)` / `mark_visit_attended(visit)` / `mark_visit_no_show(visit)` — VIS-01…03, MSG-01/02/04.
+- `mark_notifications_read(p_ids uuid[] default null)` — marks the caller's unread notifications (all when IDs are null; security invoker).
+- `pick_round_robin_seller()` — internal, locked round-robin selection; `ai_schedule_visit(...)` and `handoff_contact(...)` are service-role-only definer RPCs for AI scheduling and handoff.
 - `update_automation_message(code, enabled, template, timing)` — `security definer`, requires `templates.edit`, validates M5/M6 templates and timing, and replans future scheduled rows while locking contact → visit → scheduled message.
 - `assign_contact(contact, user)` (reassign, requires `contacts.reassign`), `handoff_contact(contact, summary, reason, qualification_complete)` (`security definer`, round-robin, AI-12).
 
@@ -91,7 +93,7 @@ Storage buckets: `media` (private, 50 MiB limit, unrestricted MIME types; path `
 | `cadences` | `key U` (`negotiation`), `name_pt`, `enabled`, `steps jsonb` (`[{"days":1},{"days":3},{"days":7}]`), `template_ids uuid[]` | Section 8 default 1/3/7 days. |
 | `cadence_runs` | `contact_id FK`, `anchor_at`, `status` (`active/stopped/completed/lost`), `stop_reason`, `last_step`, `total_steps`, `last_step_at`, `lost_at` | One active run per contact, unique `(contact_id, anchor_at)`. Created and advanced only by `process_follow_ups(p_now)` (service role, called each worker tick); step tasks link via `tasks.cadence_run_id` with `dedupe_key cadence:<run>:<k>`. Stopped by the `contacts` trigger on reply (MSG-10), pause or opt-out; after the last step + `auto_lost_days` → `apply_mark_lost(stopped_responding, actor system)` (MSG-13). See D-58. |
 | `scheduled_messages` | `id`, `contact_id FK`, `conversation_id FK null`, `visit_id FK null`, `code`, `scheduled_for`, `status default scheduled` (`scheduled/sent/skipped/cancelled/failed`), `skip_reason`, `message_id FK null`, timestamps | One scheduled row per visit/code while status is `scheduled`. Automatic sends (M5/M6); rules are re-checked at send time. T7.1 skip reasons include `visit_not_scheduled`, `expired`, `automations_disabled`, `template_disabled`, `opt_out`, `automations_paused`, `other_inbox`, `lead_messaged_today`, `outside_opening_hours`, `daily_cap`, `min_gap`, and `no_channel`; retryable deferrals keep status `scheduled`, move `scheduled_for`, and use `deferred:outside_opening_hours`, `deferred:min_gap`, or `deferred:channel_offline`. |
-| `notifications` | `user_id FK`, `type` (`handoff`, `back_in_stock`, `whatsapp_down`, `task_due`, `visit_today`), `title`, `body`, `link`, `read_at` | In-app, Realtime. |
+| `notifications` | `id`, `user_id FK`, `type` (`handoff`, `handoff_unassigned`, `back_in_stock`, `whatsapp_down`, `task_due`, `visit_today`), `title` (1–200 chars), `body` (default `''`, max 500 chars), `link` (nullable, root-relative, max 500 chars), `contact_id FK null`, `created_at`, `read_at` | Indexed by `(user_id, created_at desc)`. Realtime; users select their own rows and may update only `read_at`; inserts/deletes are service-role-only. |
 
 ## 7. Lists (LIST-*)
 
@@ -153,7 +155,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `ai_settings`, `ai_rules`, `ai_faqs`, `ai_turns`, `ai_usage_events` | `ai.configure` (admin) | `ai.configure`; AI rules and FAQs are written through RPCs |
 | `round_robin_state` | none | service role only |
 | `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
-| `notifications` | `user_id = auth.uid()` | update own (`read_at`) |
+| `notifications` | `user_id = auth.uid()` | select own; update own (`read_at`) only; no authenticated insert/delete |
 
 Dashboard (DASH-10): metrics are SQL functions `security invoker`, so a seller automatically only aggregates rows they can see; additionally, seller-scoped functions filter to `seller_id = auth.uid()` when the caller lacks `dashboard.view_all`.
 
