@@ -1,32 +1,63 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Folder, LoaderCircle, Search, X } from 'lucide-react';
+import {
+  Check,
+  FileText,
+  Folder,
+  Image as ImageIcon,
+  LoaderCircle,
+  MapPin,
+  Search,
+  Video,
+  X,
+} from 'lucide-react';
 import NextImage from 'next/image';
 import { loadConversationGalleryAction } from '@/app/(app)/conversas/gallery-actions';
+import { loadConversationSavedFilesAction } from '@/app/(app)/estoque/saved-files-actions';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
   buildGalleryCaptions,
+  filterSavedFilesForPicker,
+  groupSavedFilesForPicker,
   groupGalleryMedia,
+  pickerSelectionCountLabel,
+  pickerSendButtonLabel,
+  savedFileMessageType,
   shouldConfirmGallerySend,
   toggleGallerySelection,
+  type ConversationPickerSendItem,
+  type GalleryMediaItem,
   type GallerySendItem,
 } from '@/lib/inventory/gallery';
 import type { MediaLibrary } from '@/lib/inventory/media';
+import {
+  formatSavedFileSize,
+  savedFileIconKind,
+  savedFileTypeLabel,
+} from '@/lib/inventory/saved-files';
+import type { SavedFilePickerItem } from '@/lib/inventory/saved-files';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 const GALLERY_LIBRARY_TTL_MS = 50 * 60 * 1000;
 
 type InventoryGalleryPickerProps = {
   disabled: boolean;
-  onSend: (items: readonly GallerySendItem[]) => Promise<void>;
+  onSend: (items: readonly ConversationPickerSendItem[]) => Promise<void>;
   onToast: (message: string) => void;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
 };
+
+type SelectedPickerItem =
+  | { selectionKind: 'photo'; item: GalleryMediaItem }
+  | {
+      selectionKind: 'saved_file' | 'location';
+      item: SavedFilePickerItem;
+    };
 
 function normalizeSearch(value: string) {
   return value
@@ -54,8 +85,14 @@ export function InventoryGalleryPicker({
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [library, setLibrary] = useState<MediaLibrary | null>(null);
+  const [savedFiles, setSavedFiles] = useState<SavedFilePickerItem[] | null>(
+    null,
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [productFilter, setProductFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState<
+    'photos' | 'documents' | 'videos' | 'locations'
+  >('photos');
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [includeCaptions, setIncludeCaptions] = useState(true);
@@ -73,25 +110,56 @@ export function InventoryGalleryPicker({
   );
 
   const groups = useMemo(() => groupGalleryMedia(library ?? []), [library]);
-  const products = useMemo(
-    () =>
-      (library ?? []).filter((product) =>
-        product.media.some((item) => item.kind === 'image'),
-      ),
-    [library],
-  );
+  const productFilters = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const product of library ?? []) {
+      if (product.media.some((item) => item.kind === 'image')) {
+        labels.set(
+          product.id,
+          `${product.model}${product.version ? ` ${product.version}` : ''}`,
+        );
+      }
+    }
+    for (const file of savedFiles ?? []) {
+      if (
+        file.product_id &&
+        file.product_label &&
+        !labels.has(file.product_id)
+      ) {
+        labels.set(file.product_id, file.product_label);
+      }
+    }
+    return [...labels].map(([id, label]) => ({ id, label }));
+  }, [library, savedFiles]);
   const allItems = useMemo(
     () => groups.flatMap((group) => group.items),
     [groups],
   );
-  const selected = useMemo(
-    () =>
-      selectedIds.flatMap((id) => {
+  const selected = useMemo(() => {
+    const allSavedFiles = savedFiles ?? [];
+    return selectedIds.flatMap((key): SelectedPickerItem[] => {
+      const separator = key.indexOf(':');
+      const kind = key.slice(0, separator);
+      const id = key.slice(separator + 1);
+      if (kind === 'photo') {
         const item = allItems.find((candidate) => candidate.id === id);
-        return item ? [item] : [];
-      }),
-    [allItems, selectedIds],
-  );
+        return item ? [{ selectionKind: 'photo', item }] : [];
+      }
+      if (kind === 'saved') {
+        const item = allSavedFiles.find((candidate) => candidate.id === id);
+        return item
+          ? [
+              {
+                selectionKind:
+                  item.kind === 'location' ? 'location' : 'saved_file',
+                item,
+              },
+            ]
+          : [];
+      }
+      return [];
+    });
+  }, [allItems, savedFiles, selectedIds]);
   const normalizedSearch = normalizeSearch(search.trim());
   const visibleGroups = groups.filter((group) => {
     if (productFilter !== 'all' && group.productId !== productFilter) {
@@ -102,6 +170,30 @@ export function InventoryGalleryPicker({
       normalizedSearch,
     );
   });
+  const fileTab = activeTab === 'photos' ? null : activeTab;
+  const visibleSavedGroups = useMemo(() => {
+    if (!fileTab) return [];
+    const filtered = filterSavedFilesForPicker(
+      savedFiles ?? [],
+      fileTab,
+      productFilter,
+    );
+    return groupSavedFilesForPicker(
+      filtered,
+      new Map(
+        productFilters.map((product) => [product.id, product.label] as const),
+      ),
+    ).flatMap((group) => {
+      const items = group.items.filter(
+        (item) =>
+          !normalizedSearch ||
+          normalizeSearch(
+            `${item.title} ${item.product_label ?? ''} ${item.location?.address ?? ''} ${item.location?.name ?? ''}`,
+          ).includes(normalizedSearch),
+      );
+      return items.length > 0 ? [{ ...group, items }] : [];
+    });
+  }, [fileTab, normalizedSearch, productFilter, productFilters, savedFiles]);
 
   const loadLibrary = useCallback(
     (force = false) => {
@@ -113,10 +205,14 @@ export function InventoryGalleryPicker({
       if (!force && library && !isStale) return;
 
       setLoading(true);
-      const pending = loadConversationGalleryAction()
-        .then((nextLibrary) => {
+      const pending = Promise.all([
+        loadConversationGalleryAction(),
+        loadConversationSavedFilesAction(),
+      ])
+        .then(([nextLibrary, nextSavedFiles]) => {
           lastLoadedAtRef.current = Date.now();
           setLibrary(nextLibrary);
+          setSavedFiles(nextSavedFiles);
         })
         .catch(() => onToast(ptBR.conversations.gallery.loadError))
         .finally(() => {
@@ -157,7 +253,7 @@ export function InventoryGalleryPicker({
     setSelectedIds((current) => {
       const result = toggleGallerySelection(current, mediaId);
       if (result.limitReached) {
-        onToast(ptBR.conversations.gallery.limitReached);
+        onToast(ptBR.inventory.savedFiles.selectedLimit);
       }
       return result.selectedIds;
     });
@@ -166,11 +262,39 @@ export function InventoryGalleryPicker({
   async function sendSelected() {
     if (selected.length === 0 || sending) return;
 
-    const captions = buildGalleryCaptions(selected, includeCaptions);
-    const items = selected.map((item, index) => ({
-      ...item,
-      caption: captions[index] ?? '',
-    }));
+    const photoItems = selected.flatMap((selection) =>
+      selection.selectionKind === 'photo' ? [selection.item] : [],
+    );
+    const captions = buildGalleryCaptions(photoItems, includeCaptions);
+    let photoIndex = 0;
+    const items: ConversationPickerSendItem[] = selected.map((selection) => {
+      if (selection.selectionKind === 'photo') {
+        const item: GallerySendItem = {
+          ...selection.item,
+          caption: captions[photoIndex] ?? '',
+        };
+        photoIndex += 1;
+        return { ...item, selectionKind: 'photo' };
+      }
+
+      const file = selection.item;
+      return {
+        selectionKind: file.kind === 'location' ? 'location' : 'saved_file',
+        id: file.id,
+        savedFileId: file.id,
+        title: file.title,
+        category: file.category,
+        productId: file.product_id,
+        productLabel: file.product_label,
+        storagePath: file.storage_path,
+        type: savedFileMessageType(file),
+        mime: file.mime,
+        sizeBytes: file.size_bytes,
+        fileName: file.file_name,
+        signedUrl: file.signed_url,
+        location: file.location,
+      };
+    });
 
     setSending(true);
     setConfirmOpen(false);
@@ -266,10 +390,7 @@ export function InventoryGalleryPicker({
               >
                 {ptBR.conversations.gallery.all}
               </button>
-              {products.map((product) => {
-                const label =
-                  `${product.model}` +
-                  (product.version ? ` ${product.version}` : '');
+              {productFilters.map((product) => {
                 return (
                   <button
                     aria-pressed={productFilter === product.id}
@@ -282,15 +403,49 @@ export function InventoryGalleryPicker({
                     onClick={() => setProductFilter(product.id)}
                     type="button"
                   >
-                    {label}
+                    {product.label}
                   </button>
                 );
               })}
             </div>
-            <div className="flex border-t border-fio">
-              <p className="border-b-2 border-marinho px-1 py-2 text-[12px] font-medium text-marinho">
-                {ptBR.conversations.gallery.photoTab}
-              </p>
+            <div
+              aria-label={ptBR.conversations.gallery.title}
+              className="flex gap-5 overflow-x-auto border-t border-fio"
+              role="tablist"
+            >
+              {[
+                {
+                  id: 'photos',
+                  label: ptBR.inventory.savedFiles.tabPhotos,
+                },
+                {
+                  id: 'documents',
+                  label: ptBR.inventory.savedFiles.tabDocuments,
+                },
+                {
+                  id: 'videos',
+                  label: ptBR.inventory.savedFiles.tabVideos,
+                },
+                {
+                  id: 'locations',
+                  label: ptBR.inventory.savedFiles.tabLocationText,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  aria-selected={activeTab === tab.id}
+                  className={`shrink-0 border-b-2 px-1 py-2 text-[12px] font-medium ${
+                    activeTab === tab.id
+                      ? 'border-marinho text-marinho'
+                      : 'border-transparent text-texto2'
+                  }`}
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  role="tab"
+                  type="button"
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </header>
 
@@ -302,12 +457,84 @@ export function InventoryGalleryPicker({
               >
                 <LoaderCircle aria-hidden="true" className="animate-spin" />
               </div>
-            ) : visibleGroups.length === 0 ? (
+            ) : fileTab && visibleSavedGroups.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-texto2">
+                {savedFiles
+                  ? ptBR.inventory.savedFiles.noFiles
+                  : ptBR.conversations.gallery.loadError}
+              </p>
+            ) : !fileTab && visibleGroups.length === 0 ? (
               <p className="py-10 text-center text-[13px] text-texto2">
                 {library
                   ? ptBR.conversations.gallery.empty
                   : ptBR.conversations.gallery.loadError}
               </p>
+            ) : fileTab ? (
+              <div className="space-y-4">
+                {visibleSavedGroups.map((group) => (
+                  <section key={group.key}>
+                    <h3 className="mb-2 truncate text-[12px] font-semibold text-marinho">
+                      {group.label}
+                    </h3>
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const selectionKey = `saved:${item.id}`;
+                        const isSelected = selectedIds.includes(selectionKey);
+                        const iconKind = savedFileIconKind(item);
+                        const Icon =
+                          iconKind === 'location'
+                            ? MapPin
+                            : iconKind === 'video'
+                              ? Video
+                              : iconKind === 'image'
+                                ? ImageIcon
+                                : FileText;
+                        const meta =
+                          item.kind === 'location'
+                            ? (item.location?.address ??
+                              item.location?.name ??
+                              '')
+                            : `${savedFileTypeLabel(item)} · ${formatSavedFileSize(item.size_bytes)}`;
+                        return (
+                          <button
+                            key={item.id}
+                            aria-label={`${item.title}${meta ? `, ${meta}` : ''}`}
+                            aria-pressed={isSelected}
+                            className={`flex w-full items-center gap-3 rounded-control border px-3 py-2 text-left ${
+                              isSelected
+                                ? 'border-marinho bg-faixa'
+                                : 'border-fio hover:bg-fundo'
+                            }`}
+                            onClick={() => toggleItem(selectionKey)}
+                            type="button"
+                          >
+                            <Icon
+                              aria-hidden="true"
+                              className="shrink-0 text-texto2"
+                              size={18}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-medium text-marinho">
+                                {item.title}
+                              </span>
+                              {meta ? (
+                                <span className="block truncate text-[11px] text-texto2">
+                                  {meta}
+                                </span>
+                              ) : null}
+                            </span>
+                            {isSelected ? (
+                              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-marinho text-branco">
+                                <Check aria-hidden="true" size={13} />
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
             ) : (
               <div className="space-y-4">
                 {visibleGroups.map((group) => (
@@ -325,7 +552,8 @@ export function InventoryGalleryPicker({
                     </div>
                     <div className="grid grid-cols-4 gap-2">
                       {group.items.map((item, index) => {
-                        const isSelected = selectedIds.includes(item.id);
+                        const selectionKey = `photo:${item.id}`;
+                        const isSelected = selectedIds.includes(selectionKey);
                         return (
                           <button
                             aria-label={`${group.label}, foto ${index + 1}`}
@@ -336,7 +564,7 @@ export function InventoryGalleryPicker({
                                 : 'border-fio'
                             }`}
                             key={item.id}
-                            onClick={() => toggleItem(item.id)}
+                            onClick={() => toggleItem(selectionKey)}
                             type="button"
                           >
                             <NextImage
@@ -366,14 +594,22 @@ export function InventoryGalleryPicker({
           </div>
 
           <div className="shrink-0 border-t border-fio px-4 py-3">
-            <p className="mb-3 text-[11px] leading-[1.4] text-texto2">
-              {ptBR.conversations.gallery.stockNotice}
-            </p>
+            {selected.some((item) => item.selectionKind === 'photo') ? (
+              <p className="mb-3 text-[11px] leading-[1.4] text-texto2">
+                {ptBR.conversations.gallery.stockNotice}
+              </p>
+            ) : null}
             <div className="flex items-center gap-2">
               <Checkbox
-                checked={includeCaptions}
+                checked={
+                  selected.some((item) => item.selectionKind === 'photo') &&
+                  includeCaptions
+                }
                 className="size-4"
                 id="gallery-model-caption"
+                disabled={
+                  !selected.some((item) => item.selectionKind === 'photo')
+                }
                 onCheckedChange={(checked) =>
                   setIncludeCaptions(checked === true)
                 }
@@ -385,10 +621,7 @@ export function InventoryGalleryPicker({
                 {ptBR.conversations.gallery.includeCaption}
               </label>
               <span className="shrink-0 text-[11px] text-texto2">
-                {selected.length}{' '}
-                {selected.length === 1
-                  ? ptBR.conversations.gallery.selectedSingular
-                  : ptBR.conversations.gallery.selectedPlural}
+                {pickerSelectionCountLabel(selected.length)}
               </span>
               <Button
                 className="shrink-0 px-3 py-2 text-[12px]"
@@ -398,11 +631,7 @@ export function InventoryGalleryPicker({
               >
                 {sending
                   ? ptBR.conversations.gallery.sending
-                  : `${ptBR.conversations.gallery.send} ${selected.length} ${
-                      selected.length === 1
-                        ? ptBR.conversations.gallery.photoSingular
-                        : ptBR.conversations.gallery.photoPlural
-                    }`}
+                  : pickerSendButtonLabel(selected)}
               </Button>
             </div>
           </div>

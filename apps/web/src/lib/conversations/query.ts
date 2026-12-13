@@ -79,6 +79,7 @@ export type ConversationMessageRow = Pick<
   | 'quoted_message_id'
   | 'quoted_provider_message_id'
   | 'source_media_id'
+  | 'saved_file_id'
   | 'provider_message_id'
   | 'edited_at'
 > & {
@@ -86,6 +87,10 @@ export type ConversationMessageRow = Pick<
   source_media: Pick<
     Database['public']['Tables']['product_media']['Row'],
     'storage_path' | 'mime'
+  > | null;
+  saved_file: Pick<
+    Database['public']['Tables']['saved_files']['Row'],
+    'storage_path' | 'mime' | 'file_name'
   > | null;
 };
 
@@ -161,10 +166,12 @@ const messageFields = `
   transcript,
   quoted_message_id,
   quoted_provider_message_id,
+  saved_file_id,
   provider_message_id,
   edited_at,
   sender:profiles!messages_sender_user_id_fkey(id,full_name),
-  source_media:product_media!messages_source_media_id_fkey(storage_path,mime)
+  source_media:product_media!messages_source_media_id_fkey(storage_path,mime),
+  saved_file:saved_files!messages_saved_file_id_fkey(storage_path,mime,file_name)
 `;
 
 export async function fetchConversationPage(
@@ -314,8 +321,20 @@ export async function signConversationMessageMedia(
       ),
     ),
   );
+  const savedFilePaths = Array.from(
+    new Set(
+      messages.flatMap((message) =>
+        message.media_status === 'ready' && message.saved_file?.storage_path
+          ? [message.saved_file.storage_path]
+          : [],
+      ),
+    ),
+  );
   const expiresAt = Date.now() + 60 * 60 * 1000;
-  const signPaths = async (bucket: 'media' | 'inventory', values: string[]) => {
+  const signPaths = async (
+    bucket: 'media' | 'inventory' | 'files',
+    values: string[],
+  ) => {
     if (values.length === 0) return new Map<string, string>();
     try {
       const { data, error } = await supabase.storage
@@ -333,16 +352,22 @@ export async function signConversationMessageMedia(
       return new Map<string, string>();
     }
   };
-  const [signedUrls, sourceSignedUrls] = await Promise.all([
-    signPaths('media', paths),
-    signPaths('inventory', sourcePaths),
-  ]);
+  const [signedUrls, sourceSignedUrls, savedFileSignedUrls] = await Promise.all(
+    [
+      signPaths('media', paths),
+      signPaths('inventory', sourcePaths),
+      signPaths('files', savedFilePaths),
+    ],
+  );
 
   return messages.map((message) => {
     const signedUrl =
       (message.media_path ? signedUrls.get(message.media_path) : null) ??
       (message.source_media?.storage_path
         ? sourceSignedUrls.get(message.source_media.storage_path)
+        : null) ??
+      (message.saved_file?.storage_path
+        ? savedFileSignedUrls.get(message.saved_file.storage_path)
         : null) ??
       null;
     return {
@@ -359,17 +384,23 @@ export async function signConversationMessageDownloadUrl(
   message: {
     media_path?: string | null;
     media_file_name?: string | null;
+    saved_file?: {
+      storage_path: string | null;
+      file_name: string | null;
+    } | null;
   },
 ): Promise<string | null> {
-  if (!message.media_path) return null;
+  const mediaPath = message.media_path ?? message.saved_file?.storage_path;
+  if (!mediaPath) return null;
 
   const filename =
     message.media_file_name?.trim() ||
-    message.media_path.split('/').at(-1) ||
+    message.saved_file?.file_name?.trim() ||
+    mediaPath.split('/').at(-1) ||
     'document';
   const { data, error } = await supabase.storage
-    .from('media')
-    .createSignedUrl(message.media_path, 3600, { download: filename });
+    .from(message.media_path ? 'media' : 'files')
+    .createSignedUrl(mediaPath, 3600, { download: filename });
   if (error) throw error;
   return data?.signedUrl ?? null;
 }

@@ -37,7 +37,7 @@ import {
   type MediaAttachment,
   type MediaTrayItem,
 } from '@/lib/conversations/media';
-import type { GallerySendItem } from '@/lib/inventory/gallery';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import {
   collapseQuickReplySpaces,
   detectSlashToken,
@@ -67,7 +67,9 @@ type MessageComposerProps = {
     caption: string,
     signal: AbortSignal,
   ) => Promise<void>;
-  onSendGallery?: (items: readonly GallerySendItem[]) => Promise<void>;
+  onSendGallery?: (
+    items: readonly ConversationPickerSendItem[],
+  ) => Promise<void>;
   quickReplyContext?: QuickReplyContext;
 };
 

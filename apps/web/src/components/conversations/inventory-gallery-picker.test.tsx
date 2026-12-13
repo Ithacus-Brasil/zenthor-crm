@@ -12,17 +12,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryGalleryPicker } from './inventory-gallery-picker';
 import type { MediaLibrary } from '@/lib/inventory/media';
 
-const { loadGalleryMock } = vi.hoisted(() => ({
+const { loadGalleryMock, loadSavedFilesMock } = vi.hoisted(() => ({
   loadGalleryMock: vi.fn(),
+  loadSavedFilesMock: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
   loadConversationGalleryAction: loadGalleryMock,
 }));
 
+vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
+  loadConversationSavedFilesAction: loadSavedFilesMock,
+}));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  loadSavedFilesMock.mockReset().mockResolvedValue([]);
   vi.useRealTimers();
 });
 
@@ -117,7 +123,7 @@ describe('InventoryGalleryPicker', () => {
     ).toBe(true);
 
     fireEvent.click(photo);
-    expect(screen.getByText('1 selecionada')).not.toBeNull();
+    expect(screen.getByText('1 selecionado')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 foto' }));
 
     expect(screen.getByRole('dialog')).not.toBeNull();
@@ -196,5 +202,164 @@ describe('InventoryGalleryPicker', () => {
     fireEvent.error(container.querySelector('img')!);
 
     expect(loadGalleryMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Todos files visible when a model filter is selected', async () => {
+    loadGalleryMock.mockResolvedValue(library);
+    loadSavedFilesMock.mockResolvedValue([
+      {
+        id: 'all-catalog',
+        title: 'Catálogo geral',
+        category: 'catalog',
+        kind: 'file',
+        product_id: null,
+        product_label: null,
+        storage_path: 'all-catalog.pdf',
+        mime: 'application/pdf',
+        size_bytes: 1000,
+        file_name: 'catalogo.pdf',
+        location: null,
+        signed_url: 'https://storage.local/catalog',
+      },
+      {
+        id: 'product-sheet',
+        title: 'Ficha ZTX',
+        category: 'spec_sheet',
+        kind: 'file',
+        product_id: 'product-1',
+        product_label: 'ZTX Premium',
+        storage_path: 'product-sheet.pdf',
+        mime: 'application/pdf',
+        size_bytes: 2000,
+        file_name: 'ficha.pdf',
+        location: null,
+        signed_url: 'https://storage.local/sheet',
+      },
+      {
+        id: 'other-model-sheet',
+        title: 'Ficha ZTY',
+        category: 'spec_sheet',
+        kind: 'file',
+        product_id: 'product-2',
+        product_label: 'ZTY',
+        storage_path: 'other-model.pdf',
+        mime: 'application/pdf',
+        size_bytes: 3000,
+        file_name: 'outra.pdf',
+        location: null,
+        signed_url: 'https://storage.local/other',
+      },
+    ]);
+    render(
+      <InventoryGalleryPicker
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onToast={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Arquivos salvos' }));
+
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'ZTX Premium' }));
+
+    expect(screen.getByText('Todos os modelos')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Catálogo geral/ }),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Ficha ZTX/ })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Ficha ZTY/ })).toBeNull();
+  });
+
+  it('sends mixed selections in their cross-tab order', async () => {
+    loadGalleryMock.mockResolvedValue(library);
+    loadSavedFilesMock.mockResolvedValue([
+      {
+        id: 'saved-catalog',
+        title: 'Catálogo geral',
+        category: 'catalog',
+        kind: 'file',
+        product_id: null,
+        product_label: null,
+        storage_path: 'catalog.pdf',
+        mime: 'application/pdf',
+        size_bytes: 10,
+        file_name: 'catalog.pdf',
+        location: null,
+        signed_url: 'https://storage.local/catalog',
+      },
+      {
+        id: 'store-location',
+        title: 'Loja',
+        category: 'location',
+        kind: 'location',
+        product_id: null,
+        product_label: null,
+        storage_path: null,
+        mime: null,
+        size_bytes: null,
+        file_name: null,
+        location: {
+          latitude: -23.55,
+          longitude: -46.63,
+          name: 'Loja',
+          address: 'Rua Centro, Goiânia',
+        },
+        signed_url: null,
+      },
+    ]);
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <InventoryGalleryPicker
+        disabled={false}
+        onSend={onSend}
+        onToast={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Arquivos salvos' }));
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Catálogo geral, PDF · 10 B/ }),
+    );
+    expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true);
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Localização e textos' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Loja, Rua Centro, Goiânia' }),
+    );
+    expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true);
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Fotos dos modelos' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'ZTX · Geral, foto 1' }),
+    );
+
+    expect(screen.getByRole('checkbox')).toHaveProperty('disabled', false);
+    expect(
+      screen.getByRole('button', { name: 'Enviar 3 itens' }),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar 3 itens' }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(onSend.mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({
+        selectionKind: 'saved_file',
+        savedFileId: 'saved-catalog',
+        type: 'document',
+      }),
+      expect.objectContaining({
+        selectionKind: 'location',
+        savedFileId: 'store-location',
+        type: 'location',
+      }),
+      expect.objectContaining({
+        selectionKind: 'photo',
+        id: 'photo-general',
+      }),
+    ]);
   });
 });

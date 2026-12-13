@@ -165,13 +165,21 @@ export default async function StockPage({ searchParams }: StockPageProps) {
         aria-label={ptBR.inventory.modelsTab}
         className="border-b border-fio"
       >
-        <Link
-          aria-current="page"
-          className="inline-flex border-b-2 border-marinho px-1 py-3 text-[14px] font-semibold text-marinho"
-          href="/estoque"
-        >
-          {ptBR.inventory.modelsTab}
-        </Link>
+        <div className="flex gap-6">
+          <Link
+            aria-current="page"
+            className="inline-flex border-b-2 border-marinho px-1 py-3 text-[14px] font-semibold text-marinho"
+            href="/estoque"
+          >
+            {ptBR.inventory.modelsTab}
+          </Link>
+          <Link
+            className="inline-flex border-b-2 border-transparent px-1 py-3 text-[14px] font-medium text-texto2 hover:text-marinho"
+            href="/estoque/arquivos"
+          >
+            {ptBR.inventory.savedFiles.tab}
+          </Link>
+        </div>
       </nav>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

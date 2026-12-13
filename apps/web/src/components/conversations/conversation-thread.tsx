@@ -49,7 +49,7 @@ import type {
   ConversationListRow,
   ConversationMessageRow,
 } from '@/lib/conversations/query';
-import type { GallerySendItem } from '@/lib/inventory/gallery';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import type { QuickReplyContext } from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
@@ -112,7 +112,9 @@ type ConversationThreadProps = {
     caption: string,
     signal: AbortSignal,
   ) => Promise<void>;
-  onSendGallery: (items: readonly GallerySendItem[]) => Promise<void>;
+  onSendGallery: (
+    items: readonly ConversationPickerSendItem[],
+  ) => Promise<void>;
   onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
   onEditMessage: (

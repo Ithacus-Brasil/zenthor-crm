@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import type { MediaLibrary } from './media';
 import {
   buildGalleryCaptions,
+  filterSavedFilesForPicker,
+  groupSavedFilesForPicker,
   groupGalleryMedia,
   maxGallerySelection,
+  pickerSelectionCountLabel,
+  pickerSendButtonLabel,
+  savedFileMessageType,
   shouldConfirmGallerySend,
   toggleGallerySelection,
 } from './gallery';
+import type { SavedFilePickerItem } from './saved-files';
 
 const library: MediaLibrary = [
   {
@@ -125,5 +131,124 @@ describe('gallery media', () => {
     expect(shouldConfirmGallerySend(['photo-first'], groups)).toBe(true);
     expect(shouldConfirmGallerySend(['photo-general'], groups)).toBe(false);
     expect(shouldConfirmGallerySend([], groups)).toBe(false);
+  });
+
+  it('filters file tabs while keeping Todos items visible for a model', () => {
+    const files: SavedFilePickerItem[] = [
+      {
+        id: 'all-catalog',
+        title: 'Catálogo geral',
+        category: 'catalog',
+        kind: 'file',
+        product_id: null,
+        product_label: null,
+        storage_path: 'all-catalog.pdf',
+        mime: 'application/pdf',
+        size_bytes: 1000,
+        file_name: 'catalogo.pdf',
+        location: null,
+        signed_url: 'https://storage.local/catalog',
+      },
+      {
+        id: 'model-sheet',
+        title: 'Ficha ZTX',
+        category: 'spec_sheet',
+        kind: 'file',
+        product_id: 'product-1',
+        product_label: 'ZTX Premium',
+        storage_path: 'ficha.pdf',
+        mime: 'application/pdf',
+        size_bytes: 2000,
+        file_name: 'ficha.pdf',
+        location: null,
+        signed_url: 'https://storage.local/sheet',
+      },
+      {
+        id: 'other-model-video',
+        title: 'Vídeo',
+        category: 'video',
+        kind: 'file',
+        product_id: 'product-2',
+        product_label: 'ZTY',
+        storage_path: 'video.mp4',
+        mime: 'video/mp4',
+        size_bytes: 3000,
+        file_name: 'video.mp4',
+        location: null,
+        signed_url: 'https://storage.local/video',
+      },
+      {
+        id: 'store-location',
+        title: 'Loja',
+        category: 'location',
+        kind: 'location',
+        product_id: null,
+        product_label: null,
+        storage_path: null,
+        mime: null,
+        size_bytes: null,
+        file_name: null,
+        location: {
+          latitude: -23.55,
+          longitude: -46.63,
+          name: 'Loja',
+          address: 'Centro',
+        },
+        signed_url: null,
+      },
+    ];
+
+    expect(
+      filterSavedFilesForPicker(files, 'documents', 'product-1').map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['all-catalog', 'model-sheet']);
+    expect(
+      filterSavedFilesForPicker(files, 'videos', 'product-1'),
+    ).toHaveLength(0);
+    expect(
+      filterSavedFilesForPicker(files, 'locations', 'product-2').map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['store-location']);
+    expect(
+      groupSavedFilesForPicker(
+        files.slice(0, 2),
+        new Map<string, string>([['product-1', 'ZTX Premium']]),
+      ).map(({ label }) => label),
+    ).toEqual(['Todos os modelos', 'ZTX Premium']);
+    expect(savedFileMessageType(files[3]!)).toBe('location');
+  });
+
+  it('keeps cross-tab selection order and caps the total at ten', () => {
+    const selected = ['photo:one', 'file:two', 'location:three'];
+    expect(toggleGallerySelection(selected, 'video:four').selectedIds).toEqual([
+      ...selected,
+      'video:four',
+    ]);
+    const fullSelection = Array.from({ length: maxGallerySelection }, (_, i) =>
+      i === 0 ? 'photo:first' : `file:${i}`,
+    );
+    expect(
+      toggleGallerySelection(fullSelection, 'location:overflow').limitReached,
+    ).toBe(true);
+  });
+
+  it('labels mixed selection counts and send buttons', () => {
+    expect(pickerSelectionCountLabel(1)).toBe('1 selecionado');
+    expect(pickerSelectionCountLabel(3)).toBe('3 selecionados');
+    expect(pickerSendButtonLabel([])).toBe('Enviar 0 fotos');
+    expect(
+      pickerSendButtonLabel([
+        { selectionKind: 'photo' },
+        { selectionKind: 'photo' },
+      ]),
+    ).toBe('Enviar 2 fotos');
+    expect(
+      pickerSendButtonLabel([
+        { selectionKind: 'photo' },
+        { selectionKind: 'saved_file' },
+      ]),
+    ).toBe('Enviar 2 itens');
   });
 });

@@ -170,6 +170,29 @@ describe('uploadConversationMedia', () => {
     await expect(result).resolves.toBeUndefined();
   });
 
+  it('uploads saved files to the private files bucket', async () => {
+    vi.stubGlobal('XMLHttpRequest', TestXMLHttpRequest);
+    const file = { type: 'application/pdf' } as File;
+    const controller = new AbortController();
+    const result = uploadConversationMedia(
+      file,
+      '123e4567-e89b-12d3-a456-426614174000.pdf',
+      'session-token',
+      controller.signal,
+      vi.fn(),
+      { bucket: 'files' },
+    );
+    const xhr = TestXMLHttpRequest.instances[0]!;
+
+    expect(xhr.open).toHaveBeenCalledWith(
+      'POST',
+      'http://supabase.local/storage/v1/object/files/123e4567-e89b-12d3-a456-426614174000.pdf',
+    );
+    xhr.status = 201;
+    xhr.onload?.({} as ProgressEvent);
+    await expect(result).resolves.toBeUndefined();
+  });
+
   it('aborts the request when the upload is cancelled', async () => {
     vi.stubGlobal('XMLHttpRequest', TestXMLHttpRequest);
     const controller = new AbortController();

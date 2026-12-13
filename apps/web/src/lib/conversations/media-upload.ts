@@ -59,7 +59,7 @@ export function uploadConversationMedia(
   accessToken: string,
   signal: AbortSignal,
   onProgress: (progress: number) => void,
-  options: { upsert?: boolean } = {},
+  options: { bucket?: 'media' | 'files'; upsert?: boolean } = {},
 ) {
   const { url, anonKey } = getSupabaseEnv();
 
@@ -75,6 +75,7 @@ export function uploadConversationMedia(
       .map((part) => encodeURIComponent(part))
       .join('/');
     let settled = false;
+    const bucket = options.bucket ?? 'media';
 
     const finish = (error?: Error) => {
       if (settled) return;
@@ -87,7 +88,7 @@ export function uploadConversationMedia(
 
     xhr.open(
       'POST',
-      `${url.replace(/\/$/, '')}/storage/v1/object/media/${encodedPath}`,
+      `${url.replace(/\/$/, '')}/storage/v1/object/${bucket}/${encodedPath}`,
     );
     xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     xhr.setRequestHeader('apikey', anonKey);

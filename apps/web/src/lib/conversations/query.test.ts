@@ -152,6 +152,47 @@ describe('signConversationMessageMedia', () => {
     expect(message?.media_unavailable).toBe(false);
   });
 
+  it('signs unsent saved files from the private files bucket', async () => {
+    const createFileSignedUrls = vi.fn().mockResolvedValue({
+      data: [
+        {
+          path: '123e4567-e89b-12d3-a456-426614174000.pdf',
+          signedUrl: 'signed-saved-file',
+        },
+      ],
+      error: null,
+    });
+    const from = vi.fn((bucket: string) => ({
+      createSignedUrls:
+        bucket === 'files'
+          ? createFileSignedUrls
+          : vi.fn().mockResolvedValue({ data: [], error: null }),
+    }));
+    const supabase = {
+      storage: { from },
+    } as unknown as SupabaseClient<Database>;
+
+    const [message] = await signConversationMessageMedia(supabase, [
+      {
+        id: 'saved-file-message',
+        media_path: null,
+        media_status: 'ready',
+        saved_file: {
+          storage_path: '123e4567-e89b-12d3-a456-426614174000.pdf',
+          mime: 'application/pdf',
+          file_name: 'catalogo.pdf',
+        },
+      } as ConversationMessageRow,
+    ]);
+
+    expect(from).toHaveBeenCalledWith('files');
+    expect(createFileSignedUrls).toHaveBeenCalledWith(
+      ['123e4567-e89b-12d3-a456-426614174000.pdf'],
+      3600,
+    );
+    expect(message?.media_signed_url).toBe('signed-saved-file');
+  });
+
   it('prefers chat media and falls back to inventory when signing it fails', async () => {
     const createMediaSignedUrls = vi.fn().mockResolvedValue({
       data: [
@@ -245,5 +286,33 @@ describe('signConversationMessageMedia', () => {
       { download: 'Contrato original.pdf' },
     );
     expect(signedUrl).toBe('signed-download');
+  });
+
+  it('downloads a pending saved file from its private bucket', async () => {
+    const createSignedUrl = vi.fn().mockResolvedValue({
+      data: { signedUrl: 'signed-saved-download' },
+      error: null,
+    });
+    const from = vi.fn(() => ({ createSignedUrl }));
+    const supabase = {
+      storage: { from },
+    } as unknown as SupabaseClient<Database>;
+
+    await expect(
+      signConversationMessageDownloadUrl(supabase, {
+        media_path: null,
+        saved_file: {
+          storage_path: '123e4567-e89b-12d3-a456-426614174000.pdf',
+          file_name: 'catalogo-original.pdf',
+        },
+      }),
+    ).resolves.toBe('signed-saved-download');
+
+    expect(from).toHaveBeenCalledWith('files');
+    expect(createSignedUrl).toHaveBeenCalledWith(
+      '123e4567-e89b-12d3-a456-426614174000.pdf',
+      3600,
+      { download: 'catalogo-original.pdf' },
+    );
   });
 });

@@ -14,12 +14,17 @@ import {
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
 
-const { loadGalleryMock } = vi.hoisted(() => ({
+const { loadGalleryMock, loadSavedFilesMock } = vi.hoisted(() => ({
   loadGalleryMock: vi.fn().mockResolvedValue([]),
+  loadSavedFilesMock: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
   loadConversationGalleryAction: loadGalleryMock,
+}));
+
+vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
+  loadConversationSavedFilesAction: loadSavedFilesMock,
 }));
 
 afterEach(() => {

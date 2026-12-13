@@ -50,7 +50,10 @@ import {
   uploadConversationMedia,
 } from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
-import type { GallerySendItem } from '@/lib/inventory/gallery';
+import type {
+  ConversationPickerSendItem,
+  GallerySendItem,
+} from '@/lib/inventory/gallery';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -262,6 +265,60 @@ function localGalleryMessage(
     media_duration_s: null,
     media_signed_url: item.signedUrl,
     media_signed_expires_at: Date.now() + 60 * 60 * 1000,
+    optimistic: true,
+  };
+}
+
+function localPickerMessage(
+  conversation: ConversationListRow,
+  currentUserId: string,
+  currentUserName: string,
+  item: ConversationPickerSendItem,
+  clientId: string,
+  index: number,
+): ConversationMessageView {
+  if (item.selectionKind === 'photo') {
+    return localGalleryMessage(
+      conversation,
+      currentUserId,
+      currentUserName,
+      item,
+      clientId,
+      index,
+    );
+  }
+
+  return {
+    id: clientId,
+    conversation_id: conversation.id,
+    direction: 'out',
+    sender_kind: 'user',
+    sender_user_id: currentUserId,
+    type: item.type,
+    status: 'sending',
+    created_at: new Date(Date.now() + index).toISOString(),
+    client_id: clientId,
+    body: null,
+    caption: null,
+    sender: { id: currentUserId, full_name: currentUserName },
+    saved_file_id: item.savedFileId,
+    saved_file: item.storagePath
+      ? {
+          storage_path: item.storagePath,
+          mime: item.mime,
+          file_name: item.fileName,
+        }
+      : null,
+    media_path: null,
+    media_file_name: item.fileName,
+    media_mime: item.mime,
+    media_size: item.sizeBytes,
+    media_status: item.type === 'location' ? 'none' : 'ready',
+    location: item.location,
+    media_signed_url: item.signedUrl,
+    media_signed_expires_at: item.signedUrl
+      ? Date.now() + 60 * 60 * 1000
+      : undefined,
     optimistic: true,
   };
 }
@@ -672,7 +729,9 @@ export function ConversationsWorkspace({
     async (message: ConversationMessageView) => {
       const attemptKey = `${message.id}:${message.media_signed_url ?? 'initial'}`;
       if (
-        (!message.media_path && !message.source_media?.storage_path) ||
+        (!message.media_path &&
+          !message.source_media?.storage_path &&
+          !message.saved_file?.storage_path) ||
         message.conversation_id !== selectedId ||
         mediaRefreshAttemptsRef.current.has(attemptKey)
       ) {
@@ -1146,7 +1205,7 @@ export function ConversationsWorkspace({
   );
 
   const sendGallery = useCallback(
-    async (items: readonly GallerySendItem[]) => {
+    async (items: readonly ConversationPickerSendItem[]) => {
       if (
         !activeConversation ||
         activeConversation.contact?.opt_out ||
@@ -1156,7 +1215,7 @@ export function ConversationsWorkspace({
       }
 
       const optimisticMessages = items.map((item, index) =>
-        localGalleryMessage(
+        localPickerMessage(
           activeConversation,
           currentUserId,
           currentUserName,
@@ -1172,8 +1231,9 @@ export function ConversationsWorkspace({
         ),
       );
 
-      for (const message of optimisticMessages) {
+      for (const [index, message] of optimisticMessages.entries()) {
         try {
+          const item = items[index]!;
           const insert: OutboundMessageInsert = {
             conversation_id: message.conversation_id,
             client_id: message.client_id!,
@@ -1181,9 +1241,12 @@ export function ConversationsWorkspace({
             sender_kind: 'user',
             sender_user_id: currentUserId,
             status: 'queued',
-            type: 'image',
-            caption: message.caption ?? null,
-            source_media_id: message.source_media_id!,
+            type: item.selectionKind === 'photo' ? 'image' : item.type,
+            caption:
+              item.selectionKind === 'photo' ? item.caption || null : null,
+            source_media_id: item.selectionKind === 'photo' ? item.id : null,
+            saved_file_id:
+              item.selectionKind === 'photo' ? null : item.savedFileId,
             media_path: null,
           };
           const { data, error } = await supabase

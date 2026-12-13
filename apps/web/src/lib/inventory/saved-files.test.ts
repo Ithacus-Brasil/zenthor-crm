@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import {
+  countSavedFileCategories,
+  filterSavedFilesByCategory,
+  formatSavedFileSize,
+  parseMapsLink,
+  savedFileTypeLabel,
+  savedFileUploadDefaults,
+} from './saved-files';
+
+describe('saved files', () => {
+  it('parses supported Google Maps coordinate formats and rejects invalid ranges', () => {
+    expect(
+      parseMapsLink('https://maps.google.com/maps/@-23.55,-46.63,15z'),
+    ).toEqual({
+      latitude: -23.55,
+      longitude: -46.63,
+    });
+    expect(parseMapsLink('https://maps.google.com/?q=-23.55%2C-46.63')).toEqual(
+      {
+        latitude: -23.55,
+        longitude: -46.63,
+      },
+    );
+    expect(
+      parseMapsLink('https://maps.google.com/?query=-23.55%2C-46.63'),
+    ).toEqual({ latitude: -23.55, longitude: -46.63 });
+    expect(parseMapsLink('https://maps.google.com/?q=91%2C-46.63')).toBeNull();
+  });
+
+  it('counts and filters categories', () => {
+    const files = [
+      { category: 'catalog' as const },
+      { category: 'spec_sheet' as const },
+      { category: 'catalog' as const },
+      { category: 'location' as const },
+    ];
+
+    expect(countSavedFileCategories(files)).toEqual({
+      all: 4,
+      catalog: 2,
+      spec_sheet: 1,
+      video: 0,
+      location: 1,
+      other: 0,
+    });
+    expect(filterSavedFilesByCategory(files, 'catalog')).toEqual([
+      files[0],
+      files[2],
+    ]);
+  });
+
+  it('formats saved file types and sizes for the table', () => {
+    expect(
+      savedFileTypeLabel({
+        kind: 'file',
+        mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    ).toBe('Planilha');
+    expect(savedFileTypeLabel({ kind: 'location', mime: null })).toBe(
+      'Localização',
+    );
+    expect(formatSavedFileSize(4.2 * 1024 * 1024)).toBe('4,2 MB');
+    expect(formatSavedFileSize(null)).toBe('—');
+  });
+
+  it('defaults upload titles and categories from the file', () => {
+    expect(
+      savedFileUploadDefaults({
+        name: 'catálogo de verão.pdf',
+        type: 'application/pdf',
+      }),
+    ).toEqual({ title: 'catálogo de verão', category: 'catalog' });
+    expect(
+      savedFileUploadDefaults({ name: 'video.mp4', type: 'video/mp4' }),
+    ).toEqual({ title: 'video', category: 'video' });
+  });
+});

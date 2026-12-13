@@ -1,5 +1,11 @@
 import type { MediaLibrary } from './media';
 import { groupMedia, type InventoryMedia } from './media';
+import type {
+  SavedFileCategory,
+  SavedFileLocation,
+  SavedFilePickerItem,
+} from './saved-files';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 export const maxGallerySelection = 10;
 
@@ -23,6 +29,112 @@ export type GalleryMediaGroup = {
 };
 
 export type GallerySendItem = GalleryMediaItem & { caption: string };
+
+export type ConversationPickerSendItem =
+  | (GallerySendItem & { selectionKind: 'photo' })
+  | {
+      selectionKind: 'saved_file' | 'location';
+      id: string;
+      savedFileId: string;
+      title: string;
+      category: SavedFileCategory;
+      productId: string | null;
+      productLabel: string | null;
+      storagePath: string | null;
+      type: 'image' | 'video' | 'document' | 'location';
+      mime: string | null;
+      sizeBytes: number | null;
+      fileName: string | null;
+      signedUrl: string | null;
+      location: SavedFileLocation | null;
+    };
+
+export type SavedFilePickerTab = 'documents' | 'videos' | 'locations';
+
+export type SavedFilePickerGroup = {
+  key: string;
+  label: string;
+  items: SavedFilePickerItem[];
+};
+
+export function filterSavedFilesForPicker(
+  files: readonly SavedFilePickerItem[],
+  tab: SavedFilePickerTab,
+  productId = 'all',
+) {
+  return files.filter((file) => {
+    const matchesTab =
+      tab === 'documents'
+        ? file.category === 'catalog' || file.category === 'spec_sheet'
+        : tab === 'videos'
+          ? file.category === 'video'
+          : file.category === 'location' || file.category === 'other';
+    const matchesProduct =
+      productId === 'all' ||
+      file.product_id === null ||
+      file.product_id === productId;
+    return matchesTab && matchesProduct;
+  });
+}
+
+export function groupSavedFilesForPicker(
+  files: readonly SavedFilePickerItem[],
+  productLabels: ReadonlyMap<string, string>,
+): SavedFilePickerGroup[] {
+  const groups = new Map<string, SavedFilePickerGroup>();
+  for (const file of files) {
+    const key = file.product_id ?? 'all';
+    const label = file.product_id
+      ? (productLabels.get(file.product_id) ?? 'Modelo')
+      : 'Todos os modelos';
+    const group = groups.get(key) ?? { key, label, items: [] };
+    group.items.push(file);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((first, second) => {
+    if (first.key === 'all') return -1;
+    if (second.key === 'all') return 1;
+    return first.label.localeCompare(second.label, 'pt-BR');
+  });
+}
+
+export function savedFileMessageType(
+  file: Pick<SavedFilePickerItem, 'kind' | 'mime'>,
+): 'image' | 'video' | 'document' | 'location' {
+  if (file.kind === 'location') return 'location';
+  if (file.mime?.startsWith('image/')) return 'image';
+  if (file.mime?.startsWith('video/')) return 'video';
+  return 'document';
+}
+
+export function pickerSelectionCountLabel(count: number) {
+  return `${count} ${
+    count === 1
+      ? ptBR.inventory.savedFiles.selectedSingular
+      : ptBR.inventory.savedFiles.selectedPlural
+  }`;
+}
+
+export function pickerSendButtonLabel(
+  items: readonly Pick<ConversationPickerSendItem, 'selectionKind'>[],
+) {
+  const isPhotoOnly = items.every((item) => item.selectionKind === 'photo');
+  const count = items.length;
+  if (isPhotoOnly) {
+    return count === 1
+      ? ptBR.inventory.savedFiles.sendPhotosSingular
+      : ptBR.inventory.savedFiles.sendPhotosPlural.replace(
+          '{count}',
+          String(count),
+        );
+  }
+  return count === 1
+    ? ptBR.inventory.savedFiles.sendItemsSingular
+    : ptBR.inventory.savedFiles.sendItemsPlural.replace(
+        '{count}',
+        String(count),
+      );
+}
 
 export function groupGalleryMedia(library: MediaLibrary): GalleryMediaGroup[] {
   return library.flatMap((product) => {
@@ -90,7 +202,10 @@ export function shouldConfirmGallerySend(
   const selected = new Set(selectedIds);
   return groups.some(
     (group) =>
-      group.outOfStock && group.items.some((item) => selected.has(item.id)),
+      group.outOfStock &&
+      group.items.some(
+        (item) => selected.has(item.id) || selected.has(`photo:${item.id}`),
+      ),
   );
 }
 
