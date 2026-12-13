@@ -4,11 +4,18 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { createContactAction } from '@/app/(app)/contatos/actions';
 import { getCurrentUser } from '@/lib/auth/current-user';
+import { selectNewContactStage } from '@/lib/contacts/new-stage';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
-export default async function NewContactPage() {
-  const user = await getCurrentUser();
+type NewContactPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function NewContactPage({
+  searchParams,
+}: NewContactPageProps) {
+  const [rawParams, user] = await Promise.all([searchParams, getCurrentUser()]);
   const supabase = await createClient();
   const [
     productsResult,
@@ -51,9 +58,10 @@ export default async function NewContactPage() {
     profilesResult.error,
     tagsResult.error,
   ].some(Boolean);
-  const defaultStage =
-    stagesResult.data?.find((stage) => stage.system_kind === 'new_lead') ??
-    null;
+  const defaultStage = selectNewContactStage(
+    stagesResult.data ?? [],
+    rawParams.etapa,
+  );
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
