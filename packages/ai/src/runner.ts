@@ -273,6 +273,20 @@ export async function runAgentTurn({
     }
   }
 
+  if (
+    !handoff &&
+    config.settings.handoff_on_qualified &&
+    contact.name !== null &&
+    contact.city !== null &&
+    contact.modelInterest !== null
+  ) {
+    handoff = {
+      reason: 'qualified',
+      qualificationComplete: true,
+      source: 'forced_qualified',
+    };
+  }
+
   return buildTurnResult(
     processed.messages,
     finalNotes,

@@ -279,6 +279,98 @@ describe('runAgentTurn', () => {
     expect(allowedResult.messages).toContain('A scooter custa R$ 12.500.');
   });
 
+  it('forces handoff after core qualification while keeping this turn messages', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
+    ]);
+    const { run } = turn(provider, {
+      config: makeConfig({ handoff_on_qualified: true }),
+      contact: makeContact({
+        name: 'Paulo',
+        city: 'Anápolis',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+    const result = await run;
+
+    expect(result.handoff).toEqual({
+      reason: 'qualified',
+      qualificationComplete: true,
+      source: 'forced_qualified',
+    });
+    expect(result.messages).toEqual(['Olá, Paulo.']);
+  });
+
+  it('does not force a qualified handoff when it is disabled', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
+    ]);
+    const { run } = turn(provider, {
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Paulo',
+        city: 'Anápolis',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+
+    expect((await run).handoff).toBeNull();
+  });
+
+  it('does not force a qualified handoff when a core field is missing', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Paulo', city: 'Anápolis' }),
+    });
+
+    expect((await run).handoff).toBeNull();
+  });
+
+  it('preserves a tool handoff instead of replacing it with a qualified handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        {
+          id: 'call-handoff',
+          name: 'handoff',
+          arguments: JSON.stringify({
+            reason: 'human_request',
+            qualification_complete: false,
+          }),
+        },
+      ]),
+      chatResult(
+        JSON.stringify({ messages: ['Vou continuar por aqui.'], notes: [] }),
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({
+        name: 'Paulo',
+        city: 'Anápolis',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toEqual({
+      reason: 'human_request',
+      qualificationComplete: false,
+      source: 'tool',
+    });
+    expect(result.messages).toEqual(['Vou continuar por aqui.']);
+  });
+
   it('retries invalid JSON once and reports invalid_output after the retry', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult('não é JSON'),

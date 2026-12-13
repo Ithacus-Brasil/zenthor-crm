@@ -37,7 +37,7 @@ export type HandoffRequest = {
     | 'other_city'
     | 'other';
   qualificationComplete: boolean;
-  source: 'tool' | 'forced_transfer_text' | 'forced_price';
+  source: 'tool' | 'forced_transfer_text' | 'forced_price' | 'forced_qualified';
 };
 
 export type ToolExecution = {
