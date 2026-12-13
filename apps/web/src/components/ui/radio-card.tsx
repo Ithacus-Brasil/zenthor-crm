@@ -12,6 +12,7 @@ type RadioCardProps = Omit<ComponentProps<'fieldset'>, 'onChange' | 'value'> & {
   name: string;
   onValueChange: (value: string) => void;
   options: RadioCardOption[];
+  required?: boolean;
   value: string;
 };
 
@@ -21,6 +22,7 @@ function RadioCard({
   name,
   onValueChange,
   options,
+  required = false,
   value,
   ...props
 }: RadioCardProps) {
@@ -39,6 +41,7 @@ function RadioCard({
             className="peer sr-only"
             name={name}
             onChange={() => onValueChange(option.value)}
+            required={required}
             type="radio"
             value={option.value}
           />

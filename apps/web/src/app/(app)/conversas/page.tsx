@@ -2,6 +2,7 @@ import { ConversationsWorkspace } from '@/components/conversations/conversations
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { parseConversationFilters } from '@/lib/conversations/filters';
 import { loadConversationWorkspaceData } from '@/lib/conversations/page-data';
+import { fetchConversationMessages } from '@/lib/conversations/query';
 import { createClient } from '@/lib/supabase/server';
 
 type ConversasPageProps = {
@@ -13,8 +14,26 @@ export default async function ConversasPage({
 }: ConversasPageProps) {
   const [rawParams, user] = await Promise.all([searchParams, getCurrentUser()]);
   const filters = parseConversationFilters(rawParams);
+  const requestedConversationId = Array.isArray(rawParams.c)
+    ? rawParams.c[0]
+    : rawParams.c;
   const supabase = await createClient();
-  const data = await loadConversationWorkspaceData(supabase, filters, user.id);
+  const data = await loadConversationWorkspaceData(
+    supabase,
+    filters,
+    user.id,
+    requestedConversationId,
+  );
+  const [messagePage, storeSettings] = data.selected
+    ? await Promise.all([
+        fetchConversationMessages(supabase, data.selected.id).catch(() => null),
+        supabase
+          .from('store_settings')
+          .select('store_name')
+          .eq('id', 1)
+          .maybeSingle(),
+      ])
+    : [null, null];
 
   return (
     <ConversationsWorkspace
@@ -23,19 +42,19 @@ export default async function ConversasPage({
       currentUserName={user.fullName}
       currentUserRoleKey={user.roleKey}
       filters={filters}
-      hasMoreMessages={false}
+      hasMoreMessages={messagePage?.hasMore ?? false}
       hasMoreRows={data.hasMore}
-      initialMessageCursor={null}
-      initialMessages={[]}
+      initialMessageCursor={messagePage?.cursor ?? null}
+      initialMessages={messagePage?.rows ?? []}
       loadError={data.loadError}
-      messageLoadError={false}
+      messageLoadError={data.selected !== null && messagePage === null}
       profiles={data.profiles}
       products={data.products}
       rowCursor={data.cursor}
       rows={data.rows}
-      selectedConversation={null}
+      selectedConversation={data.selected}
       stages={data.stages}
-      storeName={null}
+      storeName={storeSettings?.data?.store_name ?? null}
       tags={data.tags}
       unreadCount={data.unreadCount}
       otherUnreadCount={data.otherUnreadCount}

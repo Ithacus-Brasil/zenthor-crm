@@ -1,0 +1,742 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Plus, Search, X, XCircle } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
+import { moveContactStageAction } from '@/app/(app)/pipeline/actions';
+import { LostDialog } from '@/components/pipeline/lost-dialog';
+import { WonDialog } from '@/components/pipeline/won-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { LeadCard } from '@/components/ui/lead-card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  countPipelineCards,
+  groupPipelineCards,
+  nextActionLabel,
+  stalledDays,
+} from '@/lib/pipeline/board';
+import type { PipelineCardData, PipelineData } from '@/lib/pipeline/page-data';
+import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
+
+type FilterKey = 'q' | 'responsavel' | 'origem' | 'modelo' | 'etiqueta';
+type DialogState =
+  | { type: 'won'; contact: PipelineCardData }
+  | { type: 'lost'; contact: PipelineCardData }
+  | null;
+
+const filterKeys: FilterKey[] = [
+  'q',
+  'responsavel',
+  'origem',
+  'modelo',
+  'etiqueta',
+];
+
+function countLabel(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function PipelineBoard({ data }: { data: PipelineData }) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [cards, setCards] = useState(data.openCards);
+  const [wonCards, setWonCards] = useState(data.wonCards);
+  const [reasonCounts, setReasonCounts] = useState(data.lostReasonCounts);
+  const [openCount, setOpenCount] = useState(data.openCount);
+  const [salesCount, setSalesCount] = useState(data.salesThisMonthCount);
+  const [expandedStages, setExpandedStages] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [searchValue, setSearchValue] = useState(data.filters.q ?? '');
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const dragContactId = useRef<string | null>(null);
+  const dragActive = useRef(false);
+  const dialogActive = useRef(false);
+  const refreshQueued = useRef(false);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setCards(data.openCards);
+    setWonCards(data.wonCards);
+    setReasonCounts(data.lostReasonCounts);
+    setOpenCount(data.openCount);
+    setSalesCount(data.salesThisMonthCount);
+    setSearchValue(data.filters.q ?? '');
+  }, [data]);
+
+  const scheduleRefresh = useCallback(() => {
+    if (dragActive.current || dialogActive.current) {
+      refreshQueued.current = true;
+      return;
+    }
+
+    if (refreshTimer.current) clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => {
+      refreshQueued.current = false;
+      router.refresh();
+    }, 500);
+  }, [router]);
+
+  const flushQueuedRefresh = useCallback(() => {
+    if (refreshQueued.current) scheduleRefresh();
+  }, [scheduleRefresh]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('pipeline-board')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'contacts' },
+        scheduleRefresh,
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'conversations' },
+        scheduleRefresh,
+      )
+      .subscribe();
+
+    return () => {
+      if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      void supabase.removeChannel(channel);
+    };
+  }, [scheduleRefresh, supabase]);
+
+  useEffect(
+    () => () => {
+      if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    },
+    [],
+  );
+
+  const currentFilters = {
+    q: data.filters.q ?? '',
+    responsavel: data.filters.responsavel ?? '',
+    origem: data.filters.origem ?? '',
+    modelo: data.filters.modelo ?? '',
+    etiqueta: data.filters.etiqueta ?? '',
+  };
+
+  function hrefFor(phase = data.phase, key?: FilterKey, value?: string) {
+    const params = new URLSearchParams({
+      fase: phase === 'pre-vendas' ? 'pre-vendas' : 'vendas',
+    });
+    const nextFilters = { ...currentFilters };
+    if (key) nextFilters[key] = value === 'all' ? '' : (value ?? '');
+    for (const filterKey of filterKeys) {
+      if (nextFilters[filterKey]) {
+        params.set(filterKey, nextFilters[filterKey]);
+      }
+    }
+    return `/pipeline?${params.toString()}`;
+  }
+
+  function updateFilter(key: FilterKey, value: string) {
+    router.push(hrefFor(data.phase, key, value), { scroll: false });
+  }
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    updateFilter('q', searchValue.trim());
+  }
+
+  function showError(message: string) {
+    setErrorBanner(message);
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    bannerTimer.current = setTimeout(() => setErrorBanner(null), 6000);
+  }
+
+  function openDialog(type: 'won' | 'lost', contact: PipelineCardData) {
+    dialogActive.current = true;
+    setDialog({ type, contact });
+  }
+
+  function closeDialog() {
+    dialogActive.current = false;
+    setDialog(null);
+    flushQueuedRefresh();
+  }
+
+  async function moveCard(contactId: string, nextStageId: string) {
+    const card = cards.find(({ id }) => id === contactId);
+    if (!card || card.stageId === nextStageId || isMoving) return;
+
+    setIsMoving(true);
+    setCards((current) =>
+      current.map((item) =>
+        item.id === contactId ? { ...item, stageId: nextStageId } : item,
+      ),
+    );
+    try {
+      const result = await moveContactStageAction(contactId, nextStageId);
+      if (!result?.ok) {
+        setCards((current) =>
+          current.map((item) =>
+            item.id === contactId ? { ...item, stageId: card.stageId } : item,
+          ),
+        );
+        showError(result?.error ?? 'Não foi possível mover o negócio.');
+        return;
+      }
+      router.refresh();
+    } catch {
+      setCards((current) =>
+        current.map((item) =>
+          item.id === contactId ? { ...item, stageId: card.stageId } : item,
+        ),
+      );
+      showError('Não foi possível mover o negócio.');
+    } finally {
+      setIsMoving(false);
+    }
+  }
+
+  function handleWonSuccess(
+    contact: PipelineCardData,
+    dateLabel: string,
+    soldThisMonth: boolean,
+  ) {
+    const wonStage = data.stages.find(
+      ({ system_kind }) => system_kind === 'won',
+    );
+    setCards((current) => current.filter(({ id }) => id !== contact.id));
+    setOpenCount((count) => Math.max(0, count - 1));
+    if (wonStage && soldThisMonth) {
+      setSalesCount((count) => count + 1);
+      setWonCards((current) => [
+        {
+          ...contact,
+          stageId: wonStage.id,
+          wonDateLabel: dateLabel,
+        },
+        ...current.filter(({ id }) => id !== contact.id),
+      ]);
+    }
+    closeDialog();
+    router.refresh();
+  }
+
+  function handleLostSuccess(contact: PipelineCardData, reasonId: string) {
+    setCards((current) => current.filter(({ id }) => id !== contact.id));
+    setOpenCount((count) => Math.max(0, count - 1));
+    const reason = data.lostReasons.find(({ id }) => id === reasonId);
+    if (reason) {
+      setReasonCounts((current) => {
+        const existing = current.find(({ id }) => id === reasonId);
+        const updated = existing
+          ? current.map((entry) =>
+              entry.id === reasonId
+                ? { ...entry, count: entry.count + 1 }
+                : entry,
+            )
+          : [
+              ...current,
+              {
+                id: reason.id,
+                label: reason.label,
+                position: reason.position,
+                count: 1,
+              },
+            ];
+        return updated.sort(
+          (left, right) =>
+            right.count - left.count || left.position - right.position,
+        );
+      });
+    }
+    closeDialog();
+    router.refresh();
+  }
+
+  function handleDragStart(contactId: string, event: DragEvent<HTMLElement>) {
+    dragContactId.current = contactId;
+    dragActive.current = true;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', contactId);
+  }
+
+  function handleDragEnd() {
+    dragContactId.current = null;
+    dragActive.current = false;
+    setDropTarget(null);
+    flushQueuedRefresh();
+  }
+
+  function handleDrop(
+    event: DragEvent<HTMLElement>,
+    target: 'won' | 'lost' | string,
+  ) {
+    event.preventDefault();
+    const contactId =
+      event.dataTransfer.getData('text/plain') || dragContactId.current;
+    const card = cards.find(({ id }) => id === contactId);
+    if (!card) return;
+
+    if (target === 'won' || target === 'lost') {
+      openDialog(target, card);
+    } else if (target !== card.stageId) {
+      void moveCard(card.id, target);
+    }
+    setDropTarget(null);
+  }
+
+  function dropTargetProps(target: 'won' | 'lost' | string) {
+    return {
+      onDragOver: (event: DragEvent<HTMLElement>) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setDropTarget(target);
+      },
+      onDrop: (event: DragEvent<HTMLElement>) => handleDrop(event, target),
+    };
+  }
+
+  const columns = data.stages.filter(
+    (stage) =>
+      stage.phase === (data.phase === 'pre-vendas' ? 'presales' : 'sales') &&
+      stage.system_kind !== 'won' &&
+      stage.system_kind !== 'lost',
+  );
+  const cardsByStage = groupPipelineCards(cards);
+  const stageCounts = countPipelineCards(cards);
+  const wonStage = data.stages.find(({ system_kind }) => system_kind === 'won');
+  const lostTotal = reasonCounts.reduce((sum, reason) => sum + reason.count, 0);
+  const sourceOptions = Object.entries(ptBR.settings.sources.groups) as [
+    string,
+    string,
+  ][];
+  const wonDialog = dialog?.type === 'won' ? dialog : null;
+  const lostDialog = dialog?.type === 'lost' ? dialog : null;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-5">
+          <h1 className="text-[24px] leading-8 font-semibold text-marinho">
+            Pipeline
+          </h1>
+          <nav
+            aria-label="Fase do pipeline"
+            className="inline-flex rounded-control bg-faixa p-1"
+          >
+            <Link
+              aria-current={data.phase === 'pre-vendas' ? 'page' : undefined}
+              className={cn(
+                'rounded-control px-3 py-1.5 text-body transition-colors',
+                data.phase === 'pre-vendas'
+                  ? 'bg-branco font-semibold text-marinho shadow-sm'
+                  : 'text-texto2 hover:text-marinho',
+              )}
+              href={hrefFor('pre-vendas')}
+            >
+              Pré-vendas
+            </Link>
+            <Link
+              aria-current={data.phase === 'vendas' ? 'page' : undefined}
+              className={cn(
+                'rounded-control px-3 py-1.5 text-body transition-colors',
+                data.phase === 'vendas'
+                  ? 'bg-branco font-semibold text-marinho shadow-sm'
+                  : 'text-texto2 hover:text-marinho',
+              )}
+              href={hrefFor('vendas')}
+            >
+              Vendas
+            </Link>
+          </nav>
+        </div>
+        <Button asChild>
+          <Link href="/contatos/novo">Novo lead</Link>
+        </Button>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <form
+          className="relative min-w-56 flex-1 sm:max-w-xs"
+          onSubmit={submitSearch}
+        >
+          <Search
+            aria-hidden="true"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
+            size={16}
+          />
+          <Input
+            aria-label="Buscar lead"
+            className="pl-9"
+            onChange={(event) => setSearchValue(event.target.value)}
+            placeholder="Buscar lead"
+            value={searchValue}
+          />
+        </form>
+        {data.canViewAll ? (
+          <Select
+            onValueChange={(value) => updateFilter('responsavel', value)}
+            value={currentFilters.responsavel || 'all'}
+          >
+            <SelectTrigger
+              aria-label="Responsável"
+              className="h-9 min-w-36 w-auto"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Responsável: todos</SelectItem>
+              <SelectItem value="eu">Meus</SelectItem>
+              <SelectItem value="ia">IA</SelectItem>
+              <SelectItem value="nenhum">Sem responsável</SelectItem>
+              {data.profileOptions.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {profile.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+        <Select
+          onValueChange={(value) => updateFilter('origem', value)}
+          value={currentFilters.origem || 'all'}
+        >
+          <SelectTrigger aria-label="Origem" className="h-9 min-w-32 w-auto">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Origem: todas</SelectItem>
+            {sourceOptions.map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          onValueChange={(value) => updateFilter('modelo', value)}
+          value={currentFilters.modelo || 'all'}
+        >
+          <SelectTrigger aria-label="Modelo" className="h-9 min-w-32 w-auto">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Modelo: todos</SelectItem>
+            {data.products.map((product) => (
+              <SelectItem key={product.id} value={product.id}>
+                {product.brand} {product.model}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          onValueChange={(value) => updateFilter('etiqueta', value)}
+          value={currentFilters.etiqueta || 'all'}
+        >
+          <SelectTrigger aria-label="Etiqueta" className="h-9 min-w-32 w-auto">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Etiqueta: todas</SelectItem>
+            {data.tagOptions.map((tag) => (
+              <SelectItem key={tag.id} value={tag.id}>
+                {tag.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <section aria-label="Resumo do pipeline" className="space-y-1">
+        <p className="text-body font-semibold text-marinho">
+          {countLabel(openCount, 'negócio aberto', 'negócios abertos')}
+          {data.phase === 'vendas'
+            ? ` · ${countLabel(salesCount, 'venda no mês', 'vendas no mês')}`
+            : ''}
+        </p>
+        {data.reachedOpenLimit ? (
+          <p className="text-meta text-texto2">
+            Mostrando os 500 mais recentes — use os filtros
+          </p>
+        ) : null}
+      </section>
+
+      {errorBanner ? (
+        <div
+          className="flex items-center justify-between gap-3 rounded-control border border-alerta/25 bg-alerta/8 px-3 py-2 text-body text-alerta"
+          role="alert"
+        >
+          <span>{errorBanner}</span>
+          <button
+            aria-label="Fechar aviso"
+            className="rounded-control p-1 hover:bg-alerta/10"
+            onClick={() => setErrorBanner(null)}
+            type="button"
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        aria-label="Colunas do pipeline"
+        className="flex min-h-[28rem] items-start gap-3 overflow-x-auto pb-3"
+      >
+        {columns.map((stage) => {
+          const stageCards = cardsByStage.get(stage.id) ?? [];
+          const expanded = expandedStages.has(stage.id);
+          const visibleCards = expanded ? stageCards : stageCards.slice(0, 20);
+          const remaining = Math.max(
+            0,
+            stageCards.length - visibleCards.length,
+          );
+
+          return (
+            <section
+              aria-label={stage.name}
+              className={cn(
+                'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
+                dropTarget === stage.id && 'ring-2 ring-marinho',
+              )}
+              key={stage.id}
+              {...dropTargetProps(stage.id)}
+            >
+              <header className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="flex min-w-0 items-center gap-2 truncate text-label">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full bg-marinho"
+                  />
+                  <span className="truncate">{stage.name}</span>
+                  <span className="text-meta font-normal text-texto2">
+                    {stageCounts.get(stage.id) ?? 0}
+                  </span>
+                </h2>
+                <Button
+                  aria-label={`Novo lead em ${stage.name}`}
+                  asChild
+                  className="size-7 shrink-0"
+                  size="icon"
+                  variant="ghost"
+                >
+                  <Link
+                    href={`/contatos/novo?etapa=${encodeURIComponent(stage.id)}`}
+                  >
+                    <Plus aria-hidden="true" size={16} />
+                  </Link>
+                </Button>
+              </header>
+              <div className="flex flex-1 flex-col gap-2">
+                {visibleCards.map((card) => (
+                  <LeadCard
+                    assigneeKind={
+                      card.assigneeKind === 'ai'
+                        ? 'ai'
+                        : card.assigneeKind === 'user'
+                          ? 'user'
+                          : 'none'
+                    }
+                    assigneeName={card.assigneeName}
+                    className="cursor-grab active:cursor-grabbing"
+                    contactId={card.id}
+                    conversationId={card.conversation?.id}
+                    currentStageId={card.stageId}
+                    draggable={!isMoving}
+                    key={card.id}
+                    model={card.model}
+                    name={card.name}
+                    nextAction={nextActionLabel(
+                      card.conversation?.lastMessageDirection ?? null,
+                      card.conversation?.lastMessageAt ?? null,
+                    )}
+                    onDragEnd={handleDragEnd}
+                    onDragStart={(event) => handleDragStart(card.id, event)}
+                    onMarkLost={() => openDialog('lost', card)}
+                    onMarkWon={() => openDialog('won', card)}
+                    onMoveStage={(stageId) => void moveCard(card.id, stageId)}
+                    source={card.sourceLabel}
+                    stages={data.stages}
+                    stagnantDays={stalledDays(card.stageEnteredAt) ?? undefined}
+                    unreadCount={card.conversation?.unreadCount ?? 0}
+                  />
+                ))}
+                {stageCards.length === 0 ? (
+                  <p className="px-1 py-3 text-meta text-texto2">
+                    Nenhum negócio nesta etapa
+                  </p>
+                ) : null}
+                {remaining > 0 ? (
+                  <button
+                    className="rounded-control px-2 py-2 text-left text-meta font-medium text-marinho hover:bg-faixa"
+                    onClick={() =>
+                      setExpandedStages((current) => {
+                        const next = new Set(current);
+                        next.add(stage.id);
+                        return next;
+                      })
+                    }
+                    type="button"
+                  >
+                    + {remaining} negócios
+                  </button>
+                ) : expanded && stageCards.length > 20 ? (
+                  <button
+                    className="rounded-control px-2 py-2 text-left text-meta font-medium text-marinho hover:bg-faixa"
+                    onClick={() =>
+                      setExpandedStages((current) => {
+                        const next = new Set(current);
+                        next.delete(stage.id);
+                        return next;
+                      })
+                    }
+                    type="button"
+                  >
+                    Mostrar menos
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          );
+        })}
+
+        {data.phase === 'vendas' && wonStage ? (
+          <section
+            aria-label="Ganho"
+            className={cn(
+              'flex min-h-[26rem] min-w-[240px] flex-1 flex-col rounded-card bg-verde/8 p-3',
+              dropTarget === 'won' && 'ring-2 ring-verde',
+            )}
+            {...dropTargetProps('won')}
+          >
+            <header className="mb-3 flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-verde"
+              />
+              <h2 className="text-label">Ganho</h2>
+              <span className="text-meta text-texto2">{wonCards.length}</span>
+            </header>
+            <div className="flex flex-col gap-2">
+              {wonCards.map((card) => (
+                <LeadCard
+                  assigneeKind={
+                    card.assigneeKind === 'ai'
+                      ? 'ai'
+                      : card.assigneeKind === 'user'
+                        ? 'user'
+                        : 'none'
+                  }
+                  assigneeName={card.assigneeName}
+                  contactId={card.id}
+                  conversationId={card.conversation?.id}
+                  key={card.id}
+                  model={card.model}
+                  name={card.name}
+                  source={card.sourceLabel}
+                  wonDateLabel={card.wonDateLabel}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {data.lostStageId ? (
+          <section
+            aria-label="Perdido"
+            className={cn(
+              'flex min-h-[26rem] w-[200px] shrink-0 flex-col rounded-card border border-fio bg-branco p-3',
+              dropTarget === 'lost' && 'ring-2 ring-alerta',
+            )}
+            {...dropTargetProps('lost')}
+          >
+            <header className="mb-3 flex items-center gap-2">
+              <XCircle
+                aria-hidden="true"
+                className="shrink-0 text-alerta"
+                size={16}
+              />
+              <h2 className="text-label">Perdido</h2>
+              <span className="text-meta text-texto2">{lostTotal}</span>
+            </header>
+            <p className="mb-3 text-meta text-texto2">
+              Motivo é obrigatório ao marcar perdido.
+            </p>
+            <ul className="space-y-2">
+              {reasonCounts.map((reason) => (
+                <li
+                  className="flex items-center justify-between gap-2 border-b border-fio py-2 text-meta last:border-b-0"
+                  key={reason.id}
+                >
+                  <span className="min-w-0 truncate text-texto2">
+                    {reason.label}
+                  </span>
+                  <span className="font-semibold text-marinho">
+                    {reason.count}
+                  </span>
+                </li>
+              ))}
+              {reasonCounts.length === 0 ? (
+                <li className="text-meta text-texto2">
+                  Nenhuma perda neste mês
+                </li>
+              ) : null}
+            </ul>
+            <Link
+              className="mt-auto pt-6 text-meta font-semibold text-marinho hover:underline"
+              href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
+            >
+              Lista de retomada →
+            </Link>
+          </section>
+        ) : null}
+      </div>
+
+      {wonDialog ? (
+        <WonDialog
+          contact={wonDialog.contact}
+          key={wonDialog.contact.id}
+          onOpenChange={(open) => {
+            if (!open) closeDialog();
+          }}
+          onSuccess={(dateLabel, soldThisMonth) =>
+            handleWonSuccess(wonDialog.contact, dateLabel, soldThisMonth)
+          }
+          open
+          products={data.products}
+        />
+      ) : null}
+      {lostDialog ? (
+        <LostDialog
+          contact={lostDialog.contact}
+          key={lostDialog.contact.id}
+          onOpenChange={(open) => {
+            if (!open) closeDialog();
+          }}
+          onSuccess={(reasonId) =>
+            handleLostSuccess(lostDialog.contact, reasonId)
+          }
+          open
+          products={data.products}
+          reasons={data.lostReasons}
+        />
+      ) : null}
+    </div>
+  );
+}

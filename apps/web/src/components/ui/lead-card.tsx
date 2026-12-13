@@ -1,51 +1,250 @@
-import { Clock3 } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Clock3, Ellipsis, MessageCircle } from 'lucide-react';
+import type { DragEvent } from 'react';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/tag';
 import { cn } from '@/lib/utils';
 
-type LeadCardProps = {
-  assigneeName: string;
-  className?: string;
-  model: string;
+type LeadCardStage = {
+  id: string;
   name: string;
-  nextAction: string;
-  source: string;
+  phase: 'presales' | 'sales';
+  system_kind: string | null;
+};
+
+type LeadCardProps = {
+  assigneeName?: string | null;
+  assigneeKind?: 'none' | 'ai' | 'user';
+  className?: string;
+  contactId?: string;
+  conversationId?: string | null;
+  currentStageId?: string;
+  draggable?: boolean;
+  model?: string | null;
+  name: string;
+  nextAction?: string;
+  onDragEnd?: () => void;
+  onDragStart?: (event: DragEvent<HTMLElement>) => void;
+  onMarkLost?: () => void;
+  onMarkWon?: () => void;
+  onMoveStage?: (stageId: string) => void;
+  source?: string | null;
   stagnantDays?: number;
+  stages?: LeadCardStage[];
+  unreadCount?: number;
+  wonDateLabel?: string;
 };
 
 function LeadCard({
   assigneeName,
+  assigneeKind,
   className,
+  contactId,
+  conversationId,
+  currentStageId,
+  draggable = false,
   model,
   name,
   nextAction,
   source,
   stagnantDays,
+  onDragEnd,
+  onDragStart,
+  onMarkLost,
+  onMarkWon,
+  onMoveStage,
+  stages = [],
+  unreadCount = 0,
+  wonDateLabel,
 }: LeadCardProps) {
-  return (
-    <article
-      className={cn(
-        'rounded-leadcard border border-fio bg-branco p-[14px]',
-        className,
-      )}
-      data-slot="lead-card"
-    >
+  const content = (
+    <>
       <header className="flex items-center justify-between gap-2">
         <h3 className="min-w-0 truncate text-label">{name}</h3>
-        <Avatar name={assigneeName} size={26} />
+        {assigneeKind === 'ai' ? (
+          <Avatar className="bg-marinho text-branco" name="IA" size={26} />
+        ) : assigneeKind === 'user' && assigneeName ? (
+          <Avatar name={assigneeName} size={26} />
+        ) : assigneeName ? (
+          <Avatar name={assigneeName} size={26} />
+        ) : null}
       </header>
-      <div className="mt-2 flex min-w-0 items-center gap-2">
-        <Tag>{model}</Tag>
-        <span className="truncate text-meta">{source}</span>
-      </div>
-      <p className="mt-3 flex items-center gap-2 text-[13px] text-marinho">
-        <Clock3 aria-hidden="true" size={14} strokeWidth={2} />
-        <span>{nextAction}</span>
-      </p>
-      {stagnantDays !== undefined ? (
+      {model || source ? (
+        <div className="mt-2 flex min-w-0 items-center gap-2">
+          {model ? <Tag>{model}</Tag> : null}
+          {source ? <span className="truncate text-meta">{source}</span> : null}
+        </div>
+      ) : null}
+      {wonDateLabel ? (
+        <p className="mt-3 flex items-center gap-2 text-[13px] text-marinho">
+          <Clock3 aria-hidden="true" size={14} strokeWidth={2} />
+          <span>{wonDateLabel}</span>
+        </p>
+      ) : nextAction ? (
+        <div className="mt-3 flex min-w-0 items-center gap-2 text-[13px] text-marinho">
+          <Clock3
+            aria-hidden="true"
+            className="shrink-0"
+            size={14}
+            strokeWidth={2}
+          />
+          <span className="min-w-0 truncate">{nextAction}</span>
+          {unreadCount > 0 ? (
+            <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-0.5 text-[11px] font-semibold text-branco">
+              {unreadCount}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {stagnantDays !== undefined && !wonDateLabel ? (
         <p className="mt-2 inline-flex rounded-tag bg-alerta/8 px-2 py-1 text-[11px] font-medium text-alerta">
           {stagnantDays} dias parado
         </p>
+      ) : null}
+    </>
+  );
+
+  const hasActions =
+    Boolean(conversationId) ||
+    Boolean(onMoveStage) ||
+    Boolean(onMarkWon) ||
+    Boolean(onMarkLost);
+
+  return (
+    <article
+      className={cn(
+        'relative rounded-leadcard border border-fio bg-branco p-[14px] transition-colors',
+        className,
+      )}
+      data-slot="lead-card"
+      draggable={draggable}
+      onDragEnd={onDragEnd}
+      onDragStart={onDragStart}
+    >
+      {contactId ? (
+        <Link
+          className={cn(
+            'block rounded-control outline-none focus-visible:ring-2 focus-visible:ring-marinho',
+            hasActions && 'pr-8',
+          )}
+          href={`/contatos/${contactId}`}
+        >
+          {content}
+        </Link>
+      ) : (
+        content
+      )}
+      {hasActions ? (
+        <div className="absolute right-2 top-2 flex items-center gap-1">
+          {conversationId ? (
+            <Button
+              aria-label="Abrir conversa"
+              asChild
+              className="size-7"
+              onDragStart={(event) => event.preventDefault()}
+              size="icon"
+              variant="ghost"
+            >
+              <Link href={`/conversas?c=${encodeURIComponent(conversationId)}`}>
+                <MessageCircle aria-hidden="true" size={14} strokeWidth={2} />
+              </Link>
+            </Button>
+          ) : null}
+          {onMoveStage || onMarkWon || onMarkLost ? (
+            <details
+              className="relative"
+              onDragStart={(event) => event.preventDefault()}
+            >
+              <summary
+                aria-label="Mover para"
+                className="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-texto2 hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho [&::-webkit-details-marker]:hidden"
+              >
+                <Ellipsis aria-hidden="true" size={18} strokeWidth={2} />
+              </summary>
+              <div className="absolute right-0 top-full z-30 mt-1 max-h-72 min-w-52 overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating">
+                <p className="px-2 py-1.5 text-meta">Mover para…</p>
+                {(['presales', 'sales'] as const).map((phase) => {
+                  const phaseStages = stages.filter(
+                    (stage) =>
+                      stage.phase === phase &&
+                      stage.system_kind !== 'won' &&
+                      stage.system_kind !== 'lost',
+                  );
+                  if (phaseStages.length === 0) return null;
+
+                  return (
+                    <div key={phase}>
+                      <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-texto2">
+                        {phase === 'presales' ? 'Pré-vendas' : 'Vendas'}
+                      </p>
+                      {phaseStages.map((stage) => (
+                        <button
+                          aria-current={
+                            stage.id === currentStageId ? 'true' : undefined
+                          }
+                          className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa disabled:cursor-default disabled:opacity-60"
+                          disabled={stage.id === currentStageId}
+                          key={stage.id}
+                          onClick={(event) => {
+                            event.currentTarget
+                              .closest('details')
+                              ?.removeAttribute('open');
+                            onMoveStage?.(stage.id);
+                          }}
+                          type="button"
+                        >
+                          <Check
+                            aria-hidden="true"
+                            className={cn(
+                              'size-3.5',
+                              stage.id === currentStageId
+                                ? 'opacity-100'
+                                : 'opacity-0',
+                            )}
+                          />
+                          {stage.name}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })}
+                {onMarkWon || onMarkLost ? (
+                  <div className="mt-1 border-t border-fio pt-1">
+                    {onMarkWon ? (
+                      <button
+                        className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
+                        onClick={(event) => {
+                          event.currentTarget
+                            .closest('details')
+                            ?.removeAttribute('open');
+                          onMarkWon();
+                        }}
+                        type="button"
+                      >
+                        Marcar como ganho
+                      </button>
+                    ) : null}
+                    {onMarkLost ? (
+                      <button
+                        className="w-full rounded-control px-2 py-1.5 text-left text-body text-marinho hover:bg-faixa"
+                        onClick={(event) => {
+                          event.currentTarget
+                            .closest('details')
+                            ?.removeAttribute('open');
+                          onMarkLost();
+                        }}
+                        type="button"
+                      >
+                        Marcar como perdido
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+        </div>
       ) : null}
     </article>
   );
