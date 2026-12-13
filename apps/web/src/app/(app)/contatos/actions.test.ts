@@ -2,29 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { updateContactStageAction } from './actions';
 
-const {
-  contactQuery,
-  createClient,
-  from,
-  revalidatePath,
-  rpc,
-} = vi.hoisted(() => {
-  const contactQuery = {
-    eq: vi.fn(),
-    maybeSingle: vi.fn(),
-    select: vi.fn(),
-  };
-  contactQuery.eq.mockReturnValue(contactQuery);
-  contactQuery.select.mockReturnValue(contactQuery);
+const { contactQuery, createClient, from, revalidatePath, rpc } = vi.hoisted(
+  () => {
+    const contactQuery = {
+      eq: vi.fn(),
+      maybeSingle: vi.fn(),
+      select: vi.fn(),
+    };
+    contactQuery.eq.mockReturnValue(contactQuery);
+    contactQuery.select.mockReturnValue(contactQuery);
 
-  return {
-    contactQuery,
-    createClient: vi.fn(),
-    from: vi.fn(() => contactQuery),
-    revalidatePath: vi.fn(),
-    rpc: vi.fn(),
-  };
-});
+    return {
+      contactQuery,
+      createClient: vi.fn(),
+      from: vi.fn(() => contactQuery),
+      revalidatePath: vi.fn(),
+      rpc: vi.fn(),
+    };
+  },
+);
 
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -77,11 +73,11 @@ describe('updateContactStageAction', () => {
 
   it('skips the RPC when the selected stage is unchanged', async () => {
     contactQuery.maybeSingle.mockResolvedValue({
-      data: { stage_id: 'stage-lost' },
+      data: { stage_id: stageId },
       error: null,
     });
     const formData = new FormData();
-    formData.set('stage_id', 'stage-lost');
+    formData.set('stage_id', stageId);
 
     const result = await updateContactStageAction(contactId, null, formData);
 

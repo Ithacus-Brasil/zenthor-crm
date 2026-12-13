@@ -72,9 +72,9 @@ describe('ContactStageForm', () => {
     await waitFor(() => {
       expect(updateContactStageAction).toHaveBeenCalledOnce();
     });
-    expect(
-      updateContactStageAction.mock.calls[0]?.[1].get('stage_id'),
-    ).toBe('stage-lost');
+    expect(updateContactStageAction.mock.calls[0]?.[2].get('stage_id')).toBe(
+      'stage-lost',
+    );
 
     await user.click(trigger);
     await user.click(screen.getByRole('option', { name: 'Qualificado' }));
