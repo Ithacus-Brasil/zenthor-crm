@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   nextTaskDueAt,
+  preferredTaskConversationId,
   resolveTaskMessage,
   taskVisitTimeLabel,
   taskCounters,
   taskDueLabel,
   taskOriginLabel,
+  taskConversationMatches,
   taskSection,
   indexNextScheduledVisitTimes,
 } from './tasks';
@@ -39,6 +41,39 @@ describe('task message visit time', () => {
         ['contact-2', '2026-12-12T13:30:00.000Z'],
       ]),
     );
+  });
+});
+
+describe('task conversations', () => {
+  it('prefers sales and falls back to the newest conversation in any inbox', () => {
+    expect(
+      preferredTaskConversationId([
+        { id: 'other-newest', inbox: 'other' },
+        { id: 'sales-older', inbox: 'sales' },
+      ]),
+    ).toBe('sales-older');
+    expect(
+      preferredTaskConversationId([{ id: 'other-newest', inbox: 'other' }]),
+    ).toBe('other-newest');
+    expect(preferredTaskConversationId([])).toBeNull();
+  });
+
+  it('allows the task draft only on the preferred contact conversation', () => {
+    const otherOnly = [{ id: 'other-1', inbox: 'other' as const }];
+    const withSales = [
+      { id: 'other-1', inbox: 'other' as const },
+      { id: 'sales-1', inbox: 'sales' as const },
+    ];
+
+    expect(
+      taskConversationMatches('contact-1', 'contact-1', 'other-1', otherOnly),
+    ).toBe(true);
+    expect(
+      taskConversationMatches('contact-1', 'contact-1', 'other-1', withSales),
+    ).toBe(false);
+    expect(
+      taskConversationMatches('contact-1', 'contact-2', 'other-1', otherOnly),
+    ).toBe(false);
   });
 });
 

@@ -8,7 +8,10 @@ import {
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import type { PipelineLostReasonOption } from '@/lib/pipeline/page-data';
 import { taskIdSchema } from '@/lib/tasks/schemas';
-import { indexNextScheduledVisitTimes } from '@/lib/tasks/tasks';
+import {
+  indexNextScheduledVisitTimes,
+  preferredTaskConversationId,
+} from '@/lib/tasks/tasks';
 
 type TaskRow = Database['public']['Tables']['tasks']['Row'];
 
@@ -336,9 +339,8 @@ export async function loadTaskPageData(
       contactIds.length > 0
         ? supabase
             .from('conversations')
-            .select('id, contact_id, created_at')
+            .select('id, contact_id, created_at, inbox')
             .in('contact_id', contactIds)
-            .eq('inbox', 'sales')
             .order('created_at', { ascending: false })
         : Promise.resolve({ data: [], error: null }),
       contactIds.length > 0
@@ -365,10 +367,19 @@ export async function loadTaskPageData(
     (stageResult.data ?? []).map(({ id, name }) => [id, name]),
   );
   const conversationIds = new Map<string, string>();
+  const conversationsByContact = new Map<
+    string,
+    { id: string; inbox: 'sales' | 'other' }[]
+  >();
   for (const conversation of conversationResult.data ?? []) {
-    if (!conversationIds.has(conversation.contact_id)) {
-      conversationIds.set(conversation.contact_id, conversation.id);
-    }
+    const conversations =
+      conversationsByContact.get(conversation.contact_id) ?? [];
+    conversations.push({ id: conversation.id, inbox: conversation.inbox });
+    conversationsByContact.set(conversation.contact_id, conversations);
+  }
+  for (const [contactId, conversations] of conversationsByContact) {
+    const conversationId = preferredTaskConversationId(conversations);
+    if (conversationId) conversationIds.set(contactId, conversationId);
   }
   const nextVisitTimes = indexNextScheduledVisitTimes(
     nextVisitResult.data ?? [],

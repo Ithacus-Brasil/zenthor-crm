@@ -22,6 +22,11 @@ export type TaskDueLabel = {
   tone: 'alerta' | 'atencao' | 'texto2';
 };
 
+export type TaskConversationChoice = {
+  id: string;
+  inbox: 'sales' | 'other';
+};
+
 const timeZone = 'America/Sao_Paulo';
 const timePartsFormatter = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
@@ -110,6 +115,28 @@ export function indexNextScheduledVisitTimes(
     }
   }
   return nextVisitTimes;
+}
+
+export function preferredTaskConversationId(
+  conversations: readonly TaskConversationChoice[],
+) {
+  return (
+    conversations.find((conversation) => conversation.inbox === 'sales')?.id ??
+    conversations[0]?.id ??
+    null
+  );
+}
+
+export function taskConversationMatches(
+  taskContactId: string | null,
+  selectedContactId: string,
+  selectedConversationId: string,
+  conversations: readonly TaskConversationChoice[],
+) {
+  return (
+    taskContactId === selectedContactId &&
+    preferredTaskConversationId(conversations) === selectedConversationId
+  );
 }
 
 export function taskSection(

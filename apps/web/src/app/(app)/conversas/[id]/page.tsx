@@ -11,7 +11,7 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { productLabel } from '@/lib/inventory/product-label';
 import { taskIdSchema } from '@/lib/tasks/schemas';
-import { resolveTaskMessage } from '@/lib/tasks/tasks';
+import { resolveTaskMessage, taskConversationMatches } from '@/lib/tasks/tasks';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 
 type ConversationPageProps = {
@@ -66,11 +66,25 @@ export default async function ConversationPage({
   let taskDraft: TaskSendDraft | null = null;
   const task = taskResult.data;
   const contact = data.selected.contact;
+  const taskConversations =
+    task && contact && task.contact_id === contact.id
+      ? await supabase
+          .from('conversations')
+          .select('id, inbox, created_at')
+          .eq('contact_id', contact.id)
+          .order('created_at', { ascending: false })
+      : { data: [], error: null };
+  if (taskConversations.error) throw taskConversations.error;
   if (
     task &&
     contact &&
     task.status === 'open' &&
-    task.contact_id === contact.id &&
+    taskConversationMatches(
+      task.contact_id,
+      contact.id,
+      data.selected.id,
+      taskConversations.data ?? [],
+    ) &&
     task.suggested_message?.trim()
   ) {
     const model = contact.model ? productLabel(contact.model) : null;
