@@ -344,6 +344,64 @@ describe('ContactPanel', () => {
     ).not.toBeNull();
   });
 
+  it('uses the live contact owner when rescheduling a visit with an inactive seller', async () => {
+    const visit = {
+      id: 'visit-1',
+      contact_id: 'contact-1',
+      seller_id: 'inactive-seller',
+      product_id: null,
+      starts_at: '2026-12-16T13:00:00.000Z',
+      duration_min: 60,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: false,
+      cancel_reason: null,
+      contact: {
+        id: 'contact-1',
+        name: 'Mariana',
+        phone: '+5511999001008',
+        modelInterestId: null,
+        assigneeUserId: 'user-1',
+        assigneeName: 'Ana antiga',
+        conversationId: 'conversation-1',
+      },
+      productModel: null,
+      sellerName: 'Pedro Inativo',
+      scheduledMessages: [],
+    } satisfies AgendaVisit;
+    const conversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        assignee_kind: 'user',
+        assignee_user_id: 'user-2',
+        assignee: { id: 'user-2', full_name: 'Paulo' },
+      },
+    } as unknown as ConversationListRow;
+    const user = userEvent.setup();
+    renderPanel({
+      conversation,
+      scheduledVisit: visit,
+      visitDialogData: {
+        ...visitDialogData,
+        profiles: [
+          { id: 'user-1', fullName: 'Ana' },
+          { id: 'user-2', fullName: 'Paulo' },
+        ],
+      },
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Visita: Qua 16/12, 10h' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Remarcar' }));
+
+    expect(
+      screen.getByRole('combobox', { name: 'Vendedor' }).textContent,
+    ).toContain('Paulo');
+  });
+
   it('keeps the current terminal stage selectable and hides the other one', async () => {
     const conversation = {
       ...row,

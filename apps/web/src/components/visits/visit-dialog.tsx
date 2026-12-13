@@ -73,6 +73,7 @@ function contactFromVisit(visit: AgendaVisit): VisitContactOption | undefined {
     phone: visit.contact.phone,
     modelInterestId: visit.contact.modelInterestId,
     assigneeUserId: visit.contact.assigneeUserId,
+    assigneeName: visit.contact.assigneeName ?? null,
   };
 }
 

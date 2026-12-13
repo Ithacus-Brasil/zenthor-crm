@@ -659,7 +659,20 @@ export function ContactPanel({
             if (!open) setSelectedVisit(null);
           }}
           onReschedule={() => {
-            setRescheduleVisit(selectedVisit);
+            setRescheduleVisit({
+              ...selectedVisit,
+              contact: {
+                ...(selectedVisit.contact ?? {
+                  id: contact.id,
+                  name: contact.name,
+                  phone: contact.phone_e164,
+                  modelInterestId: contact.model_interest_id,
+                  conversationId: conversation.id,
+                }),
+                assigneeUserId: contact.assignee_user_id,
+                assigneeName: contact.assignee?.full_name ?? null,
+              },
+            });
             setVisitDetailsOpen(false);
             setVisitDialogOpen(true);
           }}

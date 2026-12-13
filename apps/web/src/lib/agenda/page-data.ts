@@ -14,6 +14,7 @@ type ScheduledMessageRow =
 
 export type AgendaContact = {
   assigneeUserId: string | null;
+  assigneeName?: string | null;
   conversationId: string | null;
   id: string;
   modelInterestId: string | null;
