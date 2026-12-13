@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { basename, extname } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import type { FatalConnectionHandler } from '../fatal-shutdown.js';
@@ -13,6 +14,7 @@ import {
   buildOutboundMediaContent,
   downloadPrivateInventoryMedia,
   downloadPrivateMedia,
+  uploadPrivateMedia,
 } from './media.js';
 
 export const OUTBOUND_RETRY_DELAYS_MS = [
@@ -647,20 +649,18 @@ export class OutboundSender {
       return 'unsupported_type';
     }
     if (message.type !== 'text') {
-      if (message.source_media_id === null && message.media_path === null) {
-        return 'media_missing';
+      if (message.media_path !== null && !message.media_mime) {
+        return 'missing_media';
       }
       if (
+        message.media_path === null &&
         message.source_media_id !== null &&
         (!context?.source_media_storage_path || !context.source_media_mime)
       ) {
         return 'media_missing';
       }
-      if (
-        message.source_media_id === null &&
-        (!message.media_path || !message.media_mime)
-      ) {
-        return 'missing_media';
+      if (message.media_path === null && message.source_media_id === null) {
+        return 'media_missing';
       }
     }
     if (!recipient) return 'no_recipient';
@@ -685,34 +685,81 @@ export class OutboundSender {
     ) {
       throw new Error('unsupported_type');
     }
-    const isInventoryMedia = message.source_media_id !== null;
-    const mediaPath = isInventoryMedia
-      ? context?.source_media_storage_path
-      : message.media_path;
-    const mimeType = isInventoryMedia
-      ? context?.source_media_mime
-      : message.media_mime;
-    if (!mediaPath || !mimeType) {
+    const sourceMediaPath = context?.source_media_storage_path;
+    const mimeType = message.media_mime ?? context?.source_media_mime;
+    if (!mimeType) {
       throw new Error('missing_media');
     }
     if (!this.options.supabaseUrl || !this.options.serviceRoleKey) {
       throw new Error('media_storage_not_configured');
     }
 
-    const buffer = isInventoryMedia
-      ? await downloadPrivateInventoryMedia({
-          supabaseUrl: this.options.supabaseUrl,
-          serviceRoleKey: this.options.serviceRoleKey,
-          storagePath: mediaPath,
-          mediaSize: message.media_size,
-        })
-      : await downloadPrivateMedia({
-          supabaseUrl: this.options.supabaseUrl,
-          serviceRoleKey: this.options.serviceRoleKey,
-          conversationId: message.conversation_id,
-          mediaPath: mediaPath,
-          mediaSize: message.media_size,
-        });
+    let mediaPath = message.media_path;
+    let buffer: Buffer;
+
+    if (mediaPath) {
+      buffer = await downloadPrivateMedia({
+        supabaseUrl: this.options.supabaseUrl,
+        serviceRoleKey: this.options.serviceRoleKey,
+        conversationId: message.conversation_id,
+        mediaPath,
+        mediaSize: message.media_size,
+      });
+    } else {
+      if (!message.source_media_id || !sourceMediaPath) {
+        throw new Error('missing_media');
+      }
+
+      buffer = await downloadPrivateInventoryMedia({
+        supabaseUrl: this.options.supabaseUrl,
+        serviceRoleKey: this.options.serviceRoleKey,
+        storagePath: sourceMediaPath,
+        mediaSize: message.media_size,
+      });
+      const extension =
+        extname(sourceMediaPath).slice(1).toLowerCase() || 'bin';
+      mediaPath = `${message.conversation_id}/${message.id}.${extension}`;
+      const mediaFileName =
+        message.media_file_name?.trim() || basename(sourceMediaPath);
+
+      await uploadPrivateMedia({
+        supabaseUrl: this.options.supabaseUrl,
+        serviceRoleKey: this.options.serviceRoleKey,
+        conversationId: message.conversation_id,
+        mediaPath,
+        buffer,
+        mimeType,
+      });
+      const { rows } = await this.options.pool.query<{
+        media_path: string | null;
+        media_size: number | string;
+        media_file_name: string | null;
+      }>(
+        `update public.messages
+         set
+           media_path = coalesce(media_path, $2),
+           media_size = $3,
+           media_file_name = coalesce(
+             nullif(pg_catalog.btrim(media_file_name), ''),
+             $4
+           )
+         where id = $1
+         returning media_path, media_size, media_file_name`,
+        [message.id, mediaPath, buffer.length, mediaFileName],
+      );
+      const persistedMedia = rows[0];
+      if (!persistedMedia?.media_path) {
+        throw new Error('Unable to persist gallery media copy.');
+      }
+      mediaPath = persistedMedia.media_path;
+      message.media_path = persistedMedia.media_path;
+      message.media_size = persistedMedia.media_size;
+      message.media_file_name = persistedMedia.media_file_name;
+    }
+
+    if (!mediaPath) {
+      throw new Error('missing_media');
+    }
     const parsedDuration = Number(message.media_duration_s);
     return buildOutboundMediaContent({
       type: message.type,

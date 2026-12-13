@@ -10,6 +10,7 @@ import {
   FFMPEG_TIMEOUT_MS,
   MAX_OUTBOUND_MEDIA_BYTES,
   runFfmpeg,
+  uploadPrivateMedia,
 } from './media.js';
 
 describe('outbound media helpers', () => {
@@ -35,6 +36,37 @@ describe('outbound media helpers', () => {
           Authorization: 'Bearer service-role-token',
           apikey: 'service-role-token',
         },
+      },
+    );
+  });
+
+  it('uploads message media with service-role credentials and upsert enabled', async () => {
+    const buffer = Buffer.from([1, 2, 3]);
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    await uploadPrivateMedia({
+      supabaseUrl: 'http://127.0.0.1:54321/',
+      serviceRoleKey: 'service-role-token',
+      conversationId: 'conversation-1',
+      mediaPath: 'conversation-1/message-1.jpg',
+      buffer,
+      mimeType: 'image/jpeg',
+      fetcher,
+    });
+
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://127.0.0.1:54321/storage/v1/object/media/conversation-1/message-1.jpg',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer service-role-token',
+          apikey: 'service-role-token',
+          'Content-Type': 'image/jpeg',
+          'x-upsert': 'true',
+        },
+        body: buffer,
       },
     );
   });

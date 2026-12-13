@@ -25,6 +25,16 @@ type InventoryStorageOptions = {
   fetcher?: typeof fetch;
 };
 
+type UploadMediaOptions = {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  conversationId: string;
+  mediaPath: string;
+  buffer: Buffer;
+  mimeType: string;
+  fetcher?: typeof fetch;
+};
+
 type PrivateObjectOptions = {
   supabaseUrl: string;
   serviceRoleKey: string;
@@ -202,6 +212,48 @@ export async function downloadPrivateMedia({
     mediaSize,
     fetcher,
   });
+}
+
+export async function uploadPrivateMedia({
+  supabaseUrl,
+  serviceRoleKey,
+  conversationId,
+  mediaPath,
+  buffer,
+  mimeType,
+  fetcher = fetch,
+}: UploadMediaOptions): Promise<void> {
+  const segments = mediaPath.split('/');
+  if (
+    segments.length !== 2 ||
+    segments[0] !== conversationId ||
+    segments.some((segment) => !segment || segment === '.' || segment === '..')
+  ) {
+    throw new Error('Invalid outbound media path.');
+  }
+  if (buffer.length > MAX_OUTBOUND_MEDIA_BYTES) {
+    throw new Error('Outbound media exceeds 50 MB.');
+  }
+
+  const encodedPath = segments
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const url =
+    `${supabaseUrl.replace(/\/+$/, '')}` +
+    `/storage/v1/object/media/${encodedPath}`;
+  const response = await fetcher(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${serviceRoleKey}`,
+      apikey: serviceRoleKey,
+      'Content-Type': mimeType,
+      'x-upsert': 'true',
+    },
+    body: buffer,
+  });
+  if (!response.ok) {
+    throw new Error(`Storage upload failed (${response.status}).`);
+  }
 }
 
 export async function downloadPrivateInventoryMedia({

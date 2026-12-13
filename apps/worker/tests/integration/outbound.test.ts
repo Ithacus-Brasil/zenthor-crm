@@ -499,19 +499,75 @@ describe('outbound sender integration', () => {
   it('sends gallery media from inventory storage with its stored mime', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
+    const sendMessage = provider.sendMessage.bind(provider);
+    let sendAttempts = 0;
+    vi.spyOn(provider, 'sendMessage').mockImplementation(
+      async (to, content, options) => {
+        sendAttempts += 1;
+        if (sendAttempts === 1) throw new Error('Temporary provider failure.');
+        return sendMessage(to, content, options);
+      },
+    );
     const contact = await createContact(channelId);
     const conversationId = await createConversation(channelId, contact.id);
     const inventoryMedia = await createProductMedia();
     const mediaBuffer = Buffer.from('gallery-photo-bytes');
-    const storageRequests: string[] = [];
+    const storageRequests: { method: string; url: string }[] = [];
+    const storedObjects = new Map<string, Buffer>();
+    const mediaPrefix = '/storage/v1/object/media/';
     const storage = createServer((request, response) => {
-      storageRequests.push(request.url ?? '');
-      response
-        .writeHead(200, {
-          'content-length': String(mediaBuffer.length),
-          'content-type': 'image/jpeg',
-        })
-        .end(mediaBuffer);
+      const url = request.url ?? '';
+      storageRequests.push({ method: request.method ?? '', url });
+      if (
+        request.headers.authorization !== 'Bearer local-service-role' ||
+        request.headers.apikey !== 'local-service-role'
+      ) {
+        response.writeHead(401).end();
+        return;
+      }
+      if (
+        request.method === 'GET' &&
+        url === `/storage/v1/object/inventory/${inventoryMedia.storagePath}`
+      ) {
+        response
+          .writeHead(200, {
+            'content-length': String(mediaBuffer.length),
+            'content-type': 'image/jpeg',
+          })
+          .end(mediaBuffer);
+        return;
+      }
+      if (request.method === 'GET' && url.startsWith(mediaPrefix)) {
+        const mediaObject = storedObjects.get(
+          decodeURIComponent(url.slice(mediaPrefix.length)),
+        );
+        if (!mediaObject) {
+          response.writeHead(404).end();
+          return;
+        }
+        response
+          .writeHead(200, {
+            'content-length': String(mediaObject.length),
+            'content-type': 'image/jpeg',
+          })
+          .end(mediaObject);
+        return;
+      }
+      if (request.method === 'POST' && url.startsWith(mediaPrefix)) {
+        const chunks: Buffer[] = [];
+        request.on('data', (chunk: Buffer | string) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        request.on('end', () => {
+          storedObjects.set(
+            decodeURIComponent(url.slice(mediaPrefix.length)),
+            Buffer.concat(chunks),
+          );
+          response.writeHead(200).end();
+        });
+        return;
+      }
+      response.writeHead(404).end();
     });
     await new Promise<void>((resolve, reject) => {
       storage.once('error', reject);
@@ -525,11 +581,51 @@ describe('outbound sender integration', () => {
     const sender = createSender(channelId, provider, {
       supabaseUrl: `http://127.0.0.1:${address.port}`,
       serviceRoleKey: 'local-service-role',
+      pollIntervalMs: 10,
+      retryDelaysMs: [10],
     });
+    const archivedMediaPath = `${conversationId}/${messageId}.jpg`;
 
     try {
       await sender.start();
       await waitForMessage(messageId, (row) => row.status === 'sent');
+      expect(sendAttempts).toBe(2);
+
+      const { rows } = await pool.query<{
+        media_path: string | null;
+        media_file_name: string | null;
+        media_size: number | string | null;
+        source_media_id: string | null;
+      }>(
+        `select media_path, media_file_name, media_size, source_media_id
+         from public.messages
+         where id = $1`,
+        [messageId],
+      );
+      expect(rows[0]).toMatchObject({
+        media_path: archivedMediaPath,
+        media_file_name: inventoryMedia.storagePath.split('/').at(-1),
+        source_media_id: inventoryMedia.id,
+      });
+      expect(Number(rows[0]?.media_size)).toBe(mediaBuffer.length);
+
+      await pool.query('delete from public.product_media where id = $1', [
+        inventoryMedia.id,
+      ]);
+      const { rows: afterDelete } = await pool.query<{
+        media_path: string | null;
+        source_media_id: string | null;
+      }>(
+        `select media_path, source_media_id
+         from public.messages
+         where id = $1`,
+        [messageId],
+      );
+      expect(afterDelete[0]).toEqual({
+        media_path: archivedMediaPath,
+        source_media_id: null,
+      });
+      expect(storedObjects.get(archivedMediaPath)).toEqual(mediaBuffer);
     } finally {
       await new Promise<void>((resolve, reject) => {
         storage.close((error) => (error ? reject(error) : resolve()));
@@ -537,7 +633,18 @@ describe('outbound sender integration', () => {
     }
 
     expect(storageRequests).toEqual([
-      `/storage/v1/object/inventory/${inventoryMedia.storagePath}`,
+      {
+        method: 'GET',
+        url: `/storage/v1/object/inventory/${inventoryMedia.storagePath}`,
+      },
+      {
+        method: 'POST',
+        url: `/storage/v1/object/media/${archivedMediaPath}`,
+      },
+      {
+        method: 'GET',
+        url: `/storage/v1/object/media/${archivedMediaPath}`,
+      },
     ]);
     expect(provider.sentMessages[0]?.content).toEqual({
       type: 'image',
