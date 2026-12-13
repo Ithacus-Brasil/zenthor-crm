@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { registerSavedFileAction } from './saved-files-actions';
+import {
+  createSavedLocationAction,
+  registerSavedFileAction,
+} from './saved-files-actions';
 
 const {
   adminRemove,
@@ -87,5 +90,24 @@ describe('registerSavedFileAction', () => {
       error: ptBR.inventory.savedFiles.saveError,
     });
     expect(adminRemove).toHaveBeenCalledWith([savedFile.storagePath]);
+  });
+
+  it('normalizes comma-decimal coordinates before inserting a location', async () => {
+    const result = await createSavedLocationAction({
+      title: 'Loja de teste',
+      latitude: '-16,6869',
+      longitude: '-49,2648',
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(savedFilesInsert).toHaveBeenCalledWith({
+      title: 'Loja de teste',
+      category: 'location',
+      kind: 'location',
+      location: {
+        latitude: -16.6869,
+        longitude: -49.2648,
+      },
+    });
   });
 });

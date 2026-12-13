@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SavedFilesLibrary } from './saved-files-library';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
-const { push, refresh, upload } = vi.hoisted(() => ({
+const { push, refresh, upload, createSavedLocation } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   upload: vi.fn(),
+  createSavedLocation: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -18,7 +19,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
   createSavedFileDownloadUrlAction: vi.fn(),
-  createSavedLocationAction: vi.fn(),
+  createSavedLocationAction: createSavedLocation,
   deleteSavedFileAction: vi.fn(),
   registerSavedFileAction: vi.fn(),
   setSavedFileAiCanSendAction: vi.fn(),
@@ -124,5 +125,39 @@ describe('SavedFilesLibrary layout', () => {
       ptBR.inventory.savedFiles.titleRequired,
     );
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('normalizes comma-decimal coordinates before saving a location', async () => {
+    const user = userEvent.setup();
+    createSavedLocation.mockResolvedValue({ ok: true });
+    renderLibrary();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: ptBR.inventory.savedFiles.upload,
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: ptBR.inventory.savedFiles.addLocation,
+      }),
+    );
+    await user.type(
+      screen.getByLabelText(ptBR.inventory.savedFiles.fileTitle),
+      'Loja de teste',
+    );
+    await user.type(screen.getByLabelText(ptBR.inventory.savedFiles.latitude), '-16,6869');
+    await user.type(screen.getByLabelText(ptBR.inventory.savedFiles.longitude), '-49,2648');
+    await user.click(
+      screen.getByRole('button', { name: ptBR.inventory.savedFiles.save }),
+    );
+
+    expect(createSavedLocation).toHaveBeenCalledWith({
+      title: 'Loja de teste',
+      name: '',
+      address: '',
+      latitude: -16.6869,
+      longitude: -49.2648,
+    });
   });
 });

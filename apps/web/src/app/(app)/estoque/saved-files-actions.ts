@@ -8,6 +8,7 @@ import {
   isAllowedSavedFileMime,
   isSavedFileCategory,
   isValidStoredSavedFile,
+  parseSavedCoordinate,
   savedFileExtension,
 } from '@/lib/inventory/saved-files';
 import { createClient } from '@/lib/supabase/server';
@@ -187,16 +188,14 @@ export async function createSavedLocationAction(
   }
 
   const { title, name, address, latitude, longitude } = input;
-  const lat = typeof latitude === 'number' ? latitude : Number(latitude);
-  const lng = typeof longitude === 'number' ? longitude : Number(longitude);
+  const lat = parseSavedCoordinate(latitude);
+  const lng = parseSavedCoordinate(longitude);
   if (
     !validTitle(title) ||
-    (typeof latitude === 'string' && latitude.trim() === '') ||
-    (typeof longitude === 'string' && longitude.trim() === '') ||
-    !Number.isFinite(lat) ||
+    lat === null ||
     lat < -90 ||
     lat > 90 ||
-    !Number.isFinite(lng) ||
+    lng === null ||
     lng < -180 ||
     lng > 180
   ) {

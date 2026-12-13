@@ -5,12 +5,23 @@ import {
   formatSavedFileSize,
   isAllowedSavedFileMime,
   parseMapsLink,
+  parseSavedCoordinate,
   savedFileExtension,
   savedFileTypeLabel,
   savedFileUploadDefaults,
 } from './saved-files';
 
 describe('saved files', () => {
+  it('parses comma decimal coordinates', () => {
+    expect(parseSavedCoordinate(' -16,6869 ')).toBe(-16.6869);
+    expect(parseSavedCoordinate('16,68,69')).toBeNull();
+    expect(
+      parseMapsLink(
+        'https://maps.google.com/?q=-16%2C6869%2C-49%2C2648',
+      ),
+    ).toEqual({ latitude: -16.6869, longitude: -49.2648 });
+  });
+
   it('parses supported Google Maps coordinate formats and rejects invalid ranges', () => {
     expect(
       parseMapsLink('https://maps.google.com/maps/@-23.55,-46.63,15z'),

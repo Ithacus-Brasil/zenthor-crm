@@ -56,6 +56,7 @@ import {
   formatSavedFileSize,
   isAllowedSavedFileMime,
   parseMapsLink,
+  parseSavedCoordinate,
   savedFileExtension,
   savedFileIconKind,
   savedFileTypeLabel,
@@ -816,7 +817,9 @@ function SavedFileUploadDialog({
 
   async function saveLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!latitude.trim() || !longitude.trim()) {
+    const parsedLatitude = parseSavedCoordinate(latitude);
+    const parsedLongitude = parseSavedCoordinate(longitude);
+    if (parsedLatitude === null || parsedLongitude === null) {
       setError(ptBR.inventory.savedFiles.locationCoordinatesError);
       return;
     }
@@ -826,8 +829,8 @@ function SavedFileUploadDialog({
       title: locationTitle,
       name: locationName,
       address: locationAddress,
-      latitude: Number(latitude),
-      longitude: Number(longitude),
+      latitude: parsedLatitude,
+      longitude: parsedLongitude,
     });
     setIsSaving(false);
     if (!result.ok) {
