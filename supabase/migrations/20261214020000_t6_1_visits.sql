@@ -1247,7 +1247,12 @@ begin
     'Reagendar visita de ' || contact_label,
     'whatsapp'::public.task_type,
     visit_record.contact_id,
-    visit_record.seller_id,
+    case
+      when contact_record.assignee_kind = 'user'
+        and contact_record.assignee_user_id is not null
+        then contact_record.assignee_user_id
+      else visit_record.seller_id
+    end,
     pg_catalog.now(),
     'high'::public.task_priority,
     'no_show'::public.task_origin,

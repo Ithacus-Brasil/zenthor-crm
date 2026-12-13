@@ -1295,6 +1295,33 @@ select is(
   'mark_visit_attended records one visit_attended activity'
 );
 
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006003',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+update public.contacts
+set assignee_kind = 'user'::public.assignee_kind,
+    assignee_user_id = '00000000-0000-0000-0000-000000006002'
+where id = '00000000-0000-0000-0000-000000006109';
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006002',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
 select is(
   public.mark_visit_no_show('00000000-0000-0000-0000-000000006202') is not null,
   true,
@@ -1342,7 +1369,7 @@ select ok(
       and task.title = 'Reagendar visita de (11) 98765-4321'
       and task.type = 'whatsapp'::public.task_type
       and task.contact_id = '00000000-0000-0000-0000-000000006109'
-      and task.assignee_id = '00000000-0000-0000-0000-000000006001'
+      and task.assignee_id = '00000000-0000-0000-0000-000000006002'
       and task.due_at <= pg_catalog.now()
       and task.priority = 'high'::public.task_priority
       and task.status = 'open'::public.task_status
@@ -1366,6 +1393,27 @@ select is(
   ),
   1,
   'mark_visit_no_show records one activity linked to its task'
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.tasks
+    where dedupe_key = 'no_show:00000000-0000-0000-0000-000000006202'
+  ),
+  0,
+  'old contact owner cannot read the no-show task'
 );
 
 select throws_ok(
