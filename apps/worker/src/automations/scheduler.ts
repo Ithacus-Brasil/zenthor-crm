@@ -189,8 +189,64 @@ export class AutomationScheduler {
       if (this.aborted) return;
 
       const outcome = await this.processOne(excludedIds);
-      if (!outcome.found) return;
+      if (!outcome.found) break;
       if (outcome.excludeId) excludedIds.push(outcome.excludeId);
+    }
+
+    if (!this.aborted) await this.processFollowUps();
+  }
+
+  private async processFollowUps(): Promise<void> {
+    let client: PoolClient | null = null;
+
+    try {
+      client = await this.options.pool.connect();
+      if (this.aborted) {
+        client.release(new Error('Automation scheduler aborted'));
+        return;
+      }
+      this.activeClient = client;
+
+      await client.query('begin');
+      const result = await client.query<{ counts: Record<string, number> }>(
+        'select public.process_follow_ups($1) as counts',
+        [this.now()],
+      );
+      await client.query('commit');
+
+      const counts = result.rows[0]?.counts ?? {};
+      const fields = {
+        component: 'automation_scheduler',
+        followUpCounts: counts,
+      };
+      this.options.logger.debug(fields, 'Follow-up processing completed');
+      if (Object.values(counts).some((count) => Number(count) > 0)) {
+        this.options.logger.info(fields, 'Follow-up work created');
+      }
+    } catch (error) {
+      if (client && !this.aborted) {
+        await client.query('rollback').catch(() => undefined);
+      }
+      if (this.aborted) return;
+
+      this.options.logger.error(
+        {
+          component: 'automation_scheduler',
+          errorName: errorName(error),
+        },
+        'Follow-up processing failed',
+      );
+      captureFinalJobFailure(
+        error instanceof Error
+          ? error
+          : new Error('Follow-up processing failed'),
+        'automation_follow_ups',
+      );
+    } finally {
+      if (client && this.activeClient === client) {
+        this.activeClient = null;
+        client.release();
+      }
     }
   }
 

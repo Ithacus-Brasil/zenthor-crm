@@ -34,6 +34,7 @@ const createdUsers: string[] = [];
 const createdContacts: string[] = [];
 const createdVisits: string[] = [];
 const createdSchedules: string[] = [];
+const createdTasks: string[] = [];
 const createdChannels: string[] = [];
 const schedulers: AutomationScheduler[] = [];
 const senders: OutboundSender[] = [];
@@ -398,6 +399,12 @@ afterEach(async () => {
       visitIds,
     ]);
   }
+  const taskIds = createdTasks.splice(0);
+  if (taskIds.length > 0) {
+    await pool.query(`delete from public.tasks where id = any($1::uuid[])`, [
+      taskIds,
+    ]);
+  }
   const contactIds = createdContacts.splice(0);
   if (contactIds.length > 0) {
     await pool.query(
@@ -426,6 +433,98 @@ afterAll(async () => {
 });
 
 describe('automation scheduler integration', () => {
+  it('runs follow-up processing after the scheduled-message batch', async () => {
+    const queries: string[] = [];
+    const schedulerPool = observeSchedulerPool((query) => {
+      queries.push(query.replace(/\s+/g, ' ').trim().toLowerCase());
+    });
+    const scheduler = await createScheduler(new Date(), 10, schedulerPool);
+
+    await scheduler.runOnce();
+
+    const scheduledBatchIndex = queries.findIndex((query) =>
+      query.startsWith('select id, contact_id from public.scheduled_messages'),
+    );
+    const followUpIndex = queries.findIndex((query) =>
+      query.startsWith('select public.process_follow_ups($1)'),
+    );
+    expect(scheduledBatchIndex).toBeGreaterThanOrEqual(0);
+    expect(followUpIndex).toBeGreaterThan(scheduledBatchIndex);
+    expect(
+      queries.filter((query) =>
+        query.startsWith('select public.process_follow_ups($1)'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('continues follow-up processing on later ticks after a transaction error', async () => {
+    let followUpCalls = 0;
+    const schedulerPool = observeSchedulerPool((query) => {
+      const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!normalized.startsWith('select public.process_follow_ups($1)')) {
+        return;
+      }
+      followUpCalls += 1;
+      if (followUpCalls === 1) {
+        throw new Error('Injected follow-up transaction error');
+      }
+    });
+    const scheduler = await createScheduler(new Date(), 10, schedulerPool);
+
+    await scheduler.runOnce();
+    await scheduler.runOnce();
+
+    expect(followUpCalls).toBe(2);
+  });
+
+  it('creates a cadence step using the injected scheduler time', async () => {
+    const anchorAt = new Date('2030-01-01T15:00:00.000Z');
+    const now = new Date('2030-01-02T15:00:00.000Z');
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    await pool.query(
+      `update public.contacts
+       set stage_id = (
+             select id from public.pipeline_stages
+             where system_kind = 'negotiating'
+           ),
+           assignee_kind = 'user',
+           assignee_user_id = $2,
+           last_outbound_at = $3
+       where id = $1`,
+      [contactId, sellerId, anchorAt],
+    );
+    const scheduler = await createScheduler(now);
+
+    await scheduler.runOnce();
+
+    const task = await pool.query<{
+      id: string;
+      title: string;
+      due_at: Date;
+      suggested_message: string;
+    }>(
+      `select id, title, due_at, suggested_message
+       from public.tasks
+       where contact_id = $1
+         and origin = 'cadence'::public.task_origin`,
+      [contactId],
+    );
+    const template = await pool.query<{ template: string }>(
+      `select template
+       from public.automation_messages
+       where code = 'M9'::public.automation_code`,
+    );
+
+    expect(task.rows).toHaveLength(1);
+    expect(task.rows[0]).toMatchObject({
+      title: 'Follow-up 1 de 3',
+      due_at: new Date('2030-01-02T15:00:00.000Z'),
+      suggested_message: template.rows[0]?.template,
+    });
+    createdTasks.push(task.rows[0]!.id);
+  });
+
   it('sends one rendered message and remains idempotent across ticks and schedulers', async () => {
     const { now, startsAt } = visitTimes();
     const sellerId = await createSeller();
