@@ -1,10 +1,6 @@
 import 'server-only';
 
-import {
-  buildPhotoCounts,
-  toAgentConfig,
-  toInventoryItems,
-} from '@zenthor/ai';
+import { buildPhotoCounts, toAgentConfig, toInventoryItems } from '@zenthor/ai';
 import type { Database, Tables } from '@zenthor/db';
 import type { SupabaseClient } from '@supabase/supabase-js';
 

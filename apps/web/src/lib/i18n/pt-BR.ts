@@ -106,6 +106,17 @@ export const ptBR = {
       image: 'Foto',
       video: 'Vídeo',
       audio: 'Áudio',
+      transcribeAudio: 'Transcrever áudio',
+      transcribingAudio: 'Transcrevendo…',
+      transcriptLabel: 'Transcrição:',
+      transcriptionErrors: {
+        forbidden: 'Você não tem acesso a este áudio.',
+        not_ready: 'Este áudio ainda não está disponível para transcrição.',
+        rate_limited:
+          'Você atingiu o limite de transcrições. Tente novamente mais tarde.',
+        not_configured: 'A transcrição por IA não está configurada.',
+        failed: 'Não foi possível transcrever o áudio. Tente novamente.',
+      },
       document: 'Documento',
       location: 'Localização',
       sticker: 'Figurinha',

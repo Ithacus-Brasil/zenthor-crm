@@ -10,6 +10,7 @@ function message(
     status: 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
     optimistic: boolean;
     body: string;
+    transcript: string | null;
   }> = {},
 ) {
   return {
@@ -88,5 +89,16 @@ describe('mergeRealtimeMessage', () => {
       message('server-2', { status: 'queued' }),
     );
     expect(messages[0]?.status).toBe('queued');
+  });
+
+  it('merges a realtime transcript update over the existing audio message', () => {
+    const messages = [message('audio-1', { transcript: null })];
+
+    expect(
+      mergeRealtimeMessage(
+        messages,
+        message('audio-1', { transcript: 'Transcrição pronta.' }),
+      )[0]?.transcript,
+    ).toBe('Transcrição pronta.');
   });
 });

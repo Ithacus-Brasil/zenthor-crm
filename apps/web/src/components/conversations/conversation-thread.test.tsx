@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConversationThread,
   type ConversationMessageView,
@@ -15,10 +15,13 @@ import {
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 
-const { loadGalleryMock, loadSavedFilesMock } = vi.hoisted(() => ({
-  loadGalleryMock: vi.fn().mockResolvedValue([]),
-  loadSavedFilesMock: vi.fn().mockResolvedValue([]),
-}));
+const { loadGalleryMock, loadSavedFilesMock, transcribeAudioMock } = vi.hoisted(
+  () => ({
+    loadGalleryMock: vi.fn().mockResolvedValue([]),
+    loadSavedFilesMock: vi.fn().mockResolvedValue([]),
+    transcribeAudioMock: vi.fn(),
+  }),
+);
 
 vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
   loadConversationGalleryAction: loadGalleryMock,
@@ -27,7 +30,13 @@ vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
 vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
   loadConversationSavedFilesAction: loadSavedFilesMock,
 }));
+vi.mock('@/app/(app)/conversas/transcribe-actions', () => ({
+  transcribeAudioAction: transcribeAudioMock,
+}));
 
+beforeEach(() => {
+  transcribeAudioMock.mockReset();
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -569,5 +578,62 @@ describe('ConversationThread media', () => {
     expect(container.querySelector('audio')?.getAttribute('src')).toBe(
       'https://storage.local/signed-audio',
     );
+  });
+
+  it('transcribes ready inbound audio and replaces the button with transcript', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    transcribeAudioMock.mockResolvedValue({
+      ok: true,
+      transcript: 'Gostaria de saber mais.',
+      cached: false,
+    });
+    const audioMessage = message('audio', {
+      id: 'transcribe-audio',
+      media_path: 'conversation-1/voice.ogg',
+      media_mime: 'audio/ogg',
+      media_status: 'ready',
+      media_signed_url: 'https://storage.local/signed-audio',
+    });
+    renderThread([audioMessage]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Transcrever áudio' }));
+
+    expect(transcribeAudioMock).toHaveBeenCalledWith('transcribe-audio');
+    expect(await screen.findByText('Gostaria de saber mais.')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Transcrever áudio' }),
+    ).toBeNull();
+  });
+
+  it('disables the transcription control while loading and shows inline errors', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    let resolveAction!: (value: { ok: false; error: 'rate_limited' }) => void;
+    transcribeAudioMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAction = resolve;
+      }),
+    );
+    renderThread([
+      message('audio', {
+        id: 'rate-limited-audio',
+        media_path: 'conversation-1/voice.ogg',
+        media_mime: 'audio/ogg',
+        media_status: 'ready',
+        media_signed_url: 'https://storage.local/signed-audio',
+      }),
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Transcrever áudio' }));
+
+    const loadingButton = screen.getByRole('button', {
+      name: 'Transcrevendo…',
+    }) as HTMLButtonElement;
+    expect(loadingButton.disabled).toBe(true);
+    resolveAction({ ok: false, error: 'rate_limited' });
+    expect(
+      await screen.findByText(
+        'Você atingiu o limite de transcrições. Tente novamente mais tarde.',
+      ),
+    ).not.toBeNull();
   });
 });

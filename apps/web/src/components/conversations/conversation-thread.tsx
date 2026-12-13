@@ -34,6 +34,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
+import { transcribeAudioAction } from '@/app/(app)/conversas/transcribe-actions';
+import type { TranscribeAudioError } from '@/app/(app)/conversas/transcribe-actions';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
 import { canEditMessage } from '@/lib/conversations/message-edit';
 import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
@@ -431,6 +433,10 @@ function ConversationMediaContent({
 }) {
   const [refreshing, setRefreshing] = useState(false);
   const [localError, setLocalError] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [transcriptionError, setTranscriptionError] =
+    useState<TranscribeAudioError | null>(null);
+  const [localTranscript, setLocalTranscript] = useState<string | null>(null);
   const unavailableRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -450,6 +456,31 @@ function ConversationMediaContent({
       unavailableRef.current = false;
     }
   }, [message.media_signed_url]);
+
+  useEffect(() => {
+    if (message.transcript?.trim()) {
+      setLocalTranscript(null);
+      setTranscriptionError(null);
+    }
+  }, [message.transcript]);
+
+  async function transcribeAudio() {
+    if (transcribing) return;
+    setTranscribing(true);
+    setTranscriptionError(null);
+    try {
+      const result = await transcribeAudioAction(message.id);
+      if (!result.ok) {
+        setTranscriptionError(result.error);
+        return;
+      }
+      setLocalTranscript(result.transcript);
+    } catch {
+      setTranscriptionError('failed');
+    } finally {
+      setTranscribing(false);
+    }
+  }
 
   useEffect(() => {
     if (
@@ -532,7 +563,42 @@ function ConversationMediaContent({
   }
 
   if (message.type === 'audio') {
-    return <AudioMessagePlayer message={message} onError={handleMediaError} />;
+    const transcript = message.transcript?.trim() || localTranscript;
+    return (
+      <div className="space-y-1.5">
+        <AudioMessagePlayer message={message} onError={handleMediaError} />
+        {transcript ? (
+          <p className="text-[13px] text-texto2">
+            <span>{ptBR.conversations.message.transcriptLabel}</span>{' '}
+            {transcript}
+          </p>
+        ) : message.direction === 'in' ? (
+          <div>
+            <button
+              aria-busy={transcribing}
+              className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-1 text-[14px] text-texto2 hover:bg-fundo hover:text-marinho disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={transcribing}
+              onClick={() => void transcribeAudio()}
+              type="button"
+            >
+              <FileText aria-hidden="true" size={14} />
+              {transcribing
+                ? ptBR.conversations.message.transcribingAudio
+                : ptBR.conversations.message.transcribeAudio}
+            </button>
+            {transcriptionError ? (
+              <p className="mt-1 text-[12px] text-alerta" role="alert">
+                {
+                  ptBR.conversations.message.transcriptionErrors[
+                    transcriptionError
+                  ]
+                }
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   if (message.type === 'document') {
