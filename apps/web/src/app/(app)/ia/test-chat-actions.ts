@@ -159,7 +159,7 @@ export async function runAiTestTurnAction(input: unknown) {
       inputs.config.settings.handoff_message,
       {
         name: contact.name ?? '',
-        sellerName: seller?.name ?? 'nossa equipe',
+        sellerName: seller?.name ?? 'um vendedor',
         storeName: inputs.config.store.name,
       },
     );

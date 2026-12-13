@@ -220,4 +220,29 @@ describe('runAiTestTurnAction', () => {
     });
     expect(nextRoundRobinSeller).toHaveBeenCalledWith(admin);
   });
+
+  it('uses a generic seller name when the rotation is empty', async () => {
+    const handoffCall: ToolCall = {
+      id: 'call-handoff',
+      name: 'handoff',
+      arguments: JSON.stringify({
+        reason: 'human_request',
+        qualification_complete: false,
+      }),
+    };
+    setProvider(
+      response(null, [handoffCall]),
+      response(JSON.stringify({ messages: ['Vou chamar alguém.'], notes: [] })),
+    );
+    vi.mocked(nextRoundRobinSeller).mockResolvedValue(null);
+
+    const result = await runAiTestTurnAction(input);
+
+    expect(result).toMatchObject({
+      ok: true,
+      transitionMessage:
+        'Vou te passar para um vendedor, da nossa equipe de vendas. Já já falam com você por aqui!',
+    });
+    expect(nextRoundRobinSeller).toHaveBeenCalledWith(admin);
+  });
 });
