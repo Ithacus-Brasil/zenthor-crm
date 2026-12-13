@@ -36,6 +36,7 @@ afterEach(() => {
 const data: AutomationMessageSettingsData = {
   globalEnabled: true,
   canEditGlobal: false,
+  canEditTemplates: true,
   storeName: 'Loja Centro',
   m5: {
     enabled: true,
@@ -47,6 +48,21 @@ const data: AutomationMessageSettingsData = {
     template: 'Lembrete às {time}, {name}.',
     minutesBefore: 30,
   },
+  m7: {
+    enabled: true,
+    template: 'Obrigado pela visita, {name}! {model}.',
+    at: '10:00',
+  },
+  m8: {
+    enabled: true,
+    template: 'Sentimos sua falta, {name}!',
+  },
+  m9: {
+    enabled: true,
+    template: 'Olá, {name}! Ficou alguma dúvida sobre {model}?',
+    days: [1, 3, 7],
+  },
+  autoLostDays: 7,
 };
 
 describe('AutomationMessagesSettings', () => {
@@ -138,5 +154,84 @@ describe('AutomationMessagesSettings', () => {
         name: 'Mensagens automáticas ligadas',
       }),
     ).not.toBeNull();
+  });
+
+  it('renders suggested message cards with the configured timing and helper text', () => {
+    render(<AutomationMessagesSettings {...data} />);
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Mensagens sugeridas (o vendedor revisa e envia)',
+      }),
+    ).not.toBeNull();
+    expect(screen.getAllByLabelText('Horário').length).toBe(2);
+    expect(
+      screen.getByText(
+        'Cria a tarefa "Retornar para quem visitou ontem" no dia seguinte à visita, se o cliente não comprou.',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'Aparece na tarefa "Reagendar visita" quando a visita é marcada como Não veio.',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByLabelText('1º follow-up (dias sem resposta)'),
+    ).not.toBeNull();
+    expect(
+      screen.getByLabelText('Mover para Perdido após (dias)'),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'Começa quando a loja foi a última a falar com um cliente em negociação. Para sozinho quando o cliente responde, quando uma visita é agendada ou quando as mensagens automáticas do contato são pausadas. Depois do último follow-up sem resposta, o negócio vai para Perdido com o motivo "Parou de responder".',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('keeps suggested-message cards read-only without templates.edit', () => {
+    render(<AutomationMessagesSettings {...data} canEditTemplates={false} />);
+
+    expect(screen.getAllByText('Somente leitura.').length).toBeGreaterThan(0);
+    expect(
+      (
+        screen.getByLabelText(
+          '1º follow-up (dias sem resposta)',
+        ) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (document.getElementById('automation-M9-template') as HTMLTextAreaElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('validates increasing M9 days and literal template text before saving', () => {
+    render(<AutomationMessagesSettings {...data} />);
+
+    fireEvent.change(
+      screen.getByLabelText('2º follow-up (dias sem resposta)'),
+      {
+        target: { value: '1' },
+      },
+    );
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Os dias dos follow-ups devem estar entre 1 e 30, em ordem crescente.',
+    );
+    expect(
+      (
+        screen.getAllByRole('button', { name: 'Salvar' }).at(-1) as
+          HTMLButtonElement | undefined
+      )?.disabled,
+    ).toBe(true);
+
+    fireEvent.change(
+      document.getElementById('automation-M9-template') as HTMLTextAreaElement,
+      { target: { value: ' {name} {model} ' } },
+    );
+    expect(
+      screen
+        .getAllByRole('alert')
+        .some((alert) => alert.textContent === 'Informe uma mensagem.'),
+    ).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   updateAutomationMessageAction,
   updateAutomationsEnabledAction,
+  updateFollowUpSettingsAction,
 } from './automation-messages-actions';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
@@ -142,6 +143,80 @@ describe('automation message settings actions', () => {
       p_enabled: false,
       p_template: 'Oi, {name}! {time}.',
       p_timing: { minutes_before: 45 },
+    });
+  });
+
+  it('validates M7 time and serializes M8 and M9 timing', async () => {
+    const invalidM7 = await updateAutomationMessageAction(
+      messageForm({ code: 'M7', at: '07:30' }),
+    );
+    expect(invalidM7?.error).toBe(ptBR.settings.automations.invalidM7Time);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    const m7 = await updateAutomationMessageAction(
+      messageForm({ code: 'M7', at: '18:00' }),
+    );
+    expect(m7).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+      p_code: 'M7',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: { days_after: 1, at: '18:00' },
+    });
+
+    const m8 = await updateAutomationMessageAction(messageForm({ code: 'M8' }));
+    expect(m8).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+      p_code: 'M8',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: {},
+    });
+
+    const m9 = await updateAutomationMessageAction(
+      messageForm({
+        code: 'M9',
+        day1: '1',
+        day2: '3',
+        day3: '7',
+      }),
+    );
+    expect(m9).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+      p_code: 'M9',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: { days: [1, 3, 7] },
+    });
+  });
+
+  it('rejects unordered M9 days and validates follow-up settings from 1 to 60', async () => {
+    const invalidDays = await updateAutomationMessageAction(
+      messageForm({
+        code: 'M9',
+        day1: '3',
+        day2: '3',
+        day3: '7',
+      }),
+    );
+    expect(invalidDays?.error).toBe(
+      ptBR.settings.automations.invalidCadenceDays,
+    );
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    const invalidSettings = new FormData();
+    invalidSettings.set('autoLostDays', '61');
+    expect(await updateFollowUpSettingsAction(invalidSettings)).toEqual({
+      error: ptBR.settings.automations.invalidAutoLostDays,
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    invalidSettings.set('autoLostDays', '14');
+    expect(await updateFollowUpSettingsAction(invalidSettings)).toEqual({
+      ok: true,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith('update_follow_up_settings', {
+      p_auto_lost_days: 14,
     });
   });
 

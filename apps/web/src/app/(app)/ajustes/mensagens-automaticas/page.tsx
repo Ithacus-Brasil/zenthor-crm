@@ -20,13 +20,13 @@ export default async function AutomatedMessagesPage() {
   const [settingsResult, automationResult, storeResult] = await Promise.all([
     supabase
       .from('app_settings')
-      .select('automations_enabled')
+      .select('automations_enabled, auto_lost_days')
       .eq('id', 1)
       .maybeSingle(),
     supabase
       .from('automation_messages')
       .select('code, enabled, template, timing')
-      .in('code', ['M5', 'M6']),
+      .in('code', ['M5', 'M6', 'M7', 'M8', 'M9']),
     supabase
       .from('store_settings')
       .select('store_name')
@@ -35,8 +35,19 @@ export default async function AutomatedMessagesPage() {
   ]);
   const m5 = automationResult.data?.find(({ code }) => code === 'M5');
   const m6 = automationResult.data?.find(({ code }) => code === 'M6');
+  const m7 = automationResult.data?.find(({ code }) => code === 'M7');
+  const m8 = automationResult.data?.find(({ code }) => code === 'M8');
+  const m9 = automationResult.data?.find(({ code }) => code === 'M9');
   const m5Timing = timingObject(m5?.timing);
   const m6Timing = timingObject(m6?.timing);
+  const m7Timing = timingObject(m7?.timing);
+  const m9Timing = timingObject(m9?.timing);
+  const m9Days = Array.isArray(m9Timing.days)
+    ? m9Timing.days.filter(
+        (day): day is number =>
+          typeof day === 'number' && Number.isInteger(day),
+      )
+    : [1, 3, 7];
   const hasError =
     settingsResult.error || automationResult.error || storeResult.error;
 
@@ -52,7 +63,9 @@ export default async function AutomatedMessagesPage() {
       ) : null}
       <AutomationMessagesSettings
         canEditGlobal={user.permissions.includes('settings.edit')}
+        canEditTemplates={user.permissions.includes('templates.edit')}
         globalEnabled={settingsResult.data?.automations_enabled ?? true}
+        autoLostDays={settingsResult.data?.auto_lost_days ?? 7}
         m5={{
           enabled: m5?.enabled ?? false,
           template:
@@ -69,6 +82,26 @@ export default async function AutomatedMessagesPage() {
             typeof m6Timing.minutes_before === 'number'
               ? m6Timing.minutes_before
               : 30,
+        }}
+        m7={{
+          enabled: m7?.enabled ?? false,
+          template:
+            m7?.template ??
+            'Oi, {name}! Obrigado pela visita ontem na {store_name}. Ficou alguma dúvida sobre a {model}? Posso te ajudar com mais alguma informação.',
+          at: typeof m7Timing.at === 'string' ? m7Timing.at : '10:00',
+        }}
+        m8={{
+          enabled: m8?.enabled ?? false,
+          template:
+            m8?.template ??
+            'Oi, {name}! Sentimos sua falta hoje na {store_name}. Quer remarcar a visita? É só me dizer o melhor dia e horário.',
+        }}
+        m9={{
+          enabled: m9?.enabled ?? false,
+          template:
+            m9?.template ??
+            'Oi, {name}! Passando para saber se ficou alguma dúvida sobre a {model}. Se quiser, separo uma para você testar na loja. A gente atende de segunda a sábado.',
+          days: m9Days.length === 3 ? m9Days : [1, 3, 7],
         }}
         storeName={storeResult.data?.store_name ?? 'Zenthor EV'}
       />

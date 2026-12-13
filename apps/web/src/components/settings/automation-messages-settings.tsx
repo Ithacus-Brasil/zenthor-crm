@@ -21,6 +21,7 @@ import { SettingsPageHeader } from '@/components/settings/settings-page-header';
 import {
   updateAutomationMessageAction,
   updateAutomationsEnabledAction,
+  updateFollowUpSettingsAction,
 } from '@/app/(app)/ajustes/automation-messages-actions';
 import { unknownQuickReplyVariables } from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -28,13 +29,19 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 export type AutomationMessageSettingsData = {
   globalEnabled: boolean;
   canEditGlobal: boolean;
+  canEditTemplates: boolean;
   storeName: string;
   m5: { enabled: boolean; template: string; at: string };
   m6: { enabled: boolean; template: string; minutesBefore: number };
+  m7: { enabled: boolean; template: string; at: string };
+  m8: { enabled: boolean; template: string };
+  m9: { enabled: boolean; template: string; days: number[] };
+  autoLostDays: number;
 };
 
 type MessageCardProps = {
   code: 'M5' | 'M6';
+  canEdit: boolean;
   enabled: boolean;
   template: string;
   timing: string | number;
@@ -56,6 +63,10 @@ const m5Times = Array.from({ length: 13 }, (_, index) => {
 });
 
 const m6Times = [15, 30, 45, 60, 90, 120];
+const m7Times = Array.from({ length: 21 }, (_, index) => {
+  const minutes = 8 * 60 + index * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+});
 
 function hasTemplateContent(template: string) {
   return (
@@ -65,6 +76,7 @@ function hasTemplateContent(template: string) {
 
 function MessageCard({
   code,
+  canEdit,
   enabled: initialEnabled,
   template: initialTemplate,
   timing: initialTiming,
@@ -152,6 +164,7 @@ function MessageCard({
           <Toggle
             aria-label={toggleLabel}
             checked={enabled}
+            disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
               setSaved(false);
@@ -166,6 +179,7 @@ function MessageCard({
           {timingLabel}
         </SettingsLabel>
         <Select
+          disabled={!canEdit || pending}
           onValueChange={(value) => {
             setTiming(value);
             setSaved(false);
@@ -194,6 +208,7 @@ function MessageCard({
           {ptBR.settings.automations.template}
         </SettingsLabel>
         <Textarea
+          disabled={!canEdit || pending}
           id={`automation-${code}-template`}
           maxLength={1000}
           onChange={(event) => {
@@ -212,6 +227,7 @@ function MessageCard({
           {variables.map(([variable, label]) => (
             <Button
               className="h-7 px-2 text-[11px]"
+              disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
@@ -270,7 +286,527 @@ function MessageCard({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
-          disabled={!dirty || !validTemplate || pending}
+          disabled={!canEdit || !dirty || !validTemplate || pending}
+          onClick={save}
+          type="button"
+        >
+          {ptBR.settings.automations.save}
+        </Button>
+        <SettingsActionMessage
+          state={saved ? { ok: true } : error ? { error } : null}
+          successMessage={ptBR.settings.automations.saved}
+        />
+      </div>
+    </Card>
+  );
+}
+
+type SuggestedMessageCardProps = {
+  code: 'M7' | 'M8';
+  enabled: boolean;
+  template: string;
+  at?: string;
+  canEdit: boolean;
+  storeName: string;
+};
+
+function SuggestedMessageCard({
+  code,
+  enabled: initialEnabled,
+  template: initialTemplate,
+  at: initialAt,
+  canEdit,
+  storeName,
+}: SuggestedMessageCardProps) {
+  const router = useRouter();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [enabled, setEnabled] = useState(initialEnabled);
+  const [template, setTemplate] = useState(initialTemplate);
+  const [at, setAt] = useState(initialAt ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const unknownVariables = unknownQuickReplyVariables(template);
+  const isPostVisit = code === 'M7';
+  const title = isPostVisit
+    ? ptBR.settings.automations.m7Title
+    : ptBR.settings.automations.m8Title;
+  const helper = isPostVisit
+    ? ptBR.settings.automations.m7Info
+    : ptBR.settings.automations.m8Info;
+  const dirty =
+    enabled !== initialEnabled ||
+    template !== initialTemplate ||
+    at !== (initialAt ?? '');
+  const validTemplate =
+    hasTemplateContent(template) &&
+    template.length <= 1000 &&
+    unknownVariables.length === 0;
+
+  useEffect(() => {
+    setEnabled(initialEnabled);
+    setTemplate(initialTemplate);
+    setAt(initialAt ?? '');
+  }, [initialEnabled, initialTemplate, initialAt]);
+
+  function insertVariable(variable: (typeof variables)[number][0]) {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart ?? template.length;
+    const end = textarea?.selectionEnd ?? start;
+    const token = `{${variable}}`;
+    setTemplate(`${template.slice(0, start)}${token}${template.slice(end)}`);
+    setSaved(false);
+    setError(null);
+    requestAnimationFrame(() => {
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(start + token.length, start + token.length);
+    });
+  }
+
+  function save() {
+    const formData = new FormData();
+    formData.set('code', code);
+    formData.set('enabled', String(enabled));
+    formData.set('template', template);
+    if (isPostVisit) formData.set('at', at);
+    setError(null);
+    setSaved(false);
+    startTransition(() => {
+      void updateAutomationMessageAction(formData).then((result) => {
+        if (!result) return;
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        setSaved(true);
+        router.refresh();
+      });
+    });
+  }
+
+  return (
+    <Card className="space-y-5 border-fio bg-branco p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-[17px] font-semibold text-marinho">{title}</h3>
+        <div className="flex items-center gap-2">
+          <span className="text-[13px] font-medium text-marinho">
+            {ptBR.settings.automations.activated}
+          </span>
+          <Toggle
+            aria-label={`${ptBR.settings.automations.activated} ${title}`}
+            checked={enabled}
+            disabled={!canEdit || pending}
+            onCheckedChange={(checked) => {
+              setEnabled(checked);
+              setSaved(false);
+              setError(null);
+            }}
+          />
+        </div>
+      </div>
+
+      {isPostVisit ? (
+        <div className="max-w-[260px] space-y-2">
+          <SettingsLabel htmlFor="automation-M7-timing">
+            {ptBR.settings.automations.time}
+          </SettingsLabel>
+          <Select
+            disabled={!canEdit || pending}
+            onValueChange={(value) => {
+              setAt(value);
+              setSaved(false);
+              setError(null);
+            }}
+            value={at}
+          >
+            <SelectTrigger
+              aria-label={ptBR.settings.automations.time}
+              id="automation-M7-timing"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {m7Times.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+
+      <div className="space-y-2">
+        <SettingsLabel htmlFor={`automation-${code}-template`}>
+          {ptBR.settings.automations.template}
+        </SettingsLabel>
+        <Textarea
+          disabled={!canEdit || pending}
+          id={`automation-${code}-template`}
+          maxLength={1000}
+          onChange={(event) => {
+            setTemplate(event.target.value);
+            setSaved(false);
+            setError(null);
+          }}
+          ref={textareaRef}
+          rows={4}
+          value={template}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-texto2">
+            {ptBR.settings.automations.insertVariable}
+          </span>
+          {variables.map(([variable, label]) => (
+            <Button
+              className="h-7 px-2 text-[11px]"
+              disabled={!canEdit || pending}
+              key={variable}
+              onClick={() => insertVariable(variable)}
+              type="button"
+              variant="outline"
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <p className="text-[11px] text-texto2">{template.length}/1000</p>
+        {!hasTemplateContent(template) ? (
+          <p className="text-[12px] text-alerta" role="alert">
+            {ptBR.settings.automations.templateRequired}
+          </p>
+        ) : null}
+        {template.length > 1000 ? (
+          <p className="text-[12px] text-alerta" role="alert">
+            {ptBR.settings.automations.templateTooLong}
+          </p>
+        ) : null}
+        {unknownVariables.map((variable) => (
+          <p className="text-[12px] text-alerta" key={variable} role="alert">
+            {ptBR.settings.automations.unknownVariable.replace(
+              '{variable}',
+              variable,
+            )}
+          </p>
+        ))}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-[13px] font-medium text-marinho">
+          {ptBR.settings.automations.preview}
+        </p>
+        <div className="rounded-control bg-fundo p-3">
+          <QuickReplyPreview
+            body={template}
+            context={{
+              contactName: 'Diego',
+              model: 'ZTX Pro',
+              storeName,
+              time: '10h',
+            }}
+          />
+        </div>
+      </div>
+
+      <InfoStrip>{helper}</InfoStrip>
+
+      {!canEdit ? (
+        <p className="text-[13px] text-texto2" role="status">
+          {ptBR.settings.automations.readOnly}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          disabled={!canEdit || !dirty || !validTemplate || pending}
+          onClick={save}
+          type="button"
+        >
+          {ptBR.settings.automations.save}
+        </Button>
+        <SettingsActionMessage
+          state={saved ? { ok: true } : error ? { error } : null}
+          successMessage={ptBR.settings.automations.saved}
+        />
+      </div>
+    </Card>
+  );
+}
+
+type FollowUpMessageCardProps = {
+  canEdit: boolean;
+  days: number[];
+  enabled: boolean;
+  template: string;
+  autoLostDays: number;
+  storeName: string;
+};
+
+function FollowUpMessageCard({
+  canEdit,
+  days: initialDays,
+  enabled: initialEnabled,
+  template: initialTemplate,
+  autoLostDays: initialAutoLostDays,
+  storeName,
+}: FollowUpMessageCardProps) {
+  const router = useRouter();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [enabled, setEnabled] = useState(initialEnabled);
+  const [template, setTemplate] = useState(initialTemplate);
+  const [days, setDays] = useState<[string, string, string]>([
+    String(initialDays[0] ?? 1),
+    String(initialDays[1] ?? 3),
+    String(initialDays[2] ?? 7),
+  ]);
+  const [autoLostDays, setAutoLostDays] = useState(String(initialAutoLostDays));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const unknownVariables = unknownQuickReplyVariables(template);
+  const numericDays = days.map(Number);
+  const validDays =
+    numericDays.every(
+      (day) => Number.isInteger(day) && day >= 1 && day <= 30,
+    ) &&
+    numericDays[0]! < numericDays[1]! &&
+    numericDays[1]! < numericDays[2]!;
+  const numericAutoLostDays = Number(autoLostDays);
+  const validAutoLostDays =
+    Number.isInteger(numericAutoLostDays) &&
+    numericAutoLostDays >= 1 &&
+    numericAutoLostDays <= 60;
+  const validTemplate =
+    hasTemplateContent(template) &&
+    template.length <= 1000 &&
+    unknownVariables.length === 0;
+  const dirty =
+    enabled !== initialEnabled ||
+    template !== initialTemplate ||
+    days.some(
+      (day, index) => day !== String(initialDays[index] ?? [1, 3, 7][index]),
+    ) ||
+    autoLostDays !== String(initialAutoLostDays);
+
+  useEffect(() => {
+    setEnabled(initialEnabled);
+    setTemplate(initialTemplate);
+    setDays([
+      String(initialDays[0] ?? 1),
+      String(initialDays[1] ?? 3),
+      String(initialDays[2] ?? 7),
+    ]);
+    setAutoLostDays(String(initialAutoLostDays));
+  }, [initialEnabled, initialTemplate, initialDays, initialAutoLostDays]);
+
+  function insertVariable(variable: (typeof variables)[number][0]) {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart ?? template.length;
+    const end = textarea?.selectionEnd ?? start;
+    const token = `{${variable}}`;
+    setTemplate(`${template.slice(0, start)}${token}${template.slice(end)}`);
+    setSaved(false);
+    setError(null);
+    requestAnimationFrame(() => {
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(start + token.length, start + token.length);
+    });
+  }
+
+  function save() {
+    const messageForm = new FormData();
+    messageForm.set('code', 'M9');
+    messageForm.set('enabled', String(enabled));
+    messageForm.set('template', template);
+    days.forEach((day, index) => messageForm.set(`day${index + 1}`, day));
+    const settingsForm = new FormData();
+    settingsForm.set('autoLostDays', autoLostDays);
+    setError(null);
+    setSaved(false);
+    startTransition(async () => {
+      const messageResult = await updateAutomationMessageAction(messageForm);
+      if (messageResult?.error) {
+        setError(messageResult.error);
+        return;
+      }
+      const settingsResult = await updateFollowUpSettingsAction(settingsForm);
+      if (settingsResult?.error) {
+        setError(settingsResult.error);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Card className="space-y-5 border-fio bg-branco p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-[17px] font-semibold text-marinho">
+          {ptBR.settings.automations.m9Title}
+        </h3>
+        <div className="flex items-center gap-2">
+          <span className="text-[13px] font-medium text-marinho">
+            {ptBR.settings.automations.activated}
+          </span>
+          <Toggle
+            aria-label={`${ptBR.settings.automations.activated} ${ptBR.settings.automations.m9Title}`}
+            checked={enabled}
+            disabled={!canEdit || pending}
+            onCheckedChange={(checked) => {
+              setEnabled(checked);
+              setSaved(false);
+              setError(null);
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {days.map((day, index) => (
+          <div className="space-y-2" key={index}>
+            <SettingsLabel htmlFor={`automation-M9-day-${index + 1}`}>
+              {ptBR.settings.automations.cadenceDayLabel.replace(
+                '{step}',
+                String(index + 1),
+              )}
+            </SettingsLabel>
+            <input
+              className="h-9 w-full rounded-control border border-fio bg-branco px-3 text-[13px] text-marinho"
+              disabled={!canEdit || pending}
+              id={`automation-M9-day-${index + 1}`}
+              max={30}
+              min={1}
+              onChange={(event) => {
+                setDays(
+                  (previous) =>
+                    previous.map((value, valueIndex) =>
+                      valueIndex === index ? event.target.value : value,
+                    ) as [string, string, string],
+                );
+                setSaved(false);
+                setError(null);
+              }}
+              type="number"
+              value={day}
+            />
+          </div>
+        ))}
+      </div>
+      {!validDays ? (
+        <p className="text-[12px] text-alerta" role="alert">
+          {ptBR.settings.automations.invalidCadenceDays}
+        </p>
+      ) : null}
+
+      <div className="max-w-[300px] space-y-2">
+        <SettingsLabel htmlFor="automation-auto-lost-days">
+          {ptBR.settings.automations.autoLostDays}
+        </SettingsLabel>
+        <input
+          className="h-9 w-full rounded-control border border-fio bg-branco px-3 text-[13px] text-marinho"
+          disabled={!canEdit || pending}
+          id="automation-auto-lost-days"
+          max={60}
+          min={1}
+          onChange={(event) => {
+            setAutoLostDays(event.target.value);
+            setSaved(false);
+            setError(null);
+          }}
+          type="number"
+          value={autoLostDays}
+        />
+      </div>
+      {!validAutoLostDays ? (
+        <p className="text-[12px] text-alerta" role="alert">
+          {ptBR.settings.automations.invalidAutoLostDays}
+        </p>
+      ) : null}
+
+      <div className="space-y-2">
+        <SettingsLabel htmlFor="automation-M9-template">
+          {ptBR.settings.automations.template}
+        </SettingsLabel>
+        <Textarea
+          disabled={!canEdit || pending}
+          id="automation-M9-template"
+          maxLength={1000}
+          onChange={(event) => {
+            setTemplate(event.target.value);
+            setSaved(false);
+            setError(null);
+          }}
+          ref={textareaRef}
+          rows={4}
+          value={template}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-texto2">
+            {ptBR.settings.automations.insertVariable}
+          </span>
+          {variables.map(([variable, label]) => (
+            <Button
+              className="h-7 px-2 text-[11px]"
+              disabled={!canEdit || pending}
+              key={variable}
+              onClick={() => insertVariable(variable)}
+              type="button"
+              variant="outline"
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <div className="rounded-control bg-fundo p-3">
+          <QuickReplyPreview
+            body={template}
+            context={{
+              contactName: 'Diego',
+              model: 'ZTX Pro',
+              storeName,
+              time: '10h',
+            }}
+          />
+        </div>
+        {!hasTemplateContent(template) ? (
+          <p className="text-[12px] text-alerta" role="alert">
+            {ptBR.settings.automations.templateRequired}
+          </p>
+        ) : null}
+        {template.length > 1000 ? (
+          <p className="text-[12px] text-alerta" role="alert">
+            {ptBR.settings.automations.templateTooLong}
+          </p>
+        ) : null}
+        {unknownVariables.map((variable) => (
+          <p className="text-[12px] text-alerta" key={variable} role="alert">
+            {ptBR.settings.automations.unknownVariable.replace(
+              '{variable}',
+              variable,
+            )}
+          </p>
+        ))}
+      </div>
+
+      <InfoStrip>{ptBR.settings.automations.m9Info}</InfoStrip>
+
+      {!canEdit ? (
+        <p className="text-[13px] text-texto2" role="status">
+          {ptBR.settings.automations.readOnly}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          disabled={
+            !canEdit ||
+            !dirty ||
+            !validDays ||
+            !validAutoLostDays ||
+            !validTemplate ||
+            pending
+          }
           onClick={save}
           type="button"
         >
@@ -288,9 +824,14 @@ function MessageCard({
 export function AutomationMessagesSettings({
   globalEnabled: initialGlobalEnabled,
   canEditGlobal,
+  canEditTemplates,
   storeName,
   m5,
   m6,
+  m7,
+  m8,
+  m9,
+  autoLostDays,
 }: AutomationMessageSettingsData) {
   const router = useRouter();
   const [globalEnabled, setGlobalEnabled] = useState(initialGlobalEnabled);
@@ -386,6 +927,7 @@ export function AutomationMessagesSettings({
 
       <MessageCard
         code="M5"
+        canEdit={canEditTemplates}
         enabled={m5.enabled}
         storeName={storeName}
         template={m5.template}
@@ -393,11 +935,45 @@ export function AutomationMessagesSettings({
       />
       <MessageCard
         code="M6"
+        canEdit={canEditTemplates}
         enabled={m6.enabled}
         storeName={storeName}
         template={m6.template}
         timing={m6.minutesBefore}
       />
+      <section aria-labelledby="suggested-automation-messages">
+        <h2
+          className="mb-4 text-[17px] font-semibold text-marinho"
+          id="suggested-automation-messages"
+        >
+          {ptBR.settings.automations.suggestedTitle}
+        </h2>
+        <div className="space-y-5">
+          <SuggestedMessageCard
+            at={m7.at}
+            canEdit={canEditTemplates}
+            code="M7"
+            enabled={m7.enabled}
+            storeName={storeName}
+            template={m7.template}
+          />
+          <SuggestedMessageCard
+            canEdit={canEditTemplates}
+            code="M8"
+            enabled={m8.enabled}
+            storeName={storeName}
+            template={m8.template}
+          />
+          <FollowUpMessageCard
+            autoLostDays={autoLostDays}
+            canEdit={canEditTemplates}
+            days={m9.days}
+            enabled={m9.enabled}
+            storeName={storeName}
+            template={m9.template}
+          />
+        </div>
+      </section>
     </div>
   );
 }
