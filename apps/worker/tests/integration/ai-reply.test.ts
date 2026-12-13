@@ -585,11 +585,7 @@ describe('ai.reply worker integration', () => {
       'job-original-reply',
     );
     const retryJob = {
-      ...makeJob(
-        conversation.conversationId,
-        messageId,
-        'job-media-retry',
-      ),
+      ...makeJob(conversation.conversationId, messageId, 'job-media-retry'),
       payload: {
         conversationId: conversation.conversationId,
         messageId,
@@ -618,9 +614,7 @@ describe('ai.reply worker integration', () => {
        where conversation_id = $1 and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(messageRows[0]?.client_id).toBe(
-      replyClientId(messageId, 'reply:0'),
-    );
+    expect(messageRows[0]?.client_id).toBe(replyClientId(messageId, 'reply:0'));
 
     await invokeReply(handler, retryJob);
 
