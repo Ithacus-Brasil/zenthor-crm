@@ -26,32 +26,70 @@ describe('normalizeOpeningTime', () => {
 });
 
 describe('loadNextScheduledVisit', () => {
-  it('queries only scheduled visits that start after now', async () => {
-    const query = {
-      eq: vi.fn(),
-      gt: vi.fn(),
-      limit: vi.fn(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-      order: vi.fn(),
-      select: vi.fn(),
+  it('returns a started visit that is still scheduled', async () => {
+    const contactId = 'contact-1';
+    const startedAt = new Date(Date.now() - 60_000).toISOString();
+    const visit = {
+      id: 'visit-1',
+      contact_id: contactId,
+      seller_id: 'seller-1',
+      product_id: null,
+      starts_at: startedAt,
+      duration_min: 30,
+      status: 'scheduled',
+      confirmed_at: null,
+      notes: null,
+      send_reminder_m6: true,
+      cancel_reason: null,
     };
-    for (const method of [
-      query.eq,
-      query.gt,
-      query.limit,
-      query.order,
-      query.select,
-    ]) {
-      method.mockReturnValue(query);
-    }
-    const supabase = { from: vi.fn(() => query) };
-    const now = new Date('2026-12-12T13:00:00.000Z');
+    const query = (result: { data: unknown; error: null }) => {
+      const builder = {
+        eq: vi.fn(),
+        limit: vi.fn(),
+        maybeSingle: vi.fn().mockResolvedValue(result),
+        order: vi.fn(),
+        select: vi.fn(),
+      };
+      for (const method of [
+        builder.eq,
+        builder.limit,
+        builder.order,
+        builder.select,
+      ]) {
+        method.mockReturnValue(builder);
+      }
+      return builder;
+    };
+    const visits = query({ data: visit, error: null });
+    const contacts = query({
+      data: {
+        id: contactId,
+        name: 'Contact',
+        phone_e164: null,
+        model_interest_id: null,
+        assignee_user_id: 'seller-1',
+      },
+      error: null,
+    });
+    const profiles = query({ data: { full_name: 'Seller' }, error: null });
+    const conversations = query({ data: null, error: null });
+    const scheduledMessages = query({ data: [], error: null });
+    scheduledMessages.order.mockResolvedValue({ data: [], error: null });
+    const tableQueries = new Map([
+      ['visits', visits],
+      ['contacts', contacts],
+      ['profiles', profiles],
+      ['conversations', conversations],
+      ['scheduled_messages', scheduledMessages],
+    ]);
+    const supabase = {
+      from: vi.fn((table: string) => tableQueries.get(table)),
+    };
 
-    await loadNextScheduledVisit(supabase as never, 'contact-1', now);
+    const result = await loadNextScheduledVisit(supabase as never, contactId);
 
-    expect(query.eq).toHaveBeenCalledWith('contact_id', 'contact-1');
-    expect(query.eq).toHaveBeenCalledWith('status', 'scheduled');
-    expect(query.gt).toHaveBeenCalledWith('starts_at', now.toISOString());
-    expect(query.maybeSingle).toHaveBeenCalledOnce();
+    expect(result?.starts_at).toBe(startedAt);
+    expect(result?.status).toBe('scheduled');
+    expect(visits.eq).toHaveBeenCalledWith('status', 'scheduled');
   });
 });

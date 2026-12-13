@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   nextTaskDueAt,
   preferredTaskConversationId,
+  futureTaskVisitAt,
   resolveTaskMessage,
   taskVisitTimeLabel,
   taskCounters,
@@ -26,6 +27,17 @@ describe('task message visit time', () => {
         nextVisitAt: null,
       }).unresolvedVariables,
     ).toEqual(['time']);
+  });
+
+  it('leaves the visit time unresolved after the scheduled start', () => {
+    const now = new Date('2026-12-12T13:00:00.000Z');
+    const nextVisitAt = futureTaskVisitAt('2026-12-12T12:59:00.000Z', now);
+    const resolution = resolveTaskMessage('Visita às {time}.', {
+      nextVisitAt,
+    });
+
+    expect(nextVisitAt).toBeNull();
+    expect(resolution.unresolvedVariables).toEqual(['time']);
   });
 
   it('indexes each contact’s earliest future scheduled visit', () => {

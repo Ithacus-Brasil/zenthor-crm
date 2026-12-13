@@ -11,7 +11,11 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { productLabel } from '@/lib/inventory/product-label';
 import { taskIdSchema } from '@/lib/tasks/schemas';
-import { resolveTaskMessage, taskConversationMatches } from '@/lib/tasks/tasks';
+import {
+  futureTaskVisitAt,
+  resolveTaskMessage,
+  taskConversationMatches,
+} from '@/lib/tasks/tasks';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 
 type ConversationPageProps = {
@@ -96,7 +100,7 @@ export default async function ConversationPage({
         contactName: contact.name,
         model,
         storeName: storeSettings.data?.store_name ?? null,
-        nextVisitAt: selectedVisit?.starts_at,
+        nextVisitAt: futureTaskVisitAt(selectedVisit?.starts_at),
       }).text,
       optedOut: contact.opt_out,
     };

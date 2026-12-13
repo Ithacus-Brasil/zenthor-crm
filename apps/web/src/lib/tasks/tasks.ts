@@ -90,6 +90,13 @@ export function taskVisitTimeLabel(value: string | null | undefined) {
   return `${Number(hour)}h${minute === '00' ? '' : minute}`;
 }
 
+export function futureTaskVisitAt(
+  value: string | null | undefined,
+  now = new Date(),
+) {
+  return value && new Date(value).getTime() > now.getTime() ? value : null;
+}
+
 export function resolveTaskMessage(
   body: string,
   context: Omit<QuickReplyContext, 'time'> & {

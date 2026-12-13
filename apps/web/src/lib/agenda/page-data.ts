@@ -408,7 +408,6 @@ export async function loadAgendaPageData(
 export async function loadNextScheduledVisit(
   supabase: SupabaseClient<Database>,
   contactId: string,
-  now = new Date(),
 ): Promise<AgendaVisit | null> {
   const { data: visit, error: visitError } = await supabase
     .from('visits')
@@ -417,7 +416,6 @@ export async function loadNextScheduledVisit(
     )
     .eq('contact_id', contactId)
     .eq('status', 'scheduled')
-    .gt('starts_at', now.toISOString())
     .order('starts_at')
     .limit(1)
     .maybeSingle();
