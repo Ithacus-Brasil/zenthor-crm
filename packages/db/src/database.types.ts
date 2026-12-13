@@ -675,6 +675,7 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
           seq: number;
@@ -712,6 +713,7 @@ export type Database = {
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
           quoted_provider_message_id?: string | null;
+          saved_file_id?: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
           seq?: never;
@@ -748,6 +750,7 @@ export type Database = {
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
           quoted_provider_message_id?: string | null;
+          saved_file_id?: string | null;
           sender_kind?: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
           seq?: never;
@@ -785,6 +788,13 @@ export type Database = {
             columns: ['quoted_message_id'];
             isOneToOne: false;
             referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_saved_file_id_fkey';
+            columns: ['saved_file_id'];
+            isOneToOne: false;
+            referencedRelation: 'saved_files';
             referencedColumns: ['id'];
           },
           {
@@ -1261,6 +1271,73 @@ export type Database = {
           },
         ];
       };
+      saved_files: {
+        Row: {
+          ai_can_send: boolean;
+          category: Database['public']['Enums']['saved_file_category'];
+          created_at: string;
+          created_by: string | null;
+          file_name: string | null;
+          id: string;
+          kind: Database['public']['Enums']['saved_file_kind'];
+          location: Json | null;
+          mime: string | null;
+          product_id: string | null;
+          size_bytes: number | null;
+          storage_path: string | null;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_can_send?: boolean;
+          category: Database['public']['Enums']['saved_file_category'];
+          created_at?: string;
+          created_by?: string | null;
+          file_name?: string | null;
+          id?: string;
+          kind: Database['public']['Enums']['saved_file_kind'];
+          location?: Json | null;
+          mime?: string | null;
+          product_id?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          ai_can_send?: boolean;
+          category?: Database['public']['Enums']['saved_file_category'];
+          created_at?: string;
+          created_by?: string | null;
+          file_name?: string | null;
+          id?: string;
+          kind?: Database['public']['Enums']['saved_file_kind'];
+          location?: Json | null;
+          mime?: string | null;
+          product_id?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'saved_files_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'saved_files_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: false;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       source_details: {
         Row: {
           active: boolean;
@@ -1567,6 +1644,7 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
           seq: number;
@@ -1615,6 +1693,7 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
           seq: number;
@@ -1716,6 +1795,13 @@ export type Database = {
         Args: { p_message_id: string };
         Returns: undefined;
       };
+      saved_file_send_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          saved_file_id: string;
+          sends: number;
+        }[];
+      };
       set_conversation_ai_paused: {
         Args: { p_conversation_id: string; p_paused: boolean };
         Returns: undefined;
@@ -1794,6 +1880,9 @@ export type Database = {
         | 'unsupported';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
+      saved_file_category:
+        'catalog' | 'spec_sheet' | 'video' | 'location' | 'other';
+      saved_file_kind: 'file' | 'location';
       sender_kind: 'contact' | 'user' | 'ai' | 'automation' | 'system';
       source_type: 'seeds' | 'nets' | 'spears';
       stage_system_kind:
@@ -2006,6 +2095,14 @@ export const Constants = {
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],
+      saved_file_category: [
+        'catalog',
+        'spec_sheet',
+        'video',
+        'location',
+        'other',
+      ],
+      saved_file_kind: ['file', 'location'],
       sender_kind: ['contact', 'user', 'ai', 'automation', 'system'],
       source_type: ['seeds', 'nets', 'spears'],
       stage_system_kind: [
