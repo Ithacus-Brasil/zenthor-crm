@@ -28,13 +28,18 @@ describe('task message visit time', () => {
     ).toEqual(['time']);
   });
 
-  it('indexes each contact’s earliest scheduled visit', () => {
+  it('indexes each contact’s earliest future scheduled visit', () => {
+    const now = new Date('2026-12-12T13:00:00.000Z');
     expect(
-      indexNextScheduledVisitTimes([
-        { contact_id: 'contact-1', starts_at: '2026-12-12T14:00:00.000Z' },
-        { contact_id: 'contact-2', starts_at: '2026-12-12T13:30:00.000Z' },
-        { contact_id: 'contact-1', starts_at: '2026-12-12T13:00:00.000Z' },
-      ]),
+      indexNextScheduledVisitTimes(
+        [
+          { contact_id: 'contact-1', starts_at: '2026-12-12T12:59:00.000Z' },
+          { contact_id: 'contact-1', starts_at: '2026-12-12T14:00:00.000Z' },
+          { contact_id: 'contact-2', starts_at: '2026-12-12T13:30:00.000Z' },
+          { contact_id: 'contact-1', starts_at: '2026-12-12T13:00:00.000Z' },
+        ],
+        now,
+      ),
     ).toEqual(
       new Map([
         ['contact-1', '2026-12-12T13:00:00.000Z'],

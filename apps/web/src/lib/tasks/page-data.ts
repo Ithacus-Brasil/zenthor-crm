@@ -349,6 +349,7 @@ export async function loadTaskPageData(
             .select('contact_id, starts_at')
             .in('contact_id', contactIds)
             .eq('status', 'scheduled')
+            .gt('starts_at', now.toISOString())
             .order('starts_at')
         : Promise.resolve({ data: [], error: null }),
     ]);
@@ -383,6 +384,7 @@ export async function loadTaskPageData(
   }
   const nextVisitTimes = indexNextScheduledVisitTimes(
     nextVisitResult.data ?? [],
+    now,
   );
   const taskItems = allTaskRows.map((task) =>
     mapTask(

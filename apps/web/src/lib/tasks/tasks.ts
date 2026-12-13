@@ -105,11 +105,13 @@ export function resolveTaskMessage(
 
 export function indexNextScheduledVisitTimes(
   visits: readonly { contact_id: string; starts_at: string }[],
+  now = new Date(),
 ) {
   const nextVisitTimes = new Map<string, string>();
   for (const visit of [...visits].sort((first, second) =>
     first.starts_at.localeCompare(second.starts_at),
   )) {
+    if (new Date(visit.starts_at).getTime() <= now.getTime()) continue;
     if (!nextVisitTimes.has(visit.contact_id)) {
       nextVisitTimes.set(visit.contact_id, visit.starts_at);
     }
