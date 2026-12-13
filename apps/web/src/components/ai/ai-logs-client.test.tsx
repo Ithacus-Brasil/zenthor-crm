@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AiLogRow } from '@/lib/ai/logs-data';
+import { loadMoreAiLogsAction } from '@/app/(app)/ia/logs-actions';
+import { AiLogsClient } from './ai-logs-client';
+
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push }),
+}));
+vi.mock('@/app/(app)/ia/logs-actions', () => ({
+  loadMoreAiLogsAction: vi.fn(),
+}));
+
+function makeRow(id: string, overrides: Partial<AiLogRow> = {}): AiLogRow {
+  return {
+    id,
+    createdAt: '2026-12-14T13:00:00.000Z',
+    mode: 'test',
+    conversationId: null,
+    contactName: 'Ana',
+    customerSaid: 'Oi, tudo bem?',
+    aiReplied: 'Olá! +1',
+    tools: ['get_inventory'],
+    handoffReason: 'qualified',
+    costUsd: 0.0004,
+    error: null,
+    systemPrompt: 'Prompt completo da loja',
+    history: [
+      { role: 'user', content: 'Oi, tudo bem?' },
+      { role: 'assistant', content: 'Olá!' },
+    ],
+    messages: ['Olá!', 'Como posso ajudar?'],
+    notes: ['Regra usada'],
+    dropped: [{ text: 'Frase removida', reason: 'filler' }],
+    toolCalls: [
+      {
+        name: 'get_inventory',
+        arguments: { model: null },
+        result: [{ label: 'ZTX' }],
+      },
+    ],
+    handoff: { reason: 'qualified', qualificationComplete: true },
+    inputTokens: 100,
+    cachedInputTokens: 20,
+    outputTokens: 30,
+    latencyMs: 450,
+    rounds: 2,
+    ...overrides,
+  };
+}
+
+const summary = {
+  responseCount: 12,
+  testCount: 3,
+  costUsd: 0.0012,
+  unpricedCalls: 1,
+};
+
+describe('AiLogsClient', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => cleanup());
+
+  it('filters by source and renders the monthly summary and rows', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[makeRow('turn-1')]}
+        summary={summary}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Este mês: 12 respostas · US$ 0,0012 · 3 testes · 1 chamadas sem preço',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('14/12 10:00')).toBeTruthy();
+    expect(screen.getByText('US$ 0,0004')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Teste' }));
+    expect(mocks.push).toHaveBeenCalledWith('/ia/registros?origem=teste');
+  });
+
+  it('opens the detail sheet with messages, notes, tools and token details', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[makeRow('turn-1')]}
+        summary={summary}
+      />,
+    );
+
+    await user.click(screen.getByText('Oi, tudo bem?'));
+    expect(await screen.findByText('Prompt completo da loja')).toBeTruthy();
+    expect(screen.queryByText(/system:\s*Prompt completo da loja/)).toBeNull();
+    expect(screen.getByText('Regra usada')).toBeTruthy();
+    expect(screen.getByText('100')).toBeTruthy();
+    expect(screen.getByText('ZTX', { exact: false })).toBeTruthy();
+
+    await user.click(screen.getByText('Prompt do sistema'));
+    expect(screen.getByText('Histórico enviado')).toBeTruthy();
+    expect(screen.getByText('Chamadas de ferramenta')).toBeTruthy();
+  });
+
+  it('appends keyset pages with Carregar mais', async () => {
+    vi.mocked(loadMoreAiLogsAction).mockResolvedValue({
+      rows: [makeRow('turn-2', { customerSaid: 'Outra mensagem' })],
+      nextCursor: null,
+    });
+    const user = userEvent.setup();
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={{
+          createdAt: '2026-12-14T12:00:00.000Z',
+          id: '00000000-0000-4000-8000-000000000002',
+        }}
+        initialRows={[makeRow('turn-1')]}
+        summary={summary}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    await waitFor(() =>
+      expect(screen.getByText('Outra mensagem')).toBeTruthy(),
+    );
+    expect(loadMoreAiLogsAction).toHaveBeenCalledWith({
+      filter: 'todos',
+      cursor: {
+        createdAt: '2026-12-14T12:00:00.000Z',
+        id: '00000000-0000-4000-8000-000000000002',
+      },
+    });
+  });
+
+  it('shows the exact empty state', () => {
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[]}
+        summary={summary}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Nenhum registro ainda. As respostas da IA e os testes aparecem aqui.',
+      ),
+    ).toBeTruthy();
+  });
+});

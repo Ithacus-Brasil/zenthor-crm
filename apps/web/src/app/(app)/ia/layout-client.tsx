@@ -1,22 +1,36 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { Bot } from 'lucide-react';
+import { AiTestChatPanel } from '@/components/ai/ai-test-chat-panel';
 import { SubNavLayout } from '@/components/app/sub-nav-layout';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { aiNavGroups } from '@/lib/ai/navigation';
 
 export function AiLayoutClient({
   children,
-}: Readonly<{ children: ReactNode }>) {
+  enabled,
+}: Readonly<{ children: ReactNode; enabled: boolean }>) {
+  const pathname = usePathname();
+
   return (
     <SubNavLayout
+      contentClassName="overflow-hidden bg-fundo px-0 py-0"
       groups={aiNavGroups}
       icon={Bot}
       navigationLabel={ptBR.aiSettings.navigation.ariaLabel}
       title={ptBR.aiSettings.navigation.title}
     >
-      {children}
+      <div className="flex h-full min-h-0 min-w-0">
+        <main className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 py-6">
+          {children}
+        </main>
+        <AiTestChatPanel
+          enabled={enabled}
+          visible={pathname !== '/ia/registros'}
+        />
+      </div>
     </SubNavLayout>
   );
 }

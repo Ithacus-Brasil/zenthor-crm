@@ -1,0 +1,373 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import { RotateCcw, Search, Send } from 'lucide-react';
+import { runAiTestTurnAction } from '@/app/(app)/ia/test-chat-actions';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { ptBR } from '@/lib/i18n/pt-BR';
+
+type TranscriptMessage = {
+  role: 'customer' | 'ai';
+  text: string;
+};
+
+type ThreadItem =
+  | {
+      kind: 'message';
+      role: 'customer' | 'ai';
+      text: string;
+      annotations: string[];
+    }
+  | { kind: 'error'; text: string };
+
+type SimulatedContact = {
+  name: string | null;
+  city: string | null;
+  modelInterestProductId: string | null;
+};
+
+function emptyContact(): SimulatedContact {
+  return { name: null, city: null, modelInterestProductId: null };
+}
+
+function actionErrorMessage(error: string): string {
+  const errors = ptBR.aiSettings.testChat.errors;
+  return errors[error as keyof typeof errors] ?? errors.invalid_input;
+}
+
+function PanelContents({
+  enabled,
+  transcript,
+  thread,
+  waiting,
+  composer,
+  onClear,
+  onComposerChange,
+  onKeyDown,
+  onSend,
+}: {
+  enabled: boolean;
+  transcript: TranscriptMessage[];
+  thread: ThreadItem[];
+  waiting: boolean;
+  composer: string;
+  onClear: () => void;
+  onComposerChange: (value: string) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onSend: (event?: FormEvent<HTMLFormElement>) => void;
+}) {
+  const copy = ptBR.aiSettings.testChat;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const atLimit = transcript.length >= 40;
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [thread, waiting]);
+
+  return (
+    <section
+      aria-label={copy.title}
+      className="flex h-full min-h-0 flex-col bg-branco text-marinho"
+      data-testid="ai-test-chat-panel"
+    >
+      <header className="flex items-start justify-between gap-3 border-b border-fio px-4 py-4">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold">{copy.title}</h2>
+          <p className="mt-1 text-[12px] text-texto2">{copy.subtitle}</p>
+        </div>
+        <Button
+          aria-label={copy.clear}
+          className="shrink-0"
+          disabled={waiting}
+          onClick={onClear}
+          size="sm"
+          variant="ghost"
+        >
+          <RotateCcw aria-hidden="true" size={15} />
+          {copy.clear}
+        </Button>
+      </header>
+      {!enabled ? (
+        <p className="border-b border-fio bg-faixa px-4 py-2 text-[12px] text-texto2">
+          {copy.disabledNotice}
+        </p>
+      ) : null}
+      <div
+        aria-live="polite"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+        data-testid="ai-test-chat-thread"
+        ref={scrollRef}
+      >
+        {thread.length === 0 ? (
+          <p className="my-auto text-center text-[13px] text-texto2">
+            {copy.empty}
+          </p>
+        ) : (
+          thread.map((item, index) =>
+            item.kind === 'error' ? (
+              <p
+                className="py-1 text-center text-[12px] text-alerta"
+                key={`error-${index}`}
+                role="status"
+              >
+                {item.text}
+              </p>
+            ) : (
+              <div
+                className={`flex ${
+                  item.role === 'customer' ? 'justify-start' : 'justify-end'
+                }`}
+                key={`message-${index}`}
+              >
+                <div
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[14px] ${
+                    item.role === 'customer'
+                      ? 'border border-fio bg-branco'
+                      : 'bg-faixa'
+                  }`}
+                >
+                  {item.text ? (
+                    <p className="whitespace-pre-wrap break-words">
+                      {item.text}
+                    </p>
+                  ) : null}
+                  {item.annotations.length > 0 ? (
+                    <div className="mt-2 space-y-1">
+                      {item.annotations.map((annotation, annotationIndex) => (
+                        <p
+                          className="flex items-start gap-1.5 text-[12px] text-texto2"
+                          key={`${annotationIndex}-${annotation}`}
+                        >
+                          <Search
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0"
+                            size={12}
+                          />
+                          <span>{annotation}</span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ),
+          )
+        )}
+        {waiting ? (
+          <p className="text-center text-[12px] text-texto2">{copy.typing}</p>
+        ) : null}
+        {atLimit ? (
+          <p className="text-center text-[12px] text-texto2">{copy.atLimit}</p>
+        ) : null}
+      </div>
+      <form
+        className="flex items-end gap-2 border-t border-fio p-3"
+        onSubmit={(event) => onSend(event)}
+      >
+        <Textarea
+          aria-label={copy.composerPlaceholder}
+          className="max-h-32 min-h-10 resize-none bg-branco py-2 text-[13px]"
+          disabled={waiting || atLimit}
+          onChange={(event) => onComposerChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={copy.composerPlaceholder}
+          value={composer}
+        />
+        <Button
+          aria-label={copy.send}
+          className="size-10 shrink-0 rounded-full"
+          disabled={waiting || atLimit || composer.length === 0}
+          size="icon"
+          type="submit"
+        >
+          <Send aria-hidden="true" size={16} />
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+export function AiTestChatPanel({
+  enabled,
+  visible,
+}: {
+  enabled: boolean;
+  visible: boolean;
+}) {
+  const [transcript, setTranscript] = useState<TranscriptMessage[]>([]);
+  const [thread, setThread] = useState<ThreadItem[]>([]);
+  const [contact, setContact] = useState<SimulatedContact>(emptyContact);
+  const [sessionId, setSessionId] = useState('');
+  const [composer, setComposer] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const copy = ptBR.aiSettings.testChat;
+
+  useEffect(() => {
+    if (!visible) setDrawerOpen(false);
+  }, [visible]);
+
+  function clear() {
+    setTranscript([]);
+    setThread([]);
+    setContact(emptyContact());
+    setSessionId(globalThis.crypto.randomUUID());
+    setComposer('');
+  }
+
+  async function send(event?: React.FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const text = composer;
+    if (!text || waiting || transcript.length >= 40) return;
+
+    const nextTranscript = [...transcript, { role: 'customer' as const, text }];
+    const activeSessionId = sessionId || globalThis.crypto.randomUUID();
+    setSessionId(activeSessionId);
+    setTranscript(nextTranscript);
+    setThread((items) => [
+      ...items,
+      { kind: 'message', role: 'customer', text, annotations: [] },
+    ]);
+    setComposer('');
+    setWaiting(true);
+
+    try {
+      const result = await runAiTestTurnAction({
+        sessionId: activeSessionId,
+        transcript: nextTranscript,
+        contact,
+      });
+      if (!result.ok) {
+        setThread((items) => [
+          ...items,
+          { kind: 'error', text: actionErrorMessage(result.error) },
+        ]);
+        return;
+      }
+
+      setContact({
+        name: result.contact.name,
+        city: result.contact.city,
+        modelInterestProductId: result.contact.modelInterest?.productId ?? null,
+      });
+      setTranscript((items) => [
+        ...items,
+        ...result.messages.map((message) => ({
+          role: 'ai' as const,
+          text: message,
+        })),
+      ]);
+      setThread((items) => {
+        const replies: ThreadItem[] = result.messages.map((message, index) => ({
+          kind: 'message' as const,
+          role: 'ai' as const,
+          text: message,
+          annotations:
+            index === result.messages.length - 1 ? result.annotations : [],
+        }));
+        if (result.transitionMessage) {
+          replies.push({
+            kind: 'message',
+            role: 'ai',
+            text: result.transitionMessage,
+            annotations:
+              result.messages.length === 0
+                ? [...result.annotations, copy.transition]
+                : [copy.transition],
+          });
+        } else if (
+          result.messages.length === 0 &&
+          result.annotations.length > 0
+        ) {
+          replies.push({
+            kind: 'message',
+            role: 'ai',
+            text: '',
+            annotations: result.annotations,
+          });
+        }
+        if (result.error) replies.push({ kind: 'error', text: result.error });
+        return [...items, ...replies];
+      });
+    } catch {
+      setThread((items) => [
+        ...items,
+        { kind: 'error', text: actionErrorMessage('provider_error') },
+      ]);
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void send();
+    }
+  }
+
+  const panelContents = (
+    <PanelContents
+      composer={composer}
+      enabled={enabled}
+      onClear={clear}
+      onComposerChange={setComposer}
+      onKeyDown={onKeyDown}
+      onSend={send}
+      thread={thread}
+      transcript={transcript}
+      waiting={waiting}
+    />
+  );
+
+  return (
+    <>
+      <aside
+        aria-hidden={!visible}
+        className={`hidden h-full w-[380px] shrink-0 border-l border-fio bg-branco xl:flex ${
+          visible ? '' : 'xl:hidden'
+        }`}
+      >
+        {panelContents}
+      </aside>
+      <div className="xl:hidden">
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          {visible ? (
+            <SheetTrigger asChild>
+              <Button
+                className="fixed bottom-4 right-4 z-30 shadow-floating"
+                variant="primary"
+              >
+                {copy.title}
+              </Button>
+            </SheetTrigger>
+          ) : null}
+          {visible ? (
+            <SheetContent
+              aria-label={copy.title}
+              className="w-[min(380px,calc(100vw-1rem))] max-w-full p-0"
+              closeLabel={copy.clear}
+              side="right"
+            >
+              <SheetTitle className="sr-only">{copy.title}</SheetTitle>
+              <SheetDescription className="sr-only">
+                {copy.subtitle}
+              </SheetDescription>
+              {panelContents}
+            </SheetContent>
+          ) : null}
+        </Sheet>
+      </div>
+    </>
+  );
+}

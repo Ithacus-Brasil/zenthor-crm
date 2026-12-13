@@ -10,6 +10,7 @@ import type { SubNavGroup } from '@/lib/navigation';
 type SubNavLayoutProps = {
   children: ReactNode;
   contentHeader?: ReactNode;
+  contentClassName?: string;
   groups: SubNavGroup[];
   icon?: LucideIcon;
   navigationLabel: string;
@@ -19,6 +20,7 @@ type SubNavLayoutProps = {
 export function SubNavLayout({
   children,
   contentHeader,
+  contentClassName,
   groups,
   icon: Icon,
   navigationLabel,
@@ -95,7 +97,12 @@ export function SubNavLayout({
           ))}
         </nav>
       </aside>
-      <div className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 py-6">
+      <div
+        className={cn(
+          'h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 py-6',
+          contentClassName,
+        )}
+      >
         {contentHeader}
         {children}
       </div>
