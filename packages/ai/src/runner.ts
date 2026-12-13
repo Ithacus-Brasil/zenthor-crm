@@ -14,11 +14,7 @@ import {
 import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
-import {
-  mentionsTransferText,
-  postProcess,
-  type PostProcessResult,
-} from './post-process.js';
+import { postProcess, type PostProcessResult } from './post-process.js';
 
 export type RecordedToolCall = {
   name: string;
@@ -257,12 +253,8 @@ export async function runAgentTurn({
     }
   }
 
-  const safeMessages = handoff
-    ? processed.messages.filter((message) => !mentionsTransferText(message))
-    : processed.messages;
-
   return buildTurnResult(
-    safeMessages,
+    processed.messages,
     recordedToolCalls,
     handoff,
     rounds,

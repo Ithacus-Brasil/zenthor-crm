@@ -1,6 +1,6 @@
 export type DroppedMessage = {
   text: string;
-  reason: 'financing' | 'filler' | 'price' | 'empty';
+  reason: 'financing' | 'filler' | 'price' | 'transfer' | 'empty';
 };
 
 export type PostProcessConfig = {
@@ -102,16 +102,19 @@ export function postProcess(
       dropped.push({ text, reason: 'price' });
       continue;
     }
+    if (mentionsTransferText(text)) {
+      dropped.push({ text, reason: 'transfer' });
+      continue;
+    }
     kept.push(text);
   }
 
   const processed = splitAndCap(kept, config.max_message_chars);
-  const transferTexts = [...processed, ...dropped.map((item) => item.text)];
 
   return {
     messages: processed,
     dropped,
-    mentionsTransfer: transferTexts.some(mentionsTransferText),
+    mentionsTransfer: dropped.some((item) => mentionsTransferText(item.text)),
     priceBlocked: dropped.some((item) => item.reason === 'price'),
   };
 }

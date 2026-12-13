@@ -221,6 +221,29 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual(['Posso ajudar com as cores disponíveis.']);
   });
 
+  it('drops transfer text before splitting and forces handoff', async () => {
+    const transferMessage =
+      'Já posso explicar as diferenças entre os modelos e as cores disponíveis. Vou te passar para um vendedor.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(JSON.stringify({ messages: [transferMessage] })),
+    ]);
+    const { run } = turn(provider, {
+      config: makeConfig({ max_message_chars: 100 }),
+    });
+    const result = await run;
+
+    expect(result.handoff).toEqual({
+      reason: 'other',
+      qualificationComplete: false,
+      source: 'forced_transfer_text',
+    });
+    expect(result.messages).toEqual([]);
+    expect(result.dropped).toContainEqual({
+      text: transferMessage,
+      reason: 'transfer',
+    });
+  });
+
   it('blocks prices and forces handoff only when price disclosure is disabled', async () => {
     const priceReply = JSON.stringify({
       messages: ['A scooter custa R$ 12.500.', 'Posso mostrar as cores.'],
