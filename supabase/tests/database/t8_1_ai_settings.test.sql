@@ -681,11 +681,14 @@ where id = '00000000-0000-0000-0000-000000008001';
 alter table public.profiles enable trigger profiles_set_updated_at;
 set local role authenticated;
 
-select public.set_round_robin_pool(
-  array[
-    '00000000-0000-0000-0000-000000008003'::uuid,
-    '00000000-0000-0000-0000-000000008002'::uuid
-  ]
+select lives_ok(
+  $$select public.set_round_robin_pool(
+    array[
+      '00000000-0000-0000-0000-000000008003'::uuid,
+      '00000000-0000-0000-0000-000000008002'::uuid
+    ]
+  )$$,
+  'round-robin pool accepts a valid ordered user list'
 );
 
 select is(

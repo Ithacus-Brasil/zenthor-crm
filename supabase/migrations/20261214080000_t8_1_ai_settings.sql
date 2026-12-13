@@ -717,6 +717,12 @@ begin
       message = 'Permission denied to configure the round-robin pool';
   end if;
 
+  -- Under READ COMMITTED, this lock makes the later profile UPDATE see the prior save.
+  perform 1
+  from public.round_robin_state
+  where id = 1
+  for update;
+
   if p_user_ids is null or pg_catalog.cardinality(p_user_ids) = 0 then
     raise exception using
       errcode = '22023',
