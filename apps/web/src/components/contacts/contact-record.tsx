@@ -992,27 +992,31 @@ export function ContactRecord({
         </SheetContent>
       </Sheet>
 
-      <LostDialog
-        contact={dialogContact}
-        onOpenChange={setLostOpen}
-        onSuccess={() => {
-          setLostOpen(false);
-          router.refresh();
-        }}
-        open={lostOpen}
-        products={products}
-        reasons={lostReasons}
-      />
-      <WonDialog
-        contact={dialogContact}
-        onOpenChange={setWonOpen}
-        onSuccess={() => {
-          setWonOpen(false);
-          router.refresh();
-        }}
-        open={wonOpen}
-        products={products}
-      />
+      {lostOpen ? (
+        <LostDialog
+          contact={dialogContact}
+          onOpenChange={setLostOpen}
+          onSuccess={() => {
+            setLostOpen(false);
+            router.refresh();
+          }}
+          open
+          products={products}
+          reasons={lostReasons}
+        />
+      ) : null}
+      {wonOpen ? (
+        <WonDialog
+          contact={dialogContact}
+          onOpenChange={setWonOpen}
+          onSuccess={() => {
+            setWonOpen(false);
+            router.refresh();
+          }}
+          open
+          products={products}
+        />
+      ) : null}
     </div>
   );
 }

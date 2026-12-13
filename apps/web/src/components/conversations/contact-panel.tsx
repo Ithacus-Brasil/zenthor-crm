@@ -525,27 +525,31 @@ export function ContactPanel({
           </Link>
         </Button>
       </div>
-      <LostDialog
-        contact={pipelineContact}
-        onOpenChange={setLostOpen}
-        onSuccess={() => {
-          setLostOpen(false);
-          refreshContact();
-        }}
-        open={lostOpen}
-        products={products}
-        reasons={lostReasons}
-      />
-      <WonDialog
-        contact={pipelineContact}
-        onOpenChange={setWonOpen}
-        onSuccess={() => {
-          setWonOpen(false);
-          refreshContact();
-        }}
-        open={wonOpen}
-        products={products}
-      />
+      {lostOpen ? (
+        <LostDialog
+          contact={pipelineContact}
+          onOpenChange={setLostOpen}
+          onSuccess={() => {
+            setLostOpen(false);
+            refreshContact();
+          }}
+          open
+          products={products}
+          reasons={lostReasons}
+        />
+      ) : null}
+      {wonOpen ? (
+        <WonDialog
+          contact={pipelineContact}
+          onOpenChange={setWonOpen}
+          onSuccess={() => {
+            setWonOpen(false);
+            refreshContact();
+          }}
+          open
+          products={products}
+        />
+      ) : null}
     </aside>
   );
 }

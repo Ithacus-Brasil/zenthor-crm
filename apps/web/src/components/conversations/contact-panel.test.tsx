@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContactPanel } from './contact-panel';
 import type { ConversationListRow } from '@/lib/conversations/query';
-import type { ConversationStageOption } from '@/lib/conversations/page-data';
+import type {
+  ConversationProductOption,
+  ConversationStageOption,
+} from '@/lib/conversations/page-data';
 
 const {
   addContactTag,
@@ -53,22 +56,41 @@ vi.mock('@/components/pipeline/lost-dialog', () => ({
     ) : null,
 }));
 
-vi.mock('@/components/pipeline/won-dialog', () => ({
-  WonDialog: ({
-    open,
-    onSuccess,
-  }: {
-    open: boolean;
-    onSuccess: (dateLabel: string, soldThisMonth: boolean) => void;
-  }) =>
-    open ? (
-      <div aria-label="Won dialog" role="dialog">
-        <button onClick={() => onSuccess('Hoje', true)} type="button">
-          Confirmar ganho
-        </button>
-      </div>
-    ) : null,
-}));
+vi.mock('@/components/pipeline/won-dialog', async () => {
+  const { useState } = await import('react');
+
+  return {
+    WonDialog: ({
+      contact,
+      onSuccess,
+      open,
+      products,
+    }: {
+      contact: { modelId: string | null };
+      onSuccess: (dateLabel: string, soldThisMonth: boolean) => void;
+      open: boolean;
+      products: ConversationProductOption[];
+    }) => {
+      const [initialProductId] = useState(contact.modelId ?? '');
+      if (!open) return null;
+      const selectedProduct = products.find(
+        ({ id }) => id === initialProductId,
+      );
+      return (
+        <div aria-label="Won dialog" role="dialog">
+          <span data-testid="won-dialog-model">
+            {selectedProduct
+              ? `${selectedProduct.brand} ${selectedProduct.model} ${selectedProduct.version ?? ''}`.trim()
+              : 'Nenhum'}
+          </span>
+          <button onClick={() => onSuccess('Hoje', true)} type="button">
+            Confirmar ganho
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 afterEach(() => {
   cleanup();
@@ -105,42 +127,59 @@ const row = {
   },
 } as unknown as ConversationListRow;
 
-function renderPanel({
-  conversation = row,
-  currentUserRoleKey = 'manager',
-  canReassign = true,
-  stages = [
-    {
-      id: 'stage-1',
-      name: 'Contato',
-      phase: 'presales',
-      position: 1,
-      system_kind: 'new_lead',
-    },
-  ],
-}: {
+const panelStages: ConversationStageOption[] = [
+  {
+    id: 'stage-1',
+    name: 'Contato',
+    phase: 'presales',
+    position: 1,
+    system_kind: 'new_lead',
+  },
+];
+
+const panelProducts: ConversationProductOption[] = [
+  {
+    id: 'product-1',
+    brand: 'Zenthor',
+    model: 'ZTX',
+    version: 'Pro',
+    price: 18990,
+    variants: [{ id: 'variant-1', color: 'Preto', quantity: 2 }],
+  },
+  {
+    id: 'product-2',
+    brand: 'Zenthor',
+    model: 'ZTX',
+    version: 'Sport',
+    price: 20990,
+    variants: [{ id: 'variant-2', color: 'Azul', quantity: 1 }],
+  },
+];
+
+type PanelRenderOptions = {
   conversation?: ConversationListRow;
   currentUserRoleKey?: string;
   canReassign?: boolean;
   stages?: ConversationStageOption[];
-} = {}) {
-  const onContactUpdated = vi.fn();
-  render(
+  products?: ConversationProductOption[];
+  onContactUpdated?: () => void;
+};
+
+function panelElement({
+  conversation = row,
+  currentUserRoleKey = 'manager',
+  canReassign = true,
+  stages = panelStages,
+  products = panelProducts,
+  onContactUpdated = vi.fn(),
+}: PanelRenderOptions = {}) {
+  return (
     <ContactPanel
       canReassign={canReassign}
       conversation={conversation}
       currentUserRoleKey={currentUserRoleKey}
       onContactUpdated={onContactUpdated}
-      products={[
-        {
-          id: 'product-1',
-          brand: 'Zenthor',
-          model: 'ZTX',
-          version: 'Pro',
-          price: 18990,
-          variants: [{ id: 'variant-1', color: 'Preto', quantity: 2 }],
-        },
-      ]}
+      products={products}
       lostReasons={[
         {
           id: 'reason-price',
@@ -156,9 +195,14 @@ function renderPanel({
         { id: 'tag-1', name: 'Prioridade', color: '#123456' },
         { id: 'tag-2', name: 'Retorno', color: '#654321' },
       ]}
-    />,
+    />
   );
-  return onContactUpdated;
+}
+
+function renderPanel(options: PanelRenderOptions = {}) {
+  const onContactUpdated = vi.fn();
+  const view = render(panelElement({ ...options, onContactUpdated }));
+  return Object.assign(onContactUpdated, { rerender: view.rerender });
 }
 
 describe('ContactPanel', () => {
@@ -282,6 +326,66 @@ describe('ContactPanel', () => {
       );
       expect(onContactUpdated).toHaveBeenCalledOnce();
     });
+  });
+
+  it('preselects the refreshed model when opening the Won dialog', async () => {
+    updateModel.mockResolvedValue({ ok: true });
+    const initialConversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        model_interest_id: 'product-1',
+        model: {
+          id: 'product-1',
+          brand: 'Zenthor',
+          model: 'ZTX',
+          version: 'Pro',
+        },
+      },
+    } as unknown as ConversationListRow;
+    const onContactUpdated = renderPanel({
+      conversation: initialConversation,
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('combobox', { name: 'Modelo' }));
+    await user.click(screen.getByRole('option', { name: 'Zenthor ZTX Sport' }));
+    await waitFor(() => {
+      expect(updateModel).toHaveBeenCalledWith(
+        'contact-1',
+        null,
+        expect.any(FormData),
+      );
+    });
+    expect(updateModel.mock.calls[0]?.[2].get('model_interest_id')).toBe(
+      'product-2',
+    );
+
+    const updatedConversation = {
+      ...initialConversation,
+      contact: {
+        ...initialConversation.contact,
+        model_interest_id: 'product-2',
+        model: {
+          id: 'product-2',
+          brand: 'Zenthor',
+          model: 'ZTX',
+          version: 'Sport',
+        },
+      },
+    } as unknown as ConversationListRow;
+    onContactUpdated.rerender(
+      panelElement({
+        conversation: updatedConversation,
+        onContactUpdated,
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ganho' }));
+
+    expect(screen.getByTestId('won-dialog-model').textContent).toBe(
+      'Zenthor ZTX Sport',
+    );
   });
 
   it('clears stage and model through the existing actions', async () => {

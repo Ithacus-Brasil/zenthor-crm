@@ -42,10 +42,41 @@ vi.mock('@/components/pipeline/lost-dialog', () => ({
     open ? <div role="dialog">Lost dialog</div> : null,
 }));
 
-vi.mock('@/components/pipeline/won-dialog', () => ({
-  WonDialog: ({ open }: { open: boolean }) =>
-    open ? <div role="dialog">Won dialog</div> : null,
-}));
+vi.mock('@/components/pipeline/won-dialog', async () => {
+  const { useState } = await import('react');
+
+  return {
+    WonDialog: ({
+      contact,
+      open,
+      products,
+    }: {
+      contact: { modelId: string | null };
+      open: boolean;
+      products: {
+        id: string;
+        brand: string;
+        model: string;
+        version: string | null;
+      }[];
+    }) => {
+      const [initialProductId] = useState(contact.modelId ?? '');
+      if (!open) return null;
+      const selectedProduct = products.find(
+        ({ id }) => id === initialProductId,
+      );
+      return (
+        <div role="dialog">
+          <span data-testid="won-dialog-model">
+            {selectedProduct
+              ? `${selectedProduct.brand} ${selectedProduct.model} ${selectedProduct.version ?? ''}`.trim()
+              : 'Nenhum'}
+          </span>
+        </div>
+      );
+    },
+  };
+});
 
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -313,6 +344,46 @@ describe('ContactRecord header actions', () => {
     const wonTag = screen.getByText('Ganho em 12/12/2026');
     expect(wonTag.getAttribute('data-slot')).toBe('tag');
     expect(screen.queryByRole('combobox', { name: 'Etapa' })).toBeNull();
+  });
+
+  it('uses the refreshed model when opening the Won dialog', async () => {
+    const products = [
+      ...baseProps.products,
+      {
+        id: 'product-2',
+        brand: 'Zenthor',
+        model: 'ZTX',
+        version: 'Sport',
+        price: 20990,
+        variants: [{ id: 'variant-2', color: 'Azul', quantity: 1 }],
+      },
+    ];
+    const formProducts = [
+      ...baseProps.formProducts,
+      {
+        id: 'product-2',
+        brand: 'Zenthor',
+        model: 'ZTX',
+        version: 'Sport',
+      },
+    ];
+    const { rerender } = renderRecord({ formProducts, products });
+    rerender(
+      <ContactRecord
+        {...baseProps}
+        contact={{ ...contact, model_interest_id: 'product-2' }}
+        activities={[]}
+        formProducts={formProducts}
+        products={products}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Marcar como ganho' }));
+
+    expect(screen.getByTestId('won-dialog-model').textContent).toBe(
+      'Zenthor ZTX Sport',
+    );
   });
 });
 
