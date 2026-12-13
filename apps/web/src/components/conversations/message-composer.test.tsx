@@ -3,6 +3,7 @@
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -186,6 +187,33 @@ describe('MessageComposer', () => {
         'Olá, Mariana! Temos ZTX.',
       ),
     );
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('closes the quick-reply popover and leaves Shift+Enter unhandled', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: '/pre' } });
+    expect(await screen.findByRole('listbox')).not.toBeNull();
+
+    const event = createEvent.keyDown(textarea, {
+      code: 'Enter',
+      key: 'Enter',
+      keyCode: 13,
+      shiftKey: true,
+    });
+    fireEvent(textarea, event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole('listbox')).toBeNull();
     expect(onSend).not.toHaveBeenCalled();
   });
 

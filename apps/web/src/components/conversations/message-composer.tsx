@@ -888,6 +888,14 @@ export const MessageComposer = forwardRef<
               ) {
                 return;
               }
+              if (
+                quickReplyPopover.open &&
+                event.key === 'Enter' &&
+                event.shiftKey
+              ) {
+                closeQuickReplies();
+                return;
+              }
               if (quickReplyPopover.open) {
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                   event.preventDefault();
