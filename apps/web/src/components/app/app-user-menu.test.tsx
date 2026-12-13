@@ -131,6 +131,11 @@ describe('AppUserMenu', () => {
     await userEventInstance.click(
       screen.getByRole('button', { name: 'Menu do usuário' }),
     );
+    expect(screen.getByRole('menu').className).toContain(
+      'max-h-[calc(100vh-24px)]',
+    );
+    expect(screen.getByRole('menu').className).toContain('overflow-y-auto');
+    expect(screen.getByRole('list').className).toContain('max-h-64');
     expect(screen.getByRole('heading', { name: 'Notificações' })).toBeTruthy();
     expect(screen.getByText('Novo lead encaminhado').className).toContain(
       'font-semibold',
