@@ -15,6 +15,7 @@
   "dependencies": {
     "@sentry/node": "11.27.0",
     "@whiskeysockets/baileys": "6.7.24",
+    "@zenthor/ai": "workspace:*",
     "@zenthor/core": "workspace:*",
     "pg": "^8.16.3",
     "pino": "^9.14.0",
