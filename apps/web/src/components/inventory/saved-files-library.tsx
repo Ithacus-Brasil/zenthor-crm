@@ -9,6 +9,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent } from 'react';
@@ -268,15 +269,37 @@ export function SavedFilesLibrary({
   }
 
   return (
-    <div className="space-y-5">
-      {canManage ? (
-        <div className="flex justify-end">
+    <div className="w-full space-y-5">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
+        {canManage ? (
           <Button onClick={() => setDialog('upload')}>
             <Upload aria-hidden="true" size={16} />
             {ptBR.inventory.savedFiles.upload}
           </Button>
+        ) : null}
+      </header>
+
+      <nav
+        aria-label={ptBR.inventory.modelsTab}
+        className="border-b border-fio"
+      >
+        <div className="flex gap-6">
+          <Link
+            className="inline-flex border-b-2 border-transparent px-1 py-3 text-[14px] font-medium text-texto2 hover:text-marinho"
+            href="/estoque"
+          >
+            {ptBR.inventory.modelsTab}
+          </Link>
+          <Link
+            aria-current="page"
+            className="inline-flex border-b-2 border-marinho px-1 py-3 text-[14px] font-semibold text-marinho"
+            href="/estoque/arquivos"
+          >
+            {ptBR.inventory.savedFiles.tab}
+          </Link>
         </div>
-      ) : null}
+      </nav>
 
       <div className="flex flex-wrap gap-2" aria-label="Categorias de arquivos">
         {categoryFilters.map(({ value, label }) => (
@@ -680,7 +703,7 @@ function SavedFileUploadDialog({
     event.currentTarget.value = '';
   }
 
-  function dropFiles(event: DragEvent<HTMLDivElement>) {
+  function dropFiles(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
     if (isSaving) return;
     addFileList(Array.from(event.dataTransfer.files));
@@ -846,22 +869,17 @@ function SavedFileUploadDialog({
               multiple
               onChange={addFiles}
             />
-            <Button
+            <button
               type="button"
-              variant="secondary"
+              className="flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed border-fio bg-fundo px-4 py-3 text-left text-sm text-texto2 transition-colors hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSaving}
-            >
-              <Upload aria-hidden="true" size={16} />
-              {ptBR.inventory.savedFiles.dropFiles}
-            </Button>
-            <div
-              className="rounded-card border border-dashed border-fio bg-fundo p-4 text-center text-sm text-texto2"
               onDragOver={(event) => event.preventDefault()}
               onDrop={dropFiles}
             >
+              <Upload aria-hidden="true" size={16} />
               {ptBR.inventory.savedFiles.dropFiles}
-            </div>
+            </button>
             {entries.length > 0 ? (
               <div className="max-h-[40vh] space-y-3 overflow-y-auto">
                 {entries.map((entry) => (

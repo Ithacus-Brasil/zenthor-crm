@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SavedFilesLibrary } from './saved-files-library';
+import { ptBR } from '@/lib/i18n/pt-BR';
+
+const { push, refresh } = vi.hoisted(() => ({
+  push: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, refresh }),
+}));
+
+vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
+  createSavedFileDownloadUrlAction: vi.fn(),
+  createSavedLocationAction: vi.fn(),
+  deleteSavedFileAction: vi.fn(),
+  registerSavedFileAction: vi.fn(),
+  setSavedFileAiCanSendAction: vi.fn(),
+  updateSavedFileAction: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: vi.fn(),
+}));
+
+afterEach(cleanup);
+
+function renderLibrary() {
+  return render(
+    <SavedFilesLibrary
+      initialFiles={[]}
+      products={[]}
+      canManage
+      storeName=""
+      storeAddress=""
+      selectedCategory="all"
+    />,
+  );
+}
+
+describe('SavedFilesLibrary layout', () => {
+  it('places the upload action beside Estoque above the tabs', () => {
+    renderLibrary();
+
+    const title = screen.getByRole('heading', { name: ptBR.inventory.title });
+    const uploadButton = screen.getByRole('button', {
+      name: ptBR.inventory.savedFiles.upload,
+    });
+
+    expect(title.parentElement?.contains(uploadButton)).toBe(true);
+    expect(
+      screen.getByRole('navigation', {
+        name: ptBR.inventory.modelsTab,
+      }).textContent,
+    ).toContain(ptBR.inventory.savedFiles.tab);
+  });
+
+  it('uses one dashed upload drop zone that opens the file chooser by keyboard', async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: ptBR.inventory.savedFiles.upload,
+      }),
+    );
+
+    const dropZone = screen.getByRole('button', {
+      name: ptBR.inventory.savedFiles.dropFiles,
+    });
+    const fileInput =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput).not.toBeNull();
+    const openFileChooser = vi
+      .spyOn(fileInput!, 'click')
+      .mockImplementation(() => {});
+
+    expect(
+      screen.getAllByRole('button', {
+        name: ptBR.inventory.savedFiles.dropFiles,
+      }),
+    ).toHaveLength(1);
+
+    dropZone.focus();
+    await user.keyboard('{Enter}');
+
+    expect(openFileChooser).toHaveBeenCalledOnce();
+  });
+});
