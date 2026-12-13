@@ -1840,6 +1840,45 @@ export type Database = {
           },
         ];
       };
+      saved_lists: {
+        Row: {
+          created_at: string;
+          filters: NonNullable<Json>;
+          id: string;
+          name: string;
+          owner_id: string;
+          shared: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          filters?: NonNullable<Json>;
+          id?: string;
+          name: string;
+          owner_id?: string;
+          shared?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          filters?: NonNullable<Json>;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          shared?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'saved_lists_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       scheduled_messages: {
         Row: {
           code: Database['public']['Enums']['automation_code'];
@@ -2571,6 +2610,51 @@ export type Database = {
         Args: { p_name: string };
         Returns: boolean;
       };
+      list_contacts: {
+        Args: { p_filters: Json };
+        Returns: {
+          ad_referral: Json | null;
+          assignee_kind: Database['public']['Enums']['assignee_kind'];
+          assignee_user_id: string | null;
+          automations_paused: boolean;
+          city: string | null;
+          created_at: string;
+          first_inbound_at: string | null;
+          first_response_at: string | null;
+          handoff_at: string | null;
+          id: string;
+          last_inbound_at: string | null;
+          last_outbound_at: string | null;
+          lost_at: string | null;
+          lost_back_in_stock_alert: boolean;
+          lost_comment: string | null;
+          lost_expected_price: number | null;
+          lost_reason_id: string | null;
+          lost_variant_id: string | null;
+          lost_where: string | null;
+          model_interest_id: string | null;
+          name: string | null;
+          notes: string | null;
+          opt_out: boolean;
+          opt_out_at: string | null;
+          phone_e164: string | null;
+          qualification_incomplete: boolean;
+          recovery_date: string | null;
+          source_detail_id: string | null;
+          source_type: Database['public']['Enums']['source_type'] | null;
+          stage_entered_at: string | null;
+          stage_id: string | null;
+          status: Database['public']['Enums']['contact_status'];
+          updated_at: string;
+          wa_jid: string | null;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'contacts';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       list_conversation_page_ids: {
         Args: {
           p_assignee_id?: string;
@@ -2633,6 +2717,7 @@ export type Database = {
         Args: { p_direction: string; p_id: string };
         Returns: undefined;
       };
+      normalize_city_name: { Args: { p_city: string }; Returns: string };
       pick_round_robin_seller: {
         Args: Record<PropertyKey, never>;
         Returns: string;
@@ -2689,6 +2774,7 @@ export type Database = {
           sends: number;
         }[];
       };
+      saved_list_filters_valid: { Args: { p_filters: Json }; Returns: boolean };
       schedule_visit: {
         Args: {
           p_contact_id: string;
