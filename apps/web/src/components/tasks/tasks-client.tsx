@@ -859,6 +859,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     tasks: TaskPageTask[];
     grouped: boolean;
     groupKey: string | null;
+    partial: boolean;
   } | null>(null);
   const now = useMemo(() => new Date(), []);
   const undoTimer = useRef<number | null>(null);
@@ -998,11 +999,24 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       setUndoTasks(null);
       return;
     }
-    setTaskError(null);
+    const updatedIds =
+      'updatedIds' in result ? result.updatedIds : tasks.map(({ id }) => id);
+    const updatedTasks = tasks.filter(({ id }) => updatedIds.includes(id));
+    if (updatedTasks.length === 0) {
+      setTaskError(ptBR.tasks.statusUpdateError);
+      setUndoTasks(null);
+      return;
+    }
+    const partial = updatedTasks.length < tasks.length;
+    setTaskError(
+      status === 'open' && partial
+        ? ptBR.tasks.partialStatusUpdate
+        : null,
+    );
     if (status === 'done') {
       if (grouped) setSelectedGroupKey(null);
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
-      setUndoTasks({ tasks, grouped, groupKey });
+      setUndoTasks({ tasks: updatedTasks, grouped, groupKey, partial });
       undoTimer.current = window.setTimeout(() => {
         setUndoTasks(null);
         undoTimer.current = null;
@@ -1284,7 +1298,11 @@ export function TasksClient({ data }: { data: TaskPageData }) {
           role="status"
         >
           <span>
-            {undoTasks.grouped ? 'Tarefas concluídas' : 'Tarefa concluída'}
+            {undoTasks.partial
+              ? ptBR.tasks.partialStatusUpdate
+              : undoTasks.grouped
+                ? 'Tarefas concluídas'
+                : 'Tarefa concluída'}
           </span>
           <span aria-hidden="true">·</span>
           <button

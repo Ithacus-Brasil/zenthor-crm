@@ -29,6 +29,7 @@ export const ptBR = {
     },
     invalidTaskSelection: 'Selecione tarefas válidas.',
     statusUpdateError: 'Não foi possível atualizar a tarefa. Tente novamente.',
+    partialStatusUpdate: 'Algumas tarefas não puderam ser atualizadas',
     backInStock: {
       rowTitle: '{label} voltou ao estoque: avisar {count} {customerWord}',
       rowAccessibleName: 'Tarefa: {title}',

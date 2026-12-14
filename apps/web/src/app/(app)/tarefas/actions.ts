@@ -201,7 +201,7 @@ export async function updateTaskStatusAction(
 export async function updateTaskStatusesAction(
   taskIds: string[],
   status: 'open' | 'done',
-): Promise<{ ok: true } | { error: string }> {
+): Promise<{ ok: true; updatedIds: string[] } | { error: string }> {
   await getCurrentUser();
   if (
     !Array.isArray(taskIds) ||
@@ -220,12 +220,12 @@ export async function updateTaskStatusesAction(
     .update({ status })
     .in('id', taskIds)
     .select('id, contact_id');
-  if (error || !data || data.length !== taskIds.length) {
+  if (error || !data || data.length === 0) {
     return { error: errorMessage(error?.code) };
   }
 
   for (const task of data) revalidateTaskPaths(task.contact_id);
-  return { ok: true };
+  return { ok: true, updatedIds: data.map(({ id }) => id) };
 }
 
 export async function completeTaskFromConversationAction(

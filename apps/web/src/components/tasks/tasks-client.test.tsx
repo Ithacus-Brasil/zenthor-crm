@@ -26,7 +26,9 @@ const {
     refresh: vi.fn(),
     removeChannel: vi.fn().mockResolvedValue(undefined),
     updateTaskStatus: vi.fn().mockResolvedValue({ ok: true }),
-    updateTaskStatuses: vi.fn().mockResolvedValue({ ok: true }),
+    updateTaskStatuses: vi
+      .fn()
+      .mockResolvedValue({ ok: true, updatedIds: [] }),
     channel,
     navigation: { search: '' },
   };
@@ -523,6 +525,15 @@ describe('TasksClient', () => {
       '55555555-5555-4555-8555-555555555562',
       'Caio Lima',
     );
+    updateTaskStatuses
+      .mockResolvedValueOnce({
+        ok: true,
+        updatedIds: [first.id, second.id],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        updatedIds: [first.id, second.id],
+      });
     render(<TasksClient data={makeData({ tasks: [first, second] })} />);
 
     await user.click(
@@ -544,6 +555,45 @@ describe('TasksClient', () => {
         [first.id, second.id],
         'open',
       ),
+    );
+  });
+
+  it('undoes only tasks updated by a partial group completion', async () => {
+    const user = userEvent.setup();
+    const first = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555561',
+      'Bruna Lopes',
+    );
+    const second = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555562',
+      'Caio Lima',
+    );
+    updateTaskStatuses
+      .mockResolvedValueOnce({ ok: true, updatedIds: [first.id] })
+      .mockResolvedValueOnce({ ok: true, updatedIds: [first.id] });
+    render(<TasksClient data={makeData({ tasks: [first, second] })} />);
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Concluir tarefa: ZTX branca voltou ao estoque: avisar 2 clientes',
+      }),
+    );
+    await waitFor(() =>
+      expect(updateTaskStatuses).toHaveBeenCalledWith(
+        [first.id, second.id],
+        'done',
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'Algumas tarefas não puderam ser atualizadas',
+      ),
+    );
+    expect(refresh).toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() =>
+      expect(updateTaskStatuses).toHaveBeenLastCalledWith([first.id], 'open'),
     );
   });
 
