@@ -155,7 +155,6 @@ test_release_retention() {
   local staging_history
   local production_history
   local current_sha
-  local release_name
   local sha_one
   local sha_two
   local sha_three
