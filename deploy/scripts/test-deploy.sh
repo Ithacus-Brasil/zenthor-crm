@@ -223,6 +223,16 @@ test_release_retention() {
   pass 'retention keeps the current release and last five distinct SHAs per environment'
 }
 
+write_rollback_deploy_script() {
+  local sha="$1"
+  cat > "$app_dir/releases/$sha/deploy/scripts/deploy.sh" <<'DEPLOY'
+#!/usr/bin/env bash
+printf '%s|%s|%s|%s\n' \
+  "$1" "$2" "${SKIP_MIGRATIONS:-}" "${SKIP_IMAGE_PULL:-}" > "$ROLLBACK_CALL_LOG"
+DEPLOY
+  chmod 700 "$app_dir/releases/$sha/deploy/scripts/deploy.sh"
+}
+
 test_rollback_previous_distinct_sha() {
   local current_sha
   local previous_sha
@@ -236,12 +246,7 @@ test_rollback_previous_distinct_sha() {
   append_history "$app_dir/state/staging.history" "$current_sha"
   create_release "$previous_sha"
   create_release "$current_sha"
-  cat > "$app_dir/releases/$previous_sha/deploy/scripts/deploy.sh" <<'DEPLOY'
-#!/usr/bin/env bash
-printf '%s|%s|%s|%s\n' \
-  "$1" "$2" "${SKIP_MIGRATIONS:-}" "${SKIP_IMAGE_PULL:-}" > "$ROLLBACK_CALL_LOG"
-DEPLOY
-  chmod 700 "$app_dir/releases/$previous_sha/deploy/scripts/deploy.sh"
+  write_rollback_deploy_script "$previous_sha"
   ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
   export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
 
@@ -251,6 +256,56 @@ DEPLOY
   [[ "$(cat "$ROLLBACK_CALL_LOG")" == "staging|$previous_sha|1|1" ]] \
     || fail 'rollback did not pass its environment, SHA, and skip flags'
   pass 'rollback selects the previous distinct SHA and skips migrations'
+}
+
+test_rollback_failed_candidate_uses_last_success() {
+  local previous_sha
+  local last_sha
+  local candidate_sha
+  local output
+  previous_sha="$(repeat_sha f)"
+  last_sha="$(repeat_sha 9)"
+  candidate_sha="$(repeat_sha 8)"
+  new_case rollback-failed-candidate
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$previous_sha"
+  append_history "$app_dir/state/staging.history" "$last_sha"
+  create_release "$previous_sha"
+  create_release "$last_sha"
+  create_release "$candidate_sha"
+  write_rollback_deploy_script "$last_sha"
+  ln -s "$app_dir/releases/$candidate_sha" "$app_dir/current"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$("$rollback_script" staging 2>&1)" || fail "rollback failed: $output"
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$last_sha" ]] \
+    || fail 'rollback did not select the last successful release'
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == "staging|$last_sha|1|1" ]] \
+    || fail 'rollback did not deploy the last successful SHA with skip flags'
+  pass 'rollback selects the last successful release after a failed candidate'
+}
+
+test_rollback_failed_candidate_with_one_success() {
+  local last_sha
+  local candidate_sha
+  local output
+  last_sha="$(repeat_sha 7)"
+  candidate_sha="$(repeat_sha 6)"
+  new_case rollback-single-success-failed-candidate
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$last_sha"
+  create_release "$last_sha"
+  create_release "$candidate_sha"
+  write_rollback_deploy_script "$last_sha"
+  ln -s "$app_dir/releases/$candidate_sha" "$app_dir/current"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$("$rollback_script" staging 2>&1)" || fail "rollback failed: $output"
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$last_sha" ]] \
+    || fail 'rollback did not select the only successful release'
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == "staging|$last_sha|1|1" ]] \
+    || fail 'rollback did not deploy the only successful SHA with skip flags'
+  pass 'rollback selects the only successful release after a failed candidate'
 }
 
 test_rollback_without_previous_sha() {
@@ -326,6 +381,8 @@ test_break_glass
 test_failed_up_does_not_record_history
 test_release_retention
 test_rollback_previous_distinct_sha
+test_rollback_failed_candidate_uses_last_success
+test_rollback_failed_candidate_with_one_success
 test_rollback_without_previous_sha
 test_rollback_missing_release
 

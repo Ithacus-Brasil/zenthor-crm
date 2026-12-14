@@ -29,12 +29,24 @@ while IFS=' ' read -r history_sha _; do
   fi
 done < <(tac "$history_file")
 
-if [[ -z "$previous_sha" ]]; then
-  echo "No previous distinct deployment found for $environment." >&2
+if [[ -z "$last_sha" ]]; then
+  echo "No deployment SHA found for $environment." >&2
   exit 1
 fi
 
-release_dir="$app_dir/releases/$previous_sha"
+current_target="$(readlink -e -- "$app_dir/current" 2>/dev/null || true)"
+last_release="$(readlink -e -- "$app_dir/releases/$last_sha" 2>/dev/null || true)"
+if [[ -n "$last_release" && "$current_target" == "$last_release" ]]; then
+  if [[ -z "$previous_sha" ]]; then
+    echo "No previous distinct deployment found for $environment." >&2
+    exit 1
+  fi
+  rollback_sha="$previous_sha"
+else
+  rollback_sha="$last_sha"
+fi
+
+release_dir="$app_dir/releases/$rollback_sha"
 deploy_script="$release_dir/deploy/scripts/deploy.sh"
 
 if [[ ! -f "$deploy_script" ]]; then
@@ -45,4 +57,4 @@ fi
 ln -sfnT -- "$release_dir" "$app_dir/current"
 SKIP_MIGRATIONS=1 \
   SKIP_IMAGE_PULL="${SKIP_IMAGE_PULL:-1}" \
-  "$deploy_script" "$environment" "$previous_sha"
+  "$deploy_script" "$environment" "$rollback_sha"
