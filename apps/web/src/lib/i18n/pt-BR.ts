@@ -112,6 +112,23 @@ export const ptBR = {
     noConversations: 'Nenhuma conversa encontrada.',
     noMessages: 'Nenhuma mensagem ainda.',
     loadError: 'Não foi possível carregar as conversas.',
+    assistedSend: {
+      banner: (listName: string, current: number, total: number) =>
+        `Mensagem assistida · ${listName} · ${current} de ${total} — revise antes de enviar.`,
+      sent: 'Enviada ✓',
+      next: 'Próximo contato →',
+      skip: 'Pular',
+      end: 'Encerrar',
+      optedOut: 'Contato não quer receber mensagens',
+      completed: (sent: number, skipped: number) => {
+        const sentLabel =
+          sent === 1 ? '1 mensagem enviada' : `${sent} mensagens enviadas`;
+        const skippedLabel =
+          skipped === 1 ? '1 contato pulado' : `${skipped} contatos pulados`;
+        return `Envio concluído: ${sentLabel} e ${skippedLabel}.`;
+      },
+      backToList: 'Voltar à lista',
+    },
     reconnecting: 'Reconectando…',
     typing: 'digitando…',
     contactPanel: {
@@ -1324,6 +1341,37 @@ export const ptBR = {
       lastInboundAt: 'Último contato',
       relative: 'Últimos {days} dias',
       range: 'Período',
+    },
+    assistedSend: {
+      trigger: 'Enviar mensagem assistida',
+      title: 'Mensagem assistida',
+      description: 'Revise e envie uma mensagem por vez.',
+      template: 'Modelo',
+      recoveryTemplate: 'Retomada de perdido',
+      selectedScope: (count: number) =>
+        `Para ${count} contato${count === 1 ? '' : 's'} selecionado${count === 1 ? '' : 's'}`,
+      listScope: (count: number) =>
+        count === 1
+          ? 'Para o único contato da lista'
+          : `Para todos os ${count} contatos da lista`,
+      skippedNoConversation: (count: number) =>
+        count === 1
+          ? '1 contato sem conversa no WhatsApp será pulado.'
+          : `${count} contatos sem conversa no WhatsApp serão pulados.`,
+      preview: 'Prévia para o primeiro contato',
+      start: (count: number) => `Começar (${count})`,
+      loading: 'Preparando contatos…',
+      prepareError: 'Não foi possível preparar o envio assistido.',
+      listUnavailable: 'Você não tem acesso a esta lista.',
+      templateUnavailable: 'Este modelo não está disponível.',
+      empty: 'Nenhum contato com conversa disponível para envio.',
+      selectedCount: (count: number) =>
+        `${count} ${count === 1 ? 'selecionado' : 'selecionados'}`,
+      selectPage: 'Selecionar todos os contatos desta página',
+      selectContact: (name: string) => `Selecionar ${name}`,
+      tableNote:
+        'Mensagem assistida: o CRM abre a conversa de cada contato com a mensagem de retomada pronta. Você revisa e envia uma por uma. Nada é enviado em massa.',
+      cancel: 'Cancelar',
     },
     savedListFilters: {
       invalidDateFilter: 'Informe um período válido.',
