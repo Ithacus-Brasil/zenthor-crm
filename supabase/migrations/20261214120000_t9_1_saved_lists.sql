@@ -531,10 +531,25 @@ as $$
     )
     and (
       not (bounds.filters ? 'cities')
-      or public.normalize_city_name(contact.city) in (
-        select public.normalize_city_name(values_list.value)
+      or exists (
+        select 1
         from pg_catalog.jsonb_array_elements_text(bounds.filters -> 'cities')
           as values_list(value)
+        where public.normalize_city_name(contact.city) like
+          '%' || pg_catalog.replace(
+            pg_catalog.replace(
+              pg_catalog.replace(
+                public.normalize_city_name(values_list.value),
+                E'\\',
+                E'\\\\'
+              ),
+              '%',
+              E'\\%'
+            ),
+            '_',
+            E'\\_'
+          ) || '%'
+          escape E'\\'
       )
     )
     and (

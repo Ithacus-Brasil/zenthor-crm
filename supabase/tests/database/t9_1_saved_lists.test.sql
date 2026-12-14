@@ -160,7 +160,7 @@ values
   (
     '91000000-0000-4000-8000-000000000006',
     'Range Before',
-    null,
+    'Cidade%Literal',
     null,
     'user',
     '90000000-0000-4000-8000-000000000003',
@@ -177,7 +177,7 @@ values
   (
     '91000000-0000-4000-8000-000000000007',
     'Range Start',
-    null,
+    'Vila_Nova',
     null,
     'user',
     '90000000-0000-4000-8000-000000000003',
@@ -560,7 +560,7 @@ select results_eq(
 select results_eq(
   $$
     select id
-    from public.list_contacts('{"cities":["GOIANIA"]}'::jsonb)
+    from public.list_contacts('{"cities":["goi"]}'::jsonb)
     where id between
       '91000000-0000-4000-8000-000000000001'::uuid
       and '91000000-0000-4000-8000-000000000009'::uuid
@@ -572,7 +572,49 @@ select results_eq(
       ('91000000-0000-4000-8000-000000000003'::uuid),
       ('91000000-0000-4000-8000-000000000004'::uuid)
   $$,
-  'city matching is case and accent insensitive equality'
+  'city matching is accent- and case-insensitive partial text'
+);
+select results_eq(
+  $$
+    select id
+    from public.list_contacts('{"cities":["goi","ANÁ"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
+    order by id
+  $$,
+  $$
+    values
+      ('91000000-0000-4000-8000-000000000001'::uuid),
+      ('91000000-0000-4000-8000-000000000002'::uuid),
+      ('91000000-0000-4000-8000-000000000003'::uuid),
+      ('91000000-0000-4000-8000-000000000004'::uuid)
+  $$,
+  'multiple city values are ORed'
+);
+select results_eq(
+  $$
+    select id
+    from public.list_contacts('{"cities":["%"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
+    order by id
+  $$,
+  $$ values ('91000000-0000-4000-8000-000000000006'::uuid) $$,
+  'percent signs in city filters are literal'
+);
+select results_eq(
+  $$
+    select id
+    from public.list_contacts('{"cities":["_"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
+    order by id
+  $$,
+  $$ values ('91000000-0000-4000-8000-000000000007'::uuid) $$,
+  'underscores in city filters are literal'
 );
 select results_eq(
   $$
