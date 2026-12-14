@@ -101,4 +101,39 @@ describe('NewSavedListDialog', () => {
       '/contatos/listas/770e8400-e29b-41d4-a716-446655440000',
     );
   });
+
+  it('reopens empty, unshared, and without the previous error', async () => {
+    vi.mocked(createSavedListAction).mockResolvedValue({ error: 'Falha' });
+    render(
+      <NewSavedListDialog
+        canShare
+        currentUserId="660e8400-e29b-41d4-a716-446655440000"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+    fireEvent.change(screen.getByLabelText('Nome da lista'), {
+      target: { value: 'Rascunho' },
+    });
+    const sharedSwitch = screen.getByRole('switch', {
+      name: 'Compartilhar com a equipe',
+    });
+    fireEvent.click(sharedSwitch);
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe('Falha');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+
+    expect(
+      (screen.getByLabelText('Nome da lista') as HTMLInputElement).value,
+    ).toBe('');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Compartilhar com a equipe' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

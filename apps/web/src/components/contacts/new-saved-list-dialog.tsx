@@ -46,6 +46,12 @@ export function NewSavedListDialog({
         )
       : {};
 
+  function resetForm() {
+    setName('');
+    setShared(false);
+    setError('');
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
@@ -57,6 +63,7 @@ export function NewSavedListDialog({
       }
       router.push(`/contatos/listas/${result.id}`);
       router.refresh();
+      resetForm();
       setOpen(false);
     });
   }
@@ -65,7 +72,7 @@ export function NewSavedListDialog({
     <Dialog
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
-        if (nextOpen) setError('');
+        if (nextOpen) resetForm();
       }}
       open={open}
     >
