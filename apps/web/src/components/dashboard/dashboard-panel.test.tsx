@@ -224,12 +224,28 @@ describe('DashboardPanel', () => {
       />,
     );
 
-    expect(screen.getByText('41 de —')).toBeTruthy();
-    expect(screen.getByText('14 de —')).toBeTruthy();
+    const forecastCard = screen
+      .getByRole('heading', { name: 'Previsão pelo funil reverso' })
+      .closest('[data-slot="card"]');
+    const visitsRow = within(forecastCard as HTMLElement).getByText(
+      'Visitas',
+    ).parentElement;
+    const negotiationsRow = within(forecastCard as HTMLElement).getByText(
+      'Negociações',
+    ).parentElement;
+    expect(within(visitsRow as HTMLElement).getByText('41 de —')).toBeTruthy();
+    expect(
+      within(negotiationsRow as HTMLElement).getByText('14 de —'),
+    ).toBeTruthy();
     expect(
       screen.getByText(/No ritmo atual, dezembro fecha com cerca de 23 vendas/),
     ).toBeTruthy();
-    expect(screen.queryByText(/viram venda/)).toBeNull();
+    expect(
+      within(visitsRow as HTMLElement).queryByText(/viram venda/),
+    ).toBeNull();
+    expect(
+      within(negotiationsRow as HTMLElement).queryByText(/viram venda/),
+    ).toBeNull();
   });
 
   it('renders a single negative sign and computes scheduled share from its funnel cohort', () => {
