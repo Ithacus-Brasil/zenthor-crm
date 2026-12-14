@@ -74,7 +74,7 @@ export default async function ContactsLayout({
         href: `/contatos/listas/${list.id}`,
         label: list.name,
         count: savedListCountById.get(list.id) ?? 0,
-        icon: List,
+        icon: <List aria-hidden="true" className="h-4 w-4 shrink-0" />,
       })),
       description:
         savedLists.length === 0

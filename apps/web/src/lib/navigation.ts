@@ -23,7 +23,7 @@ export type NavItem = {
 export type SubNavItem = {
   href: string;
   label: string;
-  icon?: LucideIcon;
+  icon?: ReactNode;
   anyOf?: string[];
   count?: number;
   activeQuery?: Record<string, string>;

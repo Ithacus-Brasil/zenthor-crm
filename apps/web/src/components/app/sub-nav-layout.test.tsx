@@ -44,7 +44,7 @@ describe('SubNavLayout', () => {
               {
                 href: '/contatos/listas/list-1',
                 label: 'Perdidos por preço',
-                icon: List,
+                icon: <List aria-hidden="true" className="h-4 w-4 shrink-0" />,
                 count: 4,
               },
             ],
@@ -59,6 +59,11 @@ describe('SubNavLayout', () => {
 
     const link = screen.getByRole('link', { name: 'Perdidos por preço 4' });
     expect(link.querySelector('svg')).not.toBeNull();
+    expect(link.classList.contains('items-start')).toBe(true);
+    const label = screen.getByText('Perdidos por preço');
+    expect(label.classList.contains('line-clamp-2')).toBe(true);
+    expect(label.classList.contains('break-words')).toBe(true);
+    expect(screen.getByText('4').classList.contains('self-start')).toBe(true);
   });
 
   it('renders a group action after its items and description', () => {

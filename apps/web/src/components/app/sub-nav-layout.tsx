@@ -55,7 +55,6 @@ export function SubNavLayout({
               {group.items.length > 0 ? (
                 <ul className={cn('space-y-1', group.label && 'mt-2')}>
                   {group.items.map((item) => {
-                    const ItemIcon = item.icon;
                     const [itemPath] = item.href.split('?');
                     const pathMatches =
                       pathname === itemPath ||
@@ -79,22 +78,36 @@ export function SubNavLayout({
                           }
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
-                            'flex items-center justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
+                            'flex justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
+                            item.icon ? 'items-start' : 'items-center',
                             isActive ? 'bg-faixa' : 'hover:bg-fundo',
                           )}
                           href={item.href}
                         >
-                          <span className="flex min-w-0 items-center gap-2">
-                            {ItemIcon ? (
-                              <ItemIcon
-                                aria-hidden="true"
-                                className="h-4 w-4 shrink-0"
-                              />
-                            ) : null}
-                            <span className="truncate">{item.label}</span>
+                          <span
+                            className={cn(
+                              'flex min-w-0 gap-2',
+                              item.icon ? 'items-start' : 'items-center',
+                            )}
+                          >
+                            {item.icon}
+                            <span
+                              className={
+                                item.icon
+                                  ? 'line-clamp-2 break-words'
+                                  : 'truncate'
+                              }
+                            >
+                              {item.label}
+                            </span>
                           </span>
                           {item.count !== undefined ? (
-                            <span className="text-[12px] font-normal text-texto2">
+                            <span
+                              className={cn(
+                                'text-[12px] font-normal text-texto2',
+                                item.icon && 'self-start',
+                              )}
+                            >
                               {numberFormatter.format(item.count)}
                             </span>
                           ) : null}
