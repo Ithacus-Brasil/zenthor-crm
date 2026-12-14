@@ -507,6 +507,15 @@ values
     'scheduled',
     'ai',
     timestamp '2020-06-24 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010306',
+    '00000000-0000-0000-0000-000000010204',
+    '00000000-0000-0000-0000-000000010101',
+    timestamp '2026-11-15 15:00:00' at time zone 'America/Sao_Paulo',
+    'attended',
+    'user',
+    timestamp '2026-11-15 14:00:00' at time zone 'America/Sao_Paulo'
   );
 
 update public.visits
@@ -552,6 +561,16 @@ values
     50,
     '00000000-0000-0000-0000-000000010101',
     timestamp '2020-06-23 10:00:00' at time zone 'America/Sao_Paulo',
+    'cash'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010404',
+    '00000000-0000-0000-0000-000000010204',
+    '00000000-0000-0000-0000-000000010601',
+    '00000000-0000-0000-0000-000000010602',
+    200,
+    '00000000-0000-0000-0000-000000010101',
+    timestamp '2026-11-15 12:00:00' at time zone 'America/Sao_Paulo',
     'cash'
   );
 
@@ -642,6 +661,22 @@ select set_config(
   'test.t10_1.manager_november_metrics',
   public.dashboard_metrics(date '2026-11-01', date '2026-11-30')::text,
   true
+);
+select is(
+  (
+    (current_setting('test.t10_1.manager_november_metrics')::jsonb -> 'visit_to_sale' ->> 'won')::integer
+    - (current_setting('test.t10_1.manager_november_baseline')::jsonb -> 'visit_to_sale' ->> 'won')::integer
+  ),
+  1,
+  'visit-to-sale counts a noon sale on the same local day as a 15:00 visit'
+);
+select is(
+  (
+    (current_setting('test.t10_1.manager_november_metrics')::jsonb -> 'visit_to_sale' -> 'last_90_days' ->> 'won')::integer
+    - (current_setting('test.t10_1.manager_november_baseline')::jsonb -> 'visit_to_sale' -> 'last_90_days' ->> 'won')::integer
+  ),
+  1,
+  '90-day visit-to-sale uses local calendar dates for same-day sales'
 );
 select set_config(
   'test.t10_1.manager_december_metrics',
@@ -742,7 +777,7 @@ select is(
     (current_setting('test.t10_1.manager_metrics')::jsonb -> 'funnel' ->> 'visit_scheduled')::integer
     - (current_setting('test.t10_1.manager_baseline')::jsonb -> 'funnel' ->> 'visit_scheduled')::integer
   ),
-  4,
+  5,
   'funnel visit-scheduled step includes contacts with any visit row'
 );
 select is(
@@ -750,7 +785,7 @@ select is(
     (current_setting('test.t10_1.manager_metrics')::jsonb -> 'funnel' ->> 'attended')::integer
     - (current_setting('test.t10_1.manager_baseline')::jsonb -> 'funnel' ->> 'attended')::integer
   ),
-  1,
+  2,
   'funnel attended step includes contacts with an attended visit'
 );
 select is(
@@ -758,7 +793,7 @@ select is(
     (current_setting('test.t10_1.manager_metrics')::jsonb -> 'funnel' ->> 'won')::integer
     - (current_setting('test.t10_1.manager_baseline')::jsonb -> 'funnel' ->> 'won')::integer
   ),
-  2,
+  3,
   'funnel won step includes contacts with valid sales'
 );
 
@@ -1125,7 +1160,7 @@ select is(
 );
 select is(
   (current_setting('test.t10_1.seller_metrics')::jsonb -> 'funnel' ->> 'won')::integer,
-  1,
+  2,
   'seller funnel sales use seller scope'
 );
 select is(

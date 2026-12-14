@@ -421,7 +421,8 @@ begin
             select 1
             from scoped_sales as sale
             where sale.contact_id = visit.contact_id
-              and sale.sold_at >= visit.starts_at
+              and (sale.sold_at at time zone v_timezone)::date
+                >= (visit.starts_at at time zone v_timezone)::date
           )
       ),
       'last_90_days', pg_catalog.jsonb_build_object(
@@ -442,7 +443,8 @@ begin
               select 1
               from scoped_sales as sale
               where sale.contact_id = visit.contact_id
-                and sale.sold_at >= visit.starts_at
+                and (sale.sold_at at time zone v_timezone)::date
+                  >= (visit.starts_at at time zone v_timezone)::date
             )
         )
       )
