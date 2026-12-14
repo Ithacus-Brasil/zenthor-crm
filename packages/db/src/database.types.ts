@@ -945,6 +945,73 @@ export type Database = {
           },
         ];
       };
+      cost_settings: {
+        Row: {
+          ai_budget_usd: number;
+          budget_alert_month: string | null;
+          id: number;
+          updated_at: string;
+          updated_by: string | null;
+          usd_brl_rate: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_budget_usd?: number;
+          budget_alert_month?: string | null;
+          id?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+          usd_brl_rate?: number;
+        };
+        Update: {
+          ai_budget_usd?: number;
+          budget_alert_month?: string | null;
+          id?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+          usd_brl_rate?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cost_settings_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      fixed_costs: {
+        Row: {
+          amount: number;
+          created_at: string;
+          currency: string;
+          id: string;
+          name: string;
+          sort_order: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          currency: string;
+          id?: string;
+          name: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          name?: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       holidays: {
         Row: {
           created_at: string;
@@ -2563,6 +2630,7 @@ export type Database = {
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
+      crm_costs_summary: { Args: { p_month: string }; Returns: Json };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       dashboard_metrics: {
         Args: { p_from: string; p_to: string };
@@ -2963,7 +3031,8 @@ export type Database = {
         | 'back_in_stock'
         | 'whatsapp_down'
         | 'task_due'
-        | 'visit_today';
+        | 'visit_today'
+        | 'ai_budget';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
       sale_delivery_type: 'store_pickup' | 'home_delivery';
@@ -3220,6 +3289,7 @@ export const Constants = {
         'whatsapp_down',
         'task_due',
         'visit_today',
+        'ai_budget',
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],
