@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 16/12/2026_
+_Last updated: 14/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
