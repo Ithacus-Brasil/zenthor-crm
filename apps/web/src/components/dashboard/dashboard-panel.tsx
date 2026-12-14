@@ -86,9 +86,9 @@ function ForecastCard({
     ...data.forecastTiming,
   });
   const isPastMonth = data.month < data.currentMonth;
-  const ratesAvailable = forecast.steps
-    .slice(0, 3)
-    .every((step) => step.rateToSale !== null && step.rateToSale > 0);
+  const leadsRate =
+    forecast.steps.find(({ key }) => key === 'leads')?.rateToSale ?? null;
+  const leadsRateAvailable = leadsRate !== null && leadsRate > 0;
   const summary =
     target === null
       ? null
@@ -99,7 +99,7 @@ function ForecastCard({
           )
         : current.sales >= target
           ? ptBR.dashboard.forecast.targetReached(target)
-          : !ratesAvailable
+          : !leadsRateAvailable
             ? ptBR.dashboard.forecast.missingRates
             : forecast.projectedSales === null ||
                 forecast.leadsPerDayNeeded === null

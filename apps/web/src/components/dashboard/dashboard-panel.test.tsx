@@ -193,6 +193,45 @@ describe('DashboardPanel', () => {
     ).toBeTruthy();
   });
 
+  it('shows forecasts when lead history exists but visit and negotiation history does not', () => {
+    const data = {
+      ...dashboardData(),
+      forecastMetrics: {
+        ...metrics,
+        target: { sales_target: 30, revenue_target: null },
+        forecast_base: {
+          current: {
+            leads: 186,
+            visits: 41,
+            negotiations: 14,
+            sales: 9,
+          },
+          last_90_days: {
+            leads: 61,
+            visits: 0,
+            negotiations: 0,
+            sales: 5,
+          },
+        },
+      },
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    expect(screen.getByText('41 de —')).toBeTruthy();
+    expect(screen.getByText('14 de —')).toBeTruthy();
+    expect(
+      screen.getByText(/No ritmo atual, dezembro fecha com cerca de 23 vendas/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/viram venda/)).toBeNull();
+  });
+
   it('renders a single negative sign and computes scheduled share from its funnel cohort', () => {
     const data = {
       ...dashboardData({
