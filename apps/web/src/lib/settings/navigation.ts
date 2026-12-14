@@ -65,6 +65,11 @@ export const settingsNavGroups: SubNavGroup[] = [
     label: ptBR.settings.nav.system,
     items: [
       {
+        href: '/ajustes/sistema',
+        label: ptBR.settings.nav.systemPage,
+        anyOf: ['whatsapp.manage'],
+      },
+      {
         href: '/ajustes/custos',
         label: ptBR.settings.nav.costs,
         anyOf: ['costs.manage'],

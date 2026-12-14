@@ -51,7 +51,25 @@ describe('visibleSettingsGroups', () => {
   it('shows WhatsApp to users who can manage the connection', () => {
     expect(
       visibleSettingsTabs(['whatsapp.manage']).map(({ href }) => href),
-    ).toEqual(['/ajustes/whatsapp', '/ajustes/loja']);
+    ).toEqual(['/ajustes/whatsapp', '/ajustes/loja', '/ajustes/sistema']);
+  });
+
+  it('shows Sistema above Custos to users who can manage WhatsApp', () => {
+    const permissions = ['whatsapp.manage', 'costs.manage'];
+    const systemGroup = visibleSettingsGroups(permissions).find(
+      ({ label }) => label === 'SISTEMA',
+    );
+
+    expect(systemGroup?.items.map(({ href }) => href)).toEqual([
+      '/ajustes/sistema',
+      '/ajustes/custos',
+    ]);
+    expect(canAccessSettingsTab('/ajustes/sistema', ['whatsapp.manage'])).toBe(
+      true,
+    );
+    expect(canAccessSettingsTab('/ajustes/sistema', ['costs.manage'])).toBe(
+      false,
+    );
   });
 
   it('shows CRM costs only to users with costs.manage in Sistema', () => {
@@ -87,6 +105,12 @@ describe('visibleSettingsGroups', () => {
     );
     expect(canAccessSettingsTab('/ajustes/whatsapp', ['whatsapp.manage'])).toBe(
       true,
+    );
+    expect(canAccessSettingsTab('/ajustes/sistema', ['whatsapp.manage'])).toBe(
+      true,
+    );
+    expect(canAccessSettingsTab('/ajustes/sistema', ['settings.edit'])).toBe(
+      false,
     );
     expect(canAccessSettingsTab('/ajustes/loja', ['settings.edit'])).toBe(true);
   });
