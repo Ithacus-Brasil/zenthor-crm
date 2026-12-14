@@ -55,6 +55,12 @@ create_release() {
   chmod 700 "$release_dir/deploy/scripts/deploy.sh"
 }
 
+set_release_mtime() {
+  local sha="$1"
+  local timestamp="$2"
+  touch -m -d "@$timestamp" "$app_dir/releases/$sha"
+}
+
 append_history() {
   local history_file="$1"
   local sha="$2"
@@ -171,6 +177,7 @@ test_release_retention() {
   local sha_e
   local keep_sha
   local remove_sha
+  local base_time
   sha_one="$(repeat_sha 1)"
   sha_two="$(repeat_sha 2)"
   sha_three="$(repeat_sha 3)"
@@ -204,6 +211,21 @@ test_release_retention() {
   mkdir -p "$app_dir/releases/not-a-sha"
   current_sha="$sha_three"
   ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  base_time="$(date +%s)"
+  set_release_mtime "$sha_one" "$((base_time + 1))"
+  set_release_mtime "$sha_two" "$((base_time + 2))"
+  set_release_mtime "$sha_three" "$((base_time + 3))"
+  set_release_mtime "$sha_four" "$((base_time + 4))"
+  set_release_mtime "$sha_five" "$((base_time + 5))"
+  set_release_mtime "$sha_six" "$((base_time + 6))"
+  set_release_mtime "$sha_seven" "$((base_time + 7))"
+  set_release_mtime "$sha_eight" "$((base_time + 8))"
+  set_release_mtime "$sha_nine" "$((base_time + 9))"
+  set_release_mtime "$sha_a" "$((base_time + 10))"
+  set_release_mtime "$sha_b" "$((base_time + 11))"
+  set_release_mtime "$sha_c" "$((base_time + 12))"
+  set_release_mtime "$sha_d" "$((base_time + 13))"
+  set_release_mtime "$sha_e" "$((base_time + 14))"
 
   run_deploy staging "$sha_e"
 
@@ -220,7 +242,70 @@ test_release_retention() {
     || fail 'retention removed a directory with a non-SHA name'
   [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$current_sha" ]] \
     || fail 'retention changed the current release target'
-  pass 'retention keeps the current release and last five distinct SHAs per environment'
+  pass 'retention keeps current, recent history, and the five newest releases'
+}
+
+test_first_upgrade_retains_newest_releases_without_history() {
+  local -a old_shas=()
+  local candidate_sha
+  local base_time
+  local index
+  local sha
+  candidate_sha="$(repeat_sha e)"
+  new_case retention-first-upgrade
+  create_release "$candidate_sha"
+  for digit in 1 2 3 4 5 6 7; do
+    sha="$(repeat_sha "$digit")"
+    old_shas+=("$sha")
+    mkdir -p "$app_dir/releases/$sha"
+  done
+  base_time="$(date +%s)"
+  set_release_mtime "$candidate_sha" "$((base_time - 10))"
+  for index in "${!old_shas[@]}"; do
+    set_release_mtime "${old_shas[$index]}" "$((base_time + index + 1))"
+  done
+  ln -s "$app_dir/releases/$candidate_sha" "$app_dir/current"
+
+  run_deploy staging "$candidate_sha"
+
+  for index in 2 3 4 5 6; do
+    [[ -d "$app_dir/releases/${old_shas[$index]}" ]] \
+      || fail "first-upgrade retention removed one of the five newest releases: ${old_shas[$index]}"
+  done
+  for index in 0 1; do
+    [[ ! -e "$app_dir/releases/${old_shas[$index]}" ]] \
+      || fail "first-upgrade retention kept an older release: ${old_shas[$index]}"
+  done
+  [[ -d "$app_dir/releases/$candidate_sha" ]] \
+    || fail 'first-upgrade retention removed the current candidate'
+  pass 'first upgrade keeps the five newest old releases without prior history'
+}
+
+test_retention_keeps_untracked_upload() {
+  local deploy_sha
+  local upload_sha
+  local base_time
+  deploy_sha="$(repeat_sha d)"
+  upload_sha="$(repeat_sha f)"
+  new_case retention-untracked-upload
+  create_release "$deploy_sha"
+  mkdir -p "$app_dir/releases/$upload_sha"
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$deploy_sha"
+  ln -s "$app_dir/releases/$deploy_sha" "$app_dir/current"
+  base_time="$(date +%s)"
+  set_release_mtime "$deploy_sha" "$((base_time - 1))"
+  set_release_mtime "$upload_sha" "$((base_time + 1))"
+
+  run_deploy production "$deploy_sha"
+
+  ! grep -q "^$upload_sha " "$app_dir/state/staging.history" \
+    || fail 'concurrent upload unexpectedly appeared in staging history'
+  ! grep -q "^$upload_sha " "$app_dir/state/production.history" \
+    || fail 'concurrent upload unexpectedly appeared in production history'
+  [[ -d "$app_dir/releases/$upload_sha" ]] \
+    || fail 'production retention removed a newer release being uploaded by staging'
+  pass 'production retention preserves a newer upload absent from both histories'
 }
 
 write_rollback_deploy_script() {
@@ -380,6 +465,8 @@ test_staging_then_promote
 test_break_glass
 test_failed_up_does_not_record_history
 test_release_retention
+test_first_upgrade_retains_newest_releases_without_history
+test_retention_keeps_untracked_upload
 test_rollback_previous_distinct_sha
 test_rollback_failed_candidate_uses_last_success
 test_rollback_failed_candidate_with_one_success

@@ -143,6 +143,15 @@ retain_releases() {
     )
   done
 
+  while IFS= read -r keep_sha; do
+    keep_shas["$keep_sha"]=1
+  done < <(
+    find "$app_dir/releases" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' |
+      awk 'length($2) >= 7 && length($2) <= 40 && $2 !~ /[^0-9a-f]/ { print }' |
+      sort -nr |
+      awk 'NR <= 5 { print $2 }'
+  )
+
   for release in "$app_dir"/releases/*; do
     [[ -d "$release" && ! -L "$release" ]] || continue
     release_name="${release##*/}"

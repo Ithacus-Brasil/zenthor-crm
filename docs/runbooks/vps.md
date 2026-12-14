@@ -86,7 +86,7 @@ Push the candidate commit to `main`. The Deploy workflow deploys each `main` pus
 
 `deploy.sh production` refuses a SHA that is absent from the staging history. `ALLOW_UNSTAGED_PRODUCTION=1` is a break-glass override for a directly invoked deployment script; the Deploy workflow never sets it. Use it only when an exceptional production deployment is explicitly approved.
 
-Successful deployments append `<sha> <UTC ISO-8601 timestamp>` to `/opt/zenthor/state/staging.history` or `/opt/zenthor/state/production.history`. The state directory is mode `700` and history files are mode `600`. After a successful deploy, SHA-named release directories are retained only if they are the current target or among the last five distinct SHAs in either environment's history. Names that are not 7–40 lowercase hexadecimal characters are not removed.
+Successful deployments append `<sha> <UTC ISO-8601 timestamp>` to `/opt/zenthor/state/staging.history` or `/opt/zenthor/state/production.history`. The state directory is mode `700` and history files are mode `600`. Retention preserves the current target, the last five distinct SHAs from each environment history, and the five newest SHA-named release directories by modification time. This also protects pre-history releases during the first upgrade and a new release directory being uploaded concurrently. Names that are not 7–40 lowercase hexadecimal characters are not removed.
 
 ## Health, logs, rollback, and DNS
 
