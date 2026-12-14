@@ -21,7 +21,10 @@ async function hasPermission() {
   return user.permissions.includes('costs.manage');
 }
 
-function firstIssue(error: { issues: { message: string }[] }, fallback: string) {
+function firstIssue(
+  error: { issues: { message: string }[] },
+  fallback: string,
+) {
   return error.issues[0]?.message ?? fallback;
 }
 
@@ -34,9 +37,7 @@ export async function saveCostSettingsAction(
     return { error: ptBR.settings.costs.noPermission };
   }
 
-  const parsed = costSettingsFormSchema.safeParse(
-    Object.fromEntries(formData),
-  );
+  const parsed = costSettingsFormSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return {
       error: firstIssue(parsed.error, ptBR.settings.costs.settingsError),
@@ -92,11 +93,12 @@ export async function updateFixedCostAction(
 
   const id = fixedCostIdSchema.safeParse(costId);
   const parsed = fixedCostFormSchema.safeParse(Object.fromEntries(formData));
-  if (!id.success || !parsed.success) {
+  if (!id.success) {
+    return { error: firstIssue(id.error, ptBR.settings.costs.invalidId) };
+  }
+  if (!parsed.success) {
     return {
-      error: !id.success
-        ? firstIssue(id.error, ptBR.settings.costs.invalidId)
-        : firstIssue(parsed.error, ptBR.settings.costs.fixedCostError),
+      error: firstIssue(parsed.error, ptBR.settings.costs.fixedCostError),
     };
   }
 

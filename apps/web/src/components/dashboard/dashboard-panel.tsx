@@ -25,7 +25,6 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   formatDashboardComparison,
   getDashboardMonthName,
-  type CrmCostsSummary,
   type DashboardPageData,
   type DashboardPeriod,
 } from '@/lib/dashboard/data';
