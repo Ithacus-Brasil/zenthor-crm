@@ -86,6 +86,136 @@ export const ptBR = {
     confirmPasswordRequired: 'Confirme a nova senha.',
     savePassword: 'Salvar senha',
   },
+  dashboard: {
+    loadError: 'Não foi possível carregar os indicadores do painel.',
+    comparison: {
+      today: 'em relação a ontem',
+      week: 'em relação à semana anterior',
+      month: (month: string) => `em relação a ${month}`,
+    },
+    notAvailable: '—',
+    title: 'Painel',
+    monthSelect: 'Mês do painel',
+    periods: {
+      ariaLabel: 'Período do painel',
+      today: 'Hoje',
+      week: 'Semana',
+      month: 'Mês',
+    },
+    kpis: {
+      sectionLabel: 'Indicadores do período',
+      leads: 'Leads novos',
+      visits: 'Visitas agendadas',
+      visitShare: (percentage: number) =>
+        `${percentage}% dos leads viraram visita`,
+      salesToday: 'Vendas hoje',
+      salesWeek: 'Vendas na semana',
+      salesMonth: 'Vendas no mês',
+      target: (sales: number) => `Meta: ${sales} vendas`,
+      visitConversion: 'Conversão de visita em venda',
+      last90Days: (percentage: string) => `Últimos 90 dias: ${percentage}`,
+    },
+    forecast: {
+      title: 'Previsão pelo funil reverso',
+      description:
+        'Quanto o funil precisa gerar no mês para bater a meta, com as taxas de conversão dos últimos 90 dias.',
+      targetOnly: (target: number) => `Meta de ${target} vendas`,
+      targetAndDays: (target: number, days: number) =>
+        `Meta de ${target} vendas · faltam ${days} dias`,
+      editTarget: 'Editar meta',
+      defineTarget: 'Definir meta',
+      noTarget: 'Defina a meta de vendas do mês para ver a previsão.',
+      steps: {
+        leads: 'Leads',
+        visits: 'Visitas',
+        negotiations: 'Negociações',
+        sales: 'Vendas',
+      },
+      progressCount: (current: string, required: string) =>
+        `${current} de ${required}`,
+      rateToSale: (percentage: number) => `${percentage}% viram venda`,
+      targetReached: (target: number) =>
+        `A meta de ${target} vendas já foi batida.`,
+      monthClosed: (month: string, sales: number) =>
+        `${month.charAt(0).toLocaleUpperCase('pt-BR')}${month.slice(1)} fechou com ${sales} vendas.`,
+      missingRates: 'Ainda não há histórico suficiente para a previsão.',
+      projection: (month: string, sales: number) =>
+        `No ritmo atual, ${month} fecha com cerca de ${sales} vendas.`,
+      leadsPerDay: (target: number, leads: number) =>
+        `Para chegar a ${target}, o funil precisa de uns ${leads} leads novos por dia até o fim do mês.`,
+    },
+    origins: {
+      title: 'Leads por origem',
+      empty: 'Nenhum lead no período.',
+      noOrigin: 'Sem origem',
+      types: {
+        seeds: 'Semente',
+        nets: 'Rede',
+        spears: 'Lança',
+      },
+    },
+    losses: {
+      title: 'Motivos de perda',
+      empty: 'Nenhuma perda no período.',
+      noReason: 'Sem motivo',
+      openRecovery: 'Abrir lista de retomada →',
+    },
+    sellers: {
+      title: 'Vendedores',
+      empty: 'Nenhum vendedor no período.',
+      ai: 'IA Z-Thor (pré-vendas)',
+      columns: {
+        seller: 'Vendedor',
+        leads: 'Leads',
+        visits: 'Visitas',
+        sales: 'Vendas',
+        conversion: 'Conversão',
+      },
+    },
+    details: {
+      firstResponse: (median: string, average: string) =>
+        `Primeira resposta: mediana ${median} · média ${average}`,
+      visitAttendance: (percentage: number) =>
+        `Comparecimento às visitas: ${percentage}%`,
+      aiWithoutMedian: (
+        handled: string,
+        handedOff: string,
+        qualified: string,
+      ) =>
+        `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados)`,
+      aiWithMedian: (
+        handled: string,
+        handedOff: string,
+        qualified: string,
+        median: string,
+      ) =>
+        `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados), mediana até passar ${median}`,
+    },
+    duration: {
+      seconds: (seconds: number) => `${seconds} s`,
+      minutes: (minutes: number) => `${minutes} min`,
+      hours: (hours: number) => `${hours} h`,
+      hoursAndMinutes: (hours: number, minutes: number) =>
+        `${hours} h ${minutes} min`,
+    },
+    targetDialog: {
+      title: 'Editar meta',
+      description: 'Defina as metas do mês selecionado.',
+      month: 'Mês',
+      salesTarget: 'Meta de vendas',
+      revenueTarget: 'Meta de faturamento (R$)',
+      salesPlaceholder: 'Ex.: 15',
+      revenuePlaceholder: 'Ex.: 150.000,00',
+      salesHelp: 'Informe um número inteiro igual ou maior que zero.',
+      revenueHelp: 'Opcional.',
+      invalidSales: 'Informe uma meta de vendas válida.',
+      invalidRevenue: 'Informe um valor de faturamento válido.',
+      saveError: 'Não foi possível salvar a meta. Tente novamente.',
+      cancel: 'Cancelar',
+      save: 'Salvar meta',
+      saving: 'Salvando…',
+    },
+  },
   conversations: {
     title: 'Conversas',
     search: 'Buscar nome, telefone ou mensagem',

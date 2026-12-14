@@ -1,0 +1,624 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { reverseFunnelForecast } from '@zenthor/core';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { KpiCard } from '@/components/ui/kpi-card';
+import { ProgressBar } from '@/components/ui/progress-bar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Tag } from '@/components/ui/tag';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  formatDashboardComparison,
+  getDashboardMonthName,
+  type DashboardPageData,
+  type DashboardPeriod,
+} from '@/lib/dashboard/data';
+import { MonthlyTargetDialog } from './monthly-target-dialog';
+
+type DashboardPanelProps = {
+  canEditTarget: boolean;
+  currentUserId: string;
+  data: DashboardPageData;
+};
+
+function formatCount(value: number) {
+  return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(
+    value,
+  );
+}
+
+function percent(numerator: number, denominator: number) {
+  return denominator > 0
+    ? `${Math.round((numerator / denominator) * 100)}%`
+    : ptBR.dashboard.notAvailable;
+}
+
+function formatDuration(seconds: number) {
+  const roundedSeconds = Math.round(seconds);
+  if (roundedSeconds < 60) {
+    return ptBR.dashboard.duration.seconds(roundedSeconds);
+  }
+
+  const minutes = Math.round(roundedSeconds / 60);
+  if (minutes < 60) return ptBR.dashboard.duration.minutes(minutes);
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return remainingMinutes > 0
+    ? ptBR.dashboard.duration.hoursAndMinutes(hours, remainingMinutes)
+    : ptBR.dashboard.duration.hours(hours);
+}
+
+function sourceTypeLabel(sourceType: string | null) {
+  if (sourceType === 'seeds') return ptBR.dashboard.origins.types.seeds;
+  if (sourceType === 'nets') return ptBR.dashboard.origins.types.nets;
+  if (sourceType === 'spears') return ptBR.dashboard.origins.types.spears;
+  return null;
+}
+
+function ForecastCard({
+  canEditTarget,
+  data,
+  onEditTarget,
+}: {
+  canEditTarget: boolean;
+  data: DashboardPageData;
+  onEditTarget: () => void;
+}) {
+  const forecastMetrics = data.forecastMetrics;
+  const target = forecastMetrics.target.sales_target;
+  const current = forecastMetrics.forecast_base.current;
+  const forecast = reverseFunnelForecast({
+    target,
+    current,
+    base: forecastMetrics.forecast_base.last_90_days,
+    ...data.forecastTiming,
+  });
+  const isPastMonth = data.month < data.currentMonth;
+  const ratesAvailable = forecast.steps
+    .slice(0, 3)
+    .every((step) => step.rateToSale !== null && step.rateToSale > 0);
+  const summary =
+    target === null
+      ? null
+      : isPastMonth
+        ? ptBR.dashboard.forecast.monthClosed(
+            getDashboardMonthName(data.month),
+            current.sales,
+          )
+        : current.sales >= target
+          ? ptBR.dashboard.forecast.targetReached(target)
+          : !ratesAvailable
+            ? ptBR.dashboard.forecast.missingRates
+            : forecast.projectedSales === null ||
+                forecast.leadsPerDayNeeded === null
+              ? null
+              : [
+                  ptBR.dashboard.forecast.projection(
+                    getDashboardMonthName(data.month),
+                    forecast.projectedSales,
+                  ),
+                  ptBR.dashboard.forecast.leadsPerDay(
+                    target,
+                    forecast.leadsPerDayNeeded,
+                  ),
+                ].join(' ');
+
+  return (
+    <Card className="min-h-[300px] border-fio bg-branco p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-marinho">
+          {ptBR.dashboard.forecast.title}
+        </h2>
+        <div className="flex items-center gap-2">
+          {target === null ? null : (
+            <p className="text-meta">
+              {isPastMonth
+                ? ptBR.dashboard.forecast.targetOnly(target)
+                : ptBR.dashboard.forecast.targetAndDays(
+                    target,
+                    forecast.remainingDays,
+                  )}
+            </p>
+          )}
+          {target !== null && canEditTarget ? (
+            <Button
+              onClick={onEditTarget}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {ptBR.dashboard.forecast.editTarget}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {target === null ? (
+        <div className="flex min-h-[224px] flex-col items-center justify-center gap-3 text-center">
+          <p className="max-w-md text-[13px] text-texto2">
+            {ptBR.dashboard.forecast.noTarget}
+          </p>
+          {canEditTarget ? (
+            <Button onClick={onEditTarget} type="button" variant="secondary">
+              {ptBR.dashboard.forecast.defineTarget}
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          <p className="max-w-2xl text-meta">
+            {ptBR.dashboard.forecast.description}
+          </p>
+          <div className="space-y-3">
+            {forecast.steps.map((step) => {
+              const required = step.required;
+              const barValue =
+                required === null
+                  ? 0
+                  : required === 0
+                    ? step.current > 0
+                      ? 100
+                      : 0
+                    : (step.current / required) * 100;
+              const stepLabel = ptBR.dashboard.forecast.steps[step.key];
+
+              return (
+                <div
+                  className="grid grid-cols-[76px_minmax(0,1fr)_78px] items-center gap-x-2 gap-y-1 sm:grid-cols-[92px_minmax(0,1fr)_78px_100px] sm:gap-3 xl:grid-cols-[92px_minmax(0,380px)_78px_minmax(0,1fr)]"
+                  key={step.key}
+                >
+                  <span className="text-[13px] font-medium text-marinho">
+                    {stepLabel}
+                  </span>
+                  <ProgressBar
+                    aria-label={stepLabel}
+                    className="h-2 min-w-0"
+                    label={stepLabel}
+                    tone={step.key === 'sales' ? 'sales' : 'default'}
+                    value={barValue}
+                  />
+                  <span className="text-right text-[12px] font-semibold tabular-nums text-marinho">
+                    {ptBR.dashboard.forecast.progressCount(
+                      formatCount(step.current),
+                      required === null
+                        ? ptBR.dashboard.notAvailable
+                        : formatCount(required),
+                    )}
+                  </span>
+                  <span className="col-start-2 col-span-2 text-right text-meta sm:col-start-4 sm:col-span-1">
+                    {step.rateToSale === null || step.key === 'sales'
+                      ? ''
+                      : ptBR.dashboard.forecast.rateToSale(
+                          Math.round(step.rateToSale * 100),
+                        )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {summary ? (
+            <p className="rounded-control bg-faixa px-3 py-2.5 text-[13px] text-marinho">
+              {summary}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function OriginsCard({ data }: { data: DashboardPageData }) {
+  const rows = data.metrics.leads_by_source.slice(0, 6);
+  const largestCount = Math.max(0, ...rows.map(({ count }) => count));
+
+  return (
+    <Card className="min-h-[300px] border-fio bg-branco p-5">
+      <h2 className="text-[15px] font-semibold text-marinho">
+        {ptBR.dashboard.origins.title}
+      </h2>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-[13px] text-texto2">
+          {ptBR.dashboard.origins.empty}
+        </p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {rows.map((row) => {
+            const label = row.label ?? ptBR.dashboard.origins.noOrigin;
+            const typeLabel = sourceTypeLabel(row.source_type);
+
+            return (
+              <div
+                className="space-y-1.5"
+                key={`${row.source_type}:${row.source_detail_id}:${label}`}
+              >
+                <div className="flex min-w-0 items-center gap-2 text-[13px]">
+                  <span className="min-w-0 flex-1 truncate text-marinho">
+                    {label}
+                  </span>
+                  {typeLabel ? <Tag>{typeLabel}</Tag> : null}
+                  <span className="font-semibold tabular-nums text-marinho">
+                    {formatCount(row.count)}
+                  </span>
+                </div>
+                <ProgressBar
+                  aria-label={label}
+                  className="h-[6px]"
+                  label={label}
+                  value={
+                    largestCount > 0 ? (row.count / largestCount) * 100 : 0
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function LossesCard({ data }: { data: DashboardPageData }) {
+  const rows = data.metrics.losses_by_reason.slice(0, 5);
+  const largestCount = Math.max(0, ...rows.map(({ count }) => count));
+
+  return (
+    <Card className="min-h-[250px] border-fio bg-branco p-5">
+      <h2 className="text-[15px] font-semibold text-marinho">
+        {ptBR.dashboard.losses.title}
+      </h2>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-[13px] text-texto2">
+          {ptBR.dashboard.losses.empty}
+        </p>
+      ) : (
+        <div className="mt-3 space-y-2.5">
+          {rows.map((row) => {
+            const label = row.label ?? ptBR.dashboard.losses.noReason;
+
+            return (
+              <div
+                className="grid grid-cols-[minmax(0,1fr)_64px_28px] items-center gap-2 text-[13px]"
+                key={row.lost_reason_id ?? label}
+              >
+                <span className="min-w-0 text-marinho">{label}</span>
+                <ProgressBar
+                  aria-label={label}
+                  className="h-[6px] bg-faixa [&>div]:bg-texto2"
+                  label={label}
+                  value={
+                    largestCount > 0 ? (row.count / largestCount) * 100 : 0
+                  }
+                />
+                <span className="text-right font-semibold tabular-nums text-marinho">
+                  {formatCount(row.count)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {data.lostStageId ? (
+        <Link
+          className="mt-4 inline-flex text-[13px] font-medium text-marinho hover:underline"
+          href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
+        >
+          {ptBR.dashboard.losses.openRecovery}
+        </Link>
+      ) : null}
+    </Card>
+  );
+}
+
+function SellersCard({
+  currentUserId,
+  data,
+}: {
+  currentUserId: string;
+  data: DashboardPageData;
+}) {
+  const sellers = data.metrics.scoped
+    ? data.metrics.sellers.filter(({ user_id }) => user_id === currentUserId)
+    : data.metrics.sellers;
+  const showAi = !data.metrics.scoped && data.metrics.ai !== null;
+
+  return (
+    <Card className="min-h-[250px] border-fio bg-branco p-5">
+      <h2 className="text-[15px] font-semibold text-marinho">
+        {ptBR.dashboard.sellers.title}
+      </h2>
+      {sellers.length === 0 && !showAi ? (
+        <p className="mt-4 text-[13px] text-texto2">
+          {ptBR.dashboard.sellers.empty}
+        </p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[460px] border-collapse text-left text-[12px]">
+            <thead>
+              <tr className="border-b border-fio text-texto2">
+                <th className="pb-2 pr-3 font-medium">
+                  {ptBR.dashboard.sellers.columns.seller}
+                </th>
+                <th className="pb-2 px-2 text-right font-medium">
+                  {ptBR.dashboard.sellers.columns.leads}
+                </th>
+                <th className="pb-2 px-2 text-right font-medium">
+                  {ptBR.dashboard.sellers.columns.visits}
+                </th>
+                <th className="pb-2 px-2 text-right font-medium">
+                  {ptBR.dashboard.sellers.columns.sales}
+                </th>
+                <th className="pb-2 pl-2 text-right font-medium">
+                  {ptBR.dashboard.sellers.columns.conversion}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sellers.map((seller) => (
+                <tr
+                  className="border-b border-fio last:border-0"
+                  key={seller.user_id}
+                >
+                  <td className="py-2.5 pr-3 font-medium text-marinho">
+                    {seller.name}
+                  </td>
+                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
+                    {formatCount(seller.leads)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
+                    {formatCount(seller.visits)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
+                    {formatCount(seller.sales)}
+                  </td>
+                  <td className="pl-2 py-2.5 text-right tabular-nums text-marinho">
+                    {percent(seller.sales, seller.leads)}
+                  </td>
+                </tr>
+              ))}
+              {showAi && data.metrics.ai ? (
+                <tr className="border-b border-fio last:border-0">
+                  <td className="py-2.5 pr-3 font-medium text-marinho">
+                    {ptBR.dashboard.sellers.ai}
+                  </td>
+                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
+                    {formatCount(data.metrics.ai.handled)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
+                    {formatCount(data.metrics.ai.visits)}
+                  </td>
+                  <td className="px-2 py-2.5 text-right text-marinho">
+                    {ptBR.dashboard.notAvailable}
+                  </td>
+                  <td className="pl-2 py-2.5 text-right text-marinho">
+                    {ptBR.dashboard.notAvailable}
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function formatExtras(data: DashboardPageData) {
+  const segments: string[] = [];
+  const response = data.metrics.first_response;
+
+  if (
+    response.count > 0 &&
+    response.median_seconds !== null &&
+    response.avg_seconds !== null
+  ) {
+    segments.push(
+      ptBR.dashboard.details.firstResponse(
+        formatDuration(response.median_seconds),
+        formatDuration(response.avg_seconds),
+      ),
+    );
+  }
+
+  const completedVisits = data.metrics.visits.attended;
+  const totalVisits = completedVisits + data.metrics.visits.no_show;
+  if (totalVisits > 0) {
+    segments.push(
+      ptBR.dashboard.details.visitAttendance(
+        Math.round((completedVisits / totalVisits) * 100),
+      ),
+    );
+  }
+
+  const ai = data.metrics.ai;
+  if (
+    !data.metrics.scoped &&
+    ai &&
+    (ai.handled > 0 || ai.handed_off > 0 || ai.qualified > 0)
+  ) {
+    segments.push(
+      ai.median_seconds_to_handoff === null
+        ? ptBR.dashboard.details.aiWithoutMedian(
+            formatCount(ai.handled),
+            formatCount(ai.handed_off),
+            formatCount(ai.qualified),
+          )
+        : ptBR.dashboard.details.aiWithMedian(
+            formatCount(ai.handled),
+            formatCount(ai.handed_off),
+            formatCount(ai.qualified),
+            formatDuration(ai.median_seconds_to_handoff),
+          ),
+    );
+  }
+
+  return segments;
+}
+
+export function DashboardPanel({
+  canEditTarget,
+  currentUserId,
+  data,
+}: DashboardPanelProps) {
+  const router = useRouter();
+  const [targetDialogOpen, setTargetDialogOpen] = useState(false);
+  const comparison = formatDashboardComparison(
+    data.metrics.leads.count,
+    data.metrics.leads.previous_count,
+    data.period,
+    data.month,
+  );
+  const scheduledShare =
+    data.metrics.leads.count > 0
+      ? ptBR.dashboard.kpis.visitShare(
+          Math.round(
+            (data.metrics.visits.scheduled / data.metrics.leads.count) * 100,
+          ),
+        )
+      : '';
+  const target = data.metrics.target.sales_target;
+  const visits90 = data.metrics.visit_to_sale.last_90_days;
+  const monthLabel =
+    data.months.find(({ value }) => value === data.month)?.label ?? data.month;
+  const extras = formatExtras(data);
+
+  function updatePeriod(period: string) {
+    if (!['hoje', 'semana', 'mes'].includes(period)) return;
+    router.push(
+      `/painel?${new URLSearchParams({
+        periodo: period as DashboardPeriod,
+        mes: data.month,
+      }).toString()}`,
+    );
+  }
+
+  function updateMonth(month: string) {
+    router.push(
+      `/painel?${new URLSearchParams({
+        periodo: 'mes',
+        mes: month,
+      }).toString()}`,
+    );
+  }
+
+  return (
+    <div className="w-full space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold text-marinho">
+          {ptBR.dashboard.title}
+        </h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            ariaLabel={ptBR.dashboard.periods.ariaLabel}
+            onValueChange={updatePeriod}
+            options={[
+              { value: 'hoje', label: ptBR.dashboard.periods.today },
+              { value: 'semana', label: ptBR.dashboard.periods.week },
+              { value: 'mes', label: ptBR.dashboard.periods.month },
+            ]}
+            value={data.period}
+          />
+          <Select onValueChange={updateMonth} value={data.month}>
+            <SelectTrigger
+              aria-label={ptBR.dashboard.monthSelect}
+              className="w-[176px] bg-branco"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {data.months.map((month) => (
+                <SelectItem key={month.value} value={month.value}>
+                  {month.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </header>
+
+      <section
+        aria-label={ptBR.dashboard.kpis.sectionLabel}
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <KpiCard
+          className="min-h-[124px]"
+          comparison={comparison ?? ''}
+          label={ptBR.dashboard.kpis.leads}
+          value={formatCount(data.metrics.leads.count)}
+        />
+        <KpiCard
+          className="min-h-[124px]"
+          comparison={scheduledShare}
+          label={ptBR.dashboard.kpis.visits}
+          value={formatCount(data.metrics.visits.scheduled)}
+        />
+        <KpiCard
+          className="min-h-[124px]"
+          comparison={
+            data.period === 'mes' && target !== null
+              ? ptBR.dashboard.kpis.target(target)
+              : ''
+          }
+          label={
+            data.period === 'hoje'
+              ? ptBR.dashboard.kpis.salesToday
+              : data.period === 'semana'
+                ? ptBR.dashboard.kpis.salesWeek
+                : ptBR.dashboard.kpis.salesMonth
+          }
+          value={formatCount(data.metrics.sales.count)}
+        />
+        <KpiCard
+          className="min-h-[124px]"
+          comparison={ptBR.dashboard.kpis.last90Days(
+            percent(visits90.won, visits90.attended),
+          )}
+          label={ptBR.dashboard.kpis.visitConversion}
+          value={percent(
+            data.metrics.visit_to_sale.won,
+            data.metrics.visit_to_sale.attended,
+          )}
+        />
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,2.18fr)_minmax(320px,1fr)]">
+        <ForecastCard
+          canEditTarget={canEditTarget}
+          data={data}
+          onEditTarget={() => setTargetDialogOpen(true)}
+        />
+        <OriginsCard data={data} />
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
+        <LossesCard data={data} />
+        <SellersCard currentUserId={currentUserId} data={data} />
+      </section>
+
+      {extras.length > 0 ? (
+        <p className="text-[11px] leading-relaxed text-texto2">
+          {extras.join(' · ')}
+        </p>
+      ) : null}
+
+      <MonthlyTargetDialog
+        month={data.month}
+        monthLabel={monthLabel}
+        onOpenChange={setTargetDialogOpen}
+        open={targetDialogOpen}
+        revenueTarget={data.forecastMetrics.target.revenue_target}
+        salesTarget={data.forecastMetrics.target.sales_target}
+      />
+    </div>
+  );
+}
