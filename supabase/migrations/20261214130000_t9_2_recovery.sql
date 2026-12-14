@@ -349,6 +349,7 @@ declare
   variant_label text;
   suggested_message text;
   run_at timestamptz := pg_catalog.now();
+  locked_contact_ids uuid[] := '{}'::uuid[];
   unassigned_count integer := 0;
   created_tasks integer := 0;
   created_notifications integer := 0;
@@ -381,17 +382,25 @@ begin
     );
   end if;
 
-  perform contact.id
-  from public.contacts as contact
-  join public.pipeline_stages as stage
-    on stage.id = contact.stage_id
-  where stage.system_kind = 'lost'::public.stage_system_kind
-    and contact.lost_back_in_stock_alert
-    and contact.lost_variant_id = p_variant_id
-    and not contact.opt_out
-    and not contact.automations_paused
-  order by contact.id
-  for update of contact;
+  with locked as (
+    select contact.id
+    from public.contacts as contact
+    join public.pipeline_stages as stage
+      on stage.id = contact.stage_id
+    where stage.system_kind = 'lost'::public.stage_system_kind
+      and contact.lost_back_in_stock_alert
+      and contact.lost_variant_id = p_variant_id
+      and not contact.opt_out
+      and not contact.automations_paused
+    order by contact.id
+    for update of contact
+  )
+  select coalesce(
+    pg_catalog.array_agg(locked.id order by locked.id),
+    '{}'::uuid[]
+  )
+  into locked_contact_ids
+  from locked;
 
   select variant.*
   into variant_record
@@ -442,6 +451,7 @@ begin
     and contact.lost_variant_id = p_variant_id
     and not contact.opt_out
     and not contact.automations_paused
+    and contact.id = any(locked_contact_ids)
     and (
       contact.assignee_kind <> 'user'::public.assignee_kind
       or contact.assignee_user_id is null
@@ -473,6 +483,7 @@ begin
       and contact.lost_variant_id = p_variant_id
       and not contact.opt_out
       and not contact.automations_paused
+      and contact.id = any(locked_contact_ids)
       and contact.assignee_kind = 'user'::public.assignee_kind
       and assignee.active
       and not exists (

@@ -31,6 +31,30 @@ select ok(
 );
 
 select ok(
+  (
+    select
+      pg_catalog.strpos(
+        pg_catalog.lower(function_definition.source),
+        'with locked as'
+      ) > 0
+      and (
+        select pg_catalog.count(*) = 2
+        from pg_catalog.regexp_matches(
+          pg_catalog.lower(function_definition.source),
+          'contact\.id = any\(locked_contact_ids\)',
+          'g'
+        )
+      )
+    from (
+      select pg_catalog.pg_get_functiondef(
+        'public.process_back_in_stock(uuid,uuid)'::regprocedure
+      ) as source
+    ) as function_definition
+  ),
+  'process_back_in_stock counts and creates tasks only for locked contacts'
+);
+
+select ok(
   pg_catalog.strpos(
     pg_catalog.lower(
       pg_catalog.pg_get_functiondef(
