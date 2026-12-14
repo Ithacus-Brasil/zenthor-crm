@@ -234,7 +234,12 @@ function OriginsCard({ data }: { data: DashboardPageData }) {
       ) : (
         <div className="mt-3 space-y-3">
           {rows.map((row) => {
-            const label = row.label ?? ptBR.dashboard.origins.noOrigin;
+            const label =
+              row.source_type !== null && row.source_detail_id === null
+                ? ptBR.dashboard.origins.notDetailed
+                : row.source_type === null && row.source_detail_id === null
+                  ? ptBR.dashboard.origins.noOrigin
+                  : (row.label ?? ptBR.dashboard.origins.noOrigin);
             const typeLabel = sourceTypeLabel(row.source_type);
 
             return (
@@ -479,10 +484,11 @@ export function DashboardPanel({
     data.month,
   );
   const scheduledShare =
-    data.metrics.leads.count > 0
+    data.metrics.funnel.leads > 0
       ? ptBR.dashboard.kpis.visitShare(
           Math.round(
-            (data.metrics.visits.scheduled / data.metrics.leads.count) * 100,
+            (data.metrics.funnel.visit_scheduled / data.metrics.funnel.leads) *
+              100,
           ),
         )
       : '';

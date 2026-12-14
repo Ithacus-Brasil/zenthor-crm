@@ -148,6 +148,7 @@ export const ptBR = {
       title: 'Leads por origem',
       empty: 'Nenhum lead no período.',
       noOrigin: 'Sem origem',
+      notDetailed: 'Origem não detalhada',
       types: {
         seeds: 'Semente',
         nets: 'Rede',

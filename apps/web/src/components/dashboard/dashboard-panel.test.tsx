@@ -170,6 +170,93 @@ describe('DashboardPanel', () => {
     ).toBeTruthy();
   });
 
+  it('renders a single negative sign and computes scheduled share from its funnel cohort', () => {
+    const data = {
+      ...dashboardData({
+        leads: { count: 2, previous_count: 61 },
+        funnel: { ...metrics.funnel, leads: 8, visit_scheduled: 3 },
+      }),
+      period: 'semana' as const,
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    const leadsCard = screen
+      .getByText('Leads novos')
+      .closest('[data-slot="kpi-card"]');
+    const visitsCard = screen
+      .getByText('Visitas agendadas')
+      .closest('[data-slot="kpi-card"]');
+    expect(
+      within(leadsCard as HTMLElement).getByText(
+        '−97% em relação à semana anterior',
+      ),
+    ).toBeTruthy();
+    expect(within(visitsCard as HTMLElement).getByText('41')).toBeTruthy();
+    expect(
+      within(visitsCard as HTMLElement).getByText(
+        '38% dos leads viraram visita',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('hides scheduled share when the funnel cohort has no leads', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({
+          funnel: { ...metrics.funnel, leads: 0, visit_scheduled: 3 },
+        })}
+      />,
+    );
+
+    expect(screen.queryByText(/dos leads viraram visita/)).toBeNull();
+  });
+
+  it('labels typed origins without details separately from missing origins', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({
+          leads_by_source: [
+            {
+              source_type: 'nets',
+              source_detail_id: null,
+              label: null,
+              count: 4,
+            },
+            {
+              source_type: null,
+              source_detail_id: null,
+              label: null,
+              count: 2,
+            },
+          ],
+        })}
+      />,
+    );
+
+    const undetailed = screen.getByText('Origem não detalhada');
+    expect(
+      within(undetailed.parentElement as HTMLElement).getByText('Rede'),
+    ).toBeTruthy();
+
+    const absent = screen.getByText('Sem origem');
+    expect(
+      within(absent.parentElement as HTMLElement).queryByText(
+        /^(Semente|Rede|Lança)$/,
+      ),
+    ).toBeNull();
+  });
+
   it('shows only the scoped seller and hides the AI row', () => {
     const data = dashboardData({
       scoped: true,
