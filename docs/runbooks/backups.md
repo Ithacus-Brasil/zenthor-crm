@@ -41,36 +41,61 @@ cd restore
 sha256sum roles.sql schema.sql data.sql
 ```
 
-Restore into a clean, compatible Supabase Postgres database with a superuser connection. Run the role dump first, then schema, then data. Keep `ON_ERROR_STOP` enabled; restore data in one transaction:
+Restore into a fresh Supabase project with a direct database connection URL. `schema.sql` is retained as a reference copy; do not apply it. The Supabase service provides the managed Auth and Storage schemas, while the repository migrations at the recorded Git SHA create the application schema, Auth triggers, Storage policies and buckets, and migration history.
 
 ```sh
-psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f roles.sql
-psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
-psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f data.sql
+psql "$TARGET" -v ON_ERROR_STOP=1 -f restore/roles.sql
+
+git clone https://github.com/Ithacus-Brasil/zenthor-crm.git restore-code
+cd restore-code
+GIT_SHA="$(python3 -c 'import json; print(json.load(open("../restore/manifest.json"))["git_sha"])')"
+git checkout "$GIT_SHA"
+npx --yes supabase@2.122.1 db push --db-url "$TARGET"
 ```
 
-Do not print connection URLs or SQL dump contents in logs or support requests. After validation, remove the extracted plaintext dumps and archive according to the incident's data-handling requirements.
+The migration push should be run from the repository checkout at `manifest.json`'s `git_sha`. It applies the versioned migrations to a fresh target and creates `supabase_migrations.schema_migrations`. The data-only dump includes Auth and Storage rows, but no `supabase_migrations` rows; those migration records must come from `db push`.
+
+From the directory containing `data.sql`, load data in one transaction. The truncate removes rows seeded by project migrations and clears the default Storage buckets before their source rows are restored. The replication-role setting prevents triggers from recreating rows that are already in the dump; it ends with this `psql` session.
+
+```sh
+psql "$TARGET" -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
+SET session_replication_role = replica;
+SELECT format(
+  'TRUNCATE TABLE %s, storage.buckets, storage.objects CASCADE',
+  string_agg(format('%I.%I', n.nspname, c.relname), ', ')
+)
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p')
+  AND NOT EXISTS (SELECT 1 FROM pg_inherits AS i WHERE i.inhrelid = c.oid)
+\gexec
+\i data.sql
+SQL
+```
+
+Verify the restored table counts against the source, the `supabase_migrations.schema_migrations` row count against the source when available and the migration files at the manifest Git SHA, that the `on_auth_user_created` trigger exists on `auth.users`, and that the Storage policies exist. At the checked-out Git SHA, `git ls-files 'supabase/migrations/*.sql' | wc -l` provides an independent expected migration count; a difference from the source or target indicates migration-history drift. For an end-to-end check, create a temporary user through the target Auth admin API, verify that its `public.profiles` row is created, and delete the temporary user. Do not print connection URLs, passwords, user tokens, or SQL dump contents in logs or support requests. After validation, remove the extracted plaintext dumps and archive according to the incident's data-handling requirements.
 
 ## Local restore drill
 
-The T11.3b drill used the same Postgres image as the local Supabase stack, `ghcr.io/supabase/postgres:17.11.0.006`, on an isolated mapped port. The source already contained the performance seed. The drill used the same three Supabase CLI dump commands, verified an `age` encrypt/decrypt round-trip, and applied the role, schema, and data dumps in that order with `ON_ERROR_STOP`; the data dump was applied in one transaction.
+The drill copied the repository to `/home/ubuntu/restore-target`, set a distinct project ID and ports, and disabled seed files. Starting that throwaway Supabase stack applied the repository migrations. Running `npx --yes supabase@2.122.1 db push --local` afterward reported that the local database was up to date; its 49 migration-history rows remained intact. The main local stack was not reset and was left at its 109 / 6 / 4 baseline.
 
-The standalone image required compatibility preparation before restore. Its `postgres` role was not a superuser, so the drill used `supabase_admin` and pre-created the missing `supabase_functions_admin` and `supabase_realtime_admin` roles (`supabase_privileged_role` was already present). The CLI schema dump did not include all service-managed Auth, Storage, and Functions objects, so the drill prepared 10 enum types, 34 tables, 18 columns, and one sequence from source schema metadata. The data transaction set `session_replication_role = replica` to prevent Auth triggers from duplicating rows present in the dump; the `psql` session ended immediately afterward. This preparation is specific to the standalone local image. A managed Supabase restore target should have its service-managed schemas initialized.
+The three workflow-equivalent local dumps contained 588 public rows, 110 Auth rows, and 3 Storage rows; `data.sql` contained no migration-history rows. It included 4 Auth users and 3 Storage buckets. Before loading data, the fresh target had no Auth users or identities, but did have 3 migration-seeded Storage buckets. Truncating public tables and Storage buckets/objects therefore avoided duplicate keys; Auth rows loaded without conflicts. `session_replication_role = replica` kept the Auth user trigger from duplicating `public.profiles`, which are included in the public data dump.
 
 | Table | Source rows | Restored rows |
 | --- | ---: | ---: |
-| contacts | 609 | 609 |
-| conversations | 506 | 506 |
-| messages | 50,504 | 50,504 |
+| contacts | 109 | 109 |
+| conversations | 6 | 6 |
+| messages | 4 | 4 |
 | visits | 12 | 12 |
 | sales | 4 | 4 |
 | tasks | 6 | 6 |
-| products | 3 | 3 |
 | product_variants | 3 | 3 |
+| products | 3 | 3 |
 | ai_usage_events | 41 | 41 |
-| audit_log | 50,643 | 50,643 |
+| audit_log | 143 | 143 |
 
-All ten table counts matched in the completed restore. The standalone-image errors encountered during initial attempts were resolved by the compatibility preparation above; the final roles, schema, and data restore completed successfully. The throwaway container and working directory were removed. The throwaway age identity remained in process memory only and was unset; no key file was written.
+All ten table counts matched. The source and target each had 49 `supabase_migrations.schema_migrations` rows, the target had the `on_auth_user_created` trigger and 12 Storage policies, and a new user created through the target Auth admin API received a profile. The temporary user was deleted. The throwaway Supabase stack was stopped with `supabase stop --no-backup`; the copied repository and plaintext dump files were removed.
 
 ## Production backup relationship
 
