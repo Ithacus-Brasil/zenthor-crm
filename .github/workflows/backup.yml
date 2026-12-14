@@ -86,7 +86,7 @@ jobs:
           backup_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           cli_version="$(npx --yes supabase@2.122.1 --version)"
           export BACKUP_ENV backup_time timestamp cli_version
-          GIT_SHA="$(git rev-parse HEAD)"
+          GIT_SHA="$GITHUB_SHA"
           ROLES_SHA256="$(sha256sum roles.sql | cut -d ' ' -f 1)"
           SCHEMA_SHA256="$(sha256sum schema.sql | cut -d ' ' -f 1)"
           DATA_SHA256="$(sha256sum data.sql | cut -d ' ' -f 1)"
