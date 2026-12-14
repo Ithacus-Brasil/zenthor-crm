@@ -405,6 +405,44 @@ values
     '00000000-0000-0000-0000-000000010802',
     '00000000-0000-0000-0000-000000010208',
     'other'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010904',
+    '00000000-0000-0000-0000-000000010801',
+    '00000000-0000-0000-0000-000000010203',
+    'sales'
+  );
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  status,
+  type,
+  body,
+  wa_timestamp
+)
+values
+  (
+    '00000000-0000-0000-0000-000000010921',
+    '00000000-0000-0000-0000-000000010904',
+    'in',
+    'contact',
+    'received',
+    'text',
+    'T10.1 November inbound',
+    timestamp '2026-11-15 10:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010922',
+    '00000000-0000-0000-0000-000000010904',
+    'in',
+    'contact',
+    'received',
+    'text',
+    'T10.1 December inbound',
+    timestamp '2026-12-10 11:00:00' at time zone 'America/Sao_Paulo'
   );
 
 insert into public.activities (
@@ -661,6 +699,40 @@ select set_config(
   'test.t10_1.manager_november_metrics',
   public.dashboard_metrics(date '2026-11-01', date '2026-11-30')::text,
   true
+);
+select is(
+  (
+    select contact.last_inbound_at
+    from public.contacts as contact
+    where contact.id = '00000000-0000-0000-0000-000000010203'
+  ),
+  timestamp '2026-12-10 11:00:00' at time zone 'America/Sao_Paulo',
+  'fixture latest inbound is in December'
+);
+select is(
+  coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_november_metrics')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010101'
+    ),
+    0
+  ) - coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_november_baseline')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010101'
+    ),
+    0
+  ),
+  1,
+  'a November inbound counts in November even when a December inbound is newer'
 );
 select is(
   (
@@ -1002,8 +1074,8 @@ select is(
     where seller.value ->> 'user_id'
       = '00000000-0000-0000-0000-000000010101'
   ),
-  4,
-  'seller active conversations use last inbound in range'
+  0,
+  'seller active conversations require inbound message history in range'
 );
 select is(
   (

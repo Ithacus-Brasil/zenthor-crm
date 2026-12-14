@@ -16,6 +16,9 @@ create table public.monthly_targets (
   updated_at timestamptz not null default pg_catalog.now()
 );
 
+create index conversations_contact_id_idx
+on public.conversations (contact_id);
+
 create trigger monthly_targets_set_updated_at
 before update on public.monthly_targets
 for each row
@@ -224,8 +227,16 @@ begin
           select pg_catalog.count(*)
           from lead_contacts as contact
           where contact.assignee_user_id = profile.id
-            and contact.last_inbound_at >= v_range_start
-            and contact.last_inbound_at < v_range_end
+            and exists (
+              select 1
+              from public.conversations as conversation
+              join public.messages as message
+                on message.conversation_id = conversation.id
+              where conversation.contact_id = contact.id
+                and message.direction = 'in'::public.message_direction
+                and message.created_at >= v_range_start
+                and message.created_at < v_range_end
+            )
         ) as active_conversations,
         (
           select pg_catalog.count(distinct visit.contact_id)
