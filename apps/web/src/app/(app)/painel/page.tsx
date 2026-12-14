@@ -18,7 +18,12 @@ export default async function PainelPage({
     getCurrentUser(),
     createClient(),
   ]);
-  const data = await loadDashboardPageData(supabase, params);
+  const data = await loadDashboardPageData(
+    supabase,
+    params,
+    undefined,
+    user.permissions.includes('costs.manage'),
+  );
 
   return (
     <DashboardPanel

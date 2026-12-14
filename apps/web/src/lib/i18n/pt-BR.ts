@@ -195,7 +195,33 @@ export const ptBR = {
         qualified: string,
         median: string,
       ) =>
-        `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados), mediana até passar ${median}`,
+          `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados), mediana até passar ${median}`,
+    },
+    costs: {
+      title: 'Custos do CRM',
+      adminOnly: 'Só admin',
+      loadError: 'Não foi possível carregar os custos do CRM.',
+      projection: (month: string, amount: string) =>
+        `Previsto para ${month}. Até agora: ≈ ${amount}`,
+      futureProjection: (month: string) => `Previsto para ${month}`,
+      monthTotal: (month: string) => `Total de ${month}`,
+      aiSection: 'IA (OPENAI) · VARIA COM O USO',
+      replies: (conversations: number) =>
+        `Respostas da IA · ${conversations} ${
+          conversations === 1 ? 'conversa' : 'conversas'
+        }`,
+      transcription: (minutes: string) =>
+        `Transcrição de áudios · ${minutes} min`,
+      tests: 'Testes da IA',
+      averagePerConversation: 'Custo médio por conversa',
+      monthlyLimit: 'Limite mensal da OpenAI',
+      limitValue: (spent: string, budget: string, percentage: number) =>
+        `${spent} de ${budget} (${percentage}%)`,
+      fixed: 'FIXOS',
+      emptyFixed: 'Nenhum custo fixo',
+      manageFixed: 'Cadastre em Ajustes › Custos',
+      unpricedCalls: (count: string) =>
+        `${count} chamadas sem preço na tabela`,
     },
     duration: {
       seconds: (seconds: number) => `${seconds} s`,

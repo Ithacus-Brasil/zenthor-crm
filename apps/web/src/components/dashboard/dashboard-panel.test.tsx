@@ -10,7 +10,10 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DashboardMetrics } from '@/lib/dashboard/data';
+import type {
+  CrmCostsSummary,
+  DashboardMetrics,
+} from '@/lib/dashboard/data';
 import { DashboardPanel } from './dashboard-panel';
 
 const mocks = vi.hoisted(() => ({
@@ -126,8 +129,48 @@ function dashboardData(overrides: Partial<DashboardMetrics> = {}) {
     currentMonth: '2026-12',
     metrics: currentMetrics,
     forecastMetrics: currentMetrics,
+    canManageCosts: false,
+    costs: null,
     lostStageId: '00000000-0000-4000-8000-000000000401',
   } satisfies ComponentProps<typeof DashboardPanel>['data'];
+}
+
+function costsSummary(
+  overrides: Partial<CrmCostsSummary> = {},
+): CrmCostsSummary {
+  const base: CrmCostsSummary = {
+    month: '2026-12-01',
+    usd_brl_rate: 5.4,
+    ai_budget_usd: 30,
+    ai: {
+      reply: { cost_usd: 4.82, conversations: 143 },
+      transcription: { cost_usd: 0.87, minutes: 290 },
+      test: { cost_usd: 0 },
+      total_usd: 5.69,
+      unpriced_calls: 0,
+    },
+    fixed: [
+      {
+        id: '00000000-0000-4000-8000-000000000501',
+        name: 'Servidor (VPS)',
+        amount: 79.99,
+        currency: 'BRL',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000502',
+        name: 'Banco de dados (Supabase)',
+        amount: 25,
+        currency: 'USD',
+      },
+    ],
+  };
+
+  return {
+    ...base,
+    ...overrides,
+    ai: { ...base.ai, ...overrides.ai },
+    fixed: overrides.fixed ?? base.fixed,
+  };
 }
 
 beforeEach(() => {
@@ -169,6 +212,128 @@ describe('DashboardPanel', () => {
     expect(
       screen.getByText(/Primeira resposta: mediana 4 min · média 9 min/),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Custos do CRM' }),
+    ).toBeNull();
+  });
+
+  it('renders the admin CRM costs card with design-case values', () => {
+    const data = {
+      ...dashboardData(),
+      canManageCosts: true,
+      costs: costsSummary(),
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Custos do CRM' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Só admin')).toBeTruthy();
+    expect(screen.getByText(/≈ R\$\s*294/)).toBeTruthy();
+    expect(
+      screen.getByText(/Previsto para dezembro\. Até agora: ≈ R\$\s*246/),
+    ).toBeTruthy();
+    expect(screen.getByText('IA (OPENAI) · VARIA COM O USO')).toBeTruthy();
+    expect(screen.getByText('Respostas da IA · 143 conversas')).toBeTruthy();
+    expect(screen.getByText('Transcrição de áudios · 290 min')).toBeTruthy();
+    expect(
+      within(screen.getByText('Respostas da IA · 143 conversas').parentElement!)
+        .getByText(/US\$\s*4,82/),
+    ).toBeTruthy();
+    expect(screen.getByText('Custo médio por conversa')).toBeTruthy();
+    expect(
+      screen.getByText(/US\$\s*5,69 de 30 \(19%\)/),
+    ).toBeTruthy();
+    expect(screen.getByText('FIXOS')).toBeTruthy();
+    expect(screen.getByText('Servidor (VPS)')).toBeTruthy();
+    expect(screen.getByText('Banco de dados (Supabase)')).toBeTruthy();
+    expect(screen.queryByText('Testes da IA')).toBeNull();
+  });
+
+  it('shows a closed total for past-month CRM costs', () => {
+    const data = {
+      ...dashboardData(),
+      month: '2026-11',
+      currentMonth: '2026-12',
+      forecastTiming: { daysInMonth: 30, elapsedDays: 30 },
+      canManageCosts: true,
+      costs: costsSummary({ month: '2026-11-01' }),
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    expect(screen.getByText('Total de novembro')).toBeTruthy();
+    expect(
+      screen.queryByText(/Previsto para novembro/),
+    ).toBeNull();
+  });
+
+  it('uses the warning token for an 80 percent monthly budget bar', () => {
+    const data = {
+      ...dashboardData(),
+      canManageCosts: true,
+      costs: costsSummary({
+        ai: {
+          reply: { cost_usd: 20, conversations: 10 },
+          transcription: { cost_usd: 4, minutes: 0 },
+          test: { cost_usd: 0 },
+          total_usd: 24,
+          unpriced_calls: 0,
+        },
+        fixed: [],
+      }),
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    const bar = screen.getByRole('progressbar', {
+      name: 'Limite mensal da OpenAI',
+    });
+    expect(bar.getAttribute('aria-valuenow')).toBe('80');
+    expect(bar.className).toContain('[&>div]:bg-atencao');
+  });
+
+  it('links to Ajustes when there are no fixed costs', () => {
+    const data = {
+      ...dashboardData(),
+      canManageCosts: true,
+      costs: costsSummary({ fixed: [] }),
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    const manageLink = screen.getByRole('link', {
+      name: 'Cadastre em Ajustes › Custos',
+    });
+    expect(manageLink.parentElement?.textContent).toContain(
+      'Nenhum custo fixo',
+    );
+    expect(manageLink.getAttribute('href')).toBe('/ajustes/custos');
   });
 
   it('shows current revenue and its target in the monthly sales KPI', () => {

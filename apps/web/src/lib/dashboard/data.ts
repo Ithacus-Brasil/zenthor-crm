@@ -121,6 +121,35 @@ export const dashboardMetricsSchema = z.object({
 
 export type DashboardMetrics = z.infer<typeof dashboardMetricsSchema>;
 
+export const crmCostsSummarySchema = z.object({
+  month: dayKeySchema,
+  usd_brl_rate: z.number().positive(),
+  ai_budget_usd: z.number().positive(),
+  ai: z.object({
+    reply: z.object({
+      cost_usd: z.number().nonnegative(),
+      conversations: countSchema,
+    }),
+    transcription: z.object({
+      cost_usd: z.number().nonnegative(),
+      minutes: z.number().nonnegative(),
+    }),
+    test: z.object({ cost_usd: z.number().nonnegative() }),
+    total_usd: z.number().nonnegative(),
+    unpriced_calls: countSchema,
+  }),
+  fixed: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      amount: z.number().nonnegative(),
+      currency: z.enum(['BRL', 'USD']),
+    }),
+  ),
+});
+
+export type CrmCostsSummary = z.infer<typeof crmCostsSummarySchema>;
+
 export type DashboardState = {
   period: DashboardPeriod;
   month: string;
@@ -281,6 +310,7 @@ export async function loadDashboardPageData(
   supabase: SupabaseClient<Database>,
   params: DashboardSearchParams,
   now = new Date(),
+  canManageCosts = false,
 ) {
   const state = parseDashboardState(params, now);
   const range = getDashboardRange(state.period, state.month, now);
@@ -290,8 +320,13 @@ export async function loadDashboardPageData(
       ? getDashboardMonthRange(addMonths(state.month, -1))
       : null;
 
-  const [periodResult, monthResult, previousMonthResult, lostStageResult] =
-    await Promise.all([
+  const [
+    periodResult,
+    monthResult,
+    previousMonthResult,
+    lostStageResult,
+    costsResult,
+  ] = await Promise.all([
       supabase.rpc('dashboard_metrics', {
         p_from: range.from,
         p_to: range.to,
@@ -313,6 +348,11 @@ export async function loadDashboardPageData(
         .select('id')
         .eq('system_kind', 'lost')
         .maybeSingle(),
+      canManageCosts
+        ? supabase.rpc('crm_costs_summary', {
+            p_month: `${state.month}-01`,
+          })
+        : Promise.resolve(null),
     ]);
 
   if (periodResult.error || !periodResult.data) {
@@ -326,6 +366,9 @@ export async function loadDashboardPageData(
     (previousMonthResult?.error || !previousMonthResult?.data)
   ) {
     throw new Error(ptBR.dashboard.loadError);
+  }
+  if (canManageCosts && (costsResult?.error || !costsResult?.data)) {
+    throw new Error(ptBR.dashboard.costs.loadError);
   }
 
   const periodMetrics = parseDashboardMetrics(periodResult.data);
@@ -349,6 +392,9 @@ export async function loadDashboardPageData(
         : (() => {
             throw new Error(ptBR.dashboard.loadError);
           })();
+  const costs = canManageCosts
+    ? crmCostsSummarySchema.parse(costsResult?.data)
+    : null;
 
   return {
     ...state,
@@ -358,6 +404,8 @@ export async function loadDashboardPageData(
     currentMonth: zonedDayKey(now).slice(0, 7),
     metrics,
     forecastMetrics,
+    canManageCosts,
+    costs,
     lostStageId: lostStageResult.data?.id ?? null,
   };
 }

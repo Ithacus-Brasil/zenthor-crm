@@ -3,7 +3,11 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { formatCurrencyBRL, reverseFunnelForecast } from '@zenthor/core';
+import {
+  crmCostSummary,
+  formatCurrencyBRL,
+  reverseFunnelForecast,
+} from '@zenthor/core';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -21,6 +25,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   formatDashboardComparison,
   getDashboardMonthName,
+  type CrmCostsSummary,
   type DashboardPageData,
   type DashboardPeriod,
 } from '@/lib/dashboard/data';
@@ -36,6 +41,29 @@ function formatCount(value: number) {
   return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(
     value,
   );
+}
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(
+    value,
+  );
+}
+
+function formatCurrencyBRLWhole(value: number) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function formatCurrencyUSD(value: number) {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
 }
 
 function percent(numerator: number, denominator: number) {
@@ -418,6 +446,180 @@ function SellersCard({
   );
 }
 
+function CostsCard({ data }: { data: DashboardPageData }) {
+  const costs = data.costs;
+  if (!costs) {
+    return (
+      <Card className="min-h-[250px] border-fio bg-branco p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[15px] font-semibold text-marinho">
+            {ptBR.dashboard.costs.title}
+          </h2>
+          <Tag>{ptBR.dashboard.costs.adminOnly}</Tag>
+        </div>
+        <p className="mt-4 text-[12px] text-texto2">
+          {ptBR.dashboard.costs.loadError}
+        </p>
+      </Card>
+    );
+  }
+
+  const totals = crmCostSummary({
+    aiUsdToDate: costs.ai.total_usd,
+    fixed: costs.fixed,
+    usdBrlRate: costs.usd_brl_rate,
+    budgetUsd: costs.ai_budget_usd,
+    ...data.forecastTiming,
+  });
+  const monthName = getDashboardMonthName(data.month);
+  const isPastMonth = data.month < data.currentMonth;
+  const total = isPastMonth ? totals.toDateBrl : totals.projectedBrl;
+  const periodLine = isPastMonth
+    ? ptBR.dashboard.costs.monthTotal(monthName)
+    : data.month === data.currentMonth
+      ? ptBR.dashboard.costs.projection(
+          monthName,
+          formatCurrencyBRLWhole(totals.toDateBrl),
+        )
+      : ptBR.dashboard.costs.futureProjection(monthName);
+  const budgetPercentage = Math.round(totals.budgetShare * 100);
+  const budgetBarClass =
+    totals.budgetShare >= 1
+      ? '[&>div]:bg-alerta'
+      : totals.budgetShare >= 0.8
+        ? '[&>div]:bg-atencao'
+        : '';
+  const averageReplyCost =
+    costs.ai.reply.conversations > 0
+      ? formatCurrencyUSD(
+          costs.ai.reply.cost_usd / costs.ai.reply.conversations,
+        )
+      : ptBR.dashboard.notAvailable;
+
+  return (
+    <Card className="min-h-[250px] border-fio bg-branco p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-marinho">
+          {ptBR.dashboard.costs.title}
+        </h2>
+        <Tag className="shrink-0">{ptBR.dashboard.costs.adminOnly}</Tag>
+      </div>
+      <p className="mt-1.5 text-[21px] font-bold leading-tight text-marinho">
+        ≈ {formatCurrencyBRLWhole(total)}
+      </p>
+      <p className="text-[10px] leading-relaxed text-texto2">{periodLine}</p>
+
+      <section aria-label={ptBR.dashboard.costs.aiSection} className="mt-3">
+        <h3 className="text-[9px] font-semibold tracking-wide text-texto2">
+          {ptBR.dashboard.costs.aiSection}
+        </h3>
+        <div className="mt-1.5 space-y-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+            <span className="min-w-0 text-texto2">
+              {ptBR.dashboard.costs.replies(costs.ai.reply.conversations)}
+            </span>
+            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+              {formatCurrencyUSD(costs.ai.reply.cost_usd)}
+            </span>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+            <span className="min-w-0 text-texto2">
+              {ptBR.dashboard.costs.transcription(
+                formatNumber(costs.ai.transcription.minutes),
+              )}
+            </span>
+            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+              {formatCurrencyUSD(costs.ai.transcription.cost_usd)}
+            </span>
+          </div>
+          {costs.ai.test.cost_usd > 0 ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+              <span className="min-w-0 text-texto2">
+                {ptBR.dashboard.costs.tests}
+              </span>
+              <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+                {formatCurrencyUSD(costs.ai.test.cost_usd)}
+              </span>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+            <span className="min-w-0 text-texto2">
+              {ptBR.dashboard.costs.averagePerConversation}
+            </span>
+            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+              {averageReplyCost}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-2.5">
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <h3 className="font-medium text-marinho">
+            {ptBR.dashboard.costs.monthlyLimit}
+          </h3>
+          <span className="whitespace-nowrap text-texto2">
+            {ptBR.dashboard.costs.limitValue(
+              formatCurrencyUSD(costs.ai.total_usd),
+              formatNumber(costs.ai_budget_usd),
+              budgetPercentage,
+            )}
+          </span>
+        </div>
+        <ProgressBar
+          aria-label={ptBR.dashboard.costs.monthlyLimit}
+          className={`mt-1 h-[6px] ${budgetBarClass}`}
+          label={ptBR.dashboard.costs.monthlyLimit}
+          value={totals.budgetShare * 100}
+        />
+      </section>
+
+      <section className="mt-2.5">
+        <h3 className="text-[9px] font-semibold tracking-wide text-texto2">
+          {ptBR.dashboard.costs.fixed}
+        </h3>
+        {costs.fixed.length === 0 ? (
+          <p className="mt-1 text-[10px] text-texto2">
+            {ptBR.dashboard.costs.emptyFixed} —{' '}
+            <Link
+              className="underline underline-offset-2"
+              href="/ajustes/custos"
+            >
+              {ptBR.dashboard.costs.manageFixed}
+            </Link>
+          </p>
+        ) : (
+          <div className="mt-1 space-y-1">
+            {costs.fixed.map((cost) => (
+              <div
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]"
+                key={cost.id}
+              >
+                <span className="min-w-0 truncate text-texto2">
+                  {cost.name}
+                </span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+                  {cost.currency === 'BRL'
+                    ? formatCurrencyBRL(cost.amount)
+                    : formatCurrencyUSD(cost.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {costs.ai.unpriced_calls > 0 ? (
+        <p className="mt-2 text-[10px] text-texto2">
+          {ptBR.dashboard.costs.unpricedCalls(
+            formatCount(costs.ai.unpriced_calls),
+          )}
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
 function formatExtras(data: DashboardPageData) {
   const segments: string[] = [];
   const response = data.metrics.first_response;
@@ -612,9 +814,16 @@ export function DashboardPanel({
         <OriginsCard data={data} />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
+      <section
+        className={
+          data.canManageCosts
+            ? 'grid gap-4 xl:grid-cols-[minmax(210px,0.9fr)_minmax(0,1.8fr)_minmax(250px,1.1fr)]'
+            : 'grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]'
+        }
+      >
         <LossesCard data={data} />
         <SellersCard currentUserId={currentUserId} data={data} />
+        {data.canManageCosts ? <CostsCard data={data} /> : null}
       </section>
 
       {extras.length > 0 ? (

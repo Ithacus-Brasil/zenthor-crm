@@ -50,6 +50,35 @@ function dashboardMetrics(
   };
 }
 
+function crmCostsSummary() {
+  return {
+    month: '2026-12-01',
+    usd_brl_rate: 5.4,
+    ai_budget_usd: 30,
+    ai: {
+      reply: { cost_usd: 4.82, conversations: 143 },
+      transcription: { cost_usd: 0.87, minutes: 290 },
+      test: { cost_usd: 0 },
+      total_usd: 5.69,
+      unpriced_calls: 0,
+    },
+    fixed: [
+      {
+        id: '00000000-0000-4000-8000-000000000501',
+        name: 'Servidor (VPS)',
+        amount: 79.99,
+        currency: 'BRL',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000502',
+        name: 'Banco de dados (Supabase)',
+        amount: 25,
+        currency: 'USD',
+      },
+    ],
+  };
+}
+
 describe('dashboard period ranges', () => {
   it('defaults to the current São Paulo month', () => {
     expect(parseDashboardState({}, now)).toMatchObject({
@@ -164,6 +193,46 @@ describe('loadDashboardPageData', () => {
       ['dashboard_metrics', { p_from: '2026-02-01', p_to: '2026-02-28' }],
     ]);
     expect(data.metrics.leads).toEqual({ count: 12, previous_count: 19 });
+    expect(data.canManageCosts).toBe(false);
+    expect(data.costs).toBeNull();
+  });
+
+  it('loads the costs summary for users who can manage costs', async () => {
+    const costs = crmCostsSummary();
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-12-15', '2026-12-15', 8),
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-12-01', '2026-12-31', 20),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: costs, error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: '00000000-0000-4000-8000-000000000401' },
+      error: null,
+    });
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq }));
+    const supabase = {
+      rpc,
+      from: vi.fn(() => ({ select })),
+    } as unknown as SupabaseClient<Database>;
+
+    const data = await loadDashboardPageData(
+      supabase,
+      { periodo: 'hoje', mes: '2026-12' },
+      now,
+      true,
+    );
+
+    expect(rpc).toHaveBeenCalledWith('crm_costs_summary', {
+      p_month: '2026-12-01',
+    });
+    expect(data.canManageCosts).toBe(true);
+    expect(data.costs).toEqual(costs);
   });
 });
 
