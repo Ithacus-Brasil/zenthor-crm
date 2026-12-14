@@ -129,6 +129,20 @@ declare
   v_alert_month date;
   v_budget numeric(10, 2);
   v_spent numeric;
+  v_month_names text[] := array[
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro'
+  ];
 begin
   begin
     select coalesce(settings.timezone, 'America/Sao_Paulo')
@@ -184,7 +198,7 @@ begin
         'US$ ' || pg_catalog.to_char(v_spent, 'FM999999999999999990.00')
           || ' de US$ '
           || pg_catalog.to_char(v_budget, 'FM999999999999999990.00')
-          || ' em ' || pg_catalog.to_char(v_month, 'YYYY-MM'),
+          || ' em ' || v_month_names[extract(month from v_month)::integer],
         '/painel'
       from public.profiles as profile
       where profile.role_key = 'admin'
