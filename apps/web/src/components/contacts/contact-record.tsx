@@ -33,6 +33,7 @@ import { Tag } from '@/components/ui/tag';
 import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
 import { ContactTasksCard } from '@/components/tasks/contact-tasks-card';
 import { AutomationsPauseControl } from '@/components/contacts/automations-pause-control';
+import { AnonymizeContactDialog } from '@/components/contacts/anonymize-contact-dialog';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -130,6 +131,7 @@ type ContactRecordProps = {
   contactTasks: ContactTaskSummary;
   canReassign: boolean;
   canClaim: boolean;
+  canAnonymize: boolean;
   updateAction: ContactFormAction;
   loadError: boolean;
   showTagsNotice: boolean;
@@ -685,6 +687,7 @@ export function ContactRecord({
   contactTasks,
   canReassign,
   canClaim,
+  canAnonymize,
   updateAction,
   loadError,
   showTagsNotice,
@@ -804,6 +807,47 @@ export function ContactRecord({
     if (result?.ok) setEditing(false);
     return result;
   };
+
+  if (contact.anonymized_at) {
+    return (
+      <div className="mx-auto max-w-[1280px] space-y-4">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-[13px] text-texto2"
+        >
+          <Link className="hover:text-marinho" href="/contatos">
+            Contatos
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span>{ptBR.contacts.anonymize.label}</span>
+        </nav>
+        <Card className="border-fio bg-branco p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold text-marinho">
+              {ptBR.contacts.anonymize.label}
+            </h1>
+            <Badge className="border-fio bg-fundo text-texto2">
+              {ptBR.contacts.anonymize.dateBadge(
+                formatDateBR(contact.anonymized_at),
+              )}
+            </Badge>
+          </div>
+        </Card>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {ptBR.contacts.anonymize.emptyCards.map((title) => (
+            <Card className="border-fio bg-branco p-5" key={title}>
+              <h2 className="text-[15px] font-semibold text-marinho">
+                {title}
+              </h2>
+              <p className="mt-3 text-[13px] text-texto2">
+                {ptBR.contacts.anonymize.emptyState}
+              </p>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-4">
@@ -933,6 +977,11 @@ export function ContactRecord({
                 onUpdated={() => router.refresh()}
                 paused={contact.automations_paused}
               />
+              {canAnonymize ? (
+                <div className="border-t border-fio pt-3">
+                  <AnonymizeContactDialog contactId={contact.id} />
+                </div>
+              ) : null}
             </div>
           </Card>
 

@@ -5,13 +5,14 @@ import {
   buildSearchClauses,
   type ContactFilters,
 } from './filters';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 export type ContactQueryFilters = ContactFilters & {
   currentUserId: string;
 };
 
 const contactFields =
-  'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,notes,last_inbound_at,last_outbound_at,created_at,updated_at,contact_tags(tag_id)';
+  'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,contact_tags(tag_id)';
 
 export function buildContactsQuery(
   supabase: SupabaseClient<Database>,
@@ -21,13 +22,18 @@ export function buildContactsQuery(
     ? supabase
         .from('contacts')
         .select(
-          'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,notes,last_inbound_at,last_outbound_at,created_at,updated_at,contact_tags_filter:contact_tags!inner(tag_id),contact_tags(tag_id)',
+          'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,contact_tags_filter:contact_tags!inner(tag_id),contact_tags(tag_id)',
           { count: 'exact' },
         )
         .eq('contact_tags_filter.tag_id', filters.etiqueta)
     : supabase.from('contacts').select(contactFields, { count: 'exact' });
 
-  if (filters.q) {
+  if (
+    filters.q?.trim().toLocaleLowerCase('pt-BR') ===
+    ptBR.contacts.anonymize.label.toLocaleLowerCase('pt-BR')
+  ) {
+    query = query.not('anonymized_at', 'is', null);
+  } else if (filters.q) {
     query = query.or(buildSearchClauses(filters.q).join(','));
   }
 

@@ -322,6 +322,7 @@ export default async function ContactPage({
         contact.assignee_kind === 'none' &&
         contact.assignee_user_id === null
       }
+      canAnonymize={user.permissions.includes('contacts.anonymize')}
       canReassign={user.permissions.includes('contacts.reassign')}
       contact={contact}
       currentLostReason={

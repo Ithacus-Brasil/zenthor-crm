@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpeningHours } from '@zenthor/core';
@@ -13,6 +19,7 @@ const {
   refresh,
   addNote,
   addTag,
+  anonymizeContact,
   removeTag,
   updateAssignee,
   updateModel,
@@ -25,6 +32,7 @@ const {
   refresh: vi.fn(),
   addNote: vi.fn(),
   addTag: vi.fn(),
+  anonymizeContact: vi.fn(),
   removeTag: vi.fn(),
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
@@ -42,6 +50,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/(app)/contatos/actions', () => ({
   addContactNoteAction: addNote,
   addContactTagAction: addTag,
+  anonymizeContactAction: anonymizeContact,
   removeContactTagAction: removeTag,
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
@@ -156,6 +165,7 @@ const contact = {
   name: 'Mariana Costa',
   phone_e164: '+5511994621347',
   city: 'Goiânia',
+  anonymized_at: null,
   created_at: '2026-12-10T13:00:00.000Z',
   stage_id: 'stage-negotiation',
   stage_entered_at: '2026-12-12T13:00:00.000Z',
@@ -254,6 +264,7 @@ const baseProps = {
   contactTasks: { open: [], done: [] } satisfies ContactTaskSummary,
   canReassign: true,
   canClaim: false,
+  canAnonymize: false,
   updateAction: vi.fn().mockResolvedValue({ ok: true }),
   loadError: false,
   showTagsNotice: false,
@@ -533,6 +544,86 @@ describe('ContactRecord header actions', () => {
     expect(
       screen.getByRole('heading', { name: 'Detalhes da visita' }),
     ).not.toBeNull();
+  });
+});
+
+describe('ContactRecord anonymization', () => {
+  it('shows the LGPD action only when the user can anonymize contacts', () => {
+    renderRecord();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Anonimizar contato (LGPD)',
+      }),
+    ).toBeNull();
+
+    cleanup();
+    renderRecord({ canAnonymize: true });
+    expect(
+      screen.getByRole('button', {
+        name: 'Anonimizar contato (LGPD)',
+      }),
+    ).not.toBeNull();
+  });
+
+  it('requires the typed phrase before enabling the irreversible action', async () => {
+    const user = userEvent.setup();
+    anonymizeContact.mockResolvedValue({ ok: true });
+    renderRecord({ canAnonymize: true });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Anonimizar contato (LGPD)',
+      }),
+    );
+    const confirm = screen.getByRole('button', {
+      name: 'Anonimizar',
+    }) as HTMLButtonElement;
+    const input = screen.getByRole('textbox', {
+      name: 'Digite ANONIMIZAR para confirmar',
+    });
+    expect(confirm.disabled).toBe(true);
+    expect(screen.getByText('Esta ação não pode ser desfeita.')).not.toBeNull();
+
+    await user.type(input, '  anonimizar  ');
+    expect(confirm.disabled).toBe(false);
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(anonymizeContact).toHaveBeenCalledWith(
+        contact.id,
+        '  anonimizar  ',
+      ),
+    );
+  });
+
+  it('renders anonymized contacts without personal controls', () => {
+    renderRecord({
+      canAnonymize: true,
+      contact: {
+        ...contact,
+        anonymized_at: '2026-12-18T12:00:00.000Z',
+      },
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Contato anonimizado' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(/Anonimizado em 18\/12\/2026 \(LGPD\)/),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Marcar como ganho' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Marcar como perdido' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar contato' })).toBeNull();
+    expect(
+      screen.queryByRole('switch', { name: 'Pausar mensagens automáticas' }),
+    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Abrir conversa' })).toBeNull();
+    expect(
+      screen.getAllByText('Não há dados pessoais disponíveis neste cartão.'),
+    ).toHaveLength(5);
   });
 });
 

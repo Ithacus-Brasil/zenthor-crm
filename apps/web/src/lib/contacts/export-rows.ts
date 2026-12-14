@@ -27,6 +27,7 @@ export type ContactExportContact = Pick<
   | 'lost_at'
   | 'created_at'
   | 'updated_at'
+  | 'anonymized_at'
 > & {
   contact_tags: readonly { tag_id: string }[];
   lost_reason_id?: string | null;
@@ -81,6 +82,7 @@ export function buildContactExportRows(
   { includeLostFields = false }: ContactExportOptions = {},
 ) {
   return contacts.map((contact) => {
+    const anonymized = Boolean(contact.anonymized_at);
     const assignee =
       contact.assignee_kind === 'ai'
         ? ptBR.contacts.filters.ai
@@ -92,9 +94,11 @@ export function buildContactExportRows(
       ? ptBR.settings.sources.groups[contact.source_type]
       : '';
     const row = [
-      contact.name ?? '',
-      contact.phone_e164 ? formatPhoneBR(contact.phone_e164) : '',
-      contact.city ?? '',
+      anonymized ? ptBR.contacts.anonymize.label : (contact.name ?? ''),
+      anonymized || !contact.phone_e164
+        ? ''
+        : formatPhoneBR(contact.phone_e164),
+      anonymized ? '' : (contact.city ?? ''),
       ptBR.contacts.activity.status[contact.status],
       contact.stage_id
         ? (lookups.stages.get(contact.stage_id) ?? ptBR.contacts.unknown)
@@ -112,7 +116,7 @@ export function buildContactExportRows(
         .filter((tag): tag is string => Boolean(tag))
         .join(', '),
       contact.opt_out ? ptBR.contacts.filters.yes : ptBR.contacts.filters.no,
-      contact.notes ?? '',
+      anonymized ? '' : (contact.notes ?? ''),
       formatDateTimeBR(contact.created_at),
       formatDateTimeBR(contact.updated_at),
     ];

@@ -1681,6 +1681,31 @@ export const ptBR = {
     exportCsv: 'Exportar CSV',
     createDescription:
       'Cadastre os dados do contato e as informações de atendimento.',
+    anonymize: {
+      label: 'Contato anonimizado',
+      button: 'Anonimizar contato (LGPD)',
+      title: 'Anonimizar contato',
+      removed:
+        'Serão removidos: nome, telefone, cidade, observações, mensagens, fotos e áudios, transcrições.',
+      retained:
+        'Serão mantidos: etapa, origem, modelo, vendas e visitas sem observações, para preservar os números do Painel.',
+      irreversible: 'Esta ação não pode ser desfeita.',
+      confirmationLabel: 'Digite ANONIMIZAR para confirmar',
+      confirmationError: 'Digite ANONIMIZAR para confirmar.',
+      confirm: 'Anonimizar',
+      cancel: 'Cancelar',
+      pending: 'Anonimizando…',
+      error: 'Não foi possível anonimizar o contato. Tente novamente.',
+      dateBadge: (date: string) => `Anonimizado em ${date} (LGPD)`,
+      emptyState: 'Não há dados pessoais disponíveis neste cartão.',
+      emptyCards: [
+        'Dados',
+        'Interesse',
+        'Histórico',
+        'Vendas',
+        'Visitas e tarefas',
+      ],
+    },
     noContacts: 'Nenhum contato encontrado com esses filtros.',
     clearFilters: 'Limpar filtros',
     noHistory: 'Nenhuma atividade registrada.',

@@ -3,6 +3,7 @@
 import type { Database } from '@zenthor/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import type { FormActionState } from '@/lib/forms';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
@@ -19,6 +20,11 @@ import {
 import { diffContactUpdates } from '@/lib/contacts/diff';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
+
+const anonymizeContactSchema = z.object({
+  contactId: z.string().uuid(),
+  confirmation: z.string(),
+});
 
 type SupabaseError = { code?: string } | null;
 
@@ -311,6 +317,40 @@ export async function updateContactAutomationsPausedAction(
 
   revalidateContact(id);
   revalidatePath('/conversas');
+  return { ok: true };
+}
+
+export async function anonymizeContactAction(
+  contactId: string,
+  confirmation: string,
+): Promise<FormActionState> {
+  const result = anonymizeContactSchema.safeParse({ contactId, confirmation });
+  if (!result.success) {
+    return { error: ptBR.contacts.anonymize.confirmationError };
+  }
+  if (result.data.confirmation.trim().toUpperCase() !== 'ANONIMIZAR') {
+    return { error: ptBR.contacts.anonymize.confirmationError };
+  }
+
+  const user = await getCurrentUser();
+  if (!user.permissions.includes('contacts.anonymize')) {
+    return { error: ptBR.contacts.errors.permission };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('anonymize_contact', {
+    p_contact_id: result.data.contactId,
+  });
+  if (error) {
+    return {
+      error: errorMessage(error, ptBR.contacts.anonymize.error),
+    };
+  }
+
+  revalidatePath('/contatos');
+  revalidatePath(`/contatos/${result.data.contactId}`);
+  revalidatePath('/conversas');
+  revalidatePath('/pipeline');
   return { ok: true };
 }
 

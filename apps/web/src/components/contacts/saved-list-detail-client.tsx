@@ -92,7 +92,9 @@ function firstName(value: string | undefined) {
 function contactName(contact: {
   name: string | null;
   phone_e164: string | null;
+  anonymized_at?: string | null;
 }) {
+  if (contact.anonymized_at) return ptBR.contacts.anonymize.label;
   return (
     contact.name ??
     (contact.phone_e164

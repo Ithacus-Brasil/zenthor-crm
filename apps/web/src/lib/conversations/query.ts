@@ -31,6 +31,7 @@ export type ConversationContact = Pick<
   | 'model_interest_id'
   | 'opt_out'
   | 'automations_paused'
+  | 'anonymized_at'
 > & {
   stage: Pick<StageRow, 'id' | 'name' | 'phase' | 'system_kind'> | null;
   assignee: Pick<ProfileRow, 'id' | 'full_name'> | null;
@@ -125,7 +126,7 @@ const conversationFields = `
   last_message_direction,
   ai_paused,
   contact_typing_at,
-  contact:contacts!conversations_contact_id_fkey(
+  contact:contacts!conversations_contact_id_fkey!inner(
     id,
     name,
     phone_e164,
@@ -139,6 +140,7 @@ const conversationFields = `
     model_interest_id,
     opt_out,
     automations_paused,
+    anonymized_at,
     stage:pipeline_stages!contacts_stage_id_fkey(id,name,phase,system_kind),
     assignee:profiles!contacts_assignee_user_id_fkey(id,full_name),
     model:products!contacts_model_interest_id_fkey(id,brand,model,version)
@@ -201,6 +203,7 @@ export async function fetchConversationPage(
   const { data, error } = await supabase
     .from('conversations')
     .select(conversationFields)
+    .is('contact.anonymized_at', null)
     .eq('inbox', filters.inbox ?? 'sales')
     .in('id', pageIds)
     .returns<ConversationListRow[]>();
@@ -229,6 +232,7 @@ export async function fetchConversationById(
   const { data, error } = await supabase
     .from('conversations')
     .select(conversationFields)
+    .is('contact.anonymized_at', null)
     .eq('id', conversationId)
     .maybeSingle()
     .returns<ConversationListRow>();
@@ -261,7 +265,11 @@ export async function fetchUnreadConversationCount(
 ): Promise<number> {
   const { count, error } = await supabase
     .from('conversations')
-    .select('id', { count: 'exact', head: true })
+    .select(
+      'id,contact:contacts!conversations_contact_id_fkey!inner(anonymized_at)',
+      { count: 'exact', head: true },
+    )
+    .is('contact.anonymized_at', null)
     .eq('inbox', inbox)
     .gt('unread_count', 0);
   if (error) throw error;

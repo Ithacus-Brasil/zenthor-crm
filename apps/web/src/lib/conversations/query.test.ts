@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@zenthor/db';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  fetchConversationById,
   signConversationMessageMedia,
   signConversationMessageDownloadUrl,
   fetchUnreadConversationCount,
@@ -12,9 +13,11 @@ describe('fetchUnreadConversationCount', () => {
   it('counts only unread conversations in the requested inbox under RLS', async () => {
     const query = {
       eq: vi.fn(),
+      is: vi.fn(),
       gt: vi.fn().mockResolvedValue({ count: 4, error: null }),
     };
     query.eq.mockReturnValue(query);
+    query.is.mockReturnValue(query);
     const select = vi.fn(() => query);
     const from = vi.fn(() => ({ select }));
     const supabase = { from } as unknown as SupabaseClient<Database>;
@@ -24,9 +27,36 @@ describe('fetchUnreadConversationCount', () => {
     );
 
     expect(from).toHaveBeenCalledWith('conversations');
-    expect(select).toHaveBeenCalledWith('id', { count: 'exact', head: true });
+    expect(select).toHaveBeenCalledWith(
+      'id,contact:contacts!conversations_contact_id_fkey!inner(anonymized_at)',
+      { count: 'exact', head: true },
+    );
+    expect(query.is).toHaveBeenCalledWith('contact.anonymized_at', null);
     expect(query.eq).toHaveBeenCalledWith('inbox', 'other');
     expect(query.gt).toHaveBeenCalledWith('unread_count', 0);
+  });
+});
+
+describe('fetchConversationById', () => {
+  it('excludes conversations linked to anonymized contacts', async () => {
+    const query = {
+      eq: vi.fn(),
+      is: vi.fn(),
+      maybeSingle: vi.fn(),
+      returns: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    query.eq.mockReturnValue(query);
+    query.is.mockReturnValue(query);
+    query.maybeSingle.mockReturnValue(query);
+    const select = vi.fn(() => query);
+    const from = vi.fn(() => ({ select }));
+    const supabase = { from } as unknown as SupabaseClient<Database>;
+
+    await expect(
+      fetchConversationById(supabase, 'conversation-1'),
+    ).resolves.toBe(null);
+
+    expect(query.is).toHaveBeenCalledWith('contact.anonymized_at', null);
   });
 });
 

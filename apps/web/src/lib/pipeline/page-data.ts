@@ -120,7 +120,9 @@ async function fetchContactsForStage(
   let from = 0;
 
   for (;;) {
-    let query = buildContactsQuery(supabase, filters).eq('stage_id', stageId);
+    let query = buildContactsQuery(supabase, filters)
+      .is('anonymized_at', null)
+      .eq('stage_id', stageId);
     if (options.lostAtFrom) {
       query = query
         .gte('lost_at', options.lostAtFrom)
@@ -243,10 +245,12 @@ export async function loadPipelineData(
   let openCount = 0;
   let reachedOpenLimit = false;
   if (columns.length > 0) {
-    const query = buildContactsQuery(supabase, contactFilters).in(
-      'stage_id',
-      columns.map(({ id }) => id),
-    );
+    const query = buildContactsQuery(supabase, contactFilters)
+      .is('anonymized_at', null)
+      .in(
+        'stage_id',
+        columns.map(({ id }) => id),
+      );
     const { data, count, error } = await query.range(0, 499);
     if (error) throw error;
     openRows = (data ?? []) as ContactForCard[];

@@ -1,35 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
+  anonymizeContactAction,
   updateContactAutomationsPausedAction,
   updateContactStageAction,
 } from './actions';
 
-const { contactQuery, createClient, from, revalidatePath, rpc } = vi.hoisted(
-  () => {
-    const contactQuery = {
-      eq: vi.fn(),
-      maybeSingle: vi.fn(),
-      select: vi.fn(),
-      update: vi.fn(),
-    };
-    contactQuery.eq.mockReturnValue(contactQuery);
-    contactQuery.select.mockReturnValue(contactQuery);
-    contactQuery.update.mockReturnValue(contactQuery);
+const {
+  contactQuery,
+  createClient,
+  from,
+  getCurrentUser,
+  revalidatePath,
+  rpc,
+} = vi.hoisted(() => {
+  const contactQuery = {
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    select: vi.fn(),
+    update: vi.fn(),
+  };
+  contactQuery.eq.mockReturnValue(contactQuery);
+  contactQuery.select.mockReturnValue(contactQuery);
+  contactQuery.update.mockReturnValue(contactQuery);
 
-    return {
-      contactQuery,
-      createClient: vi.fn(),
-      from: vi.fn(() => contactQuery),
-      revalidatePath: vi.fn(),
-      rpc: vi.fn(),
-    };
-  },
-);
+  return {
+    contactQuery,
+    createClient: vi.fn(),
+    from: vi.fn(() => contactQuery),
+    getCurrentUser: vi.fn(),
+    revalidatePath: vi.fn(),
+    rpc: vi.fn(),
+  };
+});
 
 vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
-vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser: vi.fn() }));
+vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser }));
 vi.mock('@/lib/supabase/server', () => ({ createClient }));
 
 beforeEach(() => {
@@ -38,6 +45,9 @@ beforeEach(() => {
   contactQuery.maybeSingle.mockResolvedValue({
     data: { stage_id: null },
     error: null,
+  });
+  getCurrentUser.mockResolvedValue({
+    permissions: ['contacts.anonymize'],
   });
   createClient.mockResolvedValue({ from, rpc });
 });
@@ -73,6 +83,62 @@ describe('updateContactStageAction', () => {
     expect(rpc).toHaveBeenCalledWith('move_contact_stage', {
       p_contact_id: contactId,
       p_stage_id: stageId,
+    });
+  });
+
+  describe('anonymizeContactAction', () => {
+    const contactId = '11111111-1111-4111-8111-111111111111';
+
+    it('requires the confirmation phrase before contacting the server', async () => {
+      const result = await anonymizeContactAction(contactId, 'apagar');
+
+      expect(result).toEqual({
+        error: ptBR.contacts.anonymize.confirmationError,
+      });
+      expect(getCurrentUser).not.toHaveBeenCalled();
+      expect(createClient).not.toHaveBeenCalled();
+    });
+
+    it('validates the contact id as a UUID', async () => {
+      const result = await anonymizeContactAction('invalid-id', 'ANONIMIZAR');
+
+      expect(result).toEqual({
+        error: ptBR.contacts.anonymize.confirmationError,
+      });
+      expect(getCurrentUser).not.toHaveBeenCalled();
+    });
+
+    it('checks permission, calls the RPC, and revalidates affected pages', async () => {
+      const result = await anonymizeContactAction(contactId, '  anonimizar  ');
+
+      expect(result).toEqual({ ok: true });
+      expect(rpc).toHaveBeenCalledWith('anonymize_contact', {
+        p_contact_id: contactId,
+      });
+      expect(revalidatePath.mock.calls).toEqual([
+        ['/contatos'],
+        [`/contatos/${contactId}`],
+        ['/conversas'],
+        ['/pipeline'],
+      ]);
+    });
+
+    it('rejects callers without the anonymization permission', async () => {
+      getCurrentUser.mockResolvedValue({ permissions: [] });
+
+      const result = await anonymizeContactAction(contactId, 'ANONIMIZAR');
+
+      expect(result).toEqual({ error: ptBR.contacts.errors.permission });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('returns an RPC error without revalidating pages', async () => {
+      rpc.mockResolvedValue({ error: { code: '42501' } });
+
+      const result = await anonymizeContactAction(contactId, 'ANONIMIZAR');
+
+      expect(result).toEqual({ error: ptBR.contacts.errors.permission });
+      expect(revalidatePath).not.toHaveBeenCalled();
     });
   });
 

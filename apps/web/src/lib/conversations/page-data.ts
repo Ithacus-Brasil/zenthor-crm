@@ -65,6 +65,7 @@ async function matchesSelectedFilters(
 ) {
   const contact = conversation.contact;
   if (!contact) return false;
+  if (contact.anonymized_at) return false;
   if (!matchesConversationInbox(conversation.inbox, filters.inbox ?? 'sales')) {
     return false;
   }

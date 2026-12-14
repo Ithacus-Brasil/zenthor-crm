@@ -438,11 +438,12 @@ export default async function ContactsPage({
                 const stage = contact.stage_id
                   ? stagesById.get(contact.stage_id)
                   : undefined;
-                const name =
-                  contact.name ??
-                  (contact.phone_e164
-                    ? formatPhoneBR(contact.phone_e164)
-                    : ptBR.contacts.unknown);
+                const name = contact.anonymized_at
+                  ? ptBR.contacts.anonymize.label
+                  : (contact.name ??
+                    (contact.phone_e164
+                      ? formatPhoneBR(contact.phone_e164)
+                      : ptBR.contacts.unknown));
                 const sourceDetail = contact.source_detail_id
                   ? detailsById.get(contact.source_detail_id)?.label
                   : undefined;

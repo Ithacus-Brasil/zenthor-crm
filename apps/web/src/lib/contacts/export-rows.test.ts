@@ -26,6 +26,7 @@ const contact: ContactExportContact = {
   recovery_date: '2026-06-12',
   created_at: '2026-06-01T12:00:00.000Z',
   updated_at: '2026-06-02T12:00:00.000Z',
+  anonymized_at: null,
   contact_tags: [{ tag_id: 'tag-1' }],
 };
 
@@ -82,6 +83,26 @@ describe('contact export rows', () => {
         includeLostFields: true,
       })[0]?.slice(-2),
     ).toEqual(['Preço', '12/06/2026']);
+  });
+
+  it('exports anonymized contacts with a stable label and no personal fields', () => {
+    const [row] = buildContactExportRows(
+      [
+        {
+          ...contact,
+          name: null,
+          phone_e164: null,
+          city: null,
+          notes: null,
+          anonymized_at: '2026-06-02T12:00:00.000Z',
+        },
+      ],
+      lookups,
+    );
+
+    expect(row?.[0]).toBe(ptBR.contacts.anonymize.label);
+    expect(row?.slice(1, 3)).toEqual(['', '']);
+    expect(row?.[11]).toBe('');
   });
 
   it('creates an ASCII filename slug from a Portuguese list name', () => {
