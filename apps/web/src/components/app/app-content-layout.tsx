@@ -23,6 +23,7 @@ export function AppContentLayout({
     pathname.startsWith('/ia/') ||
     pathname === '/contatos' ||
     pathname === '/contatos/listas' ||
+    pathname.startsWith('/contatos/listas/') ||
     pathname === '/contatos/novo';
 
   if (isConversations) {

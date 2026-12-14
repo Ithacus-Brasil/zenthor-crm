@@ -99,6 +99,28 @@ describe('contacts saved-list navigation', () => {
       screen.getByRole('link', { name: 'Beta própria 3' }),
       screen.getByRole('link', { name: 'Zeta compartilhada 5' }),
     ];
+    expect(
+      screen
+        .getByRole('link', { name: 'Todos os contatos 4' })
+        .querySelector('svg'),
+    ).not.toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Meus contatos 4' })
+        .querySelector('svg'),
+    ).not.toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Todos os contatos 4' })
+        .querySelector('svg')
+        ?.getAttribute('class'),
+    ).toContain('h-4 w-4 shrink-0');
+    expect(
+      screen
+        .getByRole('link', { name: 'Meus contatos 4' })
+        .querySelector('svg')
+        ?.getAttribute('class'),
+    ).toContain('h-4 w-4 shrink-0');
     expect(listLinks.map((link) => link.getAttribute('href'))).toEqual([
       '/contatos/listas/770e8400-e29b-41d4-a716-446655440003',
       '/contatos/listas/770e8400-e29b-41d4-a716-446655440002',

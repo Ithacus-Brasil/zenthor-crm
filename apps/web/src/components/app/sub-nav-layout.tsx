@@ -56,9 +56,10 @@ export function SubNavLayout({
                 <ul className={cn('space-y-1', group.label && 'mt-2')}>
                   {group.items.map((item) => {
                     const [itemPath] = item.href.split('?');
-                    const pathMatches =
-                      pathname === itemPath ||
-                      pathname.startsWith(`${itemPath}/`);
+                    const pathMatches = item.exact
+                      ? pathname === itemPath
+                      : pathname === itemPath ||
+                        pathname.startsWith(`${itemPath}/`);
                     const queryMatches = Object.entries(
                       item.activeQuery ?? {},
                     ).every(([key, value]) => searchParams.get(key) === value);
@@ -79,7 +80,7 @@ export function SubNavLayout({
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
                             'flex justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
-                            item.icon ? 'items-start' : 'items-center',
+                            item.wrap ? 'items-start' : 'items-center',
                             isActive ? 'bg-faixa' : 'hover:bg-fundo',
                           )}
                           href={item.href}
@@ -87,13 +88,13 @@ export function SubNavLayout({
                           <span
                             className={cn(
                               'flex min-w-0 gap-2',
-                              item.icon ? 'items-start' : 'items-center',
+                              item.wrap ? 'items-start' : 'items-center',
                             )}
                           >
                             {item.icon}
                             <span
                               className={
-                                item.icon
+                                item.wrap
                                   ? 'line-clamp-2 break-words'
                                   : 'truncate'
                               }
@@ -105,7 +106,7 @@ export function SubNavLayout({
                             <span
                               className={cn(
                                 'text-[12px] font-normal text-texto2',
-                                item.icon && 'self-start',
+                                item.wrap && 'self-start',
                               )}
                             >
                               {numberFormatter.format(item.count)}

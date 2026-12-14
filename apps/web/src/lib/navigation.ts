@@ -24,6 +24,8 @@ export type SubNavItem = {
   href: string;
   label: string;
   icon?: ReactNode;
+  exact?: boolean;
+  wrap?: boolean;
   anyOf?: string[];
   count?: number;
   activeQuery?: Record<string, string>;

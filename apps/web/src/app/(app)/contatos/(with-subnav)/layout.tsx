@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { List } from 'lucide-react';
+import { List, User } from 'lucide-react';
 import { SubNavLayout } from '@/components/app/sub-nav-layout';
 import { NewSavedListDialog } from '@/components/contacts/new-saved-list-dialog';
 import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
@@ -58,12 +58,16 @@ export default async function ContactsLayout({
           href: '/contatos',
           label: ptBR.contacts.allContacts,
           count: allContacts.count ?? 0,
+          exact: true,
+          icon: <User aria-hidden="true" className="h-4 w-4 shrink-0" />,
           inactiveQuery: { responsavel: 'eu' },
         },
         {
           href: '/contatos?responsavel=eu',
           label: ptBR.contacts.myContacts,
           count: myContacts.count ?? 0,
+          exact: true,
+          icon: <User aria-hidden="true" className="h-4 w-4 shrink-0" />,
           activeQuery: { responsavel: 'eu' },
         },
       ],
@@ -75,6 +79,7 @@ export default async function ContactsLayout({
         label: list.name,
         count: savedListCountById.get(list.id) ?? 0,
         icon: <List aria-hidden="true" className="h-4 w-4 shrink-0" />,
+        wrap: true,
       })),
       description:
         savedLists.length === 0

@@ -1,14 +1,24 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Bot, List } from 'lucide-react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Bot, List, User } from 'lucide-react';
 import { SubNavLayout } from './sub-nav-layout';
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/ia/regras',
-  useSearchParams: () => new URLSearchParams(),
+const { pathname, searchParams } = vi.hoisted(() => ({
+  pathname: { value: '/ia/regras' },
+  searchParams: { value: '' },
 }));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname.value,
+  useSearchParams: () => new URLSearchParams(searchParams.value),
+}));
+
+beforeEach(() => {
+  pathname.value = '/ia/regras';
+  searchParams.value = '';
+});
 
 afterEach(() => {
   cleanup();
@@ -44,6 +54,7 @@ describe('SubNavLayout', () => {
               {
                 href: '/contatos/listas/list-1',
                 label: 'Perdidos por preço',
+                wrap: true,
                 icon: <List aria-hidden="true" className="h-4 w-4 shrink-0" />,
                 count: 4,
               },
@@ -64,6 +75,64 @@ describe('SubNavLayout', () => {
     expect(label.classList.contains('line-clamp-2')).toBe(true);
     expect(label.classList.contains('break-words')).toBe(true);
     expect(screen.getByText('4').classList.contains('self-start')).toBe(true);
+  });
+
+  it('keeps exact contact navigation inactive on a saved-list route', () => {
+    pathname.value = '/contatos/listas/list-1';
+    searchParams.value = 'responsavel=eu';
+
+    render(
+      <SubNavLayout
+        groups={[
+          {
+            label: '',
+            items: [
+              {
+                href: '/contatos',
+                label: 'Todos os contatos',
+                exact: true,
+                icon: <User aria-hidden="true" className="h-4 w-4 shrink-0" />,
+              },
+              {
+                href: '/contatos?responsavel=eu',
+                label: 'Meus contatos',
+                exact: true,
+                activeQuery: { responsavel: 'eu' },
+                icon: <User aria-hidden="true" className="h-4 w-4 shrink-0" />,
+              },
+              {
+                href: '/contatos/listas/list-1',
+                label: 'Lista salva',
+                wrap: true,
+                icon: <List aria-hidden="true" className="h-4 w-4 shrink-0" />,
+              },
+            ],
+          },
+        ]}
+        navigationLabel="Navegação de contatos"
+        title="Contatos"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    const allContacts = screen.getByRole('link', {
+      name: 'Todos os contatos',
+    });
+    const myContacts = screen.getByRole('link', { name: 'Meus contatos' });
+    const savedList = screen.getByRole('link', { name: 'Lista salva' });
+
+    expect(allContacts.getAttribute('aria-current')).toBeNull();
+    expect(myContacts.getAttribute('aria-current')).toBeNull();
+    expect(savedList.getAttribute('aria-current')).toBe('page');
+    expect(allContacts.querySelector('svg')).not.toBeNull();
+    expect(myContacts.querySelector('svg')).not.toBeNull();
+    expect(
+      screen.getByText('Todos os contatos').classList.contains('truncate'),
+    ).toBe(true);
+    expect(
+      screen.getByText('Todos os contatos').classList.contains('line-clamp-2'),
+    ).toBe(false);
   });
 
   it('renders a group action after its items and description', () => {
