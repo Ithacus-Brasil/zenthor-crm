@@ -57,6 +57,7 @@ type SavedListDetailClientProps = {
   labels: SavedListFilterLabels;
   listId: string;
   listName: string;
+  ownerId: string;
   page: number;
   profiles: SavedListProfile[];
   products: SavedListProduct[];
@@ -142,6 +143,7 @@ export function SavedListDetailClient({
   labels,
   listId,
   listName,
+  ownerId,
   page,
   profiles,
   products,
@@ -433,6 +435,7 @@ export function SavedListDetailClient({
         contactIds={selectedIds.length > 0 ? selectedIds : undefined}
         listCount={count}
         listId={listId}
+        ownerId={ownerId}
         onOpenChange={setDialogOpen}
         open={dialogOpen}
         storeName={storeName}

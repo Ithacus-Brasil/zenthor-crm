@@ -78,6 +78,7 @@ function props(
     labels: {},
     listId: 'list-1',
     listName: 'Lista de teste',
+    ownerId: 'user-1',
     page,
     profiles: [],
     products: [],

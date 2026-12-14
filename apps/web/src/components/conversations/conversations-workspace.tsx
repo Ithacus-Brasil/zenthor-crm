@@ -399,7 +399,11 @@ export function ConversationsWorkspace({
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [now, setNow] = useState(0);
   const [assistedTask, setAssistedTask] = useState(taskDraft);
-  const [assistedRun, setAssistedRun] = useState<AssistedSendRun | null>(null);
+  const [assistedRunState, setAssistedRun] = useState<AssistedSendRun | null>(
+    null,
+  );
+  const assistedRun =
+    assistedRunState?.ownerId === currentUserId ? assistedRunState : null;
   const [assistedCompletion, setAssistedCompletion] =
     useState<AssistedSendCompletion | null>(null);
   const [assistedSendPending, setAssistedSendPending] = useState(false);
@@ -414,6 +418,7 @@ export function ConversationsWorkspace({
   const assistedRunId = searchParams.get('envio');
   const hasTaskDraftParam = searchParams.has('tarefa');
   const searchParamsString = searchParams.toString();
+  const routeReplace = router.replace;
   const activeConversation =
     activeConversationState?.id === selectedId
       ? activeConversationState
@@ -445,15 +450,48 @@ export function ConversationsWorkspace({
     if (taskDraft) setTaskCompletedNotice(false);
   }, [selectedId, taskDraft]);
 
+  const removeAssistedRunQuery = useCallback(() => {
+    const params = new URLSearchParams(searchParamsString);
+    if (!params.has('envio')) return;
+    params.delete('envio');
+    const query = params.toString();
+    routeReplace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [pathname, routeReplace, searchParamsString]);
+
   useEffect(() => {
-    if (!assistedRunId || hasTaskDraftParam || assistedTask) {
+    if (!assistedRunId) {
       setAssistedRun(null);
       setAssistedCompletion(null);
       return;
     }
-    setAssistedRun(currentAssistedRun(assistedRunId));
+
+    const storedRun = currentAssistedRun(assistedRunId);
+    if (!storedRun || storedRun.ownerId !== currentUserId) {
+      clearAssistedRun(assistedRunId);
+      setAssistedRun(null);
+      setAssistedCompletion(null);
+      removeAssistedRunQuery();
+      return;
+    }
+
+    if (hasTaskDraftParam || assistedTask) {
+      setAssistedRun(null);
+      setAssistedCompletion(null);
+      return;
+    }
+
+    setAssistedRun(storedRun);
     setAssistedCompletion(null);
-  }, [assistedRunId, assistedTask, hasTaskDraftParam, selectedId]);
+  }, [
+    assistedRunId,
+    assistedTask,
+    currentUserId,
+    hasTaskDraftParam,
+    removeAssistedRunQuery,
+    selectedId,
+  ]);
 
   useEffect(
     () => () => {
@@ -568,14 +606,8 @@ export function ConversationsWorkspace({
     if (assistedRun) clearAssistedRun(assistedRun.runId);
     setAssistedRun(null);
     setAssistedCompletion(null);
-    const params = new URLSearchParams(searchParamsString);
-    if (!params.has('envio')) return;
-    params.delete('envio');
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }, [assistedRun, assistedSendPending, pathname, router, searchParamsString]);
+    removeAssistedRunQuery();
+  }, [assistedRun, assistedSendPending, removeAssistedRunQuery]);
 
   useEffect(() => {
     let active = true;

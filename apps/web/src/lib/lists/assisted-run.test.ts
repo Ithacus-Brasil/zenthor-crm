@@ -27,6 +27,7 @@ class MemoryStorage {
 
 const runInput = {
   runId: 'run-1',
+  ownerId: 'user-1',
   listId: 'list-1',
   listName: 'Perdidos por preço',
   templateBody: 'Olá, {name}!',
@@ -108,6 +109,25 @@ describe('assisted send run state', () => {
         skipped: [],
       }),
     );
+    expect(current('run-1', storage)).toBeNull();
+  });
+
+  it('rejects a stored run without an owner id', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      'zenthor:assisted-run:run-1',
+      JSON.stringify({
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Olá, {name}!',
+        items: [],
+        index: 0,
+        sent: [],
+        skipped: [],
+      }),
+    );
+
     expect(current('run-1', storage)).toBeNull();
   });
 

@@ -85,6 +85,7 @@ describe('AssistedSendDialog', () => {
         contactIds={['contact-1', 'contact-2']}
         listCount={40}
         listId="list-1"
+        ownerId="user-1"
         onOpenChange={onOpenChange}
         open
         storeName="Zenthor"
@@ -117,6 +118,7 @@ describe('AssistedSendDialog', () => {
       ),
     ).toMatchObject({
       runId: 'run-123',
+      ownerId: 'user-1',
       listId: 'list-1',
       index: 0,
       sent: [],
@@ -129,6 +131,7 @@ describe('AssistedSendDialog', () => {
       <AssistedSendDialog
         listCount={40}
         listId="list-1"
+        ownerId="user-1"
         onOpenChange={vi.fn()}
         open
         storeName="Zenthor"

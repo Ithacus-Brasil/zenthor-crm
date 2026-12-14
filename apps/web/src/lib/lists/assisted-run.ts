@@ -17,6 +17,7 @@ export type AssistedSendPrepared = {
 
 export type AssistedSendRun = {
   runId: string;
+  ownerId: string;
   listId: string;
   listName: string;
   templateBody: string;
@@ -59,6 +60,7 @@ function isAssistedSendRun(value: unknown): value is AssistedSendRun {
   const run = value as Partial<AssistedSendRun>;
   return (
     typeof run.runId === 'string' &&
+    typeof run.ownerId === 'string' &&
     typeof run.listId === 'string' &&
     typeof run.listName === 'string' &&
     typeof run.templateBody === 'string' &&

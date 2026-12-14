@@ -237,6 +237,7 @@ describe('ConversationThread task drafts', () => {
 describe('ConversationThread assisted send', () => {
   const assistedRun: AssistedSendRun = {
     runId: 'run-1',
+    ownerId: 'user-1',
     listId: 'list-1',
     listName: 'Perdidos por preço',
     templateBody: 'Oi, {name}!',

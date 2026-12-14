@@ -325,6 +325,7 @@ describe('ConversationsWorkspace assisted task send', () => {
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Oi, Mariana!',
@@ -385,6 +386,7 @@ describe('ConversationsWorkspace assisted task send', () => {
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Oi, Mariana!',
@@ -417,12 +419,47 @@ describe('ConversationsWorkspace assisted task send', () => {
     expect(screen.queryByText('Enviada ✓')).toBeNull();
   });
 
+  it('clears a run owned by another user and removes envio from the URL', async () => {
+    mocks.search = '?envio=run-foreign';
+    start(
+      {
+        runId: 'run-foreign',
+        ownerId: 'former-user',
+        listId: 'private-list',
+        listName: 'Lista privada',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() => {
+      expect(
+        window.sessionStorage.getItem('zenthor:assisted-run:run-foreign'),
+      ).toBeNull();
+      expect(mocks.replace).toHaveBeenCalledWith('/conversas', {
+        scroll: false,
+      });
+    });
+    expect(screen.queryByText('Mensagem assistida')).toBeNull();
+    expect(screen.queryByText('Lista privada')).toBeNull();
+  });
+
   it('clears a finished run and shows its totals', async () => {
     const user = userEvent.setup();
     mocks.search = '?envio=run-1';
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Oi, Mariana!',
@@ -462,6 +499,7 @@ describe('ConversationsWorkspace assisted task send', () => {
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Oi, Mariana!',
@@ -501,6 +539,7 @@ describe('ConversationsWorkspace assisted task send', () => {
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Oi, Mariana!',
@@ -535,6 +574,7 @@ describe('ConversationsWorkspace assisted task send', () => {
     start(
       {
         runId: 'run-1',
+        ownerId: 'seller-1',
         listId: 'list-1',
         listName: 'Perdidos por preço',
         templateBody: 'Mensagem assistida',

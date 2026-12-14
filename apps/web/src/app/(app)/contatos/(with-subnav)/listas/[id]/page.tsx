@@ -210,6 +210,7 @@ export default async function SavedListPage({
       labels={labels}
       listId={id}
       listName={list.name}
+      ownerId={user.id}
       page={page}
       profiles={profilesResult.data ?? []}
       products={productsResult.data ?? []}

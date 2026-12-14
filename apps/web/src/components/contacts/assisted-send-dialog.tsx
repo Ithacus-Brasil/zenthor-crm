@@ -37,6 +37,7 @@ type AssistedSendDialogProps = {
   contactIds?: string[];
   listCount: number;
   listId: string;
+  ownerId: string;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   storeName: string | null;
@@ -47,6 +48,7 @@ export function AssistedSendDialog({
   contactIds,
   listCount,
   listId,
+  ownerId,
   onOpenChange,
   open,
   storeName,
@@ -121,6 +123,7 @@ export function AssistedSendDialog({
     const run = start(
       {
         runId,
+        ownerId,
         listId,
         listName: prepared.listName,
         templateBody: prepared.templateBody,
