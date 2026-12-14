@@ -9,7 +9,7 @@ Legend: **PK** primary key · **FK** foreign key · **U** unique.
 | Table | Columns | Notes |
 |---|---|---|
 | `roles` | `key text PK` (`seller`, `manager`, `admin`), `name_pt`, `is_system bool` | Roles are data so configurable roles can be added later. |
-| `permissions` | `key text PK`, `description` | e.g. `contacts.view_all`, `contacts.reassign`, `inventory.edit`, `prices.edit`, `settings.edit`, `users.manage`, `whatsapp.manage`, `ai.configure`, `targets.edit`, `templates.edit`, `dashboard.view_all`, `stages.edit`. |
+| `permissions` | `key text PK`, `description` | e.g. `contacts.view_all`, `contacts.reassign`, `inventory.edit`, `prices.edit`, `settings.edit`, `users.manage`, `whatsapp.manage`, `ai.configure`, `targets.edit`, `templates.edit`, `dashboard.view_all`, `stages.edit`, `costs.manage` (admin). |
 | `role_permissions` | `role_key FK`, `permission_key FK`, PK(both) | Seeded per the role table in §6. |
 | `profiles` | `id uuid PK FK auth.users`, `full_name`, `email`, `role_key FK roles`, `active bool`, `phone`, `rr_enabled bool` (takes part in round-robin), `rr_order int` | One row per CRM user. |
 
@@ -29,6 +29,8 @@ The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'
 | `holidays` | `date date U`, `label` |
 | `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8` |
 | `monthly_targets` | `id uuid PK`, `month date U` (1st day), `sales_target int >= 0`, `revenue_target numeric(12,2) null >= 0`, `updated_by FK profiles null default auth.uid()`, timestamps (DASH-05); active roles can read and `targets.edit` is required to insert or update. Changes are audit logged. |
+| `cost_settings` (singleton, `id = 1`) | `usd_brl_rate numeric(8,4) > 0 default 5.40`, `ai_budget_usd numeric(10,2) > 0 default 30`, `budget_alert_month date null` (first day of the last alerted store-local month), `updated_by FK profiles null`, timestamps | `costs.manage` (admin) is required for reads and writes. Updates are audit logged. The default exchange rate is a placeholder. |
+| `fixed_costs` | `id uuid PK`, `name` (trimmed length 1–80), `amount numeric(12,2) >= 0`, `currency` (`BRL`/`USD`), `sort_order`, timestamps | `costs.manage` (admin) is required for CRUD; changes are audit logged. |
 
 ## 3. Inventory (INV-01…05)
 
@@ -64,6 +66,8 @@ Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(
 - `update_automation_message(code, enabled, template, timing)` — `security definer`, requires `templates.edit`, validates M5/M6 templates and timing, and replans future scheduled rows while locking contact → visit → scheduled message.
 - `assign_contact(contact, user)` (reassign, requires `contacts.reassign`), `handoff_contact(contact, summary, reason, qualification_complete)` (`security definer`, round-robin, AI-12).
 - `dashboard_metrics(p_from, p_to)` — returns the date-bounded dashboard metrics contract; uses store-local calendar days, explicit seller scope, and invoker RLS (DASH-01…10). Seller `active_conversations` counts assigned leads with at least one inbound message timestamped by `coalesce(messages.wa_timestamp, messages.created_at)` in range, using conversations indexed by `contact_id` and message history indexed by `(conversation_id, created_at, seq)`.
+- `crm_costs_summary(p_month date)` — security-invoker summary for the selected first-of-month date, using store-local month boundaries and requiring `costs.manage`. Returns live reply spend and distinct conversations, transcription spend and minutes, test-reply spend, total and unpriced AI calls, settings, and ordered fixed costs.
+- `ai_usage_budget_alert()` — after-insert security-definer trigger on `ai_usage_events`; counts all purposes and modes, including test replies, and alerts active admins once per store-local month at 80% of the configured budget using `budget_alert_month`.
 
 ## 5. Conversations and messages (CHAT-*, NFR-03/04/05)
 
@@ -94,7 +98,7 @@ Storage buckets: `media` (private, 50 MiB limit, unrestricted MIME types; path `
 | `cadences` | `key U` (`negotiation`), `name_pt`, `enabled`, `steps jsonb` (`[{"days":1},{"days":3},{"days":7}]`), `template_ids uuid[]` | Section 8 default 1/3/7 days. |
 | `cadence_runs` | `contact_id FK`, `anchor_at`, `status` (`active/stopped/completed/lost`), `stop_reason`, `last_step`, `total_steps`, `last_step_at`, `lost_at` | One active run per contact, unique `(contact_id, anchor_at)`. Created and advanced only by `process_follow_ups(p_now)` (service role, called each worker tick); step tasks link via `tasks.cadence_run_id` with `dedupe_key cadence:<run>:<k>`. Stopped by the `contacts` trigger on reply (MSG-10), pause or opt-out; after the last step + `auto_lost_days` → `apply_mark_lost(stopped_responding, actor system)` (MSG-13). See D-58. |
 | `scheduled_messages` | `id`, `contact_id FK`, `conversation_id FK null`, `visit_id FK null`, `code`, `scheduled_for`, `status default scheduled` (`scheduled/sent/skipped/cancelled/failed`), `skip_reason`, `message_id FK null`, timestamps | One scheduled row per visit/code while status is `scheduled`. Automatic sends (M5/M6); rules are re-checked at send time. T7.1 skip reasons include `visit_not_scheduled`, `expired`, `automations_disabled`, `template_disabled`, `opt_out`, `automations_paused`, `other_inbox`, `lead_messaged_today`, `outside_opening_hours`, `daily_cap`, `min_gap`, and `no_channel`; retryable deferrals keep status `scheduled`, move `scheduled_for`, and use `deferred:outside_opening_hours`, `deferred:min_gap`, or `deferred:channel_offline`. |
-| `notifications` | `id`, `user_id FK`, `type` (`handoff`, `handoff_unassigned`, `back_in_stock`, `whatsapp_down`, `task_due`, `visit_today`), `title` (1–200 chars), `body` (default `''`, max 500 chars), `link` (nullable, root-relative, max 500 chars), `contact_id FK null`, `created_at`, `read_at` | Indexed by `(user_id, created_at desc)`. Realtime; users select their own rows and may update only `read_at`; inserts/deletes are service-role-only. |
+| `notifications` | `id`, `user_id FK`, `type` (`handoff`, `handoff_unassigned`, `back_in_stock`, `whatsapp_down`, `task_due`, `visit_today`, `ai_budget`), `title` (1–200 chars), `body` (default `''`, max 500 chars), `link` (nullable, root-relative, max 500 chars), `contact_id FK null`, `created_at`, `read_at` | Indexed by `(user_id, created_at desc)`. Realtime; users select their own rows and may update only `read_at`; inserts/deletes are service-role-only. `ai_budget` links to `/painel`. |
 
 `process_recovery(p_now)` creates M10 tasks for lost contacts whose `recovery_date` is today through seven days earlier in the store timezone. `process_back_in_stock(p_variant_id, p_job_id)` creates one M11 task per eligible assigned contact when its variant has positive stock; it substitutes the model label at task creation and notifies assignees plus active managers/admins for unassigned matches. Both functions are security-definer worker entry points.
 
@@ -117,7 +121,7 @@ Lists are evaluated live by SQL function `list_contacts(p_filters jsonb)` (`secu
 | `ai_faqs` | `id uuid`, `question text`, `answer text default ''`, `enabled bool default false`, `position int`, timestamps | An enabled FAQ must have a nonblank answer; seeded questions have blank answers. |
 | `round_robin_state` (singleton, `id = 1`) | `last_user_id FK profiles null`, `updated_at` | SET-08, AI-12; service role only. |
 | `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb` (system prompt and messages snapshot), `output jsonb` (messages and dropped content), `tool_calls jsonb`, `handoff jsonb null`, `model`, `prompt_tokens`, `cached_prompt_tokens`, `completion_tokens`, `latency_ms`, `rounds`, `error`, `created_at` | AI-41. |
-| `ai_usage_events` | `id bigint`, `created_at`, `purpose` (`reply/transcription_auto/transcription_on_demand/test_reply`), `mode` (`live/test`), `model`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `audio_seconds numeric(10,3)`, `cost_usd numeric(12,6)`, `price_version`, nullable `conversation_id`/`user_id` FKs, `ai_turn_id uuid` soft reference (usage may be written before the turn row exists), `latency_ms`, `error` | Append-only usage and cost record for every provider call (D-39); service role can select/insert, not update/delete. |
+| `ai_usage_events` | `id bigint`, `created_at`, `purpose` (`reply/transcription_auto/transcription_on_demand/test_reply`), `mode` (`live/test`), `model`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `audio_seconds numeric(10,3)`, `cost_usd numeric(12,6)`, `price_version`, nullable `conversation_id`/`user_id` FKs, `ai_turn_id uuid` soft reference (usage may be written before the turn row exists), `latency_ms`, `error` | Append-only usage and cost record for every provider call (D-39); service role can select/insert, not update/delete. Inserts trigger the once-per-month 80% budget alert. |
 
 `ai_log_summary(p_since)` returns monthly turn and usage totals through a security-invoker RPC; RLS applies, so users without `ai.configure` see zero totals.
 
@@ -149,6 +153,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `audit_log` | `has_permission('audit.view')` | Written only by triggers (`security definer`). |
 | `jobs` | no client access | service role only; no authenticated or anon grants or policies. |
 | Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated with an active role | `pipeline_stages`: `stages.edit`; `tags`: `templates.edit` (manager+); all other listed tables: `settings.edit` (admin). `app_settings` has no user insert/delete. |
+| `cost_settings`, `fixed_costs` | `costs.manage` (admin) | `costs.manage`; cost settings cannot be deleted. |
 | `quick_replies`, `automation_messages`, `cadences` | all authenticated with an active role | `templates.edit` (manager+); automation messages have no authenticated insert/delete or direct field updates; M5/M6 writes use `update_automation_message` |
 | `monthly_targets` | authenticated users with an active role | `targets.edit` (manager+) |
 | `profiles` | all authenticated (names needed for assignee pickers) | own `full_name`/`phone`; everything else `users.manage` |

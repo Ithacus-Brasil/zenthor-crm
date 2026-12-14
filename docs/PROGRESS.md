@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 15/12/2026_
+_Last updated: 16/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -47,6 +47,7 @@ _Last updated: 15/12/2026_
 - Phase 9 — Saved lists and assisted sending complete.
 - T10.1 — Dashboard metrics SQL, monthly targets, pgTAP coverage, generated types, and documentation complete.
 - T10.2 — Dashboard page, reverse-funnel forecast, monthly target editor, screenshot seed, and design comparisons complete.
+- T10.3 — Admin CRM cost summary and budget alert, Painel card, Ajustes › Custos management, notifications, and documentation complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
