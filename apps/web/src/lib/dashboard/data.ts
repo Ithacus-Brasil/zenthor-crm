@@ -285,24 +285,35 @@ export async function loadDashboardPageData(
   const state = parseDashboardState(params, now);
   const range = getDashboardRange(state.period, state.month, now);
   const monthRange = getDashboardMonthRange(state.month);
-
-  const [periodResult, monthResult, lostStageResult] = await Promise.all([
-    supabase.rpc('dashboard_metrics', {
-      p_from: range.from,
-      p_to: range.to,
-    }),
+  const previousMonthRange =
     state.period === 'mes'
-      ? Promise.resolve(null)
-      : supabase.rpc('dashboard_metrics', {
-          p_from: monthRange.from,
-          p_to: monthRange.to,
-        }),
-    supabase
-      .from('pipeline_stages')
-      .select('id')
-      .eq('system_kind', 'lost')
-      .maybeSingle(),
-  ]);
+      ? getDashboardMonthRange(addMonths(state.month, -1))
+      : null;
+
+  const [periodResult, monthResult, previousMonthResult, lostStageResult] =
+    await Promise.all([
+      supabase.rpc('dashboard_metrics', {
+        p_from: range.from,
+        p_to: range.to,
+      }),
+      state.period === 'mes'
+        ? Promise.resolve(null)
+        : supabase.rpc('dashboard_metrics', {
+            p_from: monthRange.from,
+            p_to: monthRange.to,
+          }),
+      previousMonthRange
+        ? supabase.rpc('dashboard_metrics', {
+            p_from: previousMonthRange.from,
+            p_to: previousMonthRange.to,
+          })
+        : Promise.resolve(null),
+      supabase
+        .from('pipeline_stages')
+        .select('id')
+        .eq('system_kind', 'lost')
+        .maybeSingle(),
+    ]);
 
   if (periodResult.error || !periodResult.data) {
     throw new Error(ptBR.dashboard.loadError);
@@ -310,8 +321,26 @@ export async function loadDashboardPageData(
   if (lostStageResult.error) {
     throw new Error(ptBR.dashboard.loadError);
   }
+  if (
+    previousMonthRange &&
+    (previousMonthResult?.error || !previousMonthResult?.data)
+  ) {
+    throw new Error(ptBR.dashboard.loadError);
+  }
 
-  const metrics = parseDashboardMetrics(periodResult.data);
+  const periodMetrics = parseDashboardMetrics(periodResult.data);
+  const comparisonMetrics = previousMonthResult?.data
+    ? parseDashboardMetrics(previousMonthResult.data)
+    : null;
+  const metrics = comparisonMetrics
+    ? {
+        ...periodMetrics,
+        leads: {
+          ...periodMetrics.leads,
+          previous_count: comparisonMetrics.leads.count,
+        },
+      }
+    : periodMetrics;
   const forecastMetrics =
     state.period === 'mes'
       ? metrics

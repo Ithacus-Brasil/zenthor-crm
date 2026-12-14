@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@zenthor/db';
 import { describe, expect, it } from 'vitest';
 import {
   formatDashboardComparison,
@@ -5,10 +7,48 @@ import {
   getDashboardMonthOptions,
   getDashboardMonthRange,
   getDashboardRange,
+  loadDashboardPageData,
   parseDashboardState,
 } from './data';
 
 const now = new Date('2026-12-15T15:00:00.000Z');
+
+function dashboardMetrics(
+  from: string,
+  to: string,
+  leadsCount: number,
+): Record<string, unknown> {
+  return {
+    range: { from, to },
+    scoped: false,
+    leads: { count: leadsCount, previous_count: 99 },
+    leads_by_source: [],
+    first_response: { count: 0, median_seconds: null, avg_seconds: null },
+    funnel: {
+      leads: leadsCount,
+      qualified: 0,
+      visit_scheduled: 0,
+      attended: 0,
+      won: 0,
+    },
+    visits: { scheduled: 0, attended: 0, no_show: 0 },
+    sales: { count: 0, revenue: 0 },
+    target: { sales_target: null, revenue_target: null },
+    visit_to_sale: {
+      attended: 0,
+      won: 0,
+      last_90_days: { attended: 0, won: 0 },
+    },
+    forecast_base: {
+      current: { leads: leadsCount, visits: 0, negotiations: 0, sales: 0 },
+      last_90_days: { leads: 0, visits: 0, negotiations: 0, sales: 0 },
+    },
+    losses_by_reason: [],
+    losses_by_model: [],
+    sellers: [],
+    ai: null,
+  };
+}
 
 describe('dashboard period ranges', () => {
   it('defaults to the current São Paulo month', () => {
@@ -87,6 +127,43 @@ describe('dashboard period ranges', () => {
       daysInMonth: 31,
       elapsedDays: 0,
     });
+  });
+});
+
+describe('loadDashboardPageData', () => {
+  it('uses the previous calendar month for monthly lead comparisons', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-03-01', '2026-03-31', 12),
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-02-01', '2026-02-28', 19),
+        error: null,
+      });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: '00000000-0000-4000-8000-000000000401' },
+      error: null,
+    });
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq }));
+    const supabase = {
+      rpc,
+      from: vi.fn(() => ({ select })),
+    } as unknown as SupabaseClient<Database>;
+
+    const data = await loadDashboardPageData(
+      supabase,
+      { periodo: 'mes', mes: '2026-03' },
+      new Date('2026-03-15T15:00:00.000Z'),
+    );
+
+    expect(rpc.mock.calls).toEqual([
+      ['dashboard_metrics', { p_from: '2026-03-01', p_to: '2026-03-31' }],
+      ['dashboard_metrics', { p_from: '2026-02-01', p_to: '2026-02-28' }],
+    ]);
+    expect(data.metrics.leads).toEqual({ count: 12, previous_count: 19 });
   });
 });
 
