@@ -1,6 +1,6 @@
 begin;
 
-select plan(29);
+select plan(32);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -86,6 +86,7 @@ select results_eq(
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, false),
       ('contacts.view_all'::text, false),
+      ('costs.manage'::text, false),
       ('dashboard.view_all'::text, false),
       ('inventory.edit'::text, false),
       ('prices.edit'::text, false),
@@ -97,6 +98,11 @@ select results_eq(
       ('whatsapp.manage'::text, false)
   $$,
   'seller permission matrix'
+);
+select is(
+  public.has_permission('costs.manage'),
+  false,
+  'seller cannot manage CRM costs'
 );
 select is(public.has_permission('contacts.export'), true, 'seller can export contacts');
 select is(public.has_permission('contacts.view_all'), false, 'seller cannot view all contacts');
@@ -120,6 +126,7 @@ select results_eq(
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, true),
       ('contacts.view_all'::text, true),
+      ('costs.manage'::text, false),
       ('dashboard.view_all'::text, true),
       ('inventory.edit'::text, true),
       ('prices.edit'::text, true),
@@ -131,6 +138,11 @@ select results_eq(
       ('whatsapp.manage'::text, false)
   $$,
   'manager permission matrix'
+);
+select is(
+  public.has_permission('costs.manage'),
+  false,
+  'manager cannot manage CRM costs'
 );
 select is(public.has_permission('prices.edit'), true, 'manager can edit prices');
 select is(public.has_permission('settings.edit'), false, 'manager cannot edit settings');
@@ -154,6 +166,7 @@ select results_eq(
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, true),
       ('contacts.view_all'::text, true),
+      ('costs.manage'::text, true),
       ('dashboard.view_all'::text, true),
       ('inventory.edit'::text, true),
       ('prices.edit'::text, true),
@@ -165,6 +178,11 @@ select results_eq(
       ('whatsapp.manage'::text, true)
   $$,
   'admin permission matrix'
+);
+select is(
+  public.has_permission('costs.manage'),
+  true,
+  'admin can manage CRM costs'
 );
 select is(public.has_permission('whatsapp.manage'), true, 'admin can manage WhatsApp');
 
