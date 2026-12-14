@@ -39,6 +39,10 @@ As `deploy`, create `/opt/zenthor/releases` and `/opt/zenthor/env`. Copy the mat
 
 The deploy workflow copies `deploy/`, `supabase/config.toml`, and `supabase/migrations/` to `/opt/zenthor/releases/<sha>/`, then updates `/opt/zenthor/current`. It logs in to GHCR with the job's `GITHUB_TOKEN`; no long-lived registry PAT is stored on the VPS.
 
+## LGPD requests
+
+Only an administrator may process a contact anonymisation request. Open the contact page, select **Anonimizar contato (LGPD)**, review which data is removed and retained, and type `ANONIMIZAR` to confirm. The action cannot be undone. It keeps business aggregates for reporting, deletes conversation messages, and queues media for the worker's retryable Storage purge. If the request included media, operations can verify the `media.purge:<contact-id>` job reaches `done` in `public.jobs`; the queue applies normal retry/backoff to Storage failures. A new inbound message from the same number creates a separate lead.
+
 ## Worker image smoke test
 
 Run this after building the worker image. It starts the worker with an unreachable database and requires a nonzero exit caused by the expected connection refusal. The timeout keeps CI bounded; the check fails if the image has an unresolved module import or does not reach the database check.

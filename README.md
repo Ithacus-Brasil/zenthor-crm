@@ -63,6 +63,10 @@ The T11.1 migration enables `pg_cron` and schedules `zenthor-system-monitor` eve
 
 After signing in, an administrator can manage store details, opening hours, and holidays under **Configurações › Loja**, and manage team access under **Configurações › Usuários**. New users receive an initial password set by the administrator; invite emails are not sent in v1.
 
+## LGPD requests
+
+An administrator handles a contact anonymisation request from that contact's page using **Anonimizar contato (LGPD)**. Review the removal and retention summary, then type `ANONIMIZAR` to confirm the irreversible action. Messages are deleted and media is purged by a retryable worker job; business aggregates remain for reporting. A later inbound message from the same number creates a new lead. See the [VPS runbook](docs/runbooks/vps.md#lgpd-requests).
+
 ## Scripts
 
 | Command             | Purpose                                               |
