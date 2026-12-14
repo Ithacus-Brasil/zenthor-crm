@@ -406,4 +406,140 @@ describe('worker job integration', () => {
     expect(completed.status).toBe('done');
     expect(Date.now() - startedAt).toBeLessThan(2_000);
   });
+
+  it('processes inventory.back_in_stock through the registered handler', async () => {
+    const sellerId = randomUUID();
+    const productId = randomUUID();
+    const variantId = randomUUID();
+    const contactId = randomUUID();
+    const phone = `+1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
+    const model = `IT${randomUUID().replace(/-/g, '').slice(0, 10)}`;
+    const runner = createRunner(handlers, 1);
+
+    try {
+      await pool.query(
+        `insert into auth.users (
+           id,
+           email,
+           raw_app_meta_data,
+           raw_user_meta_data
+         )
+         values ($1, $2, '{"role":"seller"}', '{"full_name":"Restock Integration Seller"}')`,
+        [sellerId, `restock-${sellerId}@example.test`],
+      );
+      await pool.query(
+        `insert into public.products (id, brand, model, position)
+         values ($1, 'Integration', $2, 991)`,
+        [productId, model],
+      );
+      await pool.query(
+        `insert into public.product_variants (id, product_id, color, quantity)
+         values ($1, $2, 'Azul', 2)`,
+        [variantId, productId],
+      );
+      await pool.query(
+        `insert into public.contacts (
+           id,
+           name,
+           phone_e164,
+           wa_jid,
+           stage_id,
+           assignee_kind,
+           assignee_user_id,
+           model_interest_id,
+           lost_reason_id,
+           lost_at,
+           lost_variant_id,
+           lost_back_in_stock_alert
+         )
+         values (
+           $1,
+           'Restock Integration Contact',
+           $2,
+           $3,
+           (select id from public.pipeline_stages where system_kind = 'lost'),
+           'user',
+           $4,
+           $5,
+           (select id from public.lost_reasons where system_kind = 'unavailable'),
+           pg_catalog.now(),
+           $6,
+           true
+         )`,
+        [
+          contactId,
+          phone,
+          `${phone.slice(1)}@s.whatsapp.net`,
+          sellerId,
+          productId,
+          variantId,
+        ],
+      );
+      const jobId = await enqueueTestJob(
+        'back-in-stock',
+        'inventory.back_in_stock',
+        { variant_id: variantId },
+      );
+
+      await runner.start();
+      const completed = await waitForJob(jobId, (job) => job.status === 'done');
+      const task = await pool.query<{
+        id: string;
+        title: string;
+        priority: string;
+        variant_id: string;
+      }>(
+        `select id, title, priority::text as priority, variant_id
+         from public.tasks
+         where contact_id = $1
+           and origin = 'back_in_stock'::public.task_origin`,
+        [contactId],
+      );
+      const notification = await pool.query<{
+        title: string;
+        body: string;
+        link: string;
+      }>(
+        `select title, body, link
+         from public.notifications
+         where user_id = $1 and type = 'back_in_stock'`,
+        [sellerId],
+      );
+
+      expect(completed.status).toBe('done');
+      expect(task.rows).toEqual([
+        {
+          id: expect.any(String),
+          title: `${model} Azul voltou ao estoque`,
+          priority: 'high',
+          variant_id: variantId,
+        },
+      ]);
+      expect(notification.rows).toEqual([
+        {
+          title: `${model} Azul voltou ao estoque`,
+          body: 'Avisar 1 cliente(s) perdido(s) por modelo ou cor indisponível',
+          link: `/tarefas?tarefa=${task.rows[0]?.id}`,
+        },
+      ]);
+    } finally {
+      await runner.stop();
+      await pool.query('delete from public.notifications where user_id = $1', [
+        sellerId,
+      ]);
+      await pool.query('delete from public.tasks where contact_id = $1', [
+        contactId,
+      ]);
+      await pool.query('delete from public.contacts where id = $1', [
+        contactId,
+      ]);
+      await pool.query('delete from public.product_variants where id = $1', [
+        variantId,
+      ]);
+      await pool.query('delete from public.products where id = $1', [
+        productId,
+      ]);
+      await pool.query('delete from auth.users where id = $1', [sellerId]);
+    }
+  });
 });

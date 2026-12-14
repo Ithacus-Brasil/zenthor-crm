@@ -194,6 +194,7 @@ export class AutomationScheduler {
     }
 
     if (!this.aborted) await this.processFollowUps();
+    if (!this.aborted) await this.processRecovery();
   }
 
   private async processFollowUps(): Promise<void> {
@@ -241,6 +242,60 @@ export class AutomationScheduler {
           ? error
           : new Error('Follow-up processing failed'),
         'automation_follow_ups',
+      );
+    } finally {
+      if (client && this.activeClient === client) {
+        this.activeClient = null;
+        client.release();
+      }
+    }
+  }
+
+  private async processRecovery(): Promise<void> {
+    let client: PoolClient | null = null;
+
+    try {
+      client = await this.options.pool.connect();
+      if (this.aborted) {
+        client.release(new Error('Automation scheduler aborted'));
+        return;
+      }
+      this.activeClient = client;
+
+      await client.query('begin');
+      const result = await client.query<{ counts: Record<string, number> }>(
+        'select public.process_recovery($1) as counts',
+        [this.now()],
+      );
+      await client.query('commit');
+
+      const counts = result.rows[0]?.counts ?? {};
+      const fields = {
+        component: 'automation_scheduler',
+        recoveryCounts: counts,
+      };
+      this.options.logger.debug(fields, 'Recovery processing completed');
+      if (Object.values(counts).some((count) => Number(count) > 0)) {
+        this.options.logger.info(fields, 'Recovery work created');
+      }
+    } catch (error) {
+      if (client && !this.aborted) {
+        await client.query('rollback').catch(() => undefined);
+      }
+      if (this.aborted) return;
+
+      this.options.logger.error(
+        {
+          component: 'automation_scheduler',
+          errorName: errorName(error),
+        },
+        'Recovery processing failed',
+      );
+      captureFinalJobFailure(
+        error instanceof Error
+          ? error
+          : new Error('Recovery processing failed'),
+        'automation_recovery',
       );
     } finally {
       if (client && this.activeClient === client) {
