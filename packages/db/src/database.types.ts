@@ -2128,6 +2128,7 @@ export type Database = {
           title: string;
           type: Database['public']['Enums']['task_type'];
           updated_at: string;
+          variant_id: string | null;
           visit_id: string | null;
         };
         ComputedFields: never;
@@ -2147,6 +2148,7 @@ export type Database = {
           title: string;
           type: Database['public']['Enums']['task_type'];
           updated_at?: string;
+          variant_id?: string | null;
           visit_id?: string | null;
         };
         Update: {
@@ -2165,6 +2167,7 @@ export type Database = {
           title?: string;
           type?: Database['public']['Enums']['task_type'];
           updated_at?: string;
+          variant_id?: string | null;
           visit_id?: string | null;
         };
         Relationships: [
@@ -2187,6 +2190,13 @@ export type Database = {
             columns: ['contact_id'];
             isOneToOne: false;
             referencedRelation: 'contacts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'tasks_variant_id_fkey';
+            columns: ['variant_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_variants';
             referencedColumns: ['id'];
           },
           {
@@ -2729,7 +2739,12 @@ export type Database = {
           scheduled_for: string;
         }[];
       };
+      process_back_in_stock: {
+        Args: { p_job_id: string; p_variant_id: string };
+        Returns: Json;
+      };
       process_follow_ups: { Args: { p_now?: string }; Returns: Json };
+      process_recovery: { Args: { p_now?: string }; Returns: Json };
       release_job: { Args: { p_id: string }; Returns: undefined };
       reorder_pipeline_stages: {
         Args: {

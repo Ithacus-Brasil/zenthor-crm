@@ -209,7 +209,7 @@ select throws_ok(
 select throws_ok(
   $$
     select public.update_automation_message(
-      'M10',
+      null::public.automation_code,
       true,
       'Mensagem',
       '{}'
@@ -217,7 +217,7 @@ select throws_ok(
   $$,
   '22023',
   'Unsupported automation code',
-  'automation settings RPC rejects unsupported codes'
+  'automation settings RPC rejects a null automation code'
 );
 
 select lives_ok(
