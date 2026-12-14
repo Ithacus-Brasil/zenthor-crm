@@ -449,7 +449,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
   const costs = data.costs;
   if (!costs) {
     return (
-      <Card className="min-h-[250px] border-fio bg-branco p-4">
+      <Card className="min-h-[250px] border-fio bg-branco p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold text-marinho">
             {ptBR.dashboard.costs.title}
@@ -496,24 +496,24 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       : ptBR.dashboard.notAvailable;
 
   return (
-    <Card className="min-h-[250px] border-fio bg-branco p-4">
+    <Card className="min-h-[250px] border-fio bg-branco p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-marinho">
           {ptBR.dashboard.costs.title}
         </h2>
         <Tag className="shrink-0">{ptBR.dashboard.costs.adminOnly}</Tag>
       </div>
-      <p className="mt-1.5 text-[21px] font-bold leading-tight text-marinho">
+      <p className="mt-1.5 text-kpi text-marinho">
         ≈ {formatCurrencyBRLWhole(total)}
       </p>
-      <p className="text-[10px] leading-relaxed text-texto2">{periodLine}</p>
+      <p className="text-meta">{periodLine}</p>
 
       <section aria-label={ptBR.dashboard.costs.aiSection} className="mt-3">
-        <h3 className="text-[9px] font-semibold tracking-wide text-texto2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-texto2">
           {ptBR.dashboard.costs.aiSection}
         </h3>
         <div className="mt-1.5 space-y-1">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[12px]">
             <span className="min-w-0 text-texto2">
               {ptBR.dashboard.costs.replies(costs.ai.reply.conversations)}
             </span>
@@ -521,7 +521,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
               {formatCurrencyUSD(costs.ai.reply.cost_usd)}
             </span>
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[12px]">
             <span className="min-w-0 text-texto2">
               {ptBR.dashboard.costs.transcription(
                 formatNumber(costs.ai.transcription.minutes),
@@ -532,7 +532,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
             </span>
           </div>
           {costs.ai.test.cost_usd > 0 ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[12px]">
               <span className="min-w-0 text-texto2">
                 {ptBR.dashboard.costs.tests}
               </span>
@@ -541,7 +541,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
               </span>
             </div>
           ) : null}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[12px]">
             <span className="min-w-0 text-texto2">
               {ptBR.dashboard.costs.averagePerConversation}
             </span>
@@ -553,7 +553,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       </section>
 
       <section className="mt-2.5">
-        <div className="flex items-center justify-between gap-2 text-[10px]">
+        <div className="flex items-center justify-between gap-2 text-[12px]">
           <h3 className="font-medium text-marinho">
             {ptBR.dashboard.costs.monthlyLimit}
           </h3>
@@ -574,11 +574,11 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       </section>
 
       <section className="mt-2.5">
-        <h3 className="text-[9px] font-semibold tracking-wide text-texto2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-texto2">
           {ptBR.dashboard.costs.fixed}
         </h3>
         {costs.fixed.length === 0 ? (
-          <p className="mt-1 text-[10px] text-texto2">
+          <p className="mt-1 text-[12px] text-texto2">
             {ptBR.dashboard.costs.emptyFixed} —{' '}
             <Link
               className="underline underline-offset-2"
@@ -591,7 +591,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
           <div className="mt-1 space-y-1">
             {costs.fixed.map((cost) => (
               <div
-                className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[10px]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 text-[12px]"
                 key={cost.id}
               >
                 <span className="min-w-0 truncate text-texto2">
@@ -609,7 +609,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       </section>
 
       {costs.ai.unpriced_calls > 0 ? (
-        <p className="mt-2 text-[10px] text-texto2">
+        <p className="mt-2 text-[12px] text-texto2">
           {ptBR.dashboard.costs.unpricedCalls(
             formatCount(costs.ai.unpriced_calls),
           )}

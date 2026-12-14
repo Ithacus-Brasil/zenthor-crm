@@ -227,20 +227,31 @@ describe('DashboardPanel', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Custos do CRM' })).toBeTruthy();
+    const costTitle = screen.getByRole('heading', { name: 'Custos do CRM' });
+    expect(costTitle.className).toContain('text-[15px]');
     expect(screen.getByText('Só admin')).toBeTruthy();
-    expect(screen.getByText(/≈ R\$\s*294/)).toBeTruthy();
-    expect(
-      screen.getByText(/Previsto para dezembro\. Até agora: ≈ R\$\s*246/),
-    ).toBeTruthy();
-    expect(screen.getByText('IA (OPENAI) · VARIA COM O USO')).toBeTruthy();
+    const costValue = screen.getByText(/≈ R\$\s*294/);
+    expect(costValue.className).toContain('text-kpi');
+    const periodLine = screen.getByText(
+      /Previsto para dezembro\. Até agora: ≈ R\$\s*246/,
+    );
+    expect(periodLine.className).toContain('text-meta');
+    const aiSection = screen.getByRole('region', {
+      name: 'IA (OPENAI) · VARIA COM O USO',
+    });
+    const aiHeading = within(aiSection).getByText(
+      'IA (OPENAI) · VARIA COM O USO',
+    );
+    expect(aiHeading.className).toContain('text-[10px]');
+    expect(aiHeading.className).toContain('uppercase');
+    const replyRow = screen.getByText('Respostas da IA · 143 conversas')
+      .parentElement as HTMLElement;
+    expect(replyRow.className).toContain('text-[12px]');
     expect(screen.getByText('Respostas da IA · 143 conversas')).toBeTruthy();
     expect(screen.getByText('Transcrição de áudios · 290 min')).toBeTruthy();
-    expect(
-      within(
-        screen.getByText('Respostas da IA · 143 conversas').parentElement!,
-      ).getByText(/US\$\s*4,82/),
-    ).toBeTruthy();
+    expect(within(replyRow).getByText(/US\$\s*4,82/).className).toContain(
+      'font-semibold',
+    );
     expect(screen.getByText('Custo médio por conversa')).toBeTruthy();
     expect(screen.getByText(/US\$\s*5,69 de 30 \(19%\)/)).toBeTruthy();
     expect(screen.getByText('FIXOS')).toBeTruthy();
