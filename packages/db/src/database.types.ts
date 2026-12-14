@@ -1215,6 +1215,45 @@ export type Database = {
           },
         ];
       };
+      monthly_targets: {
+        Row: {
+          created_at: string;
+          id: string;
+          month: string;
+          revenue_target: number | null;
+          sales_target: number;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          month: string;
+          revenue_target?: number | null;
+          sales_target: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          month?: string;
+          revenue_target?: number | null;
+          sales_target?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'monthly_targets_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string;
@@ -2525,6 +2564,10 @@ export type Database = {
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
+      dashboard_metrics: {
+        Args: { p_from: string; p_to: string };
+        Returns: Json;
+      };
       edit_outbound_message: {
         Args: { p_body: string; p_message_id: string };
         Returns: {
