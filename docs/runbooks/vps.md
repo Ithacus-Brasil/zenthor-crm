@@ -117,7 +117,7 @@ cd /opt/zenthor/current/deploy
 # or: ./scripts/rollback.sh production
 ```
 
-The script compares the current target with the latest history SHA. If current points to an unrecorded failed candidate, it restores that latest successful SHA; if current already matches it, rollback selects the previous distinct SHA. It repoints `/opt/zenthor/current` and redeploys with migrations skipped. It defaults `SKIP_IMAGE_PULL=1` when rolling back to an image already present locally; set it to `0` to pull.
+Each deploy writes its SHA to `/opt/zenthor/state/<environment>.attempt` before migrations; a failed attempt leaves that marker while history remains unchanged. Rollback consults only the selected environment's attempt marker and history: if the marker differs from the latest history SHA, it restores that last successful SHA; otherwise it selects the previous distinct SHA. It does not use `/opt/zenthor/current` to choose a target because that symlink is shared by staging and production. The script repoints it to the chosen release and redeploys with migrations skipped. It defaults `SKIP_IMAGE_PULL=1` when rolling back to an image already present locally; set it to `0` to pull.
 
 Migrations are forward-only; a schema rollback requires a new forward migration. Pushes to `main` deploy staging only. Production deploys must use the Deploy GitHub Actions `workflow_dispatch` from `main` with `inputs.ref=main`; the current GitHub plan does not provide required environment reviewers.
 

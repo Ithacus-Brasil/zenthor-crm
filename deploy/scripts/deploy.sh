@@ -62,6 +62,12 @@ for env_file in "$env_dir/$environment.web.env" "$env_dir/$environment.worker.en
   fi
 done
 
+mkdir -p -- "$state_dir"
+chmod 700 -- "$state_dir"
+attempt_file="$state_dir/$environment.attempt"
+(umask 077; printf '%s\n' "$sha" > "$attempt_file")
+chmod 600 -- "$attempt_file"
+
 printf 'WEB_STAGING_IMAGE=ghcr.io/ithacus-brasil/zenthor-crm-web:%s-staging\n' "$sha" > "$deploy_dir/.env"
 printf 'WEB_PRODUCTION_IMAGE=ghcr.io/ithacus-brasil/zenthor-crm-web:%s-production\n' "$sha" >> "$deploy_dir/.env"
 printf 'WORKER_IMAGE=ghcr.io/ithacus-brasil/zenthor-crm-worker:%s\n' "$sha" >> "$deploy_dir/.env"

@@ -34,16 +34,20 @@ if [[ -z "$last_sha" ]]; then
   exit 1
 fi
 
-current_target="$(readlink -e -- "$app_dir/current" 2>/dev/null || true)"
-last_release="$(readlink -e -- "$app_dir/releases/$last_sha" 2>/dev/null || true)"
-if [[ -n "$last_release" && "$current_target" == "$last_release" ]]; then
+attempt_file="$app_dir/state/$environment.attempt"
+attempt_sha=''
+if [[ -f "$attempt_file" ]]; then
+  IFS= read -r attempt_sha < "$attempt_file" || true
+fi
+
+if [[ -f "$attempt_file" && "$attempt_sha" != "$last_sha" ]]; then
+  rollback_sha="$last_sha"
+else
   if [[ -z "$previous_sha" ]]; then
     echo "No previous distinct deployment found for $environment." >&2
     exit 1
   fi
   rollback_sha="$previous_sha"
-else
-  rollback_sha="$last_sha"
 fi
 
 release_dir="$app_dir/releases/$rollback_sha"

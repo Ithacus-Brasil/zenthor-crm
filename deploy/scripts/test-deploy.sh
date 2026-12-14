@@ -71,6 +71,15 @@ append_history() {
   printf '%s 2026-12-14T00:00:00Z\n' "$sha" >> "$history_file"
 }
 
+write_attempt() {
+  local environment="$1"
+  local sha="$2"
+  local attempt_file="$app_dir/state/$environment.attempt"
+  mkdir -p "$app_dir/state"
+  printf '%s\n' "$sha" > "$attempt_file"
+  chmod 600 "$attempt_file"
+}
+
 run_deploy() {
   local environment="$1"
   local sha="$2"
@@ -96,6 +105,8 @@ test_production_promotion_guard() {
   [[ "$output" == *"Refusing production deploy: $sha was never deployed to staging successfully."* ]] \
     || fail 'production promotion guard message was not clear'
   [[ ! -s "$docker_log" ]] || fail 'Docker was called before the promotion guard'
+  [[ ! -e "$app_dir/state/production.attempt" ]] \
+    || fail 'promotion rejection wrote a production attempt marker'
   pass 'production requires a staging-history entry and rejects before Docker'
 }
 
@@ -109,6 +120,10 @@ test_staging_then_promote() {
 
   run_deploy staging "$sha"
   staging_history="$app_dir/state/staging.history"
+  [[ "$(cat "$app_dir/state/staging.attempt")" == "$sha" ]] \
+    || fail 'staging deploy did not record its attempt SHA'
+  [[ "$(stat -c '%a' "$app_dir/state/staging.attempt")" == 600 ]] \
+    || fail 'staging attempt file mode is not 600'
   [[ -f "$staging_history" ]] || fail 'staging history was not created'
   grep -Eq "^$sha [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" \
     "$staging_history" || fail 'staging history entry was not UTC ISO-8601'
@@ -119,6 +134,10 @@ test_staging_then_promote() {
 
   run_deploy production "$sha"
   production_history="$app_dir/state/production.history"
+  [[ "$(cat "$app_dir/state/production.attempt")" == "$sha" ]] \
+    || fail 'production deploy did not record its attempt SHA'
+  [[ "$(stat -c '%a' "$app_dir/state/production.attempt")" == 600 ]] \
+    || fail 'production attempt file mode is not 600'
   grep -q "^$sha " "$production_history" \
     || fail 'production of the staged SHA did not succeed'
   pass 'staging history is secured and the same SHA can be promoted'
@@ -153,6 +172,10 @@ test_failed_up_does_not_record_history() {
   [[ "$status" -ne 0 ]] || fail 'failing compose up returned success'
   [[ ! -e "$app_dir/state/staging.history" ]] \
     || fail 'failed compose up wrote staging history'
+  [[ "$(cat "$app_dir/state/staging.attempt")" == "$sha" ]] \
+    || fail 'failed compose up did not leave its attempt marker'
+  [[ "$(stat -c '%a' "$app_dir/state/staging.attempt")" == 600 ]] \
+    || fail 'failed attempt file mode is not 600'
   pass 'failed compose up does not append deployment history'
 }
 
@@ -355,6 +378,7 @@ test_rollback_failed_candidate_uses_last_success() {
   mkdir -p "$app_dir/state"
   append_history "$app_dir/state/staging.history" "$previous_sha"
   append_history "$app_dir/state/staging.history" "$last_sha"
+  write_attempt staging "$candidate_sha"
   create_release "$previous_sha"
   create_release "$last_sha"
   create_release "$candidate_sha"
@@ -379,6 +403,7 @@ test_rollback_failed_candidate_with_one_success() {
   new_case rollback-single-success-failed-candidate
   mkdir -p "$app_dir/state"
   append_history "$app_dir/state/staging.history" "$last_sha"
+  write_attempt staging "$candidate_sha"
   create_release "$last_sha"
   create_release "$candidate_sha"
   write_rollback_deploy_script "$last_sha"
@@ -391,6 +416,35 @@ test_rollback_failed_candidate_with_one_success() {
   [[ "$(cat "$ROLLBACK_CALL_LOG")" == "staging|$last_sha|1|1" ]] \
     || fail 'rollback did not deploy the only successful SHA with skip flags'
   pass 'rollback selects the only successful release after a failed candidate'
+}
+
+test_rollback_shared_current_uses_environment_attempt() {
+  local production_previous_sha
+  local production_last_sha
+  local staging_sha
+  local output
+  production_previous_sha="$(repeat_sha a)"
+  production_last_sha="$(repeat_sha b)"
+  staging_sha="$(repeat_sha c)"
+  new_case rollback-shared-current
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/production.history" "$production_previous_sha"
+  append_history "$app_dir/state/production.history" "$production_last_sha"
+  append_history "$app_dir/state/staging.history" "$staging_sha"
+  write_attempt staging "$staging_sha"
+  create_release "$production_previous_sha"
+  create_release "$production_last_sha"
+  create_release "$staging_sha"
+  write_rollback_deploy_script "$production_previous_sha"
+  ln -s "$app_dir/releases/$staging_sha" "$app_dir/current"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$("$rollback_script" production 2>&1)" || fail "rollback failed: $output"
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$production_previous_sha" ]] \
+    || fail 'production rollback did not use production history despite shared current'
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == "production|$production_previous_sha|1|1" ]] \
+    || fail 'production rollback did not deploy its previous distinct SHA'
+  pass 'shared current does not make production rollback mistake staging for a failed candidate'
 }
 
 test_rollback_without_previous_sha() {
@@ -470,6 +524,7 @@ test_retention_keeps_untracked_upload
 test_rollback_previous_distinct_sha
 test_rollback_failed_candidate_uses_last_success
 test_rollback_failed_candidate_with_one_success
+test_rollback_shared_current_uses_environment_attempt
 test_rollback_without_previous_sha
 test_rollback_missing_release
 
