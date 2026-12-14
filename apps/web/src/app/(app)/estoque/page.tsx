@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Image as ImageIcon } from 'lucide-react';
 import { InactiveFilterChip } from '@/components/inventory/inactive-filter-chip';
+import { BackInStockWaitingStrip } from '@/components/inventory/back-in-stock-waiting-strip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tag } from '@/components/ui/tag';
@@ -16,6 +17,7 @@ import {
 import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import type { BackInStockWaitingVariant } from '@/lib/inventory/back-in-stock-waiting';
 
 type StockPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -48,7 +50,9 @@ export default async function StockPage({ searchParams }: StockPageProps) {
     (product) => showInactive || product.active,
   );
   const productIds = products.map((product) => product.id);
+  const allProductIds = (allProducts ?? []).map((product) => product.id);
   const variantsByProduct = new Map<string, StockVariant[]>();
+  const stockVariants: StockVariant[] = [];
   const mediaByVariant = new Map<
     string,
     { id: string; storage_path: string }[]
@@ -61,22 +65,26 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   const coverUrlByProduct = new Map<string, string>();
   let variantsError = false;
   let mediaError = false;
+  let backInStockError = false;
 
-  if (productIds.length > 0) {
+  if (allProductIds.length > 0) {
     const { data: variants, error } = await supabase
       .from('product_variants')
       .select('id, product_id, color, color_hex, quantity, created_at')
-      .in('product_id', productIds)
+      .in('product_id', allProductIds)
       .order('created_at')
       .order('id');
 
     variantsError = Boolean(error);
     for (const variant of variants ?? []) {
+      stockVariants.push(variant);
       const current = variantsByProduct.get(variant.product_id) ?? [];
       current.push(variant);
       variantsByProduct.set(variant.product_id, current);
     }
+  }
 
+  if (productIds.length > 0) {
     const { data: media, error: mediaQueryError } = await supabase
       .from('product_media')
       .select('id, product_id, variant_id, storage_path, position, created_at')
@@ -125,6 +133,52 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       }
     } catch {
       mediaError = true;
+    }
+  }
+
+  const backInStockWaiting: BackInStockWaitingVariant[] = [];
+  if (stockVariants.length > 0) {
+    const { data: lostStage, error: lostStageError } = await supabase
+      .from('pipeline_stages')
+      .select('id')
+      .eq('system_kind', 'lost')
+      .maybeSingle();
+    backInStockError = Boolean(lostStageError);
+    if (lostStage) {
+      const { data: waitingContacts, error: waitingError } = await supabase
+        .from('contacts')
+        .select('lost_variant_id')
+        .eq('stage_id', lostStage.id)
+        .eq('lost_back_in_stock_alert', true)
+        .eq('opt_out', false)
+        .not('lost_variant_id', 'is', null);
+      backInStockError = backInStockError || Boolean(waitingError);
+
+      if (!waitingError) {
+        const variantById = new Map(
+          stockVariants.map((variant) => [variant.id, variant]),
+        );
+        const productById = new Map(
+          (allProducts ?? []).map((product) => [product.id, product]),
+        );
+        const counts = new Map<string, number>();
+        for (const contact of waitingContacts ?? []) {
+          if (!contact.lost_variant_id) continue;
+          const variant = variantById.get(contact.lost_variant_id);
+          if (!variant || variant.quantity !== 0) continue;
+          counts.set(variant.id, (counts.get(variant.id) ?? 0) + 1);
+        }
+        for (const variant of stockVariants) {
+          const count = counts.get(variant.id) ?? 0;
+          const product = productById.get(variant.product_id);
+          if (count === 0 || !product) continue;
+          backInStockWaiting.push({
+            model: [product.model, product.version].filter(Boolean).join(' '),
+            color: variant.color,
+            count,
+          });
+        }
+      }
     }
   }
 
@@ -200,7 +254,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
         <InactiveFilterChip selected={showInactive} />
       </div>
 
-      {productsError || variantsError || mediaError ? (
+      {productsError || variantsError || mediaError || backInStockError ? (
         <Card className="border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
           {ptBR.inventory.loadError}
         </Card>
@@ -315,6 +369,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
           })}
         </div>
       )}
+      <BackInStockWaitingStrip variants={backInStockWaiting} />
     </div>
   );
 }
