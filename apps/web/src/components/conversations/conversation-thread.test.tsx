@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConversationThread,
@@ -14,6 +15,10 @@ import {
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type { TaskSendDraft } from '@/lib/tasks/types';
+import type {
+  AssistedSendCompletion,
+  AssistedSendRun,
+} from '@/lib/lists/assisted-run';
 
 const { loadGalleryMock, loadSavedFilesMock, transcribeAudioMock } = vi.hoisted(
   () => ({
@@ -23,6 +28,13 @@ const { loadGalleryMock, loadSavedFilesMock, transcribeAudioMock } = vi.hoisted(
   }),
 );
 
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...props }: ComponentProps<'a'>) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
   loadConversationGalleryAction: loadGalleryMock,
 }));
@@ -103,6 +115,13 @@ function renderThread(
     taskCompletedNotice?: boolean;
     onDiscardTask?: () => void;
     onCompleteTask?: () => Promise<void>;
+    assistedRun?: AssistedSendRun | null;
+    assistedCompletion?: AssistedSendCompletion | null;
+    assistedSendPending?: boolean;
+    onAssistedNext?: () => void;
+    onAssistedSkip?: () => void;
+    onEndAssistedRun?: () => void;
+    onSend?: (body: string) => Promise<boolean | void>;
   } = {},
 ) {
   return render(
@@ -129,7 +148,7 @@ function renderThread(
       }
       onRetry={vi.fn().mockResolvedValue(undefined)}
       onScrollDistanceChange={vi.fn()}
-      onSend={vi.fn().mockResolvedValue(undefined)}
+      onSend={options.onSend ?? vi.fn().mockResolvedValue(undefined)}
       onSendMedia={vi.fn().mockResolvedValue(undefined)}
       onSendGallery={vi.fn().mockResolvedValue(undefined)}
       onSetAiPaused={
@@ -138,6 +157,12 @@ function renderThread(
       onSetInbox={options.onSetInbox ?? vi.fn().mockResolvedValue(undefined)}
       onDiscardTask={options.onDiscardTask}
       onCompleteTask={options.onCompleteTask}
+      assistedRun={options.assistedRun}
+      assistedCompletion={options.assistedCompletion}
+      assistedSendPending={options.assistedSendPending}
+      onAssistedNext={options.onAssistedNext}
+      onAssistedSkip={options.onAssistedSkip}
+      onEndAssistedRun={options.onEndAssistedRun}
       taskCompletedNotice={options.taskCompletedNotice}
       taskDraft={options.taskDraft}
     />,
@@ -206,6 +231,184 @@ describe('ConversationThread task drafts', () => {
     expect(
       screen.queryByRole('button', { name: 'Concluir tarefa' }),
     ).toBeNull();
+  });
+});
+
+describe('ConversationThread assisted send', () => {
+  const assistedRun: AssistedSendRun = {
+    runId: 'run-1',
+    listId: 'list-1',
+    listName: 'Perdidos por preço',
+    templateBody: 'Oi, {name}!',
+    items: [
+      {
+        contactId: 'contact-1',
+        conversationId: 'conversation-1',
+        name: 'Mariana',
+        model: null,
+      },
+      {
+        contactId: 'contact-2',
+        conversationId: 'conversation-2',
+        name: 'Paula',
+        model: 'ZTX',
+      },
+    ],
+    index: 0,
+    sent: [],
+    skipped: [],
+  };
+
+  it('prefills the current conversation without sending automatically', () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onAssistedSkip = vi.fn();
+    const onEndAssistedRun = vi.fn();
+    renderThread([], undefined, undefined, {
+      assistedRun,
+      onAssistedSkip,
+      onEndAssistedRun,
+      onSend,
+    });
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem assistida · Perdidos por preço · 1 de 2 — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Pular' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Encerrar' })).not.toBeNull();
+    expect(onAssistedSkip).not.toHaveBeenCalled();
+    expect(onEndAssistedRun).not.toHaveBeenCalled();
+  });
+
+  it('does not show or prefill a run for a different conversation', () => {
+    renderThread([], undefined, undefined, {
+      assistedRun,
+      conversation: {
+        ...conversation,
+        id: 'conversation-other',
+        contact_id: 'contact-other',
+      } as ConversationListRow,
+    });
+
+    expect(screen.queryByText(/Mensagem assistida ·/)).toBeNull();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('shows only Pular for an opted-out run contact', () => {
+    renderThread([], undefined, undefined, {
+      assistedRun,
+      conversation: {
+        ...conversation,
+        contact: { ...conversation.contact!, opt_out: true },
+      } as ConversationListRow,
+    });
+
+    expect(
+      screen.getByText('Contato não quer receber mensagens'),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Pular' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Próximo contato →' }),
+    ).toBeNull();
+  });
+
+  it('shows sent status and the next-contact action after a successful send', () => {
+    renderThread([], undefined, undefined, {
+      assistedRun: { ...assistedRun, sent: ['contact-1'] },
+    });
+
+    expect(screen.getByText('Enviada ✓')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Próximo contato →' }),
+    ).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pular' })).toBeNull();
+  });
+
+  it('disables run navigation while the message is being persisted', () => {
+    renderThread([], undefined, undefined, {
+      assistedRun,
+      assistedSendPending: true,
+    });
+
+    expect(
+      (screen.getByRole('button', { name: 'Pular' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Encerrar' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('lets a task draft take precedence and shows completion totals', () => {
+    const taskDraft: TaskSendDraft = {
+      id: 'task-1',
+      title: 'Enviar mensagem',
+      contactId: 'contact-1',
+      body: 'Rascunho da tarefa',
+      optedOut: false,
+    };
+    const view = renderThread([], undefined, undefined, {
+      assistedRun,
+      taskDraft,
+    });
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      taskDraft.body,
+    );
+    expect(screen.queryByText(/Mensagem assistida ·/)).toBeNull();
+
+    view.rerender(
+      <ConversationThread
+        conversation={conversation}
+        currentUserId="user-1"
+        currentUserName="Vendedor"
+        hasMoreMessages={false}
+        isReconnecting={false}
+        messages={[]}
+        newMessagesCount={0}
+        now={Date.now()}
+        quickReplyContext={{
+          contactName: 'Mariana',
+          model: null,
+          storeName: 'Zenthor EV',
+        }}
+        onLoadOlder={vi.fn().mockResolvedValue(false)}
+        onReachedBottom={vi.fn()}
+        onRefreshMedia={vi.fn().mockResolvedValue(undefined)}
+        onDownloadDocument={vi.fn()}
+        onEditMessage={vi.fn().mockResolvedValue(undefined)}
+        onRetry={vi.fn().mockResolvedValue(undefined)}
+        onScrollDistanceChange={vi.fn()}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onSendMedia={vi.fn().mockResolvedValue(undefined)}
+        onSendGallery={vi.fn().mockResolvedValue(undefined)}
+        onSetAiPaused={vi.fn().mockResolvedValue(undefined)}
+        onSetInbox={vi.fn().mockResolvedValue(undefined)}
+        assistedCompletion={{
+          conversationId: 'conversation-1',
+          listId: 'list-1',
+          listName: 'Perdidos por preço',
+          sent: 2,
+          skipped: 1,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Envio concluído: 2 mensagens enviadas e 1 contato pulado.',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Voltar à lista' }).getAttribute('href'),
+    ).toBe('/contatos/listas/list-1');
   });
 });
 

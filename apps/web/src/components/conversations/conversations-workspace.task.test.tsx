@@ -8,6 +8,12 @@ import { ConversationsWorkspace } from './conversations-workspace';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
+import { start } from '@/lib/lists/assisted-run';
+import type {
+  AssistedSendCompletion,
+  AssistedSendRun,
+} from '@/lib/lists/assisted-run';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 const mocks = vi.hoisted(() => {
   const channel = {
@@ -142,26 +148,82 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
     onDiscardTask,
     taskDraft,
     taskCompletedNotice,
+    assistedRun,
+    assistedCompletion,
+    onAssistedNext,
+    onAssistedSkip,
+    onEndAssistedRun,
   }: {
     onSend: (body: string) => Promise<boolean>;
     onDiscardTask: () => void;
     taskDraft: TaskSendDraft | null;
     taskCompletedNotice: boolean;
+    assistedRun: AssistedSendRun | null;
+    assistedCompletion: AssistedSendCompletion | null;
+    onAssistedNext: () => void;
+    onAssistedSkip: () => void;
+    onEndAssistedRun: () => void;
   }) =>
     createElement(
       'div',
       null,
       taskDraft ? createElement('p', null, taskDraft.body) : null,
-      createElement(
-        'button',
-        {
-          onClick: () => {
-            if (taskDraft) void onSend(taskDraft.body);
-          },
-          type: 'button',
-        },
-        'Enviar rascunho',
-      ),
+      assistedRun
+        ? createElement(
+            'p',
+            null,
+            assistedRun.sent.includes(
+              assistedRun.items[assistedRun.index]?.contactId ?? '',
+            )
+              ? 'Enviada ✓'
+              : 'Mensagem assistida',
+          )
+        : null,
+      assistedCompletion
+        ? createElement(
+            'p',
+            null,
+            ptBR.conversations.assistedSend.completed(
+              assistedCompletion.sent,
+              assistedCompletion.skipped,
+            ),
+          )
+        : null,
+      taskDraft || assistedRun
+        ? createElement(
+            'button',
+            {
+              onClick: () => {
+                const body = taskDraft?.body ?? 'Oi, Mariana!';
+                void onSend(body);
+              },
+              type: 'button',
+            },
+            'Enviar rascunho',
+          )
+        : null,
+      assistedRun?.sent.includes(
+        assistedRun.items[assistedRun.index]?.contactId ?? '',
+      )
+        ? createElement(
+            'button',
+            { onClick: onAssistedNext, type: 'button' },
+            'Próximo contato →',
+          )
+        : assistedRun
+          ? createElement(
+              'button',
+              { onClick: onAssistedSkip, type: 'button' },
+              'Pular',
+            )
+          : null,
+      assistedRun
+        ? createElement(
+            'button',
+            { onClick: onEndAssistedRun, type: 'button' },
+            'Encerrar',
+          )
+        : null,
       createElement(
         'button',
         { onClick: onDiscardTask, type: 'button' },
@@ -211,7 +273,7 @@ const taskDraft: TaskSendDraft = {
   optedOut: false,
 };
 
-function renderWorkspace(draft = taskDraft) {
+function renderWorkspace(draft: TaskSendDraft | null = taskDraft) {
   vi.stubGlobal('crypto', { randomUUID: () => 'client-1' });
   return render(
     <ConversationsWorkspace
@@ -248,6 +310,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  window.sessionStorage.clear();
   mocks.search = '?tarefa=task-1';
   mocks.messageQuery.single.mockResolvedValue({
     data: { id: 'saved-message' },
@@ -256,6 +319,245 @@ afterEach(() => {
 });
 
 describe('ConversationsWorkspace assisted task send', () => {
+  it('marks a run item sent only after persistence and advances on a click', async () => {
+    const user = userEvent.setup();
+    mocks.search = '?envio=run-1';
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+          {
+            contactId: 'contact-2',
+            conversationId: 'conversation-2',
+            name: 'Paula',
+            model: 'ZTX',
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() =>
+      expect(screen.getByText('Mensagem assistida')).not.toBeNull(),
+    );
+    expect(mocks.messageQuery.insert).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Enviar rascunho' }));
+
+    await waitFor(() => {
+      expect(mocks.messageQuery.insert).toHaveBeenCalledOnce();
+      expect(
+        JSON.parse(
+          window.sessionStorage.getItem('zenthor:assisted-run:run-1') ?? '{}',
+        ),
+      ).toMatchObject({ index: 0, sent: ['contact-1'], skipped: [] });
+      expect(screen.getByText('Enviada ✓')).not.toBeNull();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Próximo contato →' }));
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/conversas/conversation-2?envio=run-1',
+    );
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem('zenthor:assisted-run:run-1') ?? '{}',
+      ),
+    ).toMatchObject({ index: 1, sent: ['contact-1'] });
+  });
+
+  it('does not mark a run item sent when persistence fails', async () => {
+    const user = userEvent.setup();
+    mocks.search = '?envio=run-1';
+    mocks.messageQuery.single.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'XX' },
+    });
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() =>
+      expect(screen.getByText('Mensagem assistida')).not.toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Enviar rascunho' }));
+
+    await waitFor(() =>
+      expect(mocks.messageQuery.maybeSingle).toHaveBeenCalled(),
+    );
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem('zenthor:assisted-run:run-1') ?? '{}',
+      ),
+    ).toMatchObject({ index: 0, sent: [], skipped: [] });
+    expect(screen.queryByText('Enviada ✓')).toBeNull();
+  });
+
+  it('clears a finished run and shows its totals', async () => {
+    const user = userEvent.setup();
+    mocks.search = '?envio=run-1';
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Pular' })).not.toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Pular' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Envio concluído: 0 mensagens enviadas e 1 contato pulado.',
+        ),
+      ).not.toBeNull(),
+    );
+    expect(
+      window.sessionStorage.getItem('zenthor:assisted-run:run-1'),
+    ).toBeNull();
+  });
+
+  it('clears the run and shows totals after the final message is saved', async () => {
+    const user = userEvent.setup();
+    mocks.search = '?envio=run-1';
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() =>
+      expect(screen.getByText('Mensagem assistida')).not.toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Enviar rascunho' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Envio concluído: 1 mensagem enviada e 0 contatos pulados.',
+        ),
+      ).not.toBeNull(),
+    );
+    expect(
+      window.sessionStorage.getItem('zenthor:assisted-run:run-1'),
+    ).toBeNull();
+  });
+
+  it('ends a run and removes envio from the URL', async () => {
+    const user = userEvent.setup();
+    mocks.search = '?envio=run-1';
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Oi, Mariana!',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace(null);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Encerrar' })).not.toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Encerrar' }));
+
+    expect(
+      window.sessionStorage.getItem('zenthor:assisted-run:run-1'),
+    ).toBeNull();
+    expect(mocks.replace).toHaveBeenCalledWith('/conversas', {
+      scroll: false,
+    });
+  });
+
+  it('keeps a task draft when tarefa and envio are both present', async () => {
+    mocks.search = '?tarefa=task-1&envio=run-1';
+    start(
+      {
+        runId: 'run-1',
+        listId: 'list-1',
+        listName: 'Perdidos por preço',
+        templateBody: 'Mensagem assistida',
+        items: [
+          {
+            contactId: 'contact-1',
+            conversationId: 'conversation-1',
+            name: 'Mariana',
+            model: null,
+          },
+        ],
+      },
+      window.sessionStorage,
+    );
+    renderWorkspace();
+
+    expect(screen.getByText(taskDraft.body)).not.toBeNull();
+    expect(screen.queryByText('Mensagem assistida')).toBeNull();
+    expect(
+      window.sessionStorage.getItem('zenthor:assisted-run:run-1'),
+    ).not.toBeNull();
+  });
+
   it('discards the draft without sending or completing the task', async () => {
     const user = userEvent.setup();
     renderWorkspace();

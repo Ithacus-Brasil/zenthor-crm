@@ -30,7 +30,9 @@ import {
   X,
 } from 'lucide-react';
 import NextImage from 'next/image';
+import Link from 'next/link';
 import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
@@ -52,8 +54,15 @@ import type {
   ConversationMessageRow,
 } from '@/lib/conversations/query';
 import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
-import type { QuickReplyContext } from '@/lib/conversations/quick-replies';
+import {
+  resolveQuickReply,
+  type QuickReplyContext,
+} from '@/lib/conversations/quick-replies';
 import type { TaskSendDraft } from '@/lib/tasks/types';
+import type {
+  AssistedSendCompletion,
+  AssistedSendRun,
+} from '@/lib/lists/assisted-run';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   MessageComposer,
@@ -116,6 +125,12 @@ type ConversationThreadProps = {
   taskActionPending?: boolean;
   onDiscardTask?: () => void;
   onCompleteTask?: () => Promise<void>;
+  assistedRun?: AssistedSendRun | null;
+  assistedCompletion?: AssistedSendCompletion | null;
+  assistedSendPending?: boolean;
+  onAssistedNext?: () => void;
+  onAssistedSkip?: () => void;
+  onEndAssistedRun?: () => void;
   onSendMedia: (
     attachments: readonly MediaAttachment[],
     caption: string,
@@ -687,6 +702,12 @@ export function ConversationThread({
   taskActionPending = false,
   onDiscardTask,
   onCompleteTask,
+  assistedRun,
+  assistedCompletion,
+  assistedSendPending = false,
+  onAssistedNext,
+  onAssistedSkip,
+  onEndAssistedRun,
 }: ConversationThreadProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<MessageComposerHandle>(null);
@@ -710,6 +731,38 @@ export function ConversationThread({
     contact?.name ??
     (contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : 'Contato');
   const typing = isContactTyping(conversation.contact_typing_at, now);
+  const assistedItem = assistedRun?.items[assistedRun.index];
+  const showAssistedRun = Boolean(
+    assistedRun &&
+    !taskDraft &&
+    assistedItem &&
+    assistedItem.conversationId === conversation.id &&
+    assistedItem.contactId === conversation.contact_id,
+  );
+  const assistedItemSent = Boolean(
+    showAssistedRun &&
+    assistedItem &&
+    assistedRun?.sent.includes(assistedItem.contactId),
+  );
+  const assistedOptedOut = Boolean(
+    showAssistedRun && !assistedItemSent && contact?.opt_out,
+  );
+  const assistedDraft =
+    showAssistedRun &&
+    !assistedItemSent &&
+    assistedRun &&
+    assistedItem &&
+    !contact?.opt_out
+      ? resolveQuickReply(assistedRun.templateBody, {
+          contactName: assistedItem.name,
+          model: assistedItem.model,
+          storeName: quickReplyContext.storeName,
+          time: null,
+        }).text
+      : null;
+  const showAssistedCompletion = Boolean(
+    !taskDraft && assistedCompletion?.conversationId === conversation.id,
+  );
 
   useEffect(
     () => () => {
@@ -1258,7 +1311,7 @@ export function ConversationThread({
         ) : null}
       </Dialog>
 
-      {contact?.opt_out && !taskDraft ? (
+      {contact?.opt_out && !taskDraft && !showAssistedRun ? (
         <p
           className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-[13px] text-texto2"
           role="note"
@@ -1282,10 +1335,89 @@ export function ConversationThread({
           {taskActionError}
         </p>
       ) : null}
+      {showAssistedCompletion && assistedCompletion ? (
+        <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
+          <p className="text-[13px] font-semibold text-marinho" role="status">
+            {ptBR.conversations.assistedSend.completed(
+              assistedCompletion.sent,
+              assistedCompletion.skipped,
+            )}
+          </p>
+          <Link
+            className="mt-1 inline-block text-[12px] font-medium text-marinho underline underline-offset-2"
+            href={`/contatos/listas/${assistedCompletion.listId}`}
+          >
+            {ptBR.conversations.assistedSend.backToList}
+          </Link>
+        </div>
+      ) : null}
+      {showAssistedRun && assistedRun && assistedItem ? (
+        <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
+          <p className="text-[13px] font-semibold text-marinho">
+            {ptBR.conversations.assistedSend.banner(
+              assistedRun.listName,
+              assistedRun.index + 1,
+              assistedRun.items.length,
+            )}
+          </p>
+          {assistedOptedOut ? (
+            <p className="mt-1 text-[13px] text-texto2" role="note">
+              {ptBR.conversations.assistedSend.optedOut}
+            </p>
+          ) : null}
+          {assistedItemSent ? (
+            <p
+              className="mt-1 text-[13px] font-medium text-verde"
+              role="status"
+            >
+              {ptBR.conversations.assistedSend.sent}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {assistedOptedOut ? (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onAssistedSkip}
+                type="button"
+              >
+                {ptBR.conversations.assistedSend.skip}
+              </Button>
+            ) : assistedItemSent ? (
+              assistedRun.index < assistedRun.items.length - 1 ? (
+                <Button
+                  disabled={assistedSendPending}
+                  onClick={onAssistedNext}
+                  type="button"
+                >
+                  {ptBR.conversations.assistedSend.next}
+                </Button>
+              ) : null
+            ) : (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onAssistedSkip}
+                type="button"
+              >
+                {ptBR.conversations.assistedSend.skip}
+              </Button>
+            )}
+            {!assistedOptedOut ? (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onEndAssistedRun}
+                type="button"
+                variant="secondary"
+              >
+                {ptBR.conversations.assistedSend.end}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <MessageComposer
         conversationId={conversation.id}
         disabled={Boolean(contact?.opt_out)}
-        initialDraft={taskDraft?.body}
+        initialDraft={taskDraft?.body ?? assistedDraft}
         onCompleteTask={onCompleteTask}
         onDiscardTask={onDiscardTask}
         onSend={onSend}

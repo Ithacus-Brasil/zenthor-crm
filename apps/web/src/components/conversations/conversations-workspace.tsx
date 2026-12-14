@@ -61,6 +61,18 @@ import type {
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { TaskSendDraft } from '@/lib/tasks/types';
+import {
+  clear as clearAssistedRun,
+  current as currentAssistedRun,
+  markSent as markAssistedRunSent,
+  next as nextAssistedRun,
+  skip as skipAssistedRun,
+  summary as assistedRunSummary,
+} from '@/lib/lists/assisted-run';
+import type {
+  AssistedSendCompletion,
+  AssistedSendRun,
+} from '@/lib/lists/assisted-run';
 
 type ConversationsWorkspaceProps = {
   filters: ConversationFilters;
@@ -387,6 +399,10 @@ export function ConversationsWorkspace({
   const [newMessagesCount, setNewMessagesCount] = useState(0);
   const [now, setNow] = useState(0);
   const [assistedTask, setAssistedTask] = useState(taskDraft);
+  const [assistedRun, setAssistedRun] = useState<AssistedSendRun | null>(null);
+  const [assistedCompletion, setAssistedCompletion] =
+    useState<AssistedSendCompletion | null>(null);
+  const [assistedSendPending, setAssistedSendPending] = useState(false);
   const [taskCompletedNotice, setTaskCompletedNotice] = useState(false);
   const [taskActionError, setTaskActionError] = useState<string | null>(null);
   const [taskActionPending, setTaskActionPending] = useState(false);
@@ -395,6 +411,9 @@ export function ConversationsWorkspace({
   const pendingMediaCleanupByPathRef = useRef(new Map<string, Promise<void>>());
   const taskCompletionTimerRef = useRef<number | null>(null);
   const selectedId = selectedConversation?.id ?? null;
+  const assistedRunId = searchParams.get('envio');
+  const hasTaskDraftParam = searchParams.has('tarefa');
+  const searchParamsString = searchParams.toString();
   const activeConversation =
     activeConversationState?.id === selectedId
       ? activeConversationState
@@ -425,6 +444,16 @@ export function ConversationsWorkspace({
     setTaskActionError(null);
     if (taskDraft) setTaskCompletedNotice(false);
   }, [selectedId, taskDraft]);
+
+  useEffect(() => {
+    if (!assistedRunId || hasTaskDraftParam || assistedTask) {
+      setAssistedRun(null);
+      setAssistedCompletion(null);
+      return;
+    }
+    setAssistedRun(currentAssistedRun(assistedRunId));
+    setAssistedCompletion(null);
+  }, [assistedRunId, assistedTask, hasTaskDraftParam, selectedId]);
 
   useEffect(
     () => () => {
@@ -480,6 +509,73 @@ export function ConversationsWorkspace({
       setTaskActionPending(false);
     }
   }, [activeConversation, assistedTask, clearTaskQuery]);
+
+  const finishAssistedRun = useCallback(
+    (run: AssistedSendRun, conversationId: string) => {
+      const totals = assistedRunSummary(run);
+      clearAssistedRun(run.runId);
+      setAssistedRun(null);
+      setAssistedCompletion({
+        conversationId,
+        listId: run.listId,
+        listName: run.listName,
+        ...totals,
+      });
+    },
+    [],
+  );
+
+  const skipAssistedContact = useCallback(() => {
+    if (!assistedRun || assistedSendPending) return;
+    const currentItem = assistedRun.items[assistedRun.index];
+    if (!currentItem) return;
+
+    const updated = skipAssistedRun(assistedRun.runId);
+    if (!updated) return;
+    if (updated.index >= updated.items.length) {
+      finishAssistedRun(updated, currentItem.conversationId);
+      return;
+    }
+
+    setAssistedRun(updated);
+    setAssistedCompletion(null);
+    router.push(
+      `/conversas/${updated.items[updated.index]!.conversationId}?envio=${updated.runId}`,
+    );
+  }, [assistedRun, assistedSendPending, finishAssistedRun, router]);
+
+  const nextAssistedContact = useCallback(() => {
+    if (!assistedRun || assistedSendPending) return;
+    const currentItem = assistedRun.items[assistedRun.index];
+    if (!currentItem) return;
+
+    const updated = nextAssistedRun(assistedRun.runId);
+    if (!updated) return;
+    if (updated.index >= updated.items.length) {
+      finishAssistedRun(updated, currentItem.conversationId);
+      return;
+    }
+
+    setAssistedRun(updated);
+    setAssistedCompletion(null);
+    router.push(
+      `/conversas/${updated.items[updated.index]!.conversationId}?envio=${updated.runId}`,
+    );
+  }, [assistedRun, assistedSendPending, finishAssistedRun, router]);
+
+  const endAssistedRun = useCallback(() => {
+    if (assistedSendPending) return;
+    if (assistedRun) clearAssistedRun(assistedRun.runId);
+    setAssistedRun(null);
+    setAssistedCompletion(null);
+    const params = new URLSearchParams(searchParamsString);
+    if (!params.has('envio')) return;
+    params.delete('envio');
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  }, [assistedRun, assistedSendPending, pathname, router, searchParamsString]);
 
   useEffect(() => {
     let active = true;
@@ -1078,6 +1174,17 @@ export function ConversationsWorkspace({
         return false;
       }
 
+      const assistedItem = assistedRun?.items[assistedRun.index];
+      const isAssistedSend = Boolean(
+        assistedRun &&
+        !assistedTask &&
+        assistedRunId === assistedRun.runId &&
+        assistedItem &&
+        assistedItem.conversationId === activeConversation.id &&
+        assistedItem.contactId === activeConversation.contact?.id,
+      );
+      if (isAssistedSend) setAssistedSendPending(true);
+
       const clientId = crypto.randomUUID();
       const optimistic = localMessage(
         activeConversation,
@@ -1098,6 +1205,16 @@ export function ConversationsWorkspace({
         ) {
           await completeAssistedTask();
         }
+        if (isAssistedSend && assistedRun) {
+          const updated = markAssistedRunSent(assistedRun.runId);
+          if (updated) {
+            if (updated.index >= updated.items.length - 1) {
+              finishAssistedRun(updated, activeConversation.id);
+            } else {
+              setAssistedRun(updated);
+            }
+          }
+        }
         return true;
       } catch {
         setMessages((current) =>
@@ -1107,14 +1224,19 @@ export function ConversationsWorkspace({
           }),
         );
         return false;
+      } finally {
+        if (isAssistedSend) setAssistedSendPending(false);
       }
     },
     [
       activeConversation,
+      assistedRun,
+      assistedRunId,
       assistedTask,
       completeAssistedTask,
       currentUserId,
       currentUserName,
+      finishAssistedRun,
       persistOutboundMessage,
     ],
   );
@@ -1619,6 +1741,12 @@ export function ConversationsWorkspace({
             onSetInbox={setConversationInbox}
             onCompleteTask={completeAssistedTask}
             onDiscardTask={discardAssistedTask}
+            onAssistedNext={nextAssistedContact}
+            onAssistedSkip={skipAssistedContact}
+            onEndAssistedRun={endAssistedRun}
+            assistedCompletion={assistedCompletion}
+            assistedRun={assistedRun}
+            assistedSendPending={assistedSendPending}
             taskActionError={taskActionError}
             taskActionPending={taskActionPending}
             taskCompletedNotice={taskCompletedNotice}
