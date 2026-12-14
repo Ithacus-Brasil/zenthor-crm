@@ -639,6 +639,7 @@ export type Database = {
       channels: {
         Row: {
           created_at: string;
+          disconnected_since: string | null;
           id: string;
           label: string;
           last_connected_at: string | null;
@@ -653,6 +654,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          disconnected_since?: string | null;
           id?: string;
           label: string;
           last_connected_at?: string | null;
@@ -666,6 +668,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          disconnected_since?: string | null;
           id?: string;
           label?: string;
           last_connected_at?: string | null;
@@ -2192,6 +2195,31 @@ export type Database = {
           },
         ];
       };
+      system_alerts: {
+        Row: {
+          active_since: string | null;
+          kind: string;
+          notified_at: string | null;
+          resolved_at: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active_since?: string | null;
+          kind: string;
+          notified_at?: string | null;
+          resolved_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          active_since?: string | null;
+          kind?: string;
+          notified_at?: string | null;
+          resolved_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       tags: {
         Row: {
           color: string;
@@ -2830,6 +2858,7 @@ export type Database = {
         };
         Returns: string;
       };
+      monitor_system_health: { Args: { p_now?: string }; Returns: undefined };
       move_contact_stage: {
         Args: { p_contact_id: string; p_stage_id: string };
         Returns: undefined;
@@ -2928,6 +2957,7 @@ export type Database = {
         Args: { p_user_ids: string[] };
         Returns: undefined;
       };
+      system_status: { Args: Record<PropertyKey, never>; Returns: Json };
       update_automation_message: {
         Args: {
           p_code: Database['public']['Enums']['automation_code'];
@@ -3032,7 +3062,8 @@ export type Database = {
         | 'whatsapp_down'
         | 'task_due'
         | 'visit_today'
-        | 'ai_budget';
+        | 'ai_budget'
+        | 'worker_down';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
       sale_delivery_type: 'store_pickup' | 'home_delivery';
@@ -3290,6 +3321,7 @@ export const Constants = {
         'task_due',
         'visit_today',
         'ai_budget',
+        'worker_down',
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],
