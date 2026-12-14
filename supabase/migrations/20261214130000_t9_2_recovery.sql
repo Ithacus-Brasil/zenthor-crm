@@ -535,7 +535,7 @@ begin
      from inserted_assignee_notifications)
   into created_tasks, assigned_notifications;
 
-  if created_tasks > 0 and unassigned_count > 0 then
+  if unassigned_count > 0 then
     insert into public.notifications (
       user_id,
       type,

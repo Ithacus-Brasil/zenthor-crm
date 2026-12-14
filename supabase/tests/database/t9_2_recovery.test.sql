@@ -137,13 +137,13 @@ values
   (
     '00000000-0000-0000-0000-000000009211',
     'Zenthor',
-    'ZTX',
+    'T9.2 ZTX',
     921
   ),
   (
     '00000000-0000-0000-0000-000000009212',
     'Zenthor',
-    'ZWS',
+    'T9.2 ZWS',
     922
   );
 
@@ -166,6 +166,12 @@ values
     '00000000-0000-0000-0000-000000009211',
     'Cinza',
     0
+  ),
+  (
+    '00000000-0000-0000-0000-000000009224',
+    '00000000-0000-0000-0000-000000009211',
+    'Preta',
+    5
   );
 
 insert into public.contacts (
@@ -754,31 +760,35 @@ update public.automation_messages
 set enabled = true
 where code = 'M11';
 
-select is(
+create temporary table t9_2_m11_assigned_result (counts jsonb);
+
+insert into t9_2_m11_assigned_result (counts)
+values (
   public.process_back_in_stock(
     '00000000-0000-0000-0000-000000009221',
     '00000000-0000-0000-0000-000000009282'
-  )->>'tasks_created',
+  )
+);
+
+select is(
+  (select counts->>'tasks_created' from t9_2_m11_assigned_result),
   '3',
   'M11 creates one task for each eligible active assignee'
 );
 
 select is(
-  public.process_back_in_stock(
-    '00000000-0000-0000-0000-000000009221',
-    '00000000-0000-0000-0000-000000009282'
-  )->>'notifications_created',
-  '0',
-  'M11 does not notify again when a job retry inserts no tasks'
+  (select counts->>'unassigned_contacts' from t9_2_m11_assigned_result),
+  '2',
+  'M11 counts eligible unassigned contacts'
 );
 
 select is(
   public.process_back_in_stock(
     '00000000-0000-0000-0000-000000009221',
     '00000000-0000-0000-0000-000000009282'
-  )->>'unassigned_contacts',
-  '2',
-  'M11 counts eligible unassigned contacts'
+  )->>'tasks_created',
+  '0',
+  'M11 retries do not create duplicate tasks'
 );
 
 select is(
@@ -789,7 +799,7 @@ select is(
       and origin = 'back_in_stock'
       and dedupe_key like 'back_in_stock:00000000-0000-0000-0000-000000009282:%'
   ),
-  'ZTX Branca voltou ao estoque',
+  'T9.2 ZTX Branca voltou ao estoque',
   'M11 uses model and color without the brand in the task title'
 );
 
@@ -800,7 +810,7 @@ select is(
     where contact_id = '00000000-0000-0000-0000-000000009251'
       and dedupe_key like 'back_in_stock:00000000-0000-0000-0000-000000009282:%'
   ),
-  'Oi, {name}! Boa notícia: a ZTX Branca que você queria chegou na {store_name}. Quer que eu separe uma para você ver?',
+  'Oi, {name}! Boa notícia: a T9.2 ZTX Branca que você queria chegou na {store_name}. Quer que eu separe uma para você ver?',
   'M11 substitutes only the model variable'
 );
 
@@ -831,7 +841,7 @@ select is(
     select body
     from public.notifications
     where user_id = '00000000-0000-0000-0000-000000009201'
-      and title = 'ZTX Branca voltou ao estoque'
+      and title = 'T9.2 ZTX Branca voltou ao estoque'
       and link like '/tarefas?tarefa=%'
   ),
   'Avisar 2 cliente(s) perdido(s) por modelo ou cor indisponível',
@@ -846,7 +856,7 @@ select ok(
     join public.tasks as task
       on task.id = substring(notification.link from 17)::uuid
     where notification.user_id = '00000000-0000-0000-0000-000000009201'
-      and notification.title = 'ZTX Branca voltou ao estoque'
+      and notification.title = 'T9.2 ZTX Branca voltou ao estoque'
       and notification.link like '/tarefas?tarefa=%'
     limit 1
   ),
@@ -858,7 +868,7 @@ select is(
     select pg_catalog.count(*)::integer
     from public.notifications as notification
     where notification.type = 'back_in_stock'
-      and notification.title = 'ZTX Branca voltou ao estoque'
+      and notification.title = 'T9.2 ZTX Branca voltou ao estoque'
       and notification.body = '2 cliente(s) sem responsável esperando'
       and notification.link = '/contatos'
       and notification.user_id in (
@@ -866,7 +876,7 @@ select is(
         '00000000-0000-0000-0000-000000009204'
       )
   ),
-  2,
+  4,
   'M11 notifies active managers and admins about unassigned matches'
 );
 
@@ -875,10 +885,103 @@ select is(
     select pg_catalog.count(*)::integer
     from public.notifications as notification
     where notification.type = 'back_in_stock'
-      and notification.title = 'ZTX Branca voltou ao estoque'
+      and notification.title = 'T9.2 ZTX Branca voltou ao estoque'
+      and notification.user_id in (
+        '00000000-0000-0000-0000-000000009201',
+        '00000000-0000-0000-0000-000000009202',
+        '00000000-0000-0000-0000-000000009204'
+      )
   ),
-  4,
+  6,
   'M11 creates one notification per assignee and active manager/admin'
+);
+
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  model_interest_id,
+  lost_reason_id,
+  lost_at,
+  lost_variant_id,
+  lost_back_in_stock_alert
+)
+values
+  (
+    '00000000-0000-0000-0000-000000009264',
+    'Back In Stock Unassigned Only',
+    '+5511987659264',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'none',
+    null,
+    '00000000-0000-0000-0000-000000009211',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009224',
+    true
+  ),
+  (
+    '00000000-0000-0000-0000-000000009265',
+    'Back In Stock Inactive Only',
+    '+5511987659265',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'user',
+    '00000000-0000-0000-0000-000000009203',
+    '00000000-0000-0000-0000-000000009211',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009224',
+    true
+  );
+
+create temporary table t9_2_m11_unassigned_result (counts jsonb);
+
+insert into t9_2_m11_unassigned_result (counts)
+values (
+  public.process_back_in_stock(
+    '00000000-0000-0000-0000-000000009224',
+    '00000000-0000-0000-0000-000000009287'
+  )
+);
+
+select is(
+  (select counts->>'tasks_created' from t9_2_m11_unassigned_result),
+  '0',
+  'M11 creates no tasks when all matches are unassigned'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.tasks
+    where contact_id in (
+      '00000000-0000-0000-0000-000000009264',
+      '00000000-0000-0000-0000-000000009265'
+    )
+      and origin = 'back_in_stock'
+  ),
+  0,
+  'M11 has no eligible assignee tasks in the unassigned-only case'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.type = 'back_in_stock'
+      and notification.title = 'T9.2 ZTX Preta voltou ao estoque'
+      and notification.body = '2 cliente(s) sem responsável esperando'
+      and notification.link = '/contatos'
+      and notification.user_id in (
+        '00000000-0000-0000-0000-000000009202',
+        '00000000-0000-0000-0000-000000009204'
+      )
+  ),
+  2,
+  'M11 notifies the test manager and admin when every match is unassigned'
 );
 
 select is(
