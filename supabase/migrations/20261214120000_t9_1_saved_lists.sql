@@ -633,7 +633,11 @@ as $$
         else false
       end
     )
-  order by coalesce(contact.lost_at, contact.updated_at) desc, contact.id;
+  order by
+    contact.recovery_date asc nulls last,
+    contact.lost_at asc nulls last,
+    contact.updated_at desc,
+    contact.id;
 $$;
 
 revoke all on function public.list_contacts(jsonb)

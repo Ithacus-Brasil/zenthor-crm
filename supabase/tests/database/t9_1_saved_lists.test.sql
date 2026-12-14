@@ -41,7 +41,8 @@ insert into public.tags (id, name)
 values
   ('93000000-0000-4000-8000-000000000001', 'T9.1 Tag A'),
   ('93000000-0000-4000-8000-000000000002', 'T9.1 Tag B'),
-  ('93000000-0000-4000-8000-000000000003', 'T9.1 Tag Seller B');
+  ('93000000-0000-4000-8000-000000000003', 'T9.1 Tag Seller B'),
+  ('93000000-0000-4000-8000-000000000004', 'T9.1 list scope');
 
 set local role service_role;
 
@@ -171,7 +172,7 @@ values
     false,
     null,
     '2026-06-01 02:59:59+00',
-    '2026-06-01 02:59:59+00'
+    pg_catalog.now() - interval '3 days'
   ),
   (
     '91000000-0000-4000-8000-000000000007',
@@ -188,7 +189,7 @@ values
     false,
     null,
     '2026-06-01 03:00:00+00',
-    '2026-06-01 03:00:00+00'
+    pg_catalog.now() - interval '4 days'
   ),
   (
     '91000000-0000-4000-8000-000000000008',
@@ -205,7 +206,7 @@ values
     false,
     null,
     '2026-06-02 02:59:59+00',
-    '2026-06-02 02:59:59+00'
+    pg_catalog.now() - interval '4 days'
   ),
   (
     '91000000-0000-4000-8000-000000000009',
@@ -222,8 +223,18 @@ values
     false,
     null,
     '2026-06-02 03:00:00+00',
-    '2026-06-02 03:00:00+00'
+    pg_catalog.now() - interval '5 days'
   );
+
+update public.contacts
+set recovery_date = case id
+  when '91000000-0000-4000-8000-000000000001'::uuid then current_date + 10
+  when '91000000-0000-4000-8000-000000000002'::uuid then current_date + 5
+end
+where id in (
+  '91000000-0000-4000-8000-000000000001',
+  '91000000-0000-4000-8000-000000000002'
+);
 
 insert into public.contact_tags (contact_id, tag_id)
 values
@@ -243,6 +254,13 @@ values
     '91000000-0000-4000-8000-000000000005',
     '93000000-0000-4000-8000-000000000001'
   );
+
+insert into public.contact_tags (contact_id, tag_id)
+select id, '93000000-0000-4000-8000-000000000004'::uuid
+from public.contacts
+where id between
+  '91000000-0000-4000-8000-000000000001'::uuid
+  and '91000000-0000-4000-8000-000000000009'::uuid;
 
 reset role;
 
@@ -438,7 +456,11 @@ select is(
 
 select results_eq(
   $$
-    select id from public.list_contacts('{}'::jsonb) order by id
+    select id
+    from public.list_contacts(
+      '{"tag_ids":["93000000-0000-4000-8000-000000000004"]}'::jsonb
+    )
+    order by id
   $$,
   $$
     values
@@ -457,6 +479,26 @@ select results_eq(
   $$
     select id
     from public.list_contacts(
+      '{"tag_ids":["93000000-0000-4000-8000-000000000004"]}'::jsonb
+    )
+  $$,
+  $$
+    values
+      ('91000000-0000-4000-8000-000000000002'::uuid),
+      ('91000000-0000-4000-8000-000000000001'::uuid),
+      ('91000000-0000-4000-8000-000000000004'::uuid),
+      ('91000000-0000-4000-8000-000000000003'::uuid),
+      ('91000000-0000-4000-8000-000000000006'::uuid),
+      ('91000000-0000-4000-8000-000000000007'::uuid),
+      ('91000000-0000-4000-8000-000000000008'::uuid),
+      ('91000000-0000-4000-8000-000000000009'::uuid)
+  $$,
+  'live contact lists order by recovery date, lost date, update time, then id'
+);
+select results_eq(
+  $$
+    select id
+    from public.list_contacts(
       jsonb_build_object(
         'lost_reason_ids',
         jsonb_build_array(
@@ -464,6 +506,9 @@ select results_eq(
         )
       )
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -475,6 +520,9 @@ select results_eq(
     from public.list_contacts(
       '{"product_ids":["92000000-0000-4000-8000-000000000001"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -491,6 +539,9 @@ select results_eq(
     from public.list_contacts(
       '{"product_ids":["92000000-0000-4000-8000-000000000001","92000000-0000-4000-8000-000000000002"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -506,6 +557,9 @@ select results_eq(
   $$
     select id
     from public.list_contacts('{"cities":["GOIANIA"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -520,6 +574,9 @@ select results_eq(
   $$
     select id
     from public.list_contacts('{"source_types":["nets"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -544,6 +601,9 @@ select results_eq(
         )
       )
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -553,6 +613,9 @@ select results_eq(
   $$
     select id
     from public.list_contacts('{"assignee_ids":["none"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000002'::uuid) $$,
@@ -562,6 +625,9 @@ select results_eq(
   $$
     select id
     from public.list_contacts('{"assignee_ids":["ai"]}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000003'::uuid) $$,
@@ -573,6 +639,9 @@ select results_eq(
     from public.list_contacts(
       '{"assignee_ids":["90000000-0000-4000-8000-000000000002"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -584,6 +653,9 @@ select results_eq(
     from public.list_contacts(
       '{"tag_ids":["93000000-0000-4000-8000-000000000001"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -595,6 +667,9 @@ select results_eq(
     from public.list_contacts(
       '{"tag_ids":["93000000-0000-4000-8000-000000000001","93000000-0000-4000-8000-000000000002"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -615,6 +690,9 @@ select results_eq(
         )
       )
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -647,6 +725,9 @@ select results_eq(
         )
       )
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -658,6 +739,9 @@ select results_eq(
     from public.list_contacts(
       '{"date_field":"lost_at","relative_days":7}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ values ('91000000-0000-4000-8000-000000000001'::uuid) $$,
@@ -669,6 +753,9 @@ select results_eq(
     from public.list_contacts(
       '{"date_field":"created_at","from":"2026-06-01","to":"2026-06-01"}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -684,6 +771,9 @@ select results_eq(
     from public.list_contacts(
       '{"date_field":"last_inbound_at","relative_days":30}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$
@@ -696,7 +786,11 @@ select results_eq(
 );
 select results_eq(
   $$
-    select id from public.list_contacts('{"unknown":true}'::jsonb)
+    select id
+    from public.list_contacts('{"unknown":true}'::jsonb)
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
   $$,
   $$ select null::uuid where false $$,
   'the live list function returns no rows for invalid filters'
@@ -720,6 +814,9 @@ select results_eq(
     from public.list_contacts(
       '{"tag_ids":["93000000-0000-4000-8000-000000000003"]}'::jsonb
     )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
     order by id
   $$,
   $$ select null::uuid where false $$,
