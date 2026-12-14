@@ -113,7 +113,8 @@ npx --yes supabase@2.122.1 db push --db-url "$TARGET"
 The data-only dump includes Auth and Storage rows but no `supabase_migrations` rows. Load it in one transaction after the migration push. The truncate removes rows seeded by project migrations and clears the default Storage buckets before their source rows are restored. The replication-role setting prevents triggers from recreating rows already in the dump; it ends with this `psql` session.
 
 ```sh
-psql "$TARGET" -v ON_ERROR_STOP=1 --single-transaction <<SQL
+psql "$TARGET" -v ON_ERROR_STOP=1 --single-transaction \
+  -v "data_file=$RESTORE_DIR/backup/data.sql" <<'SQL'
 SET session_replication_role = replica;
 SELECT format(
   'TRUNCATE TABLE %s, storage.buckets, storage.objects CASCADE',
@@ -125,7 +126,7 @@ WHERE n.nspname = 'public'
   AND c.relkind IN ('r', 'p')
   AND NOT EXISTS (SELECT 1 FROM pg_inherits AS i WHERE i.inhrelid = c.oid)
 \gexec
-\i "$RESTORE_DIR/backup/data.sql"
+\i :data_file
 SQL
 ```
 
