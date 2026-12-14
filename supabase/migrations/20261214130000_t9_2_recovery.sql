@@ -472,7 +472,7 @@ begin
           and task.status = 'open'::public.task_status
       )
     order by contact.id
-    for update of contact skip locked
+    for update of contact
   ),
   inserted_tasks as (
     insert into public.tasks (

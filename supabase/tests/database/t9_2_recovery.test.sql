@@ -3,6 +3,38 @@ begin;
 select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+select ok(
+  pg_catalog.strpos(
+    pg_catalog.lower(
+      pg_catalog.pg_get_functiondef(
+        'public.process_back_in_stock(uuid,uuid)'::regprocedure
+      )
+    ),
+    'for update of contact'
+  ) > 0
+    and pg_catalog.strpos(
+      pg_catalog.lower(
+        pg_catalog.pg_get_functiondef(
+          'public.process_back_in_stock(uuid,uuid)'::regprocedure
+        )
+      ),
+      'for update of contact skip locked'
+    ) = 0,
+  'process_back_in_stock waits for eligible contact locks'
+);
+
+select ok(
+  pg_catalog.strpos(
+    pg_catalog.lower(
+      pg_catalog.pg_get_functiondef(
+        'public.process_recovery(timestamptz)'::regprocedure
+      )
+    ),
+    'for update skip locked'
+  ) > 0,
+  'process_recovery continues to skip locked contacts'
+);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
