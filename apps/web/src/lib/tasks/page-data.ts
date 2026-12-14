@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@zenthor/db';
 import { TIMEZONE, zonedLocalDayKey } from '@zenthor/core';
+import { queryInBatches } from '@/lib/utils';
 import {
   loadAgendaPageData,
   loadVisitDialogData,
@@ -332,49 +333,36 @@ export async function loadTaskPageData(
       ),
     ),
   ];
-  const [contactResult, cadenceRunResult, variantResult] = await Promise.all([
-    contactIds.length > 0
-      ? supabase
-          .from('contacts')
-          .select(
-            'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, lost_at, assignee_kind, assignee_user_id, opt_out',
-          )
-          .in('id', contactIds)
-      : Promise.resolve({ data: [], error: null }),
-    cadenceRunIds.length > 0
-      ? supabase
-          .from('cadence_runs')
-          .select('id, total_steps')
-          .in('id', cadenceRunIds)
-      : Promise.resolve({ data: [], error: null }),
-    allTaskRows.some(({ variant_id }) => variant_id)
-      ? supabase
-          .from('product_variants')
-          .select('id, product_id, color')
-          .in(
-            'id',
-            allTaskRows.flatMap((task) =>
-              task.variant_id ? [task.variant_id] : [],
-            ),
-          )
-      : Promise.resolve({ data: [], error: null }),
+  const variantIds = [
+    ...new Set(
+      allTaskRows.flatMap((task) => (task.variant_id ? [task.variant_id] : [])),
+    ),
+  ];
+  const [contactRows, cadenceRunRows, variantRows] = await Promise.all([
+    queryInBatches(contactIds, (ids) =>
+      supabase
+        .from('contacts')
+        .select(
+          'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, lost_at, assignee_kind, assignee_user_id, opt_out',
+        )
+        .in('id', ids),
+    ),
+    queryInBatches(cadenceRunIds, (ids) =>
+      supabase.from('cadence_runs').select('id, total_steps').in('id', ids),
+    ),
+    queryInBatches(variantIds, (ids) =>
+      supabase
+        .from('product_variants')
+        .select('id, product_id, color')
+        .in('id', ids),
+    ),
   ]);
-  const { data: contactRows, error: contactsError } = contactResult;
-  if (contactsError) throw contactsError;
-  if (cadenceRunResult.error) throw cadenceRunResult.error;
-  if (variantResult.error) throw variantResult.error;
 
   const contacts = new Map(
-    ((contactRows ?? []) as ContactRow[]).map((contact) => [
-      contact.id,
-      contact,
-    ]),
+    (contactRows as ContactRow[]).map((contact) => [contact.id, contact]),
   );
   const cadenceTotalSteps = new Map(
-    (cadenceRunResult.data ?? []).map(({ id, total_steps }) => [
-      id,
-      total_steps,
-    ]),
+    cadenceRunRows.map(({ id, total_steps }) => [id, total_steps]),
   );
   const profileNames = new Map(
     ((profileRows ?? []) as ProfileRow[]).map((profile) => [
@@ -390,7 +378,7 @@ export async function loadTaskPageData(
     ),
   ];
   const variantsById = new Map(
-    (variantResult.data ?? []).map(({ id, product_id, color }) => [
+    variantRows.map(({ id, product_id, color }) => [
       id,
       { productId: product_id, color },
     ]),
@@ -407,56 +395,50 @@ export async function loadTaskPageData(
       ),
     ),
   ];
-  const [productResult, stageResult, conversationResult, nextVisitResult] =
+  const productIds = [...new Set([...modelIds, ...productIdsForVariants])];
+  const [productRows, stageRows, conversationRows, nextVisitRows] =
     await Promise.all([
-      modelIds.length > 0 || productIdsForVariants.length > 0
-        ? supabase
-            .from('products')
-            .select('id, brand, model, version')
-            .in('id', [...new Set([...modelIds, ...productIdsForVariants])])
-        : Promise.resolve({ data: [], error: null }),
-      stageIds.length > 0
-        ? supabase.from('pipeline_stages').select('id, name').in('id', stageIds)
-        : Promise.resolve({ data: [], error: null }),
-      contactIds.length > 0
-        ? supabase
-            .from('conversations')
-            .select('id, contact_id, created_at, inbox')
-            .in('contact_id', contactIds)
-            .order('created_at', { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
-      contactIds.length > 0
-        ? supabase
-            .from('visits')
-            .select('contact_id, starts_at')
-            .in('contact_id', contactIds)
-            .eq('status', 'scheduled')
-            .gt('starts_at', now.toISOString())
-            .order('starts_at')
-        : Promise.resolve({ data: [], error: null }),
+      queryInBatches(productIds, (ids) =>
+        supabase
+          .from('products')
+          .select('id, brand, model, version')
+          .in('id', ids),
+      ),
+      queryInBatches(stageIds, (ids) =>
+        supabase.from('pipeline_stages').select('id, name').in('id', ids),
+      ),
+      queryInBatches(contactIds, (ids) =>
+        supabase
+          .from('conversations')
+          .select('id, contact_id, created_at, inbox')
+          .in('contact_id', ids)
+          .order('created_at', { ascending: false }),
+      ),
+      queryInBatches(contactIds, (ids) =>
+        supabase
+          .from('visits')
+          .select('contact_id, starts_at')
+          .in('contact_id', ids)
+          .eq('status', 'scheduled')
+          .gt('starts_at', now.toISOString())
+          .order('starts_at'),
+      ),
     ]);
-  if (productResult.error) throw productResult.error;
-  if (stageResult.error) throw stageResult.error;
-  if (conversationResult.error) throw conversationResult.error;
-  if (nextVisitResult.error) throw nextVisitResult.error;
 
   const productNames = new Map(
-    (productResult.data ?? []).map(({ id, brand, model, version }) => [
+    productRows.map(({ id, brand, model, version }) => [
       id,
       [brand, model, version].filter(Boolean).join(' '),
     ]),
   );
   const productLabels = new Map(
-    (productResult.data ?? []).map(({ id, model, version }) => [
+    productRows.map(({ id, model, version }) => [
       id,
       [model, version].filter(Boolean).join(' '),
     ]),
   );
   const productsById = new Map(
-    (productResult.data ?? []).map(({ id, model, version }) => [
-      id,
-      { model, version },
-    ]),
+    productRows.map(({ id, model, version }) => [id, { model, version }]),
   );
   const variants = new Map(
     Array.from(variantsById.entries()).flatMap(([id, { productId, color }]) => {
@@ -466,15 +448,13 @@ export async function loadTaskPageData(
         : [];
     }),
   );
-  const stageNames = new Map(
-    (stageResult.data ?? []).map(({ id, name }) => [id, name]),
-  );
+  const stageNames = new Map(stageRows.map(({ id, name }) => [id, name]));
   const conversationIds = new Map<string, string>();
   const conversationsByContact = new Map<
     string,
     { id: string; inbox: 'sales' | 'other' }[]
   >();
-  for (const conversation of conversationResult.data ?? []) {
+  for (const conversation of conversationRows) {
     const conversations =
       conversationsByContact.get(conversation.contact_id) ?? [];
     conversations.push({ id: conversation.id, inbox: conversation.inbox });
@@ -484,10 +464,7 @@ export async function loadTaskPageData(
     const conversationId = preferredTaskConversationId(conversations);
     if (conversationId) conversationIds.set(contactId, conversationId);
   }
-  const nextVisitTimes = indexNextScheduledVisitTimes(
-    nextVisitResult.data ?? [],
-    now,
-  );
+  const nextVisitTimes = indexNextScheduledVisitTimes(nextVisitRows, now);
   const taskItems = allTaskRows.map((task) =>
     mapTask(
       task,

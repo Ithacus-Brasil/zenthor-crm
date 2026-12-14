@@ -2,6 +2,7 @@ import { TIMEZONE, zonedLocalTimeToDate } from '@zenthor/core';
 import type { OpeningHours } from '@zenthor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@zenthor/db';
+import { queryInBatches } from '@/lib/utils';
 import {
   agendaRange,
   type AgendaHoliday,
@@ -293,62 +294,51 @@ export async function loadAgendaPageData(
       visits.flatMap(({ product_id }) => (product_id ? [product_id] : [])),
     ),
   ];
-  const [
-    contactsResult,
-    sellersResult,
-    visitProductsResult,
-    conversationsResult,
-    messagesResult,
-  ] = await Promise.all([
-    contactIds.length > 0
-      ? supabase
+  const [contacts, sellers, visitProducts, conversations, messages] =
+    await Promise.all([
+      queryInBatches(contactIds, (ids) =>
+        supabase
           .from('contacts')
           .select('id, name, phone_e164, model_interest_id, assignee_user_id')
-          .in('id', contactIds)
-      : Promise.resolve({ data: [], error: null }),
-    sellerIds.length > 0
-      ? supabase.from('profiles').select('id, full_name').in('id', sellerIds)
-      : Promise.resolve({ data: [], error: null }),
-    productIds.length > 0
-      ? supabase.from('products').select('id, model').in('id', productIds)
-      : Promise.resolve({ data: [], error: null }),
-    contactIds.length > 0
-      ? supabase
+          .in('id', ids),
+      ),
+      queryInBatches(sellerIds, (ids) =>
+        supabase.from('profiles').select('id, full_name').in('id', ids),
+      ),
+      queryInBatches(productIds, (ids) =>
+        supabase.from('products').select('id, model').in('id', ids),
+      ),
+      queryInBatches(contactIds, (ids) =>
+        supabase
           .from('conversations')
           .select('id, contact_id, last_message_at, created_at')
-          .in('contact_id', contactIds)
+          .in('contact_id', ids)
           .eq('inbox', 'sales')
           .order('last_message_at', {
             ascending: false,
             nullsFirst: false,
           })
-          .order('created_at', { ascending: false })
-      : Promise.resolve({ data: [], error: null }),
-    visitIds.length > 0
-      ? supabase
+          .order('created_at', { ascending: false }),
+      ),
+      queryInBatches(visitIds, (ids) =>
+        supabase
           .from('scheduled_messages')
           .select(
             'id, visit_id, code, scheduled_for, status, skip_reason, updated_at',
           )
-          .in('visit_id', visitIds)
-          .order('scheduled_for')
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  throwIfError(contactsResult.error);
-  throwIfError(sellersResult.error);
-  throwIfError(visitProductsResult.error);
-  throwIfError(conversationsResult.error);
-  throwIfError(messagesResult.error);
+          .in('visit_id', ids)
+          .order('scheduled_for'),
+      ),
+    ]);
 
   const conversationsByContact = new Map<string, string>();
-  for (const conversation of conversationsResult.data ?? []) {
+  for (const conversation of conversations) {
     if (!conversationsByContact.has(conversation.contact_id)) {
       conversationsByContact.set(conversation.contact_id, conversation.id);
     }
   }
   const contactsById = new Map(
-    (contactsResult.data ?? []).map((contact) => [
+    contacts.map((contact) => [
       contact.id,
       {
         id: contact.id,
@@ -361,16 +351,13 @@ export async function loadAgendaPageData(
     ]),
   );
   const sellersById = new Map(
-    (sellersResult.data ?? []).map((seller) => [seller.id, seller.full_name]),
+    sellers.map((seller) => [seller.id, seller.full_name]),
   );
   const productsById = new Map(
-    (visitProductsResult.data ?? []).map((product) => [
-      product.id,
-      product.model,
-    ]),
+    visitProducts.map((product) => [product.id, product.model]),
   );
   const messagesByVisit = new Map<string, AgendaScheduledMessage[]>();
-  for (const message of messagesResult.data ?? []) {
+  for (const message of messages) {
     if (!message.visit_id) continue;
     const messages = messagesByVisit.get(message.visit_id) ?? [];
     messages.push(message);

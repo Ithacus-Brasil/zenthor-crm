@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@zenthor/db';
 import { createClient } from '@/lib/supabase/server';
+import { queryInBatches } from '@/lib/utils';
 import type {
   InventoryMedia,
   MediaLibrary,
@@ -72,29 +73,22 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
     return [];
   }
 
-  const [variantsResult, mediaResult] = await Promise.all([
-    supabase
-      .from('product_variants')
-      .select('id, product_id, color, color_hex, quantity')
-      .in('product_id', productIds)
-      .order('color'),
-    supabase
-      .from('product_media')
-      .select('*')
-      .in('product_id', productIds)
-      .order('position'),
+  const [variants, media] = await Promise.all([
+    queryInBatches(productIds, (ids) =>
+      supabase
+        .from('product_variants')
+        .select('id, product_id, color, color_hex, quantity')
+        .in('product_id', ids)
+        .order('color'),
+    ),
+    queryInBatches(productIds, (ids) =>
+      supabase
+        .from('product_media')
+        .select('*')
+        .in('product_id', ids)
+        .order('position'),
+    ),
   ]);
-
-  if (variantsResult.error) {
-    throw variantsResult.error;
-  }
-
-  if (mediaResult.error) {
-    throw mediaResult.error;
-  }
-
-  const variants = variantsResult.data ?? [];
-  const media = mediaResult.data ?? [];
   const signedUrls = await getSignedMediaUrls(
     supabase,
     media.map(({ id, storage_path }) => ({ id, storage_path })),

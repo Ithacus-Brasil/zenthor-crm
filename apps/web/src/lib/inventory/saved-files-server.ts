@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
+import { queryInBatches } from '@/lib/utils';
 import type {
   SavedFileCategory,
   SavedFileKind,
@@ -80,20 +81,15 @@ export async function getSavedFilesPageData() {
       ),
     ),
   ];
-  const { data: profiles, error: profilesError } =
-    creatorIds.length > 0
-      ? await supabase
-          .from('profiles')
-          .select('id, full_name')
-          .in('id', creatorIds)
-      : { data: [], error: null };
-  if (profilesError) throw profilesError;
+  const profiles = await queryInBatches(creatorIds, (ids) =>
+    supabase.from('profiles').select('id, full_name').in('id', ids),
+  );
 
   const productById = new Map(
     (products ?? []).map((product) => [product.id, product] as const),
   );
   const firstNameById = new Map(
-    (profiles ?? []).map(
+    profiles.map(
       (profile) =>
         [profile.id, profile.full_name.trim().split(/\s+/)[0] ?? ''] as const,
     ),

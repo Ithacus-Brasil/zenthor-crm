@@ -28,6 +28,7 @@ import {
 import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { chunk } from '@/lib/utils';
 
 type ProductPageProps = {
   params: Promise<{ id: string }>;
@@ -196,18 +197,28 @@ export default async function InventoryModelPage({
   let historyError = false;
 
   if (editable && variantIds.length > 0) {
-    const movementResult = await supabase
-      .from('stock_movements')
-      .select(
-        'id, variant_id, before, after, reason, note, actor_id, created_at',
-      )
-      .in('variant_id', variantIds)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(100);
+    const results = await Promise.all(
+      chunk(variantIds, 100).map((ids) =>
+        supabase
+          .from('stock_movements')
+          .select(
+            'id, variant_id, before, after, reason, note, actor_id, created_at',
+          )
+          .in('variant_id', ids)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(100),
+      ),
+    );
 
-    movementRows = movementResult.data ?? [];
-    historyError = Boolean(movementResult.error);
+    movementRows = results
+      .flatMap(({ data }) => data ?? [])
+      .sort(
+        (left, right) =>
+          right.created_at.localeCompare(left.created_at) || right.id - left.id,
+      )
+      .slice(0, 100);
+    historyError = results.some(({ error }) => Boolean(error));
   }
 
   const actorIds = [

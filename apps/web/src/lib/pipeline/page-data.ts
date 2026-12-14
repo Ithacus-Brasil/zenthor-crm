@@ -1,6 +1,7 @@
 import { formatPhoneBR } from '@zenthor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@zenthor/db';
+import { queryInBatches } from '@/lib/utils';
 import {
   buildContactsQuery,
   type ContactQueryFilters,
@@ -200,21 +201,19 @@ export async function loadPipelineData(
       stage.system_kind !== 'lost',
   );
   const productIds = (productResult.data ?? []).map(({ id }) => id);
-  const variantResult =
-    productIds.length > 0
-      ? await supabase
-          .from('product_variants')
-          .select('id, product_id, color, quantity')
-          .in('product_id', productIds)
-          .order('color')
-      : { data: [], error: null };
-  if (variantResult.error) throw variantResult.error;
+  const variantRows = await queryInBatches(productIds, (ids) =>
+    supabase
+      .from('product_variants')
+      .select('id, product_id, color, quantity')
+      .in('product_id', ids)
+      .order('color'),
+  );
 
   const variantsByProduct = new Map<
     string,
     { id: string; color: string; quantity: number }[]
   >();
-  for (const variant of variantResult.data ?? []) {
+  for (const variant of variantRows) {
     const variants = variantsByProduct.get(variant.product_id) ?? [];
     variants.push({
       id: variant.id,
@@ -278,45 +277,36 @@ export async function loadPipelineData(
         .filter((id): id is string => id !== null),
     ),
   ];
-  const [conversationResult, assignedProfilesResult, salesResult] =
-    await Promise.all([
-      contactIds.length > 0
-        ? supabase
-            .from('conversations')
-            .select(
-              'id, contact_id, inbox, unread_count, last_message_at, last_message_direction, ai_paused',
-            )
-            .in('contact_id', contactIds)
-            .order('last_message_at', { ascending: false, nullsFirst: false })
-        : Promise.resolve({ data: [], error: null }),
-      assigneeIds.length > 0
-        ? supabase
-            .from('profiles')
-            .select('id, full_name')
-            .in('id', assigneeIds)
-        : Promise.resolve({ data: [], error: null }),
-      wonRows.length > 0
-        ? supabase
-            .from('sales')
-            .select('contact_id, sold_at, delivery_date, reverted_at')
-            .in(
-              'contact_id',
-              wonRows.map(({ id }) => id),
-            )
-            .is('reverted_at', null)
-            .order('sold_at', { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-
-  if (conversationResult.error) throw conversationResult.error;
-  if (assignedProfilesResult.error) throw assignedProfilesResult.error;
-  if (salesResult.error) throw salesResult.error;
+  const [conversations, assignedProfiles, sales] = await Promise.all([
+    queryInBatches(contactIds, (ids) =>
+      supabase
+        .from('conversations')
+        .select(
+          'id, contact_id, inbox, unread_count, last_message_at, last_message_direction, ai_paused',
+        )
+        .in('contact_id', ids)
+        .order('last_message_at', { ascending: false, nullsFirst: false }),
+    ),
+    queryInBatches(assigneeIds, (ids) =>
+      supabase.from('profiles').select('id, full_name').in('id', ids),
+    ),
+    queryInBatches(
+      wonRows.map(({ id }) => id),
+      (ids) =>
+        supabase
+          .from('sales')
+          .select('contact_id, sold_at, delivery_date, reverted_at')
+          .in('contact_id', ids)
+          .is('reverted_at', null)
+          .order('sold_at', { ascending: false }),
+    ),
+  ]);
 
   const conversationByContact = new Map<
     string,
-    NonNullable<typeof conversationResult.data>[number]
+    (typeof conversations)[number]
   >();
-  for (const conversation of conversationResult.data ?? []) {
+  for (const conversation of conversations) {
     if (
       conversation.inbox === 'sales' &&
       !conversationByContact.has(conversation.contact_id)
@@ -324,7 +314,6 @@ export async function loadPipelineData(
       conversationByContact.set(conversation.contact_id, conversation);
     }
   }
-  const conversations = conversationResult.data ?? [];
   const visibleOpenRows = openRows.filter(({ id }) =>
     hasPipelineConversation(id, conversations),
   );
@@ -336,9 +325,10 @@ export async function loadPipelineData(
   );
   openCount = Math.max(0, openCount - openRows.length + visibleOpenRows.length);
   const profileById = new Map(
-    [...(profileResult.data ?? []), ...(assignedProfilesResult.data ?? [])].map(
-      (profile) => [profile.id, profile.full_name],
-    ),
+    [...(profileResult.data ?? []), ...assignedProfiles].map((profile) => [
+      profile.id,
+      profile.full_name,
+    ]),
   );
   const detailById = new Map(
     (sourceResult.data ?? []).map((detail) => [detail.id, detail.label]),
@@ -389,7 +379,7 @@ export async function loadPipelineData(
     string,
     { delivery_date: string | null; sold_at: string }
   >();
-  for (const sale of salesResult.data ?? []) {
+  for (const sale of sales) {
     if (!latestSaleByContact.has(sale.contact_id)) {
       latestSaleByContact.set(sale.contact_id, {
         delivery_date: sale.delivery_date,

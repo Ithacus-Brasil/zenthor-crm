@@ -16,6 +16,7 @@ import {
   movementReasonLabel,
 } from '@/lib/inventory/helpers';
 import { createClient } from '@/lib/supabase/server';
+import { chunk } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 export default async function StockHistoryPage() {
@@ -34,26 +35,31 @@ export default async function StockHistoryPage() {
   const productIds = [
     ...new Set(variantRows.map((variant) => variant.product_id)),
   ];
-  const [{ data: products, error: productsError }, movementsResult] =
-    await Promise.all([
-      productIds.length > 0
-        ? supabase
-            .from('products')
-            .select('id, model, version')
-            .in('id', productIds)
-        : Promise.resolve({ data: [], error: null }),
-      variantIds.length > 0
-        ? supabase
-            .from('stock_movements')
-            .select(
-              'id, variant_id, before, after, delta, reason, note, actor_id, created_at',
-            )
-            .in('variant_id', variantIds)
-            .order('created_at', { ascending: false })
-            .limit(100)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-  const movements = movementsResult.data ?? [];
+  const [productResults, movementResults] = await Promise.all([
+    Promise.all(
+      chunk(productIds, 100).map((ids) =>
+        supabase.from('products').select('id, model, version').in('id', ids),
+      ),
+    ),
+    Promise.all(
+      chunk(variantIds, 100).map((ids) =>
+        supabase
+          .from('stock_movements')
+          .select(
+            'id, variant_id, before, after, delta, reason, note, actor_id, created_at',
+          )
+          .in('variant_id', ids)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ),
+    ),
+  ]);
+  const products = productResults.flatMap(({ data }) => data ?? []);
+  const movements = movementResults
+    .flatMap(({ data }) => data ?? [])
+    .sort((left, right) => right.created_at.localeCompare(left.created_at))
+    .slice(0, 100);
+  const productsError = productResults.some(({ error }) => Boolean(error));
   const actorIds = [
     ...new Set(
       movements.flatMap((movement) =>
@@ -78,7 +84,10 @@ export default async function StockHistoryPage() {
     (profiles ?? []).map((profile) => [profile.id, profile.full_name] as const),
   );
   const hasError = Boolean(
-    variantsError || productsError || movementsResult.error || profilesError,
+    variantsError ||
+    productsError ||
+    movementResults.some(({ error }) => Boolean(error)) ||
+    profilesError,
   );
 
   return (

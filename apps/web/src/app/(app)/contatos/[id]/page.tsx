@@ -10,6 +10,7 @@ import {
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
 import { loadContactTasks } from '@/lib/tasks/page-data';
+import { chunk } from '@/lib/utils';
 import type { ActivityLookups } from '@/lib/contacts/activities';
 import type { PipelineProductOption } from '@/lib/pipeline/page-data';
 import type { ContactFormProduct } from '@/components/contacts/contact-form';
@@ -177,13 +178,15 @@ export default async function ContactPage({
       }),
     ),
   ];
-  const activityVisitsResult =
-    activityVisitIds.length > 0
-      ? await supabase
-          .from('visits')
-          .select('id, starts_at')
-          .in('id', activityVisitIds)
-      : { data: [], error: null };
+  const activityVisitResults = await Promise.all(
+    chunk(activityVisitIds, 100).map((ids) =>
+      supabase.from('visits').select('id, starts_at').in('id', ids),
+    ),
+  );
+  const activityVisitsResult = {
+    data: activityVisitResults.flatMap(({ data }) => data ?? []),
+    error: activityVisitResults.find(({ error }) => error)?.error ?? null,
+  };
 
   const profiles = profilesResult.data ?? [];
   const allStages = stagesResult.data ?? [];

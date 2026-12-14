@@ -3,6 +3,7 @@ import 'server-only';
 import { buildPhotoCounts, toAgentConfig, toInventoryItems } from '@zenthor/ai';
 import type { Database, Tables } from '@zenthor/db';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { queryInBatches } from '@/lib/utils';
 
 export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   const [
@@ -57,25 +58,28 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   let media: Pick<Tables<'product_media'>, 'product_id' | 'variant_id'>[] = [];
 
   if (productIds.length > 0) {
-    const [variantsResult, mediaResult] = await Promise.all([
-      supabase
-        .from('product_variants')
-        .select('*')
-        .in('product_id', productIds)
-        .order('color'),
-      supabase
-        .from('product_media')
-        .select('product_id, variant_id')
-        .eq('kind', 'image')
-        .in('product_id', productIds),
-    ]);
-
-    if (variantsResult.error || mediaResult.error) {
+    try {
+      const [variantRows, mediaRows] = await Promise.all([
+        queryInBatches(productIds, (ids) =>
+          supabase
+            .from('product_variants')
+            .select('*')
+            .in('product_id', ids)
+            .order('color'),
+        ),
+        queryInBatches(productIds, (ids) =>
+          supabase
+            .from('product_media')
+            .select('product_id, variant_id')
+            .eq('kind', 'image')
+            .in('product_id', ids),
+        ),
+      ]);
+      variants = variantRows;
+      media = mediaRows;
+    } catch {
       throw new Error('Could not load AI test chat inventory.');
     }
-
-    variants = variantsResult.data;
-    media = mediaResult.data;
   }
 
   const rules = [...rulesResult.data].sort((left, right) => {

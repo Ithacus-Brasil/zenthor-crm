@@ -16,6 +16,7 @@ import {
 } from '@/lib/inventory/helpers';
 import { getSignedMediaUrls } from '@/lib/inventory/media-server';
 import { createClient } from '@/lib/supabase/server';
+import { chunk } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { BackInStockWaitingVariant } from '@/lib/inventory/back-in-stock-waiting';
 
@@ -68,15 +69,26 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   let backInStockError = false;
 
   if (allProductIds.length > 0) {
-    const { data: variants, error } = await supabase
-      .from('product_variants')
-      .select('id, product_id, color, color_hex, quantity, created_at')
-      .in('product_id', allProductIds)
-      .order('created_at')
-      .order('id');
+    const results = await Promise.all(
+      chunk(allProductIds, 100).map((ids) =>
+        supabase
+          .from('product_variants')
+          .select('id, product_id, color, color_hex, quantity, created_at')
+          .in('product_id', ids)
+          .order('created_at')
+          .order('id'),
+      ),
+    );
 
-    variantsError = Boolean(error);
-    for (const variant of variants ?? []) {
+    variantsError = results.some(({ error }) => Boolean(error));
+    const variants = results
+      .flatMap(({ data }) => data ?? [])
+      .sort(
+        (left, right) =>
+          left.created_at.localeCompare(right.created_at) ||
+          left.id.localeCompare(right.id),
+      );
+    for (const variant of variants) {
       stockVariants.push(variant);
       const current = variantsByProduct.get(variant.product_id) ?? [];
       current.push(variant);
@@ -85,16 +97,30 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   }
 
   if (productIds.length > 0) {
-    const { data: media, error: mediaQueryError } = await supabase
-      .from('product_media')
-      .select('id, product_id, variant_id, storage_path, position, created_at')
-      .in('product_id', productIds)
-      .eq('kind', 'image')
-      .order('position')
-      .order('created_at')
-      .order('id');
+    const results = await Promise.all(
+      chunk(productIds, 100).map((ids) =>
+        supabase
+          .from('product_media')
+          .select(
+            'id, product_id, variant_id, storage_path, position, created_at',
+          )
+          .in('product_id', ids)
+          .eq('kind', 'image')
+          .order('position')
+          .order('created_at')
+          .order('id'),
+      ),
+    );
+    const media = results
+      .flatMap(({ data }) => data ?? [])
+      .sort(
+        (left, right) =>
+          left.position - right.position ||
+          left.created_at.localeCompare(right.created_at) ||
+          left.id.localeCompare(right.id),
+      );
 
-    mediaError = Boolean(mediaQueryError);
+    mediaError = results.some(({ error }) => Boolean(error));
 
     for (const item of media ?? []) {
       photoCounts.set(
