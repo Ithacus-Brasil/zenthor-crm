@@ -133,6 +133,12 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
         logged_out: ptBR.settings.system.loggedOut,
       }[channelStatus]
     : ptBR.settings.system.channelUnknown;
+  const channelDisplayLabel =
+    serverHealth === 'stopped'
+      ? ptBR.settings.system.noServerSignal
+      : channelLabel;
+  const channelDisplayTone =
+    serverHealth === 'stopped' ? 'delayed' : channelTone;
   const numberFormatter = new Intl.NumberFormat('pt-BR');
 
   return (
@@ -254,10 +260,18 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
               <CardTitle className="text-[15px] font-semibold leading-[1.35]">
                 {ptBR.settings.system.whatsappTitle}
               </CardTitle>
-              <StatusBadge label={channelLabel} tone={channelTone} />
+              <StatusBadge
+                label={channelDisplayLabel}
+                tone={channelDisplayTone}
+              />
             </div>
           </CardHeader>
           <CardContent>
+            {serverHealth === 'stopped' ? (
+              <p className="mb-3 text-[12px] text-texto2">
+                {ptBR.settings.system.channelStatusUnknownWhileServerStopped}
+              </p>
+            ) : null}
             {channel.label ? (
               <p className="text-sm font-medium text-marinho">
                 {channel.label}

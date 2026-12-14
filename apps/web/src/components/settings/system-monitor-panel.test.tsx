@@ -88,6 +88,35 @@ describe('SystemMonitorPanel', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('shows an unknown WhatsApp status when the server is stopped', () => {
+    render(
+      <SystemMonitorPanel
+        status={status({
+          workers: [activeWorker(300_001)],
+          channel: {
+            label: 'WhatsApp principal',
+            phone_e164: '+5511999999999',
+            status: 'connected',
+            last_connected_at: '2026-12-14T11:00:00.000Z',
+            disconnected_since: null,
+            last_error: null,
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Parado')).toBeTruthy();
+    expect(screen.getByText('Sem sinal do servidor')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Status desconhecido enquanto o servidor de mensagens estiver parado.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Conectado')).toBeNull();
+    expect(screen.getByText('+5511999999999')).toBeTruthy();
+    expect(screen.getByText('Última conexão')).toBeTruthy();
+  });
+
   it('shows only active alerts with their store-local start time', () => {
     render(
       <SystemMonitorPanel

@@ -485,6 +485,9 @@ export const ptBR = {
       disconnectedSince: 'Desconectado desde',
       noChannel: 'Nenhum canal configurado.',
       channelUnknown: 'Indisponível',
+      noServerSignal: 'Sem sinal do servidor',
+      channelStatusUnknownWhileServerStopped:
+        'Status desconhecido enquanto o servidor de mensagens estiver parado.',
       connected: 'Conectado',
       connecting: 'Conectando',
       waitingForQr: 'Aguardando QR',
