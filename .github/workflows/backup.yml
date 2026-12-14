@@ -78,6 +78,14 @@ jobs:
           cd "$work_dir"
           trap 'rm -f roles.sql schema.sql data.sql manifest.json' EXIT
 
+          migration_state="$(psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -F '|' \
+            -c "select coalesce(max(version), ''), count(*) from supabase_migrations.schema_migrations")"
+          IFS='|' read -r LATEST_MIGRATION MIGRATION_COUNT <<< "$migration_state"
+          if [[ ! "$MIGRATION_COUNT" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read migration state from the source database."
+            exit 1
+          fi
+
           npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f roles.sql --role-only
           npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f schema.sql
           npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f data.sql --use-copy --data-only
@@ -86,11 +94,12 @@ jobs:
           backup_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           cli_version="$(npx --yes supabase@2.122.1 --version)"
           export BACKUP_ENV backup_time timestamp cli_version
-          GIT_SHA="$GITHUB_SHA"
+          WORKFLOW_SHA="$GITHUB_SHA"
           ROLES_SHA256="$(sha256sum roles.sql | cut -d ' ' -f 1)"
           SCHEMA_SHA256="$(sha256sum schema.sql | cut -d ' ' -f 1)"
           DATA_SHA256="$(sha256sum data.sql | cut -d ' ' -f 1)"
-          export GIT_SHA ROLES_SHA256 SCHEMA_SHA256 DATA_SHA256
+          export WORKFLOW_SHA LATEST_MIGRATION MIGRATION_COUNT
+          export ROLES_SHA256 SCHEMA_SHA256 DATA_SHA256
           python3 - <<'PY'
           import json
           import os
@@ -98,7 +107,9 @@ jobs:
           manifest = {
               "environment": os.environ["BACKUP_ENV"],
               "created_at": os.environ["backup_time"],
-              "git_sha": os.environ["GIT_SHA"],
+              "workflow_sha": os.environ["WORKFLOW_SHA"],
+              "latest_migration": os.environ["LATEST_MIGRATION"],
+              "migration_count": int(os.environ["MIGRATION_COUNT"]),
               "supabase_cli": os.environ["cli_version"],
               "sha256": {
                   "roles.sql": os.environ["ROLES_SHA256"],
