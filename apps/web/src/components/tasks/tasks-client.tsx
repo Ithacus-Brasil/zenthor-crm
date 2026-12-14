@@ -337,6 +337,7 @@ function BackInStockGroupRow({
         : ptBR.tasks.backInStock.customerPlural,
     );
   const due = taskDueLabel(group.due_at, now);
+  const dueToday = taskSection(group.due_at, now) === 'today';
   const pending = pendingTaskId === group.key;
   const accessibleTitle = ptBR.tasks.backInStock.rowAccessibleName.replace(
     '{title}',
@@ -392,9 +393,12 @@ function BackInStockGroupRow({
         </div>
       </div>
       <p
-        className={`shrink-0 text-[12px] font-medium ${dueToneClass(due.tone)}`}
+        className={`shrink-0 text-[12px] font-medium ${
+          dueToday ? 'text-texto2' : dueToneClass(due.tone)
+        }`}
+        data-slot="task-row-due"
       >
-        {due.label}
+        {dueToday ? 'Hoje' : due.label}
       </p>
       <Button
         disabled={pending}
@@ -869,24 +873,16 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     Boolean(lostTask);
   const selectedTask = data.selectedTask;
   const selectedTaskId = searchParams.get('tarefa');
-  const counters = taskCounters(data.tasks, now);
   const displayItems = useMemo(
     () => groupBackInStockTasks(data.tasks),
     [data.tasks],
   );
-  const taskRowsBySection = useMemo(
-    () => ({
-      overdue: data.tasks.filter(
-        (task) => taskSection(task.due_at, now) === 'overdue',
-      ),
-      today: data.tasks.filter(
-        (task) => taskSection(task.due_at, now) === 'today',
-      ),
-      upcoming: data.tasks.filter(
-        (task) => taskSection(task.due_at, now) === 'upcoming',
-      ),
-    }),
-    [data.tasks, now],
+  const counters = taskCounters(
+    displayItems.map((item) => ({
+      due_at: item.due_at,
+      status: item.kind === 'task' ? item.task.status : 'open',
+    })),
+    now,
   );
   const rowsBySection = useMemo(
     () => ({
@@ -1142,7 +1138,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
             selectedGroupKey={selectedGroupKey}
             selectedTaskId={selectedTaskId}
             section="overdue"
-            taskCount={taskRowsBySection.overdue.length}
+            taskCount={rowsBySection.overdue.length}
             items={rowsBySection.overdue}
           />
         ) : null}
@@ -1153,7 +1149,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               <h2 className="text-[14px] font-semibold text-marinho">
                 Hoje
                 <span className="ml-1.5 text-[12px] font-normal text-texto2">
-                  {taskRowsBySection.today.length + data.visits.length}
+                  {rowsBySection.today.length + data.visits.length}
                 </span>
               </h2>
             </header>
@@ -1214,7 +1210,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               <span>
                 Próximos 7 dias
                 <span className="ml-1.5 text-[12px] font-normal text-texto2">
-                  {taskRowsBySection.upcoming.length}
+                  {rowsBySection.upcoming.length}
                 </span>
               </span>
               <ChevronDown aria-hidden="true" size={16} />

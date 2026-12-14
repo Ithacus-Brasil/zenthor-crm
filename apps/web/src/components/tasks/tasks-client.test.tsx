@@ -391,14 +391,17 @@ describe('TasksClient', () => {
 
   it('groups open back-in-stock tasks and opens each contact conversation', async () => {
     const user = userEvent.setup();
+    const dueAt = new Date().toISOString();
     const first = makeBackInStockTask(
       '55555555-5555-4555-8555-555555555551',
       'Bruna Lopes',
+      { due_at: dueAt },
     );
     const second = makeBackInStockTask(
       '55555555-5555-4555-8555-555555555552',
       'Caio Lima',
       {
+        due_at: dueAt,
         contact_id: 'contact-second',
         contact: {
           ...makeTask().contact!,
@@ -420,6 +423,9 @@ describe('TasksClient', () => {
     ).toContain(
       'Volta ao estoque2 clientes perdidos por modelo ou cor indisponível',
     );
+    const due = row.querySelector('[data-slot="task-row-due"]');
+    expect(due?.textContent).toBe('Hoje');
+    expect(due?.className).toContain('text-texto2');
     await user.click(screen.getByRole('button', { name: 'Ver clientes' }));
 
     expect(
@@ -444,6 +450,67 @@ describe('TasksClient', () => {
     expect(push).toHaveBeenCalledWith(
       `/conversas/conversation-${first.id}?tarefa=${first.id}`,
     );
+  });
+
+  it('counts grouped tasks as one displayed row in KPIs and sections', () => {
+    const now = new Date();
+    const dateOffset = (days: number) =>
+      new Date(now.getTime() + days * 36 * 60 * 60 * 1000).toISOString();
+    const tasks = [
+      ...['1', '2'].map((suffix) =>
+        makeBackInStockTask(
+          `55555555-5555-4555-8555-5555555556${suffix}`,
+          `Overdue ${suffix}`,
+          {
+            due_at: dateOffset(-1),
+            variant_id: 'variant-overdue',
+            variant: { model: 'ZTX', version: null, color: 'Branca' },
+          },
+        ),
+      ),
+      ...['1', '2'].map((suffix) =>
+        makeBackInStockTask(
+          `55555555-5555-4555-8555-5555555557${suffix}`,
+          `Today ${suffix}`,
+          {
+            due_at: now.toISOString(),
+            variant_id: 'variant-today',
+            variant: { model: 'ZTX', version: null, color: 'Cinza' },
+          },
+        ),
+      ),
+      ...['1', '2'].map((suffix) =>
+        makeBackInStockTask(
+          `55555555-5555-4555-8555-5555555558${suffix}`,
+          `Upcoming ${suffix}`,
+          {
+            due_at: dateOffset(1),
+            variant_id: 'variant-upcoming',
+            variant: { model: 'ZTX', version: null, color: 'Preta' },
+          },
+        ),
+      ),
+    ];
+    const { container } = render(<TasksClient data={makeData({ tasks })} />);
+    const counters = container.querySelector('[data-slot="task-counters"]');
+
+    expect(counters?.textContent).toContain('1atrasadas');
+    expect(counters?.textContent).toContain('1para hoje');
+    expect(counters?.textContent).toContain('1nos próximos 7 dias');
+    expect(
+      screen.getByRole('heading', { name: /Atrasadas\s*1/ }),
+    ).not.toBeNull();
+    expect(screen.getByRole('heading', { name: /Hoje\s*1/ })).not.toBeNull();
+    expect(
+      screen.getByText('Próximos 7 dias').parentElement?.textContent,
+    ).toContain('1');
+
+    const overdueRow = screen.getByRole('button', {
+      name: 'Tarefa: ZTX branca voltou ao estoque: avisar 2 clientes',
+    });
+    const overdueDue = overdueRow.querySelector('[data-slot="task-row-due"]');
+    expect(overdueDue?.textContent).toMatch(/^Venceu/);
+    expect(overdueDue?.className).toContain('text-alerta');
   });
 
   it('completes and undoes every task in a back-in-stock group', async () => {
