@@ -46,6 +46,7 @@ _Last updated: 15/12/2026_
 - T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.
 - Phase 9 — Saved lists and assisted sending complete.
 - T10.1 — Dashboard metrics SQL, monthly targets, pgTAP coverage, generated types, and documentation complete.
+- T10.2 — Dashboard page, reverse-funnel forecast, monthly target editor, screenshot seed, and design comparisons complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
