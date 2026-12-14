@@ -229,14 +229,14 @@ insert into public.fixed_costs (id, name, amount, currency, sort_order)
 values
   (
     '00000000-0000-0000-0000-000000010501',
-    'Servidor (VPS)',
+    'T10.3 server fixture',
     78.99,
     'BRL',
     2
   ),
   (
     '00000000-0000-0000-0000-000000010502',
-    'Banco de dados (Supabase)',
+    'T10.3 database fixture',
     25,
     'USD',
     1
@@ -250,7 +250,7 @@ select is(
   (
     select count(*)::integer
     from public.fixed_costs
-    where name = 'Servidor (VPS)'
+    where id = '00000000-0000-0000-0000-000000010501'
       and amount = 79.99
   ),
   1,
@@ -447,8 +447,9 @@ select is(
     from jsonb_array_elements(
       public.crm_costs_summary(date '2026-11-01')->'fixed'
     ) with ordinality as entry(value, ordinality)
+    where entry.value->>'name' like 'T10.3 %'
   ),
-  array['Banco de dados (Supabase)', 'Servidor (VPS)']::text[],
+  array['T10.3 database fixture', 'T10.3 server fixture']::text[],
   'fixed costs follow sort_order then name'
 );
 select ok(
