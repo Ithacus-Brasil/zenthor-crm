@@ -44,10 +44,10 @@ type FixedCost = {
   currency: string;
 };
 
-function formatDecimalInput(value: number) {
+function formatDecimalInput(value: number, maximumFractionDigits = 2) {
   return new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits,
   }).format(value);
 }
 
@@ -191,7 +191,9 @@ export function CrmCostsManager({
   settings: CostSettings;
 }) {
   const router = useRouter();
-  const [rate, setRate] = useState(formatDecimalInput(settings.usd_brl_rate));
+  const [rate, setRate] = useState(
+    formatDecimalInput(settings.usd_brl_rate, 4),
+  );
   const [budget, setBudget] = useState(
     formatDecimalInput(settings.ai_budget_usd),
   );
@@ -205,7 +207,7 @@ export function CrmCostsManager({
   const [deletePending, startDelete] = useTransition();
 
   useEffect(() => {
-    setRate(formatDecimalInput(settings.usd_brl_rate));
+    setRate(formatDecimalInput(settings.usd_brl_rate, 4));
     setBudget(formatDecimalInput(settings.ai_budget_usd));
   }, [settings.ai_budget_usd, settings.usd_brl_rate]);
 

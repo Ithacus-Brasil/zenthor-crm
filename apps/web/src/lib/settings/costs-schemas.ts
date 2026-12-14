@@ -10,8 +10,39 @@ function localizedAmount(message: string) {
     .transform((value) => parseBRL(value) ?? 0);
 }
 
+function parseUsdBrlRate(value: string): number | null {
+  const normalized = value
+    .trim()
+    .replace(/^R\$\s*/i, '')
+    .trim();
+  if (!normalized) return null;
+
+  const decimal = normalized.match(/([,.])(\d+)$/);
+  const integerPart = decimal
+    ? normalized.slice(0, -decimal[0].length)
+    : normalized;
+  const fraction = decimal?.[2];
+
+  if (fraction && fraction.length > 4) return null;
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(integerPart)) return null;
+
+  const amount = `${integerPart.replaceAll('.', '')}${
+    fraction ? `.${fraction}` : ''
+  }`;
+  const parsed = Number(amount);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function localizedRate(message: string) {
+  return z
+    .string()
+    .trim()
+    .refine((value) => parseUsdBrlRate(value) !== null, message)
+    .transform((value) => parseUsdBrlRate(value) ?? 0);
+}
+
 export const costSettingsFormSchema = z.object({
-  usd_brl_rate: localizedAmount(ptBR.settings.costs.invalidRate).refine(
+  usd_brl_rate: localizedRate(ptBR.settings.costs.invalidRate).refine(
     (value) => value > 0 && value <= 100,
     ptBR.settings.costs.invalidRate,
   ),

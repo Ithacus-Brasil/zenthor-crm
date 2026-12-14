@@ -90,6 +90,18 @@ describe('CRM cost settings actions', () => {
     expect(mocks.revalidatePath).toHaveBeenNthCalledWith(2, '/painel');
   });
 
+  it('accepts four-decimal exchange rates with comma or dot separators', async () => {
+    for (const rate of ['5,4321', '5.4321', 'R$ 5,4321']) {
+      await expect(
+        saveCostSettingsAction(null, costSettingsForm({ usd_brl_rate: rate })),
+      ).resolves.toEqual({ ok: true });
+      expect(mocks.upsert).toHaveBeenLastCalledWith(
+        expect.objectContaining({ usd_brl_rate: 5.4321 }),
+        { onConflict: 'id' },
+      );
+    }
+  });
+
   it('denies users without costs.manage before creating a client', async () => {
     mocks.getCurrentUser.mockResolvedValue({
       id: 'seller-1',
@@ -107,6 +119,12 @@ describe('CRM cost settings actions', () => {
       saveCostSettingsAction(
         null,
         costSettingsForm({ usd_brl_rate: '100,01' }),
+      ),
+    ).resolves.toEqual({ error: ptBR.settings.costs.invalidRate });
+    await expect(
+      saveCostSettingsAction(
+        null,
+        costSettingsForm({ usd_brl_rate: '5,43219' }),
       ),
     ).resolves.toEqual({ error: ptBR.settings.costs.invalidRate });
     await expect(
