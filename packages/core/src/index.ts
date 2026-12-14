@@ -37,3 +37,4 @@ export {
   type ForecastStep,
   type FunnelCounts,
 } from './forecast.js';
+export { crmCostSummary, type FixedCost } from './costs.js';
