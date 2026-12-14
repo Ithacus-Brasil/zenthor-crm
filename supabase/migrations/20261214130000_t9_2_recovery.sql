@@ -570,3 +570,50 @@ revoke all on function public.process_back_in_stock(uuid, uuid)
 from public, anon, authenticated;
 grant execute on function public.process_back_in_stock(uuid, uuid)
 to service_role;
+
+create or replace function public.cancel_lost_contact_follow_up_tasks()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  old_stage_kind public.stage_system_kind;
+  new_stage_kind public.stage_system_kind;
+begin
+  select stage.system_kind
+  into old_stage_kind
+  from public.pipeline_stages as stage
+  where stage.id = old.stage_id;
+
+  select stage.system_kind
+  into new_stage_kind
+  from public.pipeline_stages as stage
+  where stage.id = new.stage_id;
+
+  if old_stage_kind = 'lost'::public.stage_system_kind
+    and new_stage_kind is distinct from 'lost'::public.stage_system_kind
+  then
+    update public.tasks
+    set status = 'cancelled'::public.task_status
+    where contact_id = new.id
+      and status = 'open'::public.task_status
+      and origin in (
+        'recovery'::public.task_origin,
+        'back_in_stock'::public.task_origin
+      );
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.cancel_lost_contact_follow_up_tasks()
+from public, anon, authenticated;
+
+drop trigger if exists contacts_cancel_lost_follow_up_tasks
+on public.contacts;
+create trigger contacts_cancel_lost_follow_up_tasks
+after update of stage_id on public.contacts
+for each row
+execute function public.cancel_lost_contact_follow_up_tasks();

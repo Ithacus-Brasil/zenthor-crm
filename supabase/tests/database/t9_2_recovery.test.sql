@@ -1220,5 +1220,239 @@ select lives_ok(
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  model_interest_id,
+  lost_reason_id,
+  lost_at,
+  lost_variant_id,
+  lost_back_in_stock_alert
+)
+values
+  (
+    '00000000-0000-0000-0000-000000009266',
+    'Leaving Lost For Won',
+    '+5511987659266',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'user',
+    '00000000-0000-0000-0000-000000009201',
+    '00000000-0000-0000-0000-000000009211',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009221',
+    true
+  ),
+  (
+    '00000000-0000-0000-0000-000000009267',
+    'Leaving Lost For Negotiation',
+    '+5511987659267',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'user',
+    '00000000-0000-0000-0000-000000009201',
+    '00000000-0000-0000-0000-000000009211',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009221',
+    true
+  );
+
+insert into public.tasks (
+  id,
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at,
+  priority,
+  status,
+  origin,
+  variant_id,
+  dedupe_key
+)
+values
+  (
+    '00000000-0000-0000-0000-000000009291',
+    'Open recovery task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'normal',
+    'open',
+    'recovery',
+    null,
+    't9_2_cancel:won:recovery'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009292',
+    'Open restock task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'high',
+    'open',
+    'back_in_stock',
+    '00000000-0000-0000-0000-000000009221',
+    't9_2_cancel:won:back_in_stock'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009293',
+    'Open manual task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'normal',
+    'open',
+    'manual',
+    null,
+    't9_2_cancel:won:manual'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009294',
+    'Open cadence task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'normal',
+    'open',
+    'cadence',
+    null,
+    't9_2_cancel:won:cadence'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009295',
+    'Done recovery task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'normal',
+    'done',
+    'recovery',
+    null,
+    't9_2_cancel:won:done_recovery'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009296',
+    'Done restock task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009266',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'high',
+    'done',
+    'back_in_stock',
+    '00000000-0000-0000-0000-000000009221',
+    't9_2_cancel:won:done_back_in_stock'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009297',
+    'Negotiation recovery task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009267',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'normal',
+    'open',
+    'recovery',
+    null,
+    't9_2_cancel:negotiation:recovery'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009298',
+    'Negotiation restock task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009267',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'high',
+    'open',
+    'back_in_stock',
+    '00000000-0000-0000-0000-000000009221',
+    't9_2_cancel:negotiation:back_in_stock'
+  );
+
+update public.contacts
+set stage_id = (
+  select id
+  from public.pipeline_stages
+  where system_kind = 'won'
+)
+where id = '00000000-0000-0000-0000-000000009266';
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.tasks
+    where contact_id = '00000000-0000-0000-0000-000000009266'
+      and origin in (
+        'recovery'::public.task_origin,
+        'back_in_stock'::public.task_origin
+      )
+      and status = 'cancelled'::public.task_status
+  ),
+  2,
+  'moving a lost contact to Won cancels open recovery and restock tasks'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.tasks
+    where id in (
+      '00000000-0000-0000-0000-000000009293',
+      '00000000-0000-0000-0000-000000009294'
+    )
+      and status = 'open'::public.task_status
+  ),
+  2,
+  'moving a lost contact to Won leaves other task origins open'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.tasks
+    where id in (
+      '00000000-0000-0000-0000-000000009295',
+      '00000000-0000-0000-0000-000000009296'
+    )
+      and status = 'done'::public.task_status
+  ),
+  2,
+  'moving a lost contact to Won leaves completed tasks done'
+);
+
+update public.contacts
+set stage_id = (
+  select id
+  from public.pipeline_stages
+  where system_kind = 'negotiating'
+)
+where id = '00000000-0000-0000-0000-000000009267';
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.tasks
+    where contact_id = '00000000-0000-0000-0000-000000009267'
+      and origin in (
+        'recovery'::public.task_origin,
+        'back_in_stock'::public.task_origin
+      )
+      and status = 'cancelled'::public.task_status
+  ),
+  2,
+  'moving a lost contact to negotiating cancels recovery and restock tasks'
+);
+
 select * from finish();
 rollback;
