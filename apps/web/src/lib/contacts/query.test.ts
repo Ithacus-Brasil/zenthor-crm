@@ -6,10 +6,12 @@ import { buildContactsQuery } from './query';
 
 function makeQuery() {
   const query = {
+    is: vi.fn(),
     not: vi.fn(),
     or: vi.fn(),
     order: vi.fn(),
   };
+  query.is.mockReturnValue(query);
   query.not.mockReturnValue(query);
   query.or.mockReturnValue(query);
   query.order.mockReturnValue(query);
@@ -47,5 +49,16 @@ describe('buildContactsQuery', () => {
       expect.stringContaining('name.ilike.'),
     );
     expect(query.not).not.toHaveBeenCalled();
+  });
+
+  it('excludes anonymized contacts from work pickers', () => {
+    const { query, supabase } = makeQuery();
+
+    buildContactsQuery(supabase, {
+      currentUserId: '11111111-1111-4111-8111-111111111111',
+      excludeAnonymized: true,
+    });
+
+    expect(query.is).toHaveBeenCalledWith('anonymized_at', null);
   });
 });

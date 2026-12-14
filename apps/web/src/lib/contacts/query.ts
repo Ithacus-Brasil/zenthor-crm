@@ -9,6 +9,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 export type ContactQueryFilters = ContactFilters & {
   currentUserId: string;
+  excludeAnonymized?: boolean;
 };
 
 const contactFields =
@@ -35,6 +36,10 @@ export function buildContactsQuery(
     query = query.not('anonymized_at', 'is', null);
   } else if (filters.q) {
     query = query.or(buildSearchClauses(filters.q).join(','));
+  }
+
+  if (filters.excludeAnonymized) {
+    query = query.is('anonymized_at', null);
   }
 
   if (filters.etapa === 'fora') {

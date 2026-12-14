@@ -63,6 +63,7 @@ export async function searchVisitContactsAction(
     const { data, error } = await buildContactsQuery(supabase, {
       currentUserId: user.id,
       q: search,
+      excludeAnonymized: true,
     }).range(offset, offset + pageSize - 1);
     if (error) {
       return { contacts: [], error: 'Não foi possível buscar contatos.' };

@@ -40,6 +40,7 @@ export async function searchTaskContactsAction(
   const { data, error } = await buildContactsQuery(supabase, {
     currentUserId: user.id,
     q: search,
+    excludeAnonymized: true,
   }).limit(20);
   if (error)
     return { contacts: [], error: 'Não foi possível buscar contatos.' };

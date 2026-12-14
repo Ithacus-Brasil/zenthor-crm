@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { updateTaskStatusesAction } from './actions';
+import {
+  searchTaskContactsAction,
+  updateTaskStatusesAction,
+} from './actions';
 
 const mocks = vi.hoisted(() => {
   const query = {
@@ -7,11 +10,16 @@ const mocks = vi.hoisted(() => {
     select: vi.fn(),
     update: vi.fn(),
   };
+  const pickerQuery = {
+    limit: vi.fn(),
+  };
 
   return {
+    buildContactsQuery: vi.fn(),
     createClient: vi.fn(),
     from: vi.fn(),
     getCurrentUser: vi.fn(),
+    pickerQuery,
     query,
     revalidatePath: vi.fn(),
   };
@@ -28,6 +36,9 @@ vi.mock('@/lib/auth/current-user', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createClient: mocks.createClient,
 }));
+vi.mock('@/lib/contacts/query', () => ({
+  buildContactsQuery: mocks.buildContactsQuery,
+}));
 
 describe('updateTaskStatusesAction', () => {
   beforeEach(() => {
@@ -39,8 +50,22 @@ describe('updateTaskStatusesAction', () => {
     mocks.query.update.mockReturnValue(mocks.query);
     mocks.query.in.mockReturnValue(mocks.query);
     mocks.query.select.mockResolvedValue({ data: [], error: null });
+    mocks.pickerQuery.limit.mockResolvedValue({ data: [], error: null });
+    mocks.buildContactsQuery.mockReturnValue(mocks.pickerQuery);
     mocks.from.mockReturnValue(mocks.query);
     mocks.createClient.mockResolvedValue({ from: mocks.from });
+  });
+
+  it('excludes anonymized contacts from task pickers', async () => {
+    await expect(searchTaskContactsAction('Maria')).resolves.toEqual({
+      contacts: [],
+    });
+
+    expect(mocks.buildContactsQuery).toHaveBeenCalledWith(expect.anything(), {
+      currentUserId: 'seller-1',
+      q: 'Maria',
+      excludeAnonymized: true,
+    });
   });
 
   it('returns the ids updated when only part of a group is visible', async () => {

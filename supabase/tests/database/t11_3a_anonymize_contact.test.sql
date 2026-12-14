@@ -673,6 +673,38 @@ select ok(
   ),
   'contact is opted out, paused, and timestamped'
 );
+select ok(
+  pg_temp.t11_3a_sqlstate_is(
+    $$insert into public.visits (
+        id, contact_id, seller_id, starts_at
+      )
+      values (
+        '00000000-0000-0000-0000-000000013072',
+        '00000000-0000-0000-0000-000000013021',
+        '00000000-0000-0000-0000-000000013001',
+        pg_catalog.now() + interval '3 days'
+      )$$,
+    '23514'
+  ),
+  'visits cannot be created for anonymized contacts'
+);
+select ok(
+  pg_temp.t11_3a_sqlstate_is(
+    $$insert into public.tasks (
+        id, title, type, contact_id, assignee_id, due_at
+      )
+      values (
+        '00000000-0000-0000-0000-000000013092',
+        'Private new task',
+        'whatsapp',
+        '00000000-0000-0000-0000-000000013021',
+        '00000000-0000-0000-0000-000000013001',
+        pg_catalog.now() + interval '1 day'
+      )$$,
+    '23514'
+  ),
+  'tasks cannot be created for anonymized contacts'
+);
 select is(
   (
     select pg_catalog.jsonb_build_object(

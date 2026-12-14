@@ -774,6 +774,41 @@ before insert on public.messages
 for each row
 execute function public.skip_anonymized_message_insert();
 
+create or replace function public.reject_anonymized_contact_work()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.contact_id is not null and exists (
+    select 1
+    from public.contacts as contact
+    where contact.id = new.contact_id
+      and contact.anonymized_at is not null
+  ) then
+    raise exception using
+      errcode = '23514',
+      message = 'Anonymized contacts cannot receive new work';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.reject_anonymized_contact_work()
+from public, anon, authenticated;
+
+create trigger visits_reject_anonymized_contact
+before insert or update of contact_id on public.visits
+for each row
+execute function public.reject_anonymized_contact_work();
+
+create trigger tasks_reject_anonymized_contact
+before insert or update of contact_id on public.tasks
+for each row
+execute function public.reject_anonymized_contact_work();
+
 revoke all on function public.anonymize_contact(uuid)
 from public, anon, authenticated;
 grant execute on function public.anonymize_contact(uuid)
