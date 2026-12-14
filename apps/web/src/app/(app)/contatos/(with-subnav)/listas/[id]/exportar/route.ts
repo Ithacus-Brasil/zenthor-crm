@@ -60,39 +60,13 @@ export async function GET(
   const contacts: SavedListExportContact[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
-      .rpc(
-        'list_contacts',
-        { p_filters: parsedFilters.data },
-        { count: 'exact' },
-      )
+      .rpc('list_contacts', { p_filters: parsedFilters.data })
+      .select('*, contact_tags(tag_id)')
       .range(offset, offset + pageSize - 1);
     if (error) return serverError();
 
     const page = data ?? [];
-    if (page.length > 0) {
-      const { data: contactTags, error: tagError } = await supabase
-        .from('contact_tags')
-        .select('contact_id, tag_id')
-        .in(
-          'contact_id',
-          page.map(({ id: contactId }) => contactId),
-        );
-      if (tagError) return serverError();
-
-      const tagsByContact = new Map<string, { tag_id: string }[]>();
-      for (const { contact_id, tag_id } of contactTags ?? []) {
-        const tags = tagsByContact.get(contact_id) ?? [];
-        tags.push({ tag_id });
-        tagsByContact.set(contact_id, tags);
-      }
-
-      contacts.push(
-        ...page.map((contact) => ({
-          ...contact,
-          contact_tags: tagsByContact.get(contact.id) ?? [],
-        })),
-      );
-    }
+    contacts.push(...page);
 
     if (page.length < pageSize) break;
   }

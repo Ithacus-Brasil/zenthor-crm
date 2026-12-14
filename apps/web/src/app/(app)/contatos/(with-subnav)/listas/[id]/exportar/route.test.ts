@@ -42,6 +42,7 @@ describe('saved-list CSV route', () => {
     const contactId = '550e8400-e29b-41d4-a716-446655440000';
     const contact = {
       id: contactId,
+      contact_tags: [{ tag_id: 'tag-1' }],
       name: 'Ana',
       phone_e164: null,
       city: 'Goiânia',
@@ -60,8 +61,9 @@ describe('saved-list CSV route', () => {
       created_at: '2026-06-01T12:00:00.000Z',
       updated_at: '2026-06-02T12:00:00.000Z',
     };
-    mocks.range.mockResolvedValue({ data: [contact], error: null, count: 1 });
-    mocks.rpc.mockReturnValue({ range: mocks.range });
+    mocks.range.mockResolvedValue({ data: [contact], error: null });
+    const select = vi.fn(() => ({ range: mocks.range }));
+    mocks.rpc.mockReturnValue({ select });
     const metadata: Record<string, unknown[]> = {
       pipeline_stages: [],
       profiles: [],
@@ -70,26 +72,21 @@ describe('saved-list CSV route', () => {
       tags: [{ id: 'tag-1', name: 'Interessado' }],
       lost_reasons: [{ id: 'reason-1', label: 'Preço' }],
     };
+    const from = vi.fn((table: string) => {
+      if (table === 'saved_lists') {
+        return query({
+          data: {
+            id: '770e8400-e29b-41d4-a716-446655440000',
+            name: 'Perdidos por preço · 60 dias',
+            filters: { cities: ['Goiânia'] },
+          },
+          error: null,
+        });
+      }
+      return query({ data: metadata[table] ?? [], error: null });
+    });
     mocks.createClient.mockResolvedValue({
-      from: (table: string) => {
-        if (table === 'saved_lists') {
-          return query({
-            data: {
-              id: '770e8400-e29b-41d4-a716-446655440000',
-              name: 'Perdidos por preço · 60 dias',
-              filters: { cities: ['Goiânia'] },
-            },
-            error: null,
-          });
-        }
-        if (table === 'contact_tags') {
-          return query({
-            data: [{ contact_id: contactId, tag_id: 'tag-1' }],
-            error: null,
-          });
-        }
-        return query({ data: metadata[table] ?? [], error: null });
-      },
+      from,
       rpc: mocks.rpc,
     });
 
@@ -110,15 +107,14 @@ describe('saved-list CSV route', () => {
     expect(body).toContain('Motivo de perda');
     expect(body).toContain('Retomada');
     expect(body).toContain('Preço');
+    expect(body).toContain('Interessado');
     expect(body).toContain('12/06/2026');
-    expect(mocks.rpc).toHaveBeenCalledWith(
-      'list_contacts',
-      {
-        p_filters: { cities: ['Goiânia'] },
-      },
-      { count: 'exact' },
-    );
+    expect(mocks.rpc).toHaveBeenCalledWith('list_contacts', {
+      p_filters: { cities: ['Goiânia'] },
+    });
+    expect(select).toHaveBeenCalledWith('*, contact_tags(tag_id)');
     expect(mocks.range).toHaveBeenCalledWith(0, 999);
+    expect(from).not.toHaveBeenCalledWith('contact_tags');
   });
 
   it('requires contacts.export', async () => {
