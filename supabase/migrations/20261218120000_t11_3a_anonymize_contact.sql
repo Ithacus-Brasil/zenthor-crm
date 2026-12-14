@@ -326,6 +326,7 @@ declare
   contact_record public.contacts%rowtype;
   contact_name text;
   conversation_ids uuid[] := array[]::uuid[];
+  message_ids uuid[] := array[]::uuid[];
   media_paths text[] := array[]::text[];
   sale_ids text[] := array[]::text[];
   v_anonymized_at timestamptz;
@@ -373,12 +374,88 @@ begin
     and message.media_path is not null;
 
   select coalesce(
+    pg_catalog.array_agg(message.id),
+    array[]::uuid[]
+  )
+  into message_ids
+  from public.messages as message
+  where message.conversation_id = any(conversation_ids);
+
+  select coalesce(
     pg_catalog.array_agg(sale.id::text),
     array[]::text[]
   )
   into sale_ids
   from public.sales as sale
   where sale.contact_id = p_contact_id;
+
+  delete from public.jobs as job
+  where job.status in (
+      'pending'::public.job_status,
+      'failed'::public.job_status
+    )
+    and (
+      (
+        job.type = 'ai.reply'
+        and exists (
+          select 1
+          from pg_catalog.unnest(conversation_ids) as conversation_id
+          where job.payload ->> 'conversationId' = conversation_id::text
+        )
+      )
+      or (
+        job.type = 'media.download'
+        and exists (
+          select 1
+          from pg_catalog.unnest(message_ids) as message_id
+          where job.payload ->> 'messageId' = message_id::text
+        )
+      )
+      or (
+        job.type = 'message.edit'
+        and exists (
+          select 1
+          from pg_catalog.unnest(message_ids) as message_id
+          where job.payload ->> 'message_id' = message_id::text
+        )
+      )
+    );
+
+  update public.jobs as job
+  set status = 'failed'::public.job_status,
+      attempts = job.max_attempts,
+      last_error = 'anonymized',
+      payload = '{}'::jsonb,
+      locked_at = null,
+      locked_by = null,
+      updated_at = pg_catalog.now()
+  where job.status = 'running'::public.job_status
+    and (
+      (
+        job.type = 'ai.reply'
+        and exists (
+          select 1
+          from pg_catalog.unnest(conversation_ids) as conversation_id
+          where job.payload ->> 'conversationId' = conversation_id::text
+        )
+      )
+      or (
+        job.type = 'media.download'
+        and exists (
+          select 1
+          from pg_catalog.unnest(message_ids) as message_id
+          where job.payload ->> 'messageId' = message_id::text
+        )
+      )
+      or (
+        job.type = 'message.edit'
+        and exists (
+          select 1
+          from pg_catalog.unnest(message_ids) as message_id
+          where job.payload ->> 'message_id' = message_id::text
+        )
+      )
+    );
 
   delete from public.messages as message
   where message.conversation_id = any(conversation_ids);
@@ -632,6 +709,70 @@ begin
   );
 end;
 $$;
+
+create or replace function public.neutralize_anonymized_ai_turn_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1
+    from public.conversations as conversation
+    join public.contacts as contact
+      on contact.id = conversation.contact_id
+    where conversation.id = new.conversation_id
+      and contact.anonymized_at is not null
+  ) then
+    new.input := '{}'::jsonb;
+    new.output := '{}'::jsonb;
+    new.tool_calls := '[]'::jsonb;
+    new.handoff := null;
+    new.error := null;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.neutralize_anonymized_ai_turn_insert()
+from public, anon, authenticated;
+
+create trigger ai_turns_neutralize_anonymized_contact_insert
+before insert on public.ai_turns
+for each row
+execute function public.neutralize_anonymized_ai_turn_insert();
+
+create or replace function public.skip_anonymized_message_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1
+    from public.conversations as conversation
+    join public.contacts as contact
+      on contact.id = conversation.contact_id
+    where conversation.id = new.conversation_id
+      and contact.anonymized_at is not null
+  ) then
+    return null;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.skip_anonymized_message_insert()
+from public, anon, authenticated;
+
+create trigger messages_anonymized_contact_insert_guard
+before insert on public.messages
+for each row
+execute function public.skip_anonymized_message_insert();
 
 revoke all on function public.anonymize_contact(uuid)
 from public, anon, authenticated;

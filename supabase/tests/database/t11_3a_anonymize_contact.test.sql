@@ -235,6 +235,85 @@ values (
   '00000000-0000-0000-0000-000000013051'
 );
 
+insert into public.jobs (
+  id,
+  type,
+  payload,
+  status,
+  attempts,
+  max_attempts,
+  last_error,
+  locked_at,
+  locked_by
+)
+values
+  (
+    '00000000-0000-0000-0000-000000013131',
+    'ai.reply',
+    '{"conversationId":"00000000-0000-0000-0000-000000013031","messageId":"00000000-0000-0000-0000-000000013051"}'::jsonb,
+    'pending',
+    0,
+    3,
+    null,
+    null,
+    null
+  ),
+  (
+    '00000000-0000-0000-0000-000000013132',
+    'media.download',
+    '{"messageId":"00000000-0000-0000-0000-000000013052","ref":{"provider":"fake","id":"image-1"},"mime":"image/jpeg"}'::jsonb,
+    'failed',
+    1,
+    3,
+    'previous failure',
+    null,
+    null
+  ),
+  (
+    '00000000-0000-0000-0000-000000013133',
+    'message.edit',
+    '{"message_id":"00000000-0000-0000-0000-000000013053","body":"Edited private text"}'::jsonb,
+    'pending',
+    0,
+    3,
+    null,
+    null,
+    null
+  ),
+  (
+    '00000000-0000-0000-0000-000000013134',
+    'ai.reply',
+    '{"conversationId":"00000000-0000-0000-0000-000000013031","messageId":"00000000-0000-0000-0000-000000013051"}'::jsonb,
+    'running',
+    1,
+    3,
+    null,
+    pg_catalog.now(),
+    't11_3a_test_worker'
+  ),
+  (
+    '00000000-0000-0000-0000-000000013135',
+    'media.download',
+    '{"messageId":"00000000-0000-0000-0000-000000013052","ref":{"provider":"fake","id":"image-1"},"mime":"image/jpeg"}'::jsonb,
+    'running',
+    1,
+    3,
+    null,
+    pg_catalog.now(),
+    't11_3a_test_worker'
+  ),
+  (
+    '00000000-0000-0000-0000-000000013136',
+    'message.edit',
+    '{"message_id":"00000000-0000-0000-0000-000000013053","body":"Edited private text"}'::jsonb,
+    'running',
+    1,
+    3,
+    null,
+    pg_catalog.now(),
+    't11_3a_test_worker'
+  );
+
 insert into public.ai_turns (
   id,
   conversation_id,
@@ -653,6 +732,35 @@ select is(
   0,
   'contact conversation messages are deleted'
 );
+insert into public.messages (
+  id,
+  conversation_id,
+  channel_id,
+  direction,
+  sender_kind,
+  body,
+  status,
+  wa_timestamp
+)
+values (
+  '00000000-0000-0000-0000-000000013055',
+  '00000000-0000-0000-0000-000000013031',
+  '00000000-0000-0000-0000-000000013011',
+  'in',
+  'contact',
+  'Late private inbound message',
+  'received',
+  pg_catalog.now()
+);
+select is(
+  (
+    select count(*)::integer
+    from public.messages
+    where id = '00000000-0000-0000-0000-000000013055'
+  ),
+  0,
+  'message inserts are skipped for anonymized conversations'
+);
 select is(
   (
     select quoted_message_id
@@ -700,6 +808,40 @@ select ok(
     where id = '00000000-0000-0000-0000-000000013061'
   ),
   'AI turn content is neutralised while its row remains'
+);
+insert into public.ai_turns (
+  id,
+  conversation_id,
+  mode,
+  input,
+  output,
+  tool_calls,
+  handoff,
+  model,
+  error
+)
+values (
+  '00000000-0000-0000-0000-000000013062',
+  '00000000-0000-0000-0000-000000013031',
+  'live',
+  '{"text":"Late private input"}'::jsonb,
+  '{"text":"Late private output"}'::jsonb,
+  '[{"name":"late private tool"}]'::jsonb,
+  '{"reason":"Late private handoff"}'::jsonb,
+  'gpt-test',
+  'Late private error'
+);
+select ok(
+  (
+    select input = '{}'::jsonb
+      and output = '{}'::jsonb
+      and tool_calls = '[]'::jsonb
+      and handoff is null
+      and error is null
+    from public.ai_turns
+    where id = '00000000-0000-0000-0000-000000013062'
+  ),
+  'late AI turns are neutralised on insert'
 );
 select is(
   (
@@ -957,6 +1099,38 @@ select is(
   ),
   '{"bucket":"media","paths":["00000000-0000-0000-0000-000000013031/one.jpg","00000000-0000-0000-0000-000000013031/two.jpg"]}'::jsonb,
   'media purge job contains distinct media paths'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.jobs
+    where id in (
+      '00000000-0000-0000-0000-000000013131',
+      '00000000-0000-0000-0000-000000013132',
+      '00000000-0000-0000-0000-000000013133'
+    )
+  ),
+  0,
+  'pending and failed content jobs are deleted'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.jobs
+    where id in (
+      '00000000-0000-0000-0000-000000013134',
+      '00000000-0000-0000-0000-000000013135',
+      '00000000-0000-0000-0000-000000013136'
+    )
+      and status = 'failed'::public.job_status
+      and last_error = 'anonymized'
+      and payload = '{}'::jsonb
+      and locked_at is null
+      and locked_by is null
+      and attempts = max_attempts
+  ),
+  3,
+  'running content jobs fail and clear their payload and lock'
 );
 
 set local role authenticated;

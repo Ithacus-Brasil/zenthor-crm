@@ -97,6 +97,55 @@ describe('handleMediaDownload', () => {
     );
   });
 
+  it('deletes the uploaded object when the message row is gone', async () => {
+    const server = createServer();
+    const requests: string[] = [];
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const address = server.address() as AddressInfo;
+    server.on('request', async (request, response) => {
+      requests.push(`${request.method} ${request.url}`);
+      request.resume();
+      await new Promise<void>((resolve) => request.on('end', resolve));
+      response.writeHead(200).end('{}');
+    });
+
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ conversation_id: conversationId }] })
+      .mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    const pool = { query } as unknown as Pool;
+    const provider = {
+      downloadMedia: vi
+        .fn()
+        .mockResolvedValue(Readable.from([Buffer.from('image bytes')])),
+    } as unknown as ChannelProvider;
+    const objectPath = `${conversationId}/${messageId}.png`;
+
+    try {
+      await handleMediaDownload(mediaJob(), {
+        logger: pino({ enabled: false }),
+        pool,
+        provider,
+        config: {
+          ...config,
+          SUPABASE_URL: `http://127.0.0.1:${address.port}`,
+        },
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+
+    expect(requests).toEqual([
+      `POST /storage/v1/object/media/${objectPath}`,
+      `DELETE /storage/v1/object/media/${objectPath}`,
+    ]);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
   it('marks over-limit media as too large without uploading', async () => {
     const { pool, query } = fakePool();
     const provider = {
