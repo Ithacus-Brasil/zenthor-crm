@@ -77,9 +77,7 @@ function FixedCostDialog({
   const [currency, setCurrency] = useState<'BRL' | 'USD'>('BRL');
   const action = useMemo(
     () =>
-      cost
-        ? updateFixedCostAction.bind(null, cost.id)
-        : createFixedCostAction,
+      cost ? updateFixedCostAction.bind(null, cost.id) : createFixedCostAction,
     [cost],
   );
   const [state, onSubmit, pending] = useFormAction(action);
@@ -113,9 +111,7 @@ function FixedCostDialog({
       open={open}
       subtitle={ptBR.settings.costs.fixedCostDescription}
       title={
-        cost
-          ? ptBR.settings.costs.editTitle
-          : ptBR.settings.costs.createTitle
+        cost ? ptBR.settings.costs.editTitle : ptBR.settings.costs.createTitle
       }
     >
       <form
@@ -199,8 +195,9 @@ export function CrmCostsManager({
   const [budget, setBudget] = useState(
     formatDecimalInput(settings.ai_budget_usd),
   );
-  const [settingsState, settingsOnSubmit, settingsPending] =
-    useFormAction(saveCostSettingsAction);
+  const [settingsState, settingsOnSubmit, settingsPending] = useFormAction(
+    saveCostSettingsAction,
+  );
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCost, setEditingCost] = useState<FixedCost | null>(null);
   const [deletingCost, setDeletingCost] = useState<FixedCost | null>(null);

@@ -195,7 +195,7 @@ export const ptBR = {
         qualified: string,
         median: string,
       ) =>
-          `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados), mediana até passar ${median}`,
+        `IA: ${handled} atendidos, ${handedOff} passados ao vendedor (${qualified} qualificados), mediana até passar ${median}`,
     },
     costs: {
       title: 'Custos do CRM',
@@ -220,8 +220,7 @@ export const ptBR = {
       fixed: 'FIXOS',
       emptyFixed: 'Nenhum custo fixo',
       manageFixed: 'Cadastre em Ajustes › Custos',
-      unpricedCalls: (count: string) =>
-        `${count} chamadas sem preço na tabela`,
+      unpricedCalls: (count: string) => `${count} chamadas sem preço na tabela`,
     },
     duration: {
       seconds: (seconds: number) => `${seconds} s`,
@@ -530,7 +529,8 @@ export const ptBR = {
         'Cadastre despesas recorrentes incluídas no total mensal do CRM.',
       noFixedCosts: 'Nenhum custo fixo cadastrado.',
       addFixedCost: 'Adicionar custo',
-      fixedCostDescription: 'Informe o nome, o valor mensal e a moeda do custo.',
+      fixedCostDescription:
+        'Informe o nome, o valor mensal e a moeda do custo.',
       fixedCostAdded: 'Custo fixo adicionado.',
       fixedCostSaved: 'Custo fixo salvo.',
       fixedCostDeleted: 'Custo fixo excluído.',
@@ -548,7 +548,8 @@ export const ptBR = {
       createTitle: 'Adicionar custo fixo',
       editTitle: 'Editar custo fixo',
       deleteTitle: 'Excluir custo fixo?',
-      deleteConfirm: 'Este custo fixo será removido e não poderá ser recuperado.',
+      deleteConfirm:
+        'Este custo fixo será removido e não poderá ser recuperado.',
       confirmDelete: 'Excluir',
       invalidName: 'Informe um nome de até 80 caracteres.',
       invalidAmount: 'Informe um valor igual ou maior que zero.',

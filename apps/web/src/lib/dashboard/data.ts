@@ -327,33 +327,33 @@ export async function loadDashboardPageData(
     lostStageResult,
     costsResult,
   ] = await Promise.all([
-      supabase.rpc('dashboard_metrics', {
-        p_from: range.from,
-        p_to: range.to,
-      }),
-      state.period === 'mes'
-        ? Promise.resolve(null)
-        : supabase.rpc('dashboard_metrics', {
-            p_from: monthRange.from,
-            p_to: monthRange.to,
-          }),
-      previousMonthRange
-        ? supabase.rpc('dashboard_metrics', {
-            p_from: previousMonthRange.from,
-            p_to: previousMonthRange.to,
-          })
-        : Promise.resolve(null),
-      supabase
-        .from('pipeline_stages')
-        .select('id')
-        .eq('system_kind', 'lost')
-        .maybeSingle(),
-      canManageCosts
-        ? supabase.rpc('crm_costs_summary', {
-            p_month: `${state.month}-01`,
-          })
-        : Promise.resolve(null),
-    ]);
+    supabase.rpc('dashboard_metrics', {
+      p_from: range.from,
+      p_to: range.to,
+    }),
+    state.period === 'mes'
+      ? Promise.resolve(null)
+      : supabase.rpc('dashboard_metrics', {
+          p_from: monthRange.from,
+          p_to: monthRange.to,
+        }),
+    previousMonthRange
+      ? supabase.rpc('dashboard_metrics', {
+          p_from: previousMonthRange.from,
+          p_to: previousMonthRange.to,
+        })
+      : Promise.resolve(null),
+    supabase
+      .from('pipeline_stages')
+      .select('id')
+      .eq('system_kind', 'lost')
+      .maybeSingle(),
+    canManageCosts
+      ? supabase.rpc('crm_costs_summary', {
+          p_month: `${state.month}-01`,
+        })
+      : Promise.resolve(null),
+  ]);
 
   if (periodResult.error || !periodResult.data) {
     throw new Error(ptBR.dashboard.loadError);

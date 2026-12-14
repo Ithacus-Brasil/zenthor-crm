@@ -10,10 +10,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  CrmCostsSummary,
-  DashboardMetrics,
-} from '@/lib/dashboard/data';
+import type { CrmCostsSummary, DashboardMetrics } from '@/lib/dashboard/data';
 import { DashboardPanel } from './dashboard-panel';
 
 const mocks = vi.hoisted(() => ({
@@ -212,9 +209,7 @@ describe('DashboardPanel', () => {
     expect(
       screen.getByText(/Primeira resposta: mediana 4 min · média 9 min/),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: 'Custos do CRM' }),
-    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Custos do CRM' })).toBeNull();
   });
 
   it('renders the admin CRM costs card with design-case values', () => {
@@ -232,9 +227,7 @@ describe('DashboardPanel', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('heading', { name: 'Custos do CRM' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Custos do CRM' })).toBeTruthy();
     expect(screen.getByText('Só admin')).toBeTruthy();
     expect(screen.getByText(/≈ R\$\s*294/)).toBeTruthy();
     expect(
@@ -244,13 +237,12 @@ describe('DashboardPanel', () => {
     expect(screen.getByText('Respostas da IA · 143 conversas')).toBeTruthy();
     expect(screen.getByText('Transcrição de áudios · 290 min')).toBeTruthy();
     expect(
-      within(screen.getByText('Respostas da IA · 143 conversas').parentElement!)
-        .getByText(/US\$\s*4,82/),
+      within(
+        screen.getByText('Respostas da IA · 143 conversas').parentElement!,
+      ).getByText(/US\$\s*4,82/),
     ).toBeTruthy();
     expect(screen.getByText('Custo médio por conversa')).toBeTruthy();
-    expect(
-      screen.getByText(/US\$\s*5,69 de 30 \(19%\)/),
-    ).toBeTruthy();
+    expect(screen.getByText(/US\$\s*5,69 de 30 \(19%\)/)).toBeTruthy();
     expect(screen.getByText('FIXOS')).toBeTruthy();
     expect(screen.getByText('Servidor (VPS)')).toBeTruthy();
     expect(screen.getByText('Banco de dados (Supabase)')).toBeTruthy();
@@ -276,9 +268,7 @@ describe('DashboardPanel', () => {
     );
 
     expect(screen.getByText('Total de novembro')).toBeTruthy();
-    expect(
-      screen.queryByText(/Previsto para novembro/),
-    ).toBeNull();
+    expect(screen.queryByText(/Previsto para novembro/)).toBeNull();
   });
 
   it('uses the warning token for an 80 percent monthly budget bar', () => {

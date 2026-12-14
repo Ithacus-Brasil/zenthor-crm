@@ -19,9 +19,7 @@ describe('crmCostSummary', () => {
     expect(summary.aiToDateBrl).toBeCloseTo(30.726);
     expect(summary.toDateBrl).toBeCloseTo(245.716);
     expect(summary.aiProjectedUsd).toBeCloseTo((5.69 * 31) / 12);
-    expect(summary.projectedBrl).toBeCloseTo(
-      214.99 + ((5.69 * 31) / 12) * 5.4,
-    );
+    expect(summary.projectedBrl).toBeCloseTo(214.99 + ((5.69 * 31) / 12) * 5.4);
   });
 
   it('projects the closed total for a past month', () => {

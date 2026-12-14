@@ -29,9 +29,7 @@ import {
 
 const costId = '00000000-0000-4000-8000-000000000501';
 
-function costSettingsForm(
-  overrides: Record<string, string> = {},
-): FormData {
+function costSettingsForm(overrides: Record<string, string> = {}): FormData {
   const formData = new FormData();
   formData.set('usd_brl_rate', '5,40');
   formData.set('ai_budget_usd', '30,00');
@@ -88,10 +86,7 @@ describe('CRM cost settings actions', () => {
       },
       { onConflict: 'id' },
     );
-    expect(mocks.revalidatePath).toHaveBeenNthCalledWith(
-      1,
-      '/ajustes/custos',
-    );
+    expect(mocks.revalidatePath).toHaveBeenNthCalledWith(1, '/ajustes/custos');
     expect(mocks.revalidatePath).toHaveBeenNthCalledWith(2, '/painel');
   });
 
@@ -124,9 +119,9 @@ describe('CRM cost settings actions', () => {
   });
 
   it('inserts a fixed cost with a localized amount', async () => {
-    await expect(
-      createFixedCostAction(null, fixedCostForm()),
-    ).resolves.toEqual({ ok: true });
+    await expect(createFixedCostAction(null, fixedCostForm())).resolves.toEqual(
+      { ok: true },
+    );
 
     expect(mocks.insert).toHaveBeenCalledWith({
       name: 'Supabase',
@@ -147,17 +142,18 @@ describe('CRM cost settings actions', () => {
     expect(mocks.insert).not.toHaveBeenCalled();
 
     await expect(
-      createFixedCostAction(
-        null,
-        fixedCostForm({ amount: '25.00' }),
-      ),
+      createFixedCostAction(null, fixedCostForm({ amount: '25.00' })),
     ).resolves.toEqual({ error: ptBR.settings.costs.invalidAmount });
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
   it('updates a fixed cost by id', async () => {
     await expect(
-      updateFixedCostAction(costId, null, fixedCostForm({ name: 'Hospedagem' })),
+      updateFixedCostAction(
+        costId,
+        null,
+        fixedCostForm({ name: 'Hospedagem' }),
+      ),
     ).resolves.toEqual({ ok: true });
 
     expect(mocks.update).toHaveBeenCalledWith({
