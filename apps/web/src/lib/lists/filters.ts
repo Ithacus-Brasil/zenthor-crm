@@ -33,7 +33,7 @@ export const savedListFiltersSchema = z
       .array(z.union([uuidSchema, z.enum(['none', 'ai'])]))
       .optional(),
     tag_ids: z.array(uuidSchema).optional(),
-    stage_ids: z.array(uuidSchema).optional(),
+    stage_ids: z.array(z.union([uuidSchema, z.literal('none')])).optional(),
     date_field: z.enum(['lost_at', 'created_at', 'last_inbound_at']).optional(),
     relative_days: z.number().int().min(1).max(3650).optional(),
     from: dateSchema.optional(),
@@ -181,9 +181,13 @@ export function listFiltersToChips(
   }
 
   for (const id of filters.stage_ids ?? []) {
+    const name =
+      id === 'none'
+        ? ptBR.contacts.fields.outsidePipeline
+        : labelFor(labels.stages, id);
     chips.push({
       key: `stage_ids:${id}`,
-      label: ptBR.contacts.savedListFilters.stage(labelFor(labels.stages, id)),
+      label: ptBR.contacts.savedListFilters.stage(name),
     });
   }
 
@@ -196,7 +200,9 @@ export function contactFiltersToListFilters(
 ): SavedListFilters {
   const result: SavedListFilters = {};
 
-  if (filters.etapa && filters.etapa !== 'fora') {
+  if (filters.etapa === 'fora') {
+    result.stage_ids = ['none'];
+  } else if (filters.etapa) {
     result.stage_ids = [filters.etapa];
   }
 

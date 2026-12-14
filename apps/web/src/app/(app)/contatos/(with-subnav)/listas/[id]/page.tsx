@@ -225,10 +225,16 @@ export default async function SavedListPage({
       value,
       label: name,
     })),
-    stages: (stagesResult.data ?? []).map(({ id: value, name }) => ({
-      value,
-      label: name,
-    })),
+    stages: [
+      {
+        value: 'none',
+        label: ptBR.contacts.fields.outsidePipeline,
+      },
+      ...(stagesResult.data ?? []).map(({ id: value, name }) => ({
+        value,
+        label: name,
+      })),
+    ],
   };
   const hasLoadError = [
     contactsResult.error,

@@ -18,7 +18,7 @@ describe('savedListFiltersSchema', () => {
         source_detail_ids: [id],
         assignee_ids: [id, 'none', 'ai'],
         tag_ids: [id],
-        stage_ids: [id],
+        stage_ids: [id, 'none'],
         date_field: 'lost_at',
         from: '2026-06-01',
         to: '2026-06-30',
@@ -109,6 +109,15 @@ describe('contactFiltersToListFilters', () => {
       ),
     ).toEqual({ assignee_ids: assigneeIds });
   });
+
+  it('maps outside-pipeline contacts to the stage sentinel', () => {
+    expect(
+      contactFiltersToListFilters(
+        { etapa: 'fora' },
+        '660e8400-e29b-41d4-a716-446655440000',
+      ),
+    ).toEqual({ stage_ids: ['none'] });
+  });
 });
 
 describe('listFiltersToChips', () => {
@@ -146,6 +155,15 @@ describe('listFiltersToChips', () => {
       {
         key: 'date',
         label: 'Criado entre: 01/06/2026 e 30/06/2026',
+      },
+    ]);
+  });
+
+  it('labels the outside-pipeline stage', () => {
+    expect(listFiltersToChips({ stage_ids: ['none'] })).toEqual([
+      {
+        key: 'stage_ids:none',
+        label: 'Etapa: Fora do pipeline',
       },
     ]);
   });

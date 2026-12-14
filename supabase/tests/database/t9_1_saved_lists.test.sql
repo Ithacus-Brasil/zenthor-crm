@@ -302,6 +302,10 @@ select ok(
   'an empty filter object is valid'
 );
 select ok(
+  public.saved_list_filters_valid('{"stage_ids":["none"]}'::jsonb),
+  'the outside-pipeline stage sentinel is valid'
+);
+select ok(
   not public.saved_list_filters_valid('{"unknown":true}'::jsonb),
   'unknown filter keys are rejected'
 );
@@ -701,6 +705,34 @@ select results_eq(
       ('91000000-0000-4000-8000-000000000003'::uuid)
   $$,
   'stage filters match the selected stage'
+);
+select results_eq(
+  $$
+    select id
+    from public.list_contacts(
+      jsonb_build_object(
+        'stage_ids',
+        jsonb_build_array(
+          'none',
+          (select id::text from public.pipeline_stages where system_kind = 'new_lead')
+        )
+      )
+    )
+    where id between
+      '91000000-0000-4000-8000-000000000001'::uuid
+      and '91000000-0000-4000-8000-000000000009'::uuid
+    order by id
+  $$,
+  $$
+    values
+      ('91000000-0000-4000-8000-000000000001'::uuid),
+      ('91000000-0000-4000-8000-000000000003'::uuid),
+      ('91000000-0000-4000-8000-000000000006'::uuid),
+      ('91000000-0000-4000-8000-000000000007'::uuid),
+      ('91000000-0000-4000-8000-000000000008'::uuid),
+      ('91000000-0000-4000-8000-000000000009'::uuid)
+  $$,
+  'stage filters OR the outside-pipeline sentinel with stage IDs'
 );
 select results_eq(
   $$

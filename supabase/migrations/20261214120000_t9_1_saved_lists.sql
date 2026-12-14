@@ -300,10 +300,17 @@ begin
           'lost_reason_ids',
           'product_ids',
           'source_detail_ids',
-          'tag_ids',
-          'stage_ids'
+          'tag_ids'
         ) and item_text !~
           '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+        then
+          return false;
+        end if;
+
+        if filter_key = 'stage_ids'
+          and item_text <> 'none'
+          and item_text !~
+            '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
         then
           return false;
         end if;
@@ -593,11 +600,21 @@ as $$
     )
     and (
       not (bounds.filters ? 'stage_ids')
+      or (
+        contact.stage_id is null
+        and 'none' in (
+          select value
+          from pg_catalog.jsonb_array_elements_text(
+            bounds.filters -> 'stage_ids'
+          ) as values_list(value)
+        )
+      )
       or contact.stage_id in (
         select value::uuid
         from pg_catalog.jsonb_array_elements_text(
           bounds.filters -> 'stage_ids'
         ) as values_list(value)
+        where value <> 'none'
       )
     )
     and (

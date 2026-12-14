@@ -94,4 +94,41 @@ describe('SavedListFilterEditor', () => {
       );
     });
   });
+
+  it('offers outside-pipeline contacts as a stage filter option', async () => {
+    vi.mocked(updateSavedListFiltersAction).mockResolvedValue({ ok: true });
+    render(
+      <SavedListFilterEditor
+        canEdit
+        filters={{}}
+        labels={{}}
+        listId="770e8400-e29b-41d4-a716-446655440000"
+        options={{
+          lostReasons: [],
+          products: [],
+          sourceDetails: [],
+          assignees: [],
+          tags: [],
+          stages: [{ value: 'none', label: 'Fora do pipeline' }],
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '+ Filtro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Etapa' }));
+
+    const option = screen.getByRole('option', {
+      name: 'Fora do pipeline',
+    }) as HTMLOptionElement;
+    expect(option).toBeTruthy();
+    option.selected = true;
+    fireEvent.change(screen.getByRole('listbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+
+    await waitFor(() => {
+      expect(updateSavedListFiltersAction).toHaveBeenCalledWith(
+        '770e8400-e29b-41d4-a716-446655440000',
+        { stage_ids: ['none'] },
+      );
+    });
+  });
 });
