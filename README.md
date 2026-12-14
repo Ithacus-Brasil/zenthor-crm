@@ -44,6 +44,8 @@ The web app is available at <http://localhost:3000>. Authentication requires the
 
 Schema changes must be made through versioned SQL migrations in `supabase/migrations`.
 
+The T11.1 migration enables `pg_cron` and schedules `zenthor-system-monitor` every minute. Postgres evaluates WhatsApp and worker health independently of the worker; outage and recovery notifications are in-app only while email delivery awaits a provider key (D-74).
+
 ## Local authentication
 
 1. Start the local stack with `pnpm db:start`.

@@ -80,6 +80,16 @@ This applies migrations through Supabase CLI 2.122.1 from the VPS, waits for the
 
 ## Health, logs, rollback, and DNS
 
+The T11.1 migration schedules the `zenthor-system-monitor` pg_cron job every minute. It checks for five-minute WhatsApp and active-worker outages in Postgres, so detection continues when the worker is down. It sends in-app outage and recovery notifications to active admins; email remains deferred under D-74. Inspect the single scheduled job with:
+
+```sql
+select jobname, schedule, command
+from cron.job
+where jobname = 'zenthor-system-monitor';
+```
+
+The migration unschedules an existing job with this name before creating it; do not add a second monitor job manually.
+
 ```sh
 cd /opt/zenthor/current/deploy
 docker compose --project-name zenthor --env-file .env -f compose.yml ps

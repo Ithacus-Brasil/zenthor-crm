@@ -48,6 +48,7 @@ _Last updated: 14/12/2026_
 - T10.1 — Dashboard metrics SQL, monthly targets, pgTAP coverage, generated types, and documentation complete.
 - T10.2 — Dashboard page, reverse-funnel forecast, monthly target editor, screenshot seed, and design comparisons complete.
 - T10.3 — Admin CRM cost summary and budget alert, Painel card, Ajustes › Custos management, notifications, and documentation complete.
+- T11.1 — Postgres/pg_cron health monitoring, admin-only Sistema page, in-app outage and recovery notifications, tests, and runbook complete; email delivery is deferred under D-74.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
@@ -66,6 +67,7 @@ _Last updated: 14/12/2026_
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
 | Test WhatsApp number + someone to scan the QR code | T4.3/T4.4 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |
+| Email provider key | Email alerts | Deferred under D-74 until a provider key is available |
 | Initial users (names, emails, roles) | T1.7 | Asked |
 
 Work continues locally (local Supabase + fake WhatsApp/LLM providers) while these are pending.
