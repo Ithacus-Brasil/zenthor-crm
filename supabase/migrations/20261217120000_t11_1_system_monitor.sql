@@ -179,7 +179,14 @@ begin
       from public.profiles as profile
       where profile.role_key = 'admin'
         and profile.active;
-    elsif not v_condition and v_active_since is not null then
+    elsif not v_condition
+      and v_active_since is not null
+      and (
+        v_alert_kind <> 'whatsapp_down'
+        or not v_channel_found
+        or v_channel_status = 'connected'::public.channel_status
+      )
+    then
       update public.system_alerts
       set
         active_since = null,

@@ -216,8 +216,64 @@ where id = (
   limit 1
 );
 
+update public.channels
+set status = 'disconnected'
+where id = (
+  select channel.id
+  from public.channels as channel
+  order by channel.created_at
+  limit 1
+);
+
+update public.channels
+set disconnected_since =
+  pg_catalog.transaction_timestamp() - interval '1 minute'
+where id = (
+  select channel.id
+  from public.channels as channel
+  order by channel.created_at
+  limit 1
+);
+
 select public.monitor_system_health(
   pg_catalog.transaction_timestamp() + interval '2 minutes'
+);
+
+select is(
+  (
+    select active_since
+    from public.system_alerts
+    where kind = 'whatsapp_down'
+  ),
+  pg_catalog.transaction_timestamp() - interval '6 minutes',
+  'a brief reconnect and disconnect keeps the WhatsApp alert active'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.notifications
+    where type = 'whatsapp_down'
+      and title = 'WhatsApp reconectado'
+      and created_at >= pg_catalog.transaction_timestamp()
+  ),
+  0,
+  'a brief reconnect and disconnect does not send a recovery notice'
+);
+
+update public.channels
+set
+  status = 'connected',
+  last_connected_at = pg_catalog.transaction_timestamp() + interval '2 minutes'
+where id = (
+  select channel.id
+  from public.channels as channel
+  order by channel.created_at
+  limit 1
+);
+
+select public.monitor_system_health(
+  pg_catalog.transaction_timestamp() + interval '3 minutes'
 );
 
 select is(
@@ -236,7 +292,7 @@ select is(
     from public.system_alerts
     where kind = 'whatsapp_down'
   ),
-  pg_catalog.transaction_timestamp() + interval '2 minutes',
+  pg_catalog.transaction_timestamp() + interval '3 minutes',
   'reconnection records the resolution time'
 );
 
