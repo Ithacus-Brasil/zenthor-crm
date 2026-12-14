@@ -13,6 +13,7 @@ import { loadContactTasks } from '@/lib/tasks/page-data';
 import type { ActivityLookups } from '@/lib/contacts/activities';
 import type { PipelineProductOption } from '@/lib/pipeline/page-data';
 import type { ContactFormProduct } from '@/components/contacts/contact-form';
+import type { VisitDialogData } from '@/lib/agenda/page-data';
 
 type ContactPageProps = {
   params: Promise<{ id: string }>;
@@ -21,6 +22,7 @@ type ContactPageProps = {
 
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type SaleRow = Database['public']['Tables']['sales']['Row'];
+type ContactRow = Database['public']['Tables']['contacts']['Row'];
 
 export default async function ContactPage({
   params,
@@ -38,10 +40,56 @@ export default async function ContactPage({
   }
 
   const supabase = await createClient();
+  const { data: contactMarker } = await supabase
+    .from('contacts')
+    .select('id, anonymized_at')
+    .eq('id', parsedId.data)
+    .maybeSingle();
+
+  if (!contactMarker) {
+    notFound();
+  }
+
+  if (contactMarker.anonymized_at) {
+    const contact = {
+      id: contactMarker.id,
+      anonymized_at: contactMarker.anonymized_at,
+    } as ContactRow;
+
+    return (
+      <ContactRecord
+        activities={[]}
+        activityLookups={{}}
+        availableTags={[]}
+        canClaim={false}
+        canAnonymize={false}
+        canReassign={false}
+        contact={contact}
+        currentLostReason={null}
+        currentLostVariant={null}
+        currentTags={[]}
+        formProducts={[]}
+        loadError={false}
+        lostReasons={[]}
+        products={[]}
+        profiles={[]}
+        sales={[]}
+        salesConversationId={null}
+        visitDialogData={{} as VisitDialogData}
+        nextVisit={null}
+        contactTasks={{ open: [], done: [] }}
+        showTagsNotice={false}
+        sourceDetails={[]}
+        stages={[]}
+        updateAction={updateContactAction.bind(null, contact.id)}
+      />
+    );
+  }
+
   const { data: contact } = await supabase
     .from('contacts')
     .select('*')
-    .eq('id', parsedId.data)
+    .eq('id', contactMarker.id)
     .maybeSingle();
 
   if (!contact) {

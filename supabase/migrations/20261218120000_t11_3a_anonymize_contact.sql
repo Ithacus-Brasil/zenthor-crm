@@ -415,11 +415,7 @@ begin
     and status = 'active'::public.cadence_run_status;
 
   update public.tasks
-  set title = case
-        when contact_name is not null and contact_name <> ''
-          then pg_catalog.replace(title, contact_name, 'Contato anonimizado')
-        else title
-      end,
+  set title = 'Tarefa de contato anonimizado',
       suggested_message = null,
       status = case
         when status = 'open'::public.task_status
@@ -474,15 +470,37 @@ begin
   perform pg_catalog.set_config('app.preserve_updated_at', 'off', true);
 
   update public.activities
-  set payload = payload - 'comment' - 'title' - 'text'
+  set payload = payload - array[
+        'comment',
+        'title',
+        'text',
+        'reason',
+        'reason_label',
+        'where',
+        'product_label',
+        'variant_color',
+        'from_name',
+        'to_name',
+        'notes',
+        'note',
+        'location',
+        'address',
+        'delivery_address',
+        'delivery_notes',
+        'cancel_reason',
+        'message',
+        'body',
+        'description',
+        'summary',
+        'name',
+        'phone_e164',
+        'wa_jid',
+        'city',
+        'lost_comment',
+        'ad_referral'
+      ]::text[]
   where contact_id = p_contact_id
-    and (
-      type in (
-        'lost'::public.activity_type,
-        'task_created'::public.activity_type,
-        'note'::public.activity_type
-      )
-    );
+    and payload <> '{}'::jsonb;
 
   update public.activities
   set payload = pg_catalog.jsonb_set(
@@ -496,6 +514,7 @@ begin
           'city',
           'notes',
           'lost_comment',
+          'lost_where',
           'ad_referral'
         ]::text[],
     false
@@ -506,22 +525,46 @@ begin
 
   update public.notifications as notification
   set title = pg_catalog.left(
-        pg_catalog.replace(notification.title, contact_name, 'Contato anonimizado'),
+        case
+          when contact_record.phone_e164 is not null then
+            pg_catalog.replace(
+              pg_catalog.replace(
+                case
+                  when contact_name is not null and contact_name <> ''
+                    then pg_catalog.replace(
+                      notification.title,
+                      contact_name,
+                      'Contato anonimizado'
+                    )
+                  else notification.title
+                end,
+                contact_record.phone_e164,
+                'Contato anonimizado'
+              ),
+              case
+                when contact_record.phone_e164 like '+%'
+                  then pg_catalog.substr(contact_record.phone_e164, 2)
+                else contact_record.phone_e164
+              end,
+              'Contato anonimizado'
+            )
+          when contact_name is not null and contact_name <> ''
+            then pg_catalog.replace(
+              notification.title,
+              contact_name,
+              'Contato anonimizado'
+            )
+          else notification.title
+        end,
         200
       ),
-      body = pg_catalog.left(
-        pg_catalog.replace(notification.body, contact_name, 'Contato anonimizado'),
-        500
-      )
-  where contact_name is not null
-    and contact_name <> ''
-    and (
-      notification.link like '%' || p_contact_id::text || '%'
-      or exists (
-        select 1
-        from pg_catalog.unnest(conversation_ids) as conversation_id
-        where notification.link like '%' || conversation_id::text || '%'
-      )
+      body = 'Contato anonimizado (LGPD).'
+  where notification.contact_id = p_contact_id
+    or notification.link like '%' || p_contact_id::text || '%'
+    or exists (
+      select 1
+      from pg_catalog.unnest(conversation_ids) as conversation_id
+      where notification.link like '%' || conversation_id::text || '%'
     );
 
   update public.audit_log

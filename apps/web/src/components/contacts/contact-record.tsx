@@ -696,6 +696,48 @@ export function ContactRecord({
   const [editing, setEditing] = useState(false);
   const [lostOpen, setLostOpen] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
+
+  if (contact.anonymized_at) {
+    return (
+      <div className="mx-auto max-w-[1280px] space-y-4">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-2 text-[13px] text-texto2"
+        >
+          <Link className="hover:text-marinho" href="/contatos">
+            Contatos
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span>{ptBR.contacts.anonymize.label}</span>
+        </nav>
+        <Card className="border-fio bg-branco p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold text-marinho">
+              {ptBR.contacts.anonymize.label}
+            </h1>
+            <Badge className="border-fio bg-fundo text-texto2">
+              {ptBR.contacts.anonymize.dateBadge(
+                formatDateBR(contact.anonymized_at),
+              )}
+            </Badge>
+          </div>
+        </Card>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {ptBR.contacts.anonymize.emptyCards.map((title) => (
+            <Card className="border-fio bg-branco p-5" key={title}>
+              <h2 className="text-[15px] font-semibold text-marinho">
+                {title}
+              </h2>
+              <p className="mt-3 text-[13px] text-texto2">
+                {ptBR.contacts.anonymize.emptyState}
+              </p>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   const currentStage = stages.find(({ id }) => id === contact.stage_id) ?? null;
   const isWon = currentStage?.system_kind === 'won';
   const isLost = currentStage?.system_kind === 'lost';
@@ -807,47 +849,6 @@ export function ContactRecord({
     if (result?.ok) setEditing(false);
     return result;
   };
-
-  if (contact.anonymized_at) {
-    return (
-      <div className="mx-auto max-w-[1280px] space-y-4">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-[13px] text-texto2"
-        >
-          <Link className="hover:text-marinho" href="/contatos">
-            Contatos
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span>{ptBR.contacts.anonymize.label}</span>
-        </nav>
-        <Card className="border-fio bg-branco p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-marinho">
-              {ptBR.contacts.anonymize.label}
-            </h1>
-            <Badge className="border-fio bg-fundo text-texto2">
-              {ptBR.contacts.anonymize.dateBadge(
-                formatDateBR(contact.anonymized_at),
-              )}
-            </Badge>
-          </div>
-        </Card>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {ptBR.contacts.anonymize.emptyCards.map((title) => (
-            <Card className="border-fio bg-branco p-5" key={title}>
-              <h2 className="text-[15px] font-semibold text-marinho">
-                {title}
-              </h2>
-              <p className="mt-3 text-[13px] text-texto2">
-                {ptBR.contacts.anonymize.emptyState}
-              </p>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-4">

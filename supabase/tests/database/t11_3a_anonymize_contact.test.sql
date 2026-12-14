@@ -377,19 +377,37 @@ values
   (
     '00000000-0000-0000-0000-000000013021',
     'lost',
-    '{"comment":"Comentário privado","reason_id":"fixture"}'::jsonb,
+    '{"comment":"Comentário privado","reason_id":"fixture","reason_label":"Motivo privado","where":"Localização privada"}'::jsonb,
     'user'
   ),
   (
     '00000000-0000-0000-0000-000000013021',
     'note',
-    '{"text":"Nota privada da atividade"}'::jsonb,
+    '{"text":"Nota privada da atividade","notes":"Observação privada","message":"Mensagem privada"}'::jsonb,
     'user'
   ),
   (
     '00000000-0000-0000-0000-000000013021',
     'field_changed',
-    '{"fields":{"name":{"from":"T11.3a Fresh Contact","to":null},"phone_e164":{"from":"+15550130001","to":null},"city":{"from":"Goiânia","to":null},"notes":{"from":"Observação privada","to":null},"status":{"from":"customer","to":"lead"}}}'::jsonb,
+    '{"fields":{"name":{"from":"T11.3a Fresh Contact","to":null},"phone_e164":{"from":"+15550130001","to":null},"city":{"from":"Goiânia","to":null},"notes":{"from":"Observação privada","to":null},"lost_where":{"from":"Endereço privado","to":null},"status":{"from":"customer","to":"lead"}}}'::jsonb,
+    'user'
+  ),
+  (
+    '00000000-0000-0000-0000-000000013021',
+    'visit_cancelled',
+    '{"visit_id":"00000000-0000-0000-0000-000000013071","reason":"Cancelamento com endereço privado"}'::jsonb,
+    'user'
+  ),
+  (
+    '00000000-0000-0000-0000-000000013021',
+    'won',
+    '{"product_label":"Modelo de teste","variant_color":"Cor privada","delivery_notes":"Entrega em endereço privado"}'::jsonb,
+    'user'
+  ),
+  (
+    '00000000-0000-0000-0000-000000013021',
+    'ai_handoff',
+    '{"conversation_id":"00000000-0000-0000-0000-000000013031","reason":"Mensagem privada de handoff","seller_id":"00000000-0000-0000-0000-000000013001"}'::jsonb,
     'user'
   );
 
@@ -409,6 +427,15 @@ values (
   'Ligar para T11.3a Fresh Contact',
   'Acompanhar T11.3a Fresh Contact.',
   '/contatos/00000000-0000-0000-0000-000000013021?conversa=00000000-0000-0000-0000-000000013031',
+  '00000000-0000-0000-0000-000000013021'
+),
+(
+  '00000000-0000-0000-0000-000000013122',
+  '00000000-0000-0000-0000-000000013003',
+  'handoff',
+  'Handoff para +15550130001 / 15550130001',
+  'Contato no telefone +15550130001 / 15550130001',
+  '/conversas?c=00000000-0000-0000-0000-000000013031',
   '00000000-0000-0000-0000-000000013021'
 );
 
@@ -703,7 +730,7 @@ select ok(
 select ok(
   (
     select status = 'cancelled'::public.task_status
-      and title = 'Ligar para Contato anonimizado'
+      and title = 'Tarefa de contato anonimizado'
       and suggested_message is null
     from public.tasks
     where id = '00000000-0000-0000-0000-000000013091'
@@ -752,10 +779,29 @@ select ok(
     select 1
     from public.activities
     where contact_id = '00000000-0000-0000-0000-000000013021'
-      and type = 'note'::public.activity_type
-      and payload ? 'text'
+      and payload ?| array[
+        'comment',
+        'title',
+        'text',
+        'reason',
+        'reason_label',
+        'where',
+        'product_label',
+        'variant_color',
+        'notes',
+        'note',
+        'location',
+        'address',
+        'delivery_address',
+        'delivery_notes',
+        'cancel_reason',
+        'message',
+        'body',
+        'description',
+        'summary'
+      ]
   ),
-  'free-text note activity is removed'
+  'free-text keys are removed from every activity type'
 );
 select is(
   (
@@ -770,6 +816,7 @@ select is(
         'city',
         'notes',
         'lost_comment',
+        'lost_where',
         'ad_referral'
       ], false)
   ),
@@ -801,8 +848,26 @@ select is(
     from public.notifications
     where id = '00000000-0000-0000-0000-000000013121'
   ),
-  'Acompanhar Contato anonimizado.',
+  'Contato anonimizado (LGPD).',
   'linked notification body is anonymised'
+);
+select is(
+  (
+    select title
+    from public.notifications
+    where id = '00000000-0000-0000-0000-000000013122'
+  ),
+  'Handoff para Contato anonimizado / Contato anonimizado',
+  'handoff notification phone formats are anonymised'
+);
+select is(
+  (
+    select body
+    from public.notifications
+    where id = '00000000-0000-0000-0000-000000013122'
+  ),
+  'Contato anonimizado (LGPD).',
+  'handoff notification body is replaced'
 );
 select is(
   (
