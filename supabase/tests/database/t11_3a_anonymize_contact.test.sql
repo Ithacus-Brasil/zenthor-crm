@@ -68,6 +68,8 @@ insert into public.contacts (
   wa_jid,
   city,
   stage_id,
+  assignee_kind,
+  assignee_user_id,
   source_type,
   model_interest_id,
   lost_comment,
@@ -82,6 +84,8 @@ values (
   '15550130001@s.whatsapp.net',
   'Goiânia',
   (select id from public.pipeline_stages where system_kind = 'new_lead'),
+  'user',
+  '00000000-0000-0000-0000-000000013001',
   'nets',
   '00000000-0000-0000-0000-000000013041',
   'Comentário de perda privado',
@@ -468,6 +472,15 @@ select ok(
   ),
   'seller cannot anonymise contacts'
 );
+select ok(
+  pg_temp.t11_3a_sqlstate_is(
+    $$update public.contacts
+      set anonymized_at = pg_catalog.now()
+      where id = '00000000-0000-0000-0000-000000013021'$$,
+    '23514'
+  ),
+  'seller cannot forge the anonymized timestamp'
+);
 
 select set_config(
   'request.jwt.claims',
@@ -513,6 +526,15 @@ select is(
   current_setting('test.t11_3a.result')::jsonb ->> 'anonymized',
   'true',
   'first anonymisation reports success'
+);
+select ok(
+  pg_temp.t11_3a_sqlstate_is(
+    $$update public.contacts
+      set name = 'T11.3a Tampered Name'
+      where id = '00000000-0000-0000-0000-000000013021'$$,
+    '23514'
+  ),
+  'anonymized contact identity cannot be edited'
 );
 select is(
   (current_setting('test.t11_3a.result')::jsonb ->> 'media_paths')::integer,
