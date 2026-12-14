@@ -49,6 +49,7 @@ _Last updated: 14/12/2026_
 - T10.2 — Dashboard page, reverse-funnel forecast, monthly target editor, screenshot seed, and design comparisons complete.
 - T10.3 — Admin CRM cost summary and budget alert, Painel card, Ajustes › Custos management, notifications, and documentation complete.
 - T11.1 — Postgres/pg_cron health monitoring, admin-only Sistema page, in-app outage and recovery notifications, tests, and runbook complete; email delivery is deferred under D-74.
+- T11.2 — Compose hardening, staging promotion guard, UTC deploy history, history-based rollback, release retention, deployment CI checks, Baileys pin test, and documentation complete. Worker redeploys without a new QR scan are covered by DB-backed auth state (`channel_auth_state`, `auth-state.test.ts`) and graceful lock release; a live check remains once the test number is connected on staging.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

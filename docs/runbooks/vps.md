@@ -78,6 +78,16 @@ SKIP_IMAGE_PULL=1 ./scripts/deploy.sh staging <sha>
 
 This applies migrations through Supabase CLI 2.122.1 from the VPS, waits for the Caddy, web, and worker healthchecks, and prunes dangling images. The worker starts with `CHANNEL_PROVIDER=baileys` and `WA_SYNC_FULL_HISTORY=false`; do not issue a WhatsApp connect command during staging setup.
 
+## Production deployment
+
+Before the first production deploy, provision the production Supabase project and configure its environment files as described in First-time setup; this is a T11.4 prerequisite. Do not deploy production while those values remain placeholders.
+
+Push the candidate commit to `main`. The Deploy workflow deploys each `main` push to staging. After it succeeds, confirm the same full 40-character SHA is recorded in `/opt/zenthor/state/staging.history`, then dispatch Deploy from `main` with `environment=production` and `ref=main`. Production uses the same commit that passed through staging.
+
+`deploy.sh production` refuses a SHA that is absent from the staging history. `ALLOW_UNSTAGED_PRODUCTION=1` is a break-glass override for a directly invoked deployment script; the Deploy workflow never sets it. Use it only when an exceptional production deployment is explicitly approved.
+
+Successful deployments append `<sha> <UTC ISO-8601 timestamp>` to `/opt/zenthor/state/staging.history` or `/opt/zenthor/state/production.history`. The state directory is mode `700` and history files are mode `600`. After a successful deploy, SHA-named release directories are retained only if they are the current target or among the last five distinct SHAs in either environment's history. Names that are not 7–40 lowercase hexadecimal characters are not removed.
+
 ## Health, logs, rollback, and DNS
 
 The T11.1 migration schedules the `zenthor-system-monitor` pg_cron job every minute. It checks for five-minute WhatsApp and active-worker outages in Postgres, so detection continues when the worker is down. It sends in-app outage and recovery notifications to active admins; email remains deferred under D-74. Inspect the single scheduled job with:
@@ -97,11 +107,17 @@ docker compose --project-name zenthor --env-file .env -f compose.yml logs -f cad
 docker compose --project-name zenthor --env-file .env -f compose.yml exec caddy wget -qO- http://web-staging:3000/api/health
 ```
 
-For rollback, point `/opt/zenthor/current` to the previous release if needed, then run its deploy script. Set `SKIP_IMAGE_PULL` to `1` when the previous image is already on the VPS, or `0` to pull it:
+All services use Docker's `json-file` log driver with a 10 MB maximum file size and five files. App containers drop all capabilities, enable `no-new-privileges`, use an init process, and are limited to 512 processes; Caddy retains only `NET_BIND_SERVICE` to bind its ports.
+
+For rollback, run the script for the target environment:
 
 ```sh
-SKIP_MIGRATIONS=1 SKIP_IMAGE_PULL=<0|1> /opt/zenthor/releases/<previous sha>/deploy/scripts/deploy.sh <env> <previous sha>
+cd /opt/zenthor/current/deploy
+./scripts/rollback.sh staging
+# or: ./scripts/rollback.sh production
 ```
+
+The script selects the most recent SHA distinct from the last history entry, repoints `/opt/zenthor/current`, and redeploys with migrations skipped. It defaults `SKIP_IMAGE_PULL=1` when rolling back to an image already present locally; set it to `0` to pull.
 
 Migrations are forward-only; a schema rollback requires a new forward migration. Pushes to `main` deploy staging only. Production deploys must use the Deploy GitHub Actions `workflow_dispatch` from `main` with `inputs.ref=main`; the current GitHub plan does not provide required environment reviewers.
 

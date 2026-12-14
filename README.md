@@ -78,4 +78,4 @@ After signing in, an administrator can manage store details, opening hours, and 
 
 ## Environments
 
-Staging / production — see [docs/ARCHITECTURE.md §8](docs/ARCHITECTURE.md#8-hosting-environments-deployment-d-03-d-07); details added in T1.7.
+Pushes to `main` deploy to staging; production is dispatched from `main` only after the same commit has deployed to staging successfully. See the [VPS runbook](docs/runbooks/vps.md) for promotion, rollback, release retention, and operational details, and [Architecture §8](docs/ARCHITECTURE.md#8-hosting-environments-deployment-d-03-d-07) for the environment overview.
