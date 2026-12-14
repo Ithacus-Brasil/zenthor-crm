@@ -4,23 +4,30 @@ select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 select ok(
-  pg_catalog.strpos(
-    pg_catalog.lower(
-      pg_catalog.pg_get_functiondef(
-        'public.process_back_in_stock(uuid,uuid)'::regprocedure
+  (
+    select
+      pg_catalog.strpos(
+        pg_catalog.lower(function_definition.source),
+        'for update of contact'
+      ) > 0
+      and pg_catalog.strpos(
+        pg_catalog.lower(function_definition.source),
+        'for update of contact'
+      ) < pg_catalog.strpos(
+        pg_catalog.lower(function_definition.source),
+        'for share'
       )
-    ),
-    'for update of contact'
-  ) > 0
-    and pg_catalog.strpos(
-      pg_catalog.lower(
-        pg_catalog.pg_get_functiondef(
-          'public.process_back_in_stock(uuid,uuid)'::regprocedure
-        )
-      ),
-      'for update of contact skip locked'
-    ) = 0,
-  'process_back_in_stock waits for eligible contact locks'
+      and pg_catalog.strpos(
+        pg_catalog.lower(function_definition.source),
+        'for update of contact skip locked'
+      ) = 0
+    from (
+      select pg_catalog.pg_get_functiondef(
+        'public.process_back_in_stock(uuid,uuid)'::regprocedure
+      ) as source
+    ) as function_definition
+  ),
+  'process_back_in_stock locks contacts before the variant without skipping'
 );
 
 select ok(

@@ -381,6 +381,18 @@ begin
     );
   end if;
 
+  perform contact.id
+  from public.contacts as contact
+  join public.pipeline_stages as stage
+    on stage.id = contact.stage_id
+  where stage.system_kind = 'lost'::public.stage_system_kind
+    and contact.lost_back_in_stock_alert
+    and contact.lost_variant_id = p_variant_id
+    and not contact.opt_out
+    and not contact.automations_paused
+  order by contact.id
+  for update of contact;
+
   select variant.*
   into variant_record
   from public.product_variants as variant
@@ -470,9 +482,8 @@ begin
           and task.variant_id = p_variant_id
           and task.origin = 'back_in_stock'::public.task_origin
           and task.status = 'open'::public.task_status
-      )
+    )
     order by contact.id
-    for update of contact
   ),
   inserted_tasks as (
     insert into public.tasks (
