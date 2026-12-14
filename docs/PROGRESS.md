@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 14/12/2026_
+_Last updated: 19/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -51,6 +51,8 @@ _Last updated: 14/12/2026_
 - T11.1 — Postgres/pg_cron health monitoring, admin-only Sistema page, in-app outage and recovery notifications, tests, and runbook complete; email delivery is deferred under D-74.
 - T11.2 — Compose hardening, staging promotion guard, UTC deploy history, history-based rollback, release retention, deployment CI checks, Baileys pin test, and documentation complete. Worker redeploys without a new QR scan are covered by DB-backed auth state (`channel_auth_state`, `auth-state.test.ts`) and graceful lock release; a live check remains once the test number is connected on staging.
 - T11.3a — Admin-only LGPD contact anonymisation, transactional data cleanup, retryable media purge, inbox/pipeline exclusion, tests, screenshots, and runbooks complete.
+- T11.3b — Weekly encrypted backups, successful local restore drill, seeded performance measurements, 100-ID batched loaders, and runbooks complete. The slower search RPC rewrite was removed.
+- T11.3 — All substeps complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

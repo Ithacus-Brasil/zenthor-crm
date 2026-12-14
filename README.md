@@ -46,6 +46,8 @@ Schema changes must be made through versioned SQL migrations in `supabase/migrat
 
 The T11.1 migration enables `pg_cron` and schedules `zenthor-system-monitor` every minute. Postgres evaluates WhatsApp and worker health independently of the worker; outage and recovery notifications are in-app only while email delivery awaits a provider key (D-74).
 
+See the [backup and restore runbook](docs/runbooks/backups.md) and [performance runbook](docs/runbooks/performance.md) for the T11.3 recovery and measurement procedures.
+
 ## Local authentication
 
 1. Start the local stack with `pnpm db:start`.
