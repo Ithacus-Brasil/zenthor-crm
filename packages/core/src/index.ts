@@ -32,3 +32,8 @@ export {
 } from './opening-hours.js';
 export { scrubSentryBreadcrumb, scrubSentryEvent } from './sentry-scrubber.js';
 export { planVisitConfirmations, type VisitConfirmation } from './visits.js';
+export {
+  reverseFunnelForecast,
+  type ForecastStep,
+  type FunnelCounts,
+} from './forecast.js';
