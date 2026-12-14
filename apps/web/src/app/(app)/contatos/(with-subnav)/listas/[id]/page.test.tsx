@@ -29,6 +29,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/app/(app)/contatos/listas/actions', () => ({
   deleteSavedListAction: vi.fn(),
+  prepareAssistedSendAction: vi.fn(),
   renameSavedListAction: vi.fn(),
   setSavedListSharedAction: vi.fn(),
   updateSavedListFiltersAction: vi.fn(),
@@ -147,6 +148,14 @@ describe('saved list detail page', () => {
     expect(screen.getByText('Atrasada', { exact: false })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '+ Filtro' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Exportar CSV' })).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem assistida' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(
+      screen.getByText(
+        'Mensagem assistida: o CRM abre a conversa de cada contato com a mensagem de retomada pronta. Você revisa e envia uma por uma. Nada é enviado em massa.',
+      ),
+    ).toBeTruthy();
   });
 });
