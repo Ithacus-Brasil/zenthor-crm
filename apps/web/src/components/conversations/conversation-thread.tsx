@@ -1397,6 +1397,7 @@ export function ConversationThread({
                 disabled={assistedSendPending}
                 onClick={onAssistedSkip}
                 type="button"
+                variant="secondary"
               >
                 {ptBR.conversations.assistedSend.skip}
               </Button>
@@ -1406,7 +1407,7 @@ export function ConversationThread({
                 disabled={assistedSendPending}
                 onClick={onEndAssistedRun}
                 type="button"
-                variant="secondary"
+                variant="ghost"
               >
                 {ptBR.conversations.assistedSend.end}
               </Button>
