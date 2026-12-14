@@ -1234,6 +1234,83 @@ select is(
 );
 
 reset role;
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  wa_jid,
+  stage_id
+)
+values (
+  '00000000-0000-0000-0000-000000013024',
+  'T11.3a Past Visit Contact',
+  '+15550130004',
+  '15550130004@s.whatsapp.net',
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+);
+insert into public.visits (
+  id,
+  contact_id,
+  seller_id,
+  starts_at
+)
+values (
+  '00000000-0000-0000-0000-000000013073',
+  '00000000-0000-0000-0000-000000013024',
+  '00000000-0000-0000-0000-000000013001',
+  pg_catalog.now() - interval '2 days'
+);
+insert into public.scheduled_messages (
+  id,
+  contact_id,
+  visit_id,
+  code,
+  scheduled_for
+)
+values (
+  '00000000-0000-0000-0000-000000013102',
+  '00000000-0000-0000-0000-000000013024',
+  '00000000-0000-0000-0000-000000013073',
+  'M5',
+  pg_catalog.now() - interval '1 day'
+);
+select is(
+  public.anonymize_contact(
+    '00000000-0000-0000-0000-000000013024'::uuid
+  ) ->> 'anonymized',
+  'true',
+  'contact with a past scheduled visit is anonymized'
+);
+select is(
+  (
+    select status::text
+    from public.visits
+    where id = '00000000-0000-0000-0000-000000013073'
+  ),
+  'cancelled',
+  'past scheduled visit is cancelled during anonymization'
+);
+select is(
+  (
+    select status::text || ':' || skip_reason
+    from public.scheduled_messages
+    where id = '00000000-0000-0000-0000-000000013102'
+  ),
+  'skipped:anonymized',
+  'past visit confirmation is skipped during anonymization'
+);
+set local role authenticated;
+select throws_ok(
+  $$
+    select public.mark_visit_no_show(
+      '00000000-0000-0000-0000-000000013073'
+    )
+  $$,
+  '22023',
+  'Visit is not scheduled',
+  'no-show on an anonymized past visit uses the existing not-scheduled error'
+);
+reset role;
 insert into public.contacts (id, name, phone_e164, wa_jid)
 values (
   '00000000-0000-0000-0000-000000013023',

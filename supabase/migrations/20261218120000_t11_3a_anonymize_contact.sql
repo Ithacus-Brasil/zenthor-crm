@@ -471,7 +471,6 @@ begin
   update public.visits
   set status = case
         when status = 'scheduled'::public.visit_status
-          and starts_at > v_anonymized_at
           then 'cancelled'::public.visit_status
         else status
       end,
