@@ -378,7 +378,7 @@ values (
   'test',
   pg_catalog.transaction_timestamp() - interval '10 minutes',
   pg_catalog.transaction_timestamp() - interval '6 minutes',
-  true,
+  false,
   0,
   0,
   'connected'
@@ -413,6 +413,39 @@ select is(
       and active
   ),
   'a worker outage sends one notification per active admin'
+);
+
+insert into public.worker_heartbeats (
+  worker_id,
+  app_env,
+  started_at,
+  last_beat_at,
+  has_lock,
+  queue_depth,
+  loop_lag_ms,
+  channel_status
+)
+values (
+  't11.1-system-monitor-standby',
+  'test',
+  pg_catalog.transaction_timestamp() - interval '10 minutes',
+  pg_catalog.transaction_timestamp(),
+  false,
+  0,
+  0,
+  'connected'
+);
+
+select public.monitor_system_health(pg_catalog.transaction_timestamp());
+
+select is(
+  (
+    select active_since
+    from public.system_alerts
+    where kind = 'worker_down'
+  ),
+  null::timestamptz,
+  'a fresh standby heartbeat prevents a worker-down alert'
 );
 
 select ok(

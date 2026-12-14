@@ -103,7 +103,7 @@ begin
 
   select
     count(*),
-    max(heartbeat.last_beat_at) filter (where heartbeat.has_lock)
+    max(heartbeat.last_beat_at)
   into v_heartbeat_count, v_last_worker_beat
   from public.worker_heartbeats as heartbeat;
 
