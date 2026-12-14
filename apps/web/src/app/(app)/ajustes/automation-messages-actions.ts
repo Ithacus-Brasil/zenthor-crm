@@ -45,7 +45,18 @@ const automationMessageSchema = z.discriminatedUnion('code', [
     at: m7TimingSchema,
   }),
   z.object({
+    code: z.literal('M10'),
+    enabled: z.enum(['true', 'false']).transform((value) => value === 'true'),
+    template: templateSchema,
+    at: m7TimingSchema,
+  }),
+  z.object({
     code: z.literal('M8'),
+    enabled: z.enum(['true', 'false']).transform((value) => value === 'true'),
+    template: templateSchema,
+  }),
+  z.object({
+    code: z.literal('M11'),
     enabled: z.enum(['true', 'false']).transform((value) => value === 'true'),
     template: templateSchema,
   }),
@@ -81,7 +92,7 @@ export async function updateAutomationMessageAction(
     code,
     enabled: getFormString(formData, 'enabled'),
     template: getFormString(formData, 'template'),
-    ...(code === 'M5' || code === 'M7'
+    ...(code === 'M5' || code === 'M7' || code === 'M10'
       ? { at: getFormString(formData, 'at') }
       : code === 'M6'
         ? { minutesBefore: getFormString(formData, 'minutesBefore') }
@@ -110,7 +121,7 @@ export async function updateAutomationMessageAction(
     }
     return {
       error:
-        code === 'M7'
+        code === 'M7' || code === 'M10'
           ? ptBR.settings.automations.invalidM7Time
           : code === 'M5'
             ? ptBR.settings.automations.invalidTime
@@ -133,15 +144,17 @@ export async function updateAutomationMessageAction(
   const timing =
     parsed.data.code === 'M7'
       ? { days_after: 1, at: parsed.data.at }
-      : parsed.data.code === 'M5'
+      : parsed.data.code === 'M10'
         ? { at: parsed.data.at }
-        : parsed.data.code === 'M6'
-          ? { minutes_before: parsed.data.minutesBefore }
-          : parsed.data.code === 'M9'
-            ? {
-                days: [parsed.data.day1, parsed.data.day2, parsed.data.day3],
-              }
-            : {};
+        : parsed.data.code === 'M5'
+          ? { at: parsed.data.at }
+          : parsed.data.code === 'M6'
+            ? { minutes_before: parsed.data.minutesBefore }
+            : parsed.data.code === 'M9'
+              ? {
+                  days: [parsed.data.day1, parsed.data.day2, parsed.data.day3],
+                }
+              : {};
   const supabase = await createClient();
   const { error } = await supabase.rpc('update_automation_message', {
     p_code: parsed.data.code,

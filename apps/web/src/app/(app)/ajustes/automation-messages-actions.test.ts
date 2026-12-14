@@ -188,6 +188,33 @@ describe('automation message settings actions', () => {
       p_template: 'Bom dia, {name}! {time}.',
       p_timing: { days: [1, 3, 7] },
     });
+
+    const invalidM10 = await updateAutomationMessageAction(
+      messageForm({ code: 'M10', at: '07:30' }),
+    );
+    expect(invalidM10?.error).toBe(ptBR.settings.automations.invalidM7Time);
+
+    const m10 = await updateAutomationMessageAction(
+      messageForm({ code: 'M10', at: '10:30' }),
+    );
+    expect(m10).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+      p_code: 'M10',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: { at: '10:30' },
+    });
+
+    const m11 = await updateAutomationMessageAction(
+      messageForm({ code: 'M11' }),
+    );
+    expect(m11).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+      p_code: 'M11',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: {},
+    });
   });
 
   it('rejects unordered M9 days and validates follow-up settings from 1 to 60', async () => {

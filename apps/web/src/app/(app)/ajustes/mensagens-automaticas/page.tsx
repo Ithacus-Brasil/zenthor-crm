@@ -26,7 +26,7 @@ export default async function AutomatedMessagesPage() {
     supabase
       .from('automation_messages')
       .select('code, enabled, template, timing')
-      .in('code', ['M5', 'M6', 'M7', 'M8', 'M9']),
+      .in('code', ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11']),
     supabase
       .from('store_settings')
       .select('store_name')
@@ -38,10 +38,13 @@ export default async function AutomatedMessagesPage() {
   const m7 = automationResult.data?.find(({ code }) => code === 'M7');
   const m8 = automationResult.data?.find(({ code }) => code === 'M8');
   const m9 = automationResult.data?.find(({ code }) => code === 'M9');
+  const m10 = automationResult.data?.find(({ code }) => code === 'M10');
+  const m11 = automationResult.data?.find(({ code }) => code === 'M11');
   const m5Timing = timingObject(m5?.timing);
   const m6Timing = timingObject(m6?.timing);
   const m7Timing = timingObject(m7?.timing);
   const m9Timing = timingObject(m9?.timing);
+  const m10Timing = timingObject(m10?.timing);
   const m9Days = Array.isArray(m9Timing.days)
     ? m9Timing.days.filter(
         (day): day is number =>
@@ -102,6 +105,15 @@ export default async function AutomatedMessagesPage() {
             m9?.template ??
             'Oi, {name}! Passando para saber se ficou alguma dúvida sobre a {model}. Se quiser, separo uma para você testar na loja. A gente atende de segunda a sábado.',
           days: m9Days.length === 3 ? m9Days : [1, 3, 7],
+        }}
+        m10={{
+          enabled: m10?.enabled ?? false,
+          template: m10?.template ?? ptBR.settings.automations.m10Template,
+          at: typeof m10Timing.at === 'string' ? m10Timing.at : '10:00',
+        }}
+        m11={{
+          enabled: m11?.enabled ?? false,
+          template: m11?.template ?? ptBR.settings.automations.m11Template,
         }}
         storeName={storeResult.data?.store_name ?? 'Zenthor EV'}
       />

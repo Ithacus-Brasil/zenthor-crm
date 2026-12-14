@@ -1,7 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
+import Link from 'next/link';
 import { InfoStrip } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -36,6 +43,8 @@ export type AutomationMessageSettingsData = {
   m7: { enabled: boolean; template: string; at: string };
   m8: { enabled: boolean; template: string };
   m9: { enabled: boolean; template: string; days: number[] };
+  m10: { enabled: boolean; template: string; at: string };
+  m11: { enabled: boolean; template: string };
   autoLostDays: number;
 };
 
@@ -302,7 +311,7 @@ function MessageCard({
 }
 
 type SuggestedMessageCardProps = {
-  code: 'M7' | 'M8';
+  code: 'M7' | 'M8' | 'M10' | 'M11';
   enabled: boolean;
   template: string;
   at?: string;
@@ -327,13 +336,33 @@ function SuggestedMessageCard({
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const unknownVariables = unknownQuickReplyVariables(template);
-  const isPostVisit = code === 'M7';
-  const title = isPostVisit
-    ? ptBR.settings.automations.m7Title
-    : ptBR.settings.automations.m8Title;
-  const helper = isPostVisit
-    ? ptBR.settings.automations.m7Info
-    : ptBR.settings.automations.m8Info;
+  const hasTiming = code === 'M7' || code === 'M10';
+  const title =
+    code === 'M7'
+      ? ptBR.settings.automations.m7Title
+      : code === 'M8'
+        ? ptBR.settings.automations.m8Title
+        : code === 'M10'
+          ? ptBR.settings.automations.m10Title
+          : ptBR.settings.automations.m11Title;
+  const helper: ReactNode =
+    code === 'M7' ? (
+      ptBR.settings.automations.m7Info
+    ) : code === 'M8' ? (
+      ptBR.settings.automations.m8Info
+    ) : code === 'M10' ? (
+      <>
+        {ptBR.settings.automations.m10InfoPrefix}
+        <Link
+          className="font-semibold underline underline-offset-2"
+          href="/ajustes/motivos-de-perda"
+        >
+          {ptBR.settings.automations.m10InfoLink}
+        </Link>
+      </>
+    ) : (
+      ptBR.settings.automations.m11Info
+    );
   const dirty =
     enabled !== initialEnabled ||
     template !== initialTemplate ||
@@ -369,7 +398,7 @@ function SuggestedMessageCard({
     formData.set('code', code);
     formData.set('enabled', String(enabled));
     formData.set('template', template);
-    if (isPostVisit) formData.set('at', at);
+    if (hasTiming) formData.set('at', at);
     setError(null);
     setSaved(false);
     startTransition(() => {
@@ -406,10 +435,12 @@ function SuggestedMessageCard({
         </div>
       </div>
 
-      {isPostVisit ? (
+      {hasTiming ? (
         <div className="max-w-[260px] space-y-2">
-          <SettingsLabel htmlFor="automation-M7-timing">
-            {ptBR.settings.automations.time}
+          <SettingsLabel htmlFor={`automation-${code}-timing`}>
+            {code === 'M10'
+              ? ptBR.settings.automations.m10Timing
+              : ptBR.settings.automations.time}
           </SettingsLabel>
           <Select
             disabled={!canEdit || pending}
@@ -421,8 +452,12 @@ function SuggestedMessageCard({
             value={at}
           >
             <SelectTrigger
-              aria-label={ptBR.settings.automations.time}
-              id="automation-M7-timing"
+              aria-label={
+                code === 'M10'
+                  ? ptBR.settings.automations.m10Timing
+                  : ptBR.settings.automations.time
+              }
+              id={`automation-${code}-timing`}
             >
               <SelectValue />
             </SelectTrigger>
@@ -831,6 +866,8 @@ export function AutomationMessagesSettings({
   m7,
   m8,
   m9,
+  m10,
+  m11,
   autoLostDays,
 }: AutomationMessageSettingsData) {
   const router = useRouter();
@@ -971,6 +1008,21 @@ export function AutomationMessagesSettings({
             enabled={m9.enabled}
             storeName={storeName}
             template={m9.template}
+          />
+          <SuggestedMessageCard
+            at={m10.at}
+            canEdit={canEditTemplates}
+            code="M10"
+            enabled={m10.enabled}
+            storeName={storeName}
+            template={m10.template}
+          />
+          <SuggestedMessageCard
+            canEdit={canEditTemplates}
+            code="M11"
+            enabled={m11.enabled}
+            storeName={storeName}
+            template={m11.template}
           />
         </div>
       </section>

@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -61,6 +62,15 @@ const data: AutomationMessageSettingsData = {
     enabled: true,
     template: 'Olá, {name}! Ficou alguma dúvida sobre {model}?',
     days: [1, 3, 7],
+  },
+  m10: {
+    enabled: true,
+    template: 'Oi, {name}! Ainda procura a {model}?',
+    at: '10:00',
+  },
+  m11: {
+    enabled: true,
+    template: 'Oi, {name}! A {model} chegou na {store_name}.',
   },
   autoLostDays: 7,
 };
@@ -186,6 +196,62 @@ describe('AutomationMessagesSettings', () => {
         'Começa quando a loja foi a última a falar com um cliente em negociação. Para sozinho quando o cliente responde, quando uma visita é agendada ou quando as mensagens automáticas do contato são pausadas. Depois do último follow-up sem resposta, o negócio vai para Perdido com o motivo "Parou de responder".',
       ),
     ).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Retomada de perdido' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Volta ao estoque' }),
+    ).not.toBeNull();
+    expect(screen.getByLabelText('Horário da tarefa')).not.toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Motivos de perda' })
+        .getAttribute('href'),
+    ).toBe('/ajustes/motivos-de-perda');
+    expect(
+      screen.getByText(
+        '{model} é substituído pelo modelo e pela cor que voltaram ao estoque.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('saves M10 timing and M11 without timing through the server action', async () => {
+    mocks.updateMessage.mockResolvedValue({ ok: true });
+    render(<AutomationMessagesSettings {...data} />);
+
+    fireEvent.change(
+      screen.getByLabelText('Mensagem', {
+        selector: '#automation-M10-template',
+      }),
+      { target: { value: 'Oi, {name}! Ainda procura {model}?' } },
+    );
+    const m10Card = screen.getByRole('heading', {
+      name: 'Retomada de perdido',
+    }).parentElement!.parentElement!;
+    await act(async () => {
+      fireEvent.click(within(m10Card).getByRole('button', { name: 'Salvar' }));
+      await Promise.resolve();
+    });
+    const m10Form = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
+    expect(m10Form.get('code')).toBe('M10');
+    expect(m10Form.get('at')).toBe('10:00');
+
+    fireEvent.change(
+      screen.getByLabelText('Mensagem', {
+        selector: '#automation-M11-template',
+      }),
+      { target: { value: 'Oi, {name}! {model} chegou!' } },
+    );
+    const m11Card = screen.getByRole('heading', {
+      name: 'Volta ao estoque',
+    }).parentElement!.parentElement!;
+    await act(async () => {
+      fireEvent.click(within(m11Card).getByRole('button', { name: 'Salvar' }));
+      await Promise.resolve();
+    });
+    const m11Form = mocks.updateMessage.mock.calls[1]?.[0] as FormData;
+    expect(m11Form.get('code')).toBe('M11');
+    expect(m11Form.has('at')).toBe(false);
   });
 
   it('keeps suggested-message cards read-only without templates.edit', () => {
