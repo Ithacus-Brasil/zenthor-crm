@@ -1,6 +1,7 @@
 import type { JobHandler } from './runner.js';
 import { z } from 'zod';
 import { handleMediaDownload } from './media-download.js';
+import { handleMediaPurge } from './media-purge.js';
 import { handleMessageEdit } from './message-edit.js';
 import { handleAiReply } from './ai-reply.js';
 
@@ -27,6 +28,7 @@ export const handlers: Record<string, JobHandler> = {
     logger.info({ jobId: job.id }, 'system.ping handled');
   },
   'media.download': handleMediaDownload,
+  'media.purge': handleMediaPurge,
   'message.edit': handleMessageEdit,
   'ai.reply': handleAiReply,
   'inventory.back_in_stock': handleBackInStock,
