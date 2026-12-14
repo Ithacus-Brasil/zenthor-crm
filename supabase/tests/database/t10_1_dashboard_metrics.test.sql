@@ -1353,5 +1353,25 @@ select is(
   'updated monthly target is returned by dashboard metrics'
 );
 
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+
+select is(
+  (
+    select pg_catalog.count(*)
+    from public.audit_log as audit
+    where audit.table_name = 'monthly_targets'
+      and audit.record_id = (
+        select target.id::text
+        from public.monthly_targets as target
+        where target.month = date '2020-06-01'
+      )
+      and audit.action = 'update'
+  ),
+  1::bigint,
+  'monthly target updates create an audit_log row'
+);
+
 select * from finish();
 rollback;

@@ -28,7 +28,7 @@ The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'
 | `opening_hours` | `weekday smallint 0–6 U`, `opens_at time`, `closes_at time`, `closed bool` |
 | `holidays` | `date date U`, `label` |
 | `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8` |
-| `monthly_targets` | `id uuid PK`, `month date U` (1st day), `sales_target int >= 0`, `revenue_target numeric(12,2) null >= 0`, `updated_by FK profiles null default auth.uid()`, timestamps (DASH-05); active roles can read and `targets.edit` is required to insert or update. |
+| `monthly_targets` | `id uuid PK`, `month date U` (1st day), `sales_target int >= 0`, `revenue_target numeric(12,2) null >= 0`, `updated_by FK profiles null default auth.uid()`, timestamps (DASH-05); active roles can read and `targets.edit` is required to insert or update. Changes are audit logged. |
 
 ## 3. Inventory (INV-01…05)
 

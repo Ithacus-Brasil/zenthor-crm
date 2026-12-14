@@ -24,6 +24,11 @@ before update on public.monthly_targets
 for each row
 execute function public.set_updated_at();
 
+create trigger monthly_targets_audit_row_change
+after insert or update or delete on public.monthly_targets
+for each row
+execute function public.audit_row_change();
+
 alter table public.monthly_targets enable row level security;
 
 revoke all on public.monthly_targets from public, anon, authenticated;
