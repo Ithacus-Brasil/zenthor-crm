@@ -43,6 +43,8 @@ _Last updated: 14/12/2026_
 - T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
 - T9.1 — Live saved lists with owner/share permissions, filter editing, exact contact counts, pagination, CSV export, and pgTAP coverage complete.
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.
+- T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.
+- Phase 9 — Saved lists and assisted sending complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

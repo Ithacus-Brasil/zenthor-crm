@@ -102,7 +102,6 @@ Storage buckets: `media` (private, 50 MiB limit, unrestricted MIME types; path `
 | Table | Columns |
 |---|---|
 | `saved_lists` | `id uuid PK`, `name` (trimmed, 1–80 chars), `owner_id FK` (defaults to `auth.uid()`), `shared bool`, `filters jsonb`, timestamps |
-| `assisted_send_sessions` | `list_id FK`, `user_id`, `template_id`, `contact_ids uuid[]` (snapshot), `position int`, `status` |
 
 Saved-list filters accept optional arrays `lost_reason_ids`, `product_ids`, `source_detail_ids`, and `tag_ids` (UUIDs); `stage_ids` (UUIDs or `none` for contacts outside the pipeline); `cities` (text[]); `source_types` (`seeds`, `nets`, `spears`); and `assignee_ids` (UUIDs, `none`, or `ai`). `date_field` is `lost_at`, `created_at`, or `last_inbound_at` and must pair with either `relative_days` (1–3650) or inclusive `from`/`to` `YYYY-MM-DD` dates, not both. Relative dates compare against `now() - make_interval(days => n)`; explicit dates use São Paulo calendar-day boundaries, and null date values never match.
 
