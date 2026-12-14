@@ -162,6 +162,42 @@ describe('AppUserMenu', () => {
     ).toBeNull();
   });
 
+  it('renders AI budget alerts and opens the dashboard link', async () => {
+    const userEventInstance = userEvent.setup();
+    const item = notification({
+      id: '00000000-0000-4000-8000-000000000501',
+      type: 'ai_budget',
+      title: 'IA usou 80% do limite mensal',
+      body: 'US$ 24,10 de US$ 30,00',
+      link: '/painel',
+    });
+
+    render(
+      <AppUserMenu
+        initialNotifications={[item]}
+        initialUnreadCount={1}
+        user={user}
+      />,
+    );
+
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+    expect(
+      screen.getByRole('menuitem', {
+        name: /IA usou 80% do limite mensal/,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('US$ 24,10 de US$ 30,00')).toBeTruthy();
+    await userEventInstance.click(
+      screen.getByRole('menuitem', {
+        name: /IA usou 80% do limite mensal/,
+      }),
+    );
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/painel'));
+  });
+
   it('marks all notifications as read', async () => {
     const userEventInstance = userEvent.setup();
     render(
@@ -203,7 +239,12 @@ describe('AppUserMenu', () => {
 
   it('subscribes to inserts for this user and adds them to the menu', async () => {
     const userEventInstance = userEvent.setup();
-    const item = notification({ id: 'notification-realtime' });
+    const item = notification({
+      id: '00000000-0000-4000-8000-000000000502',
+      type: 'ai_budget',
+      title: 'IA usou 80% do limite mensal',
+      link: '/painel',
+    });
     render(<AppUserMenu user={user} />);
 
     expect(mocks.client.channel).toHaveBeenCalledWith('notifications:user-1');
@@ -227,7 +268,7 @@ describe('AppUserMenu', () => {
     await userEventInstance.click(
       screen.getByRole('button', { name: 'Menu do usuário' }),
     );
-    expect(screen.getByText('Novo lead encaminhado')).toBeTruthy();
+    expect(screen.getByText('IA usou 80% do limite mensal')).toBeTruthy();
   });
 
   it('submits the sign-out action when selecting Sair', async () => {

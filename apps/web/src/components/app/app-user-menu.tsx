@@ -9,7 +9,10 @@ import { Button } from '@/components/ui/button';
 import type { CurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/client';
-import type { NotificationItem } from '@/lib/notifications/types';
+import {
+  parseNotificationItem,
+  type NotificationItem,
+} from '@/lib/notifications/types';
 import { formatNotificationTime } from '@/lib/notifications/relative-time';
 import { ChangePasswordModal } from './change-password-modal';
 
@@ -74,7 +77,8 @@ export function AppUserMenu({
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
-          const notification = payload.new as NotificationItem;
+          const notification = parseNotificationItem(payload.new);
+          if (!notification) return;
           if (seenNotificationIds.current.has(notification.id)) return;
           seenNotificationIds.current.add(notification.id);
           setNotifications((current) => [notification, ...current].slice(0, 8));
