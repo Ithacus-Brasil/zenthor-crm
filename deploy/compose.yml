@@ -1,8 +1,24 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+x-app-hardening: &app-hardening
+  init: true
+  security_opt: ['no-new-privileges:true']
+  cap_drop: ['ALL']
+  pids_limit: 512
+
 services:
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
     mem_limit: 128m
+    logging: *default-logging
+    security_opt: ['no-new-privileges:true']
+    cap_drop: ['ALL']
+    cap_add: ['NET_BIND_SERVICE']
     ports:
       - '80:80'
       - '443:443'
@@ -22,6 +38,8 @@ services:
 
   web-staging:
     image: ${WEB_STAGING_IMAGE:?deploy.sh must set WEB_STAGING_IMAGE}
+    <<: *app-hardening
+    logging: *default-logging
     restart: unless-stopped
     mem_limit: 768m
     env_file:
@@ -44,7 +62,10 @@ services:
 
   worker-staging:
     image: ${WORKER_IMAGE:?deploy.sh must set WORKER_IMAGE}
+    <<: *app-hardening
+    logging: *default-logging
     restart: unless-stopped
+    stop_grace_period: 30s
     mem_limit: 1g
     env_file:
       - /opt/zenthor/env/staging.worker.env
@@ -68,6 +89,8 @@ services:
 
   web-production:
     image: ${WEB_PRODUCTION_IMAGE:?deploy.sh must set WEB_PRODUCTION_IMAGE}
+    <<: *app-hardening
+    logging: *default-logging
     profiles: ['production']
     restart: unless-stopped
     mem_limit: 768m
@@ -91,8 +114,11 @@ services:
 
   worker-production:
     image: ${WORKER_IMAGE:?deploy.sh must set WORKER_IMAGE}
+    <<: *app-hardening
+    logging: *default-logging
     profiles: ['production']
     restart: unless-stopped
+    stop_grace_period: 30s
     mem_limit: 1g
     env_file:
       - /opt/zenthor/env/production.worker.env
