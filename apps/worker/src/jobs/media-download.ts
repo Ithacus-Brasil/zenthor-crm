@@ -137,9 +137,7 @@ export const handleMediaDownload: JobHandler = async (
         },
       });
       if (!cleanupResponse.ok) {
-        throw new Error(
-          `Storage cleanup failed (${cleanupResponse.status}).`,
-        );
+        throw new Error(`Storage cleanup failed (${cleanupResponse.status}).`);
       }
       return;
     }

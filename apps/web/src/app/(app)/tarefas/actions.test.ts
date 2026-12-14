@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  searchTaskContactsAction,
-  updateTaskStatusesAction,
-} from './actions';
+import { searchTaskContactsAction, updateTaskStatusesAction } from './actions';
 
 const mocks = vi.hoisted(() => {
   const query = {

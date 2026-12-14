@@ -673,6 +673,7 @@ select ok(
   ),
   'contact is opted out, paused, and timestamped'
 );
+reset role;
 select ok(
   pg_temp.t11_3a_sqlstate_is(
     $$insert into public.visits (
