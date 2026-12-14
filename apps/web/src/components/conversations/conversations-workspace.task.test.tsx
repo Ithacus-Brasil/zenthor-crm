@@ -211,7 +211,7 @@ const taskDraft: TaskSendDraft = {
   optedOut: false,
 };
 
-function renderWorkspace() {
+function renderWorkspace(draft = taskDraft) {
   vi.stubGlobal('crypto', { randomUUID: () => 'client-1' });
   return render(
     <ConversationsWorkspace
@@ -236,7 +236,7 @@ function renderWorkspace() {
       stages={[]}
       storeName="Zenthor EV"
       tags={[]}
-      taskDraft={taskDraft}
+      taskDraft={draft}
       unreadCount={0}
       visitDialogData={{} as VisitDialogData}
       lostReasons={[]}
@@ -296,5 +296,34 @@ describe('ConversationsWorkspace assisted task send', () => {
       mocks.completeTask.mock.invocationCallOrder[0]!,
     );
     expect(mocks.replace).toHaveBeenCalledWith('/conversas', { scroll: false });
+  });
+
+  it('sends and completes a back-in-stock task draft for its contact', async () => {
+    const user = userEvent.setup();
+    const backInStockDraft: TaskSendDraft = {
+      id: 'restock-task-1',
+      title: 'ZTX Branca voltou ao estoque',
+      contactId: 'contact-1',
+      body: 'Oi, Mariana! A ZTX Branca chegou na Zenthor EV.',
+      optedOut: false,
+    };
+    renderWorkspace(backInStockDraft);
+
+    expect(screen.getByText(backInStockDraft.body)).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enviar rascunho' }));
+
+    await waitFor(() => {
+      expect(mocks.messageQuery.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: backInStockDraft.body,
+          conversation_id: conversation.id,
+          status: 'queued',
+        }),
+      );
+      expect(mocks.completeTask).toHaveBeenCalledWith(
+        backInStockDraft.id,
+        conversation.id,
+      );
+    });
   });
 });

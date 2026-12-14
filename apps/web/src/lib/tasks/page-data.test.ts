@@ -178,4 +178,100 @@ describe('loadTaskPageData cadence steps', () => {
 
     expect(result.tasks[0]?.isFinalCadenceStep).toBe(true);
   });
+
+  it('loads lost dates and the task-linked variant label', async () => {
+    const tasks = makeQuery({
+      data: [
+        {
+          id: 'task-restock',
+          title: 'ZTX Pro Branca voltou ao estoque',
+          type: 'whatsapp',
+          contact_id: 'contact-1',
+          assignee_id: 'seller-1',
+          due_at: '2026-12-14T16:00:00.000Z',
+          priority: 'high',
+          status: 'open',
+          suggested_message: 'Oi, {name}!',
+          origin: 'back_in_stock',
+          completed_at: null,
+          variant_id: 'variant-1',
+          cadence_run_id: null,
+          dedupe_key: null,
+        },
+      ],
+      error: null,
+    });
+    const tableQueries = new Map<string, QueryBuilder>([
+      ['tasks', tasks],
+      ['profiles', makeQuery({ data: [], error: null })],
+      ['lost_reasons', makeQuery({ data: null, error: null })],
+      ['app_settings', makeQuery({ data: { auto_lost_days: 7 }, error: null })],
+      [
+        'store_settings',
+        makeQuery({ data: { store_name: 'Zenthor EV' }, error: null }),
+      ],
+      [
+        'contacts',
+        makeQuery({
+          data: [
+            {
+              id: 'contact-1',
+              name: 'Bruna Lopes',
+              phone_e164: '+5511999999999',
+              model_interest_id: 'product-1',
+              stage_id: null,
+              stage_entered_at: null,
+              lost_at: '2026-11-11T02:30:00.000Z',
+              assignee_kind: 'user',
+              assignee_user_id: 'seller-1',
+              opt_out: false,
+            },
+          ],
+          error: null,
+        }),
+      ],
+      [
+        'product_variants',
+        makeQuery({
+          data: [{ id: 'variant-1', product_id: 'product-1', color: 'Branca' }],
+          error: null,
+        }),
+      ],
+      [
+        'products',
+        makeQuery({
+          data: [
+            {
+              id: 'product-1',
+              brand: 'Zenthor',
+              model: 'ZTX',
+              version: 'Pro',
+            },
+          ],
+          error: null,
+        }),
+      ],
+      ['conversations', makeQuery({ data: [], error: null })],
+      ['visits', makeQuery({ data: [], error: null })],
+    ]);
+    const supabase = {
+      from: vi.fn((table: string) => tableQueries.get(table)),
+    };
+
+    const result = await loadTaskPageData(supabase as never, {
+      currentUserId: 'seller-1',
+      currentUserName: 'Eduardo Ferreira',
+      canReassign: false,
+      canViewAll: false,
+      now: new Date('2026-12-14T12:00:00.000Z'),
+    });
+
+    expect(result.tasks[0]?.contact?.lostAt).toBe('2026-11-11T02:30:00.000Z');
+    expect(result.tasks[0]?.variant).toEqual({
+      model: 'ZTX',
+      version: 'Pro',
+      color: 'Branca',
+    });
+    expect(result.tasks[0]?.contact?.modelLabel).toBe('ZTX Pro');
+  });
 });

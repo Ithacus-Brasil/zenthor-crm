@@ -11,6 +11,8 @@ import {
   taskConversationMatches,
   taskSection,
   indexNextScheduledVisitTimes,
+  groupBackInStockTasks,
+  recoveryLostDate,
 } from './tasks';
 
 describe('task message visit time', () => {
@@ -91,6 +93,76 @@ describe('task conversations', () => {
     expect(
       taskConversationMatches('contact-1', 'contact-2', 'other-1', otherOnly),
     ).toBe(false);
+  });
+});
+
+describe('back-in-stock task grouping', () => {
+  it('groups open tasks by variant and assignee, ordered by earliest due date', () => {
+    const tasks = [
+      {
+        id: 'later',
+        origin: 'back_in_stock' as const,
+        status: 'open',
+        variant_id: 'variant-1',
+        assignee_id: 'seller-1',
+        due_at: '2026-12-12T16:00:00.000Z',
+      },
+      {
+        id: 'individual',
+        origin: 'manual' as const,
+        status: 'open',
+        variant_id: null,
+        assignee_id: 'seller-1',
+        due_at: '2026-12-12T15:30:00.000Z',
+      },
+      {
+        id: 'earlier',
+        origin: 'back_in_stock' as const,
+        status: 'open',
+        variant_id: 'variant-1',
+        assignee_id: 'seller-1',
+        due_at: '2026-12-12T15:00:00.000Z',
+      },
+      {
+        id: 'done',
+        origin: 'back_in_stock' as const,
+        status: 'done',
+        variant_id: 'variant-1',
+        assignee_id: 'seller-1',
+        due_at: '2026-12-12T14:00:00.000Z',
+      },
+      {
+        id: 'other-seller',
+        origin: 'back_in_stock' as const,
+        status: 'open',
+        variant_id: 'variant-1',
+        assignee_id: 'seller-2',
+        due_at: '2026-12-12T17:00:00.000Z',
+      },
+    ];
+
+    const result = groupBackInStockTasks(tasks);
+
+    expect(result.map((item) => item.kind)).toEqual([
+      'task',
+      'back_in_stock_group',
+      'task',
+      'back_in_stock_group',
+    ]);
+    expect(result[1]).toMatchObject({
+      kind: 'back_in_stock_group',
+      due_at: '2026-12-12T15:00:00.000Z',
+      tasks: [{ id: 'earlier' }, { id: 'later' }],
+    });
+    expect(result[3]).toMatchObject({
+      kind: 'back_in_stock_group',
+      assignee_id: 'seller-2',
+      tasks: [{ id: 'other-seller' }],
+    });
+  });
+
+  it('formats the lost date in São Paulo', () => {
+    expect(recoveryLostDate('2026-11-11T02:30:00.000Z')).toBe('10/11');
   });
 });
 

@@ -12,7 +12,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { updateTaskStatusAction } from '@/app/(app)/tarefas/actions';
+import {
+  updateTaskStatusAction,
+  updateTaskStatusesAction,
+} from '@/app/(app)/tarefas/actions';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { VisitDetails } from '@/components/visits/visit-details';
 import { VisitDialog } from '@/components/visits/visit-dialog';
@@ -24,14 +27,18 @@ import { Tag } from '@/components/ui/tag';
 import type { PipelineCardData } from '@/lib/pipeline/page-data';
 import {
   resolveTaskMessage,
+  groupBackInStockTasks,
+  recoveryLostDate,
   taskCounters,
   taskDueLabel,
   taskOriginLabel,
   taskSection,
   taskTypeLabel,
 } from '@/lib/tasks/tasks';
+import type { TaskDisplayItem } from '@/lib/tasks/tasks';
 import type { TaskPageData, TaskPageTask } from '@/lib/tasks/page-data';
 import { createClient } from '@/lib/supabase/client';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import { TaskDialog } from './task-dialog';
 
 type VisitDialogState = {
@@ -95,14 +102,18 @@ function messageSource(task: TaskPageTask) {
   const templateName =
     task.origin === 'cadence'
       ? 'Follow-up de negociação'
-      : task.origin === 'post_visit'
-        ? 'Pós-visita'
-        : task.origin === 'no_show'
-          ? 'Não compareceu'
-          : null;
+      : task.origin === 'recovery'
+        ? ptBR.tasks.messageSource.recovery
+        : task.origin === 'back_in_stock'
+          ? ptBR.tasks.messageSource.backInStock
+          : task.origin === 'post_visit'
+            ? 'Pós-visita'
+            : task.origin === 'no_show'
+              ? 'Não compareceu'
+              : null;
   return templateName
-    ? `Modelo de texto "${templateName}". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.`
-    : 'Modelo de texto. Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.';
+    ? ptBR.tasks.messageSource.template.replace('{source}', templateName)
+    : ptBR.tasks.messageSource.genericTemplate;
 }
 
 function lostContact(task: TaskPageTask): PipelineCardData | null {
@@ -207,10 +218,21 @@ function TaskRow({
           ) : null}
           <span className="min-w-0 truncate">
             {contactLabel(task) ?? 'Sem contato'}
-            {task.contact?.modelName ? ` · ${task.contact.modelName}` : ''}
-            {task.contact?.stageName
-              ? ` · ${task.contact.stageName.toLocaleLowerCase('pt-BR')}`
+            {task.contact?.modelName
+              ? ` · ${
+                  task.origin === 'recovery'
+                    ? (task.contact.modelLabel ?? task.contact.modelName)
+                    : task.contact.modelName
+                }`
               : ''}
+            {task.origin === 'recovery' && task.contact?.lostAt
+              ? ` · ${ptBR.tasks.recovery.lostDate.replace(
+                  '{date}',
+                  recoveryLostDate(task.contact.lostAt),
+                )}`
+              : task.origin !== 'recovery' && task.contact?.stageName
+                ? ` · ${task.contact.stageName.toLocaleLowerCase('pt-BR')}`
+                : ''}
             {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
           </span>
         </div>
@@ -258,6 +280,133 @@ function TaskRow({
           {actionLabel}
         </Button>
       )}
+    </div>
+  );
+}
+
+type BackInStockTaskGroup = Extract<
+  TaskDisplayItem<TaskPageTask>,
+  { kind: 'back_in_stock_group' }
+>;
+
+function backInStockLabel(group: BackInStockTaskGroup) {
+  const variant = group.tasks[0]?.variant;
+  if (!variant) {
+    return (
+      group.tasks[0]?.title.replace(/ voltou ao estoque$/, '') ??
+      ptBR.tasks.origins.backInStock
+    );
+  }
+  const model = [variant.model, variant.version].filter(Boolean).join(' ');
+  return `${model} ${variant.color.toLocaleLowerCase('pt-BR')}`;
+}
+
+function backInStockMeta(count: number) {
+  return (
+    count === 1
+      ? ptBR.tasks.backInStock.metaSingular
+      : ptBR.tasks.backInStock.metaPlural
+  ).replace('{count}', String(count));
+}
+
+function BackInStockGroupRow({
+  allScope,
+  group,
+  now,
+  onComplete,
+  onOpen,
+  pendingTaskId,
+  selected,
+}: {
+  allScope: boolean;
+  group: BackInStockTaskGroup;
+  now: Date;
+  onComplete: (group: BackInStockTaskGroup) => void;
+  onOpen: (group: BackInStockTaskGroup) => void;
+  pendingTaskId: string | null;
+  selected: boolean;
+}) {
+  const count = group.tasks.length;
+  const title = ptBR.tasks.backInStock.rowTitle
+    .replace('{label}', backInStockLabel(group))
+    .replace('{count}', String(count))
+    .replace(
+      '{customerWord}',
+      count === 1
+        ? ptBR.tasks.backInStock.customerSingular
+        : ptBR.tasks.backInStock.customerPlural,
+    );
+  const due = taskDueLabel(group.due_at, now);
+  const pending = pendingTaskId === group.key;
+  const accessibleTitle = ptBR.tasks.backInStock.rowAccessibleName.replace(
+    '{title}',
+    title,
+  );
+
+  return (
+    <div
+      aria-label={accessibleTitle}
+      aria-pressed={selected}
+      className={`flex items-center gap-3 border-b border-fio px-4 py-3 transition-colors last:border-b-0 ${
+        selected ? 'bg-faixa/70' : 'bg-branco hover:bg-fundo'
+      }`}
+      onClick={() => onOpen(group)}
+      onKeyDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          (event.key === 'Enter' || event.key === ' ')
+        ) {
+          event.preventDefault();
+          onOpen(group);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <Checkbox
+        aria-label={ptBR.tasks.backInStock.completeAccessibleName.replace(
+          '{title}',
+          title,
+        )}
+        checked={false}
+        disabled={pending}
+        onClick={(event) => event.stopPropagation()}
+        onCheckedChange={() => onComplete(group)}
+      />
+      <div className="min-w-0 flex-1">
+        <p
+          className="truncate text-[14px] font-medium text-marinho"
+          data-slot="task-row-title"
+        >
+          {title}
+        </p>
+        <div
+          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-texto2"
+          data-slot="task-row-meta"
+        >
+          <Tag>{ptBR.tasks.origins.backInStock}</Tag>
+          <span>{backInStockMeta(count)}</span>
+          {allScope && group.tasks[0]?.assigneeName ? (
+            <span>· {group.tasks[0].assigneeName}</span>
+          ) : null}
+        </div>
+      </div>
+      <p
+        className={`shrink-0 text-[12px] font-medium ${dueToneClass(due.tone)}`}
+      >
+        {due.label}
+      </p>
+      <Button
+        disabled={pending}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen(group);
+        }}
+        type="button"
+        variant="secondary"
+      >
+        {ptBR.tasks.backInStock.viewCustomers}
+      </Button>
     </div>
   );
 }
@@ -368,7 +517,7 @@ function TaskDetailsPanel({
           )}
         </div>
         <Button
-          aria-label="Fechar detalhes da tarefa"
+          aria-label={ptBR.tasks.backInStock.closePanel}
           className="size-8 shrink-0"
           onClick={onClose}
           size="icon"
@@ -587,6 +736,96 @@ function TaskDetailsPanel({
   );
 }
 
+function BackInStockDetailsPanel({
+  group,
+  onClose,
+  onOpenMessage,
+  pendingTaskId,
+}: {
+  group: BackInStockTaskGroup;
+  onClose: () => void;
+  onOpenMessage: (task: TaskPageTask) => void;
+  pendingTaskId: string | null;
+}) {
+  const count = group.tasks.length;
+
+  return (
+    <aside
+      aria-label={ptBR.tasks.backInStock.customersPanel}
+      className="fixed inset-y-0 right-0 z-30 flex h-screen w-[360px] max-w-[calc(100vw-88px)] flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
+      data-slot="task-details"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Tag>{ptBR.tasks.origins.backInStock}</Tag>
+          <h2 className="mt-2 break-words text-[16px] font-semibold text-marinho">
+            {backInStockLabel(group)} {ptBR.tasks.backInStock.returnedTitle}
+          </h2>
+          <p className="mt-1 text-[12px] text-texto2">
+            {backInStockMeta(count)}
+          </p>
+        </div>
+        <Button
+          aria-label="Fechar detalhes da tarefa"
+          className="size-8 shrink-0"
+          onClick={onClose}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <X aria-hidden="true" size={16} />
+        </Button>
+      </div>
+
+      <ul className="divide-y divide-fio border-y border-fio">
+        {group.tasks.map((task) => {
+          const disabledReason = task.contact?.optOut
+            ? ptBR.tasks.backInStock.optedOut
+            : !task.conversationId
+              ? task.contact
+                ? ptBR.tasks.backInStock.noConversation
+                : ptBR.tasks.backInStock.restrictedContact
+              : null;
+          return (
+            <li className="space-y-2 py-3" key={task.id}>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium text-marinho">
+                  {contactLabel(task) ??
+                    ptBR.tasks.backInStock.restrictedContact}
+                </p>
+                {task.contact?.phone ? (
+                  <p className="text-[12px] text-texto2">
+                    {task.contact.phone}
+                  </p>
+                ) : null}
+                {disabledReason ? (
+                  <p className="mt-1 text-[11px] text-texto2">
+                    {disabledReason}
+                  </p>
+                ) : null}
+              </div>
+              <Button
+                className="w-full"
+                disabled={
+                  Boolean(disabledReason) ||
+                  pendingTaskId === group.key ||
+                  pendingTaskId === task.id
+                }
+                onClick={() => onOpenMessage(task)}
+                title={disabledReason ?? undefined}
+                type="button"
+                variant="secondary"
+              >
+                {ptBR.tasks.backInStock.sendMessage}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+}
+
 export function TasksClient({ data }: { data: TaskPageData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -609,9 +848,14 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     TaskPageData['visits'][number] | null
   >(null);
   const [lostTask, setLostTask] = useState<TaskPageTask | null>(null);
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
-  const [undoTask, setUndoTask] = useState<TaskPageTask | null>(null);
+  const [undoTasks, setUndoTasks] = useState<{
+    tasks: TaskPageTask[];
+    grouped: boolean;
+    groupKey: string | null;
+  } | null>(null);
   const now = useMemo(() => new Date(), []);
   const undoTimer = useRef<number | null>(null);
   const refreshTimer = useRef<number | null>(null);
@@ -626,7 +870,11 @@ export function TasksClient({ data }: { data: TaskPageData }) {
   const selectedTask = data.selectedTask;
   const selectedTaskId = searchParams.get('tarefa');
   const counters = taskCounters(data.tasks, now);
-  const rowsBySection = useMemo(
+  const displayItems = useMemo(
+    () => groupBackInStockTasks(data.tasks),
+    [data.tasks],
+  );
+  const taskRowsBySection = useMemo(
     () => ({
       overdue: data.tasks.filter(
         (task) => taskSection(task.due_at, now) === 'overdue',
@@ -639,6 +887,24 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       ),
     }),
     [data.tasks, now],
+  );
+  const rowsBySection = useMemo(
+    () => ({
+      overdue: displayItems.filter(
+        (item) => taskSection(item.due_at, now) === 'overdue',
+      ),
+      today: displayItems.filter(
+        (item) => taskSection(item.due_at, now) === 'today',
+      ),
+      upcoming: displayItems.filter(
+        (item) => taskSection(item.due_at, now) === 'upcoming',
+      ),
+    }),
+    [displayItems, now],
+  );
+  const selectedGroup = displayItems.find(
+    (item): item is BackInStockTaskGroup =>
+      item.kind === 'back_in_stock_group' && item.key === selectedGroupKey,
   );
   const showEmpty =
     rowsBySection.overdue.length === 0 &&
@@ -707,35 +973,60 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     [],
   );
 
-  async function setTaskStatus(task: TaskPageTask, status: 'open' | 'done') {
-    setPendingTaskId(task.id);
-    let result: Awaited<ReturnType<typeof updateTaskStatusAction>>;
+  async function setTaskStatuses(
+    tasks: TaskPageTask[],
+    status: 'open' | 'done',
+    grouped: boolean,
+    groupKey: string | null = null,
+  ) {
+    const pendingId = groupKey ?? tasks[0]?.id ?? null;
+    setPendingTaskId(pendingId);
+    let result:
+      | Awaited<ReturnType<typeof updateTaskStatusAction>>
+      | Awaited<ReturnType<typeof updateTaskStatusesAction>>;
     try {
-      result = await updateTaskStatusAction(task.id, status);
+      result = grouped
+        ? await updateTaskStatusesAction(
+            tasks.map(({ id }) => id),
+            status,
+          )
+        : await updateTaskStatusAction(tasks[0]!.id, status);
     } catch {
-      setTaskError('Não foi possível atualizar a tarefa. Tente novamente.');
+      setTaskError(ptBR.tasks.statusUpdateError);
       setPendingTaskId(null);
       return;
     }
     setPendingTaskId(null);
     if ('error' in result) {
       setTaskError(result.error);
-      setUndoTask(null);
+      setUndoTasks(null);
       return;
     }
     setTaskError(null);
     if (status === 'done') {
+      if (grouped) setSelectedGroupKey(null);
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
-      setUndoTask(task);
+      setUndoTasks({ tasks, grouped, groupKey });
       undoTimer.current = window.setTimeout(() => {
-        setUndoTask(null);
+        setUndoTasks(null);
         undoTimer.current = null;
       }, 5000);
     } else {
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
-      setUndoTask(null);
+      setUndoTasks(null);
     }
     router.refresh();
+  }
+
+  function setTaskStatus(task: TaskPageTask, status: 'open' | 'done') {
+    return setTaskStatuses([task], status, false);
+  }
+
+  function setTaskGroupStatus(
+    group: BackInStockTaskGroup,
+    status: 'open' | 'done',
+  ) {
+    return setTaskStatuses(group.tasks, status, true, group.key);
   }
 
   function openNewTask(contact?: typeof fixedContact) {
@@ -757,13 +1048,23 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     );
   }
 
+  function openTask(task: TaskPageTask) {
+    setSelectedGroupKey(null);
+    updateQuery({ tarefa: task.id });
+  }
+
+  function openBackInStockGroup(group: BackInStockTaskGroup) {
+    setSelectedGroupKey(group.key);
+    updateQuery({ tarefa: null });
+  }
+
   const headingDate = dateHeading(now);
   const lostContactData = lostTask ? lostContact(lostTask) : null;
 
   return (
     <section
       className={`mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-4 px-6 py-5 ${
-        selectedTask ? 'lg:pr-[336px]' : ''
+        selectedTask || selectedGroup ? 'lg:pr-[336px]' : ''
       }`}
       data-slot="tasks-page"
     >
@@ -834,11 +1135,15 @@ export function TasksClient({ data }: { data: TaskPageData }) {
             allScope={data.scope === 'todas'}
             now={now}
             onComplete={(task) => void setTaskStatus(task, 'done')}
-            onOpen={(task) => updateQuery({ tarefa: task.id })}
+            onCompleteGroup={(group) => void setTaskGroupStatus(group, 'done')}
+            onOpenGroup={openBackInStockGroup}
+            onOpen={openTask}
             pendingTaskId={pendingTaskId}
+            selectedGroupKey={selectedGroupKey}
             selectedTaskId={selectedTaskId}
             section="overdue"
-            tasks={rowsBySection.overdue}
+            taskCount={taskRowsBySection.overdue.length}
+            items={rowsBySection.overdue}
           />
         ) : null}
 
@@ -848,15 +1153,15 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               <h2 className="text-[14px] font-semibold text-marinho">
                 Hoje
                 <span className="ml-1.5 text-[12px] font-normal text-texto2">
-                  {rowsBySection.today.length + data.visits.length}
+                  {taskRowsBySection.today.length + data.visits.length}
                 </span>
               </h2>
             </header>
             {[
-              ...rowsBySection.today.map((task) => ({
+              ...rowsBySection.today.map((item) => ({
                 kind: 'task' as const,
-                at: task.due_at,
-                task,
+                at: item.due_at,
+                item,
               })),
               ...data.visits.map((visit) => ({
                 kind: 'visit' as const,
@@ -867,16 +1172,31 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               .sort((first, second) => first.at.localeCompare(second.at))
               .map((row) =>
                 row.kind === 'task' ? (
-                  <TaskRow
-                    allScope={data.scope === 'todas'}
-                    key={row.task.id}
-                    now={now}
-                    onComplete={(task) => void setTaskStatus(task, 'done')}
-                    onOpen={(task) => updateQuery({ tarefa: task.id })}
-                    pendingTaskId={pendingTaskId}
-                    selected={selectedTaskId === row.task.id}
-                    task={row.task}
-                  />
+                  row.item.kind === 'task' ? (
+                    <TaskRow
+                      allScope={data.scope === 'todas'}
+                      key={row.item.key}
+                      now={now}
+                      onComplete={(task) => void setTaskStatus(task, 'done')}
+                      onOpen={openTask}
+                      pendingTaskId={pendingTaskId}
+                      selected={selectedTaskId === row.item.task.id}
+                      task={row.item.task}
+                    />
+                  ) : (
+                    <BackInStockGroupRow
+                      allScope={data.scope === 'todas'}
+                      group={row.item}
+                      key={row.item.key}
+                      now={now}
+                      onComplete={(group) =>
+                        void setTaskGroupStatus(group, 'done')
+                      }
+                      onOpen={openBackInStockGroup}
+                      pendingTaskId={pendingTaskId}
+                      selected={selectedGroupKey === row.item.key}
+                    />
+                  )
                 ) : (
                   <VisitRow
                     key={row.visit.id}
@@ -894,28 +1214,50 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               <span>
                 Próximos 7 dias
                 <span className="ml-1.5 text-[12px] font-normal text-texto2">
-                  {rowsBySection.upcoming.length}
+                  {taskRowsBySection.upcoming.length}
                 </span>
               </span>
               <ChevronDown aria-hidden="true" size={16} />
             </summary>
             <div className="border-t border-fio">
-              {rowsBySection.upcoming.map((task) => (
-                <TaskRow
-                  allScope={data.scope === 'todas'}
-                  key={task.id}
-                  now={now}
-                  onComplete={(item) => void setTaskStatus(item, 'done')}
-                  onOpen={(item) => updateQuery({ tarefa: item.id })}
-                  pendingTaskId={pendingTaskId}
-                  selected={selectedTaskId === task.id}
-                  task={task}
-                />
-              ))}
+              {rowsBySection.upcoming.map((item) =>
+                item.kind === 'task' ? (
+                  <TaskRow
+                    allScope={data.scope === 'todas'}
+                    key={item.key}
+                    now={now}
+                    onComplete={(task) => void setTaskStatus(task, 'done')}
+                    onOpen={openTask}
+                    pendingTaskId={pendingTaskId}
+                    selected={selectedTaskId === item.task.id}
+                    task={item.task}
+                  />
+                ) : (
+                  <BackInStockGroupRow
+                    allScope={data.scope === 'todas'}
+                    group={item}
+                    key={item.key}
+                    now={now}
+                    onComplete={(group) =>
+                      void setTaskGroupStatus(group, 'done')
+                    }
+                    onOpen={openBackInStockGroup}
+                    pendingTaskId={pendingTaskId}
+                    selected={selectedGroupKey === item.key}
+                  />
+                ),
+              )}
             </div>
           </details>
         ) : null}
-        {selectedTask ? (
+        {selectedGroup ? (
+          <BackInStockDetailsPanel
+            group={selectedGroup}
+            onClose={() => setSelectedGroupKey(null)}
+            onOpenMessage={openConversation}
+            pendingTaskId={pendingTaskId}
+          />
+        ) : selectedTask ? (
           <TaskDetailsPanel
             autoLostDays={data.autoLostDays}
             onComplete={(task) => void setTaskStatus(task, 'done')}
@@ -940,17 +1282,28 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         </p>
       ) : null}
 
-      {undoTask ? (
+      {undoTasks ? (
         <div
           className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-control bg-marinho px-4 py-3 text-[13px] text-branco shadow-floating"
           role="status"
         >
-          <span>Tarefa concluída</span>
+          <span>
+            {undoTasks.grouped ? 'Tarefas concluídas' : 'Tarefa concluída'}
+          </span>
           <span aria-hidden="true">·</span>
           <button
             className="font-semibold underline underline-offset-2"
-            onClick={() => void setTaskStatus(undoTask, 'open')}
-            disabled={pendingTaskId === undoTask.id}
+            onClick={() =>
+              void setTaskStatuses(
+                undoTasks.tasks,
+                'open',
+                undoTasks.grouped,
+                undoTasks.groupKey,
+              )
+            }
+            disabled={
+              pendingTaskId === (undoTasks.groupKey ?? undoTasks.tasks[0]?.id)
+            }
             type="button"
           >
             Desfazer
@@ -1040,20 +1393,28 @@ function TaskSection({
   allScope,
   now,
   onComplete,
+  onCompleteGroup,
+  onOpenGroup,
   onOpen,
   pendingTaskId,
+  selectedGroupKey,
   selectedTaskId,
   section,
-  tasks,
+  taskCount,
+  items,
 }: {
   allScope: boolean;
   now: Date;
   onComplete: (task: TaskPageTask) => void;
+  onCompleteGroup: (group: BackInStockTaskGroup) => void;
+  onOpenGroup: (group: BackInStockTaskGroup) => void;
   onOpen: (task: TaskPageTask) => void;
   pendingTaskId: string | null;
+  selectedGroupKey: string | null;
   selectedTaskId: string | null;
   section: SectionKey;
-  tasks: TaskPageTask[];
+  taskCount: number;
+  items: TaskDisplayItem<TaskPageTask>[];
 }) {
   return (
     <section className="overflow-hidden rounded-card border border-fio bg-branco">
@@ -1069,22 +1430,35 @@ function TaskSection({
               section === 'overdue' ? 'text-alerta' : 'text-texto2'
             }`}
           >
-            {tasks.length}
+            {taskCount}
           </span>
         </h2>
       </header>
-      {tasks.map((task) => (
-        <TaskRow
-          allScope={allScope}
-          key={task.id}
-          now={now}
-          onComplete={onComplete}
-          onOpen={onOpen}
-          pendingTaskId={pendingTaskId}
-          selected={selectedTaskId === task.id}
-          task={task}
-        />
-      ))}
+      {items.map((item) =>
+        item.kind === 'task' ? (
+          <TaskRow
+            allScope={allScope}
+            key={item.key}
+            now={now}
+            onComplete={onComplete}
+            onOpen={onOpen}
+            pendingTaskId={pendingTaskId}
+            selected={selectedTaskId === item.task.id}
+            task={item.task}
+          />
+        ) : (
+          <BackInStockGroupRow
+            allScope={allScope}
+            group={item}
+            key={item.key}
+            now={now}
+            onComplete={onCompleteGroup}
+            onOpen={onOpenGroup}
+            pendingTaskId={pendingTaskId}
+            selected={selectedGroupKey === item.key}
+          />
+        ),
+      )}
     </section>
   );
 }

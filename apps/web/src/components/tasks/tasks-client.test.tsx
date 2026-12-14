@@ -6,23 +6,31 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TasksClient } from './tasks-client';
 import type { TaskPageData, TaskPageTask } from '@/lib/tasks/page-data';
 
-const { push, refresh, removeChannel, updateTaskStatus, channel, navigation } =
-  vi.hoisted(() => {
-    const channel = {
-      on: vi.fn(),
-      subscribe: vi.fn(),
-    };
-    channel.on.mockReturnValue(channel);
-    channel.subscribe.mockReturnValue(channel);
-    return {
-      push: vi.fn(),
-      refresh: vi.fn(),
-      removeChannel: vi.fn().mockResolvedValue(undefined),
-      updateTaskStatus: vi.fn().mockResolvedValue({ ok: true }),
-      channel,
-      navigation: { search: '' },
-    };
-  });
+const {
+  push,
+  refresh,
+  removeChannel,
+  updateTaskStatus,
+  updateTaskStatuses,
+  channel,
+  navigation,
+} = vi.hoisted(() => {
+  const channel = {
+    on: vi.fn(),
+    subscribe: vi.fn(),
+  };
+  channel.on.mockReturnValue(channel);
+  channel.subscribe.mockReturnValue(channel);
+  return {
+    push: vi.fn(),
+    refresh: vi.fn(),
+    removeChannel: vi.fn().mockResolvedValue(undefined),
+    updateTaskStatus: vi.fn().mockResolvedValue({ ok: true }),
+    updateTaskStatuses: vi.fn().mockResolvedValue({ ok: true }),
+    channel,
+    navigation: { search: '' },
+  };
+});
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, refresh }),
@@ -38,6 +46,7 @@ vi.mock('@/lib/supabase/client', () => ({
 
 vi.mock('@/app/(app)/tarefas/actions', () => ({
   updateTaskStatusAction: updateTaskStatus,
+  updateTaskStatusesAction: updateTaskStatuses,
 }));
 
 vi.mock('./task-dialog', () => ({
@@ -89,6 +98,8 @@ function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
     suggested_message: 'Oi, {name}! Separei a {model}.',
     origin: 'cadence',
     completed_at: null,
+    variant_id: null,
+    variant: null,
     isFinalCadenceStep: false,
     contact: {
       id: '11111111-1111-4111-8111-111111111111',
@@ -96,9 +107,11 @@ function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
       phone: '+5511994621347',
       modelId: 'product-1',
       modelName: 'Zenthor ZTX Pro',
+      modelLabel: 'ZTX Pro',
       stageId: 'stage-1',
       stageName: 'Em negociação',
       stageEnteredAt: '2026-12-01T12:00:00.000Z',
+      lostAt: null,
       assigneeKind: 'user',
       assigneeId: 'seller-1',
       assigneeName: 'Eduardo Ferreira',
@@ -130,6 +143,36 @@ function makeData(overrides: Partial<TaskPageData> = {}): TaskPageData {
     storeName: 'Zenthor EV',
     ...overrides,
   };
+}
+
+function makeBackInStockTask(
+  id: string,
+  name: string,
+  overrides: Partial<TaskPageTask> = {},
+): TaskPageTask {
+  const contactId = `contact-${id}`;
+  const conversationId = `conversation-${id}`;
+  return makeTask({
+    id,
+    title: 'ZTX Branca voltou ao estoque',
+    type: 'whatsapp',
+    contact_id: contactId,
+    assignee_id: 'seller-1',
+    origin: 'back_in_stock',
+    variant_id: 'variant-1',
+    variant: { model: 'ZTX', version: null, color: 'Branca' },
+    suggested_message:
+      'Oi, {name}! A {model} chegou na {store_name}. Quer conversar?',
+    contact: {
+      ...makeTask().contact!,
+      id: contactId,
+      name,
+      phone: `+551199000${id.slice(-4)}`,
+      conversationId,
+    },
+    conversationId,
+    ...overrides,
+  });
 }
 
 afterEach(() => {
@@ -288,6 +331,153 @@ describe('TasksClient', () => {
         name: 'Marcar como perdido (parou de responder)',
       }),
     ).not.toBeNull();
+  });
+
+  it('shows recovery metadata and the recovery message source', () => {
+    const task = makeTask({
+      title: 'Retomar contato perdido por preço',
+      origin: 'recovery',
+      contact: {
+        ...makeTask().contact!,
+        name: 'Bruna Lopes',
+        modelName: 'ZTX',
+        modelLabel: 'ZTX',
+        stageName: 'Perdido',
+        lostAt: '2026-11-11T02:30:00.000Z',
+      },
+      suggested_message: 'Oi, {name}! Ainda procura a {model}?',
+    });
+    navigation.search = `?tarefa=${task.id}`;
+    render(
+      <TasksClient data={makeData({ tasks: [task], selectedTask: task })} />,
+    );
+
+    const row = screen.getByRole('button', {
+      name: `Tarefa: ${task.title}`,
+    });
+    expect(
+      row.querySelector('[data-slot="task-row-meta"]')?.textContent,
+    ).toContain('Bruna Lopes · ZTX · perdida em 10/11');
+    expect(
+      row.querySelector('[data-slot="task-row-meta"]')?.textContent,
+    ).not.toContain('perdido');
+    expect(
+      screen.getByText(
+        'Modelo de texto "Retomada de perdido". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('shows the back-in-stock message source', () => {
+    const task = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555550',
+      'Bruna Lopes',
+      {
+        suggested_message:
+          'Oi, {name}! A {model} chegou na {store_name}. Quer conversar?',
+      },
+    );
+    navigation.search = `?tarefa=${task.id}`;
+    render(
+      <TasksClient data={makeData({ tasks: [task], selectedTask: task })} />,
+    );
+
+    expect(
+      screen.getByText(
+        'Modelo de texto "Volta ao estoque". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('groups open back-in-stock tasks and opens each contact conversation', async () => {
+    const user = userEvent.setup();
+    const first = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555551',
+      'Bruna Lopes',
+    );
+    const second = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555552',
+      'Caio Lima',
+      {
+        contact_id: 'contact-second',
+        contact: {
+          ...makeTask().contact!,
+          id: 'contact-second',
+          name: 'Caio Lima',
+          phone: '+5511994629999',
+          conversationId: null,
+        },
+        conversationId: null,
+      },
+    );
+    render(<TasksClient data={makeData({ tasks: [first, second] })} />);
+
+    const row = screen.getByRole('button', {
+      name: 'Tarefa: ZTX branca voltou ao estoque: avisar 2 clientes',
+    });
+    expect(
+      row.querySelector('[data-slot="task-row-meta"]')?.textContent,
+    ).toContain(
+      'Volta ao estoque2 clientes perdidos por modelo ou cor indisponível',
+    );
+    await user.click(screen.getByRole('button', { name: 'Ver clientes' }));
+
+    expect(
+      screen.getByRole('complementary', {
+        name: 'Clientes aguardando volta ao estoque',
+      }),
+    ).not.toBeNull();
+    expect(screen.getByText('Bruna Lopes')).not.toBeNull();
+    expect(screen.getByText('Caio Lima')).not.toBeNull();
+    expect(screen.getByText('+5511994629999')).not.toBeNull();
+    const messageButtons = screen.getAllByRole('button', {
+      name: 'Enviar mensagem',
+    });
+    expect(messageButtons[0]).toHaveProperty('disabled', false);
+    expect(messageButtons[1]).toHaveProperty('disabled', true);
+    expect(messageButtons[1]).toHaveProperty(
+      'title',
+      'Contato sem conversa no WhatsApp',
+    );
+
+    await user.click(messageButtons[0]!);
+    expect(push).toHaveBeenCalledWith(
+      `/conversas/conversation-${first.id}?tarefa=${first.id}`,
+    );
+  });
+
+  it('completes and undoes every task in a back-in-stock group', async () => {
+    const user = userEvent.setup();
+    const first = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555561',
+      'Bruna Lopes',
+    );
+    const second = makeBackInStockTask(
+      '55555555-5555-4555-8555-555555555562',
+      'Caio Lima',
+    );
+    render(<TasksClient data={makeData({ tasks: [first, second] })} />);
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'Concluir tarefa: ZTX branca voltou ao estoque: avisar 2 clientes',
+      }),
+    );
+    await waitFor(() =>
+      expect(updateTaskStatuses).toHaveBeenCalledWith(
+        [first.id, second.id],
+        'done',
+      ),
+    );
+    expect(screen.getByText('Tarefas concluídas')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() =>
+      expect(updateTaskStatuses).toHaveBeenLastCalledWith(
+        [first.id, second.id],
+        'open',
+      ),
+    );
   });
 
   it.each([

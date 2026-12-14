@@ -11,6 +11,42 @@ export const ptBR = {
     ia: 'IA',
     ajustes: 'Ajustes',
   },
+  tasks: {
+    origins: {
+      recovery: 'Retomada',
+      backInStock: 'Volta ao estoque',
+    },
+    messageSource: {
+      recovery: 'Retomada de perdido',
+      backInStock: 'Volta ao estoque',
+      template:
+        'Modelo de texto "{source}". Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
+      genericTemplate:
+        'Modelo de texto. Nome e modelo são preenchidos sozinhos. Você pode editar antes de enviar.',
+    },
+    recovery: {
+      lostDate: 'perdida em {date}',
+    },
+    invalidTaskSelection: 'Selecione tarefas válidas.',
+    statusUpdateError: 'Não foi possível atualizar a tarefa. Tente novamente.',
+    backInStock: {
+      rowTitle: '{label} voltou ao estoque: avisar {count} {customerWord}',
+      rowAccessibleName: 'Tarefa: {title}',
+      completeAccessibleName: 'Concluir tarefa: {title}',
+      customerSingular: 'cliente',
+      customerPlural: 'clientes',
+      metaSingular: '{count} cliente perdido por modelo ou cor indisponível',
+      metaPlural: '{count} clientes perdidos por modelo ou cor indisponível',
+      customersPanel: 'Clientes aguardando volta ao estoque',
+      returnedTitle: 'voltou ao estoque',
+      closePanel: 'Fechar detalhes da tarefa',
+      viewCustomers: 'Ver clientes',
+      sendMessage: 'Enviar mensagem',
+      noConversation: 'Contato sem conversa no WhatsApp',
+      restrictedContact: 'Contato restrito',
+      optedOut: 'Este contato não aceita mensagens pelo WhatsApp.',
+    },
+  },
   shell: {
     brand: 'Zenthor CRM',
     comingSoon: 'Em breve.',
@@ -372,6 +408,17 @@ export const ptBR = {
       m7Title: 'Pós-visita',
       m8Title: 'Não compareceu',
       m9Title: 'Follow-up de negociação',
+      m10Title: 'Retomada de perdido',
+      m11Title: 'Volta ao estoque',
+      m10Timing: 'Horário da tarefa',
+      m10Template:
+        'Oi, {name}! Aqui é da {store_name}. Faz um tempo que conversamos sobre a {model}. Ainda está procurando? Se quiser, te passo as condições de hoje.',
+      m11Template:
+        'Oi, {name}! Boa notícia: a {model} que você queria chegou na {store_name}. Quer que eu separe uma para você ver?',
+      m10InfoPrefix: 'O prazo de cada motivo fica em Ajustes › ',
+      m10InfoLink: 'Motivos de perda',
+      m11Info:
+        '{model} é substituído pelo modelo e pela cor que voltaram ao estoque.',
       activated: 'Ativada',
       m6Default: 'Ligado por padrão em novas visitas',
       time: 'Horário',
@@ -952,6 +999,18 @@ export const ptBR = {
     noActiveModels:
       'Nenhum modelo ativo. Mostre os inativos para consultá-los.',
     loadError: 'Não foi possível carregar o estoque.',
+    backInStockNotice: {
+      title: 'Aviso de volta ao estoque',
+      description:
+        'Quando uma cor zerada voltar a ter unidade, o CRM avisa e cria tarefas para os clientes perdidos por "modelo ou cor indisponível".',
+      waitingPrefix: 'Hoje há {items}',
+      waitingFirst: '{count} {clients} esperando a {label}',
+      waitingNext: '{count} a {label}',
+      waitingMore: 'e mais {count} cores',
+      clientSingular: 'cliente',
+      clientPlural: 'clientes',
+      period: '.',
+    },
     noPrice: 'Sem preço',
     inactive: 'Inativo',
     yearLabel: 'Ano',

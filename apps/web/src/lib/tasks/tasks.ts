@@ -10,6 +10,7 @@ import {
   type QuickReplyContext,
   type QuickReplyResolution,
 } from '@/lib/conversations/quick-replies';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 type TaskType = Database['public']['Enums']['task_type'];
 type TaskOrigin = Database['public']['Enums']['task_origin'];
@@ -31,6 +32,26 @@ export type TaskConversationChoice = {
   id: string;
   inbox: 'sales' | 'other';
 };
+
+type DisplayableTask = {
+  assignee_id: string | null;
+  due_at: string;
+  id: string;
+  origin: TaskOrigin;
+  status: string;
+  variant_id: string | null;
+};
+
+export type TaskDisplayItem<T extends DisplayableTask> =
+  | { kind: 'task'; key: string; due_at: string; task: T }
+  | {
+      kind: 'back_in_stock_group';
+      key: string;
+      due_at: string;
+      variant_id: string;
+      assignee_id: string | null;
+      tasks: T[];
+    };
 
 const timeZone = TIMEZONE;
 const timePartsFormatter = new Intl.DateTimeFormat('en-US', {
@@ -140,6 +161,63 @@ export function preferredTaskConversationId(
   );
 }
 
+export function groupBackInStockTasks<T extends DisplayableTask>(
+  tasks: readonly T[],
+): TaskDisplayItem<T>[] {
+  const groups = new Map<string, T[]>();
+  const individualItems: TaskDisplayItem<T>[] = [];
+
+  for (const task of tasks) {
+    if (
+      task.status !== 'open' ||
+      task.origin !== 'back_in_stock' ||
+      !task.variant_id
+    ) {
+      individualItems.push({
+        kind: 'task',
+        key: task.id,
+        due_at: task.due_at,
+        task,
+      });
+      continue;
+    }
+
+    const key = `back-in-stock:${task.variant_id}:${task.assignee_id ?? 'none'}`;
+    const group = groups.get(key) ?? [];
+    group.push(task);
+    groups.set(key, group);
+  }
+
+  const groupItems: TaskDisplayItem<T>[] = Array.from(
+    groups,
+    ([key, groupTasks]) => {
+      const sortedTasks = [...groupTasks].sort((first, second) =>
+        first.due_at.localeCompare(second.due_at),
+      );
+      return {
+        kind: 'back_in_stock_group',
+        key,
+        due_at: sortedTasks[0]!.due_at,
+        variant_id: sortedTasks[0]!.variant_id!,
+        assignee_id: sortedTasks[0]!.assignee_id,
+        tasks: sortedTasks,
+      };
+    },
+  );
+
+  return [...individualItems, ...groupItems].sort((first, second) =>
+    first.due_at.localeCompare(second.due_at),
+  );
+}
+
+export function recoveryLostDate(value: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone,
+  }).format(new Date(value));
+}
+
 export function taskConversationMatches(
   taskContactId: string | null,
   selectedContactId: string,
@@ -207,10 +285,10 @@ export function taskTypeLabel(type: TaskType) {
 
 export function taskOriginLabel(origin: TaskOrigin, type: TaskType) {
   if (origin === 'cadence') return 'Follow-up';
-  if (origin === 'recovery') return 'Retomada';
+  if (origin === 'recovery') return ptBR.tasks.origins.recovery;
   if (origin === 'post_visit') return 'Pós-visita';
   if (origin === 'no_show' || origin === 'reschedule') return 'Reagendar';
-  if (origin === 'back_in_stock') return 'Volta ao estoque';
+  if (origin === 'back_in_stock') return ptBR.tasks.origins.backInStock;
   return taskTypeLabel(type);
 }
 

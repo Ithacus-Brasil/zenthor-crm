@@ -21,9 +21,11 @@ export type TaskContactDetails = {
   phone: string | null;
   modelId: string | null;
   modelName: string | null;
+  modelLabel: string | null;
   stageId: string | null;
   stageName: string | null;
   stageEnteredAt: string | null;
+  lostAt: string | null;
   assigneeKind: Database['public']['Enums']['assignee_kind'];
   assigneeId: string | null;
   assigneeName: string | null;
@@ -45,8 +47,10 @@ export type TaskPageTask = Pick<
   | 'suggested_message'
   | 'origin'
   | 'completed_at'
+  | 'variant_id'
 > & {
   contact: TaskContactDetails | null;
+  variant: { model: string; version: string | null; color: string } | null;
   assigneeName: string | null;
   conversationId: string | null;
   isFinalCadenceStep: boolean;
@@ -94,6 +98,7 @@ type ContactRow = Pick<
   | 'model_interest_id'
   | 'stage_id'
   | 'stage_entered_at'
+  | 'lost_at'
   | 'assignee_kind'
   | 'assignee_user_id'
   | 'opt_out'
@@ -107,6 +112,7 @@ type ProfileRow = Pick<
 function contactDetails(
   contact: ContactRow | undefined,
   productNames: Map<string, string>,
+  productLabels: Map<string, string>,
   stageNames: Map<string, string>,
   profileNames: Map<string, string>,
   conversationIds: Map<string, string>,
@@ -121,11 +127,15 @@ function contactDetails(
     modelName: contact.model_interest_id
       ? (productNames.get(contact.model_interest_id) ?? null)
       : null,
+    modelLabel: contact.model_interest_id
+      ? (productLabels.get(contact.model_interest_id) ?? null)
+      : null,
     stageId: contact.stage_id,
     stageName: contact.stage_id
       ? (stageNames.get(contact.stage_id) ?? null)
       : null,
     stageEnteredAt: contact.stage_entered_at,
+    lostAt: contact.lost_at ?? null,
     assigneeKind: contact.assignee_kind,
     assigneeId: contact.assignee_user_id,
     assigneeName: contact.assignee_user_id
@@ -142,15 +152,21 @@ function mapTask(
   cadenceTotalSteps: Map<string, number>,
   contacts: Map<string, ContactRow>,
   productNames: Map<string, string>,
+  productLabels: Map<string, string>,
   stageNames: Map<string, string>,
   profileNames: Map<string, string>,
   conversationIds: Map<string, string>,
   nextVisitTimes: Map<string, string>,
+  variants: Map<
+    string,
+    { model: string; version: string | null; color: string }
+  >,
 ): TaskPageTask {
   const contact = task.contact_id
     ? contactDetails(
         contacts.get(task.contact_id),
         productNames,
+        productLabels,
         stageNames,
         profileNames,
         conversationIds,
@@ -181,7 +197,9 @@ function mapTask(
     suggested_message: task.suggested_message,
     origin: task.origin,
     completed_at: task.completed_at,
+    variant_id: task.variant_id ?? null,
     contact,
+    variant: task.variant_id ? (variants.get(task.variant_id) ?? null) : null,
     assigneeName: profileNames.get(task.assignee_id) ?? null,
     conversationId: contact?.conversationId ?? null,
     isFinalCadenceStep:
@@ -314,12 +332,12 @@ export async function loadTaskPageData(
       ),
     ),
   ];
-  const [contactResult, cadenceRunResult] = await Promise.all([
+  const [contactResult, cadenceRunResult, variantResult] = await Promise.all([
     contactIds.length > 0
       ? supabase
           .from('contacts')
           .select(
-            'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, assignee_kind, assignee_user_id, opt_out',
+            'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, lost_at, assignee_kind, assignee_user_id, opt_out',
           )
           .in('id', contactIds)
       : Promise.resolve({ data: [], error: null }),
@@ -329,10 +347,22 @@ export async function loadTaskPageData(
           .select('id, total_steps')
           .in('id', cadenceRunIds)
       : Promise.resolve({ data: [], error: null }),
+    allTaskRows.some(({ variant_id }) => variant_id)
+      ? supabase
+          .from('product_variants')
+          .select('id, product_id, color')
+          .in(
+            'id',
+            allTaskRows.flatMap((task) =>
+              task.variant_id ? [task.variant_id] : [],
+            ),
+          )
+      : Promise.resolve({ data: [], error: null }),
   ]);
   const { data: contactRows, error: contactsError } = contactResult;
   if (contactsError) throw contactsError;
   if (cadenceRunResult.error) throw cadenceRunResult.error;
+  if (variantResult.error) throw variantResult.error;
 
   const contacts = new Map(
     ((contactRows ?? []) as ContactRow[]).map((contact) => [
@@ -359,6 +389,17 @@ export async function loadTaskPageData(
       ),
     ),
   ];
+  const variantsById = new Map(
+    (variantResult.data ?? []).map(({ id, product_id, color }) => [
+      id,
+      { productId: product_id, color },
+    ]),
+  );
+  const productIdsForVariants = [
+    ...new Set(
+      Array.from(variantsById.values()).map(({ productId }) => productId),
+    ),
+  ];
   const stageIds = [
     ...new Set(
       Array.from(contacts.values()).flatMap(({ stage_id }) =>
@@ -368,11 +409,11 @@ export async function loadTaskPageData(
   ];
   const [productResult, stageResult, conversationResult, nextVisitResult] =
     await Promise.all([
-      modelIds.length > 0
+      modelIds.length > 0 || productIdsForVariants.length > 0
         ? supabase
             .from('products')
             .select('id, brand, model, version')
-            .in('id', modelIds)
+            .in('id', [...new Set([...modelIds, ...productIdsForVariants])])
         : Promise.resolve({ data: [], error: null }),
       stageIds.length > 0
         ? supabase.from('pipeline_stages').select('id, name').in('id', stageIds)
@@ -405,6 +446,26 @@ export async function loadTaskPageData(
       [brand, model, version].filter(Boolean).join(' '),
     ]),
   );
+  const productLabels = new Map(
+    (productResult.data ?? []).map(({ id, model, version }) => [
+      id,
+      [model, version].filter(Boolean).join(' '),
+    ]),
+  );
+  const productsById = new Map(
+    (productResult.data ?? []).map(({ id, model, version }) => [
+      id,
+      { model, version },
+    ]),
+  );
+  const variants = new Map(
+    Array.from(variantsById.entries()).flatMap(([id, { productId, color }]) => {
+      const product = productsById.get(productId);
+      return product
+        ? [[id, { model: product.model, version: product.version, color }]]
+        : [];
+    }),
+  );
   const stageNames = new Map(
     (stageResult.data ?? []).map(({ id, name }) => [id, name]),
   );
@@ -433,10 +494,12 @@ export async function loadTaskPageData(
       cadenceTotalSteps,
       contacts,
       productNames,
+      productLabels,
       stageNames,
       profileNames,
       conversationIds,
       nextVisitTimes,
+      variants,
     ),
   );
   const taskById = new Map(taskItems.map((task) => [task.id, task]));

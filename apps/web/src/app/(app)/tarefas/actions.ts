@@ -11,6 +11,7 @@ import {
 } from '@/lib/tasks/schemas';
 import { createClient } from '@/lib/supabase/server';
 import type { VisitContactOption } from '@/lib/visits/types';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 function errorMessage(code: string | undefined) {
   if (code === '42501')
@@ -194,6 +195,36 @@ export async function updateTaskStatusAction(
   if (error || !data) return { error: errorMessage(error?.code) };
 
   revalidateTaskPaths(data.contact_id);
+  return { ok: true };
+}
+
+export async function updateTaskStatusesAction(
+  taskIds: string[],
+  status: 'open' | 'done',
+): Promise<{ ok: true } | { error: string }> {
+  await getCurrentUser();
+  if (
+    !Array.isArray(taskIds) ||
+    taskIds.length === 0 ||
+    taskIds.length > 100 ||
+    new Set(taskIds).size !== taskIds.length ||
+    !taskIds.every((taskId) => taskIdSchema.safeParse(taskId).success) ||
+    !taskStatusSchema.safeParse(status).success
+  ) {
+    return { error: ptBR.tasks.invalidTaskSelection };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ status })
+    .in('id', taskIds)
+    .select('id, contact_id');
+  if (error || !data || data.length !== taskIds.length) {
+    return { error: errorMessage(error?.code) };
+  }
+
+  for (const task of data) revalidateTaskPaths(task.contact_id);
   return { ok: true };
 }
 
