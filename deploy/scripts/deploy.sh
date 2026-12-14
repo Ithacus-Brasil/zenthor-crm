@@ -16,13 +16,35 @@ fi
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 release_dir="$(cd -- "$script_dir/../.." && pwd -P)"
-app_dir=/opt/zenthor
+app_dir="${ZENTHOR_APP_DIR:-/opt/zenthor}"
+state_dir="$app_dir/state"
 deploy_dir="$release_dir/deploy"
 env_dir="$app_dir/env"
+deploy_user="${ZENTHOR_DEPLOY_USER:-deploy}"
 
 if [[ "$(basename -- "$release_dir")" != "$sha" ]]; then
   echo "The current release directory does not match the requested sha." >&2
   exit 2
+fi
+
+if [[ "$environment" == production && "${ALLOW_UNSTAGED_PRODUCTION:-0}" != 1 ]]; then
+  staging_history="$state_dir/staging.history"
+  promoted=0
+
+  if [[ -f "$staging_history" ]]; then
+    while IFS=' ' read -r history_sha _; do
+      if [[ "$history_sha" =~ ^[0-9a-f]{7,40}$ ]] \
+        && { [[ "$history_sha" == "$sha"* ]] || [[ "$sha" == "$history_sha"* ]]; }; then
+        promoted=1
+        break
+      fi
+    done < "$staging_history"
+  fi
+
+  if [[ "$promoted" != 1 ]]; then
+    echo "Refusing production deploy: $sha was never deployed to staging successfully." >&2
+    exit 1
+  fi
 fi
 
 for env_file in "$env_dir/$environment.web.env" "$env_dir/$environment.worker.env"; do
@@ -34,8 +56,8 @@ for env_file in "$env_dir/$environment.web.env" "$env_dir/$environment.worker.en
     echo "Environment files must have mode 600: $env_file" >&2
     exit 1
   fi
-  if [[ "$(stat -c '%U' "$env_file")" != deploy ]]; then
-    echo "Environment files must be owned by deploy: $env_file" >&2
+  if [[ "$(stat -c '%U' "$env_file")" != "$deploy_user" ]]; then
+    echo "Environment files must be owned by $deploy_user: $env_file" >&2
     exit 1
   fi
 done
@@ -73,4 +95,61 @@ if [[ "${SKIP_IMAGE_PULL:-0}" != 1 ]]; then
 fi
 
 "${compose[@]}" up --detach --wait --wait-timeout 180 "${services[@]}"
+
+mkdir -p -- "$state_dir"
+chmod 700 "$state_dir"
+history_file="$state_dir/$environment.history"
+if [[ ! -f "$history_file" ]]; then
+  (umask 077; : > "$history_file")
+fi
+chmod 600 "$history_file"
+printf '%s %s\n' "$sha" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$history_file"
+
+retain_releases() {
+  local current_target=''
+  local current_sha
+  local history_file
+  local keep_sha
+  local release
+  local release_name
+  local -A keep_shas=()
+
+  if [[ -e "$app_dir/current" || -L "$app_dir/current" ]]; then
+    current_target="$(readlink -f -- "$app_dir/current" 2>/dev/null || true)"
+    current_sha="${current_target##*/}"
+    if [[ "$current_sha" =~ ^[0-9a-f]{7,40}$ ]]; then
+      keep_shas["$current_sha"]=1
+    fi
+  fi
+
+  for history_file in "$state_dir/staging.history" "$state_dir/production.history"; do
+    [[ -f "$history_file" ]] || continue
+    while IFS= read -r keep_sha; do
+      keep_shas["$keep_sha"]=1
+    done < <(
+      awk '
+        NF && length($1) >= 7 && length($1) <= 40 && $1 !~ /[^0-9a-f]/ {
+          shas[++total] = $1
+        }
+        END {
+          for (i = total; i > 0 && count < 5; i--) {
+            if (!seen[shas[i]]++) {
+              print shas[i]
+              count++
+            }
+          }
+        }
+      ' "$history_file"
+    )
+  done
+
+  for release in "$app_dir"/releases/*; do
+    [[ -d "$release" && ! -L "$release" ]] || continue
+    release_name="${release##*/}"
+    [[ "$release_name" =~ ^[0-9a-f]{7,40}$ ]] || continue
+    [[ -n "${keep_shas[$release_name]:-}" ]] || rm -rf -- "$release"
+  done
+}
+
+retain_releases
 docker image prune -f

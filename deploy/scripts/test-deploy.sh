@@ -1,0 +1,333 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source_deploy_script="$script_dir/deploy.sh"
+rollback_script="$script_dir/rollback.sh"
+test_root="$(mktemp -d)"
+passed=0
+trap 'rm -rf -- "$test_root"' EXIT
+
+fail() {
+  printf 'not ok - %s\n' "$*" >&2
+  exit 1
+}
+
+pass() {
+  printf 'ok - %s\n' "$1"
+  passed=$((passed + 1))
+}
+
+repeat_sha() {
+  local character="$1"
+  local repeated
+  printf -v repeated '%*s' 40 ''
+  printf '%s' "${repeated// /$character}"
+}
+
+new_case() {
+  local name="$1"
+  case_dir="$test_root/$name"
+  app_dir="$case_dir/app"
+  docker_log="$case_dir/docker.log"
+  mkdir -p "$app_dir/env" "$app_dir/releases"
+  : > "$docker_log"
+  export ZENTHOR_APP_DIR="$app_dir"
+  export ZENTHOR_DEPLOY_USER
+  ZENTHOR_DEPLOY_USER="$(id -un)"
+  export DOCKER_LOG="$docker_log"
+  unset ALLOW_UNSTAGED_PRODUCTION DOCKER_FAIL_UP ROLLBACK_CALL_LOG \
+    SKIP_IMAGE_PULL SKIP_MIGRATIONS || true
+
+  for environment in staging production; do
+    for service in web worker; do
+      printf 'TEST=value\n' > "$app_dir/env/$environment.$service.env"
+      chmod 600 "$app_dir/env/$environment.$service.env"
+    done
+  done
+}
+
+create_release() {
+  local sha="$1"
+  local release_dir="$app_dir/releases/$sha"
+  mkdir -p "$release_dir/deploy/scripts"
+  cp "$source_deploy_script" "$release_dir/deploy/scripts/deploy.sh"
+  chmod 700 "$release_dir/deploy/scripts/deploy.sh"
+}
+
+append_history() {
+  local history_file="$1"
+  local sha="$2"
+  if [[ ! -f "$history_file" ]]; then
+    (umask 077; : > "$history_file")
+  fi
+  chmod 600 "$history_file"
+  printf '%s 2026-12-14T00:00:00Z\n' "$sha" >> "$history_file"
+}
+
+run_deploy() {
+  local environment="$1"
+  local sha="$2"
+  SKIP_MIGRATIONS=1 SKIP_IMAGE_PULL=1 \
+    "$app_dir/releases/$sha/deploy/scripts/deploy.sh" "$environment" "$sha"
+}
+
+test_production_promotion_guard() {
+  local sha
+  local output
+  local status
+  sha="$(repeat_sha a)"
+  new_case production-guard
+  create_release "$sha"
+
+  if output="$(run_deploy production "$sha" 2>&1)"; then
+    fail 'production without staging history unexpectedly succeeded'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 1 ]] || fail 'unstaged production deploy did not exit 1'
+  [[ "$output" == *"Refusing production deploy: $sha was never deployed to staging successfully."* ]] \
+    || fail 'production promotion guard message was not clear'
+  [[ ! -s "$docker_log" ]] || fail 'Docker was called before the promotion guard'
+  pass 'production requires a staging-history entry and rejects before Docker'
+}
+
+test_staging_then_promote() {
+  local sha
+  local staging_history
+  local production_history
+  sha="$(repeat_sha b)"
+  new_case staging-promotion
+  create_release "$sha"
+
+  run_deploy staging "$sha"
+  staging_history="$app_dir/state/staging.history"
+  [[ -f "$staging_history" ]] || fail 'staging history was not created'
+  grep -Eq "^$sha [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" \
+    "$staging_history" || fail 'staging history entry was not UTC ISO-8601'
+  [[ "$(stat -c '%a' "$app_dir/state")" == 700 ]] \
+    || fail 'state directory mode is not 700'
+  [[ "$(stat -c '%a' "$staging_history")" == 600 ]] \
+    || fail 'staging history mode is not 600'
+
+  run_deploy production "$sha"
+  production_history="$app_dir/state/production.history"
+  grep -q "^$sha " "$production_history" \
+    || fail 'production of the staged SHA did not succeed'
+  pass 'staging history is secured and the same SHA can be promoted'
+}
+
+test_break_glass() {
+  local sha
+  sha="$(repeat_sha c)"
+  new_case break-glass
+  create_release "$sha"
+
+  ALLOW_UNSTAGED_PRODUCTION=1 run_deploy production "$sha"
+  grep -q "^$sha " "$app_dir/state/production.history" \
+    || fail 'break-glass production deploy did not succeed'
+  pass 'ALLOW_UNSTAGED_PRODUCTION permits the documented break-glass deploy'
+}
+
+test_failed_up_does_not_record_history() {
+  local sha
+  local output
+  local status
+  sha="$(repeat_sha d)"
+  new_case failed-up
+  create_release "$sha"
+
+  if output="$(DOCKER_FAIL_UP=1 run_deploy staging "$sha" 2>&1)"; then
+    fail 'staging deploy unexpectedly succeeded with a failing compose up'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -ne 0 ]] || fail 'failing compose up returned success'
+  [[ ! -e "$app_dir/state/staging.history" ]] \
+    || fail 'failed compose up wrote staging history'
+  pass 'failed compose up does not append deployment history'
+}
+
+test_release_retention() {
+  local sha
+  local staging_history
+  local production_history
+  local current_sha
+  local release_name
+  local sha_one
+  local sha_two
+  local sha_three
+  local sha_four
+  local sha_five
+  local sha_six
+  local sha_seven
+  local sha_eight
+  local sha_nine
+  local sha_a
+  local sha_b
+  local sha_c
+  local sha_d
+  local sha_e
+  local keep_sha
+  local remove_sha
+  sha_one="$(repeat_sha 1)"
+  sha_two="$(repeat_sha 2)"
+  sha_three="$(repeat_sha 3)"
+  sha_four="$(repeat_sha 4)"
+  sha_five="$(repeat_sha 5)"
+  sha_six="$(repeat_sha 6)"
+  sha_seven="$(repeat_sha 7)"
+  sha_eight="$(repeat_sha 8)"
+  sha_nine="$(repeat_sha 9)"
+  sha_a="$(repeat_sha a)"
+  sha_b="$(repeat_sha b)"
+  sha_c="$(repeat_sha c)"
+  sha_d="$(repeat_sha d)"
+  sha_e="$(repeat_sha e)"
+  new_case release-retention
+  staging_history="$app_dir/state/staging.history"
+  production_history="$app_dir/state/production.history"
+  mkdir -p "$app_dir/state"
+
+  for sha in "$sha_one" "$sha_two" "$sha_three" "$sha_four" "$sha_five" \
+    "$sha_six" "$sha_seven" "$sha_seven"; do
+    create_release "$sha"
+    append_history "$staging_history" "$sha"
+  done
+  for sha in "$sha_eight" "$sha_nine" "$sha_a" "$sha_b" "$sha_c" "$sha_d" \
+    "$sha_d"; do
+    create_release "$sha"
+    append_history "$production_history" "$sha"
+  done
+  create_release "$sha_e"
+  mkdir -p "$app_dir/releases/not-a-sha"
+  current_sha="$sha_three"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+
+  run_deploy staging "$sha_e"
+
+  for keep_sha in "$sha_three" "$sha_four" "$sha_five" "$sha_six" "$sha_seven" \
+    "$sha_e" "$sha_nine" "$sha_a" "$sha_b" "$sha_c" "$sha_d"; do
+    [[ -d "$app_dir/releases/$keep_sha" ]] \
+      || fail "retention removed required release $keep_sha"
+  done
+  for remove_sha in "$sha_one" "$sha_two" "$sha_eight"; do
+    [[ ! -e "$app_dir/releases/$remove_sha" ]] \
+      || fail "retention kept old release $remove_sha"
+  done
+  [[ -d "$app_dir/releases/not-a-sha" ]] \
+    || fail 'retention removed a directory with a non-SHA name'
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$current_sha" ]] \
+    || fail 'retention changed the current release target'
+  pass 'retention keeps the current release and last five distinct SHAs per environment'
+}
+
+test_rollback_previous_distinct_sha() {
+  local current_sha
+  local previous_sha
+  local output
+  previous_sha="$(repeat_sha f)"
+  current_sha="$(repeat_sha 9)"
+  new_case rollback-previous
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$previous_sha"
+  append_history "$app_dir/state/staging.history" "$current_sha"
+  append_history "$app_dir/state/staging.history" "$current_sha"
+  create_release "$previous_sha"
+  create_release "$current_sha"
+  cat > "$app_dir/releases/$previous_sha/deploy/scripts/deploy.sh" <<'DEPLOY'
+#!/usr/bin/env bash
+printf '%s|%s|%s|%s\n' \
+  "$1" "$2" "${SKIP_MIGRATIONS:-}" "${SKIP_IMAGE_PULL:-}" > "$ROLLBACK_CALL_LOG"
+DEPLOY
+  chmod 700 "$app_dir/releases/$previous_sha/deploy/scripts/deploy.sh"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$("$rollback_script" staging 2>&1)" || fail "rollback failed: $output"
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$previous_sha" ]] \
+    || fail 'rollback did not repoint current to the previous distinct SHA'
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == "staging|$previous_sha|1|1" ]] \
+    || fail 'rollback did not pass its environment, SHA, and skip flags'
+  pass 'rollback selects the previous distinct SHA and skips migrations'
+}
+
+test_rollback_without_previous_sha() {
+  local sha
+  local output
+  local status
+  sha="$(repeat_sha 8)"
+  new_case rollback-no-previous
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$sha"
+  create_release "$sha"
+  ln -s "$app_dir/releases/$sha" "$app_dir/current"
+
+  if output="$("$rollback_script" staging 2>&1)"; then
+    fail 'rollback unexpectedly succeeded without a previous SHA'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 1 ]] || fail 'rollback without a previous SHA did not exit 1'
+  [[ "$output" == *'No previous distinct deployment found for staging.'* ]] \
+    || fail 'rollback without a previous SHA did not report a clear error'
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$sha" ]] \
+    || fail 'rollback changed current when no previous SHA exists'
+  pass 'rollback reports a clear error when history has no previous SHA'
+}
+
+test_rollback_missing_release() {
+  local current_sha
+  local previous_sha
+  local output
+  local status
+  previous_sha="$(repeat_sha a)"
+  current_sha="$(repeat_sha b)"
+  new_case rollback-missing-release
+  mkdir -p "$app_dir/state"
+  append_history "$app_dir/state/staging.history" "$previous_sha"
+  append_history "$app_dir/state/staging.history" "$current_sha"
+  create_release "$current_sha"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+
+  if output="$("$rollback_script" staging 2>&1)"; then
+    fail 'rollback unexpectedly succeeded when the previous release was missing'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 1 ]] || fail 'rollback with a missing release did not exit 1'
+  [[ "$output" == *"Previous release not found: $app_dir/releases/$previous_sha"* ]] \
+    || fail 'rollback with a missing release did not report a clear error'
+  [[ "$(readlink -f -- "$app_dir/current")" == "$app_dir/releases/$current_sha" ]] \
+    || fail 'rollback changed current when the previous release is missing'
+  pass 'rollback reports a clear error when a previous release is gone'
+}
+
+mkdir -p "$test_root/bin"
+cat > "$test_root/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$DOCKER_LOG"
+if [[ "${DOCKER_FAIL_UP:-0}" == 1 ]]; then
+  for argument in "$@"; do
+    [[ "$argument" != up ]] || exit 1
+  done
+fi
+DOCKER
+chmod 700 "$test_root/bin/docker"
+export PATH="$test_root/bin:$PATH"
+
+test_production_promotion_guard
+test_staging_then_promote
+test_break_glass
+test_failed_up_does_not_record_history
+test_release_retention
+test_rollback_previous_distinct_sha
+test_rollback_without_previous_sha
+test_rollback_missing_release
+
+printf 'All %s deploy tests passed.\n' "$passed"
