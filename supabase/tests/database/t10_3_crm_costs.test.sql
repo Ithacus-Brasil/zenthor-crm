@@ -714,9 +714,26 @@ select ok(
     from public.notifications
     where type = 'ai_budget'
       and user_id = '00000000-0000-0000-0000-000000010301'
-      and body like 'US$ % de US$ % em %'
+      and body like (
+        'US$ % de US$ % em ' || (array[
+          'janeiro',
+          'fevereiro',
+          'março',
+          'abril',
+          'maio',
+          'junho',
+          'julho',
+          'agosto',
+          'setembro',
+          'outubro',
+          'novembro',
+          'dezembro'
+        ])[extract(
+          month from current_setting('test.t10_3.current_month')::date
+        )::integer]
+      )
   ),
-  'budget notification includes spent, budget, and month'
+  'budget notification includes a localized month name'
 );
 
 insert into public.ai_usage_events (
