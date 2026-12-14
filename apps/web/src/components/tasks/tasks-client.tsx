@@ -999,8 +999,11 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       setUndoTasks(null);
       return;
     }
-    const updatedIds =
-      'updatedIds' in result ? result.updatedIds : tasks.map(({ id }) => id);
+    const updatedIds = grouped
+      ? 'updatedIds' in result && Array.isArray(result.updatedIds)
+        ? result.updatedIds.filter((id): id is string => typeof id === 'string')
+        : []
+      : tasks.map(({ id }) => id);
     const updatedTasks = tasks.filter(({ id }) => updatedIds.includes(id));
     if (updatedTasks.length === 0) {
       setTaskError(ptBR.tasks.statusUpdateError);
@@ -1009,9 +1012,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     }
     const partial = updatedTasks.length < tasks.length;
     setTaskError(
-      status === 'open' && partial
-        ? ptBR.tasks.partialStatusUpdate
-        : null,
+      status === 'open' && partial ? ptBR.tasks.partialStatusUpdate : null,
     );
     if (status === 'done') {
       if (grouped) setSelectedGroupKey(null);

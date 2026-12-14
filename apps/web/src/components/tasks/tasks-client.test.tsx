@@ -26,9 +26,7 @@ const {
     refresh: vi.fn(),
     removeChannel: vi.fn().mockResolvedValue(undefined),
     updateTaskStatus: vi.fn().mockResolvedValue({ ok: true }),
-    updateTaskStatuses: vi
-      .fn()
-      .mockResolvedValue({ ok: true, updatedIds: [] }),
+    updateTaskStatuses: vi.fn().mockResolvedValue({ ok: true, updatedIds: [] }),
     channel,
     navigation: { search: '' },
   };
