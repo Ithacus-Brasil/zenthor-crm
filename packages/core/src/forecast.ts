@@ -34,8 +34,8 @@ export function reverseFunnelForecast(input: {
       key,
       current: input.current[key],
       required:
-        input.target !== null && rateToSale !== null && rateToSale > 0
-          ? Math.ceil(input.target / rateToSale)
+        input.target !== null && input.base.sales > 0 && input.base[key] > 0
+          ? Math.ceil((input.target * input.base[key]) / input.base.sales)
           : null,
       rateToSale,
     };
@@ -49,7 +49,6 @@ export function reverseFunnelForecast(input: {
   });
 
   const remainingDays = input.daysInMonth - input.elapsedDays;
-  const leadRate = steps[0]?.rateToSale ?? null;
 
   return {
     steps,
@@ -61,11 +60,15 @@ export function reverseFunnelForecast(input: {
           ),
     remainingDays,
     leadsPerDayNeeded:
-      input.target === null || leadRate === null || remainingDays === 0
+      input.target === null ||
+      input.base.sales <= 0 ||
+      input.base.leads <= 0 ||
+      remainingDays === 0
         ? null
         : Math.round(
-            Math.max(input.target - input.current.sales, 0) /
-              leadRate /
+            (Math.max(input.target - input.current.sales, 0) *
+              input.base.leads) /
+              input.base.sales /
               remainingDays,
           ),
   };

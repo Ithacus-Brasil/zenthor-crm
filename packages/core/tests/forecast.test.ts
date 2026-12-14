@@ -45,6 +45,20 @@ describe('reverseFunnelForecast', () => {
     expect(forecast.leadsPerDayNeeded).toBe(22);
   });
 
+  it('uses integer ratios for a 61-lead, 5-sale base', () => {
+    const forecast = reverseFunnelForecast({
+      target: 5,
+      current: { leads: 0, visits: 0, negotiations: 0, sales: 0 },
+      base: { leads: 61, visits: 0, negotiations: 0, sales: 5 },
+      daysInMonth: 31,
+      elapsedDays: 12,
+    });
+
+    expect(forecast.steps[0]?.required).toBe(61);
+    expect(forecast.steps[0]?.rateToSale).toBeCloseTo(5 / 61);
+    expect(forecast.leadsPerDayNeeded).toBe(3);
+  });
+
   it('keeps required values and pace unset without a target', () => {
     const forecast = reverseFunnelForecast({
       target: null,
