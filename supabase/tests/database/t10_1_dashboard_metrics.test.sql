@@ -411,6 +411,12 @@ values
     '00000000-0000-0000-0000-000000010801',
     '00000000-0000-0000-0000-000000010203',
     'sales'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010905',
+    '00000000-0000-0000-0000-000000010801',
+    '00000000-0000-0000-0000-000000010206',
+    'sales'
   );
 
 insert into public.messages (
@@ -444,6 +450,31 @@ values
     'T10.1 December inbound',
     timestamp '2026-12-10 11:00:00' at time zone 'America/Sao_Paulo'
   );
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  status,
+  type,
+  body,
+  imported,
+  wa_timestamp,
+  created_at
+)
+values (
+  '00000000-0000-0000-0000-000000010923',
+  '00000000-0000-0000-0000-000000010905',
+  'in',
+  'contact',
+  'received',
+  'text',
+  'T10.1 imported November inbound',
+  true,
+  timestamp '2026-11-20 10:00:00' at time zone 'America/Sao_Paulo',
+  pg_catalog.now()
+);
 
 insert into public.activities (
   contact_id,
@@ -754,6 +785,56 @@ select set_config(
   'test.t10_1.manager_december_metrics',
   public.dashboard_metrics(date '2026-12-01', date '2026-12-31')::text,
   true
+);
+select is(
+  coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_november_metrics')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010102'
+    ),
+    0
+  ) - coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_november_baseline')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010102'
+    ),
+    0
+  ),
+  1,
+  'an imported November inbound counts in its message-time range'
+);
+select is(
+  coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_december_metrics')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010102'
+    ),
+    0
+  ) - coalesce(
+    (
+      select (seller.value ->> 'active_conversations')::integer
+      from pg_catalog.jsonb_array_elements(
+        current_setting('test.t10_1.manager_december_baseline')::jsonb -> 'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000010102'
+    ),
+    0
+  ),
+  0,
+  'an imported November inbound does not count in December'
 );
 
 select is(

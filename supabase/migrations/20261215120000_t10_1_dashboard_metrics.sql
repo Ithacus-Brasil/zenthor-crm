@@ -239,8 +239,8 @@ begin
                 on message.conversation_id = conversation.id
               where conversation.contact_id = contact.id
                 and message.direction = 'in'::public.message_direction
-                and message.created_at >= v_range_start
-                and message.created_at < v_range_end
+                and coalesce(message.wa_timestamp, message.created_at) >= v_range_start
+                and coalesce(message.wa_timestamp, message.created_at) < v_range_end
             )
         ) as active_conversations,
         (

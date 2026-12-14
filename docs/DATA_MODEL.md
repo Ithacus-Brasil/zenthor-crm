@@ -63,7 +63,7 @@ Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(
 - `pick_round_robin_seller()` — internal, locked round-robin selection; `ai_schedule_visit(...)` and `handoff_contact(...)` are service-role-only definer RPCs for AI scheduling and handoff.
 - `update_automation_message(code, enabled, template, timing)` — `security definer`, requires `templates.edit`, validates M5/M6 templates and timing, and replans future scheduled rows while locking contact → visit → scheduled message.
 - `assign_contact(contact, user)` (reassign, requires `contacts.reassign`), `handoff_contact(contact, summary, reason, qualification_complete)` (`security definer`, round-robin, AI-12).
-- `dashboard_metrics(p_from, p_to)` — returns the date-bounded dashboard metrics contract; uses store-local calendar days, explicit seller scope, and invoker RLS (DASH-01…10). Seller `active_conversations` counts assigned leads with at least one inbound message `created_at` in range, using conversations indexed by `contact_id` and message history indexed by `(conversation_id, created_at, seq)`.
+- `dashboard_metrics(p_from, p_to)` — returns the date-bounded dashboard metrics contract; uses store-local calendar days, explicit seller scope, and invoker RLS (DASH-01…10). Seller `active_conversations` counts assigned leads with at least one inbound message timestamped by `coalesce(messages.wa_timestamp, messages.created_at)` in range, using conversations indexed by `contact_id` and message history indexed by `(conversation_id, created_at, seq)`.
 
 ## 5. Conversations and messages (CHAT-*, NFR-03/04/05)
 
