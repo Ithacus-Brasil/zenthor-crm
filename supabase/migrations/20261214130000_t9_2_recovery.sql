@@ -605,14 +605,20 @@ begin
   if old_stage_kind = 'lost'::public.stage_system_kind
     and new_stage_kind is distinct from 'lost'::public.stage_system_kind
   then
-    update public.tasks
+    -- Completion can hold a task lock while waiting for this contact's FK lock.
+    update public.tasks as task
     set status = 'cancelled'::public.task_status
-    where contact_id = new.id
-      and status = 'open'::public.task_status
-      and origin in (
-        'recovery'::public.task_origin,
-        'back_in_stock'::public.task_origin
-      );
+    where task.id in (
+      select candidate.id
+      from public.tasks as candidate
+      where candidate.contact_id = new.id
+        and candidate.status = 'open'::public.task_status
+        and candidate.origin in (
+          'recovery'::public.task_origin,
+          'back_in_stock'::public.task_origin
+        )
+      for update skip locked
+    );
   end if;
 
   return new;
