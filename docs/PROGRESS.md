@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 14/12/2026_
+_Last updated: 15/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -45,6 +45,7 @@ _Last updated: 14/12/2026_
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.
 - T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.
 - Phase 9 — Saved lists and assisted sending complete.
+- T10.1 — Dashboard metrics SQL, monthly targets, pgTAP coverage, generated types, and documentation complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

@@ -28,7 +28,7 @@ The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'
 | `opening_hours` | `weekday smallint 0–6 U`, `opens_at time`, `closes_at time`, `closed bool` |
 | `holidays` | `date date U`, `label` |
 | `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8` |
-| `monthly_targets` | `month date U` (1st day), `sales_target int`, `revenue_target numeric(12,2)`, `updated_by` (DASH-05) |
+| `monthly_targets` | `id uuid PK`, `month date U` (1st day), `sales_target int >= 0`, `revenue_target numeric(12,2) null >= 0`, `updated_by FK profiles null default auth.uid()`, timestamps (DASH-05); active roles can read and `targets.edit` is required to insert or update. |
 
 ## 3. Inventory (INV-01…05)
 
@@ -63,6 +63,7 @@ Trigger `enqueue_back_in_stock`: when `quantity` goes `0 → >0`, enqueue `jobs(
 - `pick_round_robin_seller()` — internal, locked round-robin selection; `ai_schedule_visit(...)` and `handoff_contact(...)` are service-role-only definer RPCs for AI scheduling and handoff.
 - `update_automation_message(code, enabled, template, timing)` — `security definer`, requires `templates.edit`, validates M5/M6 templates and timing, and replans future scheduled rows while locking contact → visit → scheduled message.
 - `assign_contact(contact, user)` (reassign, requires `contacts.reassign`), `handoff_contact(contact, summary, reason, qualification_complete)` (`security definer`, round-robin, AI-12).
+- `dashboard_metrics(p_from, p_to)` — returns the date-bounded dashboard metrics contract; uses store-local calendar days, explicit seller scope, and invoker RLS (DASH-01…10).
 
 ## 5. Conversations and messages (CHAT-*, NFR-03/04/05)
 
@@ -149,7 +150,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `jobs` | no client access | service role only; no authenticated or anon grants or policies. |
 | Settings: `pipeline_stages`, `lost_reasons`, `tags`, `source_details`, `store_settings`, `opening_hours`, `holidays`, `app_settings` | all authenticated with an active role | `pipeline_stages`: `stages.edit`; `tags`: `templates.edit` (manager+); all other listed tables: `settings.edit` (admin). `app_settings` has no user insert/delete. |
 | `quick_replies`, `automation_messages`, `cadences` | all authenticated with an active role | `templates.edit` (manager+); automation messages have no authenticated insert/delete or direct field updates; M5/M6 writes use `update_automation_message` |
-| `monthly_targets` | all authenticated | `targets.edit` (manager+) |
+| `monthly_targets` | authenticated users with an active role | `targets.edit` (manager+) |
 | `profiles` | all authenticated (names needed for assignee pickers) | own `full_name`/`phone`; everything else `users.manage` |
 | `roles`, `permissions`, `role_permissions` | all authenticated | none (migrations only) |
 | `channels` | `whatsapp.manage`; active users read status-only `channels_public` view | update requires `whatsapp.manage`; insert/delete service role only |
