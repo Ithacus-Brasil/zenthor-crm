@@ -204,6 +204,18 @@ values
     '00000000-0000-0000-0000-000000009211',
     'Preta',
     5
+  ),
+  (
+    '00000000-0000-0000-0000-000000009225',
+    '00000000-0000-0000-0000-000000009211',
+    'Vermelha',
+    5
+  ),
+  (
+    '00000000-0000-0000-0000-000000009226',
+    '00000000-0000-0000-0000-000000009212',
+    'Verde',
+    5
   );
 
 insert into public.contacts (
@@ -1452,6 +1464,116 @@ select is(
   ),
   2,
   'moving a lost contact to negotiating cancels recovery and restock tasks'
+);
+
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  model_interest_id,
+  lost_reason_id,
+  lost_at,
+  lost_variant_id,
+  lost_back_in_stock_alert
+)
+values
+  (
+    '00000000-0000-0000-0000-000000009268',
+    'Restock Variant Sold Out',
+    '+5511987659268',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'user',
+    '00000000-0000-0000-0000-000000009201',
+    '00000000-0000-0000-0000-000000009211',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009225',
+    true
+  ),
+  (
+    '00000000-0000-0000-0000-000000009269',
+    'Restock Variant Still Available',
+    '+5511987659269',
+    (select id from public.pipeline_stages where system_kind = 'lost'),
+    'user',
+    '00000000-0000-0000-0000-000000009201',
+    '00000000-0000-0000-0000-000000009212',
+    (select id from public.lost_reasons where system_kind = 'unavailable'),
+    '2030-01-01 12:00:00+00',
+    '00000000-0000-0000-0000-000000009226',
+    true
+  );
+
+insert into public.tasks (
+  id,
+  title,
+  type,
+  contact_id,
+  assignee_id,
+  due_at,
+  priority,
+  status,
+  origin,
+  variant_id,
+  dedupe_key
+)
+values
+  (
+    '00000000-0000-0000-0000-000000009301',
+    'Sold out variant task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009268',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'high',
+    'open',
+    'back_in_stock',
+    '00000000-0000-0000-0000-000000009225',
+    't9_2_sold_out:cancelled'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009302',
+    'Still available variant task',
+    'whatsapp',
+    '00000000-0000-0000-0000-000000009269',
+    '00000000-0000-0000-0000-000000009201',
+    '2030-01-10 13:00:00+00',
+    'high',
+    'open',
+    'back_in_stock',
+    '00000000-0000-0000-0000-000000009226',
+    't9_2_sold_out:still_positive'
+  );
+
+update public.product_variants
+set quantity = 0
+where id = '00000000-0000-0000-0000-000000009225';
+
+select is(
+  (
+    select status::text
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000009301'
+  ),
+  'cancelled',
+  'a restock draft is cancelled when the variant sells out'
+);
+
+update public.product_variants
+set quantity = 4
+where id = '00000000-0000-0000-0000-000000009226';
+
+select is(
+  (
+    select status::text
+    from public.tasks
+    where id = '00000000-0000-0000-0000-000000009302'
+  ),
+  'open',
+  'a restock draft remains open while the variant has positive stock'
 );
 
 select * from finish();

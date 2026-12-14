@@ -617,3 +617,31 @@ create trigger contacts_cancel_lost_follow_up_tasks
 after update of stage_id on public.contacts
 for each row
 execute function public.cancel_lost_contact_follow_up_tasks();
+
+create or replace function public.cancel_sold_out_back_in_stock_tasks()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.tasks
+  set status = 'cancelled'::public.task_status
+  where variant_id = new.id
+    and origin = 'back_in_stock'::public.task_origin
+    and status = 'open'::public.task_status;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.cancel_sold_out_back_in_stock_tasks()
+from public, anon, authenticated;
+
+drop trigger if exists product_variants_cancel_sold_out_back_in_stock_tasks
+on public.product_variants;
+create trigger product_variants_cancel_sold_out_back_in_stock_tasks
+after update of quantity on public.product_variants
+for each row
+when (old.quantity > 0 and new.quantity = 0)
+execute function public.cancel_sold_out_back_in_stock_tasks();
