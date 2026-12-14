@@ -719,6 +719,7 @@ export type Database = {
       contacts: {
         Row: {
           ad_referral: Json | null;
+          anonymized_at: string | null;
           assignee_kind: Database['public']['Enums']['assignee_kind'];
           assignee_user_id: string | null;
           automations_paused: boolean;
@@ -756,6 +757,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           ad_referral?: Json | null;
+          anonymized_at?: string | null;
           assignee_kind?: Database['public']['Enums']['assignee_kind'];
           assignee_user_id?: string | null;
           automations_paused?: boolean;
@@ -792,6 +794,7 @@ export type Database = {
         };
         Update: {
           ad_referral?: Json | null;
+          anonymized_at?: string | null;
           assignee_kind?: Database['public']['Enums']['assignee_kind'];
           assignee_user_id?: string | null;
           automations_paused?: boolean;
@@ -2545,6 +2548,7 @@ export type Database = {
         }[];
       };
       ai_visit_cities_valid: { Args: { p_cities: string[] }; Returns: boolean };
+      anonymize_contact: { Args: { p_contact_id: string }; Returns: Json };
       apply_history_contacts: {
         Args: { p_channel_id: string; p_contacts: Json };
         Returns: number;
@@ -2763,6 +2767,7 @@ export type Database = {
         Args: { p_filters: Json };
         Returns: {
           ad_referral: Json | null;
+          anonymized_at: string | null;
           assignee_kind: Database['public']['Enums']['assignee_kind'];
           assignee_user_id: string | null;
           automations_paused: boolean;

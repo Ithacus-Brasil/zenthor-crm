@@ -1,6 +1,6 @@
 begin;
 
-select plan(32);
+select plan(35);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -83,6 +83,7 @@ select results_eq(
     values
       ('ai.configure'::text, false),
       ('audit.view'::text, false),
+      ('contacts.anonymize'::text, false),
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, false),
       ('contacts.view_all'::text, false),
@@ -104,6 +105,11 @@ select is(
   false,
   'seller cannot manage CRM costs'
 );
+select is(
+  public.has_permission('contacts.anonymize'),
+  false,
+  'seller cannot anonymise contacts'
+);
 select is(public.has_permission('contacts.export'), true, 'seller can export contacts');
 select is(public.has_permission('contacts.view_all'), false, 'seller cannot view all contacts');
 
@@ -123,6 +129,7 @@ select results_eq(
     values
       ('ai.configure'::text, false),
       ('audit.view'::text, false),
+      ('contacts.anonymize'::text, false),
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, true),
       ('contacts.view_all'::text, true),
@@ -144,6 +151,11 @@ select is(
   false,
   'manager cannot manage CRM costs'
 );
+select is(
+  public.has_permission('contacts.anonymize'),
+  false,
+  'manager cannot anonymise contacts'
+);
 select is(public.has_permission('prices.edit'), true, 'manager can edit prices');
 select is(public.has_permission('settings.edit'), false, 'manager cannot edit settings');
 
@@ -163,6 +175,7 @@ select results_eq(
     values
       ('ai.configure'::text, true),
       ('audit.view'::text, true),
+      ('contacts.anonymize'::text, true),
       ('contacts.export'::text, true),
       ('contacts.reassign'::text, true),
       ('contacts.view_all'::text, true),
@@ -183,6 +196,11 @@ select is(
   public.has_permission('costs.manage'),
   true,
   'admin can manage CRM costs'
+);
+select is(
+  public.has_permission('contacts.anonymize'),
+  true,
+  'admin can anonymise contacts'
 );
 select is(public.has_permission('whatsapp.manage'), true, 'admin can manage WhatsApp');
 

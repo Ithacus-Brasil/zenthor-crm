@@ -1,0 +1,471 @@
+alter table public.contacts
+  add column if not exists anonymized_at timestamptz;
+
+insert into public.permissions (key, description)
+values ('contacts.anonymize', 'Anonymise contacts (LGPD)')
+on conflict (key) do update
+set description = excluded.description;
+
+insert into public.role_permissions (role_key, permission_key)
+values ('admin', 'contacts.anonymize')
+on conflict do nothing;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if pg_catalog.current_setting('app.preserve_updated_at', true) = 'on' then
+    return new;
+  end if;
+
+  new.updated_at := pg_catalog.now();
+  return new;
+end;
+$$;
+
+create or replace function public.guard_sale_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if pg_catalog.current_setting('app.anonymizing_contact', true)
+      = old.contact_id::text
+    and new.note is null
+    and (pg_catalog.to_jsonb(new) - 'note')
+      = (pg_catalog.to_jsonb(old) - 'note')
+  then
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+    or new.contact_id is distinct from old.contact_id
+    or new.product_id is distinct from old.product_id
+    or new.variant_id is distinct from old.variant_id
+    or new.value is distinct from old.value
+    or new.seller_id is distinct from old.seller_id
+    or new.sold_at is distinct from old.sold_at
+    or new.payment_method is distinct from old.payment_method
+    or new.down_payment is distinct from old.down_payment
+    or new.installments is distinct from old.installments
+    or new.delivery_type is distinct from old.delivery_type
+    or new.delivery_date is distinct from old.delivery_date
+    or new.note is distinct from old.note
+    or new.created_at is distinct from old.created_at
+    or (
+      old.reverted_at is not null
+      and new.reverted_at is distinct from old.reverted_at
+    )
+  then
+    raise exception using
+      errcode = '23514',
+      message = 'Sales are immutable except for reverting';
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.list_conversation_page_ids(
+  p_query text default null,
+  p_phone_digits text default null,
+  p_focus text default 'all',
+  p_stage_id uuid default null,
+  p_stage_none boolean default false,
+  p_assignee_mode text default 'all',
+  p_assignee_id uuid default null,
+  p_source_type public.source_type default null,
+  p_cursor_at timestamptz default null,
+  p_cursor_id uuid default null,
+  p_limit integer default 41,
+  p_inbox public.inbox_kind default 'sales'
+)
+returns table (conversation_id uuid)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with search_value as (
+    select
+      '%' || pg_catalog.replace(
+        pg_catalog.replace(
+          pg_catalog.replace(
+            coalesce(p_query, ''),
+            E'\\',
+            E'\\\\'
+          ),
+          '%',
+          E'\\%'
+        ),
+        '_',
+        E'\\_'
+      ) || '%' as text_pattern
+  )
+  select conversation.id
+  from public.conversations as conversation
+  join public.contacts as contact
+    on contact.id = conversation.contact_id
+  cross join search_value
+  where conversation.inbox = p_inbox
+    and contact.anonymized_at is null
+    and (
+      (
+        coalesce(p_query, '') = ''
+        and p_phone_digits is null
+      )
+      or (
+        coalesce(p_query, '') <> ''
+        and contact.name ilike search_value.text_pattern escape E'\\'
+      )
+      or (
+        p_phone_digits is not null
+        and contact.phone_e164 ilike '%' || p_phone_digits || '%'
+      )
+      or (
+        coalesce(p_query, '') <> ''
+        and exists (
+          select 1
+          from public.messages as message
+          where message.conversation_id = conversation.id
+            and message.body ilike search_value.text_pattern escape E'\\'
+        )
+      )
+    )
+    and (
+      p_focus = 'all'
+      or (p_focus = 'unread' and conversation.unread_count > 0)
+      or (p_focus = 'mine' and contact.assignee_user_id = auth.uid())
+      or (
+        p_focus = 'ai'
+        and p_inbox = 'sales'
+        and contact.assignee_kind = 'ai'
+        and not conversation.ai_paused
+      )
+    )
+    and (
+      (not p_stage_none and p_stage_id is null)
+      or (p_stage_none and contact.stage_id is null)
+      or (p_stage_id is not null and contact.stage_id = p_stage_id)
+    )
+    and (
+      p_assignee_mode = 'all'
+      or (
+        p_assignee_mode = 'mine'
+        and contact.assignee_user_id = auth.uid()
+      )
+      or (
+        p_assignee_mode = 'none'
+        and contact.assignee_kind = 'none'
+      )
+      or (
+        p_assignee_mode = 'ai'
+        and contact.assignee_kind = 'ai'
+      )
+      or (
+        p_assignee_mode = 'specific'
+        and contact.assignee_user_id = p_assignee_id
+      )
+    )
+    and (
+      p_source_type is null
+      or contact.source_type = p_source_type
+    )
+    and (
+      p_cursor_id is null
+      or (
+        p_cursor_at is not null
+        and (
+          conversation.last_message_at is null
+          or conversation.last_message_at < p_cursor_at
+          or (
+            conversation.last_message_at = p_cursor_at
+            and conversation.id > p_cursor_id
+          )
+        )
+      )
+      or (
+        p_cursor_at is null
+        and conversation.last_message_at is null
+        and conversation.id > p_cursor_id
+      )
+    )
+  order by conversation.last_message_at desc nulls last, conversation.id
+  limit greatest(1, least(coalesce(p_limit, 41), 101));
+$$;
+
+create or replace function public.anonymize_contact(p_contact_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  contact_record public.contacts%rowtype;
+  contact_name text;
+  conversation_ids uuid[] := array[]::uuid[];
+  media_paths text[] := array[]::text[];
+  sale_ids text[] := array[]::text[];
+  v_anonymized_at timestamptz;
+begin
+  if not public.has_permission('contacts.anonymize') then
+    raise exception using
+      errcode = '42501',
+      message = 'Anonymisation permission required';
+  end if;
+
+  select contact.*
+  into contact_record
+  from public.contacts as contact
+  where contact.id = p_contact_id
+  for update;
+
+  if not found then
+    raise exception using
+      errcode = 'P0002',
+      message = 'Contact not found';
+  end if;
+
+  if contact_record.anonymized_at is not null then
+    return pg_catalog.jsonb_build_object('already', true);
+  end if;
+
+  v_anonymized_at := pg_catalog.now();
+  contact_name := contact_record.name;
+
+  select coalesce(
+    pg_catalog.array_agg(conversation.id),
+    array[]::uuid[]
+  )
+  into conversation_ids
+  from public.conversations as conversation
+  where conversation.contact_id = p_contact_id;
+
+  select coalesce(
+    pg_catalog.array_agg(distinct message.media_path order by message.media_path),
+    array[]::text[]
+  )
+  into media_paths
+  from public.messages as message
+  where message.conversation_id = any(conversation_ids)
+    and message.media_path is not null;
+
+  select coalesce(
+    pg_catalog.array_agg(sale.id::text),
+    array[]::text[]
+  )
+  into sale_ids
+  from public.sales as sale
+  where sale.contact_id = p_contact_id;
+
+  delete from public.messages as message
+  where message.conversation_id = any(conversation_ids);
+
+  update public.ai_turns
+  set input = '{}'::jsonb,
+      output = '{}'::jsonb,
+      tool_calls = '[]'::jsonb,
+      handoff = null,
+      error = null
+  where conversation_id = any(conversation_ids);
+
+  update public.visits
+  set status = case
+        when status = 'scheduled'::public.visit_status
+          and starts_at > v_anonymized_at
+          then 'cancelled'::public.visit_status
+        else status
+      end,
+      notes = null,
+      cancel_reason = null
+  where contact_id = p_contact_id;
+
+  update public.scheduled_messages
+  set status = 'skipped'::public.scheduled_message_status,
+      skip_reason = 'anonymized'
+  where contact_id = p_contact_id
+    and status = 'scheduled'::public.scheduled_message_status;
+
+  update public.cadence_runs
+  set status = 'stopped'::public.cadence_run_status,
+      stop_reason = 'anonymized'
+  where contact_id = p_contact_id
+    and status = 'active'::public.cadence_run_status;
+
+  update public.tasks
+  set title = case
+        when contact_name is not null and contact_name <> ''
+          then pg_catalog.replace(title, contact_name, 'Contato anonimizado')
+        else title
+      end,
+      suggested_message = null,
+      status = case
+        when status = 'open'::public.task_status
+          then 'cancelled'::public.task_status
+        else status
+      end
+  where contact_id = p_contact_id;
+
+  perform pg_catalog.set_config(
+    'app.anonymizing_contact',
+    p_contact_id::text,
+    true
+  );
+
+  update public.sales
+  set note = null
+  where contact_id = p_contact_id
+    and note is not null;
+
+  perform pg_catalog.set_config('app.anonymizing_contact', '', true);
+
+  perform pg_catalog.set_config('app.preserve_updated_at', 'on', true);
+  perform pg_catalog.set_config('app.pipeline_rpc', 'on', true);
+
+  update public.contacts
+  set name = null,
+      phone_e164 = null,
+      wa_jid = null,
+      city = null,
+      notes = null,
+      lost_comment = null,
+      ad_referral = null,
+      opt_out = true,
+      opt_out_at = coalesce(opt_out_at, v_anonymized_at),
+      automations_paused = true,
+      anonymized_at = v_anonymized_at
+  where id = p_contact_id;
+
+  perform pg_catalog.set_config('app.pipeline_rpc', '', true);
+
+  update public.conversations
+  set last_message_preview = null,
+      ai_summary = null
+  where id = any(conversation_ids);
+
+  perform pg_catalog.set_config('app.preserve_updated_at', 'off', true);
+
+  update public.activities
+  set payload = payload - 'comment' - 'title' - 'text'
+  where contact_id = p_contact_id
+    and (
+      type in (
+        'lost'::public.activity_type,
+        'task_created'::public.activity_type,
+        'note'::public.activity_type
+      )
+    );
+
+  update public.activities
+  set payload = pg_catalog.jsonb_set(
+    payload,
+    '{fields}',
+    coalesce(payload -> 'fields', '{}'::jsonb)
+      - array[
+          'name',
+          'phone_e164',
+          'wa_jid',
+          'city',
+          'notes',
+          'lost_comment',
+          'ad_referral'
+        ]::text[],
+    false
+  )
+  where contact_id = p_contact_id
+    and type = 'field_changed'::public.activity_type
+    and payload ? 'fields';
+
+  update public.notifications as notification
+  set title = pg_catalog.left(
+        pg_catalog.replace(notification.title, contact_name, 'Contato anonimizado'),
+        200
+      ),
+      body = pg_catalog.left(
+        pg_catalog.replace(notification.body, contact_name, 'Contato anonimizado'),
+        500
+      )
+  where contact_name is not null
+    and contact_name <> ''
+    and (
+      notification.link like '%' || p_contact_id::text || '%'
+      or exists (
+        select 1
+        from pg_catalog.unnest(conversation_ids) as conversation_id
+        where notification.link like '%' || conversation_id::text || '%'
+      )
+    );
+
+  update public.audit_log
+  set old = old - array[
+        'name',
+        'phone_e164',
+        'wa_jid',
+        'city',
+        'notes',
+        'lost_comment',
+        'ad_referral'
+      ]::text[],
+      new = new - array[
+        'name',
+        'phone_e164',
+        'wa_jid',
+        'city',
+        'notes',
+        'lost_comment',
+        'ad_referral'
+      ]::text[]
+  where table_name = 'contacts'
+    and record_id = p_contact_id::text;
+
+  update public.audit_log
+  set old = old - 'note',
+      new = new - 'note'
+  where table_name = 'sales'
+    and record_id = any(sale_ids);
+
+  insert into public.audit_log (
+    table_name,
+    record_id,
+    action,
+    old,
+    new,
+    actor_id
+  )
+  values (
+    'contacts',
+    p_contact_id::text,
+    'anonymize',
+    null,
+    null,
+    auth.uid()
+  );
+
+  if pg_catalog.cardinality(media_paths) > 0 then
+    perform public.enqueue_job(
+      'media.purge',
+      pg_catalog.jsonb_build_object(
+        'bucket', 'media',
+        'paths', pg_catalog.to_jsonb(media_paths)
+      ),
+      pg_catalog.now(),
+      'media.purge:' || p_contact_id::text
+    );
+  end if;
+
+  return pg_catalog.jsonb_build_object(
+    'anonymized',
+    true,
+    'media_paths',
+    pg_catalog.cardinality(media_paths)
+  );
+end;
+$$;
+
+revoke all on function public.anonymize_contact(uuid)
+from public, anon, authenticated;
+grant execute on function public.anonymize_contact(uuid)
+to authenticated;
