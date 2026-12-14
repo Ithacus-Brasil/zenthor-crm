@@ -63,7 +63,13 @@ export const settingsNavGroups: SubNavGroup[] = [
   },
   {
     label: ptBR.settings.nav.system,
-    items: [],
+    items: [
+      {
+        href: '/ajustes/custos',
+        label: ptBR.settings.nav.costs,
+        anyOf: ['costs.manage'],
+      },
+    ],
   },
 ];
 

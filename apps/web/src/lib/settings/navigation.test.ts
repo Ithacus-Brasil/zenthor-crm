@@ -54,6 +54,22 @@ describe('visibleSettingsGroups', () => {
     ).toEqual(['/ajustes/whatsapp', '/ajustes/loja']);
   });
 
+  it('shows CRM costs only to users with costs.manage in Sistema', () => {
+    const systemGroup = visibleSettingsGroups(['costs.manage']).find(
+      ({ label }) => label === 'SISTEMA',
+    );
+
+    expect(systemGroup?.items.map(({ href }) => href)).toEqual([
+      '/ajustes/custos',
+    ]);
+    expect(canAccessSettingsTab('/ajustes/custos', ['costs.manage'])).toBe(
+      true,
+    );
+    expect(canAccessSettingsTab('/ajustes/custos', ['settings.edit'])).toBe(
+      false,
+    );
+  });
+
   it('does not allow a page whose tab is hidden', () => {
     expect(canAccessSettingsTab('/ajustes/usuarios', ['templates.edit'])).toBe(
       false,

@@ -64,6 +64,7 @@ export const navItems: NavItem[] = [
       'templates.edit',
       'targets.edit',
       'whatsapp.manage',
+      'costs.manage',
     ],
   },
 ];
