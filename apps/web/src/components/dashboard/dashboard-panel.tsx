@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { reverseFunnelForecast } from '@zenthor/core';
+import { formatCurrencyBRL, reverseFunnelForecast } from '@zenthor/core';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -572,7 +572,13 @@ export function DashboardPanel({
           className="min-h-[124px]"
           comparison={
             data.period === 'mes' && target !== null
-              ? ptBR.dashboard.kpis.target(target)
+              ? data.metrics.target.revenue_target === null
+                ? ptBR.dashboard.kpis.target(target)
+                : ptBR.dashboard.kpis.targetWithRevenue(
+                    target,
+                    formatCurrencyBRL(data.metrics.sales.revenue),
+                    formatCurrencyBRL(data.metrics.target.revenue_target),
+                  )
               : ''
           }
           label={

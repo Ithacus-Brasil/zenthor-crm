@@ -155,6 +155,7 @@ describe('DashboardPanel', () => {
     expect(
       within(leadsCard as HTMLElement).getByText('+12% em relação a novembro'),
     ).toBeTruthy();
+    expect(screen.getByText('Meta: 30 vendas')).toBeTruthy();
     expect(screen.getByText('22% dos leads viraram visita')).toBeTruthy();
     expect(screen.getByText('Meta de 30 vendas · faltam 19 dias')).toBeTruthy();
     expect(
@@ -167,6 +168,28 @@ describe('DashboardPanel', () => {
     expect(screen.getByText('IA Z-Thor (pré-vendas)')).toBeTruthy();
     expect(
       screen.getByText(/Primeira resposta: mediana 4 min · média 9 min/),
+    ).toBeTruthy();
+  });
+
+  it('shows current revenue and its target in the monthly sales KPI', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({
+          sales: { count: 7, revenue: 48_000 },
+          target: { sales_target: 15, revenue_target: 150_000 },
+        })}
+      />,
+    );
+
+    const salesCard = screen
+      .getByText('Vendas no mês')
+      .closest('[data-slot="kpi-card"]');
+    expect(
+      within(salesCard as HTMLElement).getByText(
+        /Meta: 15 vendas · R\$\s48\.000,00 de R\$\s150\.000,00/,
+      ),
     ).toBeTruthy();
   });
 

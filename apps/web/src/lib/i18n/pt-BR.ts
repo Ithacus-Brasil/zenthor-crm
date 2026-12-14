@@ -112,6 +112,11 @@ export const ptBR = {
       salesWeek: 'Vendas na semana',
       salesMonth: 'Vendas no mês',
       target: (sales: number) => `Meta: ${sales} vendas`,
+      targetWithRevenue: (
+        sales: number,
+        revenue: string,
+        revenueTarget: string,
+      ) => `Meta: ${sales} vendas · ${revenue} de ${revenueTarget}`,
       visitConversion: 'Conversão de visita em venda',
       last90Days: (percentage: string) => `Últimos 90 dias: ${percentage}`,
     },
