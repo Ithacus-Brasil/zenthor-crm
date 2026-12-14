@@ -19,6 +19,23 @@ describe('parseNotificationItem', () => {
     });
   });
 
+  it('parses the worker_down notification type', () => {
+    expect(
+      parseNotificationItem({
+        id: '00000000-0000-4000-8000-000000000502',
+        type: 'worker_down',
+        title: 'Servidor de mensagens parado',
+        body: 'Sem sinal do servidor desde 11:30 (horário da loja).',
+        link: '/ajustes/sistema',
+        created_at: '2026-12-17T12:00:00Z',
+        read_at: null,
+      }),
+    ).toMatchObject({
+      type: 'worker_down',
+      link: '/ajustes/sistema',
+    });
+  });
+
   it('rejects unknown notification types', () => {
     expect(
       parseNotificationItem({

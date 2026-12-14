@@ -198,6 +198,55 @@ describe('AppUserMenu', () => {
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/painel'));
   });
 
+  it('shows worker and WhatsApp alerts with the same icon', async () => {
+    const userEventInstance = userEvent.setup();
+    const { container } = render(
+      <AppUserMenu
+        initialNotifications={[
+          notification({
+            id: '00000000-0000-4000-8000-000000000503',
+            type: 'worker_down',
+            title: 'Servidor de mensagens parado',
+            body: 'Sem sinal do servidor desde 11:30 (horário da loja).',
+            link: '/ajustes/sistema',
+          }),
+          notification({
+            id: '00000000-0000-4000-8000-000000000504',
+            type: 'whatsapp_down',
+            title: 'WhatsApp desconectado há mais de 5 minutos',
+            body: 'Mensagens não estão sendo recebidas.',
+            link: '/ajustes/whatsapp',
+          }),
+        ]}
+        initialUnreadCount={2}
+        user={user}
+      />,
+    );
+
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+
+    expect(
+      screen.getByRole('menuitem', { name: /Servidor de mensagens parado/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', {
+        name: /WhatsApp desconectado há mais de 5 minutos/,
+      }),
+    ).toBeTruthy();
+    expect(container.querySelectorAll('svg.lucide-circle-alert')).toHaveLength(
+      2,
+    );
+    await userEventInstance.click(
+      screen.getByRole('menuitem', { name: /Servidor de mensagens parado/ }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith('/ajustes/sistema'),
+    );
+  });
+
   it('marks all notifications as read', async () => {
     const userEventInstance = userEvent.setup();
     render(

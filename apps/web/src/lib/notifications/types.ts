@@ -6,6 +6,7 @@ export const notificationTypeSchema = z.enum([
   'handoff_unassigned',
   'back_in_stock',
   'whatsapp_down',
+  'worker_down',
   'task_due',
   'visit_today',
   'ai_budget',

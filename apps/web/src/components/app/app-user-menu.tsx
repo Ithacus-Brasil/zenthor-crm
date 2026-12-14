@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCheck, KeyRound, LogOut } from 'lucide-react';
+import { CheckCheck, CircleAlert, KeyRound, LogOut } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOutAction } from '@/app/actions';
@@ -187,6 +187,15 @@ export function AppUserMenu({
                       role="menuitem"
                       type="button"
                     >
+                      {notification.type === 'whatsapp_down' ||
+                      notification.type === 'worker_down' ? (
+                        <CircleAlert
+                          aria-hidden="true"
+                          className="mt-0.5 shrink-0 text-alerta"
+                          size={16}
+                          strokeWidth={2}
+                        />
+                      ) : null}
                       <span className="min-w-0 flex-1">
                         <span
                           className={`block truncate text-[13px] text-marinho ${
