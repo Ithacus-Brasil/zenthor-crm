@@ -336,6 +336,10 @@ function SuggestedMessageCard({
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const unknownVariables = unknownQuickReplyVariables(template);
+  const templateVariables =
+    code === 'M10' || code === 'M11'
+      ? variables.filter(([variable]) => variable !== 'time')
+      : variables;
   const hasTiming = code === 'M7' || code === 'M10';
   const title =
     code === 'M7'
@@ -493,7 +497,7 @@ function SuggestedMessageCard({
           <span className="text-[11px] text-texto2">
             {ptBR.settings.automations.insertVariable}
           </span>
-          {variables.map(([variable, label]) => (
+          {templateVariables.map(([variable, label]) => (
             <Button
               className="h-7 px-2 text-[11px]"
               disabled={!canEdit || pending}

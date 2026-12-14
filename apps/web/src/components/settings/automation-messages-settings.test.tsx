@@ -203,6 +203,18 @@ describe('AutomationMessagesSettings', () => {
       screen.getByRole('heading', { name: 'Volta ao estoque' }),
     ).not.toBeNull();
     expect(screen.getByLabelText('Horário da tarefa')).not.toBeNull();
+    const m10Card = screen.getByRole('heading', {
+      name: 'Retomada de perdido',
+    }).parentElement!.parentElement!;
+    const m11Card = screen.getByRole('heading', {
+      name: 'Volta ao estoque',
+    }).parentElement!.parentElement!;
+    expect(
+      within(m10Card).queryByRole('button', { name: 'Horário' }),
+    ).toBeNull();
+    expect(
+      within(m11Card).queryByRole('button', { name: 'Horário' }),
+    ).toBeNull();
     expect(
       screen
         .getByRole('link', { name: 'Motivos de perda' })
