@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { ChevronLeft, ChevronRight, SearchX, Users } from 'lucide-react';
+import { SearchX, Users } from 'lucide-react';
+import {
+  ContactsListTable,
+  type ContactsListTableRow,
+} from '@/components/contacts/contacts-list-table';
 import { ContactFilterToolbar } from '@/components/contacts/contact-filter-toolbar';
+import { PageHeader } from '@/components/app/page-header';
 import type {
   ActiveContactFilter,
   ContactFilterDefinition,
@@ -10,16 +15,7 @@ import type {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Tooltip } from '@/components/ui/tooltip';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Tag } from '@/components/ui/tag';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { formatContactInteractionDate } from '@/lib/contacts/dates';
 import {
@@ -35,7 +31,7 @@ type ContactsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const pageSize = 50;
+const pageSize = 25;
 
 function filterParams(filters: ContactFilters) {
   const params = new URLSearchParams();
@@ -280,6 +276,7 @@ export default async function ContactsPage({
   if (filters.etapa) {
     activeFilters.push({
       key: 'etapa',
+      removeLabel: ptBR.contacts.filters.stage,
       label: `${ptBR.contacts.filters.stage}: ${
         filters.etapa === 'fora'
           ? ptBR.contacts.filters.outsidePipeline
@@ -298,18 +295,21 @@ export default async function ContactsPage({
             : firstName(profilesById.get(filters.responsavel)?.full_name);
     activeFilters.push({
       key: 'responsavel',
+      removeLabel: ptBR.contacts.filters.assignee,
       label: `${ptBR.contacts.filters.assignee}: ${assigneeLabel}`,
     });
   }
   if (filters.origem) {
     activeFilters.push({
       key: 'origem',
+      removeLabel: ptBR.contacts.filters.source,
       label: `${ptBR.contacts.filters.source}: ${contactSourceLabel(filters.origem)}`,
     });
   }
   if (filters.detalhe) {
     activeFilters.push({
       key: 'detalhe',
+      removeLabel: ptBR.contacts.filters.sourceDetail,
       label: `${ptBR.contacts.filters.sourceDetail}: ${detailsById.get(filters.detalhe)?.label ?? ptBR.contacts.unknown}`,
     });
   }
@@ -317,24 +317,28 @@ export default async function ContactsPage({
     const product = productsById.get(filters.modelo);
     activeFilters.push({
       key: 'modelo',
+      removeLabel: ptBR.contacts.filters.model,
       label: `${ptBR.contacts.filters.model}: ${product ? productLabel(product) : ptBR.contacts.unknown}`,
     });
   }
   if (filters.cidade) {
     activeFilters.push({
       key: 'cidade',
+      removeLabel: ptBR.contacts.filters.city,
       label: `${ptBR.contacts.filters.city}: ${filters.cidade}`,
     });
   }
   if (filters.etiqueta) {
     activeFilters.push({
       key: 'etiqueta',
+      removeLabel: ptBR.contacts.filters.tag,
       label: `${ptBR.contacts.filters.tag}: ${tagsById.get(filters.etiqueta)?.name ?? ptBR.contacts.unknown}`,
     });
   }
   if (filters.optout !== undefined) {
     activeFilters.push({
       key: 'optout',
+      removeLabel: ptBR.contacts.filters.optOut,
       label: `${ptBR.contacts.filters.optOut}: ${
         filters.optout ? ptBR.contacts.filters.yes : ptBR.contacts.filters.no
       }`,
@@ -343,6 +347,7 @@ export default async function ContactsPage({
   if (filters.status) {
     activeFilters.push({
       key: 'status',
+      removeLabel: ptBR.contacts.filters.status,
       label: `${ptBR.contacts.filters.status}: ${
         filters.status === 'lead'
           ? ptBR.contacts.filters.lead
@@ -361,25 +366,69 @@ export default async function ContactsPage({
       : ptBR.contacts.allContacts;
   const hasActiveFilters =
     Boolean(filters.q) || activeFilters.length > 0 || page > 1;
+  const selectionKey = `${filterParams(filters).toString()}|${page}`;
+  const tableRows: ContactsListTableRow[] = contacts.map((contact) => {
+    const stage = contact.stage_id
+      ? stagesById.get(contact.stage_id)
+      : undefined;
+    const name = contact.anonymized_at
+      ? ptBR.contacts.anonymize.label
+      : (contact.name ??
+        (contact.phone_e164
+          ? formatPhoneBR(contact.phone_e164)
+          : ptBR.contacts.unknown));
+    const product = contact.model_interest_id
+      ? productsById.get(contact.model_interest_id)
+      : undefined;
+    const assignee =
+      contact.assignee_kind === 'ai'
+        ? ptBR.contacts.filters.ai
+        : contact.assignee_kind === 'user' && contact.assignee_user_id
+          ? firstName(profilesById.get(contact.assignee_user_id)?.full_name)
+          : ptBR.contacts.unknown;
+    const lastInteraction = formatContactInteractionDate(
+      latestInteraction(contact),
+    );
+
+    return {
+      assignee,
+      city: contact.city ?? ptBR.contacts.unknown,
+      id: contact.id,
+      lastInteraction,
+      model: product ? productLabel(product) : ptBR.contacts.unknown,
+      name,
+      phone: contact.phone_e164
+        ? formatPhoneBR(contact.phone_e164)
+        : ptBR.contacts.unknown,
+      source: contactSourceLabel(contact.source_type),
+      sourceDetail: contact.source_detail_id
+        ? detailsById.get(contact.source_detail_id)?.label
+        : undefined,
+      stage: stage?.name ?? ptBR.contacts.filters.outsidePipeline,
+      stageClass: stageTagClass(stage?.system_kind),
+    };
+  });
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-page-title">{title}</h1>
-          <p className="text-[13px] text-texto2">{count} contatos.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {user.permissions.includes('contacts.export') ? (
-            <Button asChild variant="secondary">
-              <Link href={exportHref(filters)}>{ptBR.contacts.exportCsv}</Link>
+      <PageHeader
+        actions={
+          <>
+            {user.permissions.includes('contacts.export') ? (
+              <Button asChild variant="secondary">
+                <Link href={exportHref(filters)}>
+                  {ptBR.contacts.exportCsv}
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild>
+              <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
             </Button>
-          ) : null}
-          <Button asChild>
-            <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+        subtitle={`${count} contatos.`}
+        title={title}
+      />
 
       {loadError ? (
         <Card className="border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
@@ -394,215 +443,52 @@ export default async function ContactsPage({
         query={filters.q}
       />
 
-      {loadError && contacts.length === 0 ? null : (
+      {loadError && contacts.length === 0 ? null : contacts.length === 0 ? (
         <div className="overflow-hidden rounded-card border border-fio bg-branco">
-          {contacts.length === 0 ? (
-            <EmptyState
-              action={
-                hasActiveFilters ? (
-                  <Button asChild variant="secondary">
-                    <Link href="/contatos">{ptBR.contacts.clearFilters}</Link>
-                  </Button>
-                ) : (
-                  <Button asChild>
-                    <Link href="/contatos/novo">
-                      {ptBR.contacts.newContact}
-                    </Link>
-                  </Button>
-                )
-              }
-              description={
-                hasActiveFilters
-                  ? ptBR.contacts.emptyStates.noResultsDescription
-                  : ptBR.contacts.emptyStates.noContactsDescription
-              }
-              icon={hasActiveFilters ? SearchX : Users}
-              title={
-                hasActiveFilters
-                  ? ptBR.contacts.emptyStates.noResultsTitle
-                  : ptBR.contacts.emptyStates.noContactsTitle
-              }
-            />
-          ) : (
-            <Table
-              className="min-w-[930px]"
-              containerClassName="rounded-none border-0 bg-branco"
-            >
-              <TableHeader>
-                <TableRow className="h-9 hover:bg-fundo">
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.name}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.phone}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.city}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.filters.model}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.stage}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.source}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.assignee}
-                  </TableHead>
-                  <TableHead className="whitespace-nowrap">
-                    {ptBR.contacts.fields.tableLastInteraction}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {contacts.map((contact) => {
-                  const stage = contact.stage_id
-                    ? stagesById.get(contact.stage_id)
-                    : undefined;
-                  const name = contact.anonymized_at
-                    ? ptBR.contacts.anonymize.label
-                    : (contact.name ??
-                      (contact.phone_e164
-                        ? formatPhoneBR(contact.phone_e164)
-                        : ptBR.contacts.unknown));
-                  const sourceDetail = contact.source_detail_id
-                    ? detailsById.get(contact.source_detail_id)?.label
-                    : undefined;
-                  const product = contact.model_interest_id
-                    ? productsById.get(contact.model_interest_id)
-                    : undefined;
-                  const assignee =
-                    contact.assignee_kind === 'ai'
-                      ? ptBR.contacts.filters.ai
-                      : contact.assignee_kind === 'user' &&
-                          contact.assignee_user_id
-                        ? firstName(
-                            profilesById.get(contact.assignee_user_id)
-                              ?.full_name,
-                          )
-                        : ptBR.contacts.unknown;
-
-                  return (
-                    <TableRow className="h-[41px]" key={contact.id}>
-                      <TableCell className="max-w-[220px] whitespace-nowrap">
-                        <Link
-                          className="block max-w-[220px] truncate text-[14px] font-semibold text-marinho hover:underline"
-                          href={`/contatos/${contact.id}`}
-                          title={name}
-                        >
-                          {name}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {contact.phone_e164
-                          ? formatPhoneBR(contact.phone_e164)
-                          : ptBR.contacts.unknown}
-                      </TableCell>
-                      <TableCell
-                        className="max-w-[140px] truncate whitespace-nowrap"
-                        title={contact.city ?? ptBR.contacts.unknown}
-                      >
-                        {contact.city ?? ptBR.contacts.unknown}
-                      </TableCell>
-                      <TableCell className="max-w-[140px] whitespace-nowrap">
-                        <span
-                          className="block max-w-[140px] truncate"
-                          title={
-                            product
-                              ? productLabel(product)
-                              : ptBR.contacts.unknown
-                          }
-                        >
-                          {product
-                            ? productLabel(product)
-                            : ptBR.contacts.unknown}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Tag className={stageTagClass(stage?.system_kind)}>
-                          {stage?.name ?? ptBR.contacts.filters.outsidePipeline}
-                        </Tag>
-                      </TableCell>
-                      <TableCell
-                        className="whitespace-nowrap"
-                        title={sourceDetail}
-                      >
-                        {contactSourceLabel(contact.source_type)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {assignee}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-[12px] text-texto2">
-                        {formatContactInteractionDate(
-                          latestInteraction(contact),
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-
-          <footer className="flex flex-col gap-3 border-t border-fio px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[12px] text-texto2">{showingLabel}</span>
-            <nav
-              aria-label={ptBR.contacts.pagination.page}
-              className="flex items-center justify-end gap-3"
-            >
-              <div className="flex items-center gap-2">
-                {page > 1 ? (
-                  <Tooltip content={ptBR.contacts.pagination.previousPage}>
-                    <Button
-                      aria-label={ptBR.contacts.pagination.previousPage}
-                      asChild
-                      className="size-10 p-0"
-                      variant="secondary"
-                    >
-                      <Link href={pageHref(filters, page - 1)}>
-                        <ChevronLeft aria-hidden="true" size={16} />
-                      </Link>
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Button
-                    aria-label={ptBR.contacts.pagination.previousPage}
-                    disabled
-                    iconOnly={ChevronLeft}
-                    variant="secondary"
-                  />
-                )}
-                <span className="whitespace-nowrap text-[12px] text-texto2">
-                  {ptBR.contacts.pagination.page} {page}{' '}
-                  {ptBR.contacts.pagination.of} {totalPages}
-                </span>
-                {page < totalPages ? (
-                  <Tooltip content={ptBR.contacts.pagination.nextPage}>
-                    <Button
-                      aria-label={ptBR.contacts.pagination.nextPage}
-                      asChild
-                      className="size-10 p-0"
-                      variant="secondary"
-                    >
-                      <Link href={pageHref(filters, page + 1)}>
-                        <ChevronRight aria-hidden="true" size={16} />
-                      </Link>
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Button
-                    aria-label={ptBR.contacts.pagination.nextPage}
-                    disabled
-                    iconOnly={ChevronRight}
-                    variant="secondary"
-                  />
-                )}
-              </div>
-            </nav>
-          </footer>
+          <EmptyState
+            action={
+              hasActiveFilters ? (
+                <Button asChild variant="secondary">
+                  <Link href="/contatos">{ptBR.contacts.clearFilters}</Link>
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>
+                </Button>
+              )
+            }
+            description={
+              hasActiveFilters
+                ? ptBR.contacts.emptyStates.noResultsDescription
+                : ptBR.contacts.emptyStates.noContactsDescription
+            }
+            icon={hasActiveFilters ? SearchX : Users}
+            title={
+              hasActiveFilters
+                ? ptBR.contacts.emptyStates.noResultsTitle
+                : ptBR.contacts.emptyStates.noContactsTitle
+            }
+          />
+          <TablePagination
+            nextHref={pageHref(filters, Math.min(totalPages, page + 1))}
+            page={page}
+            previousHref={pageHref(filters, Math.max(1, page - 1))}
+            showingLabel={showingLabel}
+            totalPages={totalPages}
+          />
         </div>
+      ) : (
+        <ContactsListTable
+          canExport={user.permissions.includes('contacts.export')}
+          key={selectionKey}
+          nextHref={pageHref(filters, Math.min(totalPages, page + 1))}
+          page={page}
+          previousHref={pageHref(filters, Math.max(1, page - 1))}
+          rows={tableRows}
+          selectionKey={selectionKey}
+          showingLabel={showingLabel}
+          totalPages={totalPages}
+        />
       )}
     </div>
   );

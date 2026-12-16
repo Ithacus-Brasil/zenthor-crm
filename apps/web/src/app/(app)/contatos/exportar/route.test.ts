@@ -95,10 +95,64 @@ describe('contacts CSV route', () => {
     });
 
     const response = await GET(
-      new Request('http://localhost/contatos/exportar'),
+      new Request(
+        'http://localhost/contatos/exportar?ids=550e8400-e29b-41d4-a716-446655440000',
+      ),
     );
 
     expect(response.status).toBe(403);
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
+  it('exports only selected IDs and ignores other filters', async () => {
+    const supabase = {
+      from: (table: string) =>
+        metadataQuery(
+          table === 'pipeline_stages'
+            ? [{ id: 'stage-1', name: 'Qualificado' }]
+            : [],
+        ),
+    };
+    const range = vi.fn().mockResolvedValue({ data: [], error: null });
+    const filterByIds = vi.fn(() => ({ range }));
+    mocks.buildContactsQuery.mockReturnValue({ in: filterByIds });
+    mocks.createClient.mockResolvedValue(supabase);
+    const ids = [
+      '550e8400-e29b-41d4-a716-446655440000',
+      '550e8400-e29b-41d4-a716-446655440001',
+    ];
+    const params = new URLSearchParams({
+      ids: ids.join(','),
+      q: 'ignored search',
+      etapa: 'ignored-stage',
+    });
+
+    const response = await GET(
+      new Request(`http://localhost/contatos/exportar?${params.toString()}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.buildContactsQuery).toHaveBeenCalledWith(supabase, {
+      currentUserId: '660e8400-e29b-41d4-a716-446655440000',
+    });
+    expect(filterByIds).toHaveBeenCalledWith('id', ids);
+    expect(range).toHaveBeenCalledWith(0, 999);
+  });
+
+  it('rejects invalid UUIDs and more than 500 selected IDs', async () => {
+    const invalid = await GET(
+      new Request('http://localhost/contatos/exportar?ids=not-a-uuid'),
+    );
+    const uuid = '550e8400-e29b-41d4-a716-446655440000';
+    const tooManyIds = Array.from({ length: 501 }, () => uuid).join(',');
+    const oversized = await GET(
+      new Request(
+        `http://localhost/contatos/exportar?ids=${encodeURIComponent(tooManyIds)}`,
+      ),
+    );
+
+    expect(invalid.status).toBe(400);
+    expect(oversized.status).toBe(400);
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 });

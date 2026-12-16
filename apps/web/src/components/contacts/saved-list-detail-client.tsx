@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SavedListActionsMenu } from '@/components/contacts/saved-list-actions-menu';
+import { PageHeader } from '@/components/app/page-header';
 import {
   AssistedSendDialog,
   type AssistedSendTemplateOption,
@@ -14,7 +14,8 @@ import { SavedListFilterEditor } from '@/components/contacts/saved-list-filter-e
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Tooltip } from '@/components/ui/tooltip';
+import { LinkRow } from '@/components/ui/link-row';
+import { TablePagination } from '@/components/ui/table-pagination';
 import {
   Table,
   TableBody,
@@ -60,10 +61,10 @@ type SavedListDetailClientProps = {
   listName: string;
   ownerId: string;
   page: number;
+  pageSize: number;
   profiles: SavedListProfile[];
   products: SavedListProduct[];
   shared: boolean;
-  shown: number;
   storeName: string | null;
   templates: AssistedSendTemplateOption[];
   totalPages: number;
@@ -148,10 +149,10 @@ export function SavedListDetailClient({
   listName,
   ownerId,
   page,
+  pageSize,
   profiles,
   products,
   shared,
-  shown,
   storeName,
   templates,
   totalPages,
@@ -174,6 +175,12 @@ export function SavedListDetailClient({
     pageContactIds.length > 0 &&
     selectedOnPage.length === pageContactIds.length;
   const somePageSelected = selectedOnPage.length > 0 && !allPageSelected;
+  const firstResult = count === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastResult = Math.min(page * pageSize, count);
+  const showingLabel = ptBR.contacts.pagination.showing
+    .replace('{start}', String(firstResult))
+    .replace('{end}', String(lastResult))
+    .replace('{total}', String(count));
   const productsById = new Map(
     products.map((product) => [product.id, product]),
   );
@@ -198,35 +205,32 @@ export function SavedListDetailClient({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-marinho">{listName}</h1>
-          <p className="text-[13px] text-texto2">
-            {ptBR.contacts.savedListPage.dynamicDescription}{' '}
-            {ptBR.contacts.savedListPage.contactCount(count)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canExport ? (
-            <Button asChild variant="secondary">
-              <Link href={`/contatos/listas/${listId}/exportar`}>
-                {ptBR.contacts.savedListPage.exportCsv}
-              </Link>
+      <PageHeader
+        actions={
+          <>
+            {canExport ? (
+              <Button asChild variant="secondary">
+                <Link href={`/contatos/listas/${listId}/exportar`}>
+                  {ptBR.contacts.savedListPage.exportCsv}
+                </Link>
+              </Button>
+            ) : null}
+            <Button onClick={() => setDialogOpen(true)} type="button">
+              {ptBR.contacts.assistedSend.trigger}
             </Button>
-          ) : null}
-          <Button onClick={() => setDialogOpen(true)} type="button">
-            {ptBR.contacts.assistedSend.trigger}
-          </Button>
-          {canEdit ? (
-            <SavedListActionsMenu
-              canShare={canShare}
-              listId={listId}
-              name={listName}
-              shared={shared}
-            />
-          ) : null}
-        </div>
-      </header>
+            {canEdit ? (
+              <SavedListActionsMenu
+                canShare={canShare}
+                listId={listId}
+                name={listName}
+                shared={shared}
+              />
+            ) : null}
+          </>
+        }
+        subtitle={`${ptBR.contacts.savedListPage.dynamicDescription} ${ptBR.contacts.savedListPage.contactCount(count)}`}
+        title={listName}
+      />
 
       {hasLoadError ? (
         <Card className="border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
@@ -251,12 +255,12 @@ export function SavedListDetailClient({
           </div>
         ) : (
           <Table
-            className="min-w-[900px]"
+            className="table-fixed"
             containerClassName="rounded-none border-0 bg-branco"
           >
             <TableHeader>
-              <TableRow className="h-9 hover:bg-fundo">
-                <TableHead className="w-10">
+              <TableRow>
+                <TableHead className="w-10 px-1">
                   <Checkbox
                     aria-label={ptBR.contacts.assistedSend.selectPage}
                     checked={
@@ -269,25 +273,25 @@ export function SavedListDetailClient({
                     onCheckedChange={togglePageSelection}
                   />
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-36 truncate">
                   {ptBR.contacts.savedListPage.name}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-28 truncate">
                   {ptBR.contacts.savedListPage.phone}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-20 truncate">
                   {ptBR.contacts.savedListPage.city}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-24 truncate">
                   {ptBR.contacts.savedListPage.model}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-20 truncate">
                   {ptBR.contacts.savedListPage.lostDate}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-24 truncate">
                   {ptBR.contacts.savedListPage.assignee}
                 </TableHead>
-                <TableHead className="whitespace-nowrap">
+                <TableHead className="w-28 truncate">
                   {ptBR.contacts.savedListPage.recovery}
                 </TableHead>
               </TableRow>
@@ -310,8 +314,15 @@ export function SavedListDetailClient({
                 const name = contactName(contact);
 
                 return (
-                  <TableRow className="h-[41px]" key={contact.id}>
-                    <TableCell className="w-10">
+                  <LinkRow
+                    aria-selected={selectedIds.includes(contact.id)}
+                    data-state={
+                      selectedIds.includes(contact.id) ? 'selected' : undefined
+                    }
+                    href={`/contatos/${contact.id}`}
+                    key={contact.id}
+                  >
+                    <TableCell className="w-10 px-1">
                       <Checkbox
                         aria-label={ptBR.contacts.assistedSend.selectContact(
                           name,
@@ -322,29 +333,36 @@ export function SavedListDetailClient({
                         }
                       />
                     </TableCell>
-                    <TableCell className="max-w-[220px] whitespace-nowrap">
+                    <TableCell className="w-36 truncate">
                       <Link
-                        className="block max-w-[220px] truncate text-[14px] font-semibold text-marinho hover:underline"
+                        className="block truncate font-semibold text-marinho hover:underline"
                         href={`/contatos/${contact.id}`}
                         title={name}
                       >
                         {name}
                       </Link>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell
+                      className="w-28 truncate"
+                      title={
+                        contact.phone_e164
+                          ? formatPhoneBR(contact.phone_e164)
+                          : ptBR.contacts.unknown
+                      }
+                    >
                       {contact.phone_e164
                         ? formatPhoneBR(contact.phone_e164)
                         : ptBR.contacts.unknown}
                     </TableCell>
                     <TableCell
-                      className="max-w-[140px] truncate whitespace-nowrap"
+                      className="w-20 truncate"
                       title={contact.city ?? ptBR.contacts.unknown}
                     >
                       {contact.city ?? ptBR.contacts.unknown}
                     </TableCell>
-                    <TableCell className="max-w-[160px] whitespace-nowrap">
+                    <TableCell className="w-24 truncate">
                       <span
-                        className="block max-w-[160px] truncate"
+                        className="block truncate"
                         title={product ? productLabel(product) : undefined}
                       >
                         {product
@@ -352,15 +370,17 @@ export function SavedListDetailClient({
                           : ptBR.contacts.unknown}
                       </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="w-20 truncate">
                       {formatLostDate(contact.lost_at)}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="w-24 truncate" title={assignee}>
                       {assignee}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="w-28 truncate" title={recovery.label}>
                       {recovery.tag ? (
-                        <Tag className={recovery.className}>
+                        <Tag
+                          className={`max-w-full truncate ${recovery.className}`}
+                        >
                           {recovery.label}
                         </Tag>
                       ) : (
@@ -369,78 +389,32 @@ export function SavedListDetailClient({
                         </span>
                       )}
                     </TableCell>
-                  </TableRow>
+                  </LinkRow>
                 );
               })}
             </TableBody>
           </Table>
         )}
+        <TablePagination
+          nextHref={pageHref(listId, Math.min(totalPages, page + 1))}
+          page={page}
+          previousHref={pageHref(listId, Math.max(1, page - 1))}
+          showingLabel={showingLabel}
+          totalPages={totalPages}
+        />
       </div>
 
       {selectedIds.length > 0 ? (
-        <p className="text-[13px] font-medium text-marinho" role="status">
+        <p
+          className="text-section-subtitle font-medium text-marinho"
+          role="status"
+        >
           {ptBR.contacts.assistedSend.selectedCount(selectedIds.length)}
         </p>
       ) : null}
-      <p className="text-[12px] leading-5 text-texto2">
+      <p className="text-meta leading-5">
         {ptBR.contacts.assistedSend.tableNote}
       </p>
-
-      <div className="flex flex-col gap-3 text-[13px] text-texto2 sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          {ptBR.contacts.savedListPage.pagination
-            .replace('{shown}', String(shown))
-            .replace('{total}', String(count))}
-        </p>
-        <div className="flex items-center gap-2">
-          <span>
-            {ptBR.contacts.pagination.page} {page} {ptBR.contacts.pagination.of}{' '}
-            {totalPages}
-          </span>
-          {page > 1 ? (
-            <Tooltip content={ptBR.contacts.pagination.previousPage}>
-              <Button
-                aria-label={ptBR.contacts.pagination.previousPage}
-                asChild
-                className="size-10 p-0"
-                variant="secondary"
-              >
-                <Link href={pageHref(listId, page - 1)}>
-                  <ChevronLeft aria-hidden="true" size={16} />
-                </Link>
-              </Button>
-            </Tooltip>
-          ) : (
-            <Button
-              aria-label={ptBR.contacts.pagination.previousPage}
-              disabled
-              iconOnly={ChevronLeft}
-              variant="secondary"
-            />
-          )}
-          {page < totalPages ? (
-            <Tooltip content={ptBR.contacts.pagination.nextPage}>
-              <Button
-                aria-label={ptBR.contacts.pagination.nextPage}
-                asChild
-                className="size-10 p-0"
-                variant="secondary"
-              >
-                <Link href={pageHref(listId, page + 1)}>
-                  <ChevronRight aria-hidden="true" size={16} />
-                </Link>
-              </Button>
-            </Tooltip>
-          ) : (
-            <Button
-              aria-label={ptBR.contacts.pagination.nextPage}
-              disabled
-              iconOnly={ChevronRight}
-              variant="secondary"
-            />
-          )}
-        </div>
-      </div>
 
       <AssistedSendDialog
         contactIds={selectedIds.length > 0 ? selectedIds : undefined}

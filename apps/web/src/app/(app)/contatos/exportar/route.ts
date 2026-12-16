@@ -17,6 +17,9 @@ function serverError() {
   });
 }
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(request: Request) {
   const user = await getCurrentUser();
 
@@ -26,17 +29,25 @@ export async function GET(request: Request) {
     });
   }
 
+  const searchParams = new URL(request.url).searchParams;
+  const idsParam = searchParams.get('ids');
+  const ids = idsParam === null ? null : idsParam.split(',');
+  if (ids && (ids.length > 500 || ids.some((id) => !uuidPattern.test(id)))) {
+    return new Response(null, { status: 400 });
+  }
+
   const supabase = await createClient();
-  const filters = parseContactFilters(new URL(request.url).searchParams);
-  const queryFilters = { ...filters, currentUserId: user.id };
+  const queryFilters =
+    ids === null
+      ? { ...parseContactFilters(searchParams), currentUserId: user.id }
+      : { currentUserId: user.id };
   const contacts: ContactExportContact[] = [];
   const pageSize = 1000;
 
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await buildContactsQuery(
-      supabase,
-      queryFilters,
-    ).range(offset, offset + pageSize - 1);
+    let query = buildContactsQuery(supabase, queryFilters);
+    if (ids !== null) query = query.in('id', ids);
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
 
     if (error) {
       return serverError();

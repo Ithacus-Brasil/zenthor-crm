@@ -1767,6 +1767,12 @@ export const ptBR = {
       previousPage: 'Página anterior',
       nextPage: 'Próxima página',
     },
+    selection: {
+      selectedCount: (count: number) =>
+        `${count} selecionado${count === 1 ? '' : 's'}`,
+      clear: 'Limpar seleção',
+      export: 'Exportar selecionados',
+    },
     filters: {
       search: 'Buscar por nome ou telefone',
       addFilter: 'Filtro',

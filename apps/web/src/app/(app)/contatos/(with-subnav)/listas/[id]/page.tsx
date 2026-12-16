@@ -13,7 +13,7 @@ type SavedListPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const pageSize = 50;
+const pageSize = 25;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -101,7 +101,6 @@ export default async function SavedListPage({
   const contacts = contactsResult.data ?? [];
   const count = contactsResult.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
-  const shown = Math.min(page * pageSize, count);
   const canEdit = list.owner_id === user.id;
   const labels = {
     lostReasons: Object.fromEntries(
@@ -212,10 +211,10 @@ export default async function SavedListPage({
       listName={list.name}
       ownerId={user.id}
       page={page}
+      pageSize={pageSize}
       profiles={profilesResult.data ?? []}
       products={productsResult.data ?? []}
       shared={list.shared}
-      shown={shown}
       storeName={storeSettingsResult.data?.store_name ?? null}
       templates={templates}
       totalPages={totalPages}

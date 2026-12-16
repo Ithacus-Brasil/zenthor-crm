@@ -74,10 +74,10 @@ function props(
     listName: 'Lista de teste',
     ownerId: 'user-1',
     page,
+    pageSize: 25,
     profiles: [],
     products: [],
     shared: false,
-    shown: 2,
     storeName: null,
     templates: [
       {
