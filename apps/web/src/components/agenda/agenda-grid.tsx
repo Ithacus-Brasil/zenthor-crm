@@ -82,7 +82,7 @@ function HourLabels({
   return (
     <div
       aria-hidden="true"
-      className="relative border-r border-fio bg-branco text-[11px] text-texto2"
+      className="relative border-r border-fio bg-branco text-meta text-texto2"
       style={{ height: (endHour - startHour) * PIXELS_PER_HOUR }}
     >
       {Array.from({ length: endHour - startHour }, (_, index) => (
@@ -419,7 +419,7 @@ function MonthGrid({
                 {Number(day.date.slice(-2))}
               </button>
               {day.holidayLabel ? (
-                <p className="mb-1 truncate text-[10px] text-texto2">
+                <p className="mb-1 truncate text-meta text-texto2">
                   Fechado · {day.holidayLabel}
                 </p>
               ) : null}

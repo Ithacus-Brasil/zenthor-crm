@@ -509,7 +509,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       <p className="text-meta">{periodLine}</p>
 
       <section aria-label={ptBR.dashboard.costs.aiSection} className="mt-3">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-texto2">
+        <h3 className="text-meta font-semibold uppercase tracking-wide text-texto2">
           {ptBR.dashboard.costs.aiSection}
         </h3>
         <div className="mt-1.5 space-y-1">
@@ -574,7 +574,7 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       </section>
 
       <section className="mt-2.5">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-texto2">
+        <h3 className="text-meta font-semibold uppercase tracking-wide text-texto2">
           {ptBR.dashboard.costs.fixed}
         </h3>
         {costs.fixed.length === 0 ? (
@@ -826,7 +826,7 @@ export function DashboardPanel({
       </section>
 
       {extras.length > 0 ? (
-        <p className="text-[11px] leading-relaxed text-texto2">
+        <p className="text-meta leading-relaxed text-texto2">
           {extras.join(' · ')}
         </p>
       ) : null}

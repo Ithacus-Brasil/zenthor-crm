@@ -242,7 +242,7 @@ describe('DashboardPanel', () => {
     const aiHeading = within(aiSection).getByText(
       'IA (OPENAI) · VARIA COM O USO',
     );
-    expect(aiHeading.className).toContain('text-[10px]');
+    expect(aiHeading.className).toContain('text-meta');
     expect(aiHeading.className).toContain('uppercase');
     const replyRow = screen.getByText('Respostas da IA · 143 conversas')
       .parentElement as HTMLElement;

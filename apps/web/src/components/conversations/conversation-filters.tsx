@@ -192,7 +192,7 @@ export function ConversationFiltersToolbar({
       <button
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="inline-flex h-7 items-center text-[12px] font-medium text-marinho hover:underline"
+        className="inline-flex h-8 items-center text-[12px] font-medium text-marinho hover:underline"
         onClick={() => {
           setIsOpen((open) => !open);
           setSelectedFilter(null);
@@ -298,21 +298,21 @@ export function ConversationFiltersToolbar({
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 pb-0.5">
         <Chip
-          className="h-7 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-[11px]"
           onClick={() => setFocus('all')}
           selected={filters.f === 'all'}
         >
           {ptBR.conversations.all}
         </Chip>
         <Chip
-          className="h-7 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-[11px]"
           onClick={() => setFocus('unread')}
           selected={filters.f === 'unread'}
         >
           {ptBR.conversations.unread} · {unreadCount}
         </Chip>
         <Chip
-          className="h-7 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-[11px]"
           onClick={() => setFocus('mine')}
           selected={filters.f === 'mine'}
         >
@@ -320,7 +320,7 @@ export function ConversationFiltersToolbar({
         </Chip>
         {filters.inbox !== 'other' ? (
           <Chip
-            className="h-7 shrink-0 px-2 text-[11px]"
+            className="h-8 shrink-0 px-2 text-[11px]"
             onClick={() => setFocus('ai')}
             selected={filters.f === 'ai'}
           >
@@ -334,7 +334,7 @@ export function ConversationFiltersToolbar({
         {activeFilters.map(({ key, label }) => (
           <button
             aria-label={`${ptBR.conversations.removeFilter} ${label}`}
-            className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-[11px] font-medium text-marinho hover:bg-faixa"
+            className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-[11px] font-medium text-marinho hover:bg-faixa"
             key={key}
             onClick={() => removeFilter(key)}
             type="button"

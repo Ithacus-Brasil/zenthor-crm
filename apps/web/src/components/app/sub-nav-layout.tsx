@@ -48,7 +48,7 @@ export function SubNavLayout({
           {groups.map((group) => (
             <section key={group.label}>
               {group.label ? (
-                <h2 className="px-3 text-[11px] font-semibold uppercase tracking-wide text-texto2">
+                <h2 className="px-3 text-meta font-semibold uppercase tracking-wide text-texto2">
                   {group.label}
                 </h2>
               ) : null}

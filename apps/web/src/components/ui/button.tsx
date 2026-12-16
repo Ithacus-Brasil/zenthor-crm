@@ -21,7 +21,7 @@ const buttonVariants = cva(
           'border border-alerta-borda bg-branco text-alerta hover:bg-alerta-fundo active:bg-alerta-fundo-active disabled:opacity-40',
         'destructive-solid':
           'bg-alerta text-branco hover:bg-alerta-hover active:bg-alerta-active disabled:opacity-40',
-        link: 'h-auto p-0 text-marinho underline-offset-4 hover:underline',
+        link: 'h-auto min-h-8 p-0 text-marinho underline-offset-4 hover:underline',
       },
       size: {
         sm: 'h-8 px-3 button-sm',

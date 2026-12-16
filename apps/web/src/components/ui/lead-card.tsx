@@ -193,7 +193,7 @@ function LeadCard({
               >
                 <summary
                   aria-label="Mover para"
-                  className="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-texto2 hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho [&::-webkit-details-marker]:hidden"
+                  className="flex size-8 cursor-pointer list-none items-center justify-center rounded-control text-texto2 hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho [&::-webkit-details-marker]:hidden"
                 >
                   <Ellipsis aria-hidden="true" size={18} strokeWidth={2} />
                 </summary>
@@ -225,7 +225,7 @@ function LeadCard({
 
                     return (
                       <div key={phase}>
-                        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-texto2">
+                        <p className="px-2 py-1 text-meta font-semibold uppercase tracking-wide text-texto2">
                           {phase === 'presales' ? 'Pré-vendas' : 'Vendas'}
                         </p>
                         {phaseStages.map((stage) => (

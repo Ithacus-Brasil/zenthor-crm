@@ -168,7 +168,7 @@ export function AppUserMenu({
                 {ptBR.shell.notifications}
               </h2>
               {unreadCount > 0 ? (
-                <span className="rounded-full bg-fundo px-2 py-0.5 text-[11px] font-medium text-texto2">
+                <span className="rounded-full bg-fundo px-2 py-0.5 text-meta font-medium text-texto2">
                   {unreadCount}
                 </span>
               ) : null}
@@ -210,7 +210,7 @@ export function AppUserMenu({
                           {notification.body}
                         </span>
                         <time
-                          className="mt-1 block text-[11px] text-texto2"
+                          className="mt-1 block text-meta text-texto2"
                           dateTime={notification.created_at}
                         >
                           {formatNotificationTime(notification.created_at)}

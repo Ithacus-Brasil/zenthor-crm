@@ -132,7 +132,7 @@ export function ContactSearchCombobox({
                 searchResults.map((result) => (
                   <button
                     aria-selected={false}
-                    className="flex w-full flex-col items-start rounded-control px-3 py-2 text-left hover:bg-faixa focus-visible:bg-faixa focus-visible:outline-none"
+                    className="flex w-full flex-col items-start rounded-control px-3 py-2 text-left hover:bg-faixa focus-visible:bg-faixa focus-visible:shadow-focus focus-visible:outline-none"
                     key={result.id}
                     onClick={() => {
                       onChange(result);

@@ -762,14 +762,14 @@ export const MessageComposer = forwardRef<
                   </div>
                   <button
                     aria-label={`Remover ${item.file.name}`}
-                    className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-marinho text-branco"
+                    className="absolute -right-2 -top-2 flex size-8 items-center justify-center rounded-full bg-marinho text-branco"
                     disabled={sendingMedia}
                     onClick={() => removeTrayItem(item)}
                     type="button"
                   >
                     <X aria-hidden="true" size={14} />
                   </button>
-                  <p className="mt-1 truncate text-[11px] text-texto2">
+                  <p className="mt-1 truncate text-meta text-texto2">
                     {item.file.name}
                   </p>
                 </div>

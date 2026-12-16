@@ -515,7 +515,7 @@ export function InventoryGalleryPicker({
                                 {item.title}
                               </span>
                               {meta ? (
-                                <span className="block truncate text-[11px] text-texto2">
+                                <span className="block truncate text-meta text-texto2">
                                   {meta}
                                 </span>
                               ) : null}
@@ -543,7 +543,7 @@ export function InventoryGalleryPicker({
                       <h3 className="truncate text-[12px] font-semibold text-marinho">
                         {group.label}
                       </h3>
-                      <span className="shrink-0 text-[11px] text-texto2">
+                      <span className="shrink-0 text-meta text-texto2">
                         {groupMeta(group.items.length, group.quantity)}
                       </span>
                     </div>
@@ -592,7 +592,7 @@ export function InventoryGalleryPicker({
 
           <div className="shrink-0 border-t border-fio px-4 py-3">
             {selected.some((item) => item.selectionKind === 'photo') ? (
-              <p className="mb-3 text-[11px] leading-[1.4] text-texto2">
+              <p className="mb-3 text-meta leading-[1.4] text-texto2">
                 {ptBR.conversations.gallery.stockNotice}
               </p>
             ) : null}
@@ -617,7 +617,7 @@ export function InventoryGalleryPicker({
               >
                 {ptBR.conversations.gallery.includeCaption}
               </label>
-              <span className="shrink-0 text-[11px] text-texto2">
+              <span className="shrink-0 text-meta text-texto2">
                 {pickerSelectionCountLabel(selected.length)}
               </span>
               <Button
