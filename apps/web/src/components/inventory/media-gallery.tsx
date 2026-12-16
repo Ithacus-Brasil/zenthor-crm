@@ -20,6 +20,7 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Tag } from '@/components/ui/tag';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import {
   buildMediaPath,
   type MediaGroup,
@@ -93,6 +94,7 @@ export function InventoryGallery({
 
     const supabase = createClient();
     let changed = false;
+    let failure: string | null = null;
     setBusy(true);
 
     try {
@@ -104,7 +106,7 @@ export function InventoryGallery({
           .upload(storagePath, file, { contentType: file.type });
 
         if (uploadError) {
-          setError(ptBR.inventory.media.uploadError);
+          failure = ptBR.inventory.media.uploadError;
           break;
         }
 
@@ -127,20 +129,25 @@ export function InventoryGallery({
             });
           }
 
-          setError(result.error || ptBR.inventory.media.registerError);
+          failure = result.error || ptBR.inventory.media.registerError;
           break;
         }
 
         changed = true;
       }
     } catch {
-      setError(ptBR.inventory.media.uploadError);
+      failure = ptBR.inventory.media.uploadError;
     } finally {
       setProgress(null);
       setBusy(false);
 
       if (changed) {
         router.refresh();
+      }
+      if (failure) {
+        notify.error(failure);
+      } else if (changed) {
+        notify.success(ptBR.inventory.media.uploaded);
       }
     }
   }
@@ -157,12 +164,13 @@ export function InventoryGallery({
       const result = await deleteProductMediaAction(id);
 
       if (!result.ok) {
-        setError(result.error);
+        notify.error(result.error);
       } else {
+        notify.success(ptBR.inventory.media.deleted);
         router.refresh();
       }
     } catch {
-      setError(ptBR.inventory.media.deleteError);
+      notify.error(ptBR.inventory.media.deleteError);
     } finally {
       setBusy(false);
     }
@@ -185,14 +193,15 @@ export function InventoryGallery({
         mediaIds,
       });
       if (!result.ok) {
-        setError(result.error);
+        notify.error(result.error);
       } else {
+        notify.success(ptBR.inventory.media.moved);
         setAnnouncement(`Foto movida para a posição ${position}`);
         router.refresh();
         requestAnimationFrame(() => handleRefs.current.get(movedId)?.focus());
       }
     } catch {
-      setError(ptBR.inventory.media.moveError);
+      notify.error(ptBR.inventory.media.moveError);
     } finally {
       setBusy(false);
       setDraggedPhotoId(null);

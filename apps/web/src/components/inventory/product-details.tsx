@@ -33,6 +33,7 @@ import {
 } from '@/lib/inventory/helpers';
 import type { MediaGroup } from '@/lib/inventory/media';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type Product = Tables<'products'>;
 type Variant = Tables<'product_variants'>;
@@ -398,23 +399,26 @@ function VariantStockRow({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   function changeQuantity(delta: -1 | 1) {
-    setError(null);
     startTransition(async () => {
-      const result = await adjustVariantQuantityAction(
-        productId,
-        variant.id,
-        variant.quantity,
-        delta,
-      );
+      try {
+        const result = await adjustVariantQuantityAction(
+          productId,
+          variant.id,
+          variant.quantity,
+          delta,
+        );
 
-      if (!result?.ok) {
-        setError(result?.error ?? ptBR.inventory.colors.error);
+        if (!result?.ok) {
+          notify.error(result?.error ?? ptBR.inventory.colors.error);
+          return;
+        }
+        notify.success(ptBR.inventory.colors.saved);
+        router.refresh();
+      } catch {
+        notify.error(ptBR.inventory.colors.error);
       }
-
-      router.refresh();
     });
   }
 
@@ -489,14 +493,6 @@ function VariantStockRow({
       )}
       {editable ? (
         <VariantOverflowMenu productId={productId} variant={variant} />
-      ) : null}
-      {error ? (
-        <p
-          aria-live="polite"
-          className="basis-full rounded-control bg-alerta/8 px-3 py-2 text-[12px] text-alerta"
-        >
-          {error}
-        </p>
       ) : null}
     </div>
   );

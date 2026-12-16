@@ -5,15 +5,15 @@ import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { updateAiSettingsAction } from '@/app/(app)/ia/actions';
 import { AiPageFooter, AiPageHeader } from '@/components/ai/ai-page-header';
-import { Card } from '@/components/ui/card';
 import type { AiSettingsSection } from '@/lib/ai/schemas';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type AiSettingsShellProps = {
   children: ReactNode;
   description: string;
   dirty?: boolean;
   enabled: boolean;
-  error?: string | null;
   onSave?: () => void;
   saving?: boolean;
   title: string;
@@ -25,7 +25,6 @@ export function AiSettingsShell({
   description,
   dirty = false,
   enabled,
-  error,
   onSave,
   saving = false,
   title,
@@ -41,14 +40,6 @@ export function AiSettingsShell({
         saving={saving}
         title={title}
       />
-      {error ? (
-        <Card
-          className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta"
-          role="alert"
-        >
-          {error}
-        </Card>
-      ) : null}
       {children}
       <AiPageFooter text={updatedLabel} />
     </div>
@@ -62,31 +53,30 @@ export function useAiSettingsSave<T extends object>(
   const router = useRouter();
   const [savedValues, setSavedValues] = useState(initialValues);
   const [values, setValues] = useState(initialValues);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const dirty = JSON.stringify(values) !== JSON.stringify(savedValues);
 
   function save() {
     const submittedValues = values;
-    setError(null);
     startTransition(() => {
-      void updateAiSettingsAction(section, submittedValues).then((result) => {
-        if ('error' in result) {
-          setError(result.error);
-          return;
-        }
-        setSavedValues(submittedValues);
-        router.refresh();
-      });
+      void updateAiSettingsAction(section, submittedValues)
+        .then((result) => {
+          if ('error' in result) {
+            notify.error(result.error);
+            return;
+          }
+          setSavedValues(submittedValues);
+          notify.success(ptBR.aiSettings.common.saveSuccess);
+          router.refresh();
+        })
+        .catch(() => notify.error(ptBR.aiSettings.common.saveError));
     });
   }
 
   return {
     dirty,
-    error,
     save,
     saving: pending,
-    setError,
     setValues,
     values,
   };

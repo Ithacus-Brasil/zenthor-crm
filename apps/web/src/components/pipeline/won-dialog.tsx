@@ -26,6 +26,8 @@ import type {
   PipelineCardData,
   PipelineProductOption,
 } from '@/lib/pipeline/page-data';
+import { useActionToast } from '@/lib/hooks/use-action-toast';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 type WonDialogProps = {
   contact: PipelineCardData;
@@ -76,6 +78,7 @@ export function WonDialog({
     markWonAction.bind(null, contact.id),
     null,
   );
+  useActionToast(state, ptBR.contacts.activity.won);
   const selectedProduct = products.find(({ id }) => id === productId) ?? null;
   const selectedVariant =
     selectedProduct?.variants.find(({ id }) => id === variantId) ?? null;
@@ -145,7 +148,7 @@ export function WonDialog({
   }
 
   const variants = selectedProduct?.variants ?? [];
-  const error = clientError ?? state?.error;
+  const error = clientError;
 
   return (
     <Modal

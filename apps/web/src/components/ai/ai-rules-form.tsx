@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Toggle } from '@/components/ui/toggle';
 import type { AiRuleRow, AiSettingsRow } from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 let newRuleKey = 0;
 
@@ -52,7 +53,6 @@ export function AiRulesForm({
     null,
   );
   const [newText, setNewText] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const pendingDraftDirty = pendingKind !== null && newText.trim() !== '';
   const dirty =
@@ -96,7 +96,6 @@ export function AiRulesForm({
   }
 
   function save() {
-    setError(null);
     const pendingRuleText = newText.trim();
     const pendingRule =
       pendingKind && pendingRuleText
@@ -110,17 +109,20 @@ export function AiRulesForm({
       enabled,
     }));
     startTransition(() => {
-      void saveAiRulesAction(payload).then((result) => {
-        if ('error' in result) {
-          setError(result.error);
-          return;
-        }
-        setSavedRows(submittedRows);
-        setRows(submittedRows);
-        setPendingKind(null);
-        setNewText('');
-        router.refresh();
-      });
+      void saveAiRulesAction(payload)
+        .then((result) => {
+          if ('error' in result) {
+            notify.error(result.error);
+            return;
+          }
+          setSavedRows(submittedRows);
+          setRows(submittedRows);
+          setPendingKind(null);
+          setNewText('');
+          notify.success(ptBR.aiSettings.common.saveSuccess);
+          router.refresh();
+        })
+        .catch(() => notify.error(ptBR.aiSettings.common.saveError));
     });
   }
 
@@ -284,14 +286,6 @@ export function AiRulesForm({
         saving={pending}
         title={ptBR.aiSettings.pages.rules.title}
       />
-      {error ? (
-        <Card
-          className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta"
-          role="alert"
-        >
-          {error}
-        </Card>
-      ) : null}
       {renderGroup('never')}
       {renderGroup('conduct')}
       <AiPageFooter text={updatedLabel} />

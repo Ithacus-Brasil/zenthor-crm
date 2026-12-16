@@ -42,6 +42,7 @@ import {
   type QuickReplyRow,
 } from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type QuickReplyFormModalProps = {
   onOpenChange: (open: boolean) => void;
@@ -155,7 +156,7 @@ function QuickReplyFormModal({
               value={shortcut}
             />
           </div>
-          <p className="text-[11px] text-texto2">
+          <p className="text-meta text-texto2">
             {ptBR.settings.quickReplies.shortcutHint}
           </p>
           {shortcut && !isValidQuickReplyShortcut(shortcut) ? (
@@ -194,11 +195,11 @@ function QuickReplyFormModal({
             value={body}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-texto2">
+            <span className="text-meta text-texto2">
               {ptBR.settings.quickReplies.insertVariable}
             </span>
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               onClick={() => insertVariable('name')}
               type="button"
               variant="secondary"
@@ -206,7 +207,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertName}
             </Button>
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               onClick={() => insertVariable('model')}
               type="button"
               variant="secondary"
@@ -214,7 +215,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertModel}
             </Button>
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               onClick={() => insertVariable('store_name')}
               type="button"
               variant="secondary"
@@ -290,7 +291,6 @@ export function QuickRepliesManager({
   const [deletingReply, setDeletingReply] = useState<QuickReplyRow | null>(
     null,
   );
-  const [actionError, setActionError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function openCreateForm() {
@@ -304,38 +304,56 @@ export function QuickRepliesManager({
   }
 
   function changeActive(reply: QuickReplyRow, active: boolean) {
-    setActionError(null);
     startTransition(async () => {
-      const result = await setQuickReplyActiveAction(reply.id, active);
-      if (result?.error) setActionError(result.error);
-      else router.refresh();
+      try {
+        const result = await setQuickReplyActiveAction(reply.id, active);
+        if (result?.error) {
+          notify.error(result.error);
+        } else {
+          notify.success(ptBR.settings.quickReplies.activeSaved);
+          router.refresh();
+        }
+      } catch {
+        notify.error(ptBR.settings.quickReplies.activeUpdated);
+      }
     });
   }
 
   function moveReply(reply: QuickReplyRow, direction: 'up' | 'down') {
-    setActionError(null);
     startTransition(async () => {
-      const result = await moveQuickReplyAction(reply.id, direction);
-      if (result?.error) setActionError(result.error);
-      else router.refresh();
+      try {
+        const result = await moveQuickReplyAction(reply.id, direction);
+        if (result?.error) {
+          notify.error(result.error);
+        } else {
+          notify.success(ptBR.settings.quickReplies.reordered);
+          router.refresh();
+        }
+      } catch {
+        notify.error(ptBR.settings.quickReplies.reorderError);
+      }
     });
   }
 
   function deleteReply() {
     if (!deletingReply) return;
     startTransition(async () => {
-      const result = await deleteQuickReplyAction(deletingReply.id);
-      if (result?.error) {
-        setActionError(result.error);
-        return;
+      try {
+        const result = await deleteQuickReplyAction(deletingReply.id);
+        if (result?.error) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(ptBR.settings.quickReplies.deleted);
+        setDeletingReply(null);
+        router.refresh();
+      } catch {
+        notify.error(ptBR.settings.quickReplies.deleteError);
       }
-      setDeletingReply(null);
-      router.refresh();
     });
   }
 
   const refreshAfterSave = useCallback(() => {
-    setActionError(null);
     router.refresh();
   }, [router]);
 
@@ -355,15 +373,6 @@ export function QuickRepliesManager({
           {ptBR.settings.quickReplies.newReply}
         </Button>
       </div>
-      {actionError ? (
-        <p
-          aria-live="polite"
-          className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-[13px] text-alerta"
-          role="alert"
-        >
-          {actionError}
-        </p>
-      ) : null}
       {replies.length === 0 ? (
         <div className="rounded-card border border-fio bg-branco p-8 text-center text-[13px] text-texto2">
           {ptBR.settings.quickReplies.noReplies}
@@ -443,7 +452,6 @@ export function QuickRepliesManager({
                       aria-label={`${ptBR.settings.quickReplies.delete} ${reply.title}`}
                       className="size-8 p-0 text-alerta"
                       onClick={() => {
-                        setActionError(null);
                         setDeletingReply(reply);
                       }}
                       iconOnly={Trash2}
@@ -475,7 +483,6 @@ export function QuickRepliesManager({
         onOpenChange={(open) => {
           if (!open) {
             setDeletingReply(null);
-            setActionError(null);
           }
         }}
         open={deletingReply !== null}
@@ -485,11 +492,6 @@ export function QuickRepliesManager({
         {deletingReply ? (
           <div className="space-y-3">
             <p className="text-[13px] text-texto2">{deletingReply.title}</p>
-            {actionError ? (
-              <p className="text-[12px] text-alerta" role="alert">
-                {actionError}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </Modal>

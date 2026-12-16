@@ -27,6 +27,7 @@ import type { FormActionState } from '@/lib/forms';
 import { Textarea } from '@/components/ui/textarea';
 import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import type {
   ContactFormProfile,
   ContactFormTag,
@@ -280,7 +281,6 @@ function InlineAssigneeControl({
   onUpdated?: () => void;
 }) {
   const [value, setValue] = useState(assigneeUserId ?? 'none');
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -290,21 +290,26 @@ function InlineAssigneeControl({
   function updateAssignee(assigneeId: string) {
     const previous = value;
     setValue(assigneeId);
-    setError(null);
     const formData = new FormData();
     formData.set('assignee_id', assigneeId);
 
     startTransition(async () => {
-      const state = await updateContactAssigneeAction(
-        contactId,
-        null,
-        formData,
-      );
-      if (state?.ok) {
-        onUpdated?.();
-      } else {
+      try {
+        const state = await updateContactAssigneeAction(
+          contactId,
+          null,
+          formData,
+        );
+        if (state?.ok) {
+          notify.success(ptBR.contacts.activity.assigned);
+          onUpdated?.();
+          return;
+        }
         setValue(previous);
-        setError(state?.error ?? ptBR.contacts.errors.assignee);
+        notify.error(state?.error ?? ptBR.contacts.errors.assignee);
+      } catch {
+        setValue(previous);
+        notify.error(ptBR.contacts.errors.assignee);
       }
     });
   }
@@ -315,7 +320,7 @@ function InlineAssigneeControl({
         <Select disabled={pending} onValueChange={updateAssignee} value={value}>
           <SelectTrigger
             aria-label={ptBR.contacts.fields.assignee}
-            className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+            className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
           >
             <SelectValue />
           </SelectTrigger>
@@ -330,11 +335,6 @@ function InlineAssigneeControl({
             ))}
           </SelectContent>
         </Select>
-        {error ? (
-          <p className="mt-1 text-[11px] text-alerta" role="alert">
-            {error}
-          </p>
-        ) : null}
       </div>
     );
   }
@@ -350,11 +350,6 @@ function InlineAssigneeControl({
         >
           {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.claim}
         </button>
-        {error ? (
-          <p className="mt-1 text-[11px] text-alerta" role="alert">
-            {error}
-          </p>
-        ) : null}
       </div>
     );
   }

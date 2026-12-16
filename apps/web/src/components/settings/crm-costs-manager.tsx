@@ -31,6 +31,7 @@ import {
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { SettingsLabel } from '@/components/settings/settings-label';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type CostSettings = {
   usd_brl_rate: number;
@@ -203,7 +204,6 @@ export function CrmCostsManager({
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCost, setEditingCost] = useState<FixedCost | null>(null);
   const [deletingCost, setDeletingCost] = useState<FixedCost | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletePending, startDelete] = useTransition();
 
   useEffect(() => {
@@ -227,15 +227,19 @@ export function CrmCostsManager({
 
   function deleteCost() {
     if (!deletingCost) return;
-    setDeleteError(null);
     startDelete(async () => {
-      const result = await deleteFixedCostAction(deletingCost.id);
-      if (result?.error) {
-        setDeleteError(result.error);
-        return;
+      try {
+        const result = await deleteFixedCostAction(deletingCost.id);
+        if (result?.error) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(ptBR.settings.costs.fixedCostDeleted);
+        setDeletingCost(null);
+        router.refresh();
+      } catch {
+        notify.error(ptBR.settings.costs.fixedCostDeleteError);
       }
-      setDeletingCost(null);
-      router.refresh();
     });
   }
 
@@ -342,7 +346,6 @@ export function CrmCostsManager({
                       aria-label={`${ptBR.settings.costs.delete} ${cost.name}`}
                       className="size-8 p-0 text-alerta"
                       onClick={() => {
-                        setDeleteError(null);
                         setDeletingCost(cost);
                       }}
                       iconOnly={Trash2}
@@ -373,7 +376,6 @@ export function CrmCostsManager({
         onOpenChange={(open) => {
           if (!open) {
             setDeletingCost(null);
-            setDeleteError(null);
           }
         }}
         open={deletingCost !== null}
@@ -383,11 +385,6 @@ export function CrmCostsManager({
         {deletingCost ? (
           <div className="space-y-3">
             <p className="text-[13px] text-texto2">{deletingCost.name}</p>
-            {deleteError ? (
-              <p className="text-[12px] text-alerta" role="alert">
-                {deleteError}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </Modal>

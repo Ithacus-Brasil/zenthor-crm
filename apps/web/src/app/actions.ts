@@ -4,11 +4,9 @@ import { redirect } from 'next/navigation';
 import { passwordChangeSchema } from '@/lib/auth/password-change-schema';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/server';
+import type { FormActionState } from '@/lib/forms';
 
-export type PasswordChangeActionState = {
-  error: string | null;
-  success: boolean;
-};
+export type PasswordChangeActionState = FormActionState;
 
 export async function signOutAction() {
   const supabase = await createClient();
@@ -28,7 +26,6 @@ export async function changePasswordAction(
   if (!result.success) {
     return {
       error: result.error.issues[0]?.message ?? ptBR.shell.passwordUpdateError,
-      success: false,
     };
   }
 
@@ -38,8 +35,8 @@ export async function changePasswordAction(
   });
 
   if (error) {
-    return { error: ptBR.shell.passwordUpdateError, success: false };
+    return { error: ptBR.shell.passwordUpdateError };
   }
 
-  return { error: null, success: true };
+  return { ok: true };
 }

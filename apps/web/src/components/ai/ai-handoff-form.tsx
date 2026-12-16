@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
 import type { AiProfileRow, AiSettingsRow } from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type AiHandoffFormProps = {
   settings: AiSettingsRow;
@@ -117,7 +118,7 @@ export function AiHandoffForm({
             submittedSettings,
           );
           if ('error' in settingsResult) {
-            setError(settingsResult.error);
+            notify.error(settingsResult.error);
             return;
           }
           didSaveSettings = true;
@@ -128,11 +129,11 @@ export function AiHandoffForm({
           if ('error' in poolResult) {
             if (didSaveSettings) {
               setSavedSettings(submittedSettings);
-              setError(
+              notify.error(
                 `${ptBR.aiSettings.pages.handoff.poolPartialError} ${poolResult.error}`,
               );
             } else {
-              setError(poolResult.error);
+              notify.error(poolResult.error);
             }
             return;
           }
@@ -140,8 +141,9 @@ export function AiHandoffForm({
 
         setSavedSettings(submittedSettings);
         setSavedPool(submittedPool);
+        notify.success(ptBR.aiSettings.common.saveSuccess);
         router.refresh();
-      })();
+      })().catch(() => notify.error(ptBR.aiSettings.common.saveError));
     });
   }
 

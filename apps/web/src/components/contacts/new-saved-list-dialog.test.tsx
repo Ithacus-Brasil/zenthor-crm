@@ -13,6 +13,8 @@ import { createSavedListAction } from '@/app/(app)/contatos/listas/actions';
 
 const mocks = vi.hoisted(() => ({
   createSavedListAction: vi.fn(),
+  notifyError: vi.fn(),
+  notifySuccess: vi.fn(),
   push: vi.fn(),
   searchParams: new URLSearchParams({
     q: 'ZTX',
@@ -32,6 +34,13 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/(app)/contatos/listas/actions', () => ({
   createSavedListAction: mocks.createSavedListAction,
+}));
+
+vi.mock('@/lib/notify', () => ({
+  notify: {
+    error: mocks.notifyError,
+    success: mocks.notifySuccess,
+  },
 }));
 
 afterEach(() => {
@@ -121,7 +130,7 @@ describe('NewSavedListDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Falha');
+      expect(mocks.notifyError).toHaveBeenCalledWith('Falha');
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
@@ -135,5 +144,6 @@ describe('NewSavedListDialog', () => {
         .getAttribute('aria-checked'),
     ).toBe('false');
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.notifyError).toHaveBeenCalledOnce();
   });
 });

@@ -26,6 +26,7 @@ import {
 } from '@/lib/lists/assisted-run';
 import { resolveQuickReply } from '@/lib/conversations/quick-replies';
 import { prepareAssistedSendAction } from '@/app/(app)/contatos/listas/actions';
+import { notify } from '@/lib/notify';
 
 export type AssistedSendTemplateOption = {
   key: string;
@@ -90,13 +91,13 @@ export function AssistedSendDialog({
       .then((result) => {
         if (cancelled) return;
         if ('error' in result) {
-          setError(result.error);
+          notify.error(result.error);
           return;
         }
         setPrepared(result);
       })
       .catch(() => {
-        if (!cancelled) setError(ptBR.contacts.assistedSend.prepareError);
+        if (!cancelled) notify.error(ptBR.contacts.assistedSend.prepareError);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

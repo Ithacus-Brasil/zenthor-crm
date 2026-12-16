@@ -34,7 +34,6 @@ export function AiInstructionsForm({ settings, updatedLabel }: SettingsProps) {
       description={ptBR.aiSettings.pages.instructions.description}
       dirty={form.dirty}
       enabled={settings.enabled}
-      error={form.error}
       onSave={form.save}
       saving={form.saving}
       title={ptBR.aiSettings.pages.instructions.title}
@@ -77,7 +76,6 @@ export function AiToneForm({ settings, updatedLabel }: SettingsProps) {
       description={ptBR.aiSettings.pages.tone.description}
       dirty={form.dirty}
       enabled={settings.enabled}
-      error={form.error}
       onSave={form.save}
       saving={form.saving}
       title={ptBR.aiSettings.pages.tone.title}
@@ -185,7 +183,6 @@ export function AiQualificationForm({ settings, updatedLabel }: SettingsProps) {
       description={ptBR.aiSettings.pages.qualification.description}
       dirty={form.dirty}
       enabled={settings.enabled}
-      error={form.error}
       onSave={form.save}
       saving={form.saving}
       title={ptBR.aiSettings.pages.qualification.title}
@@ -295,7 +292,6 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
       description={ptBR.aiSettings.pages.payment.description}
       dirty={form.dirty}
       enabled={settings.enabled}
-      error={form.error}
       onSave={form.save}
       saving={form.saving}
       title={ptBR.aiSettings.pages.payment.title}
@@ -423,7 +419,6 @@ export function AiCitiesForm({ settings, updatedLabel }: SettingsProps) {
       description={ptBR.aiSettings.pages.cities.description}
       dirty={form.dirty}
       enabled={settings.enabled}
-      error={form.error}
       onSave={form.save}
       saving={form.saving}
       title={ptBR.aiSettings.pages.cities.title}

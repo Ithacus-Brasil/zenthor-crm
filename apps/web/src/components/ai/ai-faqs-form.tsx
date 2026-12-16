@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
 import type { AiFaqRow, AiSettingsRow } from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 let newFaqKey = 0;
 
@@ -43,12 +44,10 @@ export function AiFaqsForm({
   }));
   const [savedRows, setSavedRows] = useState<AiFaqFormRow[]>(initialRows);
   const [rows, setRows] = useState<AiFaqFormRow[]>(initialRows);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const dirty = JSON.stringify(savedRows) !== JSON.stringify(rows);
 
   function save() {
-    setError(null);
     const payload = rows.map(({ id, question, answer, enabled }) => ({
       id,
       question,
@@ -56,14 +55,17 @@ export function AiFaqsForm({
       enabled,
     }));
     startTransition(() => {
-      void saveAiFaqsAction(payload).then((result) => {
-        if ('error' in result) {
-          setError(result.error);
-          return;
-        }
-        setSavedRows(rows);
-        router.refresh();
-      });
+      void saveAiFaqsAction(payload)
+        .then((result) => {
+          if ('error' in result) {
+            notify.error(result.error);
+            return;
+          }
+          setSavedRows(rows);
+          notify.success(ptBR.aiSettings.common.saveSuccess);
+          router.refresh();
+        })
+        .catch(() => notify.error(ptBR.aiSettings.common.saveError));
     });
   }
 
@@ -77,14 +79,6 @@ export function AiFaqsForm({
         saving={pending}
         title={ptBR.aiSettings.pages.faqs.title}
       />
-      {error ? (
-        <Card
-          className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta"
-          role="alert"
-        >
-          {error}
-        </Card>
-      ) : null}
       <div className="space-y-4">
         {rows.map((faq, index) => {
           const answerEmpty = faq.answer.trim() === '';

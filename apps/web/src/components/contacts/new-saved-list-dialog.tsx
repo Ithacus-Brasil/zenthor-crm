@@ -18,6 +18,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import { contactFiltersToListFilters } from '@/lib/lists/filters';
 import { parseContactFilters } from '@/lib/contacts/filters';
 import { createSavedListAction } from '@/app/(app)/contatos/listas/actions';
+import { notify } from '@/lib/notify';
 
 type NewSavedListDialogProps = {
   canShare: boolean;
@@ -34,7 +35,6 @@ export function NewSavedListDialog({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [shared, setShared] = useState(false);
-  const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
   const labels = ptBR.contacts.savedListDialog;
 
@@ -49,22 +49,25 @@ export function NewSavedListDialog({
   function resetForm() {
     setName('');
     setShared(false);
-    setError('');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError('');
     startTransition(async () => {
-      const result = await createSavedListAction({ name, shared, filters });
-      if ('error' in result) {
-        setError(result.error);
-        return;
+      try {
+        const result = await createSavedListAction({ name, shared, filters });
+        if ('error' in result) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(labels.created);
+        router.push(`/contatos/listas/${result.id}`);
+        router.refresh();
+        resetForm();
+        setOpen(false);
+      } catch {
+        notify.error(labels.error);
       }
-      router.push(`/contatos/listas/${result.id}`);
-      router.refresh();
-      resetForm();
-      setOpen(false);
     });
   }
 
@@ -111,11 +114,6 @@ export function NewSavedListDialog({
               />
               <span>{labels.share}</span>
             </label>
-          ) : null}
-          {error ? (
-            <p className="text-[13px] text-alerta" role="alert">
-              {error}
-            </p>
           ) : null}
           <DialogFooter>
             <Button

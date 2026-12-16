@@ -50,6 +50,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { uploadConversationMedia } from '@/lib/conversations/media-upload';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import {
   SAVED_FILE_MAX_BYTES,
   filterSavedFilesByCategory,
@@ -160,7 +161,6 @@ export function SavedFilesLibrary({
   const [selectedFile, setSelectedFile] = useState<SavedFileLibraryItem | null>(
     null,
   );
-  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingFileId, setPendingFileId] = useState<string | null>(null);
 
   useEffect(() => setFiles(initialFiles), [initialFiles]);
@@ -179,49 +179,61 @@ export function SavedFilesLibrary({
   }
 
   async function downloadFile(file: SavedFileLibraryItem) {
-    setActionError(null);
-    const result = await createSavedFileDownloadUrlAction(file.id);
-    setMenuFileId(null);
-    if (!result.ok) {
-      setActionError(result.error);
-      return;
+    try {
+      const result = await createSavedFileDownloadUrlAction(file.id);
+      setMenuFileId(null);
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      window.location.assign(result.url);
+    } catch {
+      notify.error(ptBR.inventory.savedFiles.downloadError);
     }
-    window.location.assign(result.url);
   }
 
   async function updateAiFlag(file: SavedFileLibraryItem, checked: boolean) {
-    setActionError(null);
     setPendingFileId(file.id);
     setFiles((current) =>
       current.map((item) =>
         item.id === file.id ? { ...item, aiCanSend: checked } : item,
       ),
     );
-    const result = await setSavedFileAiCanSendAction({
-      id: file.id,
-      aiCanSend: checked,
-    });
-    setPendingFileId(null);
-    if (!result.ok) {
+    try {
+      const result = await setSavedFileAiCanSendAction({
+        id: file.id,
+        aiCanSend: checked,
+      });
+      if (!result.ok) {
+        setFiles((current) =>
+          current.map((item) =>
+            item.id === file.id ? { ...item, aiCanSend: file.aiCanSend } : item,
+          ),
+        );
+        notify.error(result.error);
+        return;
+      }
+      notify.success(ptBR.inventory.savedFiles.aiPermissionUpdated);
+    } catch {
       setFiles((current) =>
         current.map((item) =>
           item.id === file.id ? { ...item, aiCanSend: file.aiCanSend } : item,
         ),
       );
-      setActionError(result.error);
+      notify.error(ptBR.inventory.savedFiles.updateError);
+    } finally {
+      setPendingFileId(null);
     }
   }
 
   function openEdit(file: SavedFileLibraryItem) {
     setSelectedFile(file);
-    setActionError(null);
     setDialog('edit');
     setMenuFileId(null);
   }
 
   function openDelete(file: SavedFileLibraryItem) {
     setSelectedFile(file);
-    setActionError(null);
     setDialog('delete');
     setMenuFileId(null);
   }
@@ -230,44 +242,56 @@ export function SavedFilesLibrary({
     event.preventDefault();
     if (!selectedFile) return;
     const formData = new FormData(event.currentTarget);
-    const result = await updateSavedFileAction({
-      id: selectedFile.id,
-      title: formData.get('title'),
-      category: formData.get('category'),
-      productId:
-        formData.get('productId') === 'all' ? null : formData.get('productId'),
-      aiCanSend: formData.get('aiCanSend') === 'on',
-    });
-    if (!result.ok) {
-      setActionError(result.error);
-      return;
+    try {
+      const result = await updateSavedFileAction({
+        id: selectedFile.id,
+        title: formData.get('title'),
+        category: formData.get('category'),
+        productId:
+          formData.get('productId') === 'all'
+            ? null
+            : formData.get('productId'),
+        aiCanSend: formData.get('aiCanSend') === 'on',
+      });
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      notify.success(ptBR.inventory.savedFiles.saved);
+      setDialog(null);
+      setSelectedFile(null);
+      router.refresh();
+    } catch {
+      notify.error(ptBR.inventory.savedFiles.updateError);
     }
-    setDialog(null);
-    setSelectedFile(null);
-    router.refresh();
   }
 
   async function confirmDelete() {
     if (!selectedFile) return;
     setPendingFileId(selectedFile.id);
-    const result = await deleteSavedFileAction(selectedFile.id);
-    setPendingFileId(null);
-    if (!result.ok) {
-      setActionError(result.error);
-      return;
+    try {
+      const result = await deleteSavedFileAction(selectedFile.id);
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      notify.success(ptBR.inventory.savedFiles.deletedSuccessfully);
+      setFiles((current) =>
+        current.filter((file) => file.id !== selectedFile.id),
+      );
+      setDialog(null);
+      setSelectedFile(null);
+    } catch {
+      notify.error(ptBR.inventory.savedFiles.deleteError);
+    } finally {
+      setPendingFileId(null);
     }
-    setFiles((current) =>
-      current.filter((file) => file.id !== selectedFile.id),
-    );
-    setDialog(null);
-    setSelectedFile(null);
   }
 
   function closeDialog(open: boolean) {
     if (open) return;
     setDialog(null);
     setSelectedFile(null);
-    setActionError(null);
   }
 
   return (
@@ -319,15 +343,6 @@ export function SavedFilesLibrary({
           </Button>
         ))}
       </div>
-
-      {actionError ? (
-        <p
-          aria-live="polite"
-          className="rounded-card border border-alerta/20 bg-alerta/8 p-3 text-sm text-alerta"
-        >
-          {actionError}
-        </p>
-      ) : null}
 
       {files.length === 0 ? (
         <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
@@ -558,11 +573,6 @@ export function SavedFilesLibrary({
                     />
                     {ptBR.inventory.savedFiles.aiCanSend}
                   </label>
-                  {actionError ? (
-                    <p role="alert" className="text-sm text-alerta">
-                      {actionError}
-                    </p>
-                  ) : null}
                   <DialogFooter>
                     <Button
                       type="button"
@@ -589,11 +599,6 @@ export function SavedFilesLibrary({
                   {selectedFile ? ` ${selectedFile.title}` : ''}
                 </DialogDescription>
               </DialogHeader>
-              {actionError ? (
-                <p role="alert" className="text-sm text-alerta">
-                  {actionError}
-                </p>
-              ) : null}
               <DialogFooter>
                 <Button
                   type="button"
@@ -749,13 +754,22 @@ function SavedFileUploadDialog({
     setError(null);
     setIsSaving(true);
     let successCount = 0;
+    let failureCount = 0;
     const successfulIds = new Set<string>();
     const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session?.access_token) {
-      setError(ptBR.inventory.savedFiles.uploadError);
+    let accessToken: string | null;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      accessToken = session?.access_token ?? null;
+    } catch {
+      notify.error(ptBR.inventory.savedFiles.uploadError);
+      setIsSaving(false);
+      return;
+    }
+    if (!accessToken) {
+      notify.error(ptBR.inventory.savedFiles.uploadError);
       setIsSaving(false);
       return;
     }
@@ -771,7 +785,7 @@ function SavedFileUploadDialog({
         await uploadConversationMedia(
           entry.file,
           storagePath,
-          session.access_token,
+          accessToken,
           controller.signal,
           (progress) => updateEntry(entry.id, { progress }),
           { bucket: 'files' },
@@ -792,6 +806,7 @@ function SavedFileUploadDialog({
         successfulIds.add(entry.id);
         updateEntry(entry.id, { done: true, progress: 100, error: null });
       } catch {
+        failureCount += 1;
         updateEntry(entry.id, {
           error: ptBR.inventory.savedFiles.uploadError,
         });
@@ -810,6 +825,15 @@ function SavedFileUploadDialog({
       }
       router.refresh();
     }
+    if (failureCount > 0) {
+      notify.error(
+        failureCount === entries.length
+          ? ptBR.inventory.savedFiles.uploadError
+          : ptBR.inventory.savedFiles.partialUpload,
+      );
+    } else if (successCount > 0) {
+      notify.success(ptBR.inventory.savedFiles.uploaded);
+    }
   }
 
   async function saveLocation(event: FormEvent<HTMLFormElement>) {
@@ -822,22 +846,28 @@ function SavedFileUploadDialog({
     }
     setError(null);
     setIsSaving(true);
-    const result = await createSavedLocationAction({
-      title: locationTitle,
-      name: locationName,
-      address: locationAddress,
-      latitude: parsedLatitude,
-      longitude: parsedLongitude,
-    });
-    setIsSaving(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    try {
+      const result = await createSavedLocationAction({
+        title: locationTitle,
+        name: locationName,
+        address: locationAddress,
+        latitude: parsedLatitude,
+        longitude: parsedLongitude,
+      });
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      notify.success(ptBR.inventory.savedFiles.locationCreated);
+      onSaved();
+      reset();
+      onOpenChange(false);
+      router.refresh();
+    } catch {
+      notify.error(ptBR.inventory.savedFiles.saveError);
+    } finally {
+      setIsSaving(false);
     }
-    onSaved();
-    reset();
-    onOpenChange(false);
-    router.refresh();
   }
 
   function applyMapsLink(value: string) {

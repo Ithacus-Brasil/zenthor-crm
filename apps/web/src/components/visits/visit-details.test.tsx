@@ -4,12 +4,15 @@ import { act, cleanup, fireEvent, render, screen, within } from '@/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisitDetails } from './visit-details';
 import type { AgendaVisit } from '@/lib/agenda/page-data';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 const actions = vi.hoisted(() => ({
   cancel: vi.fn(),
   confirm: vi.fn(),
   attended: vi.fn(),
   noShow: vi.fn(),
+  notifyError: vi.fn(),
+  notifySuccess: vi.fn(),
 }));
 
 vi.mock('@/app/(app)/agenda/actions', () => ({
@@ -17,6 +20,13 @@ vi.mock('@/app/(app)/agenda/actions', () => ({
   confirmVisitAction: actions.confirm,
   markVisitAttendedAction: actions.attended,
   markVisitNoShowAction: actions.noShow,
+}));
+
+vi.mock('@/lib/notify', () => ({
+  notify: {
+    error: actions.notifyError,
+    success: actions.notifySuccess,
+  },
 }));
 
 afterEach(() => {
@@ -216,7 +226,7 @@ describe('VisitDetails', () => {
     ).not.toBeNull();
   });
 
-  it('shows the rescheduling-task toast after a successful no-show', async () => {
+  it('shows a toast after marking the visit as a no-show', async () => {
     const { onUpdated } = renderDetails({
       starts_at: '2026-12-14T13:00:00.000Z',
     });
@@ -227,8 +237,8 @@ describe('VisitDetails', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole('status').textContent).toContain(
-      'Não veio. Tarefa de reagendamento criada.',
+    expect(actions.notifySuccess).toHaveBeenCalledWith(
+      ptBR.contacts.activity.visitNoShow,
     );
     expect(actions.noShow).toHaveBeenCalledWith('visit-1');
     expect(onUpdated).toHaveBeenCalledOnce();
@@ -247,7 +257,7 @@ describe('VisitDetails', () => {
     ).not.toBeNull();
   });
 
-  it('shows cancellation errors inside the cancellation dialog', async () => {
+  it('shows cancellation errors in a toast', async () => {
     actions.cancel.mockResolvedValue({
       error: 'O motivo é inválido.',
       ok: false,
@@ -270,10 +280,8 @@ describe('VisitDetails', () => {
       await Promise.resolve();
     });
 
-    expect(within(cancelDialog!).getByRole('alert').textContent).toBe(
-      'O motivo é inválido.',
-    );
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(actions.notifyError).toHaveBeenCalledWith('O motivo é inválido.');
+    expect(within(cancelDialog!).queryByRole('alert')).toBeNull();
   });
 
   it('limits the cancellation reason to 500 characters and shows a counter', () => {

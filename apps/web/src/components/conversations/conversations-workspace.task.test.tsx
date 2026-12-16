@@ -52,6 +52,8 @@ const mocks = vi.hoisted(() => {
 
   return {
     completeTask: vi.fn().mockResolvedValue({ ok: true }),
+    notifyError: vi.fn(),
+    notifySuccess: vi.fn(),
     search: '?tarefa=task-1',
     pathname: '/conversas',
     push: vi.fn(),
@@ -112,6 +114,13 @@ vi.mock('@/app/(app)/tarefas/actions', () => ({
   completeTaskFromConversationAction: mocks.completeTask,
 }));
 
+vi.mock('@/lib/notify', () => ({
+  notify: {
+    error: mocks.notifyError,
+    success: mocks.notifySuccess,
+  },
+}));
+
 vi.mock('@/lib/conversations/query', () => ({
   fetchConversationById: vi.fn().mockResolvedValue(null),
   fetchConversationMessageById: mocks.fetchMessage,
@@ -147,7 +156,6 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
     onSend,
     onDiscardTask,
     taskDraft,
-    taskCompletedNotice,
     assistedRun,
     assistedCompletion,
     onAssistedNext,
@@ -157,7 +165,6 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
     onSend: (body: string) => Promise<boolean>;
     onDiscardTask: () => void;
     taskDraft: TaskSendDraft | null;
-    taskCompletedNotice: boolean;
     assistedRun: AssistedSendRun | null;
     assistedCompletion: AssistedSendCompletion | null;
     onAssistedNext: () => void;
@@ -229,9 +236,6 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
         { onClick: onDiscardTask, type: 'button' },
         'Descartar tarefa',
       ),
-      taskCompletedNotice
-        ? createElement('p', null, 'Tarefa concluída.')
-        : null,
     ),
 }));
 
@@ -632,7 +636,7 @@ describe('ConversationsWorkspace assisted task send', () => {
         taskDraft.id,
         conversation.id,
       );
-      expect(screen.getByText('Tarefa concluída.')).not.toBeNull();
+      expect(mocks.notifySuccess).toHaveBeenCalledWith('Tarefa concluída.');
     });
     expect(mocks.messageQuery.single.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.completeTask.mock.invocationCallOrder[0]!,

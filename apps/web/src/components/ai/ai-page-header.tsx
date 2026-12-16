@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Toggle } from '@/components/ui/toggle';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type AiPageHeaderProps = {
   title: string;
@@ -36,7 +37,6 @@ export function AiPageHeader({
   const router = useRouter();
   const [currentEnabled, setCurrentEnabled] = useState(enabled);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -44,17 +44,19 @@ export function AiPageHeader({
   }, [enabled]);
 
   function saveEnabled(nextEnabled: boolean) {
-    setError(null);
     startTransition(() => {
-      void setAiEnabledAction(nextEnabled).then((result) => {
-        if ('error' in result) {
-          setError(result.error);
-          return;
-        }
-        setCurrentEnabled(nextEnabled);
-        setConfirmOpen(false);
-        router.refresh();
-      });
+      void setAiEnabledAction(nextEnabled)
+        .then((result) => {
+          if ('error' in result) {
+            notify.error(result.error);
+            return;
+          }
+          setCurrentEnabled(nextEnabled);
+          setConfirmOpen(false);
+          notify.success(ptBR.aiSettings.common.saveSuccess);
+          router.refresh();
+        })
+        .catch(() => notify.error(ptBR.aiSettings.common.enableError));
     });
   }
 
@@ -114,11 +116,6 @@ export function AiPageHeader({
           ) : null}
         </div>
       </header>
-      {error ? (
-        <p className="mt-3 text-[13px] text-alerta" role="alert">
-          {error}
-        </p>
-      ) : null}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
           <DialogHeader>

@@ -15,6 +15,7 @@ import type {
   SavedListFilters,
 } from '@/lib/lists/filters';
 import { updateSavedListFiltersAction } from '@/app/(app)/contatos/listas/actions';
+import { notify } from '@/lib/notify';
 
 type ArrayFilterKey =
   | 'lost_reason_ids'
@@ -129,14 +130,21 @@ export function SavedListFilterEditor({
     const previous = filters;
     setFilters(parsed.data);
     setError('');
-    startTransition(async () => {
-      const result = await updateSavedListFiltersAction(listId, parsed.data);
-      if ('error' in result) {
-        setFilters(previous);
-        setError(result.error);
-        return;
-      }
-      router.refresh();
+    startTransition(() => {
+      void updateSavedListFiltersAction(listId, parsed.data)
+        .then((result) => {
+          if ('error' in result) {
+            setFilters(previous);
+            notify.error(result.error);
+            return;
+          }
+          notify.success(pageLabels.filtersSaved);
+          router.refresh();
+        })
+        .catch(() => {
+          setFilters(previous);
+          notify.error(pageLabels.saveError);
+        });
     });
     return true;
   }

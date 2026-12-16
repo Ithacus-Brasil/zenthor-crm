@@ -19,6 +19,8 @@ import { formatAgendaTime } from '@/lib/agenda/calendar';
 import type { AgendaVisit } from '@/lib/agenda/page-data';
 import { automationMessageStatusLabel } from '@/lib/visits/automation-status';
 import { cn } from '@/lib/utils';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type VisitDetailsProps = {
   onOpenChange: (open: boolean) => void;
@@ -129,8 +131,6 @@ export function VisitDetails({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const start = new Date(visit.starts_at);
   const end = new Date(start.getTime() + visit.duration_min * 60_000);
   const today = zonedLocalDayKey(new Date(), TIMEZONE);
@@ -148,18 +148,17 @@ export function VisitDetails({
     successMessage?: string,
   ) {
     setPending(true);
-    setError(null);
     try {
       const result = await action();
       if (!result.ok) {
-        setError(result.error ?? 'Não foi possível atualizar a visita.');
+        notify.error(result.error ?? ptBR.contacts.errors.visitUpdate);
         return false;
       }
-      if (successMessage) setToast(successMessage);
+      if (successMessage) notify.success(successMessage);
       onUpdated();
       return true;
     } catch {
-      setError('Não foi possível atualizar a visita. Tente novamente.');
+      notify.error(ptBR.contacts.errors.visitUpdate);
       return false;
     } finally {
       setPending(false);
@@ -167,8 +166,9 @@ export function VisitDetails({
   }
 
   async function cancelVisit() {
-    const canceled = await runAction(() =>
-      cancelVisitAction(visit.id, cancelReason),
+    const canceled = await runAction(
+      () => cancelVisitAction(visit.id, cancelReason),
+      ptBR.contacts.activity.visitCancelled,
     );
     if (canceled) {
       setCancelOpen(false);
@@ -179,7 +179,7 @@ export function VisitDetails({
   async function markNoShow() {
     await runAction(
       () => markVisitNoShowAction(visit.id),
-      'Não veio. Tarefa de reagendamento criada.',
+      ptBR.contacts.activity.visitNoShow,
     );
   }
 
@@ -283,11 +283,12 @@ export function VisitDetails({
                 <Button
                   disabled={pending}
                   onClick={() => {
-                    void runAction(() => confirmVisitAction(visit.id)).then(
-                      (done) => {
-                        if (done) onOpenChange(false);
-                      },
-                    );
+                    void runAction(
+                      () => confirmVisitAction(visit.id),
+                      ptBR.contacts.activity.visitConfirmed,
+                    ).then((done) => {
+                      if (done) onOpenChange(false);
+                    });
                   }}
                   type="button"
                 >
@@ -330,11 +331,12 @@ export function VisitDetails({
               <Button
                 disabled={pending}
                 onClick={() => {
-                  void runAction(() => markVisitAttendedAction(visit.id)).then(
-                    (done) => {
-                      if (done) onOpenChange(false);
-                    },
-                  );
+                  void runAction(
+                    () => markVisitAttendedAction(visit.id),
+                    ptBR.contacts.activity.visitAttended,
+                  ).then((done) => {
+                    if (done) onOpenChange(false);
+                  });
                 }}
                 type="button"
               >
@@ -355,19 +357,6 @@ export function VisitDetails({
           {visit.status === 'cancelled' && visit.cancel_reason ? (
             <p className="text-[13px] text-texto2">
               Motivo do cancelamento: {visit.cancel_reason}
-            </p>
-          ) : null}
-          {toast ? (
-            <p
-              className="rounded-control bg-verde/12 px-3 py-2 text-[13px] text-verde"
-              role="status"
-            >
-              {toast}
-            </p>
-          ) : null}
-          {error && !cancelOpen ? (
-            <p className="text-[13px] text-alerta" role="alert">
-              {error}
             </p>
           ) : null}
         </div>
@@ -395,14 +384,9 @@ export function VisitDetails({
             rows={2}
             value={cancelReason}
           />
-          <p aria-live="polite" className="text-right text-[11px] text-texto2">
+          <p aria-live="polite" className="text-right text-meta text-texto2">
             {cancelReason.length}/500
           </p>
-          {error ? (
-            <p className="text-[13px] text-alerta" role="alert">
-              {error}
-            </p>
-          ) : null}
         </div>
       </Modal>
     </>

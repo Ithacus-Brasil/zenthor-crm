@@ -5,6 +5,7 @@ import { updateContactAutomationsPausedAction } from '@/app/(app)/contatos/actio
 import { Badge } from '@/components/ui/badge';
 import { Toggle } from '@/components/ui/toggle';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 export function AutomationsPauseControl({
   contactId,
@@ -16,7 +17,6 @@ export function AutomationsPauseControl({
   paused: boolean;
 }) {
   const [paused, setPaused] = useState(initialPaused);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const controlId = `contact-automations-paused-${contactId}`;
 
@@ -25,20 +25,24 @@ export function AutomationsPauseControl({
   function updatePaused(nextPaused: boolean) {
     const previous = paused;
     setPaused(nextPaused);
-    setError(null);
     startTransition(() => {
       void updateContactAutomationsPausedAction(contactId, nextPaused)
         .then((result) => {
           if (result?.ok) {
+            notify.success(
+              nextPaused
+                ? ptBR.conversations.contactPanel.automationsPaused
+                : ptBR.conversations.contactPanel.automationsResumed,
+            );
             onUpdated();
           } else {
             setPaused(previous);
-            setError(result?.error ?? ptBR.contacts.errors.save);
+            notify.error(result?.error ?? ptBR.contacts.errors.save);
           }
         })
         .catch(() => {
           setPaused(previous);
-          setError(ptBR.contacts.errors.save);
+          notify.error(ptBR.contacts.errors.save);
         });
     });
   }
@@ -68,11 +72,6 @@ export function AutomationsPauseControl({
           onCheckedChange={updatePaused}
         />
       </div>
-      {error ? (
-        <p className="basis-full text-[12px] text-alerta" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import {
   deleteSavedListAction,
   renameSavedListAction,
@@ -39,48 +40,59 @@ export function SavedListActionsMenu({
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [nextName, setNextName] = useState(name);
-  const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
   const labels = ptBR.contacts.savedListPage;
 
   function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError('');
     startTransition(async () => {
-      const result = await renameSavedListAction(listId, nextName);
-      if ('error' in result) {
-        setError(result.error);
-        return;
+      try {
+        const result = await renameSavedListAction(listId, nextName);
+        if ('error' in result) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(labels.renamed);
+        setDialog(null);
+        router.refresh();
+      } catch {
+        notify.error(labels.renameError);
       }
-      setDialog(null);
-      router.refresh();
     });
   }
 
   function toggleSharing() {
-    setError('');
     startTransition(async () => {
-      const result = await setSavedListSharedAction(listId, !shared);
-      if ('error' in result) {
-        setError(result.error);
-        return;
+      try {
+        const result = await setSavedListSharedAction(listId, !shared);
+        if ('error' in result) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(labels.sharingUpdated);
+        setMenuOpen(false);
+        router.refresh();
+      } catch {
+        notify.error(labels.shareError);
       }
-      setMenuOpen(false);
-      router.refresh();
     });
   }
 
   function removeList() {
-    setError('');
     startTransition(async () => {
-      const result = await deleteSavedListAction(listId);
-      if ('error' in result) {
-        setError(result.error);
-        return;
+      try {
+        const result = await deleteSavedListAction(listId);
+        if ('error' in result) {
+          notify.error(result.error);
+          return;
+        }
+        notify.success(labels.deleted);
+        setDialog(null);
+        router.push('/contatos');
+        router.refresh();
+      } catch {
+        notify.error(labels.deleteError);
       }
-      setDialog(null);
-      router.push('/contatos');
-      router.refresh();
     });
   }
 
@@ -104,7 +116,6 @@ export function SavedListActionsMenu({
             className="w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
             onClick={() => {
               setNextName(name);
-              setError('');
               setDialog('rename');
               setMenuOpen(false);
             }}
@@ -127,7 +138,6 @@ export function SavedListActionsMenu({
           <button
             className="w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-alerta hover:bg-alerta/8"
             onClick={() => {
-              setError('');
               setDialog('delete');
               setMenuOpen(false);
             }}
@@ -137,14 +147,6 @@ export function SavedListActionsMenu({
             {labels.delete}
           </button>
         </div>
-      ) : null}
-      {error && !dialog ? (
-        <p
-          className="absolute right-0 top-full mt-1 w-64 rounded-control bg-branco p-2 text-[12px] text-alerta shadow-floating"
-          role="alert"
-        >
-          {error}
-        </p>
       ) : null}
       <Dialog
         onOpenChange={(open) => {
@@ -170,11 +172,6 @@ export function SavedListActionsMenu({
                   required
                   value={nextName}
                 />
-                {error ? (
-                  <p className="text-[13px] text-alerta" role="alert">
-                    {error}
-                  </p>
-                ) : null}
                 <DialogFooter>
                   <Button
                     onClick={() => setDialog(null)}
@@ -197,11 +194,6 @@ export function SavedListActionsMenu({
                   {labels.deleteConfirm(name)} {labels.deleteDescription}
                 </DialogDescription>
               </DialogHeader>
-              {error ? (
-                <p className="text-[13px] text-alerta" role="alert">
-                  {error}
-                </p>
-              ) : null}
               <DialogFooter>
                 <Button
                   onClick={() => setDialog(null)}

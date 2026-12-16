@@ -23,6 +23,8 @@ import { productLabel } from '@/lib/inventory/product-label';
 import { lostContactSchema } from '@/lib/pipeline/schemas';
 import { saoPauloToday } from '@/lib/pipeline/board';
 import { cn } from '@/lib/utils';
+import { useActionToast } from '@/lib/hooks/use-action-toast';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import type {
   PipelineCardData,
   PipelineLostReasonOption,
@@ -88,6 +90,7 @@ export function LostDialog({
     markLostAction.bind(null, contact.id),
     null,
   );
+  useActionToast(state, ptBR.contacts.activity.lost);
   const selectedReason = reasons.find(({ id }) => id === reasonId) ?? null;
   const variants = products.flatMap((product) =>
     product.variants.map((variant) => ({
@@ -184,7 +187,7 @@ export function LostDialog({
   }
 
   const recoveryDate = recoveryDateForPreset(recoveryPreset);
-  const error = clientError ?? state?.error;
+  const error = clientError;
 
   return (
     <Modal

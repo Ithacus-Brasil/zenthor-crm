@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { saveMonthlyTargetAction } from '@/app/(app)/painel/target-actions';
+import { notify } from '@/lib/notify';
 
 type MonthlyTargetDialogProps = {
   month: string;
@@ -44,16 +45,12 @@ export function MonthlyTargetDialog({
 }: MonthlyTargetDialogProps) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) setError(null);
     onOpenChange(nextOpen);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     setPending(true);
 
     try {
@@ -61,14 +58,15 @@ export function MonthlyTargetDialog({
         new FormData(event.currentTarget),
       );
       if ('error' in result) {
-        setError(result.error);
+        notify.error(result.error);
         return;
       }
 
+      notify.success(ptBR.dashboard.targetDialog.saved);
       handleOpenChange(false);
       router.refresh();
     } catch {
-      setError(ptBR.dashboard.targetDialog.saveError);
+      notify.error(ptBR.dashboard.targetDialog.saveError);
     } finally {
       setPending(false);
     }
@@ -129,11 +127,6 @@ export function MonthlyTargetDialog({
               {ptBR.dashboard.targetDialog.revenueHelp}
             </p>
           </div>
-          {error ? (
-            <p className="text-[13px] text-alerta" role="alert">
-              {error}
-            </p>
-          ) : null}
           <DialogFooter>
             <Button
               onClick={() => handleOpenChange(false)}

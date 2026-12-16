@@ -40,6 +40,8 @@ import type {
 import { visitConfirmationPreview } from '@/lib/visits/preview';
 import { validateVisitSlot } from '@/lib/visits/validation';
 import type { VisitContactOption, VisitDialogMode } from '@/lib/visits/types';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 const durationOptions = [30, 45, 60, 90, 120] as const;
 
@@ -319,13 +321,18 @@ export function VisitDialog({
     void submit
       .then((result) => {
         if ('error' in result) {
-          setError(result.error);
+          notify.error(result.error);
           return;
         }
+        notify.success(
+          mode === 'create'
+            ? ptBR.contacts.activity.visitScheduled
+            : ptBR.contacts.activity.visitRescheduled,
+        );
         onSuccess(result.visitId);
       })
       .catch(() => {
-        setError('Não foi possível salvar a visita. Tente novamente.');
+        notify.error(ptBR.contacts.errors.visitSave);
       })
       .finally(() => setPending(false));
   }

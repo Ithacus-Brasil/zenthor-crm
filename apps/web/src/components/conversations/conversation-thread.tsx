@@ -38,6 +38,7 @@ import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
 import { transcribeAudioAction } from '@/app/(app)/conversas/transcribe-actions';
 import type { TranscribeAudioError } from '@/app/(app)/conversas/transcribe-actions';
+import { notify } from '@/lib/notify';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
 import { canEditMessage } from '@/lib/conversations/message-edit';
 import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
@@ -120,8 +121,6 @@ type ConversationThreadProps = {
   onDownloadDocument: (message: ConversationMessageView) => void;
   onSend: (body: string) => Promise<boolean | void>;
   taskDraft?: TaskSendDraft | null;
-  taskCompletedNotice?: boolean;
-  taskActionError?: string | null;
   taskActionPending?: boolean;
   onDiscardTask?: () => void;
   onCompleteTask?: () => Promise<void>;
@@ -225,7 +224,7 @@ function MessageStatus({
   if (message.status === 'failed') {
     if (message.error === 'superseded') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] text-texto2">
+        <span className="inline-flex items-center gap-1 text-meta text-texto2">
           <CircleAlert aria-hidden="true" size={14} />
           {ptBR.conversations.message.superseded}
         </span>
@@ -274,7 +273,7 @@ function MessageStatus({
 function DaySeparator({ label }: { label: string }) {
   return (
     <div className="flex justify-center py-3">
-      <span className="rounded-full bg-faixa px-3 py-1 text-[11px] font-medium text-texto2">
+      <span className="rounded-full bg-faixa px-3 py-1 text-meta font-medium text-texto2">
         {label}
       </span>
     </div>
@@ -424,7 +423,7 @@ function AudioMessagePlayer({
             />
           ))}
         </div>
-        <p className="text-right text-[11px] text-texto2">
+        <p className="text-right text-meta text-texto2">
           {formatMediaDuration(currentTime)} /{' '}
           {formatMediaDuration(totalDuration)}
         </p>
@@ -648,7 +647,7 @@ function ConversationMediaContent({
           <p className="truncate text-[13px] font-medium text-marinho">
             {filename}
           </p>
-          <p className="text-[11px] text-texto2">
+          <p className="text-meta text-texto2">
             {message.media_size === null || message.media_size === undefined
               ? '—'
               : formatMediaSize(message.media_size)}
@@ -697,8 +696,6 @@ export function ConversationThread({
   onSetAiPaused,
   onSetInbox,
   taskDraft,
-  taskCompletedNotice = false,
-  taskActionError,
   taskActionPending = false,
   onDiscardTask,
   onCompleteTask,
@@ -813,12 +810,16 @@ export function ConversationThread({
     }
   }
 
-  async function runHeaderAction(action: () => Promise<void>) {
+  async function runHeaderAction(
+    action: () => Promise<void>,
+    successMessage: string,
+  ) {
     setHeaderMenuOpen(false);
     try {
       await action();
+      notify.success(successMessage);
     } catch {
-      showToast(ptBR.conversations.actionError);
+      notify.error(ptBR.conversations.actionError);
     }
   }
 
@@ -916,7 +917,12 @@ export function ConversationThread({
               </Tag>
               <button
                 className="rounded-control px-2 py-1 text-[12px] font-medium text-marinho hover:bg-faixa"
-                onClick={() => void runHeaderAction(() => onSetAiPaused(false))}
+                onClick={() =>
+                  void runHeaderAction(
+                    () => onSetAiPaused(false),
+                    ptBR.conversations.aiResumedSuccess,
+                  )
+                }
                 type="button"
               >
                 {ptBR.conversations.resumeAi}
@@ -943,7 +949,10 @@ export function ConversationThread({
                   <button
                     className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
                     onClick={() =>
-                      void runHeaderAction(() => onSetAiPaused(true))
+                      void runHeaderAction(
+                        () => onSetAiPaused(true),
+                        ptBR.conversations.aiPausedSuccess,
+                      )
                     }
                     role="menuitem"
                     type="button"
@@ -954,10 +963,14 @@ export function ConversationThread({
                 <button
                   className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
                   onClick={() =>
-                    void runHeaderAction(() =>
-                      onSetInbox(
-                        conversation.inbox === 'sales' ? 'other' : 'sales',
-                      ),
+                    void runHeaderAction(
+                      () =>
+                        onSetInbox(
+                          conversation.inbox === 'sales' ? 'other' : 'sales',
+                        ),
+                      conversation.inbox === 'sales'
+                        ? ptBR.conversations.inboxOtherSuccess
+                        : ptBR.conversations.inboxSalesSuccess,
                     )
                   }
                   role="menuitem"
@@ -982,7 +995,7 @@ export function ConversationThread({
       ) : null}
 
       {isReconnecting ? (
-        <p className="shrink-0 border-b border-fio bg-branco px-5 py-1 text-[11px] text-texto2">
+        <p className="shrink-0 border-b border-fio bg-branco px-5 py-1 text-meta text-texto2">
           {ptBR.conversations.reconnecting}
         </p>
       ) : null}
@@ -1013,7 +1026,7 @@ export function ConversationThread({
           role="log"
         >
           {loadingOlder ? (
-            <p className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-branco px-3 py-1 text-[11px] text-texto2 shadow-sm">
+            <p className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-branco px-3 py-1 text-meta text-texto2 shadow-sm">
               {ptBR.conversations.message.loadingOlder}
             </p>
           ) : null}
@@ -1082,7 +1095,7 @@ export function ConversationThread({
                       }`}
                     >
                       {label ? (
-                        <p className="mb-1 text-[11px] font-medium text-texto2">
+                        <p className="mb-1 text-meta font-medium text-texto2">
                           {label}
                         </p>
                       ) : null}
@@ -1094,7 +1107,7 @@ export function ConversationThread({
                             aria-label={
                               ptBR.conversations.message.messageActions
                             }
-                            className="inline-flex size-6 items-center justify-center rounded-control text-texto2 hover:bg-branco/70"
+                            className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-branco/70"
                             onClick={() =>
                               setMessageMenuId((openId) =>
                                 openId === message.id ? null : message.id,
@@ -1193,7 +1206,7 @@ export function ConversationThread({
                               }}
                             />
                           </div>
-                          <p className="mt-1 text-[11px] text-texto2">
+                          <p className="mt-1 text-meta text-texto2">
                             {message.uploadError
                               ? ptBR.conversations.message.failed
                               : formatUploadProgress(
@@ -1234,7 +1247,7 @@ export function ConversationThread({
                           {message.caption}
                         </p>
                       ) : null}
-                      <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-texto2">
+                      <div className="mt-1 flex items-center justify-end gap-1.5 text-meta text-texto2">
                         {message.edited_at ? (
                           <span
                             title={new Intl.DateTimeFormat('pt-BR', {
@@ -1317,22 +1330,6 @@ export function ConversationThread({
           role="note"
         >
           {ptBR.conversations.message.optOutNotice}
-        </p>
-      ) : null}
-      {taskCompletedNotice ? (
-        <p
-          className="shrink-0 bg-verde/12 px-5 py-2 text-center text-[13px] text-verde"
-          role="status"
-        >
-          Tarefa concluída.
-        </p>
-      ) : null}
-      {taskActionError ? (
-        <p
-          className="shrink-0 bg-branco px-5 py-2 text-center text-[13px] text-alerta"
-          role="alert"
-        >
-          {taskActionError}
         </p>
       ) : null}
       {showAssistedCompletion && assistedCompletion ? (

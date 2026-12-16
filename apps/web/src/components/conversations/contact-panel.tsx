@@ -45,6 +45,7 @@ import { formatAgendaTime } from '@/lib/agenda/calendar';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import type { VisitContactOption } from '@/lib/visits/types';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type ContactPanelProps = {
   conversation: ConversationListRow | null;
@@ -127,7 +128,6 @@ function StageControl({
   onUpdated: () => void;
 }) {
   const [value, setValue] = useState(stageId ?? 'none');
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const currentStage = stages.find((stage) => stage.id === stageId);
   const currentTerminalStage =
@@ -144,16 +144,21 @@ function StageControl({
   function updateStage(nextValue: string) {
     const previous = value;
     setValue(nextValue);
-    setError(null);
     const formData = new FormData();
     formData.set('stage_id', nextValue === 'none' ? '' : nextValue);
     startTransition(async () => {
-      const state = await updateContactStageAction(contactId, null, formData);
-      if (state?.ok) {
-        onUpdated();
-      } else {
+      try {
+        const state = await updateContactStageAction(contactId, null, formData);
+        if (state?.ok) {
+          notify.success(ptBR.contacts.fields.stageSaved);
+          onUpdated();
+          return;
+        }
         setValue(previous);
-        setError(state?.error ?? ptBR.contacts.errors.stage);
+        notify.error(state?.error ?? ptBR.contacts.errors.stage);
+      } catch {
+        setValue(previous);
+        notify.error(ptBR.contacts.errors.stage);
       }
     });
   }
@@ -163,7 +168,7 @@ function StageControl({
       <Select disabled={pending} onValueChange={updateStage} value={value}>
         <SelectTrigger
           aria-label={ptBR.conversations.contactPanel.stage}
-          className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
         >
           <SelectValue>
             {selectedStage && isTerminalPipelineStage(selectedStage.system_kind)
@@ -187,11 +192,6 @@ function StageControl({
           ))}
         </SelectContent>
       </Select>
-      {error ? (
-        <p className="mt-1 text-[11px] text-alerta" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -208,7 +208,6 @@ function ModelControl({
   onUpdated: () => void;
 }) {
   const [value, setValue] = useState(modelId ?? 'none');
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => setValue(modelId ?? 'none'), [modelId]);
@@ -216,20 +215,25 @@ function ModelControl({
   function updateModel(nextValue: string) {
     const previous = value;
     setValue(nextValue);
-    setError(null);
     const formData = new FormData();
     formData.set('model_interest_id', nextValue === 'none' ? '' : nextValue);
     startTransition(async () => {
-      const state = await updateContactModelInterestAction(
-        contactId,
-        null,
-        formData,
-      );
-      if (state?.ok) {
-        onUpdated();
-      } else {
+      try {
+        const state = await updateContactModelInterestAction(
+          contactId,
+          null,
+          formData,
+        );
+        if (state?.ok) {
+          notify.success(ptBR.contacts.fields.saved);
+          onUpdated();
+          return;
+        }
         setValue(previous);
-        setError(state?.error ?? ptBR.contacts.errors.save);
+        notify.error(state?.error ?? ptBR.contacts.errors.save);
+      } catch {
+        setValue(previous);
+        notify.error(ptBR.contacts.errors.save);
       }
     });
   }
@@ -239,7 +243,7 @@ function ModelControl({
       <Select disabled={pending} onValueChange={updateModel} value={value}>
         <SelectTrigger
           aria-label={ptBR.conversations.contactPanel.model}
-          className="ml-auto h-7 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
         >
           <SelectValue />
         </SelectTrigger>
@@ -256,11 +260,6 @@ function ModelControl({
           ))}
         </SelectContent>
       </Select>
-      {error ? (
-        <p className="mt-1 text-[11px] text-alerta" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -277,24 +276,27 @@ function ContactTags({
   onUpdated: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const currentIds = new Set(currentTags.map(({ id }) => id));
   const availableTags = tags.filter(({ id }) => !currentIds.has(id));
 
   function changeTag(tagId: string, add: boolean) {
-    setError(null);
     const formData = new FormData();
     formData.set('tag_id', tagId);
     startTransition(async () => {
-      const state = add
-        ? await addContactTagAction(contactId, null, formData)
-        : await removeContactTagAction(contactId, null, formData);
-      if (state?.ok) {
-        setOpen(false);
-        onUpdated();
-      } else {
-        setError(state?.error ?? ptBR.contacts.errors.tag);
+      try {
+        const state = add
+          ? await addContactTagAction(contactId, null, formData)
+          : await removeContactTagAction(contactId, null, formData);
+        if (state?.ok) {
+          notify.success(ptBR.contacts.fields.saved);
+          setOpen(false);
+          onUpdated();
+          return;
+        }
+        notify.error(state?.error ?? ptBR.contacts.errors.tag);
+      } catch {
+        notify.error(ptBR.contacts.errors.tag);
       }
     });
   }
@@ -314,7 +316,7 @@ function ContactTags({
             {tag.name}
             <button
               aria-label={`${ptBR.contacts.fields.removeTag}: ${tag.name}`}
-              className="inline-flex size-4 items-center justify-center rounded-full hover:bg-faixa disabled:opacity-50"
+              className="inline-flex size-8 items-center justify-center rounded-full hover:bg-faixa disabled:opacity-50"
               disabled={pending}
               onClick={() => changeTag(tag.id, false)}
               type="button"
@@ -356,11 +358,6 @@ function ContactTags({
           </div>
         ) : null}
       </div>
-      {error ? (
-        <p className="mt-1 text-[11px] text-alerta" role="alert">
-          {error}
-        </p>
-      ) : null}
     </section>
   );
 }

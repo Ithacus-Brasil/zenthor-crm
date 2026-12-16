@@ -23,6 +23,8 @@ import { unknownQuickReplyVariables } from '@/lib/conversations/quick-replies';
 import type { TaskPageTask } from '@/lib/tasks/page-data';
 import { nextTaskDueAt, taskLocalDateTime } from '@/lib/tasks/tasks';
 import type { VisitContactOption } from '@/lib/visits/types';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 const taskTypes = [
   { value: 'call', label: 'Ligação' },
@@ -88,7 +90,6 @@ export function TaskDialog({
   const [priority, setPriority] = useState<'low' | 'normal' | 'high'>('normal');
   const [suggestedMessage, setSuggestedMessage] = useState('');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const generatedTask = Boolean(task && task.origin !== 'manual');
   const restrictedContact = Boolean(
     task?.contact_id && !task.contact && contact?.id === task.contact_id,
@@ -123,7 +124,6 @@ export function TaskDialog({
     setPriority(task?.priority ?? 'normal');
     setSuggestedMessage(task?.suggested_message ?? '');
     setPending(false);
-    setError(null);
   }, [canReassign, currentUserId, fixedContact, open, profiles, task]);
 
   function handleContactChange(next: VisitContactOption | null) {
@@ -137,7 +137,6 @@ export function TaskDialog({
     event.preventDefault();
     if (pending) return;
     setPending(true);
-    setError(null);
     try {
       const contactId = contact?.id ?? null;
       const contactChanged = !task || contactId !== (task.contact_id ?? null);
@@ -152,12 +151,13 @@ export function TaskDialog({
         suggestedMessage: suggestedMessage.trim() || null,
       });
       if ('error' in result) {
-        setError(result.error);
+        notify.error(result.error);
         return;
       }
+      notify.success(task ? ptBR.tasks.saved : ptBR.tasks.created);
       onSuccess(result.taskId);
     } catch {
-      setError('Não foi possível salvar a tarefa. Tente novamente.');
+      notify.error(ptBR.tasks.saveError);
     } finally {
       setPending(false);
     }
@@ -337,11 +337,6 @@ export function TaskDialog({
           )}
         </div>
 
-        {error ? (
-          <p className="text-[13px] text-alerta" role="alert">
-            {error}
-          </p>
-        ) : null}
         <button className="hidden" type="submit" />
       </form>
     </Modal>

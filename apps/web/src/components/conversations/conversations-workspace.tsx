@@ -60,6 +60,7 @@ import type {
 } from '@/lib/inventory/gallery';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import {
   clear as clearAssistedRun,
@@ -407,13 +408,10 @@ export function ConversationsWorkspace({
   const [assistedCompletion, setAssistedCompletion] =
     useState<AssistedSendCompletion | null>(null);
   const [assistedSendPending, setAssistedSendPending] = useState(false);
-  const [taskCompletedNotice, setTaskCompletedNotice] = useState(false);
-  const [taskActionError, setTaskActionError] = useState<string | null>(null);
   const [taskActionPending, setTaskActionPending] = useState(false);
   const scrollDistanceFromBottomRef = useRef(0);
   const mediaRefreshAttemptsRef = useRef(new Set<string>());
   const pendingMediaCleanupByPathRef = useRef(new Map<string, Promise<void>>());
-  const taskCompletionTimerRef = useRef<number | null>(null);
   const selectedId = selectedConversation?.id ?? null;
   const assistedRunId = searchParams.get('envio');
   const hasTaskDraftParam = searchParams.has('tarefa');
@@ -446,8 +444,6 @@ export function ConversationsWorkspace({
 
   useEffect(() => {
     setAssistedTask(taskDraft);
-    setTaskActionError(null);
-    if (taskDraft) setTaskCompletedNotice(false);
   }, [selectedId, taskDraft]);
 
   const removeAssistedRunQuery = useCallback(() => {
@@ -493,15 +489,6 @@ export function ConversationsWorkspace({
     selectedId,
   ]);
 
-  useEffect(
-    () => () => {
-      if (taskCompletionTimerRef.current) {
-        window.clearTimeout(taskCompletionTimerRef.current);
-      }
-    },
-    [],
-  );
-
   const clearTaskQuery = useCallback(() => {
     const params = new URLSearchParams(searchParams.toString());
     if (!params.has('tarefa')) return;
@@ -514,35 +501,26 @@ export function ConversationsWorkspace({
 
   const discardAssistedTask = useCallback(() => {
     setAssistedTask(null);
-    setTaskActionError(null);
     clearTaskQuery();
   }, [clearTaskQuery]);
 
   const completeAssistedTask = useCallback(async () => {
     if (!assistedTask || !activeConversation) return;
     setTaskActionPending(true);
-    setTaskActionError(null);
     try {
       const result = await completeTaskFromConversationAction(
         assistedTask.id,
         activeConversation.id,
       );
       if ('error' in result) {
-        setTaskActionError(result.error);
+        notify.error(result.error);
         return;
       }
       setAssistedTask(null);
-      setTaskCompletedNotice(true);
-      if (taskCompletionTimerRef.current) {
-        window.clearTimeout(taskCompletionTimerRef.current);
-      }
-      taskCompletionTimerRef.current = window.setTimeout(() => {
-        setTaskCompletedNotice(false);
-        taskCompletionTimerRef.current = null;
-      }, 5000);
+      notify.success(ptBR.tasks.completed);
       clearTaskQuery();
     } catch {
-      setTaskActionError('Não foi possível concluir a tarefa.');
+      notify.error(ptBR.tasks.completeError);
     } finally {
       setTaskActionPending(false);
     }
@@ -1729,7 +1707,7 @@ export function ConversationsWorkspace({
             selectedId={selectedId}
           />
           {loadingRows ? (
-            <p className="px-4 py-3 text-center text-[11px] text-texto2">
+            <p className="px-4 py-3 text-center text-meta text-texto2">
               Carregando conversas…
             </p>
           ) : null}
@@ -1779,9 +1757,7 @@ export function ConversationsWorkspace({
             assistedCompletion={assistedCompletion}
             assistedRun={assistedRun}
             assistedSendPending={assistedSendPending}
-            taskActionError={taskActionError}
             taskActionPending={taskActionPending}
-            taskCompletedNotice={taskCompletedNotice}
             taskDraft={assistedTask}
           />
         ) : (

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -105,6 +106,10 @@ function MessageCard({
     enabled !== initialEnabled ||
     template !== initialTemplate ||
     timing !== String(initialTiming);
+  const actionState = useMemo(
+    () => (saved ? { ok: true } : error ? { error } : null),
+    [error, saved],
+  );
   const title = isM5
     ? ptBR.settings.automations.m5Title
     : ptBR.settings.automations.m6Title;
@@ -142,15 +147,17 @@ function MessageCard({
     setError(null);
     setSaved(false);
     startTransition(() => {
-      void updateAutomationMessageAction(formData).then((result) => {
-        if (!result) return;
-        if (result.error) {
-          setError(result.error);
-          return;
-        }
-        setSaved(true);
-        router.refresh();
-      });
+      void updateAutomationMessageAction(formData)
+        .then((result) => {
+          if (!result) return;
+          if (result.error) {
+            setError(result.error);
+            return;
+          }
+          setSaved(true);
+          router.refresh();
+        })
+        .catch(() => setError(ptBR.settings.automations.saveError));
     });
   }
 
@@ -230,12 +237,12 @@ function MessageCard({
           value={template}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-texto2">
+          <span className="text-meta text-texto2">
             {ptBR.settings.automations.insertVariable}
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -246,10 +253,10 @@ function MessageCard({
             </Button>
           ))}
         </div>
-        <p className="text-[11px] text-texto2">
+        <p className="text-meta text-texto2">
           {ptBR.settings.automations.timeHint}
         </p>
-        <p className="text-[11px] text-texto2">{template.length}/1000</p>
+        <p className="text-meta text-texto2">{template.length}/1000</p>
         {!hasTemplateContent(template) ? (
           <p className="text-[12px] text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
@@ -302,7 +309,7 @@ function MessageCard({
           {ptBR.settings.automations.save}
         </Button>
         <SettingsActionMessage
-          state={saved ? { ok: true } : error ? { error } : null}
+          state={actionState}
           successMessage={ptBR.settings.automations.saved}
         />
       </div>
@@ -371,6 +378,10 @@ function SuggestedMessageCard({
     enabled !== initialEnabled ||
     template !== initialTemplate ||
     at !== (initialAt ?? '');
+  const actionState = useMemo(
+    () => (saved ? { ok: true } : error ? { error } : null),
+    [error, saved],
+  );
   const validTemplate =
     hasTemplateContent(template) &&
     template.length <= 1000 &&
@@ -406,15 +417,17 @@ function SuggestedMessageCard({
     setError(null);
     setSaved(false);
     startTransition(() => {
-      void updateAutomationMessageAction(formData).then((result) => {
-        if (!result) return;
-        if (result.error) {
-          setError(result.error);
-          return;
-        }
-        setSaved(true);
-        router.refresh();
-      });
+      void updateAutomationMessageAction(formData)
+        .then((result) => {
+          if (!result) return;
+          if (result.error) {
+            setError(result.error);
+            return;
+          }
+          setSaved(true);
+          router.refresh();
+        })
+        .catch(() => setError(ptBR.settings.automations.saveError));
     });
   }
 
@@ -494,12 +507,12 @@ function SuggestedMessageCard({
           value={template}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-texto2">
+          <span className="text-meta text-texto2">
             {ptBR.settings.automations.insertVariable}
           </span>
           {templateVariables.map(([variable, label]) => (
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -510,7 +523,7 @@ function SuggestedMessageCard({
             </Button>
           ))}
         </div>
-        <p className="text-[11px] text-texto2">{template.length}/1000</p>
+        <p className="text-meta text-texto2">{template.length}/1000</p>
         {!hasTemplateContent(template) ? (
           <p className="text-[12px] text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
@@ -564,7 +577,7 @@ function SuggestedMessageCard({
           {ptBR.settings.automations.save}
         </Button>
         <SettingsActionMessage
-          state={saved ? { ok: true } : error ? { error } : null}
+          state={actionState}
           successMessage={ptBR.settings.automations.saved}
         />
       </div>
@@ -626,6 +639,10 @@ function FollowUpMessageCard({
       (day, index) => day !== String(initialDays[index] ?? [1, 3, 7][index]),
     ) ||
     autoLostDays !== String(initialAutoLostDays);
+  const actionState = useMemo(
+    () => (saved ? { ok: true } : error ? { error } : null),
+    [error, saved],
+  );
 
   useEffect(() => {
     setEnabled(initialEnabled);
@@ -664,18 +681,22 @@ function FollowUpMessageCard({
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const messageResult = await updateAutomationMessageAction(messageForm);
-      if (messageResult?.error) {
-        setError(messageResult.error);
-        return;
+      try {
+        const messageResult = await updateAutomationMessageAction(messageForm);
+        if (messageResult?.error) {
+          setError(messageResult.error);
+          return;
+        }
+        const settingsResult = await updateFollowUpSettingsAction(settingsForm);
+        if (settingsResult?.error) {
+          setError(settingsResult.error);
+          return;
+        }
+        setSaved(true);
+        router.refresh();
+      } catch {
+        setError(ptBR.settings.automations.saveError);
       }
-      const settingsResult = await updateFollowUpSettingsAction(settingsForm);
-      if (settingsResult?.error) {
-        setError(settingsResult.error);
-        return;
-      }
-      setSaved(true);
-      router.refresh();
     });
   }
 
@@ -782,12 +803,12 @@ function FollowUpMessageCard({
           value={template}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-texto2">
+          <span className="text-meta text-texto2">
             {ptBR.settings.automations.insertVariable}
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-7 px-2 text-[11px]"
+              className="h-8 px-2 text-[11px]"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -852,7 +873,7 @@ function FollowUpMessageCard({
           {ptBR.settings.automations.save}
         </Button>
         <SettingsActionMessage
-          state={saved ? { ok: true } : error ? { error } : null}
+          state={actionState}
           successMessage={ptBR.settings.automations.saved}
         />
       </div>
@@ -880,6 +901,11 @@ export function AutomationMessagesSettings({
   const [globalSaved, setGlobalSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const globalDirty = globalEnabled !== initialGlobalEnabled;
+  const globalActionState = useMemo(
+    () =>
+      globalSaved ? { ok: true } : globalError ? { error: globalError } : null,
+    [globalError, globalSaved],
+  );
 
   useEffect(() => {
     setGlobalEnabled(initialGlobalEnabled);
@@ -891,15 +917,17 @@ export function AutomationMessagesSettings({
     setGlobalError(null);
     setGlobalSaved(false);
     startTransition(() => {
-      void updateAutomationsEnabledAction(formData).then((result) => {
-        if (!result) return;
-        if (result.error) {
-          setGlobalError(result.error);
-          return;
-        }
-        setGlobalSaved(true);
-        router.refresh();
-      });
+      void updateAutomationsEnabledAction(formData)
+        .then((result) => {
+          if (!result) return;
+          if (result.error) {
+            setGlobalError(result.error);
+            return;
+          }
+          setGlobalSaved(true);
+          router.refresh();
+        })
+        .catch(() => setGlobalError(ptBR.settings.automations.saveError));
     });
   }
 
@@ -953,13 +981,7 @@ export function AutomationMessagesSettings({
               {ptBR.settings.automations.save}
             </Button>
             <SettingsActionMessage
-              state={
-                globalSaved
-                  ? { ok: true }
-                  : globalError
-                    ? { error: globalError }
-                    : null
-              }
+              state={globalActionState}
               successMessage={ptBR.settings.automations.saved}
             />
           </div>

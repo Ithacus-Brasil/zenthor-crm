@@ -39,6 +39,7 @@ import type { TaskDisplayItem } from '@/lib/tasks/tasks';
 import type { TaskPageData, TaskPageTask } from '@/lib/tasks/page-data';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 import { TaskDialog } from './task-dialog';
 
 type VisitDialogState = {
@@ -799,9 +800,7 @@ function BackInStockDetailsPanel({
                   </p>
                 ) : null}
                 {disabledReason ? (
-                  <p className="mt-1 text-[11px] text-texto2">
-                    {disabledReason}
-                  </p>
+                  <p className="mt-1 text-meta text-texto2">{disabledReason}</p>
                 ) : null}
               </div>
               <Button
@@ -850,7 +849,6 @@ export function TasksClient({ data }: { data: TaskPageData }) {
   const [lostTask, setLostTask] = useState<TaskPageTask | null>(null);
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
-  const [taskError, setTaskError] = useState<string | null>(null);
   const [undoTasks, setUndoTasks] = useState<{
     tasks: TaskPageTask[];
     grouped: boolean;
@@ -985,13 +983,13 @@ export function TasksClient({ data }: { data: TaskPageData }) {
           )
         : await updateTaskStatusAction(tasks[0]!.id, status);
     } catch {
-      setTaskError(ptBR.tasks.statusUpdateError);
+      notify.error(ptBR.tasks.statusUpdateError);
       setPendingTaskId(null);
       return;
     }
     setPendingTaskId(null);
     if ('error' in result) {
-      setTaskError(result.error);
+      notify.error(result.error);
       setUndoTasks(null);
       return;
     }
@@ -1002,14 +1000,18 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       : tasks.map(({ id }) => id);
     const updatedTasks = tasks.filter(({ id }) => updatedIds.includes(id));
     if (updatedTasks.length === 0) {
-      setTaskError(ptBR.tasks.statusUpdateError);
+      notify.error(ptBR.tasks.statusUpdateError);
       setUndoTasks(null);
       return;
     }
     const partial = updatedTasks.length < tasks.length;
-    setTaskError(
-      status === 'open' && partial ? ptBR.tasks.partialStatusUpdate : null,
-    );
+    if (partial) {
+      notify.error(ptBR.tasks.partialStatusUpdate);
+    } else {
+      notify.success(
+        status === 'done' ? ptBR.tasks.completed : ptBR.tasks.reopened,
+      );
+    }
     if (status === 'done') {
       if (grouped) setSelectedGroupKey(null);
       if (undoTimer.current) window.clearTimeout(undoTimer.current);
@@ -1120,7 +1122,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
             >
               {counters[section]}
             </span>
-            <span className="text-[11px] text-texto2">
+            <span className="text-meta text-texto2">
               {counterLabels[section]}
             </span>
           </div>
@@ -1278,15 +1280,6 @@ export function TasksClient({ data }: { data: TaskPageData }) {
           />
         ) : null}
       </div>
-
-      {taskError ? (
-        <p
-          className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-control bg-alerta px-4 py-3 text-[13px] text-branco shadow-floating"
-          role="alert"
-        >
-          {taskError}
-        </p>
-      ) : null}
 
       {undoTasks ? (
         <div

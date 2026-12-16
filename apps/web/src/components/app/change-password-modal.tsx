@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { useActionToast } from '@/lib/hooks/use-action-toast';
 
 type ChangePasswordModalProps = {
   onOpenChange: (open: boolean) => void;
@@ -17,10 +18,7 @@ type ChangePasswordModalProps = {
   returnFocusRef: RefObject<HTMLElement | null>;
 };
 
-const initialActionState: PasswordChangeActionState = {
-  error: null,
-  success: false,
-};
+const initialActionState: PasswordChangeActionState = null;
 
 export function ChangePasswordModal({
   onOpenChange,
@@ -32,6 +30,7 @@ export function ChangePasswordModal({
     initialActionState,
   );
   const formRef = useRef<HTMLFormElement>(null);
+  useActionToast(state, ptBR.shell.passwordUpdated);
 
   return (
     <Modal
@@ -65,24 +64,6 @@ export function ChangePasswordModal({
             type="password"
           />
         </div>
-        {state.error ? (
-          <p
-            aria-live="polite"
-            className="rounded-control bg-alerta/8 px-3 py-2 text-sm text-alerta"
-            role="alert"
-          >
-            {state.error}
-          </p>
-        ) : null}
-        {state.success ? (
-          <p
-            aria-live="polite"
-            className="rounded-control bg-faixa px-3 py-2 text-sm text-marinho"
-            role="status"
-          >
-            {ptBR.shell.passwordUpdated}
-          </p>
-        ) : null}
       </form>
     </Modal>
   );

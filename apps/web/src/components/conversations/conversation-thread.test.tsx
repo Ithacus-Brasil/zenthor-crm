@@ -106,7 +106,6 @@ function renderThread(
     onSetAiPaused?: (paused: boolean) => Promise<void>;
     onSetInbox?: (inbox: ConversationListRow['inbox']) => Promise<void>;
     taskDraft?: TaskSendDraft | null;
-    taskCompletedNotice?: boolean;
     onDiscardTask?: () => void;
     onCompleteTask?: () => Promise<void>;
     assistedRun?: AssistedSendRun | null;
@@ -157,14 +156,13 @@ function renderThread(
       onAssistedNext={options.onAssistedNext}
       onAssistedSkip={options.onAssistedSkip}
       onEndAssistedRun={options.onEndAssistedRun}
-      taskCompletedNotice={options.taskCompletedNotice}
       taskDraft={options.taskDraft}
     />,
   );
 }
 
 describe('ConversationThread task drafts', () => {
-  it('prefills the composer, exposes discard, and shows task completion status', () => {
+  it('prefills the composer and exposes discard', () => {
     const onDiscardTask = vi.fn();
     renderThread([], undefined, undefined, {
       taskDraft: {
@@ -174,7 +172,6 @@ describe('ConversationThread task drafts', () => {
         body: 'Oi, Mariana!',
         optedOut: false,
       },
-      taskCompletedNotice: true,
       onDiscardTask,
     });
 
@@ -186,7 +183,6 @@ describe('ConversationThread task drafts', () => {
         'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
       ),
     ).not.toBeNull();
-    expect(screen.getByText('Tarefa concluída.')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Descartar.' }));
     expect(onDiscardTask).toHaveBeenCalledOnce();
   });

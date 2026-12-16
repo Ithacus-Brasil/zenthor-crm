@@ -13,6 +13,8 @@ import { taskSection } from '@/lib/tasks/tasks';
 import type { VisitContactOption } from '@/lib/visits/types';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
 import { TaskDialog } from './task-dialog';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type ContactTasksCardProps = {
   contact: VisitContactOption;
@@ -38,21 +40,20 @@ export function ContactTasksCard({
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const now = new Date();
 
   async function completeTask(taskId: string) {
     setPendingTaskId(taskId);
-    setError(null);
     try {
       const result = await updateTaskStatusAction(taskId, 'done');
       if ('error' in result) {
-        setError(result.error);
+        notify.error(result.error);
         return;
       }
+      notify.success(ptBR.tasks.completed);
       router.refresh();
     } catch {
-      setError('Não foi possível concluir a tarefa.');
+      notify.error(ptBR.tasks.statusUpdateError);
     } finally {
       setPendingTaskId(null);
     }
@@ -132,11 +133,6 @@ export function ContactTasksCard({
               </div>
             ))}
           </div>
-        ) : null}
-        {error ? (
-          <p className="text-[12px] text-alerta" role="alert">
-            {error}
-          </p>
         ) : null}
       </Card>
 
