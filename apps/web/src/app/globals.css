@@ -103,6 +103,13 @@ body {
   border-color: var(--color-alerta);
 }
 
+.tooltip-content {
+  color: var(--color-branco);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

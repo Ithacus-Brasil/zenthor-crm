@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 
 import { parseBRL } from '@zenthor/core';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { renderToString } from 'react-dom/server';
+import { act, cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Field, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { CardSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   Select,
   SelectContent,
@@ -23,6 +26,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Toaster } from '@/components/ui/toaster';
+import { notify } from '@/lib/notify';
 
 afterEach(cleanup);
 
@@ -44,6 +49,7 @@ describe('shared UI components', () => {
         <Button variant="ghost">Discreto</Button>
         <Button variant="destructive">Excluir</Button>
         <Button variant="destructive-solid">Confirmar exclusão</Button>
+        <Button variant="link">Saiba mais</Button>
       </>,
     );
 
@@ -65,6 +71,35 @@ describe('shared UI components', () => {
     expect(
       screen.getByRole('button', { name: 'Confirmar exclusão' }).className,
     ).toContain('bg-alerta');
+    expect(
+      screen.getByRole('button', { name: 'Saiba mais' }).className,
+    ).toContain('underline-offset-4');
+  });
+
+  it('uses the shared Button dimensions for each size', () => {
+    render(
+      <>
+        <Button size="sm">Pequeno</Button>
+        <Button>Médio</Button>
+        <Button size="lg">Grande</Button>
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Pequeno' }).className).toContain(
+      'h-8',
+    );
+    expect(screen.getByRole('button', { name: 'Pequeno' }).className).toContain(
+      'px-3',
+    );
+    expect(screen.getByRole('button', { name: 'Médio' }).className).toContain(
+      'h-10',
+    );
+    expect(screen.getByRole('button', { name: 'Médio' }).className).toContain(
+      'px-4',
+    );
+    expect(screen.getByRole('button', { name: 'Grande' }).className).toContain(
+      'h-11',
+    );
   });
 
   it('keeps the label and disables a loading Button', () => {
@@ -77,6 +112,41 @@ describe('shared UI components', () => {
     expect(button.querySelector('[aria-hidden="true"]')).toHaveClass(
       'animate-spin',
     );
+  });
+
+  it('renders an icon-only Button with its tooltip label', async () => {
+    const user = userEvent.setup();
+    render(<Button aria-label="Adicionar" iconOnly={Plus} />);
+
+    const button = screen.getByRole('button', { name: 'Adicionar' });
+    await user.hover(button);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Adicionar');
+  });
+
+  it('keeps the Button asChild link API', () => {
+    render(
+      <Button asChild>
+        <a href="/contatos">Contatos</a>
+      </Button>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Contatos' })).toHaveClass(
+      'bg-marinho',
+    );
+  });
+
+  it('shows notifications through the shared Toaster', async () => {
+    render(<Toaster />);
+
+    await act(async () => {
+      notify.success('Salvo', 'As alterações foram aplicadas.');
+    });
+
+    expect(await screen.findByText('Salvo')).toBeInTheDocument();
+    expect(
+      screen.getByText('As alterações foram aplicadas.'),
+    ).toBeInTheDocument();
   });
 
   it('connects Field labels and descriptions to their control', () => {
@@ -115,6 +185,43 @@ describe('shared UI components', () => {
     );
 
     expect(screen.getByTestId('form-grid')).toHaveClass('form-grid');
+  });
+
+  it('renders the shared loading skeletons', () => {
+    render(
+      <>
+        <TableSkeleton columns={3} />
+        <CardSkeleton />
+      </>,
+    );
+
+    expect(
+      screen.getByRole('status', { name: 'Carregando tabela' }),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole('status', { name: 'Carregando tabela' })
+        .querySelectorAll('[data-slot="skeleton"]'),
+    ).toHaveLength(15);
+    expect(
+      screen.getByRole('status', { name: 'Carregando cartão' }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the shared EmptyState', () => {
+    render(
+      <EmptyState
+        action={<Button>Novo contato</Button>}
+        description="Cadastre um contato para começar."
+        icon={Plus}
+        title="Nenhum contato"
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Nenhum contato' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Novo contato' })).toBeVisible();
   });
 
   it('masks CurrencyInput while typing and deleting', async () => {

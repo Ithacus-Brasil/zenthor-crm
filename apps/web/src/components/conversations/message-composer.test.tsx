@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
   within,
-} from '@testing-library/react';
+} from '@/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageComposer } from './message-composer';
 

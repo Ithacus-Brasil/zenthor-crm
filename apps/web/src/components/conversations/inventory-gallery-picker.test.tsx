@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryGalleryPicker } from './inventory-gallery-picker';
 import type { MediaLibrary } from '@/lib/inventory/media';

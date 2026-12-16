@@ -1,6 +1,7 @@
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { forwardRef } from 'react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Tooltip } from './tooltip';
@@ -80,82 +81,97 @@ const iconOnlySizeClasses = {
   lg: 'h-11 w-11 p-0',
 } as const;
 
-function Button(props: ButtonProps) {
-  const {
-    asChild = false,
-    children,
-    className,
-    iconLeft,
-    iconOnly,
-    iconRight,
-    loading = false,
-    size,
-    variant,
-    ...buttonProps
-  } = props;
-  const buttonClassName = cn(
-    buttonVariants({
-      size: variant === 'link' ? null : size,
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+  function Button(props, ref) {
+    const {
+      asChild = false,
+      children,
+      className,
+      iconLeft,
+      iconOnly,
+      iconRight,
+      loading = false,
+      size,
       variant,
-    }),
-    iconOnly ? iconOnlySizeClasses[size ?? 'md'] : undefined,
-    className,
-  );
-
-  if (asChild) {
-    return (
-      <Slot {...buttonProps} className={buttonClassName} data-slot="button">
-        {children}
-      </Slot>
+      ...buttonProps
+    } = props;
+    const buttonClassName = cn(
+      buttonVariants({
+        size: variant === 'link' ? null : size,
+        variant,
+      }),
+      iconOnly ? iconOnlySizeClasses[size ?? 'md'] : undefined,
+      className,
     );
-  }
 
-  if (iconOnly) {
-    const Icon = iconOnly;
+    if (asChild) {
+      return (
+        <Slot
+          {...buttonProps}
+          className={buttonClassName}
+          data-slot="button"
+          ref={ref}
+        >
+          {children}
+        </Slot>
+      );
+    }
+
+    if (iconOnly) {
+      const Icon = iconOnly;
+      const iconSize = size === 'lg' ? 18 : 16;
+
+      return (
+        <Tooltip content={buttonProps['aria-label'] ?? ''}>
+          <button
+            {...buttonProps}
+            className={buttonClassName}
+            data-slot="button"
+            ref={ref}
+          >
+            <Icon aria-hidden="true" size={iconSize} />
+          </button>
+        </Tooltip>
+      );
+    }
+
+    const LeftIcon = iconLeft;
+    const RightIcon = iconRight;
     const iconSize = size === 'lg' ? 18 : 16;
 
     return (
-      <Tooltip content={buttonProps['aria-label'] ?? ''}>
-        <button {...buttonProps} className={buttonClassName} data-slot="button">
-          <Icon aria-hidden="true" size={iconSize} />
-        </button>
-      </Tooltip>
-    );
-  }
-
-  const LeftIcon = iconLeft;
-  const RightIcon = iconRight;
-  const iconSize = size === 'lg' ? 18 : 16;
-
-  return (
-    <button
-      {...buttonProps}
-      aria-busy={loading ? true : buttonProps['aria-busy']}
-      className={buttonClassName}
-      data-slot="button"
-      disabled={buttonProps.disabled || loading}
-    >
-      {LeftIcon ? (
-        loading ? (
+      <button
+        {...buttonProps}
+        aria-busy={loading ? true : buttonProps['aria-busy']}
+        className={buttonClassName}
+        data-slot="button"
+        disabled={buttonProps.disabled || loading}
+        ref={ref}
+      >
+        {LeftIcon ? (
+          loading ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 animate-spin"
+              size={16}
+            />
+          ) : (
+            <LeftIcon aria-hidden="true" size={iconSize} />
+          )
+        ) : loading ? (
           <LoaderCircle
             aria-hidden="true"
-            className="size-4 animate-spin"
+            className="absolute left-4 top-1/2 size-4 -translate-y-1/2 animate-spin"
             size={16}
           />
-        ) : (
-          <LeftIcon aria-hidden="true" size={iconSize} />
-        )
-      ) : loading ? (
-        <LoaderCircle
-          aria-hidden="true"
-          className="absolute left-4 top-1/2 size-4 -translate-y-1/2 animate-spin"
-          size={16}
-        />
-      ) : null}
-      {children}
-      {RightIcon ? <RightIcon aria-hidden="true" size={iconSize} /> : null}
-    </button>
-  );
-}
+        ) : null}
+        {children}
+        {RightIcon ? <RightIcon aria-hidden="true" size={iconSize} /> : null}
+      </button>
+    );
+  },
+);
+
+Button.displayName = 'Button';
 
 export { Button, buttonVariants };

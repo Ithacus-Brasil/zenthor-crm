@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ComponentProps } from 'react';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Database } from '@zenthor/db';
 import { SavedListDetailClient } from './saved-list-detail-client';
