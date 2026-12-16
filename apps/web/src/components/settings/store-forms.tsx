@@ -20,8 +20,8 @@ import {
 } from '@/app/(app)/ajustes/actions';
 import type { StoreInfoInput } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import type { FormActionState } from '@/lib/forms';
 import { useFormAction } from '@/components/forms/use-form-action';
+import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 
 type StoreFormValues = Pick<
   StoreInfoInput,
@@ -40,32 +40,6 @@ type Holiday = {
   date: string;
   label: string;
 };
-
-function ActionMessage({
-  state,
-  successMessage,
-}: {
-  state: FormActionState;
-  successMessage: string;
-}) {
-  if (state?.ok) {
-    return (
-      <p aria-live="polite" className="text-sm text-marinho">
-        {successMessage}
-      </p>
-    );
-  }
-
-  if (state?.error) {
-    return (
-      <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
-        {state.error}
-      </p>
-    );
-  }
-
-  return null;
-}
 
 export function StoreInfoForm({
   store,
@@ -136,7 +110,7 @@ export function StoreInfoForm({
                 : ptBR.settings.store.save}
             </Button>
           ) : null}
-          <ActionMessage
+          <SettingsActionMessage
             state={state}
             successMessage={ptBR.settings.store.saved}
           />
@@ -230,7 +204,7 @@ export function OpeningHoursForm({
                 : ptBR.settings.store.save}
             </Button>
           ) : null}
-          <ActionMessage
+          <SettingsActionMessage
             state={state}
             successMessage={ptBR.settings.store.saved}
           />
@@ -259,7 +233,7 @@ function RemoveHolidayButton({ holiday }: { holiday: Holiday }) {
           {ptBR.settings.store.removeHoliday}
         </Button>
       </form>
-      <ActionMessage
+      <SettingsActionMessage
         state={state}
         successMessage={ptBR.settings.store.holidayRemoved}
       />
@@ -338,7 +312,7 @@ export function HolidaysPanel({
                 : ptBR.settings.store.addHoliday}
             </Button>
             <div className="sm:col-span-3">
-              <ActionMessage
+              <SettingsActionMessage
                 state={state}
                 successMessage={ptBR.settings.store.holidayAdded}
               />

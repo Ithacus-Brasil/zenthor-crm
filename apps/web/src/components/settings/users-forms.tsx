@@ -19,7 +19,7 @@ import {
 } from '@/app/(app)/ajustes/actions';
 import type { UserRole } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import type { FormActionState } from '@/lib/forms';
+import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import {
   Table,
   TableBody,
@@ -46,32 +46,6 @@ function roleLabel(role: string) {
   };
 
   return roleLabels[role as UserRole] ?? role;
-}
-
-function ActionMessage({
-  state,
-  successMessage,
-}: {
-  state: FormActionState;
-  successMessage: string;
-}) {
-  if (state?.ok) {
-    return (
-      <p aria-live="polite" className="text-xs text-marinho">
-        {successMessage}
-      </p>
-    );
-  }
-
-  if (state?.error) {
-    return (
-      <p aria-live="polite" className="text-xs text-alerta bg-alerta/8">
-        {state.error}
-      </p>
-    );
-  }
-
-  return null;
 }
 
 function RoleSelectForm({ profile }: { profile: Profile }) {
@@ -118,7 +92,7 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
             : ptBR.settings.users.saveRole}
         </Button>
       </form>
-      <ActionMessage
+      <SettingsActionMessage
         state={state}
         successMessage={ptBR.settings.users.roleSaved}
       />
@@ -148,7 +122,7 @@ function UserStatusAction({ profile }: { profile: Profile }) {
               : ptBR.settings.users.reactivate}
         </Button>
       </form>
-      <ActionMessage
+      <SettingsActionMessage
         state={state}
         successMessage={ptBR.settings.users.activeSaved}
       />
@@ -316,7 +290,7 @@ export function NewUserForm() {
               ? ptBR.settings.users.creating
               : ptBR.settings.users.create}
           </Button>
-          <ActionMessage
+          <SettingsActionMessage
             state={state}
             successMessage={ptBR.settings.users.userCreated}
           />

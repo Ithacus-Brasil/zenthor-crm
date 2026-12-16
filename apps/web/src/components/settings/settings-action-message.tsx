@@ -1,3 +1,6 @@
+'use client';
+
+import { useActionToast } from '@/lib/hooks/use-action-toast';
 import type { FormActionState } from '@/lib/forms';
 
 export function SettingsActionMessage({
@@ -7,21 +10,6 @@ export function SettingsActionMessage({
   state: FormActionState;
   successMessage: string;
 }) {
-  if (state?.ok) {
-    return (
-      <p aria-live="polite" className="text-sm text-marinho">
-        {successMessage}
-      </p>
-    );
-  }
-
-  if (state?.error) {
-    return (
-      <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
-        {state.error}
-      </p>
-    );
-  }
-
+  useActionToast(state, successMessage);
   return null;
 }
