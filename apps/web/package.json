@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "ui:shots": "node scripts/ui-shots.mjs",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../../.prettierignore"
   },
@@ -45,6 +46,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",
     "jsdom": "31.2.0",
+    "playwright": "1.66.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.3.5",
     "vitest": "^3.2.7"

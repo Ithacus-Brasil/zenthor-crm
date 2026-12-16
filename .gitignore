@@ -7,3 +7,4 @@ coverage
 *.types.ts.tmp
 apps/worker/dist
 supabase/.temp
+ui-shots/
