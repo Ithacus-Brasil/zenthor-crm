@@ -73,7 +73,7 @@ function TagRow({ tag }: { tag: Tag }) {
             className="h-10 w-10 self-end rounded-md border border-fio"
             style={{ backgroundColor: color }}
           />
-          <Button disabled={pending} type="submit" variant="outline">
+          <Button disabled={pending} type="submit" variant="secondary">
             {ptBR.settings.tags.save}
           </Button>
           <div className="sm:col-span-3">

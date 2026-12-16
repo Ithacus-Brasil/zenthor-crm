@@ -562,8 +562,8 @@ export function ContactPanel({
             size="sm"
             type="button"
             variant="secondary"
+            iconLeft={CalendarPlus}
           >
-            <CalendarPlus aria-hidden="true" size={16} />
             Agendar visita
           </Button>
         ) : null}
@@ -575,8 +575,8 @@ export function ContactPanel({
               size="sm"
               type="button"
               variant="secondary"
+              iconLeft={XCircle}
             >
-              <XCircle aria-hidden="true" size={15} />
               Perdido
             </Button>
             <Button
@@ -585,8 +585,8 @@ export function ContactPanel({
               size="sm"
               type="button"
               variant="primary"
+              iconLeft={Trophy}
             >
-              <Trophy aria-hidden="true" size={15} />
               Ganho
             </Button>
           </div>
@@ -597,8 +597,8 @@ export function ContactPanel({
             size="sm"
             type="button"
             variant="primary"
+            iconLeft={Trophy}
           >
-            <Trophy aria-hidden="true" size={15} />
             Ganho
           </Button>
         ) : null}

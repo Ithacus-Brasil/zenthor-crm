@@ -240,7 +240,7 @@ function MessageCard({
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {label}
             </Button>
@@ -504,7 +504,7 @@ function SuggestedMessageCard({
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {label}
             </Button>
@@ -792,7 +792,7 @@ function FollowUpMessageCard({
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {label}
             </Button>

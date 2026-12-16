@@ -121,9 +121,9 @@ export function ContactStageForm({
       </div>
       <Button
         disabled={pending}
-        size={compact ? 'sm' : 'default'}
+        size={compact ? 'sm' : 'md'}
         type="submit"
-        variant="outline"
+        variant="secondary"
       >
         {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.saveStage}
       </Button>
@@ -177,7 +177,7 @@ function AssigneeForm({
           </SelectContent>
         </Select>
       </div>
-      <Button disabled={pending} type="submit" variant="outline">
+      <Button disabled={pending} type="submit" variant="secondary">
         {pending
           ? ptBR.contacts.fields.saving
           : ptBR.contacts.fields.saveAssignee}
@@ -201,7 +201,7 @@ function ClaimContactForm({ contactId }: { contactId: string }) {
   return (
     <form method="post" onSubmit={onSubmit}>
       <input name="assignee_id" type="hidden" value="none" />
-      <Button disabled={pending} type="submit" variant="outline">
+      <Button disabled={pending} type="submit" variant="secondary">
         {pending ? ptBR.contacts.fields.saving : ptBR.contacts.fields.claim}
       </Button>
       <SettingsActionMessage
@@ -387,13 +387,11 @@ function RemoveTagForm({
         <Button
           aria-label={`${ptBR.contacts.fields.removeTag}: ${tag.name}`}
           disabled={pending}
-          className={compact ? 'size-6' : undefined}
-          size="icon"
+          size={compact ? 'sm' : undefined}
+          iconOnly={X}
           type="submit"
           variant="ghost"
-        >
-          <X aria-hidden="true" size={14} />
-        </Button>
+        />
       </form>
       <SettingsActionMessage
         state={state}
@@ -472,7 +470,7 @@ function AddTagForm({
         disabled={pending || selectedTag === 'none'}
         size={compact ? 'sm' : undefined}
         type="submit"
-        variant="outline"
+        variant="secondary"
       >
         {pending
           ? ptBR.contacts.fields.saving

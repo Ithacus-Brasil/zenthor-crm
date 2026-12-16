@@ -201,7 +201,7 @@ function QuickReplyFormModal({
               className="h-7 px-2 text-[11px]"
               onClick={() => insertVariable('name')}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {ptBR.settings.quickReplies.insertName}
             </Button>
@@ -209,7 +209,7 @@ function QuickReplyFormModal({
               className="h-7 px-2 text-[11px]"
               onClick={() => insertVariable('model')}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {ptBR.settings.quickReplies.insertModel}
             </Button>
@@ -217,7 +217,7 @@ function QuickReplyFormModal({
               className="h-7 px-2 text-[11px]"
               onClick={() => insertVariable('store_name')}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {ptBR.settings.quickReplies.insertStoreName}
             </Button>
@@ -346,8 +346,12 @@ export function QuickRepliesManager({
           description={ptBR.settings.quickReplies.description}
           title={ptBR.settings.quickReplies.title}
         />
-        <Button onClick={openCreateForm} type="button" variant="primary">
-          <Plus aria-hidden="true" size={16} />
+        <Button
+          onClick={openCreateForm}
+          type="button"
+          variant="primary"
+          iconLeft={Plus}
+        >
           {ptBR.settings.quickReplies.newReply}
         </Button>
       </div>
@@ -411,12 +415,10 @@ export function QuickRepliesManager({
                       className="size-8 p-0"
                       disabled={pending || index === 0}
                       onClick={() => moveReply(reply, 'up')}
-                      size="icon"
+                      iconOnly={ArrowUp}
                       type="button"
                       variant="ghost"
-                    >
-                      <ArrowUp aria-hidden="true" size={15} />
-                    </Button>
+                    />
                     <Button
                       aria-label={ptBR.settings.quickReplies.moveDown.replace(
                         '{shortcut}',
@@ -425,22 +427,18 @@ export function QuickRepliesManager({
                       className="size-8 p-0"
                       disabled={pending || index === replies.length - 1}
                       onClick={() => moveReply(reply, 'down')}
-                      size="icon"
+                      iconOnly={ArrowDown}
                       type="button"
                       variant="ghost"
-                    >
-                      <ArrowDown aria-hidden="true" size={15} />
-                    </Button>
+                    />
                     <Button
                       aria-label={`${ptBR.settings.quickReplies.edit} ${reply.title}`}
                       className="size-8 p-0"
                       onClick={() => openEditForm(reply)}
-                      size="icon"
+                      iconOnly={Pencil}
                       type="button"
                       variant="ghost"
-                    >
-                      <Pencil aria-hidden="true" size={15} />
-                    </Button>
+                    />
                     <Button
                       aria-label={`${ptBR.settings.quickReplies.delete} ${reply.title}`}
                       className="size-8 p-0 text-alerta"
@@ -448,12 +446,10 @@ export function QuickRepliesManager({
                         setActionError(null);
                         setDeletingReply(reply);
                       }}
-                      size="icon"
+                      iconOnly={Trash2}
                       type="button"
                       variant="ghost"
-                    >
-                      <Trash2 aria-hidden="true" size={15} />
-                    </Button>
+                    />
                   </div>
                 </TableCell>
               </TableRow>

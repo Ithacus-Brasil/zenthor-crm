@@ -68,8 +68,8 @@ export function ContactTasksCard({
             size="sm"
             type="button"
             variant="secondary"
+            iconLeft={Plus}
           >
-            <Plus aria-hidden="true" size={14} />
             Nova
           </Button>
         </div>

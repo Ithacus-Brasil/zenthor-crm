@@ -27,11 +27,11 @@ describe('shared UI components', () => {
     render(
       <>
         <Button variant="primary">Primário</Button>
-        <Button variant="default">Padrão</Button>
+        <Button>Padrão</Button>
         <Button variant="secondary">Secundário</Button>
-        <Button variant="outline">Contorno</Button>
         <Button variant="ghost">Discreto</Button>
         <Button variant="destructive">Excluir</Button>
+        <Button variant="destructive-solid">Confirmar exclusão</Button>
       </>,
     );
 
@@ -45,13 +45,25 @@ describe('shared UI components', () => {
       screen.getByRole('button', { name: 'Secundário' }).className,
     ).toContain('border-fio');
     expect(
-      screen.getByRole('button', { name: 'Contorno' }).className,
-    ).toContain('border-fio');
-    expect(
       screen.getByRole('button', { name: 'Discreto' }).className,
-    ).toContain('hover:bg-faixa');
+    ).toContain('hover:bg-fundo');
     expect(screen.getByRole('button', { name: 'Excluir' }).className).toContain(
-      'bg-alerta/8',
+      'border-alerta-borda',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Confirmar exclusão' }).className,
+    ).toContain('bg-alerta');
+  });
+
+  it('keeps the label and disables a loading Button', () => {
+    render(<Button loading>Salvar</Button>);
+
+    const button = screen.getByRole('button', { name: 'Salvar' });
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button.querySelector('[aria-hidden="true"]')).toHaveClass(
+      'animate-spin',
     );
   });
 

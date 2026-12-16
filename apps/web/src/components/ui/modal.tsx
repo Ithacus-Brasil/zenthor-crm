@@ -29,12 +29,10 @@ function ModalHeader({ subtitle, title }: ModalHeaderProps) {
         <Button
           aria-label="Fechar"
           className="absolute right-0 top-0 size-8"
-          size="icon"
+          iconOnly={X}
           type="button"
           variant="ghost"
-        >
-          <X aria-hidden="true" size={16} strokeWidth={2} />
-        </Button>
+        />
       </DialogClose>
     </DialogHeaderBase>
   );

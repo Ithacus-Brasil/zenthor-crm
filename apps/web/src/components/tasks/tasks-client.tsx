@@ -524,12 +524,10 @@ function TaskDetailsPanel({
           aria-label={ptBR.tasks.backInStock.closePanel}
           className="size-8 shrink-0"
           onClick={onClose}
-          size="icon"
+          iconOnly={X}
           type="button"
           variant="ghost"
-        >
-          <X aria-hidden="true" size={16} />
-        </Button>
+        />
       </div>
 
       {optedOut ? (
@@ -578,8 +576,8 @@ function TaskDetailsPanel({
                       : 'Contato sem conversa no WhatsApp'
                   }
                   type="button"
+                  iconLeft={MessageCircle}
                 >
-                  <MessageCircle aria-hidden="true" size={16} />
                   Abrir conversa com a mensagem pronta
                 </Button>
               ) : task.status === 'done' ? (
@@ -707,8 +705,8 @@ function TaskDetailsPanel({
                 onClick={() => onEdit(task)}
                 type="button"
                 variant="secondary"
+                iconLeft={Pencil}
               >
-                <Pencil aria-hidden="true" size={14} />
                 Editar
               </Button>
               {task.status === 'open' ? (
@@ -717,8 +715,8 @@ function TaskDetailsPanel({
                   disabled={pendingTaskId === task.id}
                   onClick={() => onComplete(task)}
                   type="button"
+                  iconLeft={Check}
                 >
-                  <Check aria-hidden="true" size={14} />
                   Concluir
                 </Button>
               ) : task.status === 'done' ? (
@@ -773,12 +771,10 @@ function BackInStockDetailsPanel({
           aria-label="Fechar detalhes da tarefa"
           className="size-8 shrink-0"
           onClick={onClose}
-          size="icon"
+          iconOnly={X}
           type="button"
           variant="ghost"
-        >
-          <X aria-hidden="true" size={16} />
-        </Button>
+        />
       </div>
 
       <ul className="divide-y divide-fio border-y border-fio">
@@ -1101,8 +1097,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               value={data.scope}
             />
           ) : null}
-          <Button onClick={() => openNewTask()} type="button">
-            <Plus aria-hidden="true" size={16} />
+          <Button onClick={() => openNewTask()} type="button" iconLeft={Plus}>
             Nova tarefa
           </Button>
         </div>

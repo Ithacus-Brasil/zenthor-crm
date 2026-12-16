@@ -92,11 +92,9 @@ export function SavedListActionsMenu({
         aria-label={labels.actions(name)}
         className="size-10 p-0"
         onClick={() => setMenuOpen((open) => !open)}
-        size="icon"
+        iconOnly={MoreHorizontal}
         variant="ghost"
-      >
-        <MoreHorizontal aria-hidden="true" size={20} />
-      </Button>
+      />
       {menuOpen ? (
         <div
           className="absolute right-0 top-full z-30 mt-1 w-56 rounded-card border border-fio bg-branco p-1 shadow-floating"
@@ -216,7 +214,7 @@ export function SavedListActionsMenu({
                   disabled={pending}
                   onClick={removeList}
                   type="button"
-                  variant="destructive"
+                  variant="destructive-solid"
                 >
                   {labels.delete}
                 </Button>

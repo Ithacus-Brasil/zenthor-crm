@@ -64,7 +64,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
   const selectedGroup =
     groups.find((group) => group.key === selectedGroupKey) ?? groups[0];
   const triggerNode = trigger ?? (
-    <Button type="button" variant="outline">
+    <Button type="button" variant="secondary">
       {ptBR.inventory.media.pick}
     </Button>
   );
@@ -97,7 +97,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
         {isValidElement(triggerNode) ? (
           triggerNode
         ) : (
-          <Button type="button" variant="outline">
+          <Button type="button" variant="secondary">
             {triggerNode}
           </Button>
         )}
@@ -112,7 +112,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
               </DialogDescription>
             </div>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="secondary">
                 {ptBR.inventory.media.closeDialog}
               </Button>
             </DialogClose>
@@ -167,8 +167,8 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                         type="button"
                         variant={
                           selectedGroup?.key === group.key
-                            ? 'default'
-                            : 'outline'
+                            ? 'primary'
+                            : 'secondary'
                         }
                       >
                         {group.label}

@@ -100,7 +100,7 @@ function VariantEditForm({
             />
           </div>
           <div className="flex items-center gap-2 sm:col-span-3">
-            <Button disabled={pending} type="submit" variant="outline">
+            <Button disabled={pending} type="submit" variant="secondary">
               {pending
                 ? ptBR.inventory.colors.saving
                 : ptBR.inventory.colors.save}

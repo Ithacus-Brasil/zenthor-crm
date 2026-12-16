@@ -868,12 +868,10 @@ export const MessageComposer = forwardRef<
             aria-label={ptBR.conversations.message.cancel}
             className="size-10 shrink-0 rounded-full p-0"
             onClick={cancelRecording}
-            size="icon"
+            iconOnly={Trash2}
             type="button"
             variant="ghost"
-          >
-            <Trash2 aria-hidden="true" size={17} />
-          </Button>
+          />
           <Button
             disabled={disabled || (!recording && !readyVoice)}
             onClick={sendRecording}
@@ -907,23 +905,19 @@ export const MessageComposer = forwardRef<
             }`}
             disabled={disabled}
             onClick={openQuickReplies}
-            size="icon"
+            iconOnly={Zap}
             type="button"
             variant="ghost"
-          >
-            <Zap aria-hidden="true" size={18} />
-          </Button>
+          />
           <Button
             aria-label={ptBR.conversations.message.attach}
             className="size-10 shrink-0 rounded-full p-0"
             disabled={disabled || sendingMedia}
             onClick={() => fileInputRef.current?.click()}
-            size="icon"
+            iconOnly={Paperclip}
             type="button"
             variant="ghost"
-          >
-            <Paperclip aria-hidden="true" size={18} />
-          </Button>
+          />
           <InventoryGalleryPicker
             disabled={disabled}
             onSend={onSendGallery}
@@ -1031,23 +1025,19 @@ export const MessageComposer = forwardRef<
               aria-label={ptBR.conversations.message.send}
               className="size-10 shrink-0 rounded-full p-0"
               disabled={disabled || sendingText}
-              size="icon"
+              iconOnly={Send}
               type="submit"
-            >
-              <Send aria-hidden="true" size={17} strokeWidth={2} />
-            </Button>
+            />
           ) : (
             <Button
               aria-label={ptBR.conversations.message.recordAudio}
               className="size-10 shrink-0 rounded-full p-0"
               disabled={disabled || sendingVoice}
               onClick={() => void startRecording()}
-              size="icon"
+              iconOnly={Mic}
               type="button"
               variant="ghost"
-            >
-              <Mic aria-hidden="true" size={18} />
-            </Button>
+            />
           )}
         </form>
       )}

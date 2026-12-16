@@ -113,7 +113,7 @@ export function AnonymizeContactDialog({
               disabled={!canConfirm}
               onClick={() => void confirmAnonymization()}
               type="button"
-              variant="destructive"
+              variant="destructive-solid"
             >
               {pending
                 ? ptBR.contacts.anonymize.pending

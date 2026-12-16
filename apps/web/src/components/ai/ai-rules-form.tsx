@@ -266,8 +266,8 @@ export function AiRulesForm({
           }}
           type="button"
           variant="ghost"
+          iconLeft={Plus}
         >
-          <Plus aria-hidden="true" size={16} />
           {addLabel}
         </Button>
       </Card>

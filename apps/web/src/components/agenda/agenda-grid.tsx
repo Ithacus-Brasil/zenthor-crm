@@ -452,14 +452,13 @@ function MonthGrid({
               {day.window && dayVisits.length === 0 ? (
                 <Button
                   aria-label={`Agendar visita em ${formatAgendaDayHeader(day.date)}`}
-                  className="mt-1 size-6 p-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                  className="mt-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
                   onClick={() => onSchedule(day.date)}
-                  size="icon"
+                  iconOnly={CalendarPlus}
+                  size="sm"
                   type="button"
                   variant="ghost"
-                >
-                  <CalendarPlus aria-hidden="true" size={14} />
-                </Button>
+                />
               ) : null}
             </div>
           );

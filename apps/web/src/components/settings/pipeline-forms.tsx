@@ -82,7 +82,7 @@ function PipelineStageRow({
             />
           </div>
           {editable ? (
-            <Button disabled={renamePending} type="submit" variant="outline">
+            <Button disabled={renamePending} type="submit" variant="secondary">
               {ptBR.settings.pipeline.saveStage}
             </Button>
           ) : null}
@@ -123,7 +123,7 @@ function PipelineStageRow({
                     disabled={activePending}
                     size="sm"
                     type="submit"
-                    variant="outline"
+                    variant="secondary"
                   >
                     {ptBR.settings.pipeline.saveStage}
                   </Button>
@@ -150,7 +150,7 @@ function PipelineStageRow({
                     disabled={movePending || index === 0}
                     size="sm"
                     type="submit"
-                    variant="outline"
+                    variant="secondary"
                   >
                     ↑
                   </Button>
@@ -162,7 +162,7 @@ function PipelineStageRow({
                     disabled={movePending || index === stageCount - 1}
                     size="sm"
                     type="submit"
-                    variant="outline"
+                    variant="secondary"
                   >
                     ↓
                   </Button>

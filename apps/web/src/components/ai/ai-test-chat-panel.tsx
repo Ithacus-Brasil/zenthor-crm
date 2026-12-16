@@ -95,8 +95,8 @@ function PanelContents({
           onClick={onClear}
           size="sm"
           variant="ghost"
+          iconLeft={RotateCcw}
         >
-          <RotateCcw aria-hidden="true" size={15} />
           {copy.clear}
         </Button>
       </header>
@@ -196,11 +196,9 @@ function PanelContents({
           aria-label={copy.send}
           className="size-10 shrink-0 rounded-full"
           disabled={composerDisabled || composer.length === 0}
-          size="icon"
+          iconOnly={Send}
           type="submit"
-        >
-          <Send aria-hidden="true" size={16} />
-        </Button>
+        />
       </form>
     </section>
   );

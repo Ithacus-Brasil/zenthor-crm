@@ -309,8 +309,7 @@ export function CrmCostsManager({
               {ptBR.settings.costs.fixedDescription}
             </CardDescription>
           </div>
-          <Button onClick={openCreateDialog} type="button">
-            <Plus aria-hidden="true" size={16} />
+          <Button onClick={openCreateDialog} type="button" iconLeft={Plus}>
             {ptBR.settings.costs.addFixedCost}
           </Button>
         </CardHeader>
@@ -339,12 +338,10 @@ export function CrmCostsManager({
                       aria-label={`${ptBR.settings.costs.edit} ${cost.name}`}
                       className="size-8 p-0"
                       onClick={() => openEditDialog(cost)}
-                      size="icon"
+                      iconOnly={Pencil}
                       type="button"
                       variant="ghost"
-                    >
-                      <Pencil aria-hidden="true" size={15} />
-                    </Button>
+                    />
                     <Button
                       aria-label={`${ptBR.settings.costs.delete} ${cost.name}`}
                       className="size-8 p-0 text-alerta"
@@ -352,12 +349,10 @@ export function CrmCostsManager({
                         setDeleteError(null);
                         setDeletingCost(cost);
                       }}
-                      size="icon"
+                      iconOnly={Trash2}
                       type="button"
                       variant="ghost"
-                    >
-                      <Trash2 aria-hidden="true" size={15} />
-                    </Button>
+                    />
                   </div>
                 </li>
               ))}

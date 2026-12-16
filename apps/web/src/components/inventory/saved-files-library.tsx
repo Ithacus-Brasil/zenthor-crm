@@ -275,8 +275,7 @@ export function SavedFilesLibrary({
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
         {canManage ? (
-          <Button onClick={() => setDialog('upload')}>
-            <Upload aria-hidden="true" size={16} />
+          <Button onClick={() => setDialog('upload')} iconLeft={Upload}>
             {ptBR.inventory.savedFiles.upload}
           </Button>
         ) : null}
@@ -395,7 +394,7 @@ export function SavedFilesLibrary({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      iconOnly={MoreVertical}
                       aria-label={`Ações para ${file.title}`}
                       aria-expanded={menuFileId === file.id}
                       onClick={() =>
@@ -403,9 +402,7 @@ export function SavedFilesLibrary({
                           current === file.id ? null : file.id,
                         )
                       }
-                    >
-                      <MoreVertical aria-hidden="true" size={18} />
-                    </Button>
+                    />
                     {menuFileId === file.id ? (
                       <div
                         role="menu"
@@ -608,7 +605,7 @@ export function SavedFilesLibrary({
                 </Button>
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="destructive-solid"
                   disabled={pendingFileId !== null}
                   onClick={() => void confirmDelete()}
                 >
@@ -976,7 +973,7 @@ function SavedFileUploadDialog({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
+                        iconOnly={X}
                         aria-label={`${ptBR.inventory.savedFiles.remove} ${entry.file.name}`}
                         disabled={isSaving || entry.done}
                         onClick={() =>
@@ -984,9 +981,7 @@ function SavedFileUploadDialog({
                             current.filter((item) => item.id !== entry.id),
                           )
                         }
-                      >
-                        <X aria-hidden="true" size={16} />
-                      </Button>
+                      />
                     </div>
                     <label className="flex items-center gap-2 text-sm">
                       <Toggle

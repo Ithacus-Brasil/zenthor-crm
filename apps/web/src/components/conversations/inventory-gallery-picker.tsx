@@ -325,12 +325,10 @@ export function InventoryGalleryPicker({
         className={`size-10 shrink-0 rounded-full p-0 ${open ? 'bg-faixa' : ''}`}
         disabled={disabled}
         onClick={open ? closePicker : openPicker}
-        size="icon"
+        iconOnly={Folder}
         type="button"
         variant="ghost"
-      >
-        <Folder aria-hidden="true" size={18} />
-      </Button>
+      />
 
       {open ? (
         <section

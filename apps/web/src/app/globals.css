@@ -157,6 +157,11 @@ body {
   line-height: 36px;
 }
 
+@utility transition-button {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 120ms;
+}
+
 input[type='number'] {
   appearance: textfield;
 }

@@ -159,8 +159,8 @@ function AddVariantDialog({ productId }: { productId: string }) {
         onClick={() => setOpen(true)}
         type="button"
         variant="ghost"
+        iconLeft={Plus}
       >
-        <Plus aria-hidden="true" size={14} strokeWidth={2} />
         {ptBR.inventory.colors.newColor}
       </Button>
       <Modal
@@ -264,12 +264,10 @@ function VariantOverflowMenu({
         )}
         className="size-8 p-0"
         onClick={() => setOpen((value) => !value)}
-        size="icon"
+        iconOnly={MoreHorizontal}
         type="button"
         variant="ghost"
-      >
-        <MoreHorizontal aria-hidden="true" size={18} strokeWidth={2} />
-      </Button>
+      />
       {open ? (
         <div className="absolute right-0 top-full z-10 mt-1 min-w-40 rounded-card border border-fio bg-branco p-2 shadow-floating">
           <Button

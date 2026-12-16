@@ -144,11 +144,9 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
                 ),
               })
             }
-            size="icon"
+            iconOnly={ChevronLeft}
             variant="secondary"
-          >
-            <ChevronLeft aria-hidden="true" size={18} />
-          </Button>
+          />
           <Button
             aria-label="Próximo período"
             className="size-8"
@@ -161,11 +159,9 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
                 ),
               })
             }
-            size="icon"
+            iconOnly={ChevronRight}
             variant="secondary"
-          >
-            <ChevronRight aria-hidden="true" size={18} />
-          </Button>
+          />
           <p className="ml-1 text-[14px] font-semibold text-marinho">
             {formatAgendaRange(
               data.state.view,
@@ -204,8 +200,12 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
             options={viewOptions}
             value={data.state.view}
           />
-          <Button onClick={() => openCreate()} type="button" variant="primary">
-            <CalendarDays aria-hidden="true" size={16} />
+          <Button
+            onClick={() => openCreate()}
+            type="button"
+            variant="primary"
+            iconLeft={CalendarDays}
+          >
             Agendar visita
           </Button>
         </div>

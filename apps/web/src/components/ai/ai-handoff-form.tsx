@@ -281,22 +281,18 @@ export function AiHandoffForm({
                   aria-label={`${ptBR.aiSettings.pages.handoff.moveUp}: ${profile.full_name}`}
                   disabled={!selected || poolIndex === 0}
                   onClick={() => movePoolUser(profile.id, -1)}
-                  size="icon"
+                  iconOnly={ChevronUp}
                   type="button"
                   variant="ghost"
-                >
-                  <ChevronUp aria-hidden="true" size={16} />
-                </Button>
+                />
                 <Button
                   aria-label={`${ptBR.aiSettings.pages.handoff.moveDown}: ${profile.full_name}`}
                   disabled={!selected || poolIndex === pool.length - 1}
                   onClick={() => movePoolUser(profile.id, 1)}
-                  size="icon"
+                  iconOnly={ChevronDown}
                   type="button"
                   variant="ghost"
-                >
-                  <ChevronDown aria-hidden="true" size={16} />
-                </Button>
+                />
               </li>
             );
           })}

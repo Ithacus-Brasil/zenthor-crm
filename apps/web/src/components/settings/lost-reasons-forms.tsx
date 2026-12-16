@@ -75,7 +75,7 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
               type="number"
             />
           </div>
-          <Button disabled={savePending} type="submit" variant="outline">
+          <Button disabled={savePending} type="submit" variant="secondary">
             {ptBR.settings.lostReasons.save}
           </Button>
         </form>
@@ -99,7 +99,7 @@ function LostReasonRow({ reason }: { reason: LostReason }) {
                 disabled={activePending}
                 size="sm"
                 type="submit"
-                variant="outline"
+                variant="secondary"
               >
                 {ptBR.settings.lostReasons.save}
               </Button>

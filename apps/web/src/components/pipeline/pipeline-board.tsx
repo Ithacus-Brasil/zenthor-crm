@@ -19,6 +19,7 @@ import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LeadCard } from '@/components/ui/lead-card';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   Select,
   SelectContent,
@@ -549,19 +550,20 @@ export function PipelineBoard({
                     {stageCounts.get(stage.id) ?? 0}
                   </span>
                 </h2>
-                <Button
-                  aria-label={`Novo lead em ${stage.name}`}
-                  asChild
-                  className="size-7 shrink-0"
-                  size="icon"
-                  variant="ghost"
-                >
-                  <Link
-                    href={`/contatos/novo?etapa=${encodeURIComponent(stage.id)}`}
+                <Tooltip content={`Novo lead em ${stage.name}`}>
+                  <Button
+                    aria-label={`Novo lead em ${stage.name}`}
+                    asChild
+                    className="size-8 shrink-0 p-0"
+                    variant="ghost"
                   >
-                    <Plus aria-hidden="true" size={16} />
-                  </Link>
-                </Button>
+                    <Link
+                      href={`/contatos/novo?etapa=${encodeURIComponent(stage.id)}`}
+                    >
+                      <Plus aria-hidden="true" size={16} />
+                    </Link>
+                  </Button>
+                </Tooltip>
               </header>
               <div className="flex flex-1 flex-col gap-2">
                 {visibleCards.map((card) => (

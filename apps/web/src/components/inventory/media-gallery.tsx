@@ -411,7 +411,7 @@ export function InventoryGallery({
                     aria-label={ptBR.inventory.media.dragPhoto
                       .replace('{position}', String(index + 1))
                       .replace('{total}', String(selectedGroup.items.length))}
-                    className="absolute right-1 top-1 size-7 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
+                    className="absolute right-1 top-1 size-8 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
                     draggable
                     onDragEnd={() => setDraggedPhotoId(null)}
                     onDragStart={(event) => {
@@ -431,16 +431,10 @@ export function InventoryGallery({
                         void reorderMediaTo(item.id, index + 1);
                       }
                     }}
-                    size="icon"
+                    iconOnly={GripVertical}
                     type="button"
                     variant="secondary"
-                  >
-                    <GripVertical
-                      aria-hidden="true"
-                      size={14}
-                      strokeWidth={2}
-                    />
-                  </Button>
+                  />
                 ) : null}
                 {index === 0 ? (
                   <Tag className="absolute left-1 top-1 bg-marinho text-branco">
@@ -453,15 +447,13 @@ export function InventoryGallery({
                       '{position}',
                       String(index + 1),
                     )}
-                    className="absolute bottom-1 right-1 size-7 p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    className="absolute bottom-1 right-1 size-8 p-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                     disabled={busy}
                     onClick={() => void deleteMedia(item.id)}
-                    size="icon"
+                    iconOnly={X}
                     type="button"
                     variant="destructive"
-                  >
-                    <X aria-hidden="true" size={14} strokeWidth={2} />
-                  </Button>
+                  />
                 ) : null}
               </div>
             ))}

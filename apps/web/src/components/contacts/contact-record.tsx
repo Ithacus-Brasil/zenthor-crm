@@ -944,12 +944,10 @@ export function ContactRecord({
                 aria-label="Editar contato"
                 className="size-8"
                 onClick={() => setEditing(true)}
-                size="icon"
+                iconOnly={Pencil}
                 type="button"
                 variant="ghost"
-              >
-                <Pencil aria-hidden="true" size={15} />
-              </Button>
+              />
             </div>
             <div className="space-y-3">
               <RecordRow label="Telefone">

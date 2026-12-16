@@ -10,6 +10,7 @@ import type { DragEvent } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Tag } from '@/components/ui/tag';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 type LeadCardStage = {
@@ -165,20 +166,25 @@ function LeadCard({
         >
           <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-['']">
             {conversationId ? (
-              <Button
-                aria-label="Abrir conversa"
-                asChild
-                className="size-7"
-                onDragStart={(event) => event.preventDefault()}
-                size="icon"
-                variant="ghost"
-              >
-                <Link
-                  href={`/conversas?c=${encodeURIComponent(conversationId)}`}
+              <Tooltip content="Abrir conversa">
+                <Button
+                  aria-label="Abrir conversa"
+                  asChild
+                  className="size-8 p-0"
+                  onDragStart={(event) => event.preventDefault()}
+                  variant="ghost"
                 >
-                  <MessageCircle aria-hidden="true" size={14} strokeWidth={2} />
-                </Link>
-              </Button>
+                  <Link
+                    href={`/conversas?c=${encodeURIComponent(conversationId)}`}
+                  >
+                    <MessageCircle
+                      aria-hidden="true"
+                      size={14}
+                      strokeWidth={2}
+                    />
+                  </Link>
+                </Button>
+              </Tooltip>
             ) : null}
             {hasMoveMenu ? (
               <details

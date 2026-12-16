@@ -234,8 +234,8 @@ export function AppUserMenu({
               role="menuitem"
               type="button"
               variant="ghost"
+              iconLeft={CheckCheck}
             >
-              <CheckCheck aria-hidden="true" size={15} strokeWidth={2} />
               {ptBR.shell.markAllNotificationsRead}
             </Button>
           </section>
@@ -249,8 +249,8 @@ export function AppUserMenu({
               role="menuitem"
               type="button"
               variant="ghost"
+              iconLeft={KeyRound}
             >
-              <KeyRound aria-hidden="true" size={16} strokeWidth={2} />
               {ptBR.shell.changePassword}
             </Button>
             <form action={signOutAction}>
@@ -259,8 +259,8 @@ export function AppUserMenu({
                 role="menuitem"
                 type="submit"
                 variant="ghost"
+                iconLeft={LogOut}
               >
-                <LogOut aria-hidden="true" size={16} strokeWidth={2} />
                 {ptBR.shell.signOut}
               </Button>
             </form>

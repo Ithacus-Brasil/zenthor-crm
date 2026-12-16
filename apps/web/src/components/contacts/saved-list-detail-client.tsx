@@ -14,6 +14,7 @@ import { SavedListFilterEditor } from '@/components/contacts/saved-list-filter-e
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   Table,
   TableBody,
@@ -396,40 +397,48 @@ export function SavedListDetailClient({
             {ptBR.contacts.pagination.page} {page} {ptBR.contacts.pagination.of}{' '}
             {totalPages}
           </span>
-          <Button
-            aria-label={ptBR.contacts.pagination.previousPage}
-            asChild={page > 1}
-            disabled={page <= 1}
-            size="icon"
-            variant="secondary"
-          >
-            {page > 1 ? (
-              <Link href={pageHref(listId, page - 1)}>
-                <ChevronLeft aria-hidden="true" size={16} />
-              </Link>
-            ) : (
-              <span>
-                <ChevronLeft aria-hidden="true" size={16} />
-              </span>
-            )}
-          </Button>
-          <Button
-            aria-label={ptBR.contacts.pagination.nextPage}
-            asChild={page < totalPages}
-            disabled={page >= totalPages}
-            size="icon"
-            variant="secondary"
-          >
-            {page < totalPages ? (
-              <Link href={pageHref(listId, page + 1)}>
-                <ChevronRight aria-hidden="true" size={16} />
-              </Link>
-            ) : (
-              <span>
-                <ChevronRight aria-hidden="true" size={16} />
-              </span>
-            )}
-          </Button>
+          {page > 1 ? (
+            <Tooltip content={ptBR.contacts.pagination.previousPage}>
+              <Button
+                aria-label={ptBR.contacts.pagination.previousPage}
+                asChild
+                className="size-10 p-0"
+                variant="secondary"
+              >
+                <Link href={pageHref(listId, page - 1)}>
+                  <ChevronLeft aria-hidden="true" size={16} />
+                </Link>
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button
+              aria-label={ptBR.contacts.pagination.previousPage}
+              disabled
+              iconOnly={ChevronLeft}
+              variant="secondary"
+            />
+          )}
+          {page < totalPages ? (
+            <Tooltip content={ptBR.contacts.pagination.nextPage}>
+              <Button
+                aria-label={ptBR.contacts.pagination.nextPage}
+                asChild
+                className="size-10 p-0"
+                variant="secondary"
+              >
+                <Link href={pageHref(listId, page + 1)}>
+                  <ChevronRight aria-hidden="true" size={16} />
+                </Link>
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button
+              aria-label={ptBR.contacts.pagination.nextPage}
+              disabled
+              iconOnly={ChevronRight}
+              variant="secondary"
+            />
+          )}
         </div>
       </div>
 

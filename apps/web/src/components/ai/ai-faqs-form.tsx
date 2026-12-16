@@ -118,12 +118,10 @@ export function AiFaqsForm({
                       current.filter((_, itemIndex) => itemIndex !== index),
                     )
                   }
-                  size="icon"
+                  iconOnly={Trash2}
                   type="button"
                   variant="ghost"
-                >
-                  <Trash2 aria-hidden="true" size={16} />
-                </Button>
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor={`ai-faq-answer-${index}`}>
@@ -198,8 +196,8 @@ export function AiFaqsForm({
         }
         type="button"
         variant="secondary"
+        iconLeft={Plus}
       >
-        <Plus aria-hidden="true" size={16} />
         {ptBR.aiSettings.pages.faqs.add}
       </Button>
       <AiPageFooter text={updatedLabel} />

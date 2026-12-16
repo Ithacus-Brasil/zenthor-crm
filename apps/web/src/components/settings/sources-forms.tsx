@@ -57,7 +57,7 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
               type="text"
             />
           </div>
-          <Button disabled={pending} type="submit" variant="outline">
+          <Button disabled={pending} type="submit" variant="secondary">
             {ptBR.settings.sources.save}
           </Button>
           <SettingsActionMessage
@@ -83,7 +83,7 @@ function SourceDetailRow({ source }: { source: SourceDetail }) {
             disabled={activePending}
             size="sm"
             type="submit"
-            variant="outline"
+            variant="secondary"
           >
             {ptBR.settings.sources.save}
           </Button>

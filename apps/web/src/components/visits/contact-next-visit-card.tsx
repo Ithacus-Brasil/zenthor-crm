@@ -166,8 +166,8 @@ export function ContactNextVisitCard({
                 size="sm"
                 type="button"
                 variant="secondary"
+                iconLeft={CalendarPlus}
               >
-                <CalendarPlus aria-hidden="true" size={16} />
                 Agendar visita
               </Button>
             ) : null}
