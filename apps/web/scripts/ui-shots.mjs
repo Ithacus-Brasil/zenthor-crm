@@ -91,6 +91,25 @@ async function resolveDynamicRoute(page, route) {
       link.click(),
     ]);
   }
+
+  if (route.resolve === 'saved-list') {
+    const link = page
+      .getByRole('link', { name: /Perdidos por preço · últimos 60 dias/ })
+      .first();
+    await link.waitFor({ state: 'visible' });
+    await Promise.all([
+      page.waitForURL(
+        (url) =>
+          url.pathname.startsWith('/contatos/listas/') &&
+          url.pathname.split('/').filter(Boolean).length === 3,
+      ),
+      link.click(),
+    ]);
+    await page
+      .getByRole('heading', { name: /Perdidos por preço/ })
+      .waitFor({ state: 'visible' });
+    await page.locator('table tbody tr').first().waitFor({ state: 'visible' });
+  }
 }
 
 async function openRoute(page, route, baseUrl) {
@@ -99,6 +118,7 @@ async function openRoute(page, route, baseUrl) {
   });
   await hideNextDevIndicator(page);
   await resolveDynamicRoute(page, route);
+  await hideNextDevIndicator(page);
   await waitForVisualReadiness(page);
 }
 

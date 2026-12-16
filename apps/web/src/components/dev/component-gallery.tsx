@@ -35,6 +35,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
+import { FilterChip } from '@/components/ui/filter-chip';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { ContactsLoadingSkeleton } from '@/components/contacts/contacts-loading';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -67,6 +68,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { TablePagination } from '@/components/ui/table-pagination';
 import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -726,36 +728,74 @@ function AvatarGallery() {
 function TableGallery() {
   return (
     <GallerySection id="gallery-table" title="Table · §2.2">
-      <div className="overflow-hidden rounded-card border border-fio bg-branco">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Etapa</TableHead>
-              <TableHead>Responsável</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell className="font-semibold text-marinho">
-                Maria Costa
-              </TableCell>
-              <TableCell>
-                <Tag>Em negociação</Tag>
-              </TableCell>
-              <TableCell>João Silva</TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="font-semibold text-marinho">
-                Ana Lima
-              </TableCell>
-              <TableCell>
-                <Tag>Qualificação</Tag>
-              </TableCell>
-              <TableCell>Sem responsável</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+      <div className="space-y-3">
+        <FilterChip
+          label="Etapa: Em negociação"
+          onRemove={() => undefined}
+          removeLabel="Remover filtro Etapa"
+        />
+        <div className="overflow-hidden rounded-card border border-fio bg-branco">
+          <Table className="table-fixed">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10 px-1">
+                  <Checkbox
+                    aria-label="Selecionar todos os contatos desta página"
+                    checked
+                  />
+                </TableHead>
+                <TableHead className="w-52">Nome</TableHead>
+                <TableHead className="w-40">Etapa</TableHead>
+                <TableHead className="w-40">Responsável</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow aria-selected="true" data-state="selected">
+                <TableCell className="w-10 px-1">
+                  <Checkbox aria-label="Selecionar Maria Costa" checked />
+                </TableCell>
+                <TableCell className="font-semibold text-marinho">
+                  Maria Costa
+                </TableCell>
+                <TableCell>
+                  <Tag>Em negociação</Tag>
+                </TableCell>
+                <TableCell>João Silva</TableCell>
+              </TableRow>
+              <TableRow className="bg-linha-hover">
+                <TableCell className="w-10 px-1">
+                  <Checkbox aria-label="Selecionar Ana Lima" />
+                </TableCell>
+                <TableCell className="font-semibold text-marinho">
+                  Ana Lima
+                </TableCell>
+                <TableCell>
+                  <Tag>Qualificação</Tag>
+                </TableCell>
+                <TableCell>Sem responsável</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="w-10 px-1">
+                  <Checkbox aria-label="Selecionar Camila Teixeira" />
+                </TableCell>
+                <TableCell className="font-semibold text-marinho">
+                  Camila Teixeira
+                </TableCell>
+                <TableCell>
+                  <Tag>Lead</Tag>
+                </TableCell>
+                <TableCell>João Silva</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+          <TablePagination
+            nextHref="/contatos?pagina=2"
+            page={1}
+            previousHref="/contatos"
+            showingLabel="Mostrando 1–3 de 23"
+            totalPages={3}
+          />
+        </div>
       </div>
     </GallerySection>
   );

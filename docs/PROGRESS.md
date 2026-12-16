@@ -90,7 +90,7 @@ Section 1 is complete; the remaining UI review work is §2.
 4. UI-1c — page layout and disconnected banner.
 5. UI-1d — feedback states and accessibility baseline.
 6. [x] UI-2a — §2.1 login and §2.6 user menu.
-7. §2 Contatos.
+7. [x] UI-2b — §2.2 Contatos list.
 8. §2 Novo contato and Novo modelo.
 9. §2 Estoque.
 10. §2 Ajustes navigation, WhatsApp, and Loja.

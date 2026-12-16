@@ -32,6 +32,12 @@
       "design": "docs/design/06-contatos-e-listas.png"
     },
     {
+      "name": "contatos-lista-perdidos",
+      "route": "/contatos",
+      "resolve": "saved-list",
+      "design": "docs/design/06-contatos-e-listas.png"
+    },
+    {
       "name": "agenda",
       "route": "/agenda",
       "design": "docs/design/07-agenda.png"
