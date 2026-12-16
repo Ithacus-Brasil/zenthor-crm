@@ -25,6 +25,24 @@ afterEach(() => {
 });
 
 describe('SubNavLayout', () => {
+  it('uses the shared page padding in its content area', () => {
+    const { container } = render(
+      <SubNavLayout
+        groups={[]}
+        navigationLabel="Navegação"
+        title="Configurações"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    const content = container.querySelector('div.bg-fundo');
+
+    expect(content?.className).toContain('px-8');
+    expect(content?.className).toContain('pt-6');
+    expect(content?.className).toContain('pb-10');
+  });
+
   it('renders an optional icon before the title', () => {
     render(
       <SubNavLayout

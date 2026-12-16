@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { SubNavLayout } from '@/components/app/sub-nav-layout';
-import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
+import { PageContainer } from '@/components/app/page-container';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { visibleSettingsGroups } from '@/lib/settings/navigation';
 import { requireAccess } from '@/lib/auth/require-access';
@@ -12,16 +12,12 @@ export default async function SettingsLayout({
 
   return (
     <SubNavLayout
-      contentHeader={
-        <WhatsappDisconnectedBanner
-          canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
-        />
-      }
+      contentClassName="settings-content"
       groups={visibleSettingsGroups(user.permissions)}
       navigationLabel={ptBR.settings.nav.subnavLabel}
       title={ptBR.nav.ajustes}
     >
-      {children}
+      <PageContainer width="form">{children}</PageContainer>
     </SubNavLayout>
   );
 }

@@ -13,6 +13,7 @@ import {
   updateVariantAction,
   updateProductPriceAction,
 } from '@/app/(app)/estoque/actions';
+import { PageHeader } from '@/components/app/page-header';
 import { InventoryGallery } from '@/components/inventory/media-gallery';
 import { ProductForm } from '@/components/inventory/product-form';
 import { Button } from '@/components/ui/button';
@@ -618,45 +619,45 @@ export function ProductDetails({
 
   return (
     <div className="w-full space-y-6">
-      <nav
-        aria-label={ptBR.inventory.breadcrumb}
-        className="flex items-center gap-2 text-[13px] text-texto2"
-      >
-        <Link className="hover:text-marinho hover:underline" href="/estoque">
-          {ptBR.inventory.title}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span>{modelName}</span>
-      </nav>
-
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-page-title text-marinho">{modelName}</h1>
-          <Tag>
-            {productVariantsTotal(variants)} {ptBR.inventory.summary.units}
-          </Tag>
-          {!product.active ? <Tag>{ptBR.inventory.inactive}</Tag> : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {editable ? (
-            <ProductFichaDialog canEditPrice={canEditPrice} product={product} />
-          ) : null}
-          <Button
-            disabled={
-              !canEditPrice ||
-              parseInventoryPrice(price) === savedPrice ||
-              pricePending
-            }
-            form="product-price-form"
-            type="submit"
-            variant="primary"
-          >
-            {pricePending
-              ? ptBR.inventory.price.saving
-              : ptBR.inventory.price.save}
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        actions={
+          <>
+            {editable ? (
+              <ProductFichaDialog
+                canEditPrice={canEditPrice}
+                product={product}
+              />
+            ) : null}
+            <Button
+              disabled={
+                !canEditPrice ||
+                parseInventoryPrice(price) === savedPrice ||
+                pricePending
+              }
+              form="product-price-form"
+              type="submit"
+              variant="primary"
+            >
+              {pricePending
+                ? ptBR.inventory.price.saving
+                : ptBR.inventory.price.save}
+            </Button>
+          </>
+        }
+        breadcrumbs={[
+          { href: '/estoque', label: ptBR.inventory.title },
+          { label: modelName },
+        ]}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span>{modelName}</span>
+            <Tag>
+              {productVariantsTotal(variants)} {ptBR.inventory.summary.units}
+            </Tag>
+            {!product.active ? <Tag>{ptBR.inventory.inactive}</Tag> : null}
+          </span>
+        }
+      />
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
