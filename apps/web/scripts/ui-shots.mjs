@@ -56,6 +56,10 @@ async function hideNextDevIndicator(page) {
 }
 
 async function resolveDynamicRoute(page, route) {
+  if (route.openUserMenu) {
+    await page.getByRole('button', { name: 'Menu do usuário' }).click();
+  }
+
   if (route.resolve === 'first-contact') {
     const link = page.locator('tbody tr a[href^="/contatos/"]').first();
     await link.waitFor({ state: 'visible' });
@@ -93,8 +97,8 @@ async function openRoute(page, route, baseUrl) {
   await page.goto(new URL(route.route, baseUrl).toString(), {
     waitUntil: 'networkidle',
   });
-  await resolveDynamicRoute(page, route);
   await hideNextDevIndicator(page);
+  await resolveDynamicRoute(page, route);
   await waitForVisualReadiness(page);
 }
 
@@ -105,7 +109,7 @@ async function login(context, baseUrl, email, password) {
     waitUntil: 'networkidle',
   });
   await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel('Senha').fill(password);
+  await page.locator('#password').fill(password);
   await Promise.all([
     page.waitForURL((url) => url.pathname !== '/login'),
     page.getByRole('button', { name: 'Entrar' }).click(),

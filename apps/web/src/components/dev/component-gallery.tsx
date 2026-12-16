@@ -5,6 +5,9 @@ import type { ReactNode } from 'react';
 import {
   Box,
   CalendarDays,
+  CheckCheck,
+  KeyRound,
+  LogOut,
   MessageCircle,
   Plus,
   SearchX,
@@ -38,6 +41,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field, FormGrid } from '@/components/ui/field';
 import { ForceState } from '@/components/dev/force-state';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { LeadCard } from '@/components/ui/lead-card';
 import { InfoStrip, Modal } from '@/components/ui/modal';
@@ -310,6 +314,149 @@ function FieldGallery() {
             <CurrencyInput onValueChange={setPrice} value={price} />
           </Field>
         </FormGrid>
+      </div>
+    </GallerySection>
+  );
+}
+
+function LoginGallery() {
+  return (
+    <GallerySection id="gallery-login" title="Login · §2.1">
+      <div className="max-w-3xl rounded-card border border-fio bg-branco p-4">
+        <div className="mb-4 max-w-xl">
+          <Field label="E-mail" required>
+            <Input defaultValue="ana@example.test" type="email" />
+          </Field>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <StateCard label="Senha oculta">
+            <Field label="Senha" required>
+              <PasswordInput
+                defaultValue="SenhaExemplo123"
+                id="gallery-password-hidden"
+              />
+            </Field>
+          </StateCard>
+          <StateCard label="Senha visível">
+            <Field label="Senha" required>
+              <PasswordInput
+                defaultValue="SenhaExemplo123"
+                id="gallery-password-visible"
+                initiallyVisible
+              />
+            </Field>
+          </StateCard>
+        </div>
+      </div>
+    </GallerySection>
+  );
+}
+
+const userMenuGalleryNotifications = [
+  {
+    body: 'Paulo está pronto para atendimento.',
+    title: 'Novo lead encaminhado',
+    time: 'há 2 min',
+  },
+  {
+    body: 'A revisão do estoque está agendada para amanhã.',
+    title: 'Lembrete de tarefa',
+    time: 'há 18 min',
+  },
+];
+
+function UserMenuGallery() {
+  return (
+    <GallerySection id="gallery-user-menu" title="Menu do usuário · §2.6">
+      <div
+        aria-label="Menu do usuário"
+        className="w-[340px] max-w-full overflow-hidden rounded-card border border-fio bg-branco shadow-floating"
+        role="menu"
+      >
+        <div className="border-b border-fio px-4 py-3">
+          <p className="text-body font-semibold text-marinho">Ana Costa</p>
+          <p
+            className="truncate text-meta text-texto2"
+            title="ana@example.test"
+          >
+            ana@example.test
+          </p>
+          <p className="text-meta text-texto2">Vendedora</p>
+        </div>
+        <section
+          aria-label="Notificações"
+          className="border-b border-fio px-2 py-3"
+        >
+          <div className="flex items-center justify-between gap-3 px-2 pb-2">
+            <h3 className="text-body font-semibold text-marinho">
+              Notificações
+            </h3>
+            <span className="rounded-full bg-fundo px-2 py-0.5 text-meta font-medium text-texto2">
+              2
+            </span>
+          </div>
+          <ul className="max-h-64 space-y-1 overflow-y-auto">
+            {userMenuGalleryNotifications.map((notification) => (
+              <li key={notification.title}>
+                <button
+                  className="flex w-full items-start gap-3 rounded-control px-2 py-2 text-left hover:bg-fundo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                  role="menuitem"
+                  type="button"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body font-semibold text-marinho">
+                      {notification.title}
+                    </span>
+                    <span className="mt-0.5 block line-clamp-2 text-meta text-texto2">
+                      {notification.body}
+                    </span>
+                    <span className="mt-1 block text-meta text-texto2">
+                      {notification.time}
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 size-2 shrink-0 rounded-full bg-alerta"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            className="mt-2 h-9 w-full justify-start px-2 text-body"
+            iconLeft={CheckCheck}
+            role="menuitem"
+            type="button"
+            variant="ghost"
+          >
+            Marcar todas como lidas
+          </Button>
+        </section>
+        <div className="p-2">
+          <Button
+            className="h-9 w-full justify-start px-2 text-body"
+            iconLeft={KeyRound}
+            role="menuitem"
+            type="button"
+            variant="ghost"
+          >
+            Alterar senha
+          </Button>
+          <div
+            aria-orientation="horizontal"
+            className="my-1 border-t border-fio"
+            role="separator"
+          />
+          <Button
+            className="h-9 w-full justify-start px-2 text-body"
+            iconLeft={LogOut}
+            role="menuitem"
+            type="button"
+            variant="ghost"
+          >
+            Sair
+          </Button>
+        </div>
       </div>
     </GallerySection>
   );
@@ -995,6 +1142,8 @@ export function ComponentGallery() {
       <ButtonGallery />
       <InputGallery />
       <FieldGallery />
+      <LoginGallery />
+      <UserMenuGallery />
       <SelectGallery />
       <TextareaGallery />
       <CheckboxGallery />

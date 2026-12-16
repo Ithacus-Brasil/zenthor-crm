@@ -81,6 +81,12 @@
       "auth": false
     },
     {
+      "name": "user-menu",
+      "route": "/conversas",
+      "design": "docs/design/00-componentes.png",
+      "openUserMenu": true
+    },
+    {
       "name": "ajustes",
       "route": "/ajustes"
     },

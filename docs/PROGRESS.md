@@ -89,7 +89,7 @@ Section 1 is complete; the remaining UI review work is §2.
 3. UI-1b — sidebar, navigation, and logo.
 4. UI-1c — page layout and disconnected banner.
 5. UI-1d — feedback states and accessibility baseline.
-6. §2 login and user menu.
+6. [x] UI-2a — §2.1 login and §2.6 user menu.
 7. §2 Contatos.
 8. §2 Novo contato and Novo modelo.
 9. §2 Estoque.
