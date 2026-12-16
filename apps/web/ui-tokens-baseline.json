@@ -292,10 +292,6 @@
       "arbitrary": 5,
       "hex": 0
     },
-    "src/components/ui/button.tsx": {
-      "arbitrary": 1,
-      "hex": 0
-    },
     "src/components/ui/checkbox.tsx": {
       "arbitrary": 3,
       "hex": 0
@@ -349,7 +345,7 @@
       "hex": 0
     },
     "src/components/ui/toggle.tsx": {
-      "arbitrary": 5,
+      "arbitrary": 2,
       "hex": 0
     },
     "src/components/visits/contact-next-visit-card.tsx": {
