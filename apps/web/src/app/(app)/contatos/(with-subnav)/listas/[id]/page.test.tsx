@@ -18,7 +18,13 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/contatos/listas/770e8400-e29b-41d4-a716-446655440000',
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+  }),
+  useSearchParams: () => new URLSearchParams(),
   notFound: vi.fn(),
 }));
 vi.mock('@/lib/auth/current-user', () => ({
