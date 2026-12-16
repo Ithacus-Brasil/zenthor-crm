@@ -412,12 +412,14 @@ function VariantStockRow({
 
         if (!result?.ok) {
           notify.error(result?.error ?? ptBR.inventory.colors.error);
+          router.refresh();
           return;
         }
         notify.success(ptBR.inventory.colors.saved);
         router.refresh();
       } catch {
         notify.error(ptBR.inventory.colors.error);
+        router.refresh();
       }
     });
   }
