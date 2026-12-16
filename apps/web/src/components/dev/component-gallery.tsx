@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { LoaderCircle, Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,9 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
+import { CurrencyInput } from '@/components/ui/currency-input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field, FormGrid } from '@/components/ui/field';
 import { ForceState } from '@/components/dev/force-state';
 import { Input } from '@/components/ui/input';
 import { KpiCard } from '@/components/ui/kpi-card';
@@ -23,6 +26,11 @@ import { LeadCard } from '@/components/ui/lead-card';
 import { InfoStrip, Modal } from '@/components/ui/modal';
 import { RadioCard } from '@/components/ui/radio-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import {
+  CardSkeleton,
+  Skeleton,
+  TableSkeleton,
+} from '@/components/ui/skeleton';
 import {
   Select,
   SelectContent,
@@ -40,7 +48,10 @@ import {
 } from '@/components/ui/table';
 import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip } from '@/components/ui/tooltip';
 import { Toggle } from '@/components/ui/toggle';
+import { cn } from '@/lib/utils';
+import { notify } from '@/lib/notify';
 
 type GallerySectionProps = {
   children: ReactNode;
@@ -75,19 +86,17 @@ function StateCard({ children, label }: StateCardProps) {
 
 const buttonVariants = [
   { label: 'Primary', value: 'primary' },
-  { label: 'Default', value: 'default' },
   { label: 'Secondary', value: 'secondary' },
-  { label: 'Outline', value: 'outline' },
   { label: 'Ghost', value: 'ghost' },
   { label: 'Destructive', value: 'destructive' },
+  { label: 'Destructive solid', value: 'destructive-solid' },
   { label: 'Link', value: 'link' },
 ] as const;
 
 const buttonSizes = [
-  { label: 'Default', value: 'default' },
   { label: 'Small', value: 'sm' },
+  { label: 'Medium', value: 'md' },
   { label: 'Large', value: 'lg' },
-  { label: 'Icon', value: 'icon' },
 ] as const;
 
 const buttonStates = [
@@ -115,29 +124,16 @@ function ButtonGallery() {
                   <h4 className="text-meta">{size.label}</h4>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
                     {buttonStates.map((state) => {
-                      const isIcon = size.value === 'icon';
                       const isLoading = state.value === 'loading';
                       const control = (
                         <Button
-                          aria-label={
-                            isIcon
-                              ? `${variant.label} ${state.label}`
-                              : undefined
-                          }
-                          disabled={state.value === 'disabled' || isLoading}
+                          disabled={state.value === 'disabled'}
+                          iconLeft={Plus}
+                          loading={isLoading}
                           size={size.value}
                           variant={variant.value}
                         >
-                          {isLoading ? (
-                            <LoaderCircle
-                              aria-hidden="true"
-                              className={isLoading ? 'animate-spin' : undefined}
-                              size={16}
-                            />
-                          ) : isIcon ? (
-                            <Plus aria-hidden="true" size={16} />
-                          ) : null}
-                          {isIcon ? null : 'Salvar'}
+                          {variant.value === 'link' ? 'Ver detalhes' : 'Salvar'}
                         </Button>
                       );
                       const forcedControl =
@@ -161,6 +157,21 @@ function ButtonGallery() {
             </div>
           </article>
         ))}
+        <article className="space-y-4 rounded-card border border-fio bg-branco p-4">
+          <h3 className="text-label">Icon-only · Tooltip</h3>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {buttonSizes.map((size) => (
+              <StateCard key={size.value} label={size.label}>
+                <Button
+                  aria-label={`Adicionar · ${size.label}`}
+                  iconOnly={Plus}
+                  size={size.value}
+                  variant="secondary"
+                />
+              </StateCard>
+            ))}
+          </div>
+        </article>
       </div>
     </GallerySection>
   );
@@ -203,12 +214,21 @@ function InputGallery() {
       ),
     },
     {
+      label: 'Read-only',
+      control: (
+        <Input
+          aria-label="Input somente leitura"
+          defaultValue="Somente leitura"
+          readOnly
+        />
+      ),
+    },
+    {
       label: 'Error',
       control: (
         <Input
           aria-invalid="true"
           aria-label="Input com erro"
-          className="border-alerta"
           defaultValue="Valor inválido"
         />
       ),
@@ -228,6 +248,35 @@ function InputGallery() {
   );
 }
 
+function FieldGallery() {
+  const [price, setPrice] = useState('1250,00');
+
+  return (
+    <GallerySection id="gallery-field" title="Field / FormGrid · §1.4">
+      <div className="rounded-card border border-fio bg-branco p-4">
+        <FormGrid>
+          <Field
+            helper="Use o nome completo do contato."
+            label="Nome da cliente"
+            required
+          >
+            <Input placeholder="Nome e sobrenome" />
+          </Field>
+          <Field error="Informe um e-mail válido." label="E-mail" required>
+            <Input defaultValue="maria@exemplo" />
+          </Field>
+          <Field helper="Código do país e DDD." label="Telefone">
+            <Input placeholder="11 99999-9999" prefix="+55" suffix="BR" />
+          </Field>
+          <Field helper="Informe o preço de venda." label="Preço" required>
+            <CurrencyInput onValueChange={setPrice} value={price} />
+          </Field>
+        </FormGrid>
+      </div>
+    </GallerySection>
+  );
+}
+
 function SelectSample({ state }: { state: string }) {
   const isError = state === 'Error';
   const isPlaceholder = state === 'Placeholder';
@@ -236,11 +285,7 @@ function SelectSample({ state }: { state: string }) {
       defaultValue={isPlaceholder ? undefined : 'urbana'}
       disabled={state === 'Disabled'}
     >
-      <SelectTrigger
-        aria-invalid={isError}
-        aria-label={`Select ${state}`}
-        className={isError ? 'border-alerta' : undefined}
-      >
+      <SelectTrigger aria-invalid={isError} aria-label={`Select ${state}`}>
         <SelectValue placeholder="Selecione um modelo" />
       </SelectTrigger>
       <SelectContent>
@@ -329,12 +374,21 @@ function TextareaGallery() {
       ),
     },
     {
+      label: 'Read-only',
+      control: (
+        <Textarea
+          aria-label="Textarea somente leitura"
+          defaultValue="Este conteúdo não pode ser alterado."
+          readOnly
+        />
+      ),
+    },
+    {
       label: 'Error',
       control: (
         <Textarea
           aria-invalid="true"
           aria-label="Textarea com erro"
-          className="border-alerta"
           defaultValue="Valor inválido"
         />
       ),
@@ -357,7 +411,7 @@ function TextareaGallery() {
 function CheckboxGallery() {
   return (
     <GallerySection id="gallery-checkbox" title="Checkbox · §1.4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StateCard label="Unchecked">
           <Checkbox aria-label="Checkbox desmarcado" />
         </StateCard>
@@ -366,6 +420,11 @@ function CheckboxGallery() {
         </StateCard>
         <StateCard label="Disabled">
           <Checkbox aria-label="Checkbox desabilitado" disabled />
+        </StateCard>
+        <StateCard label="Focus-visible">
+          <ForceState state="focus">
+            <Checkbox aria-label="Checkbox em foco" />
+          </ForceState>
         </StateCard>
       </div>
     </GallerySection>
@@ -386,6 +445,11 @@ function ToggleGallery() {
         </StateCard>
         <StateCard label="Disabled">
           <Toggle aria-label="Toggle desabilitado" disabled />
+        </StateCard>
+        <StateCard label="Focus-visible">
+          <ForceState state="focus">
+            <Toggle aria-label="Toggle em foco" />
+          </ForceState>
         </StateCard>
         <StateCard label="Segmented control">
           <SegmentedControl
@@ -594,6 +658,120 @@ function ModalGallery() {
   );
 }
 
+function TooltipGallery() {
+  return (
+    <GallerySection id="gallery-tooltip" title="Tooltip · §1.2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StateCard label="Forçado aberto · direita">
+          <Tooltip content="Informações adicionais" open side="right">
+            <Button variant="secondary">Passe o mouse</Button>
+          </Tooltip>
+        </StateCard>
+        <StateCard label="Forçado aberto · topo">
+          <Tooltip content="Ajuda contextual" open side="top">
+            <Button variant="ghost">Ajuda</Button>
+          </Tooltip>
+        </StateCard>
+      </div>
+    </GallerySection>
+  );
+}
+
+function ToastPreview({
+  description,
+  status,
+  title,
+}: {
+  description: string;
+  status: 'error' | 'success';
+  title: string;
+}) {
+  return (
+    <div
+      aria-label={status === 'error' ? 'Toast de erro' : 'Toast de sucesso'}
+      className={cn(
+        'flex w-full max-w-90 items-center gap-2 rounded-card border border-fio bg-branco p-4 shadow-floating',
+        status === 'success'
+          ? 'border-l-4 border-l-verde'
+          : 'border-l-4 border-l-alerta',
+      )}
+      role={status === 'error' ? 'alert' : 'status'}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-sm font-semibold leading-5 text-marinho">{title}</p>
+        <p className="text-section-subtitle text-texto2">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function ToastGallery() {
+  return (
+    <GallerySection id="gallery-toast" title="Toast · §1.8">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <StateCard label="Success">
+          <ToastPreview
+            description="O contato foi atualizado."
+            status="success"
+            title="Alterações salvas"
+          />
+        </StateCard>
+        <StateCard label="Error">
+          <ToastPreview
+            description="Não foi possível salvar as alterações."
+            status="error"
+            title="Erro ao salvar"
+          />
+        </StateCard>
+      </div>
+      <Button
+        onClick={() =>
+          notify.success(
+            'Alterações salvas',
+            'Toast disparado pela API compartilhada.',
+          )
+        }
+        variant="secondary"
+      >
+        Disparar toast real
+      </Button>
+    </GallerySection>
+  );
+}
+
+function SkeletonGallery() {
+  return (
+    <GallerySection id="gallery-skeleton" title="Skeleton · §1.8">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <StateCard label="Tabela">
+          <TableSkeleton columns={4} />
+        </StateCard>
+        <StateCard label="Card">
+          <CardSkeleton />
+        </StateCard>
+        <StateCard label="Linha">
+          <Skeleton className="h-4 w-1/2" />
+        </StateCard>
+      </div>
+    </GallerySection>
+  );
+}
+
+function EmptyStateGallery() {
+  return (
+    <GallerySection id="gallery-empty-state" title="Empty state · §1.8">
+      <div className="rounded-card border border-fio bg-branco">
+        <EmptyState
+          action={<Button variant="secondary">Adicionar contato</Button>}
+          description="Cadastre o primeiro contato para iniciar o atendimento."
+          icon={Search}
+          title="Nenhum contato encontrado"
+        />
+      </div>
+    </GallerySection>
+  );
+}
+
 function PlaceholderGallerySection({
   id,
   title,
@@ -617,10 +795,15 @@ export function ComponentGallery() {
     <div className="space-y-10">
       <ButtonGallery />
       <InputGallery />
+      <FieldGallery />
       <SelectGallery />
       <TextareaGallery />
       <CheckboxGallery />
       <ToggleGallery />
+      <TooltipGallery />
+      <ToastGallery />
+      <SkeletonGallery />
+      <EmptyStateGallery />
       <TagGallery />
       <BadgeGallery />
       <AvatarGallery />
@@ -628,29 +811,9 @@ export function ComponentGallery() {
       <CardGallery />
       <ModalGallery />
       <PlaceholderGallerySection
-        id="gallery-toast"
-        text="Ainda não existe · §1.8"
-        title="Toast · §1.8"
-      />
-      <PlaceholderGallerySection
-        id="gallery-empty-state"
-        text="Ainda não existe · §1.8"
-        title="Empty state · §1.8"
-      />
-      <PlaceholderGallerySection
         id="gallery-sidebar-item"
         text="Ainda não existe · §1.2"
         title="Sidebar item · §1.2"
-      />
-      <PlaceholderGallerySection
-        id="gallery-skeleton"
-        text="Ainda não existe · §1.8"
-        title="Skeleton · §1.8"
-      />
-      <PlaceholderGallerySection
-        id="gallery-tooltip"
-        text="Ainda não existe · §1.2"
-        title="Tooltip · §1.2"
       />
     </div>
   );

@@ -47,6 +47,10 @@
       "design": "docs/design/09-estoque.png"
     },
     {
+      "name": "estoque-novo",
+      "route": "/estoque/novo"
+    },
+    {
       "name": "estoque-modelo",
       "route": "/estoque",
       "resolve": "first-model",
