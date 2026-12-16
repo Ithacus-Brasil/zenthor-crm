@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisitDetails } from './visit-details';
 import type { AgendaVisit } from '@/lib/agenda/page-data';

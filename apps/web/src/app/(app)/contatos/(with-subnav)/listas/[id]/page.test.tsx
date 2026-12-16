@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ComponentProps } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SavedListPage from './page';
 

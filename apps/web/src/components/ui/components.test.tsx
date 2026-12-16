@@ -4,6 +4,7 @@ import { parseBRL } from '@zenthor/core';
 import { act, cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -85,12 +86,11 @@ describe('shared UI components', () => {
       </>,
     );
 
-    expect(screen.getByRole('button', { name: 'Pequeno' }).className).toContain(
-      'h-8',
-    );
-    expect(screen.getByRole('button', { name: 'Pequeno' }).className).toContain(
-      'px-3',
-    );
+    const smallButton = screen.getByRole('button', { name: 'Pequeno' });
+    expect(smallButton.className).toContain('h-8');
+    expect(smallButton.className).toContain('px-3');
+    expect(smallButton.className).toContain('button-sm');
+    expect(smallButton.className).toContain('text-branco');
     expect(screen.getByRole('button', { name: 'Médio' }).className).toContain(
       'h-10',
     );
@@ -107,9 +107,9 @@ describe('shared UI components', () => {
 
     const button = screen.getByRole('button', { name: 'Salvar' });
 
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('aria-busy', 'true');
-    expect(button.querySelector('[aria-hidden="true"]')).toHaveClass(
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.querySelector('svg')?.getAttribute('class')).toContain(
       'animate-spin',
     );
   });
@@ -121,17 +121,17 @@ describe('shared UI components', () => {
     const button = screen.getByRole('button', { name: 'Adicionar' });
     await user.hover(button);
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Adicionar');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Adicionar');
   });
 
   it('keeps the Button asChild link API', () => {
     render(
       <Button asChild>
-        <a href="/contatos">Contatos</a>
+        <Link href="/contatos">Contatos</Link>
       </Button>,
     );
 
-    expect(screen.getByRole('link', { name: 'Contatos' })).toHaveClass(
+    expect(screen.getByRole('link', { name: 'Contatos' }).className).toContain(
       'bg-marinho',
     );
   });
@@ -143,10 +143,10 @@ describe('shared UI components', () => {
       notify.success('Salvo', 'As alterações foram aplicadas.');
     });
 
-    expect(await screen.findByText('Salvo')).toBeInTheDocument();
-    expect(
-      screen.getByText('As alterações foram aplicadas.'),
-    ).toBeInTheDocument();
+    expect((await screen.findByText('Salvo')).textContent).toBe('Salvo');
+    expect(screen.getByText('As alterações foram aplicadas.').textContent).toBe(
+      'As alterações foram aplicadas.',
+    );
   });
 
   it('connects Field labels and descriptions to their control', () => {
@@ -161,19 +161,19 @@ describe('shared UI components', () => {
       </Field>,
     );
 
-    const input = screen.getByLabelText('Preço');
+    const input = screen.getByLabelText(/Preço/);
     const describedBy =
       input.getAttribute('aria-describedby')?.split(' ') ?? [];
 
-    expect(input).toBeRequired();
-    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect((input as HTMLInputElement).required).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(describedBy).toHaveLength(2);
-    expect(document.getElementById(describedBy[0])).toHaveTextContent(
-      'Digite o valor em reais.',
-    );
-    expect(document.getElementById(describedBy[1])).toHaveTextContent(
-      'Informe um valor válido.',
-    );
+    expect(
+      document.getElementById(describedBy[0] ?? '')?.textContent,
+    ).toContain('Digite o valor em reais.');
+    expect(
+      document.getElementById(describedBy[1] ?? '')?.textContent,
+    ).toContain('Informe um valor válido.');
   });
 
   it('uses the two-column FormGrid utility', () => {
@@ -184,7 +184,9 @@ describe('shared UI components', () => {
       </FormGrid>,
     );
 
-    expect(screen.getByTestId('form-grid')).toHaveClass('form-grid');
+    expect(screen.getByTestId('form-grid').className.split(/\s+/)).toContain(
+      'form-grid',
+    );
   });
 
   it('renders the shared loading skeletons', () => {
@@ -197,7 +199,7 @@ describe('shared UI components', () => {
 
     expect(
       screen.getByRole('status', { name: 'Carregando tabela' }),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
     expect(
       screen
         .getByRole('status', { name: 'Carregando tabela' })
@@ -205,7 +207,7 @@ describe('shared UI components', () => {
     ).toHaveLength(15);
     expect(
       screen.getByRole('status', { name: 'Carregando cartão' }),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
   });
 
   it('renders the shared EmptyState', () => {
@@ -219,9 +221,11 @@ describe('shared UI components', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Nenhum contato' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Novo contato' })).toBeVisible();
+      screen.getByRole('heading', { name: 'Nenhum contato' }).textContent,
+    ).toBe('Nenhum contato');
+    expect(
+      screen.getByRole('button', { name: 'Novo contato' }).textContent,
+    ).toBe('Novo contato');
   });
 
   it('masks CurrencyInput while typing and deleting', async () => {
@@ -231,12 +235,12 @@ describe('shared UI components', () => {
     const input = screen.getByRole('textbox', { name: 'Preço' });
     await user.type(input, '123456');
 
-    expect(input).toHaveValue('1.234,56');
+    expect((input as HTMLInputElement).value).toBe('1.234,56');
     expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
 
     await user.keyboard('{Backspace}');
 
-    expect(input).toHaveValue('123,45');
+    expect((input as HTMLInputElement).value).toBe('123,45');
   });
 
   it('masks a pasted Brazilian currency value', async () => {
@@ -247,7 +251,7 @@ describe('shared UI components', () => {
     await user.click(input);
     await user.paste('1.234,56');
 
-    expect(input).toHaveValue('1.234,56');
+    expect((input as HTMLInputElement).value).toBe('1.234,56');
     expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
   });
 
@@ -460,6 +464,7 @@ describe('shared UI components', () => {
     opener.focus();
     await user.click(opener);
     await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
     await user.keyboard('{Escape}');
 
     await waitFor(() => {

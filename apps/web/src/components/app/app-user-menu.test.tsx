@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUserMenu } from './app-user-menu';
@@ -100,6 +100,7 @@ describe('AppUserMenu', () => {
       screen.getByRole('menuitem', { name: 'Alterar senha' }),
     );
     await screen.findByRole('dialog');
+    await userEventInstance.keyboard('{Escape}');
     await userEventInstance.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

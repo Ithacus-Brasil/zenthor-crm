@@ -241,9 +241,11 @@ describe('TasksClient', () => {
     expect(metaText).toContain(
       'Mariana Costa · Zenthor ZTX Pro · em negociação',
     );
-    expect(messageButton.className).toContain('px-4 py-2.5');
+    expect(messageButton.className).toContain('h-10');
+    expect(messageButton.className).toContain('px-4');
     expect(messageButton.querySelector('svg')).toBeNull();
-    expect(contactLink.className).toContain('px-4 py-2.5');
+    expect(contactLink.className).toContain('h-10');
+    expect(contactLink.className).toContain('px-4');
     expect(contactLink.querySelector('svg')).toBeNull();
   });
 

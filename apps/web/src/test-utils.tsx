@@ -10,12 +10,13 @@ type TestWrapperProps = {
 
 function render(ui: ReactNode, options?: RenderOptions) {
   const UserWrapper = options?.wrapper;
-  const { wrapper: _wrapper, ...renderOptions } = options ?? {};
+  const renderOptions = { ...options };
+  delete renderOptions.wrapper;
 
   function TestWrapper({ children }: TestWrapperProps) {
     return (
       <TooltipProvider>
-        {UserWrapper ? createElement(UserWrapper, { children }) : children}
+        {UserWrapper ? createElement(UserWrapper, null, children) : children}
       </TooltipProvider>
     );
   }

@@ -361,7 +361,8 @@ describe('ContactRecord header actions', () => {
       screen.getByRole('button', { name: 'Marcar como perdido' }),
       screen.getByRole('button', { name: 'Marcar como ganho' }),
     ]) {
-      expect(action.className).toContain('py-2.5');
+      expect(action.className).toContain('h-10');
+      expect(action.className).toContain('px-4');
     }
   });
 
