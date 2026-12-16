@@ -15,6 +15,7 @@ import {
   createProductAction,
   updateProductAction,
 } from '@/app/(app)/estoque/actions';
+import type { FormActionState } from '@/lib/forms';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type Product = Tables<'products'>;
@@ -34,6 +35,7 @@ function Field({
   min,
   max,
   inputMode,
+  error,
 }: {
   label: string;
   name: string;
@@ -45,11 +47,16 @@ function Field({
   min?: number;
   max?: number;
   inputMode?: 'decimal' | 'numeric';
+  error?: string;
 }) {
+  const errorId = `${name}-error`;
+
   return (
     <div className="space-y-2">
       <Label htmlFor={name}>{label}</Label>
       <Input
+        aria-describedby={error ? errorId : undefined}
+        aria-invalid={error ? true : undefined}
         defaultValue={defaultValue ?? ''}
         disabled={disabled}
         id={name}
@@ -61,8 +68,41 @@ function Field({
         step={step}
         type={type}
       />
+      {error ? (
+        <p className="text-meta text-alerta" id={errorId} role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+function fieldErrorProps(
+  fieldName: string,
+  fieldErrors: NonNullable<FormActionState>['fieldErrors'],
+) {
+  return fieldErrors?.[fieldName]?.[0]
+    ? {
+        'aria-describedby': `${fieldName}-error`,
+        'aria-invalid': true as const,
+      }
+    : {};
+}
+
+function FieldError({
+  fieldName,
+  fieldErrors,
+}: {
+  fieldName: string;
+  fieldErrors: NonNullable<FormActionState>['fieldErrors'];
+}) {
+  const error = fieldErrors?.[fieldName]?.[0];
+
+  return error ? (
+    <p className="text-meta text-alerta" id={`${fieldName}-error`} role="alert">
+      {error}
+    </p>
+  ) : null;
 }
 
 function Group({
@@ -134,6 +174,7 @@ export function ProductForm({
     ? updateProductAction.bind(null, product.id)
     : createProductAction;
   const [state, onSubmit, pending] = useFormAction(action);
+  const fieldErrors = state?.fieldErrors;
   const internalFormRef = useRef<HTMLFormElement>(null);
   const initialFormSnapshot = useRef<string | null>(null);
   const trackedFormRef = formRef ?? internalFormRef;
@@ -162,6 +203,16 @@ export function ProductForm({
     onSaved?.();
   }, [onDirtyChange, onSaved, state, trackedFormRef]);
 
+  useEffect(() => {
+    if (!fieldErrors) return;
+    const firstInvalid = trackedFormRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (!firstInvalid) return;
+    firstInvalid.focus();
+    firstInvalid.scrollIntoView({ block: 'center' });
+  }, [fieldErrors, trackedFormRef]);
+
   function onChange(event: ChangeEvent<HTMLFormElement>) {
     if (!onDirtyChange) return;
     const currentSnapshot = formSnapshot(event.currentTarget);
@@ -189,6 +240,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.brand}
           disabled={fieldsDisabled}
+          error={fieldErrors?.brand?.[0]}
           label={ptBR.inventory.fields.brand}
           name="brand"
           required
@@ -196,6 +248,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.model}
           disabled={fieldsDisabled}
+          error={fieldErrors?.model?.[0]}
           label={ptBR.inventory.fields.model}
           name="model"
           required
@@ -203,12 +256,14 @@ export function ProductForm({
         <Field
           defaultValue={product?.version}
           disabled={fieldsDisabled}
+          error={fieldErrors?.version?.[0]}
           label={ptBR.inventory.fields.version}
           name="version"
         />
         <Field
           defaultValue={product?.year}
           disabled={fieldsDisabled}
+          error={fieldErrors?.year?.[0]}
           inputMode="numeric"
           label={ptBR.inventory.fields.year}
           max={2100}
@@ -226,6 +281,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.power_w}
           disabled={fieldsDisabled}
+          error={fieldErrors?.power_w?.[0]}
           inputMode="numeric"
           label={ptBR.inventory.fields.power}
           min={1}
@@ -236,6 +292,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.top_speed_kmh}
           disabled={fieldsDisabled}
+          error={fieldErrors?.top_speed_kmh?.[0]}
           inputMode="numeric"
           label={ptBR.inventory.fields.topSpeed}
           min={1}
@@ -246,6 +303,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.range_km}
           disabled={fieldsDisabled}
+          error={fieldErrors?.range_km?.[0]}
           inputMode="numeric"
           label={ptBR.inventory.fields.range}
           min={1}
@@ -259,6 +317,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.battery_voltage_v}
           disabled={fieldsDisabled}
+          error={fieldErrors?.battery_voltage_v?.[0]}
           inputMode="decimal"
           label={ptBR.inventory.fields.batteryVoltage}
           min={0.1}
@@ -269,6 +328,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.battery_capacity_ah}
           disabled={fieldsDisabled}
+          error={fieldErrors?.battery_capacity_ah?.[0]}
           inputMode="decimal"
           label={ptBR.inventory.fields.batteryCapacity}
           min={0.1}
@@ -279,12 +339,14 @@ export function ProductForm({
         <Field
           defaultValue={product?.battery_type}
           disabled={fieldsDisabled}
+          error={fieldErrors?.battery_type?.[0]}
           label={ptBR.inventory.fields.batteryType}
           name="battery_type"
         />
         <Field
           defaultValue={product?.charge_time}
           disabled={fieldsDisabled}
+          error={fieldErrors?.charge_time?.[0]}
           label={ptBR.inventory.fields.chargeTime}
           name="charge_time"
         />
@@ -293,6 +355,7 @@ export function ProductForm({
             {ptBR.inventory.fields.batteryRemovable}
           </Label>
           <select
+            {...fieldErrorProps('battery_removable', fieldErrors)}
             className="flex h-10 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
             defaultValue={removableValue}
             disabled={fieldsDisabled}
@@ -303,6 +366,7 @@ export function ProductForm({
             <option value="true">{ptBR.inventory.fields.yes}</option>
             <option value="false">{ptBR.inventory.fields.no}</option>
           </select>
+          <FieldError fieldErrors={fieldErrors} fieldName="battery_removable" />
         </div>
       </Group>
 
@@ -313,24 +377,28 @@ export function ProductForm({
         <Field
           defaultValue={product?.wheel_size}
           disabled={fieldsDisabled}
+          error={fieldErrors?.wheel_size?.[0]}
           label={ptBR.inventory.fields.wheelSize}
           name="wheel_size"
         />
         <Field
           defaultValue={product?.brakes}
           disabled={fieldsDisabled}
+          error={fieldErrors?.brakes?.[0]}
           label={ptBR.inventory.fields.brakes}
           name="brakes"
         />
         <Field
           defaultValue={product?.suspension}
           disabled={fieldsDisabled}
+          error={fieldErrors?.suspension?.[0]}
           label={ptBR.inventory.fields.suspension}
           name="suspension"
         />
         <Field
           defaultValue={product?.dashboard}
           disabled={fieldsDisabled}
+          error={fieldErrors?.dashboard?.[0]}
           label={ptBR.inventory.fields.dashboard}
           name="dashboard"
         />
@@ -350,7 +418,9 @@ export function ProductForm({
             disabled={fieldsDisabled}
             id="included_items"
             name="included_items"
+            {...fieldErrorProps('included_items', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="included_items" />
         </div>
       </Group>
 
@@ -368,11 +438,14 @@ export function ProductForm({
             disabled={fieldsDisabled}
             id="description"
             name="description"
+            {...fieldErrorProps('description', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="description" />
         </div>
         <Field
           defaultValue={product?.video_url}
           disabled={fieldsDisabled}
+          error={fieldErrors?.video_url?.[0]}
           label={ptBR.inventory.fields.videoUrl}
           name="video_url"
           type="url"
@@ -388,6 +461,7 @@ export function ProductForm({
           <div className="space-y-2">
             <Label htmlFor="price">{ptBR.inventory.fields.price}</Label>
             <Input
+              {...fieldErrorProps('price', fieldErrors)}
               defaultValue={
                 product?.price === null || product?.price === undefined
                   ? ''
@@ -399,6 +473,7 @@ export function ProductForm({
               name="price"
               type="text"
             />
+            <FieldError fieldErrors={fieldErrors} fieldName="price" />
             {!canEditPrice ? (
               <p className="text-xs text-texto2">
                 {ptBR.inventory.pricePermissionHint}
@@ -409,6 +484,7 @@ export function ProductForm({
         <Field
           defaultValue={product?.default_payment_condition}
           disabled={fieldsDisabled}
+          error={fieldErrors?.default_payment_condition?.[0]}
           label={ptBR.inventory.fields.defaultPaymentCondition}
           name="default_payment_condition"
         />

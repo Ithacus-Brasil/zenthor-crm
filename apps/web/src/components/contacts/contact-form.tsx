@@ -99,6 +99,34 @@ function productLabel(product: ContactFormProduct) {
     .join(' ');
 }
 
+function fieldErrorProps(
+  fieldName: string,
+  fieldErrors: NonNullable<FormActionState>['fieldErrors'],
+) {
+  return fieldErrors?.[fieldName]?.[0]
+    ? {
+        'aria-describedby': `${fieldName}-error`,
+        'aria-invalid': true as const,
+      }
+    : {};
+}
+
+function FieldError({
+  fieldName,
+  fieldErrors,
+}: {
+  fieldName: string;
+  fieldErrors: NonNullable<FormActionState>['fieldErrors'];
+}) {
+  const error = fieldErrors?.[fieldName]?.[0];
+
+  return error ? (
+    <p className="text-meta text-alerta" id={`${fieldName}-error`} role="alert">
+      {error}
+    </p>
+  ) : null;
+}
+
 export function ContactForm({
   action,
   initial,
@@ -147,6 +175,7 @@ export function ContactForm({
     (stage) => !isTerminalPipelineStage(stage.system_kind),
   );
   const [state, onSubmit, pending] = useFormAction(action);
+  const fieldErrors = state?.fieldErrors;
   const [sourceType, setSourceType] = useState(initial?.source_type ?? 'none');
   const [sourceDetailId, setSourceDetailId] = useState(
     initial?.source_detail_id ?? 'none',
@@ -188,6 +217,16 @@ export function ContactForm({
     }
   }, [onDirtyChange, onSaved, router, state]);
 
+  useEffect(() => {
+    if (!fieldErrors) return;
+    const firstInvalid = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (!firstInvalid) return;
+    firstInvalid.focus();
+    firstInvalid.scrollIntoView({ block: 'center' });
+  }, [fieldErrors]);
+
   function onChange(event: ChangeEvent<HTMLFormElement>) {
     if (!onDirtyChange) return;
     const currentSnapshot = formSnapshot(event.currentTarget);
@@ -219,7 +258,9 @@ export function ContactForm({
             id="name"
             maxLength={160}
             name="name"
+            {...fieldErrorProps('name', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="name" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">{ptBR.contacts.fields.phone}</Label>
@@ -232,7 +273,9 @@ export function ContactForm({
             name="phone"
             required
             type="tel"
+            {...fieldErrorProps('phone', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="phone" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="city">{ptBR.contacts.fields.city}</Label>
@@ -241,7 +284,9 @@ export function ContactForm({
             id="city"
             maxLength={120}
             name="city"
+            {...fieldErrorProps('city', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="city" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="model_interest_id">
@@ -251,7 +296,10 @@ export function ContactForm({
             defaultValue={initial?.model_interest_id ?? 'none'}
             name="model_interest_id"
           >
-            <SelectTrigger id="model_interest_id">
+            <SelectTrigger
+              id="model_interest_id"
+              {...fieldErrorProps('model_interest_id', fieldErrors)}
+            >
               <SelectValue placeholder={ptBR.contacts.fields.noModel} />
             </SelectTrigger>
             <SelectContent>
@@ -265,6 +313,7 @@ export function ContactForm({
               ))}
             </SelectContent>
           </Select>
+          <FieldError fieldErrors={fieldErrors} fieldName="model_interest_id" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="source_type">{ptBR.contacts.fields.source}</Label>
@@ -276,7 +325,10 @@ export function ContactForm({
             }}
             value={sourceType}
           >
-            <SelectTrigger id="source_type">
+            <SelectTrigger
+              id="source_type"
+              {...fieldErrorProps('source_type', fieldErrors)}
+            >
               <SelectValue placeholder={ptBR.contacts.fields.noSource} />
             </SelectTrigger>
             <SelectContent>
@@ -290,6 +342,7 @@ export function ContactForm({
               ))}
             </SelectContent>
           </Select>
+          <FieldError fieldErrors={fieldErrors} fieldName="source_type" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="source_detail_id">
@@ -300,7 +353,10 @@ export function ContactForm({
             onValueChange={setSourceDetailId}
             value={sourceDetailId}
           >
-            <SelectTrigger id="source_detail_id">
+            <SelectTrigger
+              id="source_detail_id"
+              {...fieldErrorProps('source_detail_id', fieldErrors)}
+            >
               <SelectValue placeholder={ptBR.contacts.fields.noSourceDetail} />
             </SelectTrigger>
             <SelectContent>
@@ -314,6 +370,7 @@ export function ContactForm({
               ))}
             </SelectContent>
           </Select>
+          <FieldError fieldErrors={fieldErrors} fieldName="source_detail_id" />
         </div>
         {showWorkflowFields ? (
           <>
@@ -324,7 +381,10 @@ export function ContactForm({
                 name="stage_id"
                 onValueChange={setSelectedStageId}
               >
-                <SelectTrigger id="stage_id">
+                <SelectTrigger
+                  id="stage_id"
+                  {...fieldErrorProps('stage_id', fieldErrors)}
+                >
                   <SelectValue
                     placeholder={ptBR.contacts.fields.outsidePipeline}
                   >
@@ -345,6 +405,7 @@ export function ContactForm({
                   ))}
                 </SelectContent>
               </Select>
+              <FieldError fieldErrors={fieldErrors} fieldName="stage_id" />
             </div>
             {canReassign ? (
               <div className="space-y-2">
@@ -355,7 +416,10 @@ export function ContactForm({
                   defaultValue={initial?.assignee_user_id ?? 'none'}
                   name="assignee_id"
                 >
-                  <SelectTrigger id="assignee_id">
+                  <SelectTrigger
+                    id="assignee_id"
+                    {...fieldErrorProps('assignee_id', fieldErrors)}
+                  >
                     <SelectValue
                       placeholder={ptBR.contacts.fields.noAssignee}
                     />
@@ -371,6 +435,7 @@ export function ContactForm({
                     ))}
                   </SelectContent>
                 </Select>
+                <FieldError fieldErrors={fieldErrors} fieldName="assignee_id" />
               </div>
             ) : null}
           </>
@@ -383,7 +448,9 @@ export function ContactForm({
             id="notes"
             maxLength={4000}
             name="notes"
+            {...fieldErrorProps('notes', fieldErrors)}
           />
+          <FieldError fieldErrors={fieldErrors} fieldName="notes" />
         </div>
         <div className="flex items-center gap-2 sm:col-span-2">
           <Checkbox

@@ -48,7 +48,7 @@ export async function createProductAction(
   const result = productSchema.safeParse(Object.fromEntries(formData));
 
   if (!result.success) {
-    return { error: firstIssue(result.error) };
+    return { fieldErrors: result.error.flatten().fieldErrors };
   }
 
   const supabase = await createClient();
@@ -102,12 +102,12 @@ export async function updateProductAction(
   const id = parseRecordId(productId);
   const result = productUpdateSchema.safeParse(Object.fromEntries(formData));
 
-  if (!id || !result.success) {
-    return {
-      error: result.success
-        ? ptBR.inventory.productSaveError
-        : firstIssue(result.error),
-    };
+  if (!id) {
+    return { error: ptBR.inventory.productSaveError };
+  }
+
+  if (!result.success) {
+    return { fieldErrors: result.error.flatten().fieldErrors };
   }
 
   const supabase = await createClient();

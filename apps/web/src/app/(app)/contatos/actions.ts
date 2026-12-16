@@ -85,7 +85,7 @@ export async function createContactAction(
   const result = createContactSchema.safeParse(contactFormValues(formData));
 
   if (!result.success) {
-    return { error: firstIssue(result.error) };
+    return { fieldErrors: result.error.flatten().fieldErrors };
   }
 
   const supabase = await createClient();
@@ -155,9 +155,7 @@ export async function updateContactAction(
   }
 
   if (!result.success) {
-    return {
-      error: firstIssue(result.error),
-    };
+    return { fieldErrors: result.error.flatten().fieldErrors };
   }
 
   const originalValue = formData.get('original');
