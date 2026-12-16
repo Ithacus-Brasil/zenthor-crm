@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-import { parseBRL } from '@zenthor/core';
 import { act, cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import type { FocusEventHandler } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar } from '@/components/ui/avatar';
@@ -33,11 +33,20 @@ import { notify } from '@/lib/notify';
 
 afterEach(cleanup);
 
-function CurrencyInputHarness() {
+function CurrencyInputHarness({
+  onBlur,
+}: {
+  onBlur?: FocusEventHandler<HTMLInputElement>;
+} = {}) {
   const [value, setValue] = useState('');
 
   return (
-    <CurrencyInput aria-label="Preço" onValueChange={setValue} value={value} />
+    <CurrencyInput
+      aria-label="Preço"
+      onBlur={onBlur}
+      onValueChange={setValue}
+      value={value}
+    />
   );
 }
 
@@ -253,31 +262,53 @@ describe('shared UI components', () => {
     ).toBe('Novo contato');
   });
 
-  it('masks CurrencyInput while typing and deleting', async () => {
+  it('formats decimal CurrencyInput values on blur', async () => {
     const user = userEvent.setup();
     render(<CurrencyInputHarness />);
 
     const input = screen.getByRole('textbox', { name: 'Preço' });
-    await user.type(input, '123456');
+    await user.type(input, '1.250,5');
 
-    expect((input as HTMLInputElement).value).toBe('1.234,56');
-    expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
-
-    await user.keyboard('{Backspace}');
-
-    expect((input as HTMLInputElement).value).toBe('123,45');
+    expect((input as HTMLInputElement).value).toBe('1.250,5');
+    await user.tab();
+    expect((input as HTMLInputElement).value).toBe('1.250,50');
   });
 
-  it('masks a pasted Brazilian currency value', async () => {
+  it('formats integer CurrencyInput values on blur and calls onBlur', async () => {
+    const user = userEvent.setup();
+    const onBlur = vi.fn();
+    render(<CurrencyInputHarness onBlur={onBlur} />);
+
+    const input = screen.getByRole('textbox', { name: 'Preço' });
+    await user.type(input, '1250');
+
+    expect((input as HTMLInputElement).value).toBe('1250');
+    await user.tab();
+    expect((input as HTMLInputElement).value).toBe('1.250,00');
+    expect(onBlur).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an emptied CurrencyInput empty', async () => {
     const user = userEvent.setup();
     render(<CurrencyInputHarness />);
 
     const input = screen.getByRole('textbox', { name: 'Preço' });
-    await user.click(input);
-    await user.paste('1.234,56');
+    await user.type(input, '1250');
+    await user.clear(input);
 
-    expect((input as HTMLInputElement).value).toBe('1.234,56');
-    expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
+    expect((input as HTMLInputElement).value).toBe('');
+    await user.tab();
+    expect((input as HTMLInputElement).value).toBe('');
+  });
+
+  it('strips letters while typing into CurrencyInput', async () => {
+    const user = userEvent.setup();
+    render(<CurrencyInputHarness />);
+
+    const input = screen.getByRole('textbox', { name: 'Preço' });
+    await user.type(input, 'a12b3');
+
+    expect((input as HTMLInputElement).value).toBe('123');
   });
 
   it('derives avatar initials from names', () => {

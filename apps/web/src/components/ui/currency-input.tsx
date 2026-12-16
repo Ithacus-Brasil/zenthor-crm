@@ -15,32 +15,29 @@ const numberFormatter = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
 });
 
-function maskCurrencyInput(input: string) {
-  const digits = input.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-  if (!digits) return '';
-
-  const padded = digits.padStart(3, '0');
-  const integer = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-
-  return `${integer},${padded.slice(-2)}`;
-}
-
-function formatCurrencyValue(value: string) {
-  if (!value) return '';
-
-  const parsed = parseBRL(value);
-  return parsed === null ? value : numberFormatter.format(parsed);
-}
-
-function CurrencyInput({ onValueChange, value, ...props }: CurrencyInputProps) {
+function CurrencyInput({
+  onBlur,
+  onValueChange,
+  value,
+  ...props
+}: CurrencyInputProps) {
   return (
     <Input
       {...props}
       inputMode="decimal"
-      onChange={(event) => onValueChange(maskCurrencyInput(event.target.value))}
+      onBlur={(event) => {
+        if (value !== '') {
+          const parsed = parseBRL(value);
+          if (parsed !== null) onValueChange(numberFormatter.format(parsed));
+        }
+        onBlur?.(event);
+      }}
+      onChange={(event) =>
+        onValueChange(event.target.value.replace(/[^\d.,]/g, ''))
+      }
       prefix="R$"
       type="text"
-      value={formatCurrencyValue(value)}
+      value={value}
     />
   );
 }
