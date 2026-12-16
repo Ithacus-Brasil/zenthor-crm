@@ -161,11 +161,15 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ) : loading ? (
           <LoaderCircle
             aria-hidden="true"
-            className="absolute left-4 top-1/2 size-4 -translate-y-1/2 animate-spin"
+            className="absolute left-1/2 top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 animate-spin"
             size={16}
           />
         ) : null}
-        {children}
+        {loading && !LeftIcon ? (
+          <span className="text-transparent">{children}</span>
+        ) : (
+          children
+        )}
         {RightIcon ? <RightIcon aria-hidden="true" size={iconSize} /> : null}
       </button>
     );

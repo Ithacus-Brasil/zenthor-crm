@@ -102,16 +102,20 @@ describe('shared UI components', () => {
     );
   });
 
-  it('keeps the label and disables a loading Button', () => {
+  it('keeps a no-icon loading Button label in the DOM behind its spinner', () => {
     render(<Button loading>Salvar</Button>);
 
     const button = screen.getByRole('button', { name: 'Salvar' });
+    const spinner = button.querySelector('svg');
 
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect(button.querySelector('svg')?.getAttribute('class')).toContain(
-      'animate-spin',
+    expect(button.textContent).toContain('Salvar');
+    expect(button.querySelector('span')?.className).toContain(
+      'text-transparent',
     );
+    expect(spinner?.getAttribute('class')).toContain('animate-spin');
+    expect(spinner?.getAttribute('class')).toContain('left-1/2');
   });
 
   it('renders an icon-only Button with its tooltip label', async () => {
