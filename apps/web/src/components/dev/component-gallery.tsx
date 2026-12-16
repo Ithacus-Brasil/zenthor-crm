@@ -2,7 +2,16 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Plus, Search } from 'lucide-react';
+import {
+  CalendarDays,
+  MessageCircle,
+  Plus,
+  Search,
+  SquareKanban,
+  Users,
+} from 'lucide-react';
+import { BrandSymbol } from '@/components/app/brand-symbol';
+import { SidebarItem } from '@/components/app/sidebar-item';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,6 +61,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { Toggle } from '@/components/ui/toggle';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/notify';
+import { ptBR } from '@/lib/i18n/pt-BR';
 
 type GallerySectionProps = {
   children: ReactNode;
@@ -798,20 +808,53 @@ function EmptyStateGallery() {
   );
 }
 
-function PlaceholderGallerySection({
-  id,
-  title,
-  text,
-}: {
-  id: string;
-  text: string;
-  title: string;
-}) {
+function SidebarGallery() {
   return (
-    <GallerySection id={id} title={title}>
-      <article className="rounded-card border border-dashed border-fio bg-branco p-8 text-center text-meta">
-        {text}
-      </article>
+    <GallerySection id="gallery-sidebar-item" title="Sidebar item · §1.2">
+      <div className="overflow-x-auto rounded-card border border-fio bg-fundo p-4">
+        <aside className="sidebar-shell flex h-128 flex-col items-center bg-marinho px-2 pt-5 pb-4">
+          <div className="sidebar-logo-size mb-6 flex shrink-0 items-center justify-center">
+            <BrandSymbol height={38} variant="negative" width={40} />
+          </div>
+          <nav
+            aria-label="Exemplos de itens da barra lateral"
+            className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+          >
+            <SidebarItem
+              href="/conversas"
+              icon={MessageCircle}
+              label={ptBR.nav.conversas}
+            />
+            <ForceState state="hover">
+              <SidebarItem
+                href="/contatos"
+                icon={Users}
+                label={ptBR.nav.contatos}
+              />
+            </ForceState>
+            <SidebarItem
+              active
+              href="/pipeline"
+              icon={SquareKanban}
+              label={ptBR.nav.pipeline}
+            />
+            <ForceState state="focus">
+              <SidebarItem
+                href="/agenda"
+                icon={CalendarDays}
+                label={ptBR.nav.agenda}
+              />
+            </ForceState>
+          </nav>
+          <button
+            aria-label={ptBR.shell.accountMenu}
+            className="mt-auto flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
+            type="button"
+          >
+            <Avatar name="Ulisses Ferreira" size={36} tone="sidebar" />
+          </button>
+        </aside>
+      </div>
     </GallerySection>
   );
 }
@@ -836,11 +879,7 @@ export function ComponentGallery() {
       <TableGallery />
       <CardGallery />
       <ModalGallery />
-      <PlaceholderGallerySection
-        id="gallery-sidebar-item"
-        text="Ainda não existe · §1.2"
-        title="Sidebar item · §1.2"
-      />
+      <SidebarGallery />
     </div>
   );
 }

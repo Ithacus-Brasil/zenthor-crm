@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { CurrentUser } from '@/lib/auth/current-user';
-import { cn } from '@/lib/utils';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { visibleNavItems, type NavItem } from '@/lib/navigation';
+import { visibleNavItems } from '@/lib/navigation';
 import type { NotificationItem } from '@/lib/notifications/types';
 import { BrandSymbol } from './brand-symbol';
+import { SidebarItem } from './sidebar-item';
 import { AppUserMenu } from './app-user-menu';
 
 type AppSidebarProps = {
@@ -15,34 +15,6 @@ type AppSidebarProps = {
   initialUnreadCount?: number;
   user: CurrentUser;
 };
-
-function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const Icon = item.icon;
-  const isActive =
-    pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-  return (
-    <Link
-      aria-current={isActive ? 'page' : undefined}
-      className={cn(
-        'relative flex h-12 w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-control px-0 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-branco',
-        isActive
-          ? 'bg-branco/12 text-branco'
-          : 'text-faixa/75 hover:text-faixa',
-      )}
-      href={item.href}
-    >
-      {isActive ? (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-verde"
-        />
-      ) : null}
-      <Icon aria-hidden="true" size={20} strokeWidth={2} />
-      <span className="max-w-full truncate">{item.label}</span>
-    </Link>
-  );
-}
 
 export function AppSidebar({
   initialNotifications,
@@ -55,24 +27,45 @@ export function AppSidebar({
   const primaryItems = items.filter(({ href }) => href !== '/ajustes');
 
   return (
-    <aside className="flex h-screen w-[88px] shrink-0 flex-col items-center bg-marinho px-3 py-5">
+    <aside className="sidebar-shell relative flex h-screen shrink-0 flex-col items-center bg-marinho px-2 pt-5 pb-4">
       <Link
         aria-label="Zenthor EV"
-        className="mb-5 flex h-11 w-full shrink-0 items-center justify-center"
+        className="sidebar-logo-size mb-6 flex shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
         href="/conversas"
       >
         <BrandSymbol height={38} variant="negative" width={40} />
       </Link>
       <nav
         aria-label={ptBR.shell.primaryNavigation}
-        className="flex min-h-0 w-full flex-1 flex-col items-center gap-[15px] overflow-y-auto overflow-x-hidden"
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto"
       >
-        {primaryItems.map((item) => (
-          <SidebarLink item={item} key={item.href} pathname={pathname} />
-        ))}
+        {primaryItems.map((item) => {
+          const active =
+            pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+          return (
+            <SidebarItem
+              active={active}
+              href={item.href}
+              icon={item.icon}
+              key={item.href}
+              label={item.label}
+            />
+          );
+        })}
       </nav>
-      <div className="mt-4 flex w-full shrink-0 flex-col items-center gap-3">
-        {settings ? <SidebarLink item={settings} pathname={pathname} /> : null}
+      <div className="mt-auto flex shrink-0 flex-col items-center gap-3">
+        {settings ? (
+          <SidebarItem
+            active={
+              pathname === settings.href ||
+              pathname.startsWith(`${settings.href}/`)
+            }
+            href={settings.href}
+            icon={settings.icon}
+            label={settings.label}
+          />
+        ) : null}
         <AppUserMenu
           initialNotifications={initialNotifications}
           initialUnreadCount={initialUnreadCount}

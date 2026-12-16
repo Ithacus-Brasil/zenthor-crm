@@ -4,6 +4,7 @@
 @custom-variant active (&:active, :where([data-force-state=active]) &);
 @custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
+@custom-variant short (@media (max-height: 759px));
 
 @theme static {
   --color-*: initial;
@@ -161,6 +162,43 @@ body {
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
+}
+
+@utility text-nav {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+@utility sidebar-avatar {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+@utility sidebar-shell {
+  width: 88px;
+}
+
+@utility sidebar-logo-size {
+  width: 40px;
+  height: 38px;
+}
+
+@utility rounded-sidebar-item {
+  border-radius: 10px;
+}
+
+@utility transition-sidebar-item {
+  transition-property: background-color;
+  transition-duration: 120ms;
+  transition-timing-function: ease;
+}
+
+@utility sidebar-active-indicator {
+  width: 3px;
+  height: 24px;
+  border-radius: 0 2px 2px 0;
 }
 
 @utility button-sm {

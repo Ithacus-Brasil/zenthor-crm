@@ -35,15 +35,31 @@ function initialsFromName(name: string) {
 type AvatarProps = Omit<ComponentProps<'span'>, 'children'> & {
   name: string;
   size?: AvatarSize;
+  tone?: 'default' | 'sidebar';
 };
 
-function Avatar({ className, name, size = 36, ...props }: AvatarProps) {
+const toneClasses = {
+  default: 'bg-faixa text-marinho',
+  sidebar: 'bg-branco/16 text-branco sidebar-avatar',
+} as const;
+
+function Avatar({
+  className,
+  name,
+  size = 36,
+  tone = 'default',
+  ...props
+}: AvatarProps) {
+  const sizeClass =
+    tone === 'sidebar' && size === 36 ? 'size-9' : sizeClasses[size];
+
   return (
     <span
       aria-label={name}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-faixa font-semibold text-marinho',
-        sizeClasses[size],
+        'inline-flex shrink-0 items-center justify-center rounded-full font-semibold',
+        sizeClass,
+        toneClasses[tone],
         className,
       )}
       data-slot="avatar"

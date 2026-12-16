@@ -136,7 +136,7 @@ export function AppUserMenu({
         type="button"
       >
         <span className="relative inline-flex">
-          <Avatar name={user.fullName || user.email} size={36} />
+          <Avatar name={user.fullName || user.email} size={36} tone="sidebar" />
           {unreadCount > 0 ? (
             <span
               aria-label={ptBR.shell.unreadNotifications}
