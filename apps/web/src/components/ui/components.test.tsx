@@ -288,6 +288,23 @@ describe('shared UI components', () => {
     expect(onBlur).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    { inputValue: '.250,00', expected: '250,00' },
+    { inputValue: ',5', expected: '0,50' },
+  ])(
+    'normalizes a CurrencyInput value beginning with a separator',
+    async ({ inputValue, expected }) => {
+      const user = userEvent.setup();
+      render(<CurrencyInputHarness />);
+
+      const input = screen.getByRole('textbox', { name: 'Preço' });
+      await user.type(input, inputValue);
+      await user.tab();
+
+      expect((input as HTMLInputElement).value).toBe(expected);
+    },
+  );
+
   it('keeps an emptied CurrencyInput empty', async () => {
     const user = userEvent.setup();
     render(<CurrencyInputHarness />);

@@ -27,7 +27,8 @@ function CurrencyInput({
       inputMode="decimal"
       onBlur={(event) => {
         if (value !== '') {
-          const parsed = parseBRL(value);
+          const normalized = value.replace(/^\.+/, '').replace(/^,/, '0,');
+          const parsed = parseBRL(normalized);
           if (parsed !== null) onValueChange(numberFormatter.format(parsed));
         }
         onBlur?.(event);
