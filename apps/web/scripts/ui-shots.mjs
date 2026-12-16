@@ -40,6 +40,9 @@ function parseArguments(args) {
 async function waitForVisualReadiness(page) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready.then(() => true));
+}
+
+async function hideNextDevIndicator(page) {
   await page.addStyleTag({
     content: 'nextjs-portal { display: none !important; }',
   });
@@ -84,6 +87,7 @@ async function openRoute(page, route, baseUrl) {
     waitUntil: 'networkidle',
   });
   await resolveDynamicRoute(page, route);
+  await hideNextDevIndicator(page);
   await waitForVisualReadiness(page);
 }
 
