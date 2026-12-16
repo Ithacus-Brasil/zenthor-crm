@@ -13,11 +13,11 @@ describe('safeNextPath', () => {
     '/\n/example.com',
     '/\\/example.com',
   ])('returns the home path for unsafe input %s', (next) => {
-    expect(safeNextPath(next)).toBe('/tarefas');
+    expect(safeNextPath(next)).toBe('/conversas');
   });
 
   it('uses the new landing route when the root path is requested', () => {
-    expect(safeNextPath('/')).toBe('/tarefas');
+    expect(safeNextPath('/')).toBe('/conversas');
   });
 
   it.each(['/tarefas', '/contacts', '/contacts?page=2'])(
@@ -70,7 +70,7 @@ describe('resolveAuthRedirect', () => {
         isAuthenticated: true,
         isActive: true,
       }),
-    ).toBe('/tarefas');
+    ).toBe('/conversas');
   });
 
   it('does not redirect active users on protected paths', () => {

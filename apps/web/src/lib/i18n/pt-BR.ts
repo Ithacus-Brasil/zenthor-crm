@@ -50,7 +50,6 @@ export const ptBR = {
   },
   shell: {
     brand: 'Zenthor CRM',
-    comingSoon: 'Em breve.',
     closeMenu: 'Fechar menu',
     notifications: 'Notificações',
     unreadNotifications: 'Há notificações não lidas',
@@ -1885,6 +1884,8 @@ export const ptBR = {
   },
   notFound: {
     title: 'Página não encontrada',
-    backHome: 'Voltar para o início',
+    description: 'Não encontramos a página solicitada.',
+    goToConversations: 'Ir para Conversas',
+    loginLink: 'Ir para o login',
   },
 } as const;

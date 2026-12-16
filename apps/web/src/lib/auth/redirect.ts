@@ -1,5 +1,5 @@
 const INTERNAL_ORIGIN = 'http://internal.invalid';
-const DEFAULT_POST_LOGIN_PATH = '/tarefas';
+const DEFAULT_POST_LOGIN_PATH = '/conversas';
 
 export function safeNextPath(next: string | null | undefined): string {
   if (!next?.startsWith('/')) {
@@ -41,7 +41,7 @@ export function resolveAuthRedirect({
   }
 
   if (isAuthenticated && pathname === '/login') {
-    return '/tarefas';
+    return '/conversas';
   }
 
   return null;

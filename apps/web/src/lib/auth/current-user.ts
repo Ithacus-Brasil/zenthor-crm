@@ -11,14 +11,19 @@ export type CurrentUser = {
   permissions: string[];
 };
 
-export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+type CurrentUserLookup =
+  | { status: 'authenticated'; user: CurrentUser }
+  | { status: 'anonymous'; user: null }
+  | { status: 'inactive'; user: null };
+
+const lookupCurrentUser = cache(async (): Promise<CurrentUserLookup> => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect('/login');
+    return { status: 'anonymous', user: null };
   }
 
   const { data: profile } = await supabase
@@ -29,7 +34,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 
   if (!profile?.active) {
     await supabase.auth.signOut();
-    redirect('/login?error=inactive');
+    return { status: 'inactive', user: null };
   }
 
   const [{ data: role }, { data: rolePermissions }] = await Promise.all([
@@ -45,12 +50,33 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   ]);
 
   return {
-    id: user.id,
-    fullName: profile.full_name,
-    email: profile.email ?? user.email ?? '',
-    roleKey: profile.role_key,
-    roleName: role?.name_pt ?? '',
-    permissions:
-      rolePermissions?.map(({ permission_key }) => permission_key) ?? [],
+    status: 'authenticated',
+    user: {
+      id: user.id,
+      fullName: profile.full_name,
+      email: profile.email ?? user.email ?? '',
+      roleKey: profile.role_key,
+      roleName: role?.name_pt ?? '',
+      permissions:
+        rolePermissions?.map(({ permission_key }) => permission_key) ?? [],
+    },
   };
+});
+
+export const getOptionalCurrentUser = cache(async () => {
+  const { user } = await lookupCurrentUser();
+  return user;
+});
+
+export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
+  const result = await lookupCurrentUser();
+
+  if (result.status === 'anonymous') {
+    redirect('/login');
+  }
+  if (result.status === 'inactive') {
+    redirect('/login?error=inactive');
+  }
+
+  return result.user;
 });

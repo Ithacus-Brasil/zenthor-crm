@@ -1,22 +1,21 @@
 import type { ReactNode } from 'react';
 import { AppSidebar } from '@/components/app/app-sidebar';
 import { AppContentLayout } from '@/components/app/app-content-layout';
-import { getCurrentUser } from '@/lib/auth/current-user';
-import { loadNotifications } from '@/lib/notifications/page-data';
+import { loadAppShellData } from '@/lib/app-shell-data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const user = await getCurrentUser();
-  const notifications = await loadNotifications(user.id);
+  const { initialNotifications, initialUnreadCount, user } =
+    await loadAppShellData();
 
   return (
     <div className="flex h-screen min-w-0 overflow-hidden bg-fundo">
       <AppSidebar
-        initialNotifications={notifications.notifications}
-        initialUnreadCount={notifications.unreadCount}
+        initialNotifications={initialNotifications}
+        initialUnreadCount={initialUnreadCount}
         user={user}
       />
       <main className="flex min-h-0 min-w-0 flex-1 bg-fundo">
