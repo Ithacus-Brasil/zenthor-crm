@@ -9,8 +9,11 @@ const literalTokenKinds = new Set([
 ]);
 
 const matchers = {
-  arbitrary: /\b[a-z][a-z0-9-]*-\[[^\]\s]+\]/g,
-  hex: /#[0-9a-fA-F]{3,8}\b/g,
+  arbitrary: [
+    /\b[a-z][a-z0-9-]*-\[[^\]\s]+\]/g,
+    /(?<![\w-])\[[a-z-]+:[^\]\s]+\]/g,
+  ],
+  hex: [/#[0-9a-fA-F]{3,8}\b/g],
 };
 
 /**
@@ -36,20 +39,27 @@ export function scanSource(source, name = 'source.tsx') {
         1;
 
       for (const kind of Object.keys(matchers)) {
-        const matcher = matchers[kind];
-        matcher.lastIndex = 0;
-        let match = matcher.exec(text);
-        while (match) {
-          const lineOffset = text
-            .slice(0, match.index)
-            .split(/\r?\n/)
-            .length - 1;
-          matches[kind].push({
-            line: startLine + lineOffset,
-            match: match[0],
-          });
-          match = matcher.exec(text);
+        const nodeMatches = [];
+        for (const matcher of matchers[kind]) {
+          matcher.lastIndex = 0;
+          let match = matcher.exec(text);
+          while (match) {
+            const lineOffset = text
+              .slice(0, match.index)
+              .split(/\r?\n/)
+              .length - 1;
+            nodeMatches.push({
+              index: match.index,
+              line: startLine + lineOffset,
+              match: match[0],
+            });
+            match = matcher.exec(text);
+          }
         }
+        nodeMatches.sort((first, second) => first.index - second.index);
+        matches[kind].push(
+          ...nodeMatches.map(({ line, match }) => ({ line, match })),
+        );
       }
     }
 

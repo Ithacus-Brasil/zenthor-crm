@@ -53,7 +53,7 @@
       "hex": 0
     },
     "src/app/(app)/estoque/page.tsx": {
-      "arbitrary": 9,
+      "arbitrary": 10,
       "hex": 0
     },
     "src/app/login/login-form.tsx": {
@@ -97,7 +97,7 @@
       "hex": 0
     },
     "src/components/ai/ai-test-chat-panel.tsx": {
-      "arbitrary": 11,
+      "arbitrary": 14,
       "hex": 0
     },
     "src/components/app/app-sidebar.tsx": {
@@ -105,7 +105,7 @@
       "hex": 0
     },
     "src/components/app/app-user-menu.tsx": {
-      "arbitrary": 7,
+      "arbitrary": 8,
       "hex": 0
     },
     "src/components/app/sub-nav-layout.tsx": {
@@ -169,7 +169,7 @@
       "hex": 0
     },
     "src/components/conversations/conversation-thread.tsx": {
-      "arbitrary": 66,
+      "arbitrary": 68,
       "hex": 0
     },
     "src/components/conversations/conversations-workspace.tsx": {
@@ -177,7 +177,7 @@
       "hex": 0
     },
     "src/components/conversations/inventory-gallery-picker.tsx": {
-      "arbitrary": 21,
+      "arbitrary": 25,
       "hex": 0
     },
     "src/components/conversations/message-composer.tsx": {
@@ -185,7 +185,7 @@
       "hex": 0
     },
     "src/components/dashboard/dashboard-panel.tsx": {
-      "arbitrary": 56,
+      "arbitrary": 57,
       "hex": 0
     },
     "src/components/dashboard/monthly-target-dialog.tsx": {
@@ -197,7 +197,7 @@
       "hex": 0
     },
     "src/components/inventory/media-gallery.tsx": {
-      "arbitrary": 1,
+      "arbitrary": 3,
       "hex": 0
     },
     "src/components/inventory/media-picker.tsx": {
@@ -205,7 +205,7 @@
       "hex": 0
     },
     "src/components/inventory/product-details.tsx": {
-      "arbitrary": 12,
+      "arbitrary": 13,
       "hex": 0
     },
     "src/components/inventory/saved-files-library.tsx": {
@@ -213,7 +213,7 @@
       "hex": 0
     },
     "src/components/pipeline/lost-dialog.tsx": {
-      "arbitrary": 1,
+      "arbitrary": 2,
       "hex": 0
     },
     "src/components/pipeline/pipeline-board.tsx": {
@@ -277,7 +277,7 @@
       "hex": 0
     },
     "src/components/tasks/contact-tasks-card.tsx": {
-      "arbitrary": 5,
+      "arbitrary": 6,
       "hex": 0
     },
     "src/components/tasks/task-dialog.tsx": {
@@ -285,7 +285,7 @@
       "hex": 0
     },
     "src/components/tasks/tasks-client.tsx": {
-      "arbitrary": 34,
+      "arbitrary": 41,
       "hex": 0
     },
     "src/components/ui/avatar.tsx": {

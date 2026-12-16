@@ -40,6 +40,19 @@ describe('UI token guard', () => {
     ]);
   });
 
+  it('counts arbitrary CSS properties without double-counting utilities or arrays', () => {
+    const matches = scanSource(
+      "const classes = '[row-gap:19px] hover:[color:red] text-[color:blue] aria-[invalid=true] [1, 2]';",
+    );
+
+    expect(matches.arbitrary).toEqual([
+      { line: 1, match: '[row-gap:19px]' },
+      { line: 1, match: '[color:red]' },
+      { line: 1, match: 'text-[color:blue]' },
+      { line: 1, match: 'aria-[invalid=true]' },
+    ]);
+  });
+
   it('fails when an existing file count increases', () => {
     const violations = compareCounts(
       { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
