@@ -2,14 +2,23 @@
 
 import { formatCurrencyBRL } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode, RefObject } from 'react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { CurrencyInput } from '@/components/ui/currency-input';
+import { Field as FormField, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useFormAction } from '@/components/forms/use-form-action';
 import {
   createProductAction,
@@ -53,7 +62,15 @@ function Field({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={name}>
+        {label}
+        {required ? (
+          <span aria-hidden="true" className="text-alerta">
+            {' '}
+            *
+          </span>
+        ) : null}
+      </Label>
       <Input
         aria-describedby={error ? errorId : undefined}
         aria-invalid={error ? true : undefined}
@@ -110,25 +127,39 @@ function Group({
   children,
   compact = false,
   compactLast = false,
+  createLayout = false,
 }: Readonly<{
   title: string;
   children: ReactNode;
   compact?: boolean;
   compactLast?: boolean;
+  createLayout?: boolean;
 }>) {
   if (compact) {
     return (
       <section
         className={
-          compactLast
-            ? 'space-y-3 pb-0 pt-2 first:pt-0'
-            : 'space-y-3 border-b border-fio py-2 first:pt-0'
+          createLayout
+            ? 'space-y-3'
+            : compactLast
+              ? 'space-y-3 pb-0 pt-2 first:pt-0'
+              : 'space-y-3 border-b border-fio py-2 first:pt-0'
         }
       >
-        <h2 className="text-section-title font-semibold text-marinho">
+        <h2
+          className={
+            createLayout
+              ? 'text-label text-texto2'
+              : 'text-section-title font-semibold text-marinho'
+          }
+        >
           {title}
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+        {createLayout ? (
+          <FormGrid>{children}</FormGrid>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+        )}
       </section>
     );
   }
@@ -150,8 +181,10 @@ export function ProductForm({
   editable,
   canEditPrice,
   compactSections = false,
+  createLayout = false,
   formRef,
   hidePrice = false,
+  activeControl = 'inline',
   onPendingChange,
   onSaved,
   onDirtyChange,
@@ -162,8 +195,10 @@ export function ProductForm({
   editable: boolean;
   canEditPrice: boolean;
   compactSections?: boolean;
+  createLayout?: boolean;
   formRef?: RefObject<HTMLFormElement | null>;
   hidePrice?: boolean;
+  activeControl?: 'inline' | 'external';
   onPendingChange?: (pending: boolean) => void;
   onSaved?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -179,6 +214,11 @@ export function ProductForm({
   const initialFormSnapshot = useRef<string | null>(null);
   const trackedFormRef = formRef ?? internalFormRef;
   const fieldsDisabled = !editable;
+  const [price, setPrice] = useState(
+    product?.price === null || product?.price === undefined
+      ? ''
+      : formatCurrencyBRL(product.price),
+  );
   const removableValue =
     product?.battery_removable === null ||
     product?.battery_removable === undefined
@@ -224,17 +264,51 @@ export function ProductForm({
     onDirtyChange(currentSnapshot !== initialSnapshot);
   }
 
-  return (
-    <form
-      id={formId}
-      onChange={onChange}
-      ref={trackedFormRef}
-      className={compactSections ? 'space-y-0' : 'space-y-5'}
-      method="post"
-      onSubmit={onSubmit}
-    >
+  const includedItemsField = (
+    <div className="space-y-2 sm:col-span-2">
+      <Label htmlFor="included_items">
+        {ptBR.inventory.fields.includedItems}
+      </Label>
+      <textarea
+        className="min-h-28 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
+        defaultValue={product?.included_items.join('\n') ?? ''}
+        disabled={fieldsDisabled}
+        id="included_items"
+        name="included_items"
+        {...fieldErrorProps('included_items', fieldErrors)}
+      />
+      <FieldError fieldErrors={fieldErrors} fieldName="included_items" />
+    </div>
+  );
+  const descriptionField = (
+    <div className="space-y-2 sm:col-span-2">
+      <Label htmlFor="description">{ptBR.inventory.fields.description}</Label>
+      <textarea
+        className="min-h-32 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
+        defaultValue={product?.description ?? ''}
+        disabled={fieldsDisabled}
+        id="description"
+        name="description"
+        {...fieldErrorProps('description', fieldErrors)}
+      />
+      <FieldError fieldErrors={fieldErrors} fieldName="description" />
+    </div>
+  );
+  const videoField = (
+    <Field
+      defaultValue={product?.video_url}
+      disabled={fieldsDisabled}
+      error={fieldErrors?.video_url?.[0]}
+      label={ptBR.inventory.fields.videoUrl}
+      name="video_url"
+      type="url"
+    />
+  );
+  const technicalFields = (
+    <>
       <Group
-        compact={compactSections}
+        compact={createLayout || compactSections}
+        createLayout={createLayout}
         title={ptBR.inventory.groups.identification}
       >
         <Field
@@ -275,7 +349,8 @@ export function ProductForm({
       </Group>
 
       <Group
-        compact={compactSections}
+        compact={createLayout || compactSections}
+        createLayout={createLayout}
         title={ptBR.inventory.groups.performance}
       >
         <Field
@@ -313,7 +388,11 @@ export function ProductForm({
         />
       </Group>
 
-      <Group compact={compactSections} title={ptBR.inventory.groups.battery}>
+      <Group
+        compact={createLayout || compactSections}
+        createLayout={createLayout}
+        title={ptBR.inventory.groups.battery}
+      >
         <Field
           defaultValue={product?.battery_voltage_v}
           disabled={fieldsDisabled}
@@ -350,29 +429,39 @@ export function ProductForm({
           label={ptBR.inventory.fields.chargeTime}
           name="charge_time"
         />
-        <div className="space-y-2">
-          <Label htmlFor="battery_removable">
-            {ptBR.inventory.fields.batteryRemovable}
-          </Label>
-          <select
-            {...fieldErrorProps('battery_removable', fieldErrors)}
-            className="flex h-10 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
-            defaultValue={removableValue}
-            disabled={fieldsDisabled}
-            id="battery_removable"
-            name="battery_removable"
+        <Select
+          defaultValue={removableValue || 'none'}
+          disabled={fieldsDisabled}
+          name="battery_removable"
+        >
+          <FormField
+            error={fieldErrors?.battery_removable?.[0]}
+            label={ptBR.inventory.fields.batteryRemovable}
           >
-            <option value="">{ptBR.inventory.fields.batteryNotInformed}</option>
-            <option value="true">{ptBR.inventory.fields.yes}</option>
-            <option value="false">{ptBR.inventory.fields.no}</option>
-          </select>
-          <FieldError fieldErrors={fieldErrors} fieldName="battery_removable" />
-        </div>
+            <SelectTrigger>
+              <SelectValue
+                placeholder={ptBR.inventory.fields.batteryNotInformed}
+              />
+            </SelectTrigger>
+          </FormField>
+          <SelectContent>
+            <SelectItem value="none">
+              {ptBR.inventory.fields.batteryNotInformed}
+            </SelectItem>
+            <SelectItem value="true">{ptBR.inventory.fields.yes}</SelectItem>
+            <SelectItem value="false">{ptBR.inventory.fields.no}</SelectItem>
+          </SelectContent>
+        </Select>
       </Group>
 
       <Group
-        compact={compactSections}
-        title={ptBR.inventory.groups.construction}
+        compact={createLayout || compactSections}
+        createLayout={createLayout}
+        title={
+          createLayout
+            ? ptBR.inventory.groups.wheelsFinish
+            : ptBR.inventory.groups.construction
+        }
       >
         <Field
           defaultValue={product?.wheel_size}
@@ -404,90 +493,61 @@ export function ProductForm({
         />
       </Group>
 
-      <Group
-        compact={compactSections}
-        title={ptBR.inventory.groups.includedItems}
-      >
-        <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="included_items">
-            {ptBR.inventory.fields.includedItems}
-          </Label>
-          <textarea
-            className="min-h-28 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
-            defaultValue={product?.included_items.join('\n') ?? ''}
-            disabled={fieldsDisabled}
-            id="included_items"
-            name="included_items"
-            {...fieldErrorProps('included_items', fieldErrors)}
+      {createLayout ? (
+        <Group compact createLayout title={ptBR.inventory.groups.description}>
+          {includedItemsField}
+          {descriptionField}
+          {videoField}
+        </Group>
+      ) : (
+        <>
+          <Group
+            compact={compactSections}
+            title={ptBR.inventory.groups.includedItems}
+          >
+            {includedItemsField}
+          </Group>
+          <Group
+            compact={compactSections}
+            title={ptBR.inventory.groups.descriptionVideo}
+          >
+            {descriptionField}
+            {videoField}
+          </Group>
+        </>
+      )}
+    </>
+  );
+  const paymentFields = (
+    <>
+      {hidePrice || (createLayout && !canEditPrice) ? null : (
+        <FormField
+          error={fieldErrors?.price?.[0]}
+          label={ptBR.inventory.fields.price}
+          required={createLayout && canEditPrice}
+        >
+          <CurrencyInput
+            disabled={!editable || !canEditPrice}
+            id="price"
+            name="price"
+            onValueChange={setPrice}
+            value={price}
           />
-          <FieldError fieldErrors={fieldErrors} fieldName="included_items" />
-        </div>
-      </Group>
-
-      <Group
-        compact={compactSections}
-        title={ptBR.inventory.groups.descriptionVideo}
-      >
-        <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="description">
-            {ptBR.inventory.fields.description}
-          </Label>
-          <textarea
-            className="min-h-32 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
-            defaultValue={product?.description ?? ''}
-            disabled={fieldsDisabled}
-            id="description"
-            name="description"
-            {...fieldErrorProps('description', fieldErrors)}
-          />
-          <FieldError fieldErrors={fieldErrors} fieldName="description" />
-        </div>
-        <Field
-          defaultValue={product?.video_url}
-          disabled={fieldsDisabled}
-          error={fieldErrors?.video_url?.[0]}
-          label={ptBR.inventory.fields.videoUrl}
-          name="video_url"
-          type="url"
-        />
-      </Group>
-
-      <Group
-        compact={compactSections}
-        compactLast={compactSections}
-        title={ptBR.inventory.groups.pricePayment}
-      >
-        {hidePrice ? null : (
-          <div className="space-y-2">
-            <Label htmlFor="price">{ptBR.inventory.fields.price}</Label>
-            <Input
-              {...fieldErrorProps('price', fieldErrors)}
-              defaultValue={
-                product?.price === null || product?.price === undefined
-                  ? ''
-                  : formatCurrencyBRL(product.price)
-              }
-              disabled={!editable || !canEditPrice}
-              id="price"
-              inputMode="decimal"
-              name="price"
-              type="text"
-            />
-            <FieldError fieldErrors={fieldErrors} fieldName="price" />
-            {!canEditPrice ? (
-              <p className="text-xs text-texto2">
-                {ptBR.inventory.pricePermissionHint}
-              </p>
-            ) : null}
-          </div>
-        )}
-        <Field
-          defaultValue={product?.default_payment_condition}
-          disabled={fieldsDisabled}
-          error={fieldErrors?.default_payment_condition?.[0]}
-          label={ptBR.inventory.fields.defaultPaymentCondition}
-          name="default_payment_condition"
-        />
+        </FormField>
+      )}
+      {!createLayout && !canEditPrice && !hidePrice ? (
+        <p className="text-xs text-texto2 sm:col-span-2">
+          {ptBR.inventory.pricePermissionHint}
+        </p>
+      ) : null}
+      <Field
+        defaultValue={product?.default_payment_condition}
+        disabled={fieldsDisabled}
+        error={fieldErrors?.default_payment_condition?.[0]}
+        label={ptBR.inventory.fields.defaultPaymentCondition}
+        name="default_payment_condition"
+      />
+      {activeControl === 'inline' ? (
         <div className="flex items-center gap-2 sm:col-span-2">
           <Checkbox
             defaultChecked={product?.active ?? true}
@@ -498,7 +558,50 @@ export function ProductForm({
           />
           <Label htmlFor="active">{ptBR.inventory.fields.active}</Label>
         </div>
-      </Group>
+      ) : null}
+    </>
+  );
+
+  return (
+    <form
+      id={formId}
+      onChange={onChange}
+      ref={trackedFormRef}
+      className={
+        createLayout ? 'space-y-6' : compactSections ? 'space-y-0' : 'space-y-5'
+      }
+      method="post"
+      noValidate
+      onSubmit={onSubmit}
+    >
+      {createLayout ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{ptBR.inventory.groups.technicalSheet}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">{technicalFields}</CardContent>
+        </Card>
+      ) : (
+        technicalFields
+      )}
+      {createLayout ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{ptBR.inventory.groups.pricePayment}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FormGrid>{paymentFields}</FormGrid>
+          </CardContent>
+        </Card>
+      ) : (
+        <Group
+          compact={compactSections}
+          compactLast={compactSections}
+          title={ptBR.inventory.groups.pricePayment}
+        >
+          {paymentFields}
+        </Group>
+      )}
       <div className={`space-y-2 ${compactSections ? 'pt-4' : ''}`}>
         {showActions && editable ? (
           <Button disabled={pending} type="submit">

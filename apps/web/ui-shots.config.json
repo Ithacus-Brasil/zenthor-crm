@@ -54,7 +54,8 @@
     },
     {
       "name": "estoque-novo",
-      "route": "/estoque/novo"
+      "route": "/estoque/novo",
+      "design": "docs/design/10-estoque-modelo.png"
     },
     {
       "name": "contatos-novo",

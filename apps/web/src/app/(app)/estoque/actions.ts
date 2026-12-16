@@ -48,9 +48,28 @@ export async function createProductAction(
   const result = productSchema.safeParse(Object.fromEntries(formData));
 
   if (!result.success) {
+    const rawPrice = formData.get('price');
+    const requiresPrice =
+      user.permissions.includes('prices.edit') &&
+      (typeof rawPrice !== 'string' || rawPrice.trim() === '');
+
     return {
       error: firstIssue(result.error),
-      fieldErrors: result.error.flatten().fieldErrors,
+      fieldErrors: {
+        ...result.error.flatten().fieldErrors,
+        ...(requiresPrice
+          ? { price: [ptBR.inventory.validation.priceRequired] }
+          : {}),
+      },
+    };
+  }
+
+  if (user.permissions.includes('prices.edit') && result.data.price === null) {
+    return {
+      error: ptBR.inventory.validation.priceRequired,
+      fieldErrors: {
+        price: [ptBR.inventory.validation.priceRequired],
+      },
     };
   }
 

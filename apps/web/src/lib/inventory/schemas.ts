@@ -66,6 +66,7 @@ const optionalCheckbox = z
     (value): value is string | boolean | undefined =>
       value === undefined ||
       typeof value === 'boolean' ||
+      value === '' ||
       value === 'true' ||
       value === 'false' ||
       value === 'on',
@@ -79,6 +80,7 @@ const optionalNullableBoolean = z
       value === undefined ||
       typeof value === 'boolean' ||
       value === '' ||
+      value === 'none' ||
       value === 'true' ||
       value === 'false' ||
       value === 'on',

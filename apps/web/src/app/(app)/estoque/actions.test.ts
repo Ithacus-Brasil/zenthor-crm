@@ -53,6 +53,7 @@ describe('createProductAction', () => {
     formData.set('brand', 'Zenthor');
     formData.set('model', 'ZTX Pro');
     formData.set('active', 'true');
+    formData.set('price', '1000');
 
     await createProductAction(null, formData);
 
@@ -62,6 +63,51 @@ describe('createProductAction', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/estoque');
     expect(revalidatePath).toHaveBeenCalledWith(
       '/estoque/33333333-3333-4333-8333-333333333333',
+    );
+  });
+
+  it('requires a price when the user can edit prices', async () => {
+    const formData = new FormData();
+    formData.set('brand', 'Zenthor');
+    formData.set('model', 'ZTX Pro');
+    formData.set('active', 'on');
+
+    const result = await createProductAction(null, formData);
+
+    expect(result).toEqual({
+      error: 'Informe o preço.',
+      fieldErrors: { price: ['Informe o preço.'] },
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('includes the price error alongside empty brand and model errors', async () => {
+    const result = await createProductAction(null, new FormData());
+
+    expect(result?.fieldErrors).toMatchObject({
+      brand: ['Informe a marca.'],
+      model: ['Informe o modelo.'],
+      price: ['Informe o preço.'],
+    });
+  });
+
+  it('does not require or insert a price without price permission', async () => {
+    getCurrentUser.mockResolvedValue({
+      permissions: ['inventory.edit'],
+    });
+    const formData = new FormData();
+    formData.set('brand', 'Zenthor');
+    formData.set('model', 'ZTX Pro');
+    formData.set('active', '');
+
+    const result = await createProductAction(null, formData);
+    const insertedProduct = query.insert.mock.calls[0]?.[0];
+
+    expect(result?.error).toBeUndefined();
+    expect(result?.fieldErrors?.price).toBeUndefined();
+    expect(insertedProduct).not.toHaveProperty('price');
+    expect(redirect).toHaveBeenCalledWith(
+      '/estoque/33333333-3333-4333-8333-333333333333?aviso=criado',
     );
   });
 });
