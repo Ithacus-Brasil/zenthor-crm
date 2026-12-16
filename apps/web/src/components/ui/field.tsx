@@ -16,6 +16,7 @@ type FieldProps = {
   error?: ReactNode;
   helper?: ReactNode;
   label: ReactNode;
+  layout?: 'stacked' | 'inline';
   nativeRequired?: boolean;
   required?: boolean;
 };
@@ -26,6 +27,7 @@ function Field({
   error,
   helper,
   label,
+  layout = 'stacked',
   nativeRequired,
   required = false,
 }: FieldProps) {
@@ -45,29 +47,55 @@ function Field({
     'aria-invalid': error ? true : children.props['aria-invalid'],
     'aria-describedby': describedBy,
   });
+  const labelContent = (
+    <>
+      {label}
+      {required ? (
+        <span aria-hidden="true" className="text-alerta">
+          {' '}
+          *
+        </span>
+      ) : null}
+    </>
+  );
+  const messages =
+    helper || error ? (
+      <div
+        className={cn(
+          layout === 'inline' ? 'ml-10 mt-2 space-y-1' : 'mt-1 space-y-1',
+        )}
+      >
+        {helper ? (
+          <p className="text-meta" id={helperId}>
+            {helper}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="text-meta text-alerta" id={errorId} role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <Label className="mb-1.5" htmlFor={id}>
-        {label}
-        {required ? (
-          <span aria-hidden="true" className="text-alerta">
-            {' '}
-            *
-          </span>
-        ) : null}
-      </Label>
-      {control}
-      {helper ? (
-        <p className="mt-1 text-meta" id={helperId}>
-          {helper}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="mt-1 text-meta text-alerta" id={errorId} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {layout === 'inline' ? (
+        <div className="flex items-center gap-2">
+          {control}
+          <Label className="cursor-pointer" htmlFor={id}>
+            {labelContent}
+          </Label>
+        </div>
+      ) : (
+        <>
+          <Label className="mb-1.5" htmlFor={id}>
+            {labelContent}
+          </Label>
+          {control}
+        </>
+      )}
+      {messages}
     </div>
   );
 }

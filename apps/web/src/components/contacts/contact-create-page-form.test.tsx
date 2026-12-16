@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ContactCreatePageForm } from './contact-create-page-form';
 import { ContactForm } from './contact-form';
@@ -71,7 +71,26 @@ describe('contact create form', () => {
       '*',
     );
     expect(checkbox.getAttribute('aria-describedby')).toBe(helper.id);
+    fireEvent.click(
+      screen.getByText('Não receber mensagens automáticas (opt-out)'),
+    );
+    expect(checkbox.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('button', { name: 'Criar contato' })).toBeTruthy();
+  });
+
+  it('makes a tag checkbox label toggle the checkbox', () => {
+    render(
+      <ContactForm
+        {...contactFormProps}
+        showTags
+        tags={[{ color: '#123456', id: 'tag-1', name: 'VIP' }]}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: 'VIP' });
+    fireEvent.click(screen.getByText('VIP'));
+
+    expect(checkbox.getAttribute('aria-checked')).toBe('true');
   });
 
   it('shows the contact creation label in the sticky footer', () => {

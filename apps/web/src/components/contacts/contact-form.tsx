@@ -412,6 +412,7 @@ export function ContactForm({
           className="sm:col-span-2"
           helper={ptBR.contacts.fields.optOutHelper}
           label={ptBR.contacts.fields.optOut}
+          layout="inline"
         >
           <Checkbox
             defaultChecked={initial?.opt_out ?? false}
@@ -429,6 +430,7 @@ export function ContactForm({
               <Field
                 key={tag.id}
                 label={<span style={{ color: tag.color }}>{tag.name}</span>}
+                layout="inline"
               >
                 <Checkbox name="tags" value={tag.id} />
               </Field>
