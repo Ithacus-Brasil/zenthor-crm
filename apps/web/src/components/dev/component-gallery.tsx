@@ -438,6 +438,12 @@ function CheckboxGallery() {
         <StateCard label="Checked">
           <Checkbox aria-label="Checkbox marcado" defaultChecked />
         </StateCard>
+        <StateCard label="Indeterminate">
+          <Checkbox
+            aria-label="Checkbox indeterminado"
+            checked="indeterminate"
+          />
+        </StateCard>
         <StateCard label="Disabled">
           <Checkbox aria-label="Checkbox desabilitado" disabled />
         </StateCard>

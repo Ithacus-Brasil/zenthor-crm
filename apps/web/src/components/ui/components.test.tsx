@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ConversationRow } from '@/components/ui/conversation-row';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -127,6 +128,15 @@ describe('shared UI components', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(wrapper?.getAttribute('data-invalid')).toBe('true');
     expect(wrapper?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('renders a Minus icon for an indeterminate Checkbox', () => {
+    render(<Checkbox aria-label="Indeterminate" checked="indeterminate" />);
+
+    const checkbox = screen.getByRole('checkbox', { name: 'Indeterminate' });
+
+    expect(checkbox.getAttribute('data-state')).toBe('indeterminate');
+    expect(checkbox.querySelector('.lucide-minus')).not.toBeNull();
   });
 
   it('renders an icon-only Button with its tooltip label', async () => {
