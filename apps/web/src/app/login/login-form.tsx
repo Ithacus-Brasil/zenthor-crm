@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { BrandSymbol } from '@/components/app/brand-symbol';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,8 +11,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { loginAction, type LoginActionState } from './actions';
 
 type LoginFormProps = {
@@ -26,6 +28,8 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
     loginAction,
     initialState,
   );
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const invalidCredentials = state.error === 'invalid';
   const errorMessage =
     state.error === 'inactive' || showInactiveError
       ? 'Seu usuário está desativado. Fale com o administrador.'
@@ -33,50 +37,71 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
         ? 'E-mail ou senha inválidos.'
         : null;
 
+  useEffect(() => {
+    if (!state.error || !passwordRef.current) return;
+
+    passwordRef.current.value = '';
+    passwordRef.current.focus();
+  }, [state]);
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-fundo p-6">
-      <Card className="w-full max-w-[400px] rounded-card border border-fio bg-branco shadow-none">
+      <Card className="w-full max-w-100">
         <CardHeader className="items-center text-center">
           <div className="mb-2">
             <BrandSymbol height={53} variant="color" width={56} />
           </div>
           <CardTitle className="text-page-title">Entrar</CardTitle>
-          <CardDescription className="text-[13px] text-texto2">
+          <CardDescription className="text-page-subtitle">
             Acesse o Zenthor CRM com seu e-mail e senha.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={formAction} className="flex flex-col gap-5">
             <input type="hidden" name="next" value={nextPath} />
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">E-mail</Label>
+            <Field label="E-mail" required>
               <Input
+                aria-describedby={
+                  invalidCredentials ? 'login-error' : undefined
+                }
+                aria-invalid={invalidCredentials ? true : undefined}
                 autoComplete="email"
                 id="email"
                 name="email"
                 defaultValue={state.email}
-                required
                 type="email"
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Senha</Label>
-              <Input
+            </Field>
+            <Field label="Senha" required>
+              <PasswordInput
+                aria-describedby={
+                  invalidCredentials ? 'login-error' : undefined
+                }
+                aria-invalid={invalidCredentials ? true : undefined}
                 autoComplete="current-password"
                 id="password"
                 name="password"
-                required
-                type="password"
+                ref={passwordRef}
               />
-            </div>
+            </Field>
             {errorMessage ? (
-              <p aria-live="polite" className="text-sm text-alerta bg-alerta/8">
+              <div
+                className="flex items-center gap-2 rounded-control border border-alerta-borda bg-alerta-fundo px-3 py-2 text-body text-alerta"
+                id="login-error"
+                role="alert"
+              >
+                <CircleAlert
+                  aria-hidden="true"
+                  className="shrink-0"
+                  size={16}
+                />
                 {errorMessage}
-              </p>
+              </div>
             ) : null}
             <Button
               className="w-full"
-              disabled={isPending}
+              loading={isPending}
+              size="lg"
               type="submit"
               variant="primary"
             >

@@ -4,16 +4,25 @@ import { cn } from '@/lib/utils';
 type InputProps = Omit<ComponentProps<'input'>, 'prefix'> & {
   prefix?: ReactNode;
   suffix?: ReactNode;
+  suffixAction?: ReactNode;
 };
 
 const inputClasses =
   'input-control h-10 w-full rounded-control border border-fio bg-branco px-3 text-body text-marinho outline-none transition-colors placeholder:text-texto2/80 enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 read-only:bg-fundo read-only:text-texto2 aria-invalid:border-alerta';
 
-function Input({ className, prefix, suffix, type, ...props }: InputProps) {
+function Input({
+  className,
+  prefix,
+  suffix,
+  suffixAction,
+  type,
+  ...props
+}: InputProps) {
   const hasPrefix = prefix !== undefined && prefix !== null;
   const hasSuffix = suffix !== undefined && suffix !== null;
+  const hasSuffixAction = suffixAction !== undefined && suffixAction !== null;
 
-  if (!hasPrefix && !hasSuffix) {
+  if (!hasPrefix && !hasSuffix && !hasSuffixAction) {
     return (
       <input
         data-slot="input"
@@ -50,6 +59,9 @@ function Input({ className, prefix, suffix, type, ...props }: InputProps) {
       />
       {hasSuffix ? (
         <span className="shrink-0 text-body text-texto2">{suffix}</span>
+      ) : null}
+      {hasSuffixAction ? (
+        <span className="shrink-0">{suffixAction}</span>
       ) : null}
     </div>
   );
