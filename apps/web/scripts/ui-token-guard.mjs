@@ -35,8 +35,8 @@ export function scanSource(source, name = 'source.tsx') {
     if (literalTokenKinds.has(node.kind)) {
       const text = node.text;
       const startLine =
-        sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line +
-        1;
+        sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+          .line + 1;
 
       for (const kind of Object.keys(matchers)) {
         const nodeMatches = [];
@@ -44,10 +44,8 @@ export function scanSource(source, name = 'source.tsx') {
           matcher.lastIndex = 0;
           let match = matcher.exec(text);
           while (match) {
-            const lineOffset = text
-              .slice(0, match.index)
-              .split(/\r?\n/)
-              .length - 1;
+            const lineOffset =
+              text.slice(0, match.index).split(/\r?\n/).length - 1;
             nodeMatches.push({
               index: match.index,
               line: startLine + lineOffset,

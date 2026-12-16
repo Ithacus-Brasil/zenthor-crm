@@ -19,9 +19,7 @@ describe('UI token guard', () => {
   });
 
   it('scans template tails after interpolation and the following string', () => {
-    const matches = scanSource(
-      "cn(`a ${x} text-[10px]`, 'h-[30px]')",
-    );
+    const matches = scanSource("cn(`a ${x} text-[10px]`, 'h-[30px]')");
 
     expect(matches.arbitrary).toEqual([
       { line: 1, match: 'text-[10px]' },
