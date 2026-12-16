@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatPhoneBR } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
@@ -25,7 +25,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 type SourceType = 'seeds' | 'nets' | 'spears';
 
-type ContactFormAction = (
+export type ContactFormAction = (
   previousState: FormActionState,
   formData: FormData,
 ) => Promise<FormActionState>;
@@ -73,6 +73,10 @@ export type ContactFormInitialValues = {
   assignee_user_id?: string | null;
 };
 
+function formSnapshot(form: HTMLFormElement) {
+  return JSON.stringify(Array.from(new FormData(form).entries()));
+}
+
 function FieldGroup({
   title,
   children,
@@ -108,6 +112,11 @@ export function ContactForm({
   showTags = false,
   editing = false,
   submitLabel = ptBR.contacts.fields.save,
+  formId,
+  showActions = true,
+  onDirtyChange,
+  onPendingChange,
+  onSaved,
 }: {
   action: ContactFormAction;
   initial?: ContactFormInitialValues;
@@ -121,8 +130,15 @@ export function ContactForm({
   showTags?: boolean;
   editing?: boolean;
   submitLabel?: string;
+  formId?: string;
+  showActions?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+  onPendingChange?: (pending: boolean) => void;
+  onSaved?: () => void;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const initialFormSnapshot = useRef<string | null>(null);
   const [selectedStageId, setSelectedStageId] = useState(
     initial?.stage_id ?? 'none',
   );
@@ -153,13 +169,45 @@ export function ContactForm({
     : null;
 
   useEffect(() => {
+    onPendingChange?.(pending);
+  }, [onPendingChange, pending]);
+
+  useEffect(() => {
+    if (!onDirtyChange) return;
+    const form = formRef.current;
+    if (form) initialFormSnapshot.current = formSnapshot(form);
+  }, [onDirtyChange]);
+
+  useEffect(() => {
     if (state?.ok) {
+      const form = formRef.current;
+      if (form) initialFormSnapshot.current = formSnapshot(form);
+      onDirtyChange?.(false);
+      onSaved?.();
       router.refresh();
     }
-  }, [router, state]);
+  }, [onDirtyChange, onSaved, router, state]);
+
+  function onChange(event: ChangeEvent<HTMLFormElement>) {
+    if (!onDirtyChange) return;
+    const currentSnapshot = formSnapshot(event.currentTarget);
+    const initialSnapshot = initialFormSnapshot.current;
+    if (initialSnapshot === null) {
+      initialFormSnapshot.current = currentSnapshot;
+      return;
+    }
+    onDirtyChange(currentSnapshot !== initialSnapshot);
+  }
 
   return (
-    <form className="space-y-5" method="post" onSubmit={onSubmit}>
+    <form
+      className="space-y-5"
+      id={formId}
+      method="post"
+      onChange={onChange}
+      onSubmit={onSubmit}
+      ref={formRef}
+    >
       {editing && originalSnapshot ? (
         <input name="original" type="hidden" value={originalSnapshot} />
       ) : null}
@@ -366,9 +414,11 @@ export function ContactForm({
       ) : null}
 
       <div className="space-y-2">
-        <Button disabled={pending} type="submit">
-          {pending ? ptBR.contacts.fields.saving : submitLabel}
-        </Button>
+        {showActions ? (
+          <Button disabled={pending} type="submit">
+            {pending ? ptBR.contacts.fields.saving : submitLabel}
+          </Button>
+        ) : null}
         <SettingsActionMessage
           state={state}
           successMessage={ptBR.contacts.fields.saved}

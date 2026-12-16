@@ -1,12 +1,8 @@
-import Link from 'next/link';
-import { ContactForm } from '@/components/contacts/contact-form';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { ContactCreatePageForm } from '@/components/contacts/contact-create-page-form';
 import { createContactAction } from '@/app/(app)/contatos/actions';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { selectNewContactStage } from '@/lib/contacts/new-stage';
 import { createClient } from '@/lib/supabase/server';
-import { ptBR } from '@/lib/i18n/pt-BR';
 
 type NewContactPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -64,37 +60,16 @@ export default async function NewContactPage({
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <header className="space-y-3">
-        <Button asChild variant="link">
-          <Link href="/contatos">{ptBR.contacts.fields.cancel}</Link>
-        </Button>
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-marinho">
-            {ptBR.contacts.newContact}
-          </h1>
-          <p className="text-texto2">{ptBR.contacts.createDescription}</p>
-        </div>
-      </header>
-
-      {loadError ? (
-        <Card className="border-alerta/20 p-4 text-sm text-alerta bg-alerta/8">
-          {ptBR.contacts.errors.loadOptions}
-        </Card>
-      ) : null}
-
-      <ContactForm
-        action={createContactAction}
-        canReassign={user.permissions.includes('contacts.reassign')}
-        initial={{ stage_id: defaultStage?.id ?? null }}
-        products={productsResult.data ?? []}
-        profiles={profilesResult.data ?? []}
-        showTags
-        showWorkflowFields
-        sourceDetails={detailsResult.data ?? []}
-        stages={stagesResult.data ?? []}
-        tags={tagsResult.data ?? []}
-      />
-    </div>
+    <ContactCreatePageForm
+      action={createContactAction}
+      canReassign={user.permissions.includes('contacts.reassign')}
+      initial={{ stage_id: defaultStage?.id ?? null }}
+      loadError={loadError}
+      products={productsResult.data ?? []}
+      profiles={profilesResult.data ?? []}
+      sourceDetails={detailsResult.data ?? []}
+      stages={stagesResult.data ?? []}
+      tags={tagsResult.data ?? []}
+    />
   );
 }

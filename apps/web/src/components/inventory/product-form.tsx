@@ -2,8 +2,8 @@
 
 import { formatCurrencyBRL } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
-import { useEffect } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef } from 'react';
+import type { ChangeEvent, ReactNode, RefObject } from 'react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +18,10 @@ import {
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type Product = Tables<'products'>;
+
+function formSnapshot(form: HTMLFormElement) {
+  return JSON.stringify(Array.from(new FormData(form).entries()));
+}
 
 function Field({
   label,
@@ -110,6 +114,8 @@ export function ProductForm({
   hidePrice = false,
   onPendingChange,
   onSaved,
+  onDirtyChange,
+  formId,
   showActions = true,
 }: {
   product?: Product;
@@ -120,12 +126,17 @@ export function ProductForm({
   hidePrice?: boolean;
   onPendingChange?: (pending: boolean) => void;
   onSaved?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  formId?: string;
   showActions?: boolean;
 }) {
   const action = product
     ? updateProductAction.bind(null, product.id)
     : createProductAction;
   const [state, onSubmit, pending] = useFormAction(action);
+  const internalFormRef = useRef<HTMLFormElement>(null);
+  const initialFormSnapshot = useRef<string | null>(null);
+  const trackedFormRef = formRef ?? internalFormRef;
   const fieldsDisabled = !editable;
   const removableValue =
     product?.battery_removable === null ||
@@ -138,12 +149,35 @@ export function ProductForm({
   }, [onPendingChange, pending]);
 
   useEffect(() => {
-    if (state?.ok) onSaved?.();
-  }, [onSaved, state]);
+    if (!onDirtyChange) return;
+    const form = trackedFormRef.current;
+    if (form) initialFormSnapshot.current = formSnapshot(form);
+  }, [onDirtyChange, trackedFormRef]);
+
+  useEffect(() => {
+    if (!state?.ok) return;
+    const form = trackedFormRef.current;
+    if (form) initialFormSnapshot.current = formSnapshot(form);
+    onDirtyChange?.(false);
+    onSaved?.();
+  }, [onDirtyChange, onSaved, state, trackedFormRef]);
+
+  function onChange(event: ChangeEvent<HTMLFormElement>) {
+    if (!onDirtyChange) return;
+    const currentSnapshot = formSnapshot(event.currentTarget);
+    const initialSnapshot = initialFormSnapshot.current;
+    if (initialSnapshot === null) {
+      initialFormSnapshot.current = currentSnapshot;
+      return;
+    }
+    onDirtyChange(currentSnapshot !== initialSnapshot);
+  }
 
   return (
     <form
-      ref={formRef}
+      id={formId}
+      onChange={onChange}
+      ref={trackedFormRef}
       className={compactSections ? 'space-y-0' : 'space-y-5'}
       method="post"
       onSubmit={onSubmit}
