@@ -249,9 +249,7 @@ export function NewUserForm() {
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.users.newUser}
-        </CardTitle>
+        <CardTitle>{ptBR.settings.users.newUser}</CardTitle>
       </CardHeader>
       <CardContent>
         <form className="space-y-5" method="post" onSubmit={onSubmit}>

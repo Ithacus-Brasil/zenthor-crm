@@ -155,10 +155,8 @@ export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.lostReasons.title}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
+        <CardTitle>{ptBR.settings.lostReasons.title}</CardTitle>
+        <CardDescription>
           {ptBR.settings.lostReasons.description}
         </CardDescription>
       </CardHeader>

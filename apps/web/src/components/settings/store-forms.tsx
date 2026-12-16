@@ -107,10 +107,8 @@ export function StoreInfoForm({
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.store.information}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
+        <CardTitle>{ptBR.settings.store.information}</CardTitle>
+        <CardDescription>
           {ptBR.settings.store.informationDescription}
         </CardDescription>
       </CardHeader>
@@ -160,10 +158,8 @@ export function OpeningHoursForm({
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.store.openingHours}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
+        <CardTitle>{ptBR.settings.store.openingHours}</CardTitle>
+        <CardDescription>
           {ptBR.settings.store.openingHoursDescription}
         </CardDescription>
       </CardHeader>
@@ -285,10 +281,8 @@ export function HolidaysPanel({
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.store.holidays}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
+        <CardTitle>{ptBR.settings.store.holidays}</CardTitle>
+        <CardDescription>
           {ptBR.settings.store.holidaysDescription}
         </CardDescription>
       </CardHeader>

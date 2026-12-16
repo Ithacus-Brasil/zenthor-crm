@@ -272,10 +272,8 @@ function AutoLostDaysCard({
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.pipeline.autoLost}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
+        <CardTitle>{ptBR.settings.pipeline.autoLost}</CardTitle>
+        <CardDescription>
           {ptBR.settings.pipeline.autoLostDescription.replace(
             '{days}',
             String(autoLostDays),

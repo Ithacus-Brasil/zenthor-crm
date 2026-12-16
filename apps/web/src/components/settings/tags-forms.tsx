@@ -121,12 +121,8 @@ export function TagsForm({ tags }: { tags: Tag[] }) {
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.tags.title}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
-          {ptBR.settings.tags.description}
-        </CardDescription>
+        <CardTitle>{ptBR.settings.tags.title}</CardTitle>
+        <CardDescription>{ptBR.settings.tags.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {tags.length > 0 ? (

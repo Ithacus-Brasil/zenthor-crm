@@ -181,9 +181,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
         <Card className="rounded-card border-fio bg-branco">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
-              <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-                {ptBR.settings.system.serverTitle}
-              </CardTitle>
+              <CardTitle>{ptBR.settings.system.serverTitle}</CardTitle>
               <StatusBadge
                 label={healthLabel[serverHealth]}
                 tone={serverHealth}
@@ -257,9 +255,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
         <Card className="rounded-card border-fio bg-branco">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
-              <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-                {ptBR.settings.system.whatsappTitle}
-              </CardTitle>
+              <CardTitle>{ptBR.settings.system.whatsappTitle}</CardTitle>
               <StatusBadge
                 label={channelDisplayLabel}
                 tone={channelDisplayTone}
@@ -319,9 +315,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
 
       <Card className="rounded-card border-fio bg-branco">
         <CardHeader>
-          <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-            {ptBR.settings.system.jobsTitle}
-          </CardTitle>
+          <CardTitle>{ptBR.settings.system.jobsTitle}</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">

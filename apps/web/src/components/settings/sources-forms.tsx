@@ -174,12 +174,8 @@ export function SourcesForm({ sources }: { sources: SourceDetail[] }) {
   return (
     <Card className="rounded-card border-fio bg-branco">
       <CardHeader>
-        <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-          {ptBR.settings.sources.title}
-        </CardTitle>
-        <CardDescription className="text-[13px] text-texto2">
-          {ptBR.settings.sources.description}
-        </CardDescription>
+        <CardTitle>{ptBR.settings.sources.title}</CardTitle>
+        <CardDescription>{ptBR.settings.sources.description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-8">
         {groups.map((group) => (

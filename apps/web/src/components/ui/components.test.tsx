@@ -15,6 +15,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ConversationRow } from '@/components/ui/conversation-row';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { EmptyState } from '@/components/ui/empty-state';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Field, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
@@ -51,6 +59,40 @@ function CurrencyInputHarness({
 }
 
 describe('shared UI components', () => {
+  it('uses the reviewed Card layout and typography classes', () => {
+    render(
+      <Card>
+        <CardHeader>
+          <CardTitle>Título</CardTitle>
+          <CardDescription>Descrição</CardDescription>
+        </CardHeader>
+        <CardContent>Conteúdo</CardContent>
+        <CardFooter>Ações</CardFooter>
+      </Card>,
+    );
+
+    const card = screen.getByText('Título').closest('[data-slot="card"]');
+    const header = screen.getByText('Título').parentElement;
+    const description = screen.getByText('Descrição');
+    const content = screen.getByText('Conteúdo');
+    const footer = screen.getByText('Ações');
+
+    expect(card?.className).toContain('rounded-card');
+    expect(card?.className).toContain('border-fio');
+    expect(card?.className).toContain('bg-branco');
+    expect(card?.className).not.toContain('shadow');
+    expect(header?.className).toContain('px-6');
+    expect(header?.className).toContain('pt-5');
+    expect(screen.getByText('Título').className).toContain(
+      'text-section-title',
+    );
+    expect(description.className).toContain('text-section-subtitle');
+    expect(content.className).toContain('px-6');
+    expect(content.className).toContain('py-5');
+    expect(footer.className).toContain('px-6');
+    expect(footer.className).toContain('pb-5');
+  });
+
   it('uses the design token classes for Button variants', () => {
     render(
       <>

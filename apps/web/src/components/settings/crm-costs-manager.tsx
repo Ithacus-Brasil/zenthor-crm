@@ -243,10 +243,8 @@ export function CrmCostsManager({
     <div className="space-y-6">
       <Card className="rounded-card border-fio bg-branco">
         <CardHeader>
-          <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-            {ptBR.settings.costs.quoteAndLimit}
-          </CardTitle>
-          <CardDescription className="text-[13px] text-texto2">
+          <CardTitle>{ptBR.settings.costs.quoteAndLimit}</CardTitle>
+          <CardDescription>
             {ptBR.settings.costs.quoteAndLimitDescription}
           </CardDescription>
         </CardHeader>
@@ -302,10 +300,8 @@ export function CrmCostsManager({
       <Card className="rounded-card border-fio bg-branco">
         <CardHeader className="flex-row items-center justify-between gap-3">
           <div className="space-y-1.5">
-            <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-              {ptBR.settings.costs.fixedTitle}
-            </CardTitle>
-            <CardDescription className="text-[13px] text-texto2">
+            <CardTitle>{ptBR.settings.costs.fixedTitle}</CardTitle>
+            <CardDescription>
               {ptBR.settings.costs.fixedDescription}
             </CardDescription>
           </div>
