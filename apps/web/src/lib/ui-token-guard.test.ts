@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  compareCounts,
+  scanSource,
+  updateBaseline,
+} from '../../scripts/ui-token-guard.mjs';
+
+describe('UI token guard', () => {
+  it('scans hex and arbitrary values in string and template literals only', () => {
+    const matches = scanSource(
+      `const color = '#abc';\nconst utility = \`bg-[#a1b2c3]\`;\n// '#deadbeef'`,
+    );
+
+    expect(matches.hex).toEqual([
+      { line: 1, match: '#abc' },
+      { line: 2, match: '#a1b2c3' },
+    ]);
+    expect(matches.arbitrary).toEqual([{ line: 2, match: 'bg-[#a1b2c3]' }]);
+  });
+
+  it('fails when an existing file count increases', () => {
+    const violations = compareCounts(
+      { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
+      { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
+    );
+
+    expect(violations).toEqual([
+      {
+        actual: 2,
+        allowed: 1,
+        file: 'src/page.tsx',
+        kind: 'hex',
+      },
+    ]);
+  });
+
+  it('allows a decrease', () => {
+    expect(
+      compareCounts(
+        { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
+        { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
+      ),
+    ).toEqual([]);
+  });
+
+  it('fails when a new file contains matches', () => {
+    const violations = compareCounts(
+      { 'src/new.tsx': { arbitrary: 1, hex: 0 } },
+      {},
+    );
+
+    expect(violations).toEqual([
+      {
+        actual: 1,
+        allowed: 0,
+        file: 'src/new.tsx',
+        kind: 'arbitrary',
+      },
+    ]);
+  });
+
+  it('refuses to update the baseline when counts would increase', () => {
+    expect(() =>
+      updateBaseline(
+        { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
+        { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
+      ),
+    ).toThrow('Token baseline update refused');
+  });
+});

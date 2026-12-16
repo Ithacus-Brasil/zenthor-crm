@@ -1,0 +1,368 @@
+{
+  "files": {
+    "src/app/(app)/ajustes/custos/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/etiquetas/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/loja/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/mensagens-automaticas/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/motivos-de-perda/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/origens/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/pipeline/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/respostas-rapidas/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/sistema/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/usuarios/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/ajustes/whatsapp/page.tsx": {
+      "arbitrary": 11,
+      "hex": 0
+    },
+    "src/app/(app)/contatos/(with-subnav)/page.tsx": {
+      "arbitrary": 13,
+      "hex": 0
+    },
+    "src/app/(app)/estoque/[id]/page.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/app/(app)/estoque/page.tsx": {
+      "arbitrary": 9,
+      "hex": 0
+    },
+    "src/app/login/login-form.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/agenda/agenda-client.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/agenda/agenda-grid.tsx": {
+      "arbitrary": 16,
+      "hex": 0
+    },
+    "src/components/ai/ai-basic-forms.tsx": {
+      "arbitrary": 23,
+      "hex": 0
+    },
+    "src/components/ai/ai-faqs-form.tsx": {
+      "arbitrary": 3,
+      "hex": 0
+    },
+    "src/components/ai/ai-handoff-form.tsx": {
+      "arbitrary": 9,
+      "hex": 0
+    },
+    "src/components/ai/ai-logs-client.tsx": {
+      "arbitrary": 25,
+      "hex": 0
+    },
+    "src/components/ai/ai-page-header.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/ai/ai-rules-form.tsx": {
+      "arbitrary": 6,
+      "hex": 0
+    },
+    "src/components/ai/ai-settings-shell.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/ai/ai-test-chat-panel.tsx": {
+      "arbitrary": 11,
+      "hex": 0
+    },
+    "src/components/app/app-sidebar.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/app/app-user-menu.tsx": {
+      "arbitrary": 7,
+      "hex": 0
+    },
+    "src/components/app/sub-nav-layout.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/contacts/anonymize-contact-dialog.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/contacts/assisted-send-dialog.tsx": {
+      "arbitrary": 8,
+      "hex": 0
+    },
+    "src/components/contacts/automations-pause-control.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/contacts/contact-controls.tsx": {
+      "arbitrary": 8,
+      "hex": 0
+    },
+    "src/components/contacts/contact-filter-toolbar.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/contacts/contact-record.tsx": {
+      "arbitrary": 30,
+      "hex": 0
+    },
+    "src/components/contacts/contact-search-combobox.tsx": {
+      "arbitrary": 7,
+      "hex": 0
+    },
+    "src/components/contacts/new-saved-list-dialog.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/contacts/saved-list-actions-menu.tsx": {
+      "arbitrary": 6,
+      "hex": 0
+    },
+    "src/components/contacts/saved-list-detail-client.tsx": {
+      "arbitrary": 13,
+      "hex": 0
+    },
+    "src/components/contacts/saved-list-filter-editor.tsx": {
+      "arbitrary": 17,
+      "hex": 0
+    },
+    "src/components/conversations/contact-panel.tsx": {
+      "arbitrary": 19,
+      "hex": 0
+    },
+    "src/components/conversations/conversation-filters.tsx": {
+      "arbitrary": 11,
+      "hex": 0
+    },
+    "src/components/conversations/conversation-list.tsx": {
+      "arbitrary": 7,
+      "hex": 0
+    },
+    "src/components/conversations/conversation-thread.tsx": {
+      "arbitrary": 66,
+      "hex": 0
+    },
+    "src/components/conversations/conversations-workspace.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/conversations/inventory-gallery-picker.tsx": {
+      "arbitrary": 21,
+      "hex": 0
+    },
+    "src/components/conversations/message-composer.tsx": {
+      "arbitrary": 21,
+      "hex": 0
+    },
+    "src/components/dashboard/dashboard-panel.tsx": {
+      "arbitrary": 56,
+      "hex": 0
+    },
+    "src/components/dashboard/monthly-target-dialog.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/inventory/back-in-stock-waiting-strip.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/inventory/media-gallery.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/inventory/media-picker.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/inventory/product-details.tsx": {
+      "arbitrary": 12,
+      "hex": 0
+    },
+    "src/components/inventory/saved-files-library.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/pipeline/lost-dialog.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/pipeline/pipeline-board.tsx": {
+      "arbitrary": 16,
+      "hex": 0
+    },
+    "src/components/quick-reply-preview.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/settings/automation-messages-settings.tsx": {
+      "arbitrary": 40,
+      "hex": 0
+    },
+    "src/components/settings/crm-costs-manager.tsx": {
+      "arbitrary": 12,
+      "hex": 0
+    },
+    "src/components/settings/lost-reasons-forms.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/settings/pipeline-forms.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/settings/quick-replies-manager.tsx": {
+      "arbitrary": 15,
+      "hex": 0
+    },
+    "src/components/settings/settings-label.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/settings/settings-page-header.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/settings/sources-forms.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/settings/store-forms.tsx": {
+      "arbitrary": 12,
+      "hex": 0
+    },
+    "src/components/settings/system-monitor-panel.tsx": {
+      "arbitrary": 24,
+      "hex": 0
+    },
+    "src/components/settings/tags-forms.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/settings/users-forms.tsx": {
+      "arbitrary": 3,
+      "hex": 0
+    },
+    "src/components/settings/whatsapp-connection.tsx": {
+      "arbitrary": 6,
+      "hex": 0
+    },
+    "src/components/tasks/contact-tasks-card.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/tasks/task-dialog.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/tasks/tasks-client.tsx": {
+      "arbitrary": 34,
+      "hex": 0
+    },
+    "src/components/ui/avatar.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/ui/button.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/ui/checkbox.tsx": {
+      "arbitrary": 3,
+      "hex": 0
+    },
+    "src/components/ui/chip.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/ui/conversation-row.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/ui/dialog.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/ui/kpi-card.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/ui/lead-card.tsx": {
+      "arbitrary": 14,
+      "hex": 0
+    },
+    "src/components/ui/modal.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/ui/progress-bar.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/ui/segmented-control.tsx": {
+      "arbitrary": 1,
+      "hex": 0
+    },
+    "src/components/ui/select.tsx": {
+      "arbitrary": 3,
+      "hex": 0
+    },
+    "src/components/ui/sheet.tsx": {
+      "arbitrary": 10,
+      "hex": 0
+    },
+    "src/components/ui/table.tsx": {
+      "arbitrary": 4,
+      "hex": 0
+    },
+    "src/components/ui/tag.tsx": {
+      "arbitrary": 2,
+      "hex": 0
+    },
+    "src/components/ui/toggle.tsx": {
+      "arbitrary": 5,
+      "hex": 0
+    },
+    "src/components/visits/contact-next-visit-card.tsx": {
+      "arbitrary": 7,
+      "hex": 0
+    },
+    "src/components/visits/visit-details.tsx": {
+      "arbitrary": 18,
+      "hex": 0
+    },
+    "src/components/visits/visit-dialog.tsx": {
+      "arbitrary": 8,
+      "hex": 0
+    }
+  }
+}
