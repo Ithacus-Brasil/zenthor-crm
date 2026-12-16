@@ -86,7 +86,7 @@ export function ContactCreatePageForm({
         cancelHref="/contatos"
         form={formId}
         pending={pending}
-        submitLabel={ptBR.contacts.fields.save}
+        submitLabel={ptBR.contacts.createSubmit}
       />
     </>
   );

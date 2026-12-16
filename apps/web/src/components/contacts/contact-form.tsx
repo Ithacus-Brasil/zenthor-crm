@@ -8,8 +8,8 @@ import type { Database } from '@zenthor/db';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -97,34 +97,6 @@ function productLabel(product: ContactFormProduct) {
   return [product.brand, product.model, product.version]
     .filter(Boolean)
     .join(' ');
-}
-
-function fieldErrorProps(
-  fieldName: string,
-  fieldErrors: NonNullable<FormActionState>['fieldErrors'],
-) {
-  return fieldErrors?.[fieldName]?.[0]
-    ? {
-        'aria-describedby': `${fieldName}-error`,
-        'aria-invalid': true as const,
-      }
-    : {};
-}
-
-function FieldError({
-  fieldName,
-  fieldErrors,
-}: {
-  fieldName: string;
-  fieldErrors: NonNullable<FormActionState>['fieldErrors'];
-}) {
-  const error = fieldErrors?.[fieldName]?.[0];
-
-  return error ? (
-    <p className="text-meta text-alerta" id={`${fieldName}-error`} role="alert">
-      {error}
-    </p>
-  ) : null;
 }
 
 export function ContactForm({
@@ -251,19 +223,26 @@ export function ContactForm({
         <input name="original" type="hidden" value={originalSnapshot} />
       ) : null}
       <FieldGroup title={ptBR.contacts.fields.data}>
-        <div className="space-y-2">
-          <Label htmlFor="name">{ptBR.contacts.fields.name}</Label>
+        <Field
+          error={fieldErrors?.name?.[0]}
+          label={ptBR.contacts.fields.name}
+          nativeRequired={false}
+          required
+        >
           <Input
             defaultValue={initial?.name ?? ''}
             id="name"
             maxLength={160}
             name="name"
-            {...fieldErrorProps('name', fieldErrors)}
           />
-          <FieldError fieldErrors={fieldErrors} fieldName="name" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="phone">{ptBR.contacts.fields.phone}</Label>
+        </Field>
+        <Field
+          error={fieldErrors?.phone?.[0]}
+          helper={ptBR.contacts.fields.phoneHelper}
+          label={ptBR.contacts.fields.phone}
+          nativeRequired={false}
+          required
+        >
           <Input
             defaultValue={
               initial?.phone_e164 ? formatPhoneBR(initial.phone_e164) : ''
@@ -271,120 +250,101 @@ export function ContactForm({
             id="phone"
             inputMode="tel"
             name="phone"
-            required
             type="tel"
-            {...fieldErrorProps('phone', fieldErrors)}
           />
-          <FieldError fieldErrors={fieldErrors} fieldName="phone" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="city">{ptBR.contacts.fields.city}</Label>
+        </Field>
+        <Field error={fieldErrors?.city?.[0]} label={ptBR.contacts.fields.city}>
           <Input
             defaultValue={initial?.city ?? ''}
             id="city"
             maxLength={120}
             name="city"
-            {...fieldErrorProps('city', fieldErrors)}
           />
-          <FieldError fieldErrors={fieldErrors} fieldName="city" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="model_interest_id">
-            {ptBR.contacts.fields.model}
-          </Label>
-          <Select
-            defaultValue={initial?.model_interest_id ?? 'none'}
-            name="model_interest_id"
+        </Field>
+        <Select
+          defaultValue={initial?.model_interest_id ?? 'none'}
+          name="model_interest_id"
+        >
+          <Field
+            error={fieldErrors?.model_interest_id?.[0]}
+            label={ptBR.contacts.fields.model}
           >
-            <SelectTrigger
-              id="model_interest_id"
-              {...fieldErrorProps('model_interest_id', fieldErrors)}
-            >
+            <SelectTrigger>
               <SelectValue placeholder={ptBR.contacts.fields.noModel} />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">
-                {ptBR.contacts.fields.noModel}
+          </Field>
+          <SelectContent>
+            <SelectItem value="none">{ptBR.contacts.fields.noModel}</SelectItem>
+            {products.map((product) => (
+              <SelectItem key={product.id} value={product.id}>
+                {productLabel(product)}
               </SelectItem>
-              {products.map((product) => (
-                <SelectItem key={product.id} value={product.id}>
-                  {productLabel(product)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError fieldErrors={fieldErrors} fieldName="model_interest_id" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="source_type">{ptBR.contacts.fields.source}</Label>
-          <Select
-            name="source_type"
-            onValueChange={(value) => {
-              setSourceType(value as SourceType | 'none');
-              setSourceDetailId('none');
-            }}
-            value={sourceType}
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          name="source_type"
+          onValueChange={(value) => {
+            setSourceType(value as SourceType | 'none');
+            setSourceDetailId('none');
+          }}
+          value={sourceType}
+        >
+          <Field
+            error={fieldErrors?.source_type?.[0]}
+            label={ptBR.contacts.fields.source}
           >
-            <SelectTrigger
-              id="source_type"
-              {...fieldErrorProps('source_type', fieldErrors)}
-            >
+            <SelectTrigger>
               <SelectValue placeholder={ptBR.contacts.fields.noSource} />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">
-                {ptBR.contacts.fields.noSource}
+          </Field>
+          <SelectContent>
+            <SelectItem value="none">
+              {ptBR.contacts.fields.noSource}
+            </SelectItem>
+            {(['seeds', 'nets', 'spears'] as const).map((type) => (
+              <SelectItem key={type} value={type}>
+                {ptBR.settings.sources.groups[type]}
               </SelectItem>
-              {(['seeds', 'nets', 'spears'] as const).map((type) => (
-                <SelectItem key={type} value={type}>
-                  {ptBR.settings.sources.groups[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError fieldErrors={fieldErrors} fieldName="source_type" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="source_detail_id">
-            {ptBR.contacts.fields.sourceDetail}
-          </Label>
-          <Select
-            name="source_detail_id"
-            onValueChange={setSourceDetailId}
-            value={sourceDetailId}
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          name="source_detail_id"
+          onValueChange={setSourceDetailId}
+          value={sourceDetailId}
+        >
+          <Field
+            error={fieldErrors?.source_detail_id?.[0]}
+            label={ptBR.contacts.fields.sourceDetail}
           >
-            <SelectTrigger
-              id="source_detail_id"
-              {...fieldErrorProps('source_detail_id', fieldErrors)}
-            >
+            <SelectTrigger>
               <SelectValue placeholder={ptBR.contacts.fields.noSourceDetail} />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">
-                {ptBR.contacts.fields.noSourceDetail}
+          </Field>
+          <SelectContent>
+            <SelectItem value="none">
+              {ptBR.contacts.fields.noSourceDetail}
+            </SelectItem>
+            {activeSourceDetails.map((detail) => (
+              <SelectItem key={detail.id} value={detail.id}>
+                {detail.label}
               </SelectItem>
-              {activeSourceDetails.map((detail) => (
-                <SelectItem key={detail.id} value={detail.id}>
-                  {detail.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError fieldErrors={fieldErrors} fieldName="source_detail_id" />
-        </div>
+            ))}
+          </SelectContent>
+        </Select>
         {showWorkflowFields ? (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="stage_id">{ptBR.contacts.fields.stage}</Label>
-              <Select
-                defaultValue={initial?.stage_id ?? 'none'}
-                name="stage_id"
-                onValueChange={setSelectedStageId}
+            <Select
+              defaultValue={initial?.stage_id ?? 'none'}
+              name="stage_id"
+              onValueChange={setSelectedStageId}
+            >
+              <Field
+                error={fieldErrors?.stage_id?.[0]}
+                label={ptBR.contacts.fields.stage}
               >
-                <SelectTrigger
-                  id="stage_id"
-                  {...fieldErrorProps('stage_id', fieldErrors)}
-                >
+                <SelectTrigger>
                   <SelectValue
                     placeholder={ptBR.contacts.fields.outsidePipeline}
                   >
@@ -394,85 +354,84 @@ export function ContactForm({
                       : undefined}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">
-                    {ptBR.contacts.fields.outsidePipeline}
+              </Field>
+              <SelectContent>
+                <SelectItem value="none">
+                  {ptBR.contacts.fields.outsidePipeline}
+                </SelectItem>
+                {selectableStages.map((stage) => (
+                  <SelectItem key={stage.id} value={stage.id}>
+                    {stage.name}
                   </SelectItem>
-                  {selectableStages.map((stage) => (
-                    <SelectItem key={stage.id} value={stage.id}>
-                      {stage.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError fieldErrors={fieldErrors} fieldName="stage_id" />
-            </div>
+                ))}
+              </SelectContent>
+            </Select>
             {canReassign ? (
-              <div className="space-y-2">
-                <Label htmlFor="assignee_id">
-                  {ptBR.contacts.fields.assignee}
-                </Label>
-                <Select
-                  defaultValue={initial?.assignee_user_id ?? 'none'}
-                  name="assignee_id"
+              <Select
+                defaultValue={initial?.assignee_user_id ?? 'none'}
+                name="assignee_id"
+              >
+                <Field
+                  error={fieldErrors?.assignee_id?.[0]}
+                  label={ptBR.contacts.fields.assignee}
                 >
-                  <SelectTrigger
-                    id="assignee_id"
-                    {...fieldErrorProps('assignee_id', fieldErrors)}
-                  >
+                  <SelectTrigger>
                     <SelectValue
                       placeholder={ptBR.contacts.fields.noAssignee}
                     />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">
-                      {ptBR.contacts.fields.noAssignee}
+                </Field>
+                <SelectContent>
+                  <SelectItem value="none">
+                    {ptBR.contacts.fields.noAssignee}
+                  </SelectItem>
+                  {profiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.full_name}
                     </SelectItem>
-                    {profiles.map((profile) => (
-                      <SelectItem key={profile.id} value={profile.id}>
-                        {profile.full_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError fieldErrors={fieldErrors} fieldName="assignee_id" />
-              </div>
+                  ))}
+                </SelectContent>
+              </Select>
             ) : null}
           </>
         ) : null}
-        <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="notes">{ptBR.contacts.fields.notes}</Label>
+        <Field
+          className="sm:col-span-2"
+          error={fieldErrors?.notes?.[0]}
+          label={ptBR.contacts.fields.notes}
+        >
           <textarea
             className="min-h-24 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio"
             defaultValue={initial?.notes ?? ''}
             id="notes"
             maxLength={4000}
             name="notes"
-            {...fieldErrorProps('notes', fieldErrors)}
           />
-          <FieldError fieldErrors={fieldErrors} fieldName="notes" />
-        </div>
-        <div className="flex items-center gap-2 sm:col-span-2">
+        </Field>
+        <Field
+          className="sm:col-span-2"
+          helper={ptBR.contacts.fields.optOutHelper}
+          label={ptBR.contacts.fields.optOut}
+        >
           <Checkbox
             defaultChecked={initial?.opt_out ?? false}
             id="opt_out"
             name="opt_out"
             value="on"
           />
-          <Label htmlFor="opt_out">{ptBR.contacts.fields.optOut}</Label>
-        </div>
+        </Field>
       </FieldGroup>
 
       {showTags ? (
         <FieldGroup title={ptBR.contacts.fields.tags}>
           {tags.length > 0 ? (
             tags.map((tag) => (
-              <div className="flex items-center gap-2" key={tag.id}>
-                <Checkbox id={`tag-${tag.id}`} name="tags" value={tag.id} />
-                <Label htmlFor={`tag-${tag.id}`} style={{ color: tag.color }}>
-                  {tag.name}
-                </Label>
-              </div>
+              <Field
+                key={tag.id}
+                label={<span style={{ color: tag.color }}>{tag.name}</span>}
+              >
+                <Checkbox name="tags" value={tag.id} />
+              </Field>
             ))
           ) : (
             <p className="text-sm text-texto2">{ptBR.contacts.fields.noTags}</p>

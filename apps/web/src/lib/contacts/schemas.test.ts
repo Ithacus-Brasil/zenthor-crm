@@ -38,7 +38,7 @@ describe('contact schemas', () => {
     });
   });
 
-  it('requires a valid phone number', () => {
+  it('rejects an invalid phone number', () => {
     const result = contactEditSchema.safeParse({
       phone: '123',
     });
@@ -48,6 +48,55 @@ describe('contact schemas', () => {
       expect(result.error.issues[0]?.message).toBe(
         'Informe um telefone válido.',
       );
+    }
+  });
+
+  it('accepts a name without a phone number', () => {
+    const result = createContactSchema.parse({ name: 'Ana' });
+
+    expect(result.name).toBe('Ana');
+    expect(result.phone).toBeNull();
+  });
+
+  it('accepts a phone number without a name', () => {
+    const result = createContactSchema.parse({ phone: '(62) 99999-0000' });
+
+    expect(result.name).toBeNull();
+    expect(result.phone).toBe('+5562999990000');
+  });
+
+  it('requires a name or phone on create and edit', () => {
+    const createResult = createContactSchema.safeParse({});
+    const editResult = contactEditSchema.safeParse({});
+    const expectedIssues = [
+      {
+        path: ['name'],
+        message: 'Informe o nome ou o telefone.',
+      },
+      {
+        path: ['phone'],
+        message: 'Informe o nome ou o telefone.',
+      },
+    ];
+
+    expect(createResult.success).toBe(false);
+    if (!createResult.success) {
+      expect(
+        createResult.error.issues.map(({ path, message }) => ({
+          path,
+          message,
+        })),
+      ).toEqual(expectedIssues);
+    }
+
+    expect(editResult.success).toBe(false);
+    if (!editResult.success) {
+      expect(
+        editResult.error.issues.map(({ path, message }) => ({
+          path,
+          message,
+        })),
+      ).toEqual(expectedIssues);
     }
   });
 

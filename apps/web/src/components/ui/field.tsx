@@ -16,6 +16,7 @@ type FieldProps = {
   error?: ReactNode;
   helper?: ReactNode;
   label: ReactNode;
+  nativeRequired?: boolean;
   required?: boolean;
 };
 
@@ -25,12 +26,14 @@ function Field({
   error,
   helper,
   label,
+  nativeRequired,
   required = false,
 }: FieldProps) {
   const generatedId = useId();
   const id = children.props.id ?? `field-${generatedId}`;
   const helperId = helper ? `${id}-helper` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const inputRequired = nativeRequired ?? required;
   const describedBy =
     [children.props['aria-describedby'], helperId, errorId]
       .filter(Boolean)
@@ -38,7 +41,7 @@ function Field({
 
   const control = cloneElement(children, {
     id,
-    required: required || children.props.required,
+    required: inputRequired || children.props.required,
     'aria-invalid': error ? true : children.props['aria-invalid'],
     'aria-describedby': describedBy,
   });

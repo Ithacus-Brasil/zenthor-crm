@@ -31,12 +31,12 @@ const nullableSourceType = z
   .transform((value) => (value && value !== 'none' ? value : null));
 
 const normalizedPhone = z
-  .custom<string>((value): value is string => typeof value === 'string', {
-    message: validation.phoneRequired,
-  })
-  .transform((value) => value.trim())
-  .pipe(z.string().min(1, { message: validation.phoneRequired }))
+  .string()
+  .optional()
+  .transform((value) => value?.trim() ?? '')
   .transform((value, context) => {
+    if (!value) return null;
+
     const phone = normalizePhoneBR(value);
 
     if (!phone) {
@@ -82,10 +82,26 @@ function validateSourceDetail(
   }
 }
 
+function validateNameOrPhone(
+  value: { name: string | null; phone: string | null },
+  context: z.RefinementCtx,
+) {
+  if (value.name || value.phone) return;
+
+  for (const field of ['name', 'phone'] as const) {
+    context.addIssue({
+      code: 'custom',
+      path: [field],
+      message: validation.nameOrPhoneRequired,
+    });
+  }
+}
+
 const contactFieldsSchema = z.object(contactFields);
 
-export const contactEditSchema =
-  contactFieldsSchema.superRefine(validateSourceDetail);
+export const contactEditSchema = contactFieldsSchema
+  .superRefine(validateSourceDetail)
+  .superRefine(validateNameOrPhone);
 
 export const contactOriginalSchema = z
   .object({
@@ -119,7 +135,8 @@ export const createContactSchema = z
       .optional()
       .default([]),
   })
-  .superRefine(validateSourceDetail);
+  .superRefine(validateSourceDetail)
+  .superRefine(validateNameOrPhone);
 
 export const contactStageSchema = z.object({ stage_id: nullableUuid });
 export const contactModelInterestSchema = z.object({

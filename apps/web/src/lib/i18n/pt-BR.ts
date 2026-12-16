@@ -1191,6 +1191,7 @@ export const ptBR = {
   },
   inventory: {
     title: 'Estoque',
+    createSubmit: 'Criar modelo',
     breadcrumb: 'Navegação do estoque',
     description: 'Gerencie os modelos, cores e quantidades disponíveis.',
     historyLink: 'Histórico de alterações',
@@ -1369,12 +1370,15 @@ export const ptBR = {
       history: 'Histórico',
     },
     groups: {
+      technicalSheet: 'Ficha técnica',
       identification: 'Identificação',
       performance: 'Desempenho',
       battery: 'Bateria',
       construction: 'Construção',
+      wheelsFinish: 'Rodas e acabamento',
       includedItems: 'Itens inclusos',
       descriptionVideo: 'Descrição e vídeo',
+      description: 'Descrição',
       pricePayment: 'Preço e pagamento',
     },
     fields: {
@@ -1521,6 +1525,7 @@ export const ptBR = {
       invalidText: 'Informe um texto válido.',
       brandRequired: 'Informe a marca.',
       modelRequired: 'Informe o modelo.',
+      priceRequired: 'Informe o preço.',
       invalidYear: 'Informe um ano entre 2000 e 2100.',
       invalidPositiveInteger: 'Informe um número inteiro maior que zero.',
       invalidPositiveNumber: 'Informe um número maior que zero.',
@@ -1536,6 +1541,7 @@ export const ptBR = {
   },
   contacts: {
     title: 'Contatos',
+    createSubmit: 'Criar contato',
     description: 'Gerencie os contatos e acompanhe o histórico de atendimento.',
     created: 'Contato criado.',
     allContacts: 'Todos os contatos',
@@ -1808,6 +1814,7 @@ export const ptBR = {
     fields: {
       name: 'Nome',
       phone: 'Telefone',
+      phoneHelper: 'Informe nome, telefone ou ambos.',
       city: 'Cidade',
       stage: 'Etapa',
       assignee: 'Responsável',
@@ -1816,7 +1823,9 @@ export const ptBR = {
       model: 'Modelo de interesse',
       tags: 'Etiquetas',
       notes: 'Observações',
-      optOut: 'Não enviar mensagens',
+      optOut: 'Não receber mensagens automáticas (opt-out)',
+      optOutHelper:
+        'Mensagens automáticas e envios assistidos em lista não serão enviados para este contato.',
       outsidePipeline: 'Fora do pipeline',
       noAssignee: 'Sem responsável',
       noModel: 'Nenhum modelo',
@@ -1855,7 +1864,7 @@ export const ptBR = {
       noteSaved: 'Nota adicionada.',
     },
     validation: {
-      phoneRequired: 'Informe o telefone.',
+      nameOrPhoneRequired: 'Informe o nome ou o telefone.',
       invalidPhone: 'Informe um telefone válido.',
       invalidId: 'Selecione uma opção válida.',
       invalidAssignee: 'Selecione um responsável válido.',

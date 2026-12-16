@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ContactCreatePageForm } from './contact-create-page-form';
+import { ContactForm } from './contact-form';
+
+const mocks = vi.hoisted(() => ({
+  onSubmit: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
+}));
+
+vi.mock('@/components/forms/use-form-action', () => ({
+  useFormAction: () => [null, mocks.onSubmit, false],
+}));
+
+beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const contactFormProps = {
+  action: async () => ({}),
+  products: [],
+  profiles: [],
+  sourceDetails: [],
+  stages: [],
+};
+
+describe('contact create form', () => {
+  it('labels the opt-out checkbox and describes its helper', () => {
+    render(
+      <ContactForm
+        {...contactFormProps}
+        showActions
+        submitLabel="Criar contato"
+      />,
+    );
+
+    const name = screen.getByRole('textbox', { name: 'Nome' });
+    const phone = screen.getByRole('textbox', { name: 'Telefone' });
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Não receber mensagens automáticas (opt-out)',
+    });
+    const helper = screen.getByText(
+      'Mensagens automáticas e envios assistidos em lista não serão enviados para este contato.',
+    );
+
+    expect(name.hasAttribute('required')).toBe(false);
+    expect(phone.hasAttribute('required')).toBe(false);
+    expect(document.querySelector('label[for="name"]')?.textContent).toContain(
+      '*',
+    );
+    expect(document.querySelector('label[for="phone"]')?.textContent).toContain(
+      '*',
+    );
+    expect(checkbox.getAttribute('aria-describedby')).toBe(helper.id);
+    expect(screen.getByRole('button', { name: 'Criar contato' })).toBeTruthy();
+  });
+
+  it('shows the contact creation label in the sticky footer', () => {
+    render(
+      <ContactCreatePageForm
+        {...contactFormProps}
+        canReassign={false}
+        initial={{}}
+        loadError={false}
+        tags={[]}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Criar contato' })).toBeTruthy();
+  });
+});

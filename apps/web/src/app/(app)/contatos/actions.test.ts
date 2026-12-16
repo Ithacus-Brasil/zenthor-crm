@@ -76,6 +76,46 @@ describe('createContactAction', () => {
       `/contatos/${contactId}?aviso=criado`,
     );
   });
+
+  it('returns the name-or-phone error and marks both fields', async () => {
+    const result = await createContactAction(null, new FormData());
+
+    expect(result).toEqual({
+      error: 'Informe o nome ou o telefone.',
+      fieldErrors: {
+        name: ['Informe o nome ou o telefone.'],
+        phone: ['Informe o nome ou o telefone.'],
+      },
+    });
+  });
+
+  it('creates a name-only contact with a null phone', async () => {
+    const formData = new FormData();
+    formData.set('name', 'Ana');
+
+    await createContactAction(null, formData);
+
+    expect(contactQuery.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Ana',
+        phone_e164: null,
+      }),
+    );
+  });
+
+  it('preserves the duplicate-phone error path', async () => {
+    const formData = new FormData();
+    formData.set('name', 'Ana');
+    formData.set('phone', '(62) 99999-0000');
+    contactQuery.single.mockResolvedValue({
+      data: null,
+      error: { code: '23505' },
+    });
+
+    const result = await createContactAction(null, formData);
+
+    expect(result).toEqual({ error: ptBR.contacts.errors.duplicatePhone });
+  });
 });
 
 describe('updateContactAction validation', () => {
@@ -96,6 +136,34 @@ describe('updateContactAction validation', () => {
       },
     });
     expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('clears an omitted phone without changing the WhatsApp JID', async () => {
+    const formData = new FormData();
+    formData.set('name', 'Ana');
+    formData.set('phone', '');
+    formData.set(
+      'original',
+      JSON.stringify({
+        name: 'Ana',
+        phone_e164: '+5562999990000',
+        city: null,
+        model_interest_id: null,
+        source_type: null,
+        source_detail_id: null,
+        notes: null,
+        opt_out: false,
+      }),
+    );
+
+    const result = await updateContactAction(
+      '11111111-1111-4111-8111-111111111111',
+      null,
+      formData,
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(contactQuery.update).toHaveBeenCalledWith({ phone_e164: null });
   });
 });
 
