@@ -57,11 +57,11 @@ export function AppSidebar({
   return (
     <aside className="flex h-screen w-[88px] shrink-0 flex-col items-center bg-marinho px-3 py-5">
       <Link
-        aria-label={ptBR.shell.brand}
+        aria-label="Zenthor EV"
         className="mb-5 flex h-11 w-full shrink-0 items-center justify-center"
-        href="/tarefas"
+        href="/conversas"
       >
-        <BrandSymbol size={44} />
+        <BrandSymbol height={38} variant="negative" width={40} />
       </Link>
       <nav
         aria-label={ptBR.shell.primaryNavigation}

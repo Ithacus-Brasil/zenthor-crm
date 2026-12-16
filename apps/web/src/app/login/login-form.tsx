@@ -37,8 +37,8 @@ export function LoginForm({ nextPath, showInactiveError }: LoginFormProps) {
     <main className="flex min-h-screen items-center justify-center bg-fundo p-6">
       <Card className="w-full max-w-[400px] rounded-card border border-fio bg-branco shadow-none">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex size-12 items-center justify-center rounded-control bg-marinho">
-            <BrandSymbol size={32} />
+          <div className="mb-2">
+            <BrandSymbol height={53} variant="color" width={56} />
           </div>
           <CardTitle className="text-page-title">Entrar</CardTitle>
           <CardDescription className="text-[13px] text-texto2">
