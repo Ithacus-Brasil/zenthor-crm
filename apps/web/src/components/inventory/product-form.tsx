@@ -2,8 +2,8 @@
 
 import { formatCurrencyBRL } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
-import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, ReactNode, RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode, RefObject } from 'react';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,10 +24,12 @@ import {
   createProductAction,
   updateProductAction,
 } from '@/app/(app)/estoque/actions';
+import { notify } from '@/lib/notify';
 import type { FormActionState } from '@/lib/forms';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type Product = Tables<'products'>;
+type ProductFieldErrors = NonNullable<FormActionState>['fieldErrors'];
 
 function formSnapshot(form: HTMLFormElement) {
   return JSON.stringify(Array.from(new FormData(form).entries()));
@@ -208,8 +210,17 @@ export function ProductForm({
   const action = product
     ? updateProductAction.bind(null, product.id)
     : createProductAction;
-  const [state, onSubmit, pending] = useFormAction(action);
-  const fieldErrors = state?.fieldErrors;
+  const [state, submitAction, pending] = useFormAction(action);
+  const [clientFieldErrors, setClientFieldErrors] =
+    useState<ProductFieldErrors>();
+  const clientInvalidInputRef = useRef<HTMLInputElement | null>(null);
+  const fieldErrors = useMemo(
+    () =>
+      clientFieldErrors
+        ? { ...state?.fieldErrors, ...clientFieldErrors }
+        : state?.fieldErrors,
+    [clientFieldErrors, state?.fieldErrors],
+  );
   const internalFormRef = useRef<HTMLFormElement>(null);
   const initialFormSnapshot = useRef<string | null>(null);
   const trackedFormRef = formRef ?? internalFormRef;
@@ -245,13 +256,44 @@ export function ProductForm({
 
   useEffect(() => {
     if (!fieldErrors) return;
-    const firstInvalid = trackedFormRef.current?.querySelector<HTMLElement>(
-      '[aria-invalid="true"]',
-    );
+    const firstInvalid =
+      clientInvalidInputRef.current ??
+      trackedFormRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+    clientInvalidInputRef.current = null;
     if (!firstInvalid) return;
     firstInvalid.focus();
     firstInvalid.scrollIntoView({ block: 'center' });
   }, [fieldErrors, trackedFormRef]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const invalidInputs = Array.from(
+      event.currentTarget.querySelectorAll<HTMLInputElement>('input'),
+    ).filter((input) => input.validity.badInput);
+
+    if (invalidInputs.length > 0) {
+      event.preventDefault();
+      const message = ptBR.inventory.validation.invalidNumber;
+      const invalidFieldErrors: NonNullable<ProductFieldErrors> = {};
+
+      for (const input of invalidInputs) {
+        if (input.name) invalidFieldErrors[input.name] = [message];
+      }
+
+      clientInvalidInputRef.current = invalidInputs[0] ?? null;
+      setClientFieldErrors((current) => ({
+        ...(current ?? {}),
+        ...invalidFieldErrors,
+      }));
+      notify.error(message);
+      return;
+    }
+
+    clientInvalidInputRef.current = null;
+    setClientFieldErrors(undefined);
+    submitAction(event);
+  }
 
   function onChange(event: ChangeEvent<HTMLFormElement>) {
     if (!onDirtyChange) return;
@@ -572,7 +614,7 @@ export function ProductForm({
       }
       method="post"
       noValidate
-      onSubmit={onSubmit}
+      onSubmit={handleSubmit}
     >
       {createLayout ? (
         <Card>

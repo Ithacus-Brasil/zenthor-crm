@@ -135,4 +135,53 @@ describe('ProductForm action feedback', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
     expect(mocks.notifyError).not.toHaveBeenCalled();
   });
+
+  it('blocks number inputs with badInput and shows a field error', async () => {
+    const { form } = renderProductForm();
+    const power = form.querySelector<HTMLInputElement>('input[name="power_w"]');
+    if (!power) throw new Error('Power input was not rendered');
+    const focus = vi.spyOn(power, 'focus');
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(power, 'scrollIntoView', { value: scrollIntoView });
+    const validity = vi.spyOn(power, 'validity', 'get');
+    validity.mockReturnValue({ badInput: true } as ValidityState);
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(power.getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+    expect(screen.getByText('Número inválido.')).toBeTruthy();
+    expect(power.getAttribute('aria-describedby')).toBe('power_w-error');
+    expect(mocks.notifyError).toHaveBeenCalledWith('Número inválido.');
+    expect(focus).toHaveBeenCalledOnce();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+  });
+
+  it('clears badInput errors on the next valid submit', async () => {
+    const { form } = renderProductForm();
+    const power = form.querySelector<HTMLInputElement>('input[name="power_w"]');
+    if (!power) throw new Error('Power input was not rendered');
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(power, 'scrollIntoView', { value: scrollIntoView });
+    const validity = vi.spyOn(power, 'validity', 'get');
+    validity.mockReturnValue({ badInput: true } as ValidityState);
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(power.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    mocks.createProduct.mockResolvedValue({ ok: true });
+    validity.mockReturnValue({ badInput: false } as ValidityState);
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(mocks.createProduct).toHaveBeenCalledOnce();
+      expect(power.getAttribute('aria-invalid')).toBeNull();
+    });
+    expect(screen.queryByText('Número inválido.')).toBeNull();
+  });
 });

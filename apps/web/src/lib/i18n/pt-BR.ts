@@ -1525,6 +1525,7 @@ export const ptBR = {
       invalidText: 'Informe um texto válido.',
       brandRequired: 'Informe a marca.',
       modelRequired: 'Informe o modelo.',
+      invalidNumber: 'Número inválido.',
       priceRequired: 'Informe o preço.',
       invalidYear: 'Informe um ano entre 2000 e 2100.',
       invalidPositiveInteger: 'Informe um número inteiro maior que zero.',
