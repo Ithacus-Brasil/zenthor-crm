@@ -38,6 +38,15 @@ describe('UI token guard', () => {
     ]);
   });
 
+  it('parses .ts files with TypeScript angle-bracket assertions', () => {
+    const matches = scanSource(
+      "const a = <string>x; const c = 'h-[30px]';",
+      'src/guard.ts',
+    );
+
+    expect(matches.arbitrary).toEqual([{ line: 1, match: 'h-[30px]' }]);
+  });
+
   it('counts arbitrary CSS properties without double-counting utilities or arrays', () => {
     const matches = scanSource(
       "const classes = '[row-gap:19px] hover:[color:red] text-[color:blue] aria-[invalid=true] [1, 2]';",

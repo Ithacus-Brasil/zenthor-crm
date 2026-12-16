@@ -23,12 +23,15 @@ const matchers = {
  */
 export function scanSource(source, name = 'source.tsx') {
   const matches = { arbitrary: [], hex: [] };
+  const scriptKind = name.endsWith('.tsx')
+    ? ts.ScriptKind.TSX
+    : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(
     name,
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TSX,
+    scriptKind,
   );
 
   function visit(node) {
