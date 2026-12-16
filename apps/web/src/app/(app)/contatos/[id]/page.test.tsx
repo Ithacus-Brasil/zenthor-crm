@@ -1,4 +1,6 @@
+import { Children, isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ContactRecord } from '@/components/contacts/contact-record';
 import ContactPage from './page';
 
 const mocks = vi.hoisted(() => ({
@@ -66,7 +68,13 @@ describe('ContactPage anonymized contact', () => {
       params: Promise.resolve({ id: contactId }),
       searchParams: Promise.resolve({}),
     });
-    const props = element.props as Record<string, unknown>;
+    const contactRecord = Children.toArray(element.props.children).find(
+      (child) => isValidElement(child) && child.type === ContactRecord,
+    );
+    if (!isValidElement(contactRecord)) {
+      throw new Error('ContactRecord was not rendered');
+    }
+    const props = contactRecord.props as Record<string, unknown>;
 
     expect(from).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledWith('contacts');
