@@ -37,6 +37,9 @@ describe('LoginForm', () => {
     await user.click(showButton);
 
     expect(password.type).toBe('text');
+    expect(password.getAttribute('autocapitalize')).toBe('none');
+    expect(password.getAttribute('autocorrect')).toBe('off');
+    expect(password.getAttribute('spellcheck')).toBe('false');
     const hideButton = screen.getByRole('button', { name: 'Ocultar senha' });
     expect(hideButton.getAttribute('aria-pressed')).toBe('true');
     expect(hideButton.getAttribute('aria-controls')).toBe('password');

@@ -20,6 +20,9 @@ function PasswordInput({
   return (
     <Input
       {...props}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
       suffixAction={
         <Button
           aria-controls={inputId}
