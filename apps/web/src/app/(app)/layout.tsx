@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppSidebar } from '@/components/app/app-sidebar';
 import { AppContentLayout } from '@/components/app/app-content-layout';
+import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
 import { loadAppShellData } from '@/lib/app-shell-data';
 
 export const dynamic = 'force-dynamic';
@@ -18,12 +19,11 @@ export default async function AppLayout({
         initialUnreadCount={initialUnreadCount}
         user={user}
       />
-      <main className="flex min-h-0 min-w-0 flex-1 bg-fundo">
-        <AppContentLayout
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-fundo">
+        <WhatsappDisconnectedBanner
           canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
-        >
-          {children}
-        </AppContentLayout>
+        />
+        <AppContentLayout>{children}</AppContentLayout>
       </main>
     </div>
   );

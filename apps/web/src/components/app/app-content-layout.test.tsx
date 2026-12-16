@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppContentLayout } from './app-content-layout';
 
@@ -10,12 +10,6 @@ const { pathname } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname.value,
-}));
-
-vi.mock('@/components/app/whatsapp-disconnected-banner', () => ({
-  WhatsappDisconnectedBanner: () => (
-    <div data-testid="whatsapp-disconnected-banner" />
-  ),
 }));
 
 beforeEach(() => {
@@ -36,7 +30,7 @@ describe('AppContentLayout contact routes', () => {
   ])('keeps the sub-navigation layout for %s', (route) => {
     pathname.value = route;
     const { container } = render(
-      <AppContentLayout canManageWhatsapp={false}>
+      <AppContentLayout>
         <div>Contact page</div>
       </AppContentLayout>,
     );
@@ -44,20 +38,20 @@ describe('AppContentLayout contact routes', () => {
     const shell = container.firstElementChild as HTMLElement;
     expect(shell.className).toContain('flex-1');
     expect(shell.className).not.toContain('px-8');
-    expect(screen.queryByTestId('whatsapp-disconnected-banner')).toBeNull();
   });
 
   it('uses the full content layout for a contact record', () => {
     pathname.value = '/contatos/11111111-1111-4111-8111-111111111111';
     const { container } = render(
-      <AppContentLayout canManageWhatsapp={false}>
+      <AppContentLayout>
         <div>Contact record</div>
       </AppContentLayout>,
     );
 
     const shell = container.firstElementChild as HTMLElement;
     expect(shell.className).toContain('px-8');
-    expect(screen.getByTestId('whatsapp-disconnected-banner')).not.toBeNull();
+    expect(shell.className).toContain('pt-6');
+    expect(shell.className).toContain('pb-10');
   });
 });
 
@@ -67,7 +61,7 @@ describe('AppContentLayout IA routes', () => {
     (route) => {
       pathname.value = route;
       const { container } = render(
-        <AppContentLayout canManageWhatsapp={false}>
+        <AppContentLayout>
           <div>IA page</div>
         </AppContentLayout>,
       );
@@ -75,7 +69,22 @@ describe('AppContentLayout IA routes', () => {
       const shell = container.firstElementChild as HTMLElement;
       expect(shell.className).toContain('flex-1');
       expect(shell.className).not.toContain('px-8');
-      expect(screen.queryByTestId('whatsapp-disconnected-banner')).toBeNull();
     },
   );
+});
+
+describe('AppContentLayout conversations', () => {
+  it('fills the content area without scrolling or page padding', () => {
+    pathname.value = '/conversas';
+    const { container } = render(
+      <AppContentLayout>
+        <div>Conversations</div>
+      </AppContentLayout>,
+    );
+
+    const shell = container.firstElementChild as HTMLElement;
+    expect(shell.className).toContain('overflow-hidden');
+    expect(shell.className).toContain('min-h-0');
+    expect(shell.className).not.toContain('px-8');
+  });
 });

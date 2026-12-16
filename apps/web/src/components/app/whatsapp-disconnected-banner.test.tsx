@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WhatsappDisconnectedBanner } from './whatsapp-disconnected-banner';
+
+const { pathname } = vi.hoisted(() => ({
+  pathname: { value: '/conversas' },
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname.value,
+}));
+
+function statusResponse(status: string) {
+  return {
+    ok: true,
+    json: vi.fn().mockResolvedValue({ status }),
+  };
+}
+
+beforeEach(() => {
+  pathname.value = '/conversas';
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe('WhatsappDisconnectedBanner', () => {
+  it('stays hidden while the connection status is loading', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+
+    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('stays hidden when WhatsApp is connected', async () => {
+    const response = statusResponse('connected');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+
+    await waitFor(() => expect(response.json).toHaveBeenCalled());
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('stays hidden on WhatsApp settings and its subpaths', async () => {
+    pathname.value = '/ajustes/whatsapp/qr';
+    const response = statusResponse('disconnected');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+
+    await waitFor(() => expect(response.json).toHaveBeenCalled());
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows the admin reconnect button and seller notice after status is known', async () => {
+    const adminResponse = statusResponse('disconnected');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(adminResponse));
+
+    const adminView = render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+
+    const adminBanner = await screen.findByRole('status');
+    expect(adminBanner.className).toContain('h-10');
+    expect(
+      screen.getByRole('link', { name: 'Reconectar' }).getAttribute('href'),
+    ).toBe('/ajustes/whatsapp');
+
+    adminView.unmount();
+    const sellerResponse = statusResponse('disconnected');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sellerResponse));
+    render(<WhatsappDisconnectedBanner canManageWhatsapp={false} />);
+
+    await waitFor(() => expect(sellerResponse.json).toHaveBeenCalled());
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getByText('Avise um administrador')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Reconectar' })).toBeNull();
+  });
+});

@@ -173,9 +173,7 @@ export default async function WhatsappSettingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="rounded-card border-fio bg-branco">
           <CardHeader>
-            <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-              {ptBR.settings.whatsapp.connectionHealth}
-            </CardTitle>
+            <CardTitle>{ptBR.settings.whatsapp.connectionHealth}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-3">
@@ -209,9 +207,7 @@ export default async function WhatsappSettingsPage() {
 
         <Card className="rounded-card border-fio bg-branco">
           <CardHeader>
-            <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-              {ptBR.settings.whatsapp.historyImport}
-            </CardTitle>
+            <CardTitle>{ptBR.settings.whatsapp.historyImport}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="space-y-3">
@@ -241,9 +237,7 @@ export default async function WhatsappSettingsPage() {
 
       <Card className="rounded-card border-fio bg-branco">
         <CardHeader>
-          <CardTitle className="text-[15px] font-semibold leading-[1.35]">
-            {ptBR.settings.whatsapp.goodToKnow}
-          </CardTitle>
+          <CardTitle>{ptBR.settings.whatsapp.goodToKnow}</CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="space-y-3">

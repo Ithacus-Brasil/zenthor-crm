@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 type WhatsappDisconnectedBannerProps = {
@@ -17,6 +19,7 @@ type StatusResponse = {
 export function WhatsappDisconnectedBanner({
   canManageWhatsapp,
 }: WhatsappDisconnectedBannerProps) {
+  const pathname = usePathname();
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,9 +32,11 @@ export function WhatsappDisconnectedBanner({
         });
         if (!response.ok) return;
         const result = (await response.json()) as StatusResponse;
-        if (active) setStatus(result.status);
+        if (active) {
+          setStatus(typeof result.status === 'string' ? result.status : null);
+        }
       } catch {
-        if (active) setStatus(null);
+        return;
       }
     };
 
@@ -44,20 +49,42 @@ export function WhatsappDisconnectedBanner({
     };
   }, []);
 
-  if (status === 'connected') return null;
+  if (
+    status === null ||
+    status === 'connected' ||
+    pathname === '/ajustes/whatsapp' ||
+    pathname.startsWith('/ajustes/whatsapp/')
+  ) {
+    return null;
+  }
 
   return (
-    <div className="mb-6 flex w-full shrink-0 items-center gap-3 rounded-control bg-alerta/8 px-4 py-3 text-sm text-alerta">
-      <CircleAlert aria-hidden="true" size={18} strokeWidth={2} />
-      <span role="status">{ptBR.shell.whatsappDisconnectedMessage}</span>
+    <div
+      className="flex h-10 w-full shrink-0 items-center gap-2 border-b border-alerta-borda bg-alerta-fundo px-8 text-alerta"
+      role="status"
+    >
+      <CircleAlert
+        aria-hidden="true"
+        className="shrink-0 text-alerta"
+        size={16}
+      />
+      <span className="text-label text-alerta">
+        {ptBR.shell.whatsappDisconnectedMessage}
+      </span>
       {canManageWhatsapp ? (
-        <Link
-          className="ml-auto shrink-0 font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marinho"
-          href="/ajustes/whatsapp"
+        <Button
+          asChild
+          className="ml-auto shrink-0"
+          size="sm"
+          variant="secondary"
         >
-          {ptBR.shell.reconnect}
-        </Link>
-      ) : null}
+          <Link href="/ajustes/whatsapp">{ptBR.shell.reconnect}</Link>
+        </Button>
+      ) : (
+        <span className="ml-auto shrink-0 text-label text-alerta">
+          Avise um administrador
+        </span>
+      )}
     </div>
   );
 }

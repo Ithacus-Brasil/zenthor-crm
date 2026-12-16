@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { List, User } from 'lucide-react';
 import { SubNavLayout } from '@/components/app/sub-nav-layout';
 import { NewSavedListDialog } from '@/components/contacts/new-saved-list-dialog';
-import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { SubNavGroup } from '@/lib/navigation';
@@ -96,11 +95,6 @@ export default async function ContactsLayout({
 
   return (
     <SubNavLayout
-      contentHeader={
-        <WhatsappDisconnectedBanner
-          canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
-        />
-      }
       groups={groups}
       navigationLabel={ptBR.contacts.subnavLabel}
       title={ptBR.contacts.title}
