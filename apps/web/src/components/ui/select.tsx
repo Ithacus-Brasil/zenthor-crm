@@ -92,22 +92,36 @@ function SelectValue(props: ComponentProps<typeof SelectPrimitive.Value>) {
   );
 }
 
+type SelectTriggerProps = Omit<
+  ComponentProps<typeof SelectPrimitive.Trigger>,
+  'required'
+> & {
+  required?: boolean;
+};
+
 function SelectTrigger({
   className,
   children,
+  required,
   ...props
-}: ComponentProps<typeof SelectPrimitive.Trigger>) {
+}: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
+      aria-required={required || undefined}
       className={cn(
-        'flex h-10 w-full items-center justify-between gap-2 rounded-control border border-fio bg-fundo px-3 py-2 text-left text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho disabled:cursor-not-allowed disabled:opacity-50',
+        'input-control flex h-10 w-full items-center justify-between gap-2 rounded-control border border-fio bg-branco px-3 text-left text-body text-marinho outline-none enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 aria-invalid:border-alerta',
         className,
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown aria-hidden="true" size={16} strokeWidth={2} />
+        <ChevronDown
+          aria-hidden="true"
+          className="text-texto2"
+          size={16}
+          strokeWidth={2}
+        />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );

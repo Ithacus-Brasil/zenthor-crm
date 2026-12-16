@@ -99,6 +99,23 @@ body {
   line-height: 20px;
 }
 
+.input-control[aria-invalid='true'] {
+  border-color: var(--color-alerta);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 16px;
+}
+
+@media (max-width: 899px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @utility text-page-title {
   font-size: 24px;
   font-weight: 700;

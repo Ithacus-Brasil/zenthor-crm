@@ -5,7 +5,7 @@ function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       className={cn(
-        'min-h-24 w-full rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none placeholder:text-texto2 focus-visible:border-marinho focus-visible:ring-2 focus-visible:ring-marinho disabled:cursor-not-allowed disabled:opacity-50',
+        'input-control min-h-22 w-full resize-y rounded-control border border-fio bg-branco px-3 py-2.5 text-body text-marinho outline-none placeholder:text-texto2/80 enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 read-only:bg-fundo read-only:text-texto2 aria-invalid:border-alerta',
         className,
       )}
       data-slot="textarea"

@@ -1,18 +1,55 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-function Input({ className, type, ...props }: ComponentProps<'input'>) {
+type InputProps = Omit<ComponentProps<'input'>, 'prefix'> & {
+  prefix?: ReactNode;
+  suffix?: ReactNode;
+};
+
+const inputClasses =
+  'input-control h-10 w-full rounded-control border border-fio bg-branco px-3 text-body text-marinho outline-none transition-colors placeholder:text-texto2/80 enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 read-only:bg-fundo read-only:text-texto2 aria-invalid:border-alerta';
+
+function Input({ className, prefix, suffix, type, ...props }: InputProps) {
+  const hasPrefix = prefix !== undefined && prefix !== null;
+  const hasSuffix = suffix !== undefined && suffix !== null;
+
+  if (!hasPrefix && !hasSuffix) {
+    return (
+      <input
+        data-slot="input"
+        type={type}
+        className={cn(inputClasses, className)}
+        {...props}
+      />
+    );
+  }
+
   return (
-    <input
-      data-slot="input"
-      type={type}
+    <div
+      aria-invalid={props['aria-invalid']}
       className={cn(
-        'flex h-10 w-full rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none transition-colors placeholder:text-texto2 focus-visible:border-marinho focus-visible:ring-2 focus-visible:ring-marinho disabled:cursor-not-allowed disabled:opacity-50',
+        'input-control flex h-10 w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 transition-colors focus-within:border-marinho focus-within:shadow-focus-input aria-invalid:border-alerta',
+        !props.disabled && 'hover:border-texto2',
+        (props.disabled || props.readOnly) && 'bg-fundo',
         className,
       )}
-      {...props}
-    />
+      data-slot="input-affix"
+    >
+      {hasPrefix ? (
+        <span className="shrink-0 text-body text-texto2">{prefix}</span>
+      ) : null}
+      <input
+        {...props}
+        className="h-full min-w-0 w-full flex-1 border-0 bg-transparent p-0 text-body text-marinho outline-none placeholder:text-texto2/80 focus:outline-none disabled:cursor-not-allowed disabled:text-texto2 read-only:text-texto2"
+        data-slot="input"
+        type={type}
+      />
+      {hasSuffix ? (
+        <span className="shrink-0 text-body text-texto2">{suffix}</span>
+      ) : null}
+    </div>
   );
 }
 
 export { Input };
+export type { InputProps };

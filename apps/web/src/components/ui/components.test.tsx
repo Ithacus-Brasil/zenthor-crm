@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { parseBRL } from '@zenthor/core';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
@@ -9,6 +10,9 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
+import { CurrencyInput } from '@/components/ui/currency-input';
+import { Field, FormGrid } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import {
@@ -21,6 +25,14 @@ import {
 import { SegmentedControl } from '@/components/ui/segmented-control';
 
 afterEach(cleanup);
+
+function CurrencyInputHarness() {
+  const [value, setValue] = useState('');
+
+  return (
+    <CurrencyInput aria-label="Preço" onValueChange={setValue} value={value} />
+  );
+}
 
 describe('shared UI components', () => {
   it('uses the design token classes for Button variants', () => {
@@ -65,6 +77,71 @@ describe('shared UI components', () => {
     expect(button.querySelector('[aria-hidden="true"]')).toHaveClass(
       'animate-spin',
     );
+  });
+
+  it('connects Field labels and descriptions to their control', () => {
+    render(
+      <Field
+        error="Informe um valor válido."
+        helper="Digite o valor em reais."
+        label="Preço"
+        required
+      >
+        <Input />
+      </Field>,
+    );
+
+    const input = screen.getByLabelText('Preço');
+    const describedBy =
+      input.getAttribute('aria-describedby')?.split(' ') ?? [];
+
+    expect(input).toBeRequired();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(describedBy).toHaveLength(2);
+    expect(document.getElementById(describedBy[0])).toHaveTextContent(
+      'Digite o valor em reais.',
+    );
+    expect(document.getElementById(describedBy[1])).toHaveTextContent(
+      'Informe um valor válido.',
+    );
+  });
+
+  it('uses the two-column FormGrid utility', () => {
+    render(
+      <FormGrid data-testid="form-grid">
+        <Input aria-label="Nome" />
+        <Input aria-label="Telefone" />
+      </FormGrid>,
+    );
+
+    expect(screen.getByTestId('form-grid')).toHaveClass('form-grid');
+  });
+
+  it('masks CurrencyInput while typing and deleting', async () => {
+    const user = userEvent.setup();
+    render(<CurrencyInputHarness />);
+
+    const input = screen.getByRole('textbox', { name: 'Preço' });
+    await user.type(input, '123456');
+
+    expect(input).toHaveValue('1.234,56');
+    expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
+
+    await user.keyboard('{Backspace}');
+
+    expect(input).toHaveValue('123,45');
+  });
+
+  it('masks a pasted Brazilian currency value', async () => {
+    const user = userEvent.setup();
+    render(<CurrencyInputHarness />);
+
+    const input = screen.getByRole('textbox', { name: 'Preço' });
+    await user.click(input);
+    await user.paste('1.234,56');
+
+    expect(input).toHaveValue('1.234,56');
+    expect(parseBRL((input as HTMLInputElement).value)).toBe(1234.56);
   });
 
   it('derives avatar initials from names', () => {
