@@ -76,21 +76,26 @@ The blocking owner review is being addressed in small, screenshot-backed PRs. Ti
 - [x] Default route is a built screen; unbuilt routes are hidden or have a proper placeholder.
 - [x] Page layout §1.6 — shared padding, 960px left-aligned form containers, breadcrumbs, cards, and guarded sticky create footers.
 - [x] WhatsApp banner §1.7 — one status-aware bar at the top of the app content.
+- [x] Feedback states §1.8 — mutation toasts, route loading skeletons, and scoped empty states.
+- [x] Accessibility baseline §1.10 — named icon controls, 32px targets, focus indicators, and secondary text sizing.
 - [ ] Contatos, Estoque, and every Ajustes page are reworked per §2.
 - [ ] Every UI PR attaches before/after screenshots beside the matching design.
+
+Section 1 is complete; the remaining UI review work is §2.
 
 ### Planned PRs
 1. UI-0 — gallery, forced interaction states, Playwright visual checks, and token baseline.
 2. UI-1a — production primitives.
 3. UI-1b — sidebar, navigation, and logo.
-4. UI-1c — page layout, disconnected banner, feedback states, and accessibility.
-5. §2 login and user menu.
-6. §2 Contatos.
-7. §2 Novo contato and Novo modelo.
-8. §2 Estoque.
-9. §2 Ajustes navigation, WhatsApp, and Loja.
-10. §2 Usuários.
-11. §2 etapas, motivos, etiquetas, and origens.
+4. UI-1c — page layout and disconnected banner.
+5. UI-1d — feedback states and accessibility baseline.
+6. §2 login and user menu.
+7. §2 Contatos.
+8. §2 Novo contato and Novo modelo.
+9. §2 Estoque.
+10. §2 Ajustes navigation, WhatsApp, and Loja.
+11. §2 Usuários.
+12. §2 etapas, motivos, etiquetas, and origens.
 
 UI-0 screenshots use the local seed and remain local evidence until staging is updated.
 
