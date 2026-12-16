@@ -65,15 +65,15 @@ _Last updated: 19/12/2026_
 
 ## UI Review 01
 
-The blocking owner review is being addressed in small, screenshot-backed PRs. Keep the §3 acceptance checklist unchecked until the full review is complete.
+The blocking owner review is being addressed in small, screenshot-backed PRs. Tick scoped checklist items when implemented and verified; keep the overall review pending until all §3 items are complete.
 
 ### §3 acceptance checklist
-- [ ] `/dev/ui` gallery exists and matches `00-componentes.png` and sections 1.2–1.4 — primitives done; Sidebar item and visual approval remain pending.
-- [ ] Logo renders on the sidebar and login page.
-- [ ] Sidebar matches §1.2 at 1440 × 900 and 1280 × 800, including keyboard focus and tooltips.
+- [ ] `/dev/ui` gallery exists and matches `00-componentes.png` and sections 1.2–1.4 — primitives and Sidebar item implemented; owner visual approval remains pending.
+- [x] Logo renders on the sidebar and login page.
+- [x] Sidebar matches §1.2 at 1440 × 900 and 1280 × 800, including keyboard focus and tooltips.
 - [ ] No grey filled inputs, text below 12px, or full-width buttons inside tables — primitives done; remaining pages need an audit.
 - [ ] Every save shows a toast; every list has an empty state and loading skeleton — primitives done; page wiring remains pending.
-- [ ] Default route is a built screen; unbuilt routes are hidden or have a proper placeholder.
+- [x] Default route is a built screen; unbuilt routes are hidden or have a proper placeholder.
 - [ ] Contatos, Estoque, and every Ajustes page are reworked per §2.
 - [ ] Every UI PR attaches before/after screenshots beside the matching design.
 
