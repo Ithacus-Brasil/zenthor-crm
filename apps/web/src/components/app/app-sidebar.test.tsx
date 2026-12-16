@@ -69,6 +69,25 @@ describe('AppSidebar', () => {
     expect(settings.parentElement?.contains(accountTrigger)).toBe(true);
   });
 
+  it('insets the nav and bottom group instead of padding the aside', () => {
+    render(<AppSidebar user={user} />);
+
+    const sidebar = screen.getByRole('complementary');
+    const nav = within(sidebar).getByRole('navigation', {
+      name: 'Navegação principal',
+    });
+    const settings = within(sidebar).getByRole('link', { name: 'Ajustes' });
+    const bottomGroup = settings.parentElement;
+
+    expect(
+      Array.from(sidebar.classList).some((className) =>
+        className.startsWith('px-'),
+      ),
+    ).toBe(false);
+    expect(nav.classList.contains('px-2')).toBe(true);
+    expect(bottomGroup?.classList.contains('px-2')).toBe(true);
+  });
+
   it('keeps nested route matching for the active item', () => {
     mocks.usePathname.mockReturnValue('/contatos/contato-1');
     render(<AppSidebar user={user} />);

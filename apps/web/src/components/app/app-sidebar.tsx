@@ -27,7 +27,7 @@ export function AppSidebar({
   const primaryItems = items.filter(({ href }) => href !== '/ajustes');
 
   return (
-    <aside className="sidebar-shell relative flex h-screen shrink-0 flex-col items-center bg-marinho px-2 pt-5 pb-4">
+    <aside className="sidebar-shell relative flex h-screen shrink-0 flex-col items-center bg-marinho pt-5 pb-4">
       <Link
         aria-label="Zenthor EV"
         className="sidebar-logo-size mb-6 flex shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
@@ -37,7 +37,7 @@ export function AppSidebar({
       </Link>
       <nav
         aria-label={ptBR.shell.primaryNavigation}
-        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto"
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-2"
       >
         {primaryItems.map((item) => {
           const active =
@@ -54,7 +54,7 @@ export function AppSidebar({
           );
         })}
       </nav>
-      <div className="mt-auto flex shrink-0 flex-col items-center gap-3">
+      <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-2">
         {settings ? (
           <SidebarItem
             active={

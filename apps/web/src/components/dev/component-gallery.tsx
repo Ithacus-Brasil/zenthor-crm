@@ -812,13 +812,13 @@ function SidebarGallery() {
   return (
     <GallerySection id="gallery-sidebar-item" title="Sidebar item · §1.2">
       <div className="overflow-x-auto rounded-card border border-fio bg-fundo p-4">
-        <aside className="sidebar-shell flex h-128 flex-col items-center bg-marinho px-2 pt-5 pb-4">
+        <aside className="sidebar-shell flex h-128 flex-col items-center bg-marinho pt-5 pb-4">
           <div className="sidebar-logo-size mb-6 flex shrink-0 items-center justify-center">
             <BrandSymbol height={38} variant="negative" width={40} />
           </div>
           <nav
             aria-label="Exemplos de itens da barra lateral"
-            className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto"
+            className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto px-2"
           >
             <SidebarItem
               href="/conversas"
@@ -846,13 +846,15 @@ function SidebarGallery() {
               />
             </ForceState>
           </nav>
-          <button
-            aria-label={ptBR.shell.accountMenu}
-            className="mt-auto flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
-            type="button"
-          >
-            <Avatar name="Ulisses Ferreira" size={36} tone="sidebar" />
-          </button>
+          <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-3 px-2">
+            <button
+              aria-label={ptBR.shell.accountMenu}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
+              type="button"
+            >
+              <Avatar name="Ulisses Ferreira" size={36} tone="sidebar" />
+            </button>
+          </div>
         </aside>
       </div>
     </GallerySection>
