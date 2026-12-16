@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
-import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
@@ -243,27 +243,14 @@ export function SavedListFilterEditor({
         <p className="text-[12px] text-texto2">{pageLabels.readOnly}</p>
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {chips.map((chip) =>
-          canEdit ? (
-            <button
-              aria-label={`${pageLabels.removeFilter} ${chip.label}`}
-              className="inline-flex h-8 max-w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 text-[12px] font-medium text-marinho hover:bg-fundo"
-              key={chip.key}
-              onClick={() => removeChip(chip.key)}
-              type="button"
-            >
-              <span className="truncate">{chip.label}</span>
-              <X aria-hidden="true" className="shrink-0" size={14} />
-            </button>
-          ) : (
-            <span
-              className="inline-flex h-8 max-w-full items-center rounded-control border border-fio bg-branco px-3 text-[12px] font-medium text-marinho"
-              key={chip.key}
-            >
-              <span className="truncate">{chip.label}</span>
-            </span>
-          ),
-        )}
+        {chips.map((chip) => (
+          <FilterChip
+            key={chip.key}
+            label={chip.label}
+            onRemove={canEdit ? () => removeChip(chip.key) : undefined}
+            removeLabel={`${pageLabels.removeFilter} ${chip.label}`}
+          />
+        ))}
         {canEdit ? (
           <div className="relative">
             <Button

@@ -43,6 +43,31 @@ describe('SubNavLayout', () => {
     expect(content?.className).toContain('pb-10');
   });
 
+  it('uses the default sub-navigation width unless wide is requested', () => {
+    const { container, rerender } = render(
+      <SubNavLayout groups={[]} navigationLabel="Navegação" title="Ajustes">
+        <div />
+      </SubNavLayout>,
+    );
+
+    const aside = container.querySelector('aside');
+    expect(aside?.className).toContain('subnav-default');
+
+    rerender(
+      <SubNavLayout
+        groups={[]}
+        navigationLabel="Navegação"
+        title="Contatos"
+        width="wide"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    expect(aside?.className).toContain('subnav-wide');
+    expect(aside?.className).not.toContain('subnav-default');
+  });
+
   it('renders an optional icon before the title', () => {
     render(
       <SubNavLayout

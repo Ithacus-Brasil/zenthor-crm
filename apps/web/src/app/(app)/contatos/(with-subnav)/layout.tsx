@@ -98,6 +98,7 @@ export default async function ContactsLayout({
       groups={groups}
       navigationLabel={ptBR.contacts.subnavLabel}
       title={ptBR.contacts.title}
+      width="wide"
     >
       {children}
     </SubNavLayout>

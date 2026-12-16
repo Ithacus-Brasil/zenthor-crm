@@ -15,6 +15,7 @@ type SubNavLayoutProps = {
   icon?: LucideIcon;
   navigationLabel: string;
   title: string;
+  width?: 'default' | 'wide';
 };
 
 export function SubNavLayout({
@@ -25,6 +26,7 @@ export function SubNavLayout({
   icon: Icon,
   navigationLabel,
   title,
+  width = 'default',
 }: SubNavLayoutProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -32,7 +34,12 @@ export function SubNavLayout({
 
   return (
     <div className="flex h-full min-h-0 min-w-0">
-      <aside className="h-full min-h-0 w-[248px] shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6">
+      <aside
+        className={cn(
+          'h-full min-h-0 shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6',
+          width === 'wide' ? 'subnav-wide' : 'subnav-default',
+        )}
+      >
         <h1
           className={cn(
             'px-3 text-xl font-bold text-marinho',

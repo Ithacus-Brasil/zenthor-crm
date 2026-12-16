@@ -5,6 +5,7 @@
 @custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
 @custom-variant short (@media (max-height: 759px));
+@custom-variant narrow (@media (max-width: 1439px));
 
 @theme static {
   --color-*: initial;
@@ -187,6 +188,14 @@ body {
 
 @utility sidebar-shell {
   width: 88px;
+}
+
+@utility subnav-default {
+  width: 248px;
+}
+
+@utility subnav-wide {
+  width: 272px;
 }
 
 @utility sidebar-logo-size {

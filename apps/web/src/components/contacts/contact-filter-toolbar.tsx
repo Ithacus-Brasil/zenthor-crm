@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { Search, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Search } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -34,6 +36,7 @@ export type ContactFilterDefinition = {
 export type ActiveContactFilter = {
   key: ContactFilterKey;
   label: string;
+  removeLabel?: string;
 };
 
 type ContactFilterToolbarProps = {
@@ -56,21 +59,99 @@ export function ContactFilterToolbar({
 }: ContactFilterToolbarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const searchParamsValue = searchParams.toString();
+  const currentQuery = searchParams.get('q') ?? '';
   const [search, setSearch] = useState(query);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] =
     useState<ContactFilterDefinition | null>(null);
   const [filterDraft, setFilterDraft] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const addFilterButtonRef = useRef<HTMLButtonElement>(null);
+  const firstFilterButtonRef = useRef<HTMLButtonElement>(null);
+  const selectedFilterInputRef = useRef<HTMLInputElement>(null);
+  const selectedFilterSelectRef = useRef<HTMLButtonElement>(null);
+  const pendingSearchRef = useRef<number | null>(null);
+  const filterWasOpenRef = useRef(false);
 
   useEffect(() => {
+    if (
+      document.activeElement === searchInputRef.current &&
+      searchInputRef.current?.value.trim() === query
+    ) {
+      return;
+    }
     setSearch(query);
   }, [query]);
 
+  useEffect(() => {
+    const value = search.trim();
+    if (value === currentQuery) return;
+
+    const timeout = window.setTimeout(() => {
+      const params = new URLSearchParams(searchParamsValue);
+      if (value) {
+        params.set('q', value);
+      } else {
+        params.delete('q');
+      }
+      params.delete('pagina');
+      router.replace(contactsHref(params));
+      pendingSearchRef.current = null;
+    }, 300);
+    pendingSearchRef.current = timeout;
+
+    return () => {
+      window.clearTimeout(timeout);
+      if (pendingSearchRef.current === timeout) {
+        pendingSearchRef.current = null;
+      }
+    };
+  }, [currentQuery, router, search, searchParamsValue]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      if (filterWasOpenRef.current) {
+        filterWasOpenRef.current = false;
+        addFilterButtonRef.current?.focus();
+      }
+      return;
+    }
+    filterWasOpenRef.current = true;
+    if (selectedFilter) {
+      if (selectedFilter.options) {
+        selectedFilterSelectRef.current?.focus();
+      } else {
+        selectedFilterInputRef.current?.focus();
+      }
+      return;
+    }
+    firstFilterButtonRef.current?.focus();
+  }, [isOpen, selectedFilter]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setIsOpen(false);
+      setSelectedFilter(null);
+    }
+
+    document.addEventListener('keydown', closeOnEscape, true);
+    return () => document.removeEventListener('keydown', closeOnEscape, true);
+  }, [isOpen]);
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const params = new URLSearchParams(searchParams.toString());
     const value = search.trim();
-
+    if (pendingSearchRef.current !== null) {
+      window.clearTimeout(pendingSearchRef.current);
+      pendingSearchRef.current = null;
+    }
+    if (value === currentQuery) return;
+    const params = new URLSearchParams(searchParamsValue);
     if (value) {
       params.set('q', value);
     } else {
@@ -78,14 +159,33 @@ export function ContactFilterToolbar({
     }
 
     params.delete('pagina');
-    router.push(contactsHref(params));
+    router.replace(contactsHref(params));
   }
 
   function removeFilter(key: ContactFilterKey) {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(searchParamsValue);
     params.delete(key);
     params.delete('pagina');
-    router.push(contactsHref(params));
+    router.replace(contactsHref(params));
+  }
+
+  function clearFiltersHref() {
+    const params = new URLSearchParams(searchParamsValue);
+    for (const key of [
+      'etapa',
+      'responsavel',
+      'origem',
+      'detalhe',
+      'modelo',
+      'cidade',
+      'etiqueta',
+      'optout',
+      'status',
+    ]) {
+      params.delete(key);
+    }
+    params.delete('pagina');
+    return contactsHref(params);
   }
 
   function chooseFilter(definition: ContactFilterDefinition) {
@@ -93,22 +193,37 @@ export function ContactFilterToolbar({
     setFilterDraft(filterValues[definition.key] ?? '');
   }
 
-  function applyFilter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedFilter || !filterDraft.trim()) return;
-
-    const params = new URLSearchParams(searchParams.toString());
-    params.set(selectedFilter.key, filterDraft.trim());
-    params.delete('pagina');
-    router.push(contactsHref(params));
+  function closePopover() {
     setIsOpen(false);
     setSelectedFilter(null);
+  }
+
+  function applyFilter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedFilter || selectedFilter.options || !filterDraft.trim())
+      return;
+
+    const params = new URLSearchParams(searchParamsValue);
+    params.set(selectedFilter.key, filterDraft.trim());
+    params.delete('pagina');
+    router.replace(contactsHref(params));
+    closePopover();
+  }
+
+  function applySelectFilter(value: string) {
+    if (!selectedFilter || value === '__none__') return;
+
+    const params = new URLSearchParams(searchParamsValue);
+    params.set(selectedFilter.key, value);
+    params.delete('pagina');
+    router.replace(contactsHref(params));
+    closePopover();
   }
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <form
-        className="relative w-full max-w-[280px] shrink-0"
+        className="relative w-full max-w-70 shrink-0"
         onSubmit={submitSearch}
       >
         <Search
@@ -118,34 +233,42 @@ export function ContactFilterToolbar({
         />
         <Input
           aria-label={ptBR.contacts.filters.search}
-          className="h-9 pl-9 text-[13px]"
+          className="h-9 pl-9 text-body"
           name="q"
           onChange={(event) => setSearch(event.target.value)}
           placeholder={ptBR.contacts.filters.search}
+          ref={searchInputRef}
           type="search"
           value={search}
         />
       </form>
 
       {activeFilters.map((filter) => (
-        <button
-          aria-label={`${ptBR.contacts.filters.remove} ${filter.label}`}
-          className="inline-flex h-8 max-w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 text-[12px] font-medium text-marinho hover:bg-fundo"
+        <FilterChip
           key={filter.key}
-          onClick={() => removeFilter(filter.key)}
-          type="button"
-        >
-          <span className="truncate">{filter.label}</span>
-          <X aria-hidden="true" className="shrink-0" size={14} />
-        </button>
+          label={filter.label}
+          onRemove={() => removeFilter(filter.key)}
+          removeLabel={`${ptBR.contacts.filters.remove} ${filter.removeLabel ?? filter.label.split(':')[0]}`}
+        />
       ))}
+
+      {activeFilters.length >= 2 ? (
+        <Button asChild size="sm" variant="ghost">
+          <Link href={clearFiltersHref()}>{ptBR.contacts.clearFilters}</Link>
+        </Button>
+      ) : null}
 
       <div className="relative">
         <Button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
+          ref={addFilterButtonRef}
           onClick={() => {
-            setIsOpen((open) => !open);
+            if (isOpen) {
+              closePopover();
+              return;
+            }
+            setIsOpen(true);
             setSelectedFilter(null);
           }}
           size="sm"
@@ -158,15 +281,12 @@ export function ContactFilterToolbar({
             <button
               aria-label={ptBR.contacts.filters.close}
               className="fixed inset-0 z-40 cursor-default"
-              onClick={() => setIsOpen(false)}
+              onClick={closePopover}
               type="button"
             />
             <div
               aria-label={ptBR.contacts.filters.addFilter}
               className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-4 shadow-floating"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setIsOpen(false);
-              }}
               role="dialog"
             >
               {selectedFilter ? (
@@ -188,12 +308,13 @@ export function ContactFilterToolbar({
                   </div>
                   {selectedFilter.options ? (
                     <Select
-                      onValueChange={(value) =>
-                        setFilterDraft(value === '__none__' ? '' : value)
-                      }
-                      value={filterDraft || '__none__'}
+                      onValueChange={applySelectFilter}
+                      value={filterValues[selectedFilter.key] ?? '__none__'}
                     >
-                      <SelectTrigger aria-label={selectedFilter.label}>
+                      <SelectTrigger
+                        aria-label={selectedFilter.label}
+                        ref={selectedFilterSelectRef}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -212,23 +333,27 @@ export function ContactFilterToolbar({
                       aria-label={selectedFilter.label}
                       onChange={(event) => setFilterDraft(event.target.value)}
                       placeholder={ptBR.contacts.filters.cityPlaceholder}
+                      ref={selectedFilterInputRef}
                       value={filterDraft}
                     />
                   )}
-                  <Button disabled={!filterDraft.trim()} type="submit">
-                    {ptBR.contacts.filters.apply}
-                  </Button>
+                  {selectedFilter.options ? null : (
+                    <Button disabled={!filterDraft.trim()} type="submit">
+                      {ptBR.contacts.filters.apply}
+                    </Button>
+                  )}
                 </form>
               ) : (
                 <div className="space-y-1">
                   <h2 className="mb-2 text-section-title">
                     {ptBR.contacts.filters.addFilter}
                   </h2>
-                  {definitions.map((definition) => (
+                  {definitions.map((definition, index) => (
                     <button
                       className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
                       key={definition.key}
                       onClick={() => chooseFilter(definition)}
+                      ref={index === 0 ? firstFilterButtonRef : undefined}
                       type="button"
                     >
                       {definition.label}
