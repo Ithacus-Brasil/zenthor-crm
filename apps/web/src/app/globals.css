@@ -161,6 +161,12 @@ body {
   line-height: 18px;
 }
 
+@utility button-sm {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
 @utility text-caption {
   color: var(--color-texto2);
   font-size: 12px;

@@ -24,7 +24,7 @@ const buttonVariants = cva(
         link: 'h-auto p-0 text-marinho underline-offset-4 hover:underline',
       },
       size: {
-        sm: 'h-8 px-3 text-label',
+        sm: 'h-8 px-3 button-sm',
         md: 'h-10 px-4',
         lg: 'h-11 px-4',
       },
