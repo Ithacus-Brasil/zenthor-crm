@@ -25,7 +25,7 @@ export function TablePagination({
   return (
     <footer className="flex items-center justify-between gap-3 border-t border-fio px-3 py-2.5">
       <p className="text-meta">{showingLabel}</p>
-      {totalPages > 1 ? (
+      {totalPages > 1 || page > 1 ? (
         <nav
           aria-label={ptBR.contacts.pagination.page}
           className="flex items-center gap-2"

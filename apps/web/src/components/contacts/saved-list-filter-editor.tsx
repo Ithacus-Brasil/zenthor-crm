@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
@@ -53,6 +53,8 @@ export function SavedListFilterEditor({
   options,
 }: SavedListFilterEditorProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [filters, setFilters] = useState(initialFilters);
   const [open, setOpen] = useState(false);
   const [selectedField, setSelectedField] = useState<FilterField | null>(null);
@@ -139,7 +141,10 @@ export function SavedListFilterEditor({
             return;
           }
           notify.success(pageLabels.filtersSaved);
-          router.refresh();
+          const nextSearchParams = new URLSearchParams(searchParams.toString());
+          nextSearchParams.delete('pagina');
+          const query = nextSearchParams.toString();
+          router.replace(query ? `${pathname}?${query}` : pathname);
         })
         .catch(() => {
           setFilters(previous);

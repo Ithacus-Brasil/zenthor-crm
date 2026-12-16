@@ -12,12 +12,17 @@ import { SavedListFilterEditor } from './saved-list-filter-editor';
 import { updateSavedListFiltersAction } from '@/app/(app)/contatos/listas/actions';
 
 const mocks = vi.hoisted(() => ({
+  pathname: '/contatos/listas/770e8400-e29b-41d4-a716-446655440000',
   refresh: vi.fn(),
+  replace: vi.fn(),
+  searchParams: 'pagina=2&origem=campanha',
   updateSavedListFiltersAction: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => mocks.pathname,
+  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }),
+  useSearchParams: () => new URLSearchParams(mocks.searchParams),
 }));
 
 vi.mock('@/app/(app)/contatos/listas/actions', () => ({
@@ -92,7 +97,11 @@ describe('SavedListFilterEditor', () => {
         '770e8400-e29b-41d4-a716-446655440000',
         { cities: ['Goiânia'] },
       );
+      expect(mocks.replace).toHaveBeenCalledWith(
+        '/contatos/listas/770e8400-e29b-41d4-a716-446655440000?origem=campanha',
+      );
     });
+    expect(mocks.refresh).not.toHaveBeenCalled();
   });
 
   it('offers outside-pipeline contacts as a stage filter option', async () => {
