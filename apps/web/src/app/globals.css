@@ -90,6 +90,7 @@
   --input: var(--color-fio);
   --ring: var(--color-marinho);
   --radius: 8px;
+  --form-footer-toast-clearance: calc(4rem + 1rem);
 }
 
 body {
@@ -100,6 +101,18 @@ body {
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
+}
+
+body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
+  bottom: calc(var(--offset-bottom) + var(--form-footer-toast-clearance));
+}
+
+@media (max-width: 600px) {
+  body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: calc(
+      var(--mobile-offset-bottom) + var(--form-footer-toast-clearance)
+    );
+  }
 }
 
 .input-control[aria-invalid='true'],

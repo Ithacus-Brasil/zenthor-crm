@@ -58,4 +58,16 @@ describe('FormFooter', () => {
     expect(footer?.className).toContain('static');
     expect(footer?.className).not.toContain('sticky');
   });
+
+  it('marks the body while mounted and removes the marker on unmount', () => {
+    const { unmount } = render(
+      <FormFooter cancelHref="/estoque" pending={false} submitLabel="Salvar" />,
+    );
+
+    expect(document.body.dataset.formFooter).toBe('true');
+
+    unmount();
+
+    expect(document.body.dataset.formFooter).toBeUndefined();
+  });
 });

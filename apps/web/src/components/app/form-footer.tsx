@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -19,6 +22,15 @@ export function FormFooter({
   submitLabel,
   visible = true,
 }: FormFooterProps) {
+  useEffect(() => {
+    if (!visible) return;
+
+    document.body.dataset.formFooter = 'true';
+    return () => {
+      delete document.body.dataset.formFooter;
+    };
+  }, [visible]);
+
   if (!visible) return null;
 
   return (
