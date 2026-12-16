@@ -38,6 +38,7 @@ export function AppUserMenu({
   );
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  const fullName = user.fullName.trim();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -136,7 +137,7 @@ export function AppUserMenu({
         type="button"
       >
         <span className="relative inline-flex">
-          <Avatar name={user.fullName || user.email} size={36} tone="sidebar" />
+          <Avatar name={fullName || user.email} size={36} tone="sidebar" />
           {unreadCount > 0 ? (
             <span
               aria-label={ptBR.shell.unreadNotifications}
@@ -154,17 +155,22 @@ export function AppUserMenu({
           role="menu"
         >
           <div className="border-b border-fio px-4 py-3">
-            <p className="truncate text-sm font-semibold text-marinho">
-              {user.fullName || user.email}
+            {fullName ? (
+              <p className="truncate text-body font-semibold text-marinho">
+                {fullName}
+              </p>
+            ) : null}
+            <p className="truncate text-meta text-texto2" title={user.email}>
+              {user.email}
             </p>
-            <p className="truncate text-xs text-texto2">{user.roleName}</p>
+            <p className="text-meta text-texto2">{user.roleName}</p>
           </div>
           <section
             aria-label={ptBR.shell.notifications}
             className="border-b border-fio px-2 py-3"
           >
             <div className="flex items-center justify-between gap-3 px-2 pb-2">
-              <h2 className="text-sm font-semibold text-marinho">
+              <h2 className="text-body font-semibold text-marinho">
                 {ptBR.shell.notifications}
               </h2>
               {unreadCount > 0 ? (
@@ -174,7 +180,7 @@ export function AppUserMenu({
               ) : null}
             </div>
             {notifications.length === 0 ? (
-              <p className="px-2 py-4 text-center text-sm text-texto2">
+              <p className="px-2 py-4 text-center text-body text-texto2">
                 {ptBR.shell.emptyNotifications}
               </p>
             ) : (
@@ -198,7 +204,7 @@ export function AppUserMenu({
                       ) : null}
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-[13px] text-marinho ${
+                          className={`block truncate text-body text-marinho ${
                             notification.read_at === null
                               ? 'font-semibold'
                               : 'font-medium'
@@ -206,7 +212,7 @@ export function AppUserMenu({
                         >
                           {notification.title}
                         </span>
-                        <span className="mt-0.5 block line-clamp-2 text-[12px] text-texto2">
+                        <span className="mt-0.5 block line-clamp-2 text-meta text-texto2">
                           {notification.body}
                         </span>
                         <time
@@ -228,7 +234,7 @@ export function AppUserMenu({
               </ul>
             )}
             <Button
-              className="mt-2 h-9 w-full justify-start px-2 text-[12px]"
+              className="mt-2 h-9 w-full justify-start px-2 text-body"
               disabled={unreadCount === 0}
               onClick={() => void markAllNotificationsRead()}
               role="menuitem"
@@ -239,9 +245,9 @@ export function AppUserMenu({
               {ptBR.shell.markAllNotificationsRead}
             </Button>
           </section>
-          <div className="space-y-1 p-2">
+          <div className="p-2">
             <Button
-              className="h-10 w-full justify-start px-3 text-sm"
+              className="h-9 w-full justify-start px-2 text-body"
               onClick={() => {
                 setIsOpen(false);
                 setIsPasswordModalOpen(true);
@@ -253,9 +259,14 @@ export function AppUserMenu({
             >
               {ptBR.shell.changePassword}
             </Button>
+            <div
+              aria-orientation="horizontal"
+              className="my-1 border-t border-fio"
+              role="separator"
+            />
             <form action={signOutAction}>
               <Button
-                className="h-10 w-full justify-start px-3 text-sm"
+                className="h-9 w-full justify-start px-2 text-body"
                 role="menuitem"
                 type="submit"
                 variant="ghost"

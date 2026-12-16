@@ -75,6 +75,63 @@ function notification(
 }
 
 describe('AppUserMenu', () => {
+  it('shows the name, email, and role in order with the full email as its title', async () => {
+    const userEventInstance = userEvent.setup();
+    render(<AppUserMenu user={user} />);
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+
+    const name = screen.getByText('Ana Costa');
+    const email = screen.getByText('ana@example.test');
+    const role = screen.getByText('Vendedora');
+    expect(
+      name.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      email.compareDocumentPosition(role) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(email.getAttribute('title')).toBe('ana@example.test');
+  });
+
+  it('shows an empty full name as a single email line', async () => {
+    const userEventInstance = userEvent.setup();
+    render(<AppUserMenu user={{ ...user, fullName: '' }} />);
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+
+    expect(screen.getAllByText('ana@example.test')).toHaveLength(1);
+    expect(screen.getByText('Vendedora')).toBeTruthy();
+  });
+
+  it('places Sair last with a separator before it', async () => {
+    const userEventInstance = userEvent.setup();
+    render(<AppUserMenu user={user} />);
+    await userEventInstance.click(
+      screen.getByRole('button', { name: 'Menu do usuário' }),
+    );
+
+    const menuItems = screen.getAllByRole('menuitem');
+    const signOut = screen.getByRole('menuitem', { name: 'Sair' });
+    const changePassword = screen.getByRole('menuitem', {
+      name: 'Alterar senha',
+    });
+    const separator = screen.getByRole('separator');
+    expect(menuItems.at(-1)).toBe(signOut);
+    expect(changePassword.className).toContain('h-9');
+    expect(changePassword.className).toContain('px-2');
+    expect(changePassword.className).toContain('text-body');
+    expect(
+      changePassword.compareDocumentPosition(separator) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      separator.compareDocumentPosition(signOut) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('closes the menu when opening the password dialog', async () => {
     const userEventInstance = userEvent.setup();
     render(<AppUserMenu user={user} />);
