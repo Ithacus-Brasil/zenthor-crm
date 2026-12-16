@@ -60,6 +60,14 @@ describe('UI token guard', () => {
     ]);
   });
 
+  it('ignores selector variants but counts responsive arbitrary properties', () => {
+    const matches = scanSource(
+      "const classes = '[input:checked]:block md:[row-gap:19px]';",
+    );
+
+    expect(matches.arbitrary).toEqual([{ line: 1, match: '[row-gap:19px]' }]);
+  });
+
   it('fails when an existing file count increases', () => {
     const violations = compareCounts(
       { 'src/page.tsx': { arbitrary: 0, hex: 2 } },

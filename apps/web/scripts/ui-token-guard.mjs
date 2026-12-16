@@ -11,7 +11,7 @@ const literalTokenKinds = new Set([
 const matchers = {
   arbitrary: [
     /\b[a-z][a-z0-9-]*-\[[^\]\s]+\]/g,
-    /(?<![\w-])\[[a-z-]+:[^\]\s]+\]/g,
+    /(?<![\w-])\[[a-z-]+:[^\]\s]+\](?!:)/g,
   ],
   hex: [/#[0-9a-fA-F]{3,8}\b/g],
 };
