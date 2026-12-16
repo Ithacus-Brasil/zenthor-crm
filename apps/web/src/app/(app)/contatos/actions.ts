@@ -151,11 +151,34 @@ export async function updateContactAction(
   formData: FormData,
 ): Promise<FormActionState> {
   const id = parseContactId(contactId);
-  const result = contactEditSchema.safeParse(contactFormValues(formData));
 
   if (!id) {
     return { error: ptBR.contacts.errors.save };
   }
+
+  const originalValue = formData.get('original');
+  let original: ReturnType<typeof contactOriginalSchema.safeParse> | undefined;
+
+  if (typeof originalValue === 'string') {
+    try {
+      original = contactOriginalSchema.safeParse(JSON.parse(originalValue));
+    } catch {
+      original = undefined;
+    }
+  }
+
+  const submittedPhone = formData.get('phone');
+  if (
+    original?.success &&
+    original.data.phone_e164 &&
+    (submittedPhone === null ||
+      (typeof submittedPhone === 'string' && !submittedPhone.trim()))
+  ) {
+    const message = ptBR.contacts.validation.phoneCannotBeRemoved;
+    return { error: message, fieldErrors: { phone: [message] } };
+  }
+
+  const result = contactEditSchema.safeParse(contactFormValues(formData));
 
   if (!result.success) {
     return {
@@ -164,23 +187,7 @@ export async function updateContactAction(
     };
   }
 
-  const originalValue = formData.get('original');
-
-  if (typeof originalValue !== 'string') {
-    return { error: ptBR.contacts.errors.invalidOriginal };
-  }
-
-  let originalJson: unknown;
-
-  try {
-    originalJson = JSON.parse(originalValue);
-  } catch {
-    return { error: ptBR.contacts.errors.invalidOriginal };
-  }
-
-  const original = contactOriginalSchema.safeParse(originalJson);
-
-  if (!original.success) {
+  if (!original?.success) {
     return {
       error: ptBR.contacts.errors.invalidOriginal,
     };

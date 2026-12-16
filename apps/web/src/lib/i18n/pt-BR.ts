@@ -1866,6 +1866,7 @@ export const ptBR = {
     validation: {
       nameOrPhoneRequired: 'Informe o nome ou o telefone.',
       invalidPhone: 'Informe um telefone válido.',
+      phoneCannotBeRemoved: 'O telefone não pode ser removido deste contato.',
       invalidId: 'Selecione uma opção válida.',
       invalidAssignee: 'Selecione um responsável válido.',
       invalidNote: 'Escreva uma nota de até 4.000 caracteres.',

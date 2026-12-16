@@ -138,7 +138,7 @@ describe('updateContactAction validation', () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it('clears an omitted phone without changing the WhatsApp JID', async () => {
+  it('rejects clearing a WhatsApp contact phone', async () => {
     const formData = new FormData();
     formData.set('name', 'Ana');
     formData.set('phone', '');
@@ -162,8 +162,42 @@ describe('updateContactAction validation', () => {
       formData,
     );
 
+    expect(result).toEqual({
+      error: ptBR.contacts.validation.phoneCannotBeRemoved,
+      fieldErrors: {
+        phone: [ptBR.contacts.validation.phoneCannotBeRemoved],
+      },
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('allows editing a name-only contact with an empty phone', async () => {
+    const formData = new FormData();
+    formData.set('name', 'Ana');
+    formData.set('phone', '');
+    formData.set('city', 'Goiânia');
+    formData.set(
+      'original',
+      JSON.stringify({
+        name: 'Ana',
+        phone_e164: null,
+        city: null,
+        model_interest_id: null,
+        source_type: null,
+        source_detail_id: null,
+        notes: null,
+        opt_out: false,
+      }),
+    );
+
+    const result = await updateContactAction(
+      '11111111-1111-4111-8111-111111111111',
+      null,
+      formData,
+    );
+
     expect(result).toEqual({ ok: true });
-    expect(contactQuery.update).toHaveBeenCalledWith({ phone_e164: null });
+    expect(contactQuery.update).toHaveBeenCalledWith({ city: 'Goiânia' });
   });
 });
 
