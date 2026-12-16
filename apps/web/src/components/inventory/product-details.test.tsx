@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import type { Tables } from '@zenthor/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { ProductDetails } from './product-details';
 
@@ -97,7 +98,11 @@ function renderProductDetails() {
     variants: [variant],
   };
 
-  return render(<ProductDetails {...props} />);
+  return render(
+    <TooltipProvider>
+      <ProductDetails {...props} />
+    </TooltipProvider>,
+  );
 }
 
 describe('ProductDetails stock refresh', () => {
@@ -107,13 +112,11 @@ describe('ProductDetails stock refresh', () => {
     });
     renderProductDetails();
 
-    await userEvent
-      .setup()
-      .click(
-        screen.getByRole('button', {
-          name: `${ptBR.inventory.colors.decrease} Preto`,
-        }),
-      );
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: `${ptBR.inventory.colors.decrease} Preto`,
+      }),
+    );
 
     await waitFor(() => {
       expect(mocks.notifyError).toHaveBeenCalledWith(
@@ -121,8 +124,8 @@ describe('ProductDetails stock refresh', () => {
       );
       expect(mocks.refresh).toHaveBeenCalledOnce();
     });
-    expect(mocks.notifyError.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.refresh.mock.invocationCallOrder[0],
+    expect(mocks.notifyError.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      mocks.refresh.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
@@ -130,13 +133,11 @@ describe('ProductDetails stock refresh', () => {
     mocks.adjustVariantQuantityAction.mockRejectedValue(new Error('offline'));
     renderProductDetails();
 
-    await userEvent
-      .setup()
-      .click(
-        screen.getByRole('button', {
-          name: `${ptBR.inventory.colors.decrease} Preto`,
-        }),
-      );
+    await userEvent.setup().click(
+      screen.getByRole('button', {
+        name: `${ptBR.inventory.colors.decrease} Preto`,
+      }),
+    );
 
     await waitFor(() => {
       expect(mocks.notifyError).toHaveBeenCalledWith(
