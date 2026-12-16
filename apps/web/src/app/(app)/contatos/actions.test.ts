@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   anonymizeContactAction,
+  createContactAction,
   updateContactAutomationsPausedAction,
   updateContactAction,
   updateContactStageAction,
@@ -13,15 +14,19 @@ const {
   from,
   getCurrentUser,
   revalidatePath,
+  redirect,
   rpc,
 } = vi.hoisted(() => {
   const contactQuery = {
     eq: vi.fn(),
+    insert: vi.fn(),
     maybeSingle: vi.fn(),
     select: vi.fn(),
+    single: vi.fn(),
     update: vi.fn(),
   };
   contactQuery.eq.mockReturnValue(contactQuery);
+  contactQuery.insert.mockReturnValue(contactQuery);
   contactQuery.select.mockReturnValue(contactQuery);
   contactQuery.update.mockReturnValue(contactQuery);
 
@@ -31,12 +36,13 @@ const {
     from: vi.fn(() => contactQuery),
     getCurrentUser: vi.fn(),
     revalidatePath: vi.fn(),
+    redirect: vi.fn(),
     rpc: vi.fn(),
   };
 });
 
 vi.mock('next/cache', () => ({ revalidatePath }));
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('next/navigation', () => ({ redirect }));
 vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser }));
 vi.mock('@/lib/supabase/server', () => ({ createClient }));
 
@@ -47,10 +53,29 @@ beforeEach(() => {
     data: { stage_id: null },
     error: null,
   });
+  contactQuery.single.mockResolvedValue({
+    data: { id: '33333333-3333-4333-8333-333333333333' },
+    error: null,
+  });
   getCurrentUser.mockResolvedValue({
     permissions: ['contacts.anonymize'],
   });
   createClient.mockResolvedValue({ from, rpc });
+});
+
+describe('createContactAction', () => {
+  it('redirects to the created contact with a flash notice', async () => {
+    const contactId = '33333333-3333-4333-8333-333333333333';
+    const formData = new FormData();
+    formData.set('name', 'Ana');
+    formData.set('phone', '62999999999');
+
+    await createContactAction(null, formData);
+
+    expect(redirect).toHaveBeenCalledWith(
+      `/contatos/${contactId}?aviso=criado`,
+    );
+  });
 });
 
 describe('updateContactAction validation', () => {

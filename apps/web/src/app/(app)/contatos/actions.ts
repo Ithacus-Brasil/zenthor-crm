@@ -142,7 +142,7 @@ export async function createContactAction(
   }
 
   revalidateContact(contact.id);
-  redirect(`/contatos/${contact.id}`);
+  redirect(`/contatos/${contact.id}?aviso=criado`);
 }
 
 export async function updateContactAction(

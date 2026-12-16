@@ -1,9 +1,11 @@
 import type { Database } from '@zenthor/db';
 import { ContactRecord } from '@/components/contacts/contact-record';
+import { FlashToast } from '@/components/app/flash-toast';
 import { updateContactAction } from '@/app/(app)/contatos/actions';
 import { notFound } from 'next/navigation';
 import { contactRecordIdSchema } from '@/lib/contacts/schemas';
 import { getCurrentUser } from '@/lib/auth/current-user';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/server';
 import {
   loadNextScheduledVisit,
@@ -58,32 +60,35 @@ export default async function ContactPage({
     } as ContactRow;
 
     return (
-      <ContactRecord
-        activities={[]}
-        activityLookups={{}}
-        availableTags={[]}
-        canClaim={false}
-        canAnonymize={false}
-        canReassign={false}
-        contact={contact}
-        currentLostReason={null}
-        currentLostVariant={null}
-        currentTags={[]}
-        formProducts={[]}
-        loadError={false}
-        lostReasons={[]}
-        products={[]}
-        profiles={[]}
-        sales={[]}
-        salesConversationId={null}
-        visitDialogData={{} as VisitDialogData}
-        nextVisit={null}
-        contactTasks={{ open: [], done: [] }}
-        showTagsNotice={false}
-        sourceDetails={[]}
-        stages={[]}
-        updateAction={updateContactAction.bind(null, contact.id)}
-      />
+      <>
+        <FlashToast messages={{ criado: ptBR.contacts.created }} />
+        <ContactRecord
+          activities={[]}
+          activityLookups={{}}
+          availableTags={[]}
+          canClaim={false}
+          canAnonymize={false}
+          canReassign={false}
+          contact={contact}
+          currentLostReason={null}
+          currentLostVariant={null}
+          currentTags={[]}
+          formProducts={[]}
+          loadError={false}
+          lostReasons={[]}
+          products={[]}
+          profiles={[]}
+          sales={[]}
+          salesConversationId={null}
+          visitDialogData={{} as VisitDialogData}
+          nextVisit={null}
+          contactTasks={{ open: [], done: [] }}
+          showTagsNotice={false}
+          sourceDetails={[]}
+          stages={[]}
+          updateAction={updateContactAction.bind(null, contact.id)}
+        />
+      </>
     );
   }
 
@@ -364,63 +369,66 @@ export default async function ContactPage({
     : null;
 
   return (
-    <ContactRecord
-      activities={activitiesResult.data ?? []}
-      activityLookups={activityLookups}
-      availableTags={allTags.filter((tag) => !currentTagIds.has(tag.id))}
-      canClaim={
-        user.roleKey === 'seller' &&
-        contact.assignee_kind === 'none' &&
-        contact.assignee_user_id === null
-      }
-      canAnonymize={user.permissions.includes('contacts.anonymize')}
-      canReassign={user.permissions.includes('contacts.reassign')}
-      contact={contact}
-      currentLostReason={
-        currentLostReason
-          ? {
-              label: currentLostReason.label,
-              system_kind: currentLostReason.system_kind,
-            }
-          : null
-      }
-      currentLostVariant={
-        currentLostVariant && currentLostProduct
-          ? {
-              productLabel: [
-                currentLostProduct.brand,
-                currentLostProduct.model,
-                currentLostProduct.version,
-              ]
-                .filter(Boolean)
-                .join(' '),
-              color: currentLostVariant.color,
-            }
-          : null
-      }
-      currentTags={currentTags}
-      formProducts={formProducts}
-      loadError={loadError}
-      lostReasons={lostReasons
-        .filter((reason) => reason.active)
-        .map((reason) => ({
-          id: reason.id,
-          label: reason.label,
-          system_kind: reason.system_kind,
-          recovery_delay_days: reason.recovery_delay_days,
-          position: reason.position,
-        }))}
-      products={products}
-      profiles={activeProfiles}
-      sales={contactSales}
-      salesConversationId={salesConversationResult.data?.id ?? null}
-      visitDialogData={visitDialogData}
-      nextVisit={nextVisit}
-      contactTasks={contactTasks}
-      showTagsNotice={aviso === 'etiquetas'}
-      sourceDetails={activeDetails}
-      stages={activeStages}
-      updateAction={updateContactAction.bind(null, contact.id)}
-    />
+    <>
+      <FlashToast messages={{ criado: ptBR.contacts.created }} />
+      <ContactRecord
+        activities={activitiesResult.data ?? []}
+        activityLookups={activityLookups}
+        availableTags={allTags.filter((tag) => !currentTagIds.has(tag.id))}
+        canClaim={
+          user.roleKey === 'seller' &&
+          contact.assignee_kind === 'none' &&
+          contact.assignee_user_id === null
+        }
+        canAnonymize={user.permissions.includes('contacts.anonymize')}
+        canReassign={user.permissions.includes('contacts.reassign')}
+        contact={contact}
+        currentLostReason={
+          currentLostReason
+            ? {
+                label: currentLostReason.label,
+                system_kind: currentLostReason.system_kind,
+              }
+            : null
+        }
+        currentLostVariant={
+          currentLostVariant && currentLostProduct
+            ? {
+                productLabel: [
+                  currentLostProduct.brand,
+                  currentLostProduct.model,
+                  currentLostProduct.version,
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+                color: currentLostVariant.color,
+              }
+            : null
+        }
+        currentTags={currentTags}
+        formProducts={formProducts}
+        loadError={loadError}
+        lostReasons={lostReasons
+          .filter((reason) => reason.active)
+          .map((reason) => ({
+            id: reason.id,
+            label: reason.label,
+            system_kind: reason.system_kind,
+            recovery_delay_days: reason.recovery_delay_days,
+            position: reason.position,
+          }))}
+        products={products}
+        profiles={activeProfiles}
+        sales={contactSales}
+        salesConversationId={salesConversationResult.data?.id ?? null}
+        visitDialogData={visitDialogData}
+        nextVisit={nextVisit}
+        contactTasks={contactTasks}
+        showTagsNotice={aviso === 'etiquetas'}
+        sourceDetails={activeDetails}
+        stages={activeStages}
+        updateAction={updateContactAction.bind(null, contact.id)}
+      />
+    </>
   );
 }

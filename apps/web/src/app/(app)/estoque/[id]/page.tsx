@@ -6,6 +6,7 @@ import {
   ProductDetails,
   type InventoryMovementSummary,
 } from '@/components/inventory/product-details';
+import { FlashToast } from '@/components/app/flash-toast';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -291,17 +292,20 @@ export default async function InventoryModelPage({
   }
 
   return (
-    <ProductDetails
-      key={product.id}
-      canEditPrice={canEditPrice}
-      editable={editable}
-      historyError={historyError}
-      mediaError={mediaError}
-      mediaGroups={groups}
-      movements={movementSummaries}
-      product={product}
-      variantsError={Boolean(variantsResultError)}
-      variants={variantRows}
-    />
+    <>
+      <FlashToast messages={{ criado: ptBR.inventory.created }} />
+      <ProductDetails
+        key={product.id}
+        canEditPrice={canEditPrice}
+        editable={editable}
+        historyError={historyError}
+        mediaError={mediaError}
+        mediaGroups={groups}
+        movements={movementSummaries}
+        product={product}
+        variantsError={Boolean(variantsResultError)}
+        variants={variantRows}
+      />
+    </>
   );
 }

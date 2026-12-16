@@ -1537,6 +1537,7 @@ export const ptBR = {
   contacts: {
     title: 'Contatos',
     description: 'Gerencie os contatos e acompanhe o histórico de atendimento.',
+    created: 'Contato criado.',
     allContacts: 'Todos os contatos',
     myContacts: 'Meus contatos',
     subnavLabel: 'Navegação de contatos',

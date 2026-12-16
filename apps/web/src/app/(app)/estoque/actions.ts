@@ -88,7 +88,7 @@ export async function createProductAction(
 
   revalidatePath('/estoque');
   revalidatePath(`/estoque/${product.id}`);
-  redirect(`/estoque/${product.id}`);
+  redirect(`/estoque/${product.id}?aviso=criado`);
 }
 
 export async function updateProductAction(
