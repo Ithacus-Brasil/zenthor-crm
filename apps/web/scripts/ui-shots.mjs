@@ -237,7 +237,7 @@ async function main() {
     );
   }
 
-  const baseUrl = process.env.UI_BASE_URL ?? 'http://localhost:3003';
+  const baseUrl = process.env.UI_BASE_URL ?? 'http://localhost:3000';
   const shortSha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
     cwd: repositoryRoot,
     encoding: 'utf8',

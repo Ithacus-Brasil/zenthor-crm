@@ -128,4 +128,4 @@ These complement `BRIEFING.md`; if anything here conflicts with it, these rules 
 
 ## 6. Visual check
 
-Every UI PR attaches `-compare.png` files for each changed route at both 1440 × 900 and 1280 × 800. Include the matching `docs/design/*.png` when one exists and a before image when comparing a previous run. Use `pnpm --filter @zenthor/web ui:shots -- --routes route-a,route-b`; set `UI_EMAIL` and `UI_PASSWORD` for authenticated routes and `UI_OUT` for the output directory. UI-0 captures use the local seed and are not staging evidence.
+Every UI PR attaches `-compare.png` files for each changed route at both 1440 × 900 and 1280 × 800. Include the matching `docs/design/*.png` when one exists and a before image when comparing a previous run. Use `pnpm --filter @zenthor/web ui:shots -- --routes route-a,route-b`; the base URL defaults to `http://localhost:3000`, matching `pnpm dev`. Set `UI_BASE_URL=http://localhost:3003` for the local review server, `UI_EMAIL` and `UI_PASSWORD` for authenticated routes, and `UI_OUT` for the output directory. UI-0 captures use the local seed and are not staging evidence.
