@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import {
   afterAll,
   afterEach,
@@ -57,8 +58,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderProductForm() {
-  const result = render(<ProductForm canEditPrice editable />);
+function renderProductForm(
+  product?: ComponentProps<typeof ProductForm>['product'],
+) {
+  const result = render(
+    <ProductForm canEditPrice editable product={product} />,
+  );
   const form = result.container.querySelector('form');
 
   if (!form) throw new Error('Product form was not rendered');
@@ -82,6 +87,30 @@ describe('ProductForm action feedback', () => {
     });
     expect(mocks.notifyError).toHaveBeenCalledOnce();
     expect(mocks.notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('shows update validation errors in a toast', async () => {
+    const product = {
+      id: '11111111-1111-4111-8111-111111111111',
+      brand: 'Zenthor',
+      model: 'ZTX Pro',
+      included_items: [],
+    } as unknown as NonNullable<ComponentProps<typeof ProductForm>['product']>;
+    mocks.updateProduct.mockResolvedValue({
+      error: 'Informe a marca.',
+      fieldErrors: { brand: ['Informe a marca.'] },
+    });
+    const { form } = renderProductForm(product);
+    const brand = screen.getByRole('textbox', { name: 'Marca' });
+    Object.defineProperty(brand, 'scrollIntoView', { value: vi.fn() });
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(mocks.updateProduct).toHaveBeenCalledOnce();
+      expect(mocks.notifyError).toHaveBeenCalledWith('Informe a marca.');
+    });
+    expect(mocks.notifyError).toHaveBeenCalledOnce();
   });
 
   it('focuses and scrolls the first invalid field into view', async () => {

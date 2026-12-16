@@ -22,6 +22,8 @@ const {
   scheduleVisit,
   rescheduleVisit,
   searchVisitContacts,
+  notifyError,
+  notifySuccess,
 } = vi.hoisted(() => ({
   refresh: vi.fn(),
   addNote: vi.fn(),
@@ -35,6 +37,8 @@ const {
   scheduleVisit: vi.fn(),
   rescheduleVisit: vi.fn(),
   searchVisitContacts: vi.fn(),
+  notifyError: vi.fn(),
+  notifySuccess: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -46,10 +50,18 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   addContactTagAction: addTag,
   anonymizeContactAction: anonymizeContact,
   removeContactTagAction: removeTag,
+  updateContactAction: vi.fn(),
   updateContactAssigneeAction: updateAssignee,
   updateContactModelInterestAction: updateModel,
   updateContactAutomationsPausedAction: updatePaused,
   updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/lib/notify', () => ({
+  notify: {
+    error: notifyError,
+    success: notifySuccess,
+  },
 }));
 
 vi.mock('@/app/(app)/tarefas/actions', () => ({
@@ -744,6 +756,31 @@ describe('ContactRecord history', () => {
     expect(
       within(sheet).getByRole('textbox', { name: 'Telefone' }),
     ).not.toBeNull();
+  });
+
+  it('toasts validation errors when saving contact edits', async () => {
+    vi.clearAllMocks();
+    const updateAction = vi.fn().mockResolvedValue({
+      error: 'Informe um telefone válido.',
+      fieldErrors: { phone: ['Informe um telefone válido.'] },
+    });
+    renderRecord({ updateAction });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Editar contato' }));
+
+    const sheet = screen.getByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: /salvar/i }));
+
+    await waitFor(() => {
+      expect(updateAction).toHaveBeenCalledOnce();
+      expect(notifyError).toHaveBeenCalledWith('Informe um telefone válido.');
+    });
+    expect(notifyError).toHaveBeenCalledOnce();
+    expect(
+      within(sheet).getByText('Informe um telefone válido.'),
+    ).not.toBeNull();
+    expect(notifySuccess).not.toHaveBeenCalled();
   });
 
   it('shows the assigned seller as read-only without a reassignment control', () => {

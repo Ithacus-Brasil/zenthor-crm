@@ -48,7 +48,10 @@ export async function createProductAction(
   const result = productSchema.safeParse(Object.fromEntries(formData));
 
   if (!result.success) {
-    return { fieldErrors: result.error.flatten().fieldErrors };
+    return {
+      error: firstIssue(result.error),
+      fieldErrors: result.error.flatten().fieldErrors,
+    };
   }
 
   const supabase = await createClient();
@@ -107,7 +110,10 @@ export async function updateProductAction(
   }
 
   if (!result.success) {
-    return { fieldErrors: result.error.flatten().fieldErrors };
+    return {
+      error: firstIssue(result.error),
+      fieldErrors: result.error.flatten().fieldErrors,
+    };
   }
 
   const supabase = await createClient();

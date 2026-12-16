@@ -3,6 +3,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   anonymizeContactAction,
   updateContactAutomationsPausedAction,
+  updateContactAction,
   updateContactStageAction,
 } from './actions';
 
@@ -50,6 +51,27 @@ beforeEach(() => {
     permissions: ['contacts.anonymize'],
   });
   createClient.mockResolvedValue({ from, rpc });
+});
+
+describe('updateContactAction validation', () => {
+  it('returns action and field errors for an invalid phone', async () => {
+    const formData = new FormData();
+    formData.set('phone', 'not a phone');
+
+    const result = await updateContactAction(
+      '11111111-1111-4111-8111-111111111111',
+      null,
+      formData,
+    );
+
+    expect(result).toEqual({
+      error: ptBR.contacts.validation.invalidPhone,
+      fieldErrors: {
+        phone: [ptBR.contacts.validation.invalidPhone],
+      },
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
 });
 
 describe('updateContactAutomationsPausedAction', () => {
