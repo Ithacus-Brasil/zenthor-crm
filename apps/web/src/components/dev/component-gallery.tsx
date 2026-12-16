@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  Box,
   CalendarDays,
   MessageCircle,
   Plus,
-  Search,
+  SearchX,
   SquareKanban,
   Users,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Chip } from '@/components/ui/chip';
 import { ConversationRow } from '@/components/ui/conversation-row';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { ContactsLoadingSkeleton } from '@/components/contacts/contacts-loading';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, FormGrid } from '@/components/ui/field';
 import { ForceState } from '@/components/dev/force-state';
@@ -869,6 +871,10 @@ function SkeletonGallery() {
           <Skeleton className="h-4 w-1/2" />
         </StateCard>
       </div>
+      <div className="rounded-card border border-fio bg-branco p-4">
+        <h3 className="mb-4 text-label">Contatos · loading.tsx</h3>
+        <ContactsLoadingSkeleton />
+      </div>
     </GallerySection>
   );
 }
@@ -876,13 +882,55 @@ function SkeletonGallery() {
 function EmptyStateGallery() {
   return (
     <GallerySection id="gallery-empty-state" title="Empty state · §1.8">
-      <div className="rounded-card border border-fio bg-branco">
-        <EmptyState
-          action={<Button variant="secondary">Adicionar contato</Button>}
-          description="Cadastre o primeiro contato para iniciar o atendimento."
-          icon={Search}
-          title="Nenhum contato encontrado"
-        />
+      <div className="grid gap-4 xl:grid-cols-2">
+        <StateCard label="Contatos · sem registros">
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={<Button>{ptBR.contacts.newContact}</Button>}
+              description={ptBR.contacts.emptyStates.noContactsDescription}
+              icon={Users}
+              title={ptBR.contacts.emptyStates.noContactsTitle}
+            />
+          </div>
+        </StateCard>
+        <StateCard label="Contatos · filtros sem resultado">
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                <Button variant="secondary">
+                  {ptBR.contacts.clearFilters}
+                </Button>
+              }
+              description={ptBR.contacts.emptyStates.noResultsDescription}
+              icon={SearchX}
+              title={ptBR.contacts.emptyStates.noResultsTitle}
+            />
+          </div>
+        </StateCard>
+        <StateCard label="Estoque · sem modelos">
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={<Button>{ptBR.inventory.newModel}</Button>}
+              description={ptBR.inventory.emptyStates.noModelsDescription}
+              icon={Box}
+              title={ptBR.inventory.emptyStates.noModelsTitle}
+            />
+          </div>
+        </StateCard>
+        <StateCard label="Estoque · filtros sem resultado">
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                <Button variant="secondary">
+                  {ptBR.inventory.emptyStates.clearFilters}
+                </Button>
+              }
+              description={ptBR.inventory.emptyStates.noResultsDescription}
+              icon={SearchX}
+              title={ptBR.inventory.emptyStates.noResultsTitle}
+            />
+          </div>
+        </StateCard>
       </div>
     </GallerySection>
   );

@@ -39,6 +39,13 @@ function parseArguments(args) {
 
 async function waitForVisualReadiness(page) {
   await page.waitForLoadState('networkidle');
+  await Promise.race([
+    page
+      .locator('[data-slot="whatsapp-banner"]')
+      .waitFor({ state: 'attached', timeout: 1500 })
+      .catch(() => undefined),
+    page.waitForTimeout(1500),
+  ]);
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 

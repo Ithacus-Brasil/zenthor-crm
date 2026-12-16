@@ -70,6 +70,7 @@ describe('WhatsappDisconnectedBanner', () => {
 
     const adminBanner = await screen.findByRole('status');
     expect(adminBanner.className).toContain('h-10');
+    expect(adminBanner.getAttribute('data-slot')).toBe('whatsapp-banner');
     expect(
       screen.getByRole('link', { name: 'Reconectar' }).getAttribute('href'),
     ).toBe('/ajustes/whatsapp');

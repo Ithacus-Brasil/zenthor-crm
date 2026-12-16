@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Image as ImageIcon } from 'lucide-react';
+import { ArrowRight, Box, Image as ImageIcon, SearchX } from 'lucide-react';
 import { InactiveFilterChip } from '@/components/inventory/inactive-filter-chip';
 import { BackInStockWaitingStrip } from '@/components/inventory/back-in-stock-waiting-strip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Tag } from '@/components/ui/tag';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
@@ -216,10 +217,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
   );
   const canManageInventory = user.permissions.includes('inventory.edit');
   const canViewHistory = canViewStockHistory(user.permissions);
-  const noModelsMessage =
-    !showInactive && allProducts?.some((product) => !product.active)
-      ? ptBR.inventory.noActiveModels
-      : ptBR.inventory.noModels;
+  const hasModels = (allProducts?.length ?? 0) > 0;
 
   return (
     <div className="w-full space-y-4">
@@ -287,9 +285,36 @@ export default async function StockPage({ searchParams }: StockPageProps) {
       ) : null}
 
       {products.length === 0 ? (
-        <Card className="rounded-card bg-branco p-8 text-center text-sm text-texto2">
-          {noModelsMessage}
-        </Card>
+        productsError ? null : (
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                hasModels ? (
+                  <Button asChild variant="secondary">
+                    <Link href="/estoque?inativos=1">
+                      {ptBR.inventory.emptyStates.clearFilters}
+                    </Link>
+                  </Button>
+                ) : canManageInventory ? (
+                  <Button asChild>
+                    <Link href="/estoque/novo">{ptBR.inventory.newModel}</Link>
+                  </Button>
+                ) : null
+              }
+              description={
+                hasModels
+                  ? ptBR.inventory.emptyStates.noResultsDescription
+                  : ptBR.inventory.emptyStates.noModelsDescription
+              }
+              icon={hasModels ? SearchX : Box}
+              title={
+                hasModels
+                  ? ptBR.inventory.emptyStates.noResultsTitle
+                  : ptBR.inventory.emptyStates.noModelsTitle
+              }
+            />
+          </div>
+        )
       ) : (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
           {products.map((product) => {

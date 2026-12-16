@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SearchX, Users } from 'lucide-react';
 import { ContactFilterToolbar } from '@/components/contacts/contact-filter-toolbar';
 import type {
   ActiveContactFilter,
@@ -9,6 +9,7 @@ import type {
 } from '@/components/contacts/contact-filter-toolbar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   Table,
@@ -358,6 +359,8 @@ export default async function ContactsPage({
     filters.responsavel === 'eu'
       ? ptBR.contacts.myContacts
       : ptBR.contacts.allContacts;
+  const hasActiveFilters =
+    Boolean(filters.q) || activeFilters.length > 0 || page > 1;
 
   return (
     <div className="w-full min-w-0 space-y-4">
@@ -391,193 +394,216 @@ export default async function ContactsPage({
         query={filters.q}
       />
 
-      <div className="overflow-hidden rounded-card border border-fio bg-branco">
-        {contacts.length === 0 ? (
-          <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
-            <p className="text-[13px] text-texto2">
-              {ptBR.contacts.noContacts}
-            </p>
-            <Button asChild size="sm" variant="secondary">
-              <Link href="/contatos">{ptBR.contacts.clearFilters}</Link>
-            </Button>
-          </div>
-        ) : (
-          <Table
-            className="min-w-[930px]"
-            containerClassName="rounded-none border-0 bg-branco"
-          >
-            <TableHeader>
-              <TableRow className="h-9 hover:bg-fundo">
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.name}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.phone}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.city}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.filters.model}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.stage}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.source}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.assignee}
-                </TableHead>
-                <TableHead className="whitespace-nowrap">
-                  {ptBR.contacts.fields.tableLastInteraction}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contacts.map((contact) => {
-                const stage = contact.stage_id
-                  ? stagesById.get(contact.stage_id)
-                  : undefined;
-                const name = contact.anonymized_at
-                  ? ptBR.contacts.anonymize.label
-                  : (contact.name ??
-                    (contact.phone_e164
-                      ? formatPhoneBR(contact.phone_e164)
-                      : ptBR.contacts.unknown));
-                const sourceDetail = contact.source_detail_id
-                  ? detailsById.get(contact.source_detail_id)?.label
-                  : undefined;
-                const product = contact.model_interest_id
-                  ? productsById.get(contact.model_interest_id)
-                  : undefined;
-                const assignee =
-                  contact.assignee_kind === 'ai'
-                    ? ptBR.contacts.filters.ai
-                    : contact.assignee_kind === 'user' &&
-                        contact.assignee_user_id
-                      ? firstName(
-                          profilesById.get(contact.assignee_user_id)?.full_name,
-                        )
-                      : ptBR.contacts.unknown;
-
-                return (
-                  <TableRow className="h-[41px]" key={contact.id}>
-                    <TableCell className="max-w-[220px] whitespace-nowrap">
-                      <Link
-                        className="block max-w-[220px] truncate text-[14px] font-semibold text-marinho hover:underline"
-                        href={`/contatos/${contact.id}`}
-                        title={name}
-                      >
-                        {name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {contact.phone_e164
+      {loadError && contacts.length === 0 ? null : (
+        <div className="overflow-hidden rounded-card border border-fio bg-branco">
+          {contacts.length === 0 ? (
+            <EmptyState
+              action={
+                hasActiveFilters ? (
+                  <Button asChild variant="secondary">
+                    <Link href="/contatos">{ptBR.contacts.clearFilters}</Link>
+                  </Button>
+                ) : (
+                  <Button asChild>
+                    <Link href="/contatos/novo">
+                      {ptBR.contacts.newContact}
+                    </Link>
+                  </Button>
+                )
+              }
+              description={
+                hasActiveFilters
+                  ? ptBR.contacts.emptyStates.noResultsDescription
+                  : ptBR.contacts.emptyStates.noContactsDescription
+              }
+              icon={hasActiveFilters ? SearchX : Users}
+              title={
+                hasActiveFilters
+                  ? ptBR.contacts.emptyStates.noResultsTitle
+                  : ptBR.contacts.emptyStates.noContactsTitle
+              }
+            />
+          ) : (
+            <Table
+              className="min-w-[930px]"
+              containerClassName="rounded-none border-0 bg-branco"
+            >
+              <TableHeader>
+                <TableRow className="h-9 hover:bg-fundo">
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.name}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.phone}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.city}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.filters.model}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.stage}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.source}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.assignee}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap">
+                    {ptBR.contacts.fields.tableLastInteraction}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {contacts.map((contact) => {
+                  const stage = contact.stage_id
+                    ? stagesById.get(contact.stage_id)
+                    : undefined;
+                  const name = contact.anonymized_at
+                    ? ptBR.contacts.anonymize.label
+                    : (contact.name ??
+                      (contact.phone_e164
                         ? formatPhoneBR(contact.phone_e164)
-                        : ptBR.contacts.unknown}
-                    </TableCell>
-                    <TableCell
-                      className="max-w-[140px] truncate whitespace-nowrap"
-                      title={contact.city ?? ptBR.contacts.unknown}
-                    >
-                      {contact.city ?? ptBR.contacts.unknown}
-                    </TableCell>
-                    <TableCell className="max-w-[140px] whitespace-nowrap">
-                      <span
-                        className="block max-w-[140px] truncate"
-                        title={
-                          product
-                            ? productLabel(product)
-                            : ptBR.contacts.unknown
-                        }
-                      >
-                        {product
-                          ? productLabel(product)
-                          : ptBR.contacts.unknown}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Tag className={stageTagClass(stage?.system_kind)}>
-                        {stage?.name ?? ptBR.contacts.filters.outsidePipeline}
-                      </Tag>
-                    </TableCell>
-                    <TableCell
-                      className="whitespace-nowrap"
-                      title={sourceDetail}
-                    >
-                      {contactSourceLabel(contact.source_type)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {assignee}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-[12px] text-texto2">
-                      {formatContactInteractionDate(latestInteraction(contact))}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
+                        : ptBR.contacts.unknown));
+                  const sourceDetail = contact.source_detail_id
+                    ? detailsById.get(contact.source_detail_id)?.label
+                    : undefined;
+                  const product = contact.model_interest_id
+                    ? productsById.get(contact.model_interest_id)
+                    : undefined;
+                  const assignee =
+                    contact.assignee_kind === 'ai'
+                      ? ptBR.contacts.filters.ai
+                      : contact.assignee_kind === 'user' &&
+                          contact.assignee_user_id
+                        ? firstName(
+                            profilesById.get(contact.assignee_user_id)
+                              ?.full_name,
+                          )
+                        : ptBR.contacts.unknown;
 
-        <footer className="flex flex-col gap-3 border-t border-fio px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-[12px] text-texto2">{showingLabel}</span>
-          <nav
-            aria-label={ptBR.contacts.pagination.page}
-            className="flex items-center justify-end gap-3"
-          >
-            <div className="flex items-center gap-2">
-              {page > 1 ? (
-                <Tooltip content={ptBR.contacts.pagination.previousPage}>
+                  return (
+                    <TableRow className="h-[41px]" key={contact.id}>
+                      <TableCell className="max-w-[220px] whitespace-nowrap">
+                        <Link
+                          className="block max-w-[220px] truncate text-[14px] font-semibold text-marinho hover:underline"
+                          href={`/contatos/${contact.id}`}
+                          title={name}
+                        >
+                          {name}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {contact.phone_e164
+                          ? formatPhoneBR(contact.phone_e164)
+                          : ptBR.contacts.unknown}
+                      </TableCell>
+                      <TableCell
+                        className="max-w-[140px] truncate whitespace-nowrap"
+                        title={contact.city ?? ptBR.contacts.unknown}
+                      >
+                        {contact.city ?? ptBR.contacts.unknown}
+                      </TableCell>
+                      <TableCell className="max-w-[140px] whitespace-nowrap">
+                        <span
+                          className="block max-w-[140px] truncate"
+                          title={
+                            product
+                              ? productLabel(product)
+                              : ptBR.contacts.unknown
+                          }
+                        >
+                          {product
+                            ? productLabel(product)
+                            : ptBR.contacts.unknown}
+                        </span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Tag className={stageTagClass(stage?.system_kind)}>
+                          {stage?.name ?? ptBR.contacts.filters.outsidePipeline}
+                        </Tag>
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-nowrap"
+                        title={sourceDetail}
+                      >
+                        {contactSourceLabel(contact.source_type)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {assignee}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-[12px] text-texto2">
+                        {formatContactInteractionDate(
+                          latestInteraction(contact),
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+
+          <footer className="flex flex-col gap-3 border-t border-fio px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[12px] text-texto2">{showingLabel}</span>
+            <nav
+              aria-label={ptBR.contacts.pagination.page}
+              className="flex items-center justify-end gap-3"
+            >
+              <div className="flex items-center gap-2">
+                {page > 1 ? (
+                  <Tooltip content={ptBR.contacts.pagination.previousPage}>
+                    <Button
+                      aria-label={ptBR.contacts.pagination.previousPage}
+                      asChild
+                      className="size-10 p-0"
+                      variant="secondary"
+                    >
+                      <Link href={pageHref(filters, page - 1)}>
+                        <ChevronLeft aria-hidden="true" size={16} />
+                      </Link>
+                    </Button>
+                  </Tooltip>
+                ) : (
                   <Button
                     aria-label={ptBR.contacts.pagination.previousPage}
-                    asChild
-                    className="size-10 p-0"
+                    disabled
+                    iconOnly={ChevronLeft}
                     variant="secondary"
-                  >
-                    <Link href={pageHref(filters, page - 1)}>
-                      <ChevronLeft aria-hidden="true" size={16} />
-                    </Link>
-                  </Button>
-                </Tooltip>
-              ) : (
-                <Button
-                  aria-label={ptBR.contacts.pagination.previousPage}
-                  disabled
-                  iconOnly={ChevronLeft}
-                  variant="secondary"
-                />
-              )}
-              <span className="whitespace-nowrap text-[12px] text-texto2">
-                {ptBR.contacts.pagination.page} {page}{' '}
-                {ptBR.contacts.pagination.of} {totalPages}
-              </span>
-              {page < totalPages ? (
-                <Tooltip content={ptBR.contacts.pagination.nextPage}>
+                  />
+                )}
+                <span className="whitespace-nowrap text-[12px] text-texto2">
+                  {ptBR.contacts.pagination.page} {page}{' '}
+                  {ptBR.contacts.pagination.of} {totalPages}
+                </span>
+                {page < totalPages ? (
+                  <Tooltip content={ptBR.contacts.pagination.nextPage}>
+                    <Button
+                      aria-label={ptBR.contacts.pagination.nextPage}
+                      asChild
+                      className="size-10 p-0"
+                      variant="secondary"
+                    >
+                      <Link href={pageHref(filters, page + 1)}>
+                        <ChevronRight aria-hidden="true" size={16} />
+                      </Link>
+                    </Button>
+                  </Tooltip>
+                ) : (
                   <Button
                     aria-label={ptBR.contacts.pagination.nextPage}
-                    asChild
-                    className="size-10 p-0"
+                    disabled
+                    iconOnly={ChevronRight}
                     variant="secondary"
-                  >
-                    <Link href={pageHref(filters, page + 1)}>
-                      <ChevronRight aria-hidden="true" size={16} />
-                    </Link>
-                  </Button>
-                </Tooltip>
-              ) : (
-                <Button
-                  aria-label={ptBR.contacts.pagination.nextPage}
-                  disabled
-                  iconOnly={ChevronRight}
-                  variant="secondary"
-                />
-              )}
-            </div>
-          </nav>
-        </footer>
-      </div>
+                  />
+                )}
+              </div>
+            </nav>
+          </footer>
+        </div>
+      )}
     </div>
   );
 }

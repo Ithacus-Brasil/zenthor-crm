@@ -61,6 +61,7 @@ export function WhatsappDisconnectedBanner({
   return (
     <div
       className="flex h-10 w-full shrink-0 items-center gap-2 border-b border-alerta-borda bg-alerta-fundo px-8 text-alerta"
+      data-slot="whatsapp-banner"
       role="status"
     >
       <CircleAlert
