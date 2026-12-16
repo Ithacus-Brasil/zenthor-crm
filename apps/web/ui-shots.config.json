@@ -51,6 +51,10 @@
       "route": "/estoque/novo"
     },
     {
+      "name": "contatos-novo",
+      "route": "/contatos/novo"
+    },
+    {
       "name": "estoque-modelo",
       "route": "/estoque",
       "resolve": "first-model",

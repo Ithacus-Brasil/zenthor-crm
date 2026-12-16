@@ -74,6 +74,8 @@ The blocking owner review is being addressed in small, screenshot-backed PRs. Ti
 - [ ] No grey filled inputs, text below 12px, or full-width buttons inside tables — primitives done; remaining pages need an audit.
 - [ ] Every save shows a toast; every list has an empty state and loading skeleton — primitives done; page wiring remains pending.
 - [x] Default route is a built screen; unbuilt routes are hidden or have a proper placeholder.
+- [x] Page layout §1.6 — shared padding, 960px left-aligned form containers, breadcrumbs, cards, and guarded sticky create footers.
+- [x] WhatsApp banner §1.7 — one status-aware bar at the top of the app content.
 - [ ] Contatos, Estoque, and every Ajustes page are reworked per §2.
 - [ ] Every UI PR attaches before/after screenshots beside the matching design.
 

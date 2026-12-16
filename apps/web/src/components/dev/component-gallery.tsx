@@ -10,6 +10,11 @@ import {
   SquareKanban,
   Users,
 } from 'lucide-react';
+import { FormFooter } from '@/components/app/form-footer';
+import { PageContainer } from '@/components/app/page-container';
+import { PageHeader } from '@/components/app/page-header';
+import { UnsavedChangesDialog } from '@/components/app/unsaved-changes-guard';
+import { WhatsappDisconnectedBanner } from '@/components/app/whatsapp-disconnected-banner';
 import { BrandSymbol } from '@/components/app/brand-symbol';
 import { SidebarItem } from '@/components/app/sidebar-item';
 import { Avatar } from '@/components/ui/avatar';
@@ -19,6 +24,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -621,6 +627,12 @@ function CardGallery() {
               Procura uma bicicleta urbana para o dia a dia.
             </p>
           </CardContent>
+          <CardFooter className="flex justify-end gap-2">
+            <Button size="sm" variant="secondary">
+              Ver ficha
+            </Button>
+            <Button size="sm">Abrir</Button>
+          </CardFooter>
         </Card>
         <ConversationRow
           aiAttending
@@ -641,6 +653,74 @@ function CardGallery() {
           />
           <KpiCard comparison="Comparação" label="Rótulo" value="0" />
         </div>
+      </div>
+    </GallerySection>
+  );
+}
+
+function PageLayoutGallery() {
+  const [dialogOpen, setDialogOpen] = useState(true);
+
+  return (
+    <GallerySection id="gallery-page-layout" title="Page layout · §1.6–§1.7">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <StateCard label="PageHeader">
+          <PageHeader
+            actions={
+              <>
+                <Button size="sm" variant="secondary">
+                  Exportar
+                </Button>
+                <Button size="sm">Salvar</Button>
+              </>
+            }
+            breadcrumbs={[
+              { href: '/estoque', label: 'Estoque' },
+              { label: 'Novo modelo' },
+            ]}
+            subtitle="Cadastre um modelo para compartilhar as informações."
+            title="Novo modelo"
+          />
+        </StateCard>
+        <StateCard label="PageContainer">
+          <div className="space-y-2">
+            <PageContainer
+              className="rounded-card border border-dashed border-fio bg-fundo p-3"
+              width="form"
+            >
+              Form width · max-w-240
+            </PageContainer>
+            <PageContainer
+              className="rounded-card border border-dashed border-fio bg-fundo p-3"
+              width="full"
+            >
+              Full width
+            </PageContainer>
+          </div>
+        </StateCard>
+        <StateCard label="FormFooter · estático">
+          <FormFooter
+            cancelHref="/estoque"
+            className="static mx-0 mb-0 h-16 px-4"
+            form="gallery-form"
+            pending={false}
+            submitLabel="Salvar modelo"
+          />
+        </StateCard>
+        <StateCard label="Descartar alterações? · aberto">
+          <UnsavedChangesDialog
+            onCancel={() => setDialogOpen(false)}
+            onDiscard={() => setDialogOpen(false)}
+            open={dialogOpen}
+            preview
+          />
+        </StateCard>
+        <StateCard label="WhatsApp desconectado · admin">
+          <WhatsappDisconnectedBanner canManageWhatsapp />
+        </StateCard>
+        <StateCard label="WhatsApp desconectado · seller">
+          <WhatsappDisconnectedBanner canManageWhatsapp={false} />
+        </StateCard>
       </div>
     </GallerySection>
   );
@@ -880,6 +960,7 @@ export function ComponentGallery() {
       <AvatarGallery />
       <TableGallery />
       <CardGallery />
+      <PageLayoutGallery />
       <ModalGallery />
       <SidebarGallery />
     </div>

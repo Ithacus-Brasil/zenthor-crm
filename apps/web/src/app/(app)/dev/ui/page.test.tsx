@@ -10,10 +10,13 @@ const mocks = vi.hoisted(() => ({
     throw new Error('NEXT_NOT_FOUND');
   }),
   requireAccess: vi.fn(),
+  router: { push: vi.fn() },
 }));
 
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
+  usePathname: () => '/dev/ui',
+  useRouter: () => mocks.router,
 }));
 
 vi.mock('@/lib/auth/require-access', () => ({
