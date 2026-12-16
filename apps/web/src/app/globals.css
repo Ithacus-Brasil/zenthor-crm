@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+@custom-variant hover (&:hover, :where([data-force-state=hover]) &);
+@custom-variant active (&:active, :where([data-force-state=active]) &);
+@custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
+
 @theme static {
   --color-*: initial;
   --color-marinho: #001d3d;

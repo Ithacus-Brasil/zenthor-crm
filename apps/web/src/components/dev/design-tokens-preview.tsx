@@ -118,17 +118,17 @@ export function DesignTokensPreview() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="mx-auto max-w-6xl space-y-10" data-ui-gallery>
       <header className="space-y-2">
-        <h1 className="text-page-title">Tokens de design</h1>
-        <p className="text-meta">
-          Cores, tipografia, raios e elevação da interface.
-        </p>
+        <h1 className="text-page-title">Galeria de componentes</h1>
+        <p className="text-meta">Primitivos, estados e tokens da interface.</p>
       </header>
+
+      <ComponentGallery />
 
       <section aria-labelledby="design-colors" className="space-y-4">
         <h2 className="text-section-title" id="design-colors">
-          Cores
+          Cores · §1.2
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {colors.map((color) => (
@@ -156,7 +156,7 @@ export function DesignTokensPreview() {
 
       <section aria-labelledby="design-typography" className="space-y-4">
         <h2 className="text-section-title" id="design-typography">
-          Tipografia
+          Tipografia · §1.5
         </h2>
         <div className="space-y-4 rounded-card border border-fio bg-branco p-5">
           {typeScale.map((sample) => (
@@ -176,7 +176,7 @@ export function DesignTokensPreview() {
 
       <section aria-labelledby="design-radii" className="space-y-4">
         <h2 className="text-section-title" id="design-radii">
-          Raios
+          Raios · §1.6
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {radii.map((radius) => (
@@ -197,7 +197,7 @@ export function DesignTokensPreview() {
 
       <section aria-labelledby="design-elevation" className="space-y-4">
         <h2 className="text-section-title" id="design-elevation">
-          Elevação
+          Elevação · §1.6
         </h2>
         <div className="grid gap-6 sm:grid-cols-2">
           <article className="space-y-3 rounded-card border border-fio bg-branco p-4">
@@ -222,8 +222,6 @@ export function DesignTokensPreview() {
           </article>
         </div>
       </section>
-
-      <ComponentGallery />
     </div>
   );
 }

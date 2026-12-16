@@ -1,8 +1,5 @@
-import { notFound } from 'next/navigation';
-import { DesignTokensPreview } from '@/components/dev/design-tokens-preview';
+import { redirect } from 'next/navigation';
 
 export default function DesignPage() {
-  if (process.env.APP_ENV === 'production') notFound();
-
-  return <DesignTokensPreview />;
+  redirect('/dev/ui');
 }
