@@ -125,3 +125,7 @@ These complement `BRIEFING.md`; if anything here conflicts with it, these rules 
 5. **Saved files library (CHAT-14)** as in screens 1b and 11; model photos live in the inventory per color (screen 10).
 6. **CRM costs (DASH-11)**, admin only, as in screen 4: every OpenAI call logged with purpose, tokens/minutes and computed cost; monthly budget bar (default US$ 30) and alert at 80%; fixed costs and USD→BRL rate in Settings.
 7. **Price in WhatsApp:** still undecided whether the AI states prices. Keep it configurable; do not hard-code either behavior.
+
+## 6. Visual check
+
+Every UI PR attaches `-compare.png` files for each changed route at both 1440 × 900 and 1280 × 800. Include the matching `docs/design/*.png` when one exists and a before image when comparing a previous run. Use `pnpm --filter @zenthor/web ui:shots -- --routes route-a,route-b`; set `UI_EMAIL` and `UI_PASSWORD` for authenticated routes and `UI_OUT` for the output directory. UI-0 captures use the local seed and are not staging evidence.

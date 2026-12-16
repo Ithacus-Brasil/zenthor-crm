@@ -56,12 +56,41 @@ _Last updated: 19/12/2026_
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
-- T1.8 — Design tokens, Archivo typography, palette guard, and `/dev/design` showcase are in progress.
+- T1.8 — Design tokens, Archivo typography, palette guard, and the admin-only `/dev/ui` gallery are in progress; `/dev/design` redirects there.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
 - T4.4–T4.11 — Local implementation and automated acceptance are complete; real-phone checks remain pending the owner-provided test number.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
+
+## UI Review 01
+
+The blocking owner review is being addressed in small, screenshot-backed PRs. Keep the §3 acceptance checklist unchecked until the full review is complete.
+
+### §3 acceptance checklist
+- [ ] `/dev/ui` gallery exists and matches `00-componentes.png` and sections 1.2–1.4.
+- [ ] Logo renders on the sidebar and login page.
+- [ ] Sidebar matches §1.2 at 1440 × 900 and 1280 × 800, including keyboard focus and tooltips.
+- [ ] No grey filled inputs, text below 12px, or full-width buttons inside tables.
+- [ ] Every save shows a toast; every list has an empty state and loading skeleton.
+- [ ] Default route is a built screen; unbuilt routes are hidden or have a proper placeholder.
+- [ ] Contatos, Estoque, and every Ajustes page are reworked per §2.
+- [ ] Every UI PR attaches before/after screenshots beside the matching design.
+
+### Planned PRs
+1. UI-0 — gallery, forced interaction states, Playwright visual checks, and token baseline.
+2. UI-1a — production primitives.
+3. UI-1b — sidebar, navigation, and logo.
+4. UI-1c — page layout, disconnected banner, feedback states, and accessibility.
+5. §2 login and user menu.
+6. §2 Contatos.
+7. §2 Novo contato and Novo modelo.
+8. §2 Estoque.
+9. §2 Ajustes navigation, WhatsApp, and Loja.
+10. §2 Usuários.
+11. §2 etapas, motivos, etiquetas, and origens.
+
+UI-0 screenshots use the local seed and remain local evidence until staging is updated.
 
 ## Blockers / waiting on the owner
 | Item | Needed for | Status |
