@@ -24,7 +24,7 @@ export function FormFooter({
   return (
     <div
       className={cn(
-        'sticky bottom-0 z-10 -mx-8 -mb-10 flex h-16 items-center border-t border-fio bg-branco px-8',
+        'sticky -bottom-10 z-10 -mx-8 -mb-10 flex h-16 items-center border-t border-fio bg-branco px-8',
         className,
       )}
       data-slot="form-footer"

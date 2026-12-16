@@ -28,6 +28,8 @@ describe('FormFooter', () => {
     expect(submit.getAttribute('aria-busy')).toBe('true');
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(footer?.className).toContain('sticky');
+    expect(footer?.className).toContain('-bottom-10');
+    expect(footer?.className).toContain('-mb-10');
     expect(footer?.className).toContain('h-16');
   });
 
