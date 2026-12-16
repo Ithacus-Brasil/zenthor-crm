@@ -118,6 +118,17 @@ describe('shared UI components', () => {
     expect(spinner?.getAttribute('class')).toContain('left-1/2');
   });
 
+  it('keeps aria-invalid on the inner affixed Input', () => {
+    render(<Input aria-invalid="true" aria-label="Preço" prefix="R$" />);
+
+    const input = screen.getByRole('textbox', { name: 'Preço' });
+    const wrapper = input.parentElement;
+
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(wrapper?.getAttribute('data-invalid')).toBe('true');
+    expect(wrapper?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('renders an icon-only Button with its tooltip label', async () => {
     const user = userEvent.setup();
     render(<Button aria-label="Adicionar" iconOnly={Plus} />);

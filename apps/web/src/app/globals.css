@@ -2,6 +2,7 @@
 
 @custom-variant hover (&:hover, :where([data-force-state=hover]) &);
 @custom-variant active (&:active, :where([data-force-state=active]) &);
+@custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
 
 @theme static {
@@ -99,7 +100,8 @@ body {
   line-height: 20px;
 }
 
-.input-control[aria-invalid='true'] {
+.input-control[aria-invalid='true'],
+.input-control[data-invalid='true'] {
   border-color: var(--color-alerta);
 }
 

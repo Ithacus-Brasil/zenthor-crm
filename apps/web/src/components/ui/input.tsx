@@ -26,9 +26,13 @@ function Input({ className, prefix, suffix, type, ...props }: InputProps) {
 
   return (
     <div
-      aria-invalid={props['aria-invalid']}
+      data-invalid={
+        props['aria-invalid'] === true || props['aria-invalid'] === 'true'
+          ? 'true'
+          : undefined
+      }
       className={cn(
-        'input-control flex h-10 w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 transition-colors focus-within:border-marinho focus-within:shadow-focus-input aria-invalid:border-alerta',
+        'input-control flex h-10 w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 transition-colors focus-within:border-marinho focus-within:shadow-focus-input',
         !props.disabled && 'hover:border-texto2',
         (props.disabled || props.readOnly) && 'bg-fundo',
         className,
