@@ -13,63 +13,50 @@ const matchers = {
   hex: /#[0-9a-fA-F]{3,8}\b/g,
 };
 
-function lineStartsFor(source) {
-  const starts = [0];
-  for (let index = 0; index < source.length; index += 1) {
-    if (source.charCodeAt(index) === 10) starts.push(index + 1);
-  }
-  return starts;
-}
-
-function lineAt(index, lineStarts) {
-  let lower = 0;
-  let upper = lineStarts.length;
-
-  while (lower < upper) {
-    const middle = Math.floor((lower + upper) / 2);
-    if (lineStarts[middle] <= index) lower = middle + 1;
-    else upper = middle;
-  }
-
-  return lower;
-}
-
 /**
  * @param {string} source
+ * @param {string} [name]
  * @returns {{ arbitrary: { line: number, match: string }[], hex: { line: number, match: string }[] }}
  */
-export function scanSource(source) {
+export function scanSource(source, name = 'source.tsx') {
   const matches = { arbitrary: [], hex: [] };
-  const lineStarts = lineStartsFor(source);
-  const scanner = ts.createScanner(
-    ts.ScriptTarget.Latest,
-    false,
-    ts.LanguageVariant.JSX,
+  const sourceFile = ts.createSourceFile(
+    name,
     source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
   );
 
-  for (
-    let token = scanner.scan();
-    token !== ts.SyntaxKind.EndOfFileToken;
-    token = scanner.scan()
-  ) {
-    if (!literalTokenKinds.has(token)) continue;
+  function visit(node) {
+    if (literalTokenKinds.has(node.kind)) {
+      const text = node.text;
+      const startLine =
+        sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line +
+        1;
 
-    const tokenStart = scanner.getTokenPos();
-    const tokenText = scanner.getTokenText();
-    for (const kind of Object.keys(matchers)) {
-      const matcher = matchers[kind];
-      matcher.lastIndex = 0;
-      let match = matcher.exec(tokenText);
-      while (match) {
-        matches[kind].push({
-          line: lineAt(tokenStart + match.index, lineStarts),
-          match: match[0],
-        });
-        match = matcher.exec(tokenText);
+      for (const kind of Object.keys(matchers)) {
+        const matcher = matchers[kind];
+        matcher.lastIndex = 0;
+        let match = matcher.exec(text);
+        while (match) {
+          const lineOffset = text
+            .slice(0, match.index)
+            .split(/\r?\n/)
+            .length - 1;
+          matches[kind].push({
+            line: startLine + lineOffset,
+            match: match[0],
+          });
+          match = matcher.exec(text);
+        }
       }
     }
+
+    ts.forEachChild(node, visit);
   }
+
+  visit(sourceFile);
 
   return matches;
 }

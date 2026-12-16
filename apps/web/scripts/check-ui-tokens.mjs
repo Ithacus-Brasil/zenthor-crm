@@ -82,7 +82,7 @@ async function main() {
       .relative(appDirectory, filePath)
       .split(path.sep)
       .join('/');
-    const matches = scanSource(await readFile(filePath, 'utf8'));
+    const matches = scanSource(await readFile(filePath, 'utf8'), relativePath);
     scans.set(relativePath, matches);
     const fileCounts = countsFor(matches);
     if (fileCounts.hex > 0 || fileCounts.arbitrary > 0) {

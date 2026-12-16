@@ -18,6 +18,28 @@ describe('UI token guard', () => {
     expect(matches.arbitrary).toEqual([{ line: 2, match: 'bg-[#a1b2c3]' }]);
   });
 
+  it('scans template tails after interpolation and the following string', () => {
+    const matches = scanSource(
+      "cn(`a ${x} text-[10px]`, 'h-[30px]')",
+    );
+
+    expect(matches.arbitrary).toEqual([
+      { line: 1, match: 'text-[10px]' },
+      { line: 1, match: 'h-[30px]' },
+    ]);
+  });
+
+  it('continues scanning later interpolated templates', () => {
+    const matches = scanSource(
+      'const first = `a ${x} text-[10px]`; const second = `b ${y} h-[30px]`;',
+    );
+
+    expect(matches.arbitrary).toEqual([
+      { line: 1, match: 'text-[10px]' },
+      { line: 1, match: 'h-[30px]' },
+    ]);
+  });
+
   it('fails when an existing file count increases', () => {
     const violations = compareCounts(
       { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
