@@ -108,6 +108,11 @@ const buttonStates = [
   { label: 'Loading', value: 'loading' },
 ] as const;
 
+const buttonLabelOnlyStates = [
+  { label: 'Default', value: 'default' },
+  { label: 'Loading', value: 'loading' },
+] as const;
+
 function ButtonGallery() {
   return (
     <GallerySection id="gallery-button" title="Button · §1.3">
@@ -154,6 +159,21 @@ function ButtonGallery() {
                   </div>
                 </div>
               ))}
+            </div>
+            <div className="space-y-2">
+              <h4 className="text-meta">No icon</h4>
+              <div className="grid grid-cols-2 gap-2">
+                {buttonLabelOnlyStates.map((state) => (
+                  <StateCard key={state.value} label={state.label}>
+                    <Button
+                      loading={state.value === 'loading'}
+                      variant={variant.value}
+                    >
+                      {variant.value === 'link' ? 'Ver detalhes' : 'Salvar'}
+                    </Button>
+                  </StateCard>
+                ))}
+              </div>
             </div>
           </article>
         ))}
