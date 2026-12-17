@@ -475,7 +475,9 @@ function CostsCard({ data }: { data: DashboardPageData }) {
   const isPastMonth = data.month < data.currentMonth;
   const total = isPastMonth ? totals.toDateBrl : totals.projectedBrl;
   const periodLine = isPastMonth
-    ? ptBR.dashboard.costs.closedMonth(monthName)
+    ? costs.frozen
+      ? ptBR.dashboard.costs.closedMonth(monthName)
+      : ptBR.dashboard.costs.monthTotal(monthName)
     : data.month === data.currentMonth
       ? ptBR.dashboard.costs.projection(
           monthName,

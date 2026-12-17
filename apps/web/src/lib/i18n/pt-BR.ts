@@ -270,6 +270,7 @@ export const ptBR = {
       projection: (month: string, amount: string) =>
         `Previsto para ${month}. Até agora: ≈ ${amount}`,
       futureProjection: (month: string) => `Previsto para ${month}`,
+      monthTotal: (month: string) => `Total de ${month}`,
       closedMonth: (month: string) => `Valores do fechamento de ${month}`,
       aiSection: 'IA (OPENAI) · VARIA COM O USO',
       replies: (conversations: number) =>

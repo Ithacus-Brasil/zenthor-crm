@@ -149,6 +149,7 @@ function costsSummary(
 ): CrmCostsSummary {
   const base: CrmCostsSummary = {
     month: '2026-12-01',
+    frozen: false,
     usd_brl_rate: 5.4,
     ai_budget_usd: 30,
     ai: {
@@ -329,14 +330,14 @@ describe('DashboardPanel', () => {
     expect(screen.queryByText('Testes da IA')).toBeNull();
   });
 
-  it('shows a closed total for past-month CRM costs', () => {
+  it('shows a closed total for past-month CRM costs with a snapshot', () => {
     const data = {
       ...dashboardData(),
       month: '2026-11',
       currentMonth: '2026-12',
       forecastTiming: { daysInMonth: 30, elapsedDays: 30 },
       canManageCosts: true,
-      costs: costsSummary({ month: '2026-11-01' }),
+      costs: costsSummary({ month: '2026-11-01', frozen: true }),
     };
 
     render(
@@ -349,6 +350,28 @@ describe('DashboardPanel', () => {
 
     expect(screen.getByText('Valores do fechamento de novembro')).toBeTruthy();
     expect(screen.queryByText(/Previsto para novembro/)).toBeNull();
+  });
+
+  it('uses live values for past-month CRM costs without a snapshot', () => {
+    const data = {
+      ...dashboardData(),
+      month: '2026-11',
+      currentMonth: '2026-12',
+      forecastTiming: { daysInMonth: 30, elapsedDays: 30 },
+      canManageCosts: true,
+      costs: costsSummary({ month: '2026-11-01', frozen: false }),
+    };
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    expect(screen.getByText('Total de novembro')).toBeTruthy();
+    expect(screen.queryByText('Valores do fechamento de novembro')).toBeNull();
   });
 
   it('uses the warning token for an 80 percent monthly budget bar', () => {

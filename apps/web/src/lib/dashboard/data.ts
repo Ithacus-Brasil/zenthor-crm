@@ -124,6 +124,7 @@ export type DashboardMetrics = z.infer<typeof dashboardMetricsSchema>;
 
 export const crmCostsSummarySchema = z.object({
   month: dayKeySchema,
+  frozen: z.boolean(),
   usd_brl_rate: z.number().positive(),
   ai_budget_usd: z.number().positive(),
   ai: z.object({

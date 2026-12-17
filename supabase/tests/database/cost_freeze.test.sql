@@ -23,6 +23,14 @@ select set_config(
   )::date::text,
   true
 );
+select set_config(
+  'test.cost_freeze.no_snapshot_month',
+  (
+    date_trunc('month', now() at time zone 'America/Sao_Paulo')::date
+      - interval '36 months'
+  )::date::text,
+  true
+);
 
 create function pg_temp.sqlstate_is(p_sql text, p_expected text)
 returns boolean
@@ -203,6 +211,18 @@ select is(
   'backfill snapshots the current fixed costs'
 );
 
+delete from public.ai_usage_events
+where created_at >=
+  current_setting('test.cost_freeze.no_snapshot_month')::date::timestamp
+    at time zone 'America/Sao_Paulo'
+  and created_at <
+    (
+      current_setting('test.cost_freeze.no_snapshot_month')::date
+        + interval '1 month'
+    )::timestamp at time zone 'America/Sao_Paulo';
+delete from public.monthly_cost_snapshots
+where month = current_setting('test.cost_freeze.no_snapshot_month')::date;
+
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
@@ -288,6 +308,74 @@ select is(
   ),
   360::numeric,
   'current-month summary reads live fixed costs'
+);
+select is(
+  (
+    select (
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.past_month')::date
+      )->>'frozen'
+    )::boolean
+  ),
+  true,
+  'a past month with a snapshot is marked frozen'
+);
+select is(
+  (
+    select (
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.no_snapshot_month')::date
+      )->>'frozen'
+    )::boolean
+  ),
+  false,
+  'a past month without a snapshot is not marked frozen'
+);
+select is(
+  (
+    select (
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.current_month')::date
+      )->>'frozen'
+    )::boolean
+  ),
+  false,
+  'the current month is not marked frozen'
+);
+select is(
+  (
+    select (
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.no_snapshot_month')::date
+      )->>'usd_brl_rate'
+    )::numeric
+  ),
+  7.6543::numeric,
+  'a past month without a snapshot uses the live exchange rate'
+);
+select is(
+  (
+    select (
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.no_snapshot_month')::date
+      )->>'ai_budget_usd'
+    )::numeric
+  ),
+  55::numeric,
+  'a past month without a snapshot uses the live AI budget'
+);
+select is(
+  (
+    select (item.value ->> 'amount')::numeric
+    from jsonb_array_elements(
+      public.crm_costs_summary(
+        current_setting('test.cost_freeze.no_snapshot_month')::date
+      )->'fixed'
+    ) as item(value)
+    where item.value ->> 'id' = '00000000-0000-4000-8000-000000090003'
+  ),
+  360::numeric,
+  'a past month without a snapshot uses live fixed costs'
 );
 select ok(
   not pg_catalog.has_table_privilege(

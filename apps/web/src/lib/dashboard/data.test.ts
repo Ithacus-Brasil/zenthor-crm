@@ -53,6 +53,7 @@ function dashboardMetrics(
 function crmCostsSummary() {
   return {
     month: '2026-12-01',
+    frozen: false,
     usd_brl_rate: 5.4,
     ai_budget_usd: 30,
     ai: {
