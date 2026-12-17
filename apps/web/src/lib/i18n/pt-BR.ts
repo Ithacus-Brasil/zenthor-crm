@@ -474,6 +474,7 @@ export const ptBR = {
       qrExpires: 'O QR code expira em cerca de 1 minuto.',
       qrGenerating: 'Gerando QR code…',
       qrNoResponse: 'O servidor de mensagens não respondeu.',
+      qrGenerate: 'Gerar QR code',
       qrRetry: 'Tentar novamente',
       qrExpired: 'QR code expirado',
       qrGenerateNew: 'Gerar novo QR code',

@@ -113,6 +113,38 @@ describe('WhatsappConnection', () => {
     expect(mocks.connectChannelAction).not.toHaveBeenCalled();
   });
 
+  it('offers a manual QR request after a connected channel becomes disconnected', async () => {
+    const user = userEvent.setup();
+    const view = renderConnection({ status: 'connected' });
+
+    view.rerender(connectionFixture({ status: 'disconnected' }));
+
+    expect(screen.queryByText('Gerando QR code…')).toBeNull();
+    expect(mocks.connectChannelAction).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Gerar QR code' }));
+
+    await waitFor(() => {
+      expect(mocks.connectChannelAction).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText('Gerando QR code…')).toBeTruthy();
+  });
+
+  it('honors the recent-request guard for manual QR generation', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem(
+      `zenthor:wa-qr-request:${baseProps.channelId}`,
+      String(Date.now() - 30_000),
+    );
+    const view = renderConnection({ status: 'connected' });
+
+    view.rerender(connectionFixture({ status: 'disconnected' }));
+    await user.click(screen.getByRole('button', { name: 'Gerar QR code' }));
+
+    expect(mocks.connectChannelAction).not.toHaveBeenCalled();
+    expect(screen.getByText('Gerando QR code…')).toBeTruthy();
+  });
+
   it('does not request a QR without WhatsApp management permission', () => {
     renderConnection({ canManage: false });
 
@@ -304,5 +336,23 @@ describe('WhatsappConnection', () => {
     expect(mocks.refresh).not.toHaveBeenCalled();
     expect(getItem).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('does not schedule an expiry timer for a far-future preview QR', async () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    renderConnection({
+      preview: true,
+      status: 'qr_pending',
+      qrCode: 'gallery-qr',
+      qrExpiresAt: '2099-12-31T23:59:59.000Z',
+    });
+
+    await screen.findByAltText('QR code para conectar o WhatsApp');
+
+    expect(
+      setTimeoutSpy.mock.calls.some(
+        ([, delay]) => typeof delay === 'number' && delay > 2_147_483_647,
+      ),
+    ).toBe(false);
   });
 });

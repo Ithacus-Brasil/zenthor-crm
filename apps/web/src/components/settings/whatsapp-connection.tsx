@@ -53,7 +53,9 @@ export function WhatsappConnection({
   const [qrError, setQrError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [hasDisplayedCurrentQr, setHasDisplayedCurrentQr] = useState(false);
-  const [requestStartedAt, setRequestStartedAt] = useState<number | null>(null);
+  const [requestStartedAt, setRequestStartedAt] = useState<number | null>(() =>
+    preview && status === 'disconnected' ? Date.now() : null,
+  );
   const [noResponse, setNoResponse] = useState(false);
   const [requestError, setRequestError] = useState(false);
   const [switchNumberOpen, setSwitchNumberOpen] = useState(false);
@@ -209,23 +211,44 @@ export function WhatsappConnection({
   }, [qrCode, status]);
 
   useEffect(() => {
-    if (qrIsCurrent) {
-      setHasDisplayedCurrentQr(true);
-      setNoResponse(false);
-      setRequestError(false);
-      const timer = setTimeout(
-        () => setNow(Date.now()),
-        Math.max(0, qrExpiresAtTimestamp - Date.now()),
-      );
-      return () => clearTimeout(timer);
-    }
-  }, [qrExpiresAtTimestamp, qrIsCurrent]);
+    if (preview || !qrIsCurrent) return;
+
+    setHasDisplayedCurrentQr(true);
+    setNoResponse(false);
+    setRequestError(false);
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, qrExpiresAtTimestamp - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [preview, qrExpiresAtTimestamp, qrIsCurrent]);
 
   const requestQr = useCallback(
-    async (requestedAt = Date.now()) => {
+    async (requestedAt = Date.now(), bypassGuard = false) => {
       if (!canManage || preview) return;
 
       const storageKey = `zenthor:wa-qr-request:${channelId}`;
+      if (!bypassGuard) {
+        try {
+          const previousRequestAt = Number(sessionStorage.getItem(storageKey));
+          const now = Date.now();
+          if (
+            Number.isFinite(previousRequestAt) &&
+            previousRequestAt > 0 &&
+            previousRequestAt <= now &&
+            now - previousRequestAt < 60_000
+          ) {
+            setRequestStartedAt(previousRequestAt);
+            setNoResponse(now - previousRequestAt >= 45_000);
+            setRequestError(false);
+            setCommandPollingUntil(previousRequestAt + 60_000);
+            return;
+          }
+        } catch {
+          // The connection request should still work when storage is unavailable.
+        }
+      }
+
       try {
         sessionStorage.setItem(storageKey, String(requestedAt));
       } catch {
@@ -350,6 +373,7 @@ export function WhatsappConnection({
   };
 
   const showGenerating =
+    requestStartedAt !== null &&
     !qrError &&
     (!qrExpiredWhileOpen || requestingReplacementQr) &&
     !noResponse &&
@@ -477,13 +501,22 @@ export function WhatsappConnection({
                 </p>
                 <Button
                   disabled={!canManage || preview}
-                  onClick={() => void requestQr()}
+                  onClick={() => void requestQr(Date.now(), true)}
                   type="button"
                   variant="secondary"
                 >
                   {ptBR.settings.whatsapp.qrRetry}
                 </Button>
               </div>
+            ) : !qrIsCurrent && requestStartedAt === null ? (
+              <Button
+                disabled={!canManage || preview}
+                onClick={() => void requestQr()}
+                type="button"
+                variant="primary"
+              >
+                {ptBR.settings.whatsapp.qrGenerate}
+              </Button>
             ) : null}
           </div>
         </div>

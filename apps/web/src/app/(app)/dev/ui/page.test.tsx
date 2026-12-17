@@ -62,6 +62,8 @@ describe('/dev/ui', () => {
   it('renders every primitive and token section', async () => {
     render(await UiGalleryPage());
 
+    await screen.findByAltText('QR code para conectar o WhatsApp');
+
     for (const heading of [
       'Button · §1.3',
       'Input · §1.4',
