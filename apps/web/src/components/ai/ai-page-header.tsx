@@ -82,8 +82,8 @@ export function AiPageHeader({
               aria-hidden="true"
               className={
                 currentEnabled
-                  ? 'fill-verde text-verde'
-                  : 'fill-texto2 text-texto2'
+                  ? 'fill-verde stroke-verde'
+                  : 'fill-texto2 stroke-texto2'
               }
               size={9}
             />

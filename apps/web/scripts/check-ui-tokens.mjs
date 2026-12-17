@@ -73,7 +73,7 @@ async function main() {
     throw new Error('Usage: node scripts/check-ui-tokens.mjs [--update]');
   }
   const update = args.includes('--update');
-  const files = (await sourceFiles(sourceDirectory)).filter(isIncludedFile);
+  const files = await sourceFiles(sourceDirectory);
   const counts = {};
   const scans = new Map();
 
@@ -83,6 +83,16 @@ async function main() {
       .split(path.sep)
       .join('/');
     const matches = scanSource(await readFile(filePath, 'utf8'), relativePath);
+    if (matches.banned.length > 0) {
+      for (const item of matches.banned) {
+        console.error(`${relativePath}:${item.line}:${item.match}`);
+      }
+      throw new Error(
+        'UI token guard: text-verde is banned; use text-marinho with a green dot or indicator.',
+      );
+    }
+    if (!isIncludedFile(filePath)) continue;
+
     scans.set(relativePath, matches);
     const fileCounts = countsFor(matches);
     if (fileCounts.hex > 0 || fileCounts.arbitrary > 0) {

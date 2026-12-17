@@ -37,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   Table,
   TableBody,
@@ -321,23 +322,19 @@ export function SavedFilesLibrary({
         ]}
       />
 
-      <div className="flex flex-wrap gap-2" aria-label="Categorias de arquivos">
-        {categoryFilters.map(({ value, label }) => (
-          <Button
-            key={value}
-            type="button"
-            variant={activeCategory === value ? 'primary' : 'secondary'}
-            size="sm"
-            aria-pressed={activeCategory === value}
-            onClick={() => chooseCategory(value)}
-          >
-            {label}
-            <span className="ml-1 opacity-75">
-              {counts[value === 'all' ? 'all' : value]}
-            </span>
-          </Button>
-        ))}
-      </div>
+      <SegmentedControl
+        aria-label={ptBR.inventory.savedFiles.categoryFilter}
+        className="max-w-full overflow-x-auto"
+        onValueChange={chooseCategory}
+        options={categoryFilters.map(({ value, label }) => ({
+          value,
+          label: ptBR.inventory.savedFiles.categoryFilterOption(
+            label,
+            counts[value === 'all' ? 'all' : value],
+          ),
+        }))}
+        value={activeCategory}
+      />
 
       {files.length === 0 ? (
         <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
@@ -884,29 +881,24 @@ function SavedFileUploadDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'files' ? 'primary' : 'secondary'}
-            aria-pressed={mode === 'files'}
-            onClick={() => setMode('files')}
-          >
-            {ptBR.inventory.savedFiles.uploadTitle}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'location' ? 'primary' : 'link'}
-            aria-pressed={mode === 'location'}
-            onClick={() => {
-              setMode('location');
-              setError(null);
-            }}
-          >
-            {ptBR.inventory.savedFiles.addLocation}
-          </Button>
-        </div>
+        <SegmentedControl
+          aria-label={ptBR.inventory.savedFiles.uploadMode}
+          onValueChange={(nextMode) => {
+            setMode(nextMode);
+            if (nextMode === 'location') setError(null);
+          }}
+          options={[
+            {
+              value: 'files',
+              label: ptBR.inventory.savedFiles.uploadTitle,
+            },
+            {
+              value: 'location',
+              label: ptBR.inventory.savedFiles.addLocation,
+            },
+          ]}
+          value={mode}
+        />
 
         {mode === 'files' ? (
           <form className="space-y-4" noValidate onSubmit={uploadFiles}>

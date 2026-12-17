@@ -267,15 +267,17 @@ export function ConversationFiltersToolbar({
   return (
     <div className="space-y-2 border-b border-fio px-3 py-3">
       <SegmentedControl
-        aria-label="Caixa de entrada"
+        aria-label={ptBR.conversations.inboxFilterLabel}
         className="w-full justify-center"
         onValueChange={(value) => setInbox(value as 'sales' | 'other')}
         options={[
-          { value: 'sales', label: 'Vendas' },
+          { value: 'sales', label: ptBR.conversations.inboxSales },
           {
             value: 'other',
             label:
-              otherUnreadCount > 0 ? `Outros · ${otherUnreadCount}` : 'Outros',
+              otherUnreadCount > 0
+                ? `${ptBR.conversations.inboxOther} · ${otherUnreadCount}`
+                : ptBR.conversations.inboxOther,
           },
         ]}
         value={filters.inbox ?? 'sales'}

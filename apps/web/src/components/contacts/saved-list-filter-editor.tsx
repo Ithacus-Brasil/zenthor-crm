@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   listFiltersToChips,
@@ -337,32 +338,21 @@ export function SavedListFilterEditor({
                               </option>
                             </select>
                           </label>
-                          <div className="flex gap-2">
-                            <Button
-                              aria-pressed={dateMode === 'relative'}
-                              onClick={() => setDateMode('relative')}
-                              size="sm"
-                              type="button"
-                              variant={
-                                dateMode === 'relative'
-                                  ? 'primary'
-                                  : 'secondary'
-                              }
-                            >
-                              {pageLabels.dateModeRelative}
-                            </Button>
-                            <Button
-                              aria-pressed={dateMode === 'range'}
-                              onClick={() => setDateMode('range')}
-                              size="sm"
-                              type="button"
-                              variant={
-                                dateMode === 'range' ? 'primary' : 'secondary'
-                              }
-                            >
-                              {pageLabels.dateModeRange}
-                            </Button>
-                          </div>
+                          <SegmentedControl
+                            aria-label={pageLabels.dateModeLabel}
+                            onValueChange={setDateMode}
+                            options={[
+                              {
+                                value: 'relative',
+                                label: pageLabels.dateModeRelative,
+                              },
+                              {
+                                value: 'range',
+                                label: pageLabels.dateModeRange,
+                              },
+                            ]}
+                            value={dateMode}
+                          />
                           {dateMode === 'relative' ? (
                             <label className="block space-y-1 text-[12px] font-medium text-marinho">
                               <span>{pageLabels.relativeDays}</span>

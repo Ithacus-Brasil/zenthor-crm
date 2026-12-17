@@ -425,6 +425,16 @@ describe('shared UI components', () => {
     const today = screen.getByRole('radio', { name: 'Hoje' });
     const week = screen.getByRole('radio', { name: 'Semana' });
 
+    expect(group.className).toContain('h-9');
+    expect(group.className).toContain('bg-faixa');
+    expect(group.className).toContain('p-1');
+    expect(today.className).toContain('bg-branco');
+    expect(today.className).toContain('font-semibold');
+    expect(today.className).toContain('shadow-sm');
+    expect(today.className).toContain('text-marinho');
+    expect(week.className).toContain('text-body');
+    expect(week.className).toContain('text-texto2');
+    expect(week.className).toContain('hover:text-marinho');
     expect(today.getAttribute('aria-checked')).toBe('true');
     expect(today.tabIndex).toBe(0);
     expect(week.getAttribute('aria-checked')).toBe('false');
@@ -447,6 +457,41 @@ describe('shared UI components', () => {
         .getAttribute('aria-checked'),
     ).toBe('true');
     expect(group.getAttribute('role')).toBe('radiogroup');
+  });
+
+  it('renders href options as an accessible segmented navigation', () => {
+    render(
+      <SegmentedControl
+        aria-label="Fase do pipeline"
+        options={[
+          { href: '/pipeline/pre-vendas', label: 'Pré-vendas', value: 'pre' },
+          { href: '/pipeline/vendas', label: 'Vendas', value: 'sales' },
+        ]}
+        value="pre"
+      />,
+    );
+
+    const navigation = screen.getByRole('navigation', {
+      name: 'Fase do pipeline',
+    });
+    const selected = screen.getByRole('link', { name: 'Pré-vendas' });
+    const unselected = screen.getByRole('link', { name: 'Vendas' });
+
+    expect(navigation.getAttribute('role')).toBeNull();
+    expect(navigation.className).toContain('h-9');
+    expect(navigation.className).toContain('bg-faixa');
+    expect(navigation.className).toContain('p-1');
+    expect(selected.getAttribute('href')).toBe('/pipeline/pre-vendas');
+    expect(selected.getAttribute('aria-current')).toBe('page');
+    expect(selected.tabIndex).toBe(0);
+    expect(selected.className).toContain('bg-branco');
+    expect(selected.className).toContain('font-semibold');
+    expect(selected.className).toContain('shadow-sm');
+    expect(selected.className).toContain('text-marinho');
+    expect(unselected.getAttribute('aria-current')).toBeNull();
+    expect(unselected.tabIndex).toBe(0);
+    expect(unselected.className).toContain('text-texto2');
+    expect(unselected.className).toContain('hover:text-marinho');
   });
 
   it('moves and selects options with arrow keys', async () => {

@@ -156,7 +156,7 @@ describe('SavedFilesLibrary layout', () => {
       }),
     );
     await user.click(
-      screen.getByRole('button', {
+      screen.getByRole('radio', {
         name: ptBR.inventory.savedFiles.addLocation,
       }),
     );

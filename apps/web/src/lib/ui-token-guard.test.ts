@@ -27,6 +27,13 @@ describe('UI token guard', () => {
     ]);
   });
 
+  it('flags the banned green text utility', () => {
+    const forbiddenTextColor = 'text-' + 'verde';
+    const matches = scanSource(`const classes = '${forbiddenTextColor}';`);
+
+    expect(matches.banned).toEqual([{ line: 1, match: forbiddenTextColor }]);
+  });
+
   it('continues scanning later interpolated templates', () => {
     const matches = scanSource(
       'const first = `a ${x} text-[10px]`; const second = `b ${y} h-[30px]`;',

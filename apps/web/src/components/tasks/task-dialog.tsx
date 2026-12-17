@@ -7,10 +7,10 @@ import {
 } from '@/app/(app)/tarefas/actions';
 import { ContactSearchCombobox } from '@/components/contacts/contact-search-combobox';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   Select,
   SelectContent,
@@ -27,10 +27,10 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 
 const taskTypes = [
-  { value: 'call', label: 'Ligação' },
-  { value: 'whatsapp', label: 'WhatsApp' },
-  { value: 'visit', label: 'Visita' },
-  { value: 'other', label: 'Outro' },
+  { value: 'call', label: ptBR.tasks.types.call },
+  { value: 'whatsapp', label: ptBR.tasks.types.whatsapp },
+  { value: 'visit', label: ptBR.tasks.types.visit },
+  { value: 'other', label: ptBR.tasks.types.other },
 ] as const;
 
 const timeOptions = Array.from({ length: 48 }, (_, index) => {
@@ -202,27 +202,14 @@ export function TaskDialog({
 
         <fieldset className="space-y-2" disabled={generatedTask}>
           <legend className="text-[13px] font-medium text-marinho">
-            Tipo *
+            {ptBR.tasks.type} *
           </legend>
-          <div
-            className="flex flex-wrap gap-2"
-            role="radiogroup"
-            aria-label="Tipo"
-          >
-            {taskTypes.map((option) => (
-              <Chip
-                aria-checked={type === option.value}
-                key={option.value}
-                onSelectedChange={(selected) => {
-                  if (selected) setType(option.value);
-                }}
-                role="radio"
-                selected={type === option.value}
-              >
-                {option.label}
-              </Chip>
-            ))}
-          </div>
+          <SegmentedControl
+            aria-label={ptBR.tasks.type}
+            onValueChange={setType}
+            options={taskTypes}
+            value={type}
+          />
         </fieldset>
 
         <div className="space-y-2">

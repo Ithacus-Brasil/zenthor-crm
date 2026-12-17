@@ -46,7 +46,9 @@ function visitStatusClass(visit: AgendaVisit) {
     return 'bg-marinho text-branco';
   }
   if (visit.status === 'scheduled') return 'bg-faixa text-marinho';
-  if (visit.status === 'attended') return 'bg-verde/12 text-verde';
+  if (visit.status === 'attended') {
+    return 'border-l-2 border-l-verde bg-verde/12 text-marinho';
+  }
   if (visit.status === 'no_show') return 'bg-alerta/8 text-alerta';
   return 'bg-fundo text-texto2';
 }

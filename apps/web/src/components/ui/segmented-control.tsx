@@ -2,30 +2,93 @@
 
 import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-type SegmentOption<Value extends string> = {
+type BaseSegmentOption<Value extends string> = {
   value: Value;
   label: string;
-  disabled?: boolean;
 };
 
-type SegmentedControlProps<Value extends string> = {
+type RadioSegmentOption<Value extends string> = BaseSegmentOption<Value> & {
+  disabled?: boolean;
+  href?: never;
+};
+
+type LinkSegmentOption<Value extends string> = BaseSegmentOption<Value> & {
+  href: string;
+};
+
+type SegmentedControlBaseProps<Value extends string> = {
   'aria-label': string;
   className?: string;
-  onValueChange: (value: Value) => void;
-  options: readonly SegmentOption<Value>[];
   value: Value;
 };
 
-function SegmentedControl<Value extends string>({
-  'aria-label': ariaLabel,
-  className,
-  onValueChange,
-  options,
-  value,
-}: SegmentedControlProps<Value>) {
+type RadioSegmentedControlProps<Value extends string> =
+  SegmentedControlBaseProps<Value> & {
+    onValueChange: (value: Value) => void;
+    options: readonly RadioSegmentOption<Value>[];
+  };
+
+type LinkSegmentedControlProps<Value extends string> =
+  SegmentedControlBaseProps<Value> & {
+    onValueChange?: never;
+    options: readonly LinkSegmentOption<Value>[];
+  };
+
+type SegmentedControlProps<Value extends string> =
+  RadioSegmentedControlProps<Value> | LinkSegmentedControlProps<Value>;
+
+function hasLinkOptions<Value extends string>(
+  props: SegmentedControlProps<Value>,
+): props is LinkSegmentedControlProps<Value> {
+  const firstOption = props.options[0];
+  return firstOption !== undefined && 'href' in firstOption;
+}
+
+function SegmentedControl<Value extends string>(
+  props: SegmentedControlProps<Value>,
+) {
+  const { 'aria-label': ariaLabel, className, value } = props;
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const trackClassName = cn(
+    'inline-flex h-9 items-center gap-1 rounded-control bg-faixa p-1',
+    className,
+  );
+  const optionClassName =
+    'inline-flex h-7 items-center justify-center whitespace-nowrap rounded-control px-3 text-body text-texto2 transition-button hover:text-marinho focus-visible:outline-none focus-visible:shadow-focus';
+
+  if (hasLinkOptions(props)) {
+    return (
+      <nav
+        aria-label={ariaLabel}
+        className={trackClassName}
+        data-slot="segmented-control"
+      >
+        {props.options.map((option) => {
+          const selected = option.value === value;
+
+          return (
+            <Link
+              aria-current={selected ? 'page' : undefined}
+              className={cn(
+                optionClassName,
+                selected && 'bg-branco font-semibold text-marinho shadow-sm',
+              )}
+              data-slot="segmented-control-option"
+              href={option.href}
+              key={option.value}
+            >
+              {option.label}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
+
+  const { onValueChange, options } = props;
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -70,10 +133,7 @@ function SegmentedControl<Value extends string>({
   return (
     <div
       aria-label={ariaLabel}
-      className={cn(
-        'inline-flex h-8 items-center rounded-control border border-fio bg-branco p-0.5',
-        className,
-      )}
+      className={trackClassName}
       data-slot="segmented-control"
       role="radiogroup"
     >
@@ -84,8 +144,9 @@ function SegmentedControl<Value extends string>({
           <button
             aria-checked={selected}
             className={cn(
-              'h-full rounded-control px-3 text-label text-marinho transition-button hover:bg-linha-hover focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50',
-              selected && 'bg-marinho text-branco hover:bg-marinho-hover',
+              optionClassName,
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              selected && 'bg-branco font-semibold text-marinho shadow-sm',
             )}
             data-slot="segmented-control-option"
             disabled={option.disabled}

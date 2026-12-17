@@ -246,7 +246,7 @@ export default async function WhatsappSettingsPage() {
               <li className="flex items-start gap-2.5" key={item}>
                 <Check
                   aria-hidden="true"
-                  className="mt-0.5 shrink-0 text-verde"
+                  className="mt-0.5 shrink-0 stroke-verde"
                   size={16}
                   strokeWidth={2.5}
                 />

@@ -259,7 +259,7 @@ describe('InventoryGalleryPicker', () => {
     fireEvent.click(
       await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'ZTX Premium' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'ZTX Premium' }));
 
     expect(screen.getByText('Todos os modelos')).not.toBeNull();
     expect(
@@ -299,7 +299,7 @@ describe('InventoryGalleryPicker', () => {
       await screen.findByRole('tab', { name: 'Catálogos e fichas' }),
     );
     expect(
-      await screen.findByRole('button', { name: 'ZTX / Premium' }),
+      await screen.findByRole('radio', { name: 'ZTX / Premium' }),
     ).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Buscar fotos' }));
     fireEvent.change(

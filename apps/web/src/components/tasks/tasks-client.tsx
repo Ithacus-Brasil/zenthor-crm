@@ -1091,18 +1091,18 @@ export function TasksClient({ data }: { data: TaskPageData }) {
           <p className="mt-1 text-[13px] text-texto2">
             {headingDate} ·{' '}
             {data.scope === 'todas'
-              ? 'Todos os vendedores'
+              ? ptBR.tasks.scope.allSellers
               : data.currentUserName}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {data.canViewAll ? (
             <SegmentedControl
-              aria-label="Escopo das tarefas"
+              aria-label={ptBR.tasks.scope.ariaLabel}
               onValueChange={(scope) => updateQuery({ escopo: scope })}
               options={[
-                { value: 'minhas', label: 'Minhas' },
-                { value: 'todas', label: 'Todas' },
+                { value: 'minhas', label: ptBR.tasks.scope.mine },
+                { value: 'todas', label: ptBR.tasks.scope.all },
               ]}
               value={data.scope}
             />

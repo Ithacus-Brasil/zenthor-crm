@@ -14,15 +14,16 @@ const matchers = {
     /(?<![\w-])\[[a-z-]+:[^\]\s]+\](?!:)/g,
   ],
   hex: [/#[0-9a-fA-F]{3,8}\b/g],
+  banned: [/\btext-verde\b/g],
 };
 
 /**
  * @param {string} source
  * @param {string} [name]
- * @returns {{ arbitrary: { line: number, match: string }[], hex: { line: number, match: string }[] }}
+ * @returns {{ arbitrary: { line: number, match: string }[], hex: { line: number, match: string }[], banned: { line: number, match: string }[] }}
  */
 export function scanSource(source, name = 'source.tsx') {
-  const matches = { arbitrary: [], hex: [] };
+  const matches = { arbitrary: [], hex: [], banned: [] };
   const scriptKind = name.endsWith('.tsx')
     ? ts.ScriptKind.TSX
     : ts.ScriptKind.TS;

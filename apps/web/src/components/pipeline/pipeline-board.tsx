@@ -19,6 +19,7 @@ import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LeadCard } from '@/components/ui/lead-card';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   Select,
@@ -347,35 +348,22 @@ export function PipelineBoard({
           <h1 className="text-[24px] leading-8 font-semibold text-marinho">
             Pipeline
           </h1>
-          <nav
-            aria-label="Fase do pipeline"
-            className="inline-flex rounded-control bg-faixa p-1"
-          >
-            <Link
-              aria-current={data.phase === 'pre-vendas' ? 'page' : undefined}
-              className={cn(
-                'rounded-control px-3 py-1.5 text-body transition-colors',
-                data.phase === 'pre-vendas'
-                  ? 'bg-branco font-semibold text-marinho shadow-sm'
-                  : 'text-texto2 hover:text-marinho',
-              )}
-              href={hrefFor('pre-vendas')}
-            >
-              Pré-vendas
-            </Link>
-            <Link
-              aria-current={data.phase === 'vendas' ? 'page' : undefined}
-              className={cn(
-                'rounded-control px-3 py-1.5 text-body transition-colors',
-                data.phase === 'vendas'
-                  ? 'bg-branco font-semibold text-marinho shadow-sm'
-                  : 'text-texto2 hover:text-marinho',
-              )}
-              href={hrefFor('vendas')}
-            >
-              Vendas
-            </Link>
-          </nav>
+          <SegmentedControl
+            aria-label={ptBR.pipeline.boardPhases.ariaLabel}
+            options={[
+              {
+                value: 'pre-vendas',
+                label: ptBR.pipeline.boardPhases.preSales,
+                href: hrefFor('pre-vendas'),
+              },
+              {
+                value: 'vendas',
+                label: ptBR.pipeline.boardPhases.sales,
+                href: hrefFor('vendas'),
+              },
+            ]}
+            value={data.phase}
+          />
         </div>
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 min-[1360px]:flex-nowrap">
           <form className="relative w-[200px] shrink-0" onSubmit={submitSearch}>

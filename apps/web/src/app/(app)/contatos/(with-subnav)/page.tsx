@@ -92,7 +92,9 @@ function contactSourceLabel(sourceType: string | null) {
 }
 
 function stageTagClass(systemKind: string | null | undefined) {
-  if (systemKind === 'won') return 'bg-verde/8 text-verde';
+  if (systemKind === 'won') {
+    return 'border-l-2 border-l-verde bg-verde/8 text-marinho';
+  }
   if (systemKind === 'lost') return 'bg-alerta/8 text-alerta';
   return 'bg-faixa text-marinho';
 }

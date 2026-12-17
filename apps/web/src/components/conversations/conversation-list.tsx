@@ -106,7 +106,7 @@ export function ConversationList({
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   {typing ? (
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-verde">
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-marinho">
                       {ptBR.conversations.typing}
                     </span>
                   ) : (

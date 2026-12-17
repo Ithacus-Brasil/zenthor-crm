@@ -17,7 +17,7 @@ function StatusBadge({
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-meta font-medium',
-        active ? 'bg-verde/8 text-verde' : 'bg-faixa text-texto2',
+        active ? 'bg-verde/8 text-marinho' : 'bg-faixa text-texto2',
         className,
       )}
       data-slot="status-badge"

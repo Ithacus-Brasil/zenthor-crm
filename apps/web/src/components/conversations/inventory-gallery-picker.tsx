@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import {
   buildGalleryCaptions,
   filterSavedFilesForPicker,
@@ -374,37 +375,22 @@ export function InventoryGalleryPicker({
                 value={search}
               />
             ) : null}
-            <div className="flex gap-2 overflow-x-auto pb-3 pt-2">
-              <button
-                aria-pressed={productFilter === 'all'}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[12px] font-medium ${
-                  productFilter === 'all'
-                    ? 'border-marinho bg-marinho text-branco'
-                    : 'border-fio text-marinho'
-                }`}
-                onClick={() => setProductFilter('all')}
-                type="button"
-              >
-                {ptBR.conversations.gallery.all}
-              </button>
-              {productFilters.map((product) => {
-                return (
-                  <button
-                    aria-pressed={productFilter === product.id}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-[12px] font-medium ${
-                      productFilter === product.id
-                        ? 'border-marinho bg-marinho text-branco'
-                        : 'border-fio text-marinho'
-                    }`}
-                    key={product.id}
-                    onClick={() => setProductFilter(product.id)}
-                    type="button"
-                  >
-                    {product.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              aria-label={ptBR.conversations.gallery.productFilter}
+              className="max-w-full overflow-x-auto"
+              onValueChange={setProductFilter}
+              options={[
+                {
+                  value: 'all',
+                  label: ptBR.conversations.gallery.all,
+                },
+                ...productFilters.map((product) => ({
+                  value: product.id,
+                  label: product.label,
+                })),
+              ]}
+              value={productFilter}
+            />
             <div
               aria-label={ptBR.conversations.gallery.title}
               className="flex gap-5 overflow-x-auto border-t border-fio"

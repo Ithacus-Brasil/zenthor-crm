@@ -648,45 +648,63 @@ function ToggleGallery() {
             <Toggle aria-label="Toggle em foco" />
           </ForceState>
         </StateCard>
-        <StateCard label="Segmented control · Default">
+        <StateCard label={ptBR.devUi.segmentedControl.defaultState}>
           <SegmentedControl
-            aria-label="Período de exemplo"
+            aria-label={ptBR.devUi.segmentedControl.ariaLabel}
             onValueChange={setSegment}
             options={[
-              { label: 'Dia', value: 'dia' },
-              { label: 'Semana', value: 'semana' },
-              { label: 'Mês', value: 'mes' },
+              { label: ptBR.agenda.view.day, value: 'dia' },
+              { label: ptBR.agenda.view.week, value: 'semana' },
+              { label: ptBR.agenda.view.month, value: 'mes' },
             ]}
             value={segment}
           />
         </StateCard>
-        <StateCard label="Segmented control · Hover forced">
+        <StateCard label={ptBR.devUi.segmentedControl.hoverState}>
           <ForceState state="hover">
             <SegmentedControl
-              aria-label="Período de exemplo em hover"
+              aria-label={ptBR.devUi.segmentedControl.hoverAriaLabel}
               onValueChange={setSegment}
               options={[
-                { label: 'Dia', value: 'dia' },
-                { label: 'Semana', value: 'semana' },
-                { label: 'Mês', value: 'mes' },
+                { label: ptBR.agenda.view.day, value: 'dia' },
+                { label: ptBR.agenda.view.week, value: 'semana' },
+                { label: ptBR.agenda.view.month, value: 'mes' },
               ]}
               value={segment}
             />
           </ForceState>
         </StateCard>
-        <StateCard label="Segmented control · Focus forced">
+        <StateCard label={ptBR.devUi.segmentedControl.focusState}>
           <ForceState state="focus">
             <SegmentedControl
-              aria-label="Período de exemplo em foco"
+              aria-label={ptBR.devUi.segmentedControl.focusAriaLabel}
               onValueChange={setSegment}
               options={[
-                { label: 'Dia', value: 'dia' },
-                { label: 'Semana', value: 'semana' },
-                { label: 'Mês', value: 'mes' },
+                { label: ptBR.agenda.view.day, value: 'dia' },
+                { label: ptBR.agenda.view.week, value: 'semana' },
+                { label: ptBR.agenda.view.month, value: 'mes' },
               ]}
               value={segment}
             />
           </ForceState>
+        </StateCard>
+        <StateCard label={ptBR.devUi.segmentedControl.linkState}>
+          <SegmentedControl
+            aria-label={ptBR.pipeline.boardPhases.ariaLabel}
+            options={[
+              {
+                value: 'pre-vendas',
+                label: ptBR.pipeline.boardPhases.preSales,
+                href: '/pipeline?fase=pre-vendas',
+              },
+              {
+                value: 'vendas',
+                label: ptBR.pipeline.boardPhases.sales,
+                href: '/pipeline?fase=vendas',
+              },
+            ]}
+            value="pre-vendas"
+          />
         </StateCard>
       </div>
     </GallerySection>

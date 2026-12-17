@@ -65,7 +65,7 @@ function appearanceClass(visit: AgendaVisit) {
     case 'awaiting':
       return 'border-transparent bg-faixa text-marinho';
     case 'attended':
-      return 'border-transparent border-l-[3px] border-l-verde bg-verde/12 text-verde';
+      return 'border-transparent border-l-[3px] border-l-verde bg-verde/12 text-marinho';
     case 'no-show':
       return 'border-transparent bg-alerta/8 text-alerta';
     default:
@@ -314,13 +314,20 @@ function TimeGrid({
           const isToday = zonedLocalDayKey(new Date(), TIMEZONE) === day.date;
           return (
             <div
+              aria-current={isToday ? 'date' : undefined}
               className={cn(
                 'flex h-11 items-center border-b border-r border-fio px-3 text-[13px] font-bold',
-                isToday ? 'text-verde' : 'text-marinho',
+                'text-marinho',
                 day.holidayLabel && 'bg-fundo',
               )}
               key={day.date}
             >
+              {isToday ? (
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-verde"
+                />
+              ) : null}
               {formatAgendaDayHeader(day.date)}
             </div>
           );

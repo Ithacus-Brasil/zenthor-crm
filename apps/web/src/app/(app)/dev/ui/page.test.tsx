@@ -87,9 +87,15 @@ describe('/dev/ui', () => {
       'Tipografia · §1.5',
       'Raios · §1.6',
       'Elevação · §1.6',
+      ptBR.devUi.segmentedControl.linkState,
     ]) {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
     expect(screen.getByLabelText(ptBR.demoBadge.ariaLabel)).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: ptBR.pipeline.boardPhases.preSales })
+        .getAttribute('aria-current'),
+    ).toBe('page');
   });
 });

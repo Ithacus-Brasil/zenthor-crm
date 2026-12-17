@@ -22,6 +22,7 @@ import {
 } from '@/lib/agenda/calendar';
 import type { AgendaVisit, AgendaPageData } from '@/lib/agenda/page-data';
 import { createClient } from '@/lib/supabase/client';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import { AgendaGrid } from './agenda-grid';
 
 type VisitDialogState =
@@ -43,9 +44,9 @@ function agendaHref(
 }
 
 const viewOptions = [
-  { value: 'day', label: 'Dia' },
-  { value: 'week', label: 'Semana' },
-  { value: 'month', label: 'Mês' },
+  { value: 'day', label: ptBR.agenda.view.day },
+  { value: 'week', label: ptBR.agenda.view.week },
+  { value: 'month', label: ptBR.agenda.view.month },
 ];
 
 export function AgendaClient({ data }: { data: AgendaPageData }) {
@@ -193,7 +194,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
             </SelectContent>
           </Select>
           <SegmentedControl
-            aria-label="Visualização da agenda"
+            aria-label={ptBR.agenda.view.ariaLabel}
             onValueChange={(view) =>
               navigate({ view: view as AgendaPageData['state']['view'] })
             }

@@ -253,20 +253,22 @@ function MessageStatus({
   }
 
   let Icon = Clock;
-  let color = 'text-texto2';
   if (message.status === 'sent') Icon = Check;
   if (message.status === 'delivered' || message.status === 'read') {
     Icon = CheckCheck;
   }
-  if (message.status === 'read') color = 'text-verde';
 
   return (
     <span
       aria-label={`Status: ${message.status}`}
-      className={color}
+      className="text-texto2"
       title={message.status}
     >
-      <Icon aria-hidden="true" size={14} />
+      <Icon
+        aria-hidden="true"
+        className={message.status === 'read' ? 'stroke-verde' : undefined}
+        size={14}
+      />
     </span>
   );
 }
@@ -897,7 +899,7 @@ export function ConversationThread({
           </h2>
           <p
             className={`truncate text-[12px] ${
-              typing ? 'font-medium text-verde' : 'text-texto2'
+              typing ? 'font-medium text-marinho' : 'text-texto2'
             }`}
           >
             {typing ? ptBR.conversations.typing : phoneAndOrigin}
@@ -1367,7 +1369,7 @@ export function ConversationThread({
           ) : null}
           {assistedItemSent ? (
             <p
-              className="mt-1 text-[13px] font-medium text-verde"
+              className="mt-1 text-[13px] font-medium text-marinho"
               role="status"
             >
               {ptBR.conversations.assistedSend.sent}

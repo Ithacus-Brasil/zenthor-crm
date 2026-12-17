@@ -16,6 +16,19 @@ export const ptBR = {
     ajustes: 'Ajustes',
   },
   tasks: {
+    scope: {
+      ariaLabel: 'Escopo das tarefas',
+      mine: 'Minhas',
+      all: 'Todas',
+      allSellers: 'Todos os vendedores',
+    },
+    type: 'Tipo',
+    types: {
+      call: 'Ligação',
+      whatsapp: 'WhatsApp',
+      visit: 'Visita',
+      other: 'Outro',
+    },
     origins: {
       recovery: 'Retomada',
       backInStock: 'Volta ao estoque',
@@ -56,6 +69,32 @@ export const ptBR = {
       noConversation: 'Contato sem conversa no WhatsApp',
       restrictedContact: 'Contato restrito',
       optedOut: 'Este contato não aceita mensagens pelo WhatsApp.',
+    },
+  },
+  agenda: {
+    view: {
+      ariaLabel: 'Visualização da agenda',
+      day: 'Dia',
+      week: 'Semana',
+      month: 'Mês',
+    },
+  },
+  pipeline: {
+    boardPhases: {
+      ariaLabel: 'Fase do pipeline',
+      preSales: 'Pré-vendas',
+      sales: 'Vendas',
+    },
+  },
+  devUi: {
+    segmentedControl: {
+      ariaLabel: 'Período de exemplo',
+      hoverAriaLabel: 'Período de exemplo em hover',
+      focusAriaLabel: 'Período de exemplo em foco',
+      defaultState: 'Controle segmentado · padrão',
+      hoverState: 'Controle segmentado · hover',
+      focusState: 'Controle segmentado · foco',
+      linkState: 'Controle segmentado · links',
     },
   },
   shell: {
@@ -261,6 +300,7 @@ export const ptBR = {
   conversations: {
     title: 'Conversas',
     search: 'Buscar nome, telefone ou mensagem',
+    inboxFilterLabel: 'Caixa de entrada',
     all: 'Todas',
     unread: 'Não lidas',
     mine: 'Minhas',
@@ -382,6 +422,7 @@ export const ptBR = {
       search: 'Buscar fotos',
       searchModels: 'Buscar modelo ou cor',
       all: 'Todos',
+      productFilter: 'Filtrar por modelo',
       empty: 'Nenhuma foto encontrada.',
       loadError: 'Não foi possível carregar as fotos dos modelos.',
       limitReached: 'Você pode selecionar até 10 fotos.',
@@ -1304,6 +1345,9 @@ export const ptBR = {
       tab: 'Arquivos',
       title: 'Arquivos',
       upload: 'Enviar arquivos',
+      categoryFilter: 'Categorias de arquivos',
+      categoryFilterOption: (label: string, count: number) =>
+        `${label} (${count})`,
       categoryAll: 'Todos',
       categoryCatalog: 'Catálogos',
       categorySpecSheet: 'Fichas técnicas',
@@ -1334,6 +1378,7 @@ export const ptBR = {
       footer:
         'As fotos dos modelos ficam na aba Modelos, em cada cor. Aqui ficam os outros arquivos. "IA pode enviar" deixa a IA mandar o arquivo quando o cliente pedir (por exemplo, o catálogo). Só gestor e admin enviam ou apagam arquivos.',
       uploadTitle: 'Enviar arquivos',
+      uploadMode: 'Modo de envio',
       dropFiles: 'Arraste os arquivos até aqui ou escolha no computador.',
       saved: 'Arquivo atualizado.',
       deletedSuccessfully: 'Arquivo excluído.',
@@ -1733,6 +1778,7 @@ export const ptBR = {
       noFilters: 'Adicione filtros para definir os contatos desta lista.',
       filterDialogTitle: 'Adicionar filtros',
       filterValueRequired: 'Selecione ou informe um valor.',
+      dateModeLabel: 'Modo do período',
       dateModeRelative: 'Últimos dias',
       dateModeRange: 'Período personalizado',
       addCity: 'Adicionar cidade',
