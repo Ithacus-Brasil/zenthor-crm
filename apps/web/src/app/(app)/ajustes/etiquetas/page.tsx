@@ -33,7 +33,10 @@ export default async function TagsPage() {
           {ptBR.settings.tags.loadError}
         </p>
       ) : null}
-      <TagsForm tags={tags ?? []} />
+      <TagsForm
+        editable={user.permissions.includes('templates.edit')}
+        tags={tags ?? []}
+      />
     </div>
   );
 }

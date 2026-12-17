@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -9,166 +12,405 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { Modal } from '@/components/ui/modal';
+import { Tag as TagPill } from '@/components/ui/tag';
 import {
   addTagAction,
   deleteTagAction,
   updateTagAction,
 } from '@/app/(app)/ajustes/pipeline-actions';
-import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useFormAction } from '@/components/forms/use-form-action';
+import type { FormActionState } from '@/lib/forms';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
+import tagPalette from '@/lib/tags/tag-palette.json';
 
-type Tag = {
+type TagRecord = {
   id: string;
   name: string;
   color: string;
 };
 
-function TagRow({ tag }: { tag: Tag }) {
-  const [color, setColor] = useState(tag.color);
-  const [state, onSubmit, pending] = useFormAction(
-    updateTagAction.bind(null, tag.id),
-  );
-  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
-    deleteTagAction.bind(null, tag.id),
+function textColorClass(color: string | null) {
+  if (!color) return 'text-marinho';
+
+  const channels = color
+    .slice(1)
+    .match(/.{2}/g)
+    ?.map((channel) => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+
+  if (!channels || channels.length !== 3) return 'text-marinho';
+  const [red, green, blue] = channels;
+  const luminance = 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+  return luminance < 0.42 ? 'text-branco' : 'text-marinho';
+}
+
+function getActionError(result: FormActionState, fallback: string) {
+  const fieldError = Object.values(result?.fieldErrors ?? {})
+    .flat()
+    .find(Boolean);
+  return result?.error ?? fieldError ?? fallback;
+}
+
+function ColorRadioGroup({
+  onChange,
+  selectedColor,
+}: {
+  onChange: (color: string) => void;
+  selectedColor: string | null;
+}) {
+  const swatchRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedIndex = tagPalette.findIndex(
+    ({ value }) => value === selectedColor,
   );
 
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const direction =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? -1
+          : 0;
+    if (!direction) return;
+
+    event.preventDefault();
+    const focusedIndex = swatchRefs.current.findIndex(
+      (swatch) => swatch === document.activeElement,
+    );
+    const currentIndex =
+      focusedIndex >= 0 ? focusedIndex : Math.max(selectedIndex, 0);
+    const nextIndex =
+      (currentIndex + direction + tagPalette.length) % tagPalette.length;
+    const nextColor = tagPalette[nextIndex];
+    if (nextColor) {
+      onChange(nextColor.value);
+      swatchRefs.current[nextIndex]?.focus();
+    }
+  }
+
   return (
-    <li className="rounded-card border border-fio bg-branco p-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <form
-          className="grid flex-1 gap-4 sm:grid-cols-[2fr_auto_auto]"
-          method="post"
-          onSubmit={onSubmit}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`tag-name-${tag.id}`}>
-              {ptBR.settings.tags.name}
-            </Label>
-            <Input
-              defaultValue={tag.name}
-              id={`tag-name-${tag.id}`}
-              name="name"
-              required
-              type="text"
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`tag-color-${tag.id}`}>
-              {ptBR.settings.tags.color}
-            </Label>
-            <Input
-              defaultValue={tag.color}
-              id={`tag-color-${tag.id}`}
-              name="color"
-              onChange={(event) => setColor(event.target.value)}
-              required
-              type="color"
-            />
-          </div>
-          <span
-            aria-hidden="true"
-            className="h-10 w-10 self-end rounded-md border border-fio"
-            style={{ backgroundColor: color }}
-          />
-          <Button disabled={pending} type="submit" variant="secondary">
-            {ptBR.settings.tags.save}
-          </Button>
-          <div className="sm:col-span-3">
-            <SettingsActionMessage
-              state={state}
-              successMessage={ptBR.settings.tags.saved}
-            />
-          </div>
-        </form>
-        <form method="post" onSubmit={deleteOnSubmit}>
-          <Button
-            className="text-alerta"
-            disabled={deletePending}
-            type="submit"
-            variant="secondary"
-          >
-            {ptBR.settings.tags.delete}
-          </Button>
-          <SettingsActionMessage
-            state={deleteState}
-            successMessage={ptBR.settings.tags.deleted}
-          />
-        </form>
-      </div>
-    </li>
+    <div
+      aria-label={ptBR.settings.tags.color}
+      className="flex items-center gap-2"
+      onKeyDown={onKeyDown}
+      role="radiogroup"
+    >
+      {tagPalette.map((color, index) => (
+        <button
+          aria-checked={selectedColor === color.value}
+          aria-label={color.name}
+          className={`size-6 shrink-0 rounded-full border border-fio focus-visible:outline-none focus-visible:shadow-focus ${
+            selectedColor === color.value
+              ? 'ring-2 ring-marinho ring-offset-2 ring-offset-branco'
+              : ''
+          }`}
+          key={color.value}
+          onClick={() => onChange(color.value)}
+          ref={(node) => {
+            swatchRefs.current[index] = node;
+          }}
+          role="radio"
+          style={{ backgroundColor: color.value }}
+          tabIndex={
+            selectedIndex >= 0
+              ? selectedIndex === index
+                ? 0
+                : -1
+              : index === 0
+                ? 0
+                : -1
+          }
+          type="button"
+        />
+      ))}
+    </div>
   );
 }
 
-export function TagsForm({ tags }: { tags: Tag[] }) {
-  const [addColor, setAddColor] = useState('');
-  const [state, onSubmit, pending] = useFormAction(addTagAction, {
-    resetOnSuccess: true,
-  });
+function TagEditor({
+  errorMessage,
+  initialColor,
+  initialName,
+  keepOpenOnComplete = false,
+  onCancel,
+  onComplete,
+  onSubmit,
+  submitLabel,
+  successMessage,
+}: {
+  errorMessage: string;
+  initialColor: string | null;
+  initialName: string;
+  keepOpenOnComplete?: boolean;
+  onCancel: () => void;
+  onComplete?: () => void;
+  onSubmit: (formData: FormData) => Promise<FormActionState>;
+  submitLabel: string;
+  successMessage: string;
+}) {
+  const router = useRouter();
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [name, setName] = useState(initialName);
+  const [selectedColor, setSelectedColor] = useState(initialColor);
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (!state || state.ok) {
-      setAddColor(
-        getComputedStyle(document.documentElement)
-          .getPropertyValue('--color-marinho')
-          .trim(),
-      );
-    }
-  }, [state]);
+    inputRef.current?.focus();
+  }, []);
+
+  function onFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!name.trim() || !selectedColor || pending) return;
+
+    const formData = new FormData();
+    formData.set('name', name.trim());
+    formData.set('color', selectedColor);
+    startTransition(async () => {
+      try {
+        const result = await onSubmit(formData);
+        const actionError = result?.error
+          ? result.error
+          : result?.fieldErrors
+            ? getActionError(result, errorMessage)
+            : null;
+        if (actionError) {
+          notify.error(actionError);
+          return;
+        }
+
+        notify.success(successMessage);
+        if (keepOpenOnComplete) {
+          setName('');
+          setSelectedColor(tagPalette[0]?.value ?? null);
+          inputRef.current?.focus();
+        } else {
+          onComplete?.();
+        }
+        router.refresh();
+      } catch {
+        notify.error(errorMessage);
+      }
+    });
+  }
 
   return (
-    <Card className="rounded-card border-fio bg-branco">
+    <form
+      className="space-y-3 border-b border-fio px-6 py-3"
+      onSubmit={onFormSubmit}
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <label className="sr-only" htmlFor={inputId}>
+            {ptBR.settings.tags.name}
+          </label>
+          <Input
+            disabled={pending}
+            id={inputId}
+            maxLength={80}
+            onChange={(event) => setName(event.currentTarget.value)}
+            ref={inputRef}
+            required
+            value={name}
+          />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className="text-meta font-medium text-texto">
+            {ptBR.settings.tags.color}
+          </span>
+          <ColorRadioGroup
+            onChange={setSelectedColor}
+            selectedColor={selectedColor}
+          />
+        </div>
+        <TagPill
+          className={textColorClass(selectedColor)}
+          data-testid="tag-preview"
+          style={selectedColor ? { backgroundColor: selectedColor } : undefined}
+        >
+          {name.trim() || ptBR.settings.tags.preview}
+        </TagPill>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button
+          disabled={pending || !name.trim() || !selectedColor}
+          size="sm"
+          type="submit"
+        >
+          {submitLabel}
+        </Button>
+        <Button
+          disabled={pending}
+          onClick={onCancel}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {ptBR.settings.listActions.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function TagRow({
+  editable,
+  onEdit,
+  tag,
+}: {
+  editable: boolean;
+  onEdit: () => void;
+  tag: TagRecord;
+}) {
+  const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function deleteTag() {
+    startTransition(async () => {
+      const result = await deleteTagAction(tag.id, null, new FormData());
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      setDeleteOpen(false);
+      notify.success(ptBR.settings.tags.deleted);
+      router.refresh();
+    });
+  }
+
+  return (
+    <>
+      <li className="flex min-h-13 items-center justify-between gap-3 px-6 py-1">
+        <TagPill
+          className={textColorClass(tag.color)}
+          style={{ backgroundColor: tag.color }}
+        >
+          {tag.name}
+        </TagPill>
+        {editable ? (
+          <DropdownMenu
+            label={ptBR.settings.listActions.actionsFor(tag.name)}
+            trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+            triggerRef={triggerRef}
+          >
+            <DropdownMenuItem onClick={onEdit}>
+              {ptBR.settings.tags.edit}
+            </DropdownMenuItem>
+            <DropdownMenuItem destructive onClick={() => setDeleteOpen(true)}>
+              {ptBR.settings.listActions.delete}
+            </DropdownMenuItem>
+          </DropdownMenu>
+        ) : null}
+      </li>
+      {editable ? (
+        <Modal
+          confirmDisabled={pending}
+          confirmLabel={ptBR.settings.listActions.delete}
+          confirmVariant="destructive-solid"
+          onConfirm={deleteTag}
+          onOpenChange={setDeleteOpen}
+          open={deleteOpen}
+          returnFocusRef={triggerRef}
+          subtitle={`${tag.name} será excluída.`}
+          title={ptBR.settings.tags.deleteTitle}
+        >
+          <p className="text-body text-texto">
+            {ptBR.settings.tags.deleteConfirm}
+          </p>
+        </Modal>
+      ) : null}
+    </>
+  );
+}
+
+export function TagsForm({
+  editable = true,
+  tags,
+}: {
+  editable?: boolean;
+  tags: TagRecord[];
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  function initialColor(color: string) {
+    return tagPalette.some((item) => item.value === color) ? color : null;
+  }
+
+  return (
+    <Card>
       <CardHeader>
         <CardTitle>{ptBR.settings.tags.title}</CardTitle>
         <CardDescription>{ptBR.settings.tags.description}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {tags.length > 0 ? (
-          <ul className="space-y-3">
-            {tags.map((tag) => (
-              <TagRow key={JSON.stringify(tag)} tag={tag} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-texto2">{ptBR.settings.tags.noTags}</p>
-        )}
-        <form
-          className="grid gap-4 border-t border-fio pt-5 sm:grid-cols-[2fr_auto_auto]"
-          method="post"
-          onSubmit={onSubmit}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="new-tag-name">{ptBR.settings.tags.name}</Label>
-            <Input id="new-tag-name" name="name" required type="text" />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="new-tag-color">{ptBR.settings.tags.color}</Label>
-            <Input
-              onChange={(event) => setAddColor(event.target.value)}
-              required
-              id="new-tag-color"
-              name="color"
-              value={addColor}
-              type="color"
-            />
-          </div>
-          <span
-            aria-hidden="true"
-            className="h-10 w-10 self-end rounded-md border border-fio"
-            style={{ backgroundColor: addColor || 'var(--color-marinho)' }}
-          />
-          <Button disabled={pending} type="submit">
-            {ptBR.settings.tags.add}
-          </Button>
-          <div className="sm:col-span-3">
-            <SettingsActionMessage
-              state={state}
+      <CardContent className="p-0">
+        <ul className="divide-y divide-fio border-y border-fio">
+          {tags.map((tag) =>
+            editingId === tag.id ? (
+              <li key={tag.id}>
+                <TagEditor
+                  errorMessage={ptBR.settings.tags.saveError}
+                  initialColor={initialColor(tag.color)}
+                  initialName={tag.name}
+                  onCancel={() => setEditingId(null)}
+                  onComplete={() => setEditingId(null)}
+                  onSubmit={(formData) =>
+                    updateTagAction(tag.id, null, formData)
+                  }
+                  submitLabel={ptBR.settings.tags.save}
+                  successMessage={ptBR.settings.tags.saved}
+                />
+              </li>
+            ) : (
+              <TagRow
+                editable={editable}
+                key={tag.id}
+                onEdit={() => setEditingId(tag.id)}
+                tag={tag}
+              />
+            ),
+          )}
+          {tags.length === 0 && !adding ? (
+            <li className="px-6 py-4 text-body text-texto2">
+              {ptBR.settings.tags.noTags}
+            </li>
+          ) : null}
+        </ul>
+        {editable ? (
+          adding ? (
+            <TagEditor
+              errorMessage={ptBR.settings.tags.addError}
+              initialColor={tagPalette[0]?.value ?? null}
+              initialName=""
+              keepOpenOnComplete
+              onCancel={() => setAdding(false)}
+              onSubmit={(formData) => addTagAction(null, formData)}
+              submitLabel={ptBR.settings.listActions.add}
               successMessage={ptBR.settings.tags.added}
             />
-          </div>
-        </form>
+          ) : (
+            <div className="px-6 py-2">
+              <Button
+                iconLeft={Plus}
+                onClick={() => setAdding(true)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {ptBR.settings.tags.add}
+              </Button>
+            </div>
+          )
+        ) : null}
       </CardContent>
     </Card>
   );
