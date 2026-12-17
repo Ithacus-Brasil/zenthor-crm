@@ -305,6 +305,33 @@ describe('shared UI components', () => {
     ).toBe('Novo contato');
   });
 
+  it('renders compact EmptyState typography, spacing, icon, and action', () => {
+    const { container } = render(
+      <EmptyState
+        action={<Button size="sm">Limpar filtros</Button>}
+        description="Arraste um card para cá."
+        icon={Plus}
+        size="compact"
+        title="Nenhum lead"
+      />,
+    );
+
+    const emptyState = container.querySelector(
+      '[data-slot="empty-state"]',
+    ) as HTMLElement;
+    const icon = emptyState.querySelector('svg');
+    const title = screen.getByRole('heading', { name: 'Nenhum lead' });
+    const description = screen.getByText('Arraste um card para cá.');
+    const action = screen.getByRole('button', { name: 'Limpar filtros' });
+
+    expect(emptyState.dataset.size).toBe('compact');
+    expect(emptyState.className).toContain('py-4');
+    expect(icon?.getAttribute('width')).toBe('20');
+    expect(title.className).toContain('text-label');
+    expect(description.className).toContain('text-meta');
+    expect(action.className).toContain('h-8');
+  });
+
   it('formats decimal CurrencyInput values on blur', async () => {
     const user = userEvent.setup();
     render(<CurrencyInputHarness />);

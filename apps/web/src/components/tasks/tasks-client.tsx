@@ -3,10 +3,12 @@
 import {
   CalendarDays,
   Check,
+  CircleCheck,
   ChevronDown,
   MessageCircle,
   Pencil,
   Plus,
+  SearchX,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,7 @@ import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DemoBadge } from '@/components/ui/demo-badge';
+import { EmptyState } from '@/components/ui/empty-state';
 import { InfoStrip } from '@/components/ui/modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Tag } from '@/components/ui/tag';
@@ -910,6 +913,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     rowsBySection.today.length === 0 &&
     rowsBySection.upcoming.length === 0 &&
     data.visits.length === 0;
+  const hasActiveFilters = searchParams.has('escopo');
 
   const updateQuery = useCallback(
     (values: { escopo?: string | null; tarefa?: string | null }) => {
@@ -1108,7 +1112,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
             />
           ) : null}
           <Button onClick={() => openNewTask()} type="button" iconLeft={Plus}>
-            Nova tarefa
+            {ptBR.tasks.newTask}
           </Button>
         </div>
       </header>
@@ -1142,11 +1146,38 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         data-layout-scroll
       >
         {showEmpty ? (
-          <div className="flex min-h-[240px] items-center justify-center rounded-card border border-dashed border-fio bg-branco px-6 text-center">
-            <p className="text-[15px] font-medium text-texto2">
-              Nada para hoje. Bom trabalho!
-            </p>
-          </div>
+          <EmptyState
+            action={
+              hasActiveFilters ? (
+                <Button
+                  onClick={() => updateQuery({ escopo: null, tarefa: null })}
+                  variant="secondary"
+                >
+                  {ptBR.tasks.emptyStates.clearFilters}
+                </Button>
+              ) : (
+                <Button
+                  iconLeft={Plus}
+                  onClick={() => openNewTask()}
+                  type="button"
+                >
+                  {ptBR.tasks.newTask}
+                </Button>
+              )
+            }
+            className="min-h-[240px] rounded-card border border-dashed border-fio bg-branco"
+            description={
+              hasActiveFilters
+                ? ptBR.tasks.emptyStates.noResultsDescription
+                : ptBR.tasks.emptyStates.noTasksDescription
+            }
+            icon={hasActiveFilters ? SearchX : CircleCheck}
+            title={
+              hasActiveFilters
+                ? ptBR.tasks.emptyStates.noResultsTitle
+                : ptBR.tasks.emptyStates.noTasksTitle
+            }
+          />
         ) : null}
 
         {rowsBySection.overdue.length > 0 ? (

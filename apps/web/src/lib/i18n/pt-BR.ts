@@ -16,6 +16,15 @@ export const ptBR = {
     ajustes: 'Ajustes',
   },
   tasks: {
+    newTask: 'Nova tarefa',
+    emptyStates: {
+      noTasksTitle: 'Nada para hoje',
+      noTasksDescription: 'Nenhuma tarefa pendente. Bom trabalho!',
+      noResultsTitle: 'Nenhuma tarefa encontrada',
+      noResultsDescription:
+        'Nenhuma tarefa corresponde aos filtros selecionados.',
+      clearFilters: 'Limpar filtros',
+    },
     scope: {
       ariaLabel: 'Escopo das tarefas',
       mine: 'Minhas',
@@ -85,8 +94,13 @@ export const ptBR = {
       preSales: 'Pré-vendas',
       sales: 'Vendas',
     },
+    emptyState: {
+      title: 'Nenhum lead',
+      description: 'Arraste um card para cá.',
+    },
   },
   devUi: {
+    compactEmptyState: 'Compacto · Pipeline',
     segmentedControl: {
       ariaLabel: 'Período de exemplo',
       hoverAriaLabel: 'Período de exemplo em hover',
@@ -319,13 +333,24 @@ export const ptBR = {
     inboxSalesSuccess: 'Conversa movida para Vendas.',
     addFilter: '+ Filtro',
     removeFilter: 'Remover filtro',
+    clearFilters: 'Limpar filtros',
     stage: 'Etapa',
     assignee: 'Responsável',
     source: 'Origem',
     noAssignee: 'Sem responsável',
     outsidePipeline: 'Fora do funil',
     selectConversation: 'Selecione uma conversa',
+    selectConversationDescription:
+      'Escolha uma conversa na lista para ver as mensagens e responder.',
     noConversations: 'Nenhuma conversa encontrada.',
+    emptyStates: {
+      noResultsTitle: 'Nenhuma conversa encontrada',
+      noResultsDescription: 'Tente outra busca ou limpe os filtros.',
+      noConversationsTitle: 'Nenhuma conversa ainda',
+      noConversationsDescription:
+        'As conversas do WhatsApp aparecem aqui assim que chegarem.',
+      whatsappConnection: 'Ver conexão do WhatsApp',
+    },
     noMessages: 'Nenhuma mensagem ainda.',
     loadError: 'Não foi possível carregar as conversas.',
     assistedSend: {
@@ -1698,6 +1723,7 @@ export const ptBR = {
   },
   contacts: {
     title: 'Contatos',
+    exportEmptyTooltip: 'Nenhum contato para exportar.',
     createSubmit: 'Criar contato',
     description: 'Gerencie os contatos e acompanhe o histórico de atendimento.',
     created: 'Contato criado.',

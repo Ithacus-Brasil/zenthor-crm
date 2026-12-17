@@ -112,6 +112,7 @@ export default async function ConversationPage({
       currentUserId={user.id}
       currentUserName={user.fullName}
       currentUserRoleKey={user.roleKey}
+      canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
       filters={filters}
       hasMoreMessages={messagePage?.hasMore ?? false}
       hasMoreRows={data.hasMore}

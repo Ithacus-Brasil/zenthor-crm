@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
 import { SavedListActionsMenu } from '@/components/contacts/saved-list-actions-menu';
+import { ExportCsvButton } from '@/components/contacts/export-csv-button';
 import { PageHeader } from '@/components/app/page-header';
 import {
   AssistedSendDialog,
@@ -210,11 +211,12 @@ export function SavedListDetailClient({
         actions={
           <>
             {canExport ? (
-              <Button asChild variant="secondary">
-                <Link href={`/contatos/listas/${listId}/exportar`}>
-                  {ptBR.contacts.savedListPage.exportCsv}
-                </Link>
-              </Button>
+              <ExportCsvButton
+                disabledDescription={ptBR.contacts.exportEmptyTooltip}
+                href={`/contatos/listas/${listId}/exportar`}
+                label={ptBR.contacts.savedListPage.exportCsv}
+                rowCount={count}
+              />
             ) : null}
             <Button onClick={() => setDialogOpen(true)} type="button">
               {ptBR.contacts.assistedSend.trigger}

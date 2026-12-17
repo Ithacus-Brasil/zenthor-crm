@@ -91,6 +91,19 @@ function props(
 }
 
 describe('SavedListDetailClient assisted-send selection', () => {
+  it('disables CSV export when the saved list has no contacts', () => {
+    render(<SavedListDetailClient {...props(1, [])} canExport count={0} />);
+
+    expect(screen.getByRole('button', { name: 'Exportar CSV' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.queryByRole('link', { name: 'Exportar CSV' })).toBeNull();
+    expect(
+      screen.getByText('Nenhum contato corresponde aos filtros desta lista.'),
+    ).not.toBeNull();
+  });
+
   it('selects only the current page and opens assisted send for every viewer', async () => {
     render(<SavedListDetailClient {...props()} />);
 

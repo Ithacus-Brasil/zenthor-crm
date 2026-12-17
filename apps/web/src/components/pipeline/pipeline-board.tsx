@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, X, XCircle } from 'lucide-react';
+import { Inbox, Plus, Search, X, XCircle } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -17,6 +17,7 @@ import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { WonDialog } from '@/components/pipeline/won-dialog';
 import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { LeadCard } from '@/components/ui/lead-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -595,9 +596,13 @@ export function PipelineBoard({
                   />
                 ))}
                 {stageCards.length === 0 ? (
-                  <p className="px-1 py-3 text-meta text-texto2">
-                    Nenhum negócio nesta etapa
-                  </p>
+                  <EmptyState
+                    className="flex-1 rounded-control border border-dashed border-fio bg-branco"
+                    description={ptBR.pipeline.emptyState.description}
+                    icon={Inbox}
+                    size="compact"
+                    title={ptBR.pipeline.emptyState.title}
+                  />
                 ) : null}
                 {remaining > 0 ? (
                   <button
@@ -650,27 +655,37 @@ export function PipelineBoard({
               <h2 className="text-label">Ganho</h2>
               <span className="text-meta text-texto2">{wonCards.length}</span>
             </header>
-            <div className="flex flex-col gap-2">
-              {wonCards.map((card) => (
-                <LeadCard
-                  assigneeKind={
-                    card.assigneeKind === 'ai'
-                      ? 'ai'
-                      : card.assigneeKind === 'user'
-                        ? 'user'
-                        : 'none'
-                  }
-                  assigneeName={card.assigneeName}
-                  contactId={card.id}
-                  conversationId={card.conversation?.id}
-                  key={card.id}
-                  isDemo={card.isDemo}
-                  model={card.model}
-                  name={card.name}
-                  source={card.sourceLabel}
-                  wonDateLabel={card.wonDateLabel}
+            <div className="flex flex-1 flex-col gap-2">
+              {wonCards.length > 0 ? (
+                wonCards.map((card) => (
+                  <LeadCard
+                    assigneeKind={
+                      card.assigneeKind === 'ai'
+                        ? 'ai'
+                        : card.assigneeKind === 'user'
+                          ? 'user'
+                          : 'none'
+                    }
+                    assigneeName={card.assigneeName}
+                    contactId={card.id}
+                    conversationId={card.conversation?.id}
+                    key={card.id}
+                    isDemo={card.isDemo}
+                    model={card.model}
+                    name={card.name}
+                    source={card.sourceLabel}
+                    wonDateLabel={card.wonDateLabel}
+                  />
+                ))
+              ) : (
+                <EmptyState
+                  className="flex-1 rounded-control border border-dashed border-fio bg-branco"
+                  description={ptBR.pipeline.emptyState.description}
+                  icon={Inbox}
+                  size="compact"
+                  title={ptBR.pipeline.emptyState.title}
                 />
-              ))}
+              )}
             </div>
           </section>
         ) : null}

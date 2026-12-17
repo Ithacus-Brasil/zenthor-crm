@@ -188,6 +188,40 @@ beforeEach(() => {
 });
 
 describe('PipelineBoard', () => {
+  it('renders compact empty states without removing a lead column drop target', async () => {
+    mocks.move.mockResolvedValue({ ok: true });
+    renderBoard();
+
+    const emptyStage = screen.getByRole('region', { name: 'Qualificado' });
+    const emptyState = emptyStage.querySelector(
+      '[data-slot="empty-state"]',
+    ) as HTMLElement;
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    expect(emptyState.dataset.size).toBe('compact');
+    expect(
+      screen.getAllByRole('heading', { name: 'Nenhum lead' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('Arraste um card para cá.').length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(emptyStage, { dataTransfer });
+
+    await waitFor(() =>
+      expect(mocks.move).toHaveBeenCalledWith(contactId, 'stage-qualified'),
+    );
+  });
+
   it('keeps filters in the header and uses the compact summary and neutral columns', () => {
     renderBoard();
 

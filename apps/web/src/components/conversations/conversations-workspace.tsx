@@ -1,11 +1,13 @@
 'use client';
 
+import { MessageSquare } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { completeTaskFromConversationAction } from '@/app/(app)/tarefas/actions';
 import { ConversationFiltersToolbar } from '@/components/conversations/conversation-filters';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { ContactPanel } from '@/components/conversations/contact-panel';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   ConversationThread,
   type ConversationMessageView,
@@ -81,6 +83,7 @@ type ConversationsWorkspaceProps = {
   currentUserName: string;
   currentUserRoleKey: string;
   canReassign: boolean;
+  canManageWhatsApp: boolean;
   storeName: string | null;
   rows: ConversationListRow[];
   hasMoreRows: boolean;
@@ -351,6 +354,7 @@ export function ConversationsWorkspace({
   currentUserName,
   currentUserRoleKey,
   canReassign,
+  canManageWhatsApp,
   storeName,
   rows: initialRows,
   hasMoreRows: initialHasMoreRows,
@@ -1665,7 +1669,13 @@ export function ConversationsWorkspace({
       : null;
 
   return (
-    <div className="grid h-full min-h-0 min-w-0 grid-cols-[360px_minmax(0,1fr)_300px] overflow-hidden bg-fundo">
+    <div
+      className={`grid h-full min-h-0 min-w-0 overflow-hidden bg-fundo ${
+        activeConversation
+          ? 'grid-cols-[360px_minmax(0,1fr)_300px]'
+          : 'grid-cols-[360px_minmax(0,1fr)]'
+      }`}
+    >
       <aside
         aria-label={ptBR.conversations.title}
         className="flex h-full min-h-0 min-w-0 flex-col border-r border-fio bg-branco"
@@ -1702,6 +1712,8 @@ export function ConversationsWorkspace({
           }}
         >
           <ConversationList
+            canManageWhatsApp={canManageWhatsApp}
+            filters={filters}
             lastMessageAudioDurationS={lastMessageAudioDurationS}
             now={now}
             rows={rows}
@@ -1762,9 +1774,12 @@ export function ConversationsWorkspace({
             taskDraft={assistedTask}
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-fundo text-[13px] text-texto2">
-            {ptBR.conversations.selectConversation}
-          </div>
+          <EmptyState
+            className="h-full bg-fundo"
+            description={ptBR.conversations.selectConversationDescription}
+            icon={MessageSquare}
+            title={ptBR.conversations.selectConversation}
+          />
         )}
         {messageLoadError ? (
           <p className="sr-only" role="alert">
@@ -1773,26 +1788,26 @@ export function ConversationsWorkspace({
         ) : null}
       </div>
 
-      <ContactPanel
-        canReassign={canReassign}
-        conversation={activeConversation ?? null}
-        currentUserRoleKey={currentUserRoleKey}
-        currentUserId={visitDialogData.currentUserId}
-        scheduledVisit={selectedVisit}
-        visitDialogData={visitDialogData}
-        onContactUpdated={() =>
-          activeConversation
-            ? void refreshConversation(activeConversation.id).catch(() =>
-                setLoadError(true),
-              )
-            : undefined
-        }
-        profiles={profiles}
-        products={products}
-        lostReasons={lostReasons}
-        stages={stages}
-        tags={tags}
-      />
+      {activeConversation ? (
+        <ContactPanel
+          canReassign={canReassign}
+          conversation={activeConversation}
+          currentUserRoleKey={currentUserRoleKey}
+          currentUserId={visitDialogData.currentUserId}
+          scheduledVisit={selectedVisit}
+          visitDialogData={visitDialogData}
+          onContactUpdated={() =>
+            void refreshConversation(activeConversation.id).catch(() =>
+              setLoadError(true),
+            )
+          }
+          profiles={profiles}
+          products={products}
+          lostReasons={lostReasons}
+          stages={stages}
+          tags={tags}
+        />
+      ) : null}
     </div>
   );
 }

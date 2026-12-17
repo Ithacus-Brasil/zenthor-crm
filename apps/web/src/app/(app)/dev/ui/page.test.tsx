@@ -80,6 +80,7 @@ describe('/dev/ui', () => {
       'Modal · §1.3',
       'Toast · §1.8',
       'Empty state · §1.8',
+      ptBR.devUi.compactEmptyState,
       'Sidebar item · §1.2',
       'Skeleton · §1.8',
       'Tooltip · §1.2',

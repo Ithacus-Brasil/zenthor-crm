@@ -14,6 +14,7 @@ import type {
 } from '@/components/contacts/contact-filter-toolbar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ExportCsvButton } from '@/components/contacts/export-csv-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TablePagination } from '@/components/ui/table-pagination';
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -418,11 +419,12 @@ export default async function ContactsPage({
         actions={
           <>
             {user.permissions.includes('contacts.export') ? (
-              <Button asChild variant="secondary">
-                <Link href={exportHref(filters)}>
-                  {ptBR.contacts.exportCsv}
-                </Link>
-              </Button>
+              <ExportCsvButton
+                disabledDescription={ptBR.contacts.exportEmptyTooltip}
+                href={exportHref(filters)}
+                label={ptBR.contacts.exportCsv}
+                rowCount={count}
+              />
             ) : null}
             <Button asChild>
               <Link href="/contatos/novo">{ptBR.contacts.newContact}</Link>

@@ -6,6 +6,7 @@ import {
   Box,
   CalendarDays,
   CheckCheck,
+  Inbox,
   KeyRound,
   LogOut,
   MessageCircle,
@@ -1255,6 +1256,21 @@ function EmptyStateGallery() {
               description={ptBR.inventory.emptyStates.noResultsDescription}
               icon={SearchX}
               title={ptBR.inventory.emptyStates.noResultsTitle}
+            />
+          </div>
+        </StateCard>
+        <StateCard label={ptBR.devUi.compactEmptyState}>
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                <Button size="sm" variant="secondary">
+                  {ptBR.contacts.clearFilters}
+                </Button>
+              }
+              description={ptBR.pipeline.emptyState.description}
+              icon={Inbox}
+              size="compact"
+              title={ptBR.pipeline.emptyState.title}
             />
           </div>
         </StateCard>

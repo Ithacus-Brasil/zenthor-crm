@@ -7,6 +7,7 @@ type EmptyStateProps = {
   className?: string;
   description: string;
   icon: LucideIcon;
+  size?: 'default' | 'compact';
   title: string;
 };
 
@@ -15,20 +16,45 @@ function EmptyState({
   className,
   description,
   icon: Icon,
+  size = 'default',
   title,
 }: EmptyStateProps) {
+  const compact = size === 'compact';
+
   return (
     <div
       className={cn(
-        'flex w-full flex-col items-center justify-center px-6 py-12 text-center',
+        'flex w-full flex-col items-center justify-center text-center',
+        compact ? 'px-4 py-4' : 'px-6 py-12',
         className,
       )}
+      data-size={size}
       data-slot="empty-state"
     >
-      <Icon aria-hidden="true" className="text-texto2" size={32} />
-      <h2 className="mt-4 text-section-title text-marinho">{title}</h2>
-      <p className="mt-2 max-w-105 text-body text-texto2">{description}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+      <Icon
+        aria-hidden="true"
+        className="text-texto2"
+        size={compact ? 20 : 32}
+      />
+      <h2
+        className={cn(
+          'text-marinho',
+          compact ? 'mt-2 text-label' : 'mt-4 text-section-title',
+        )}
+      >
+        {title}
+      </h2>
+      <p
+        className={cn(
+          'max-w-105 text-texto2',
+          compact ? 'mt-1 text-meta' : 'mt-2 text-body',
+        )}
+      >
+        {description}
+      </p>
+      {action ? (
+        <div className={compact ? 'mt-3' : 'mt-4'}>{action}</div>
+      ) : null}
     </div>
   );
 }

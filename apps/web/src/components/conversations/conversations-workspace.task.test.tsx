@@ -148,7 +148,14 @@ vi.mock('@/components/conversations/conversation-list', () => ({
 }));
 
 vi.mock('@/components/conversations/contact-panel', () => ({
-  ContactPanel: () => null,
+  ContactPanel: ({
+    conversation,
+  }: {
+    conversation: ConversationListRow | null;
+  }) =>
+    conversation
+      ? createElement('aside', { 'aria-label': 'Dados do contato' })
+      : createElement('aside', { 'aria-label': 'Painel de contato vazio' }),
 }));
 
 vi.mock('@/components/conversations/conversation-thread', () => ({
@@ -277,7 +284,10 @@ const taskDraft: TaskSendDraft = {
   optedOut: false,
 };
 
-function renderWorkspace(draft: TaskSendDraft | null = taskDraft) {
+function renderWorkspace(
+  draft: TaskSendDraft | null = taskDraft,
+  selectedConversation: ConversationListRow | null = conversation,
+) {
   vi.stubGlobal('crypto', { randomUUID: () => 'client-1' });
   return render(
     <ConversationsWorkspace
@@ -285,6 +295,7 @@ function renderWorkspace(draft: TaskSendDraft | null = taskDraft) {
       currentUserId="seller-1"
       currentUserName="Eduardo Ferreira"
       currentUserRoleKey="seller"
+      canManageWhatsApp={false}
       filters={{ f: 'all', inbox: 'sales' }}
       hasMoreMessages={false}
       hasMoreRows={false}
@@ -297,7 +308,7 @@ function renderWorkspace(draft: TaskSendDraft | null = taskDraft) {
       profiles={[]}
       rowCursor={null}
       rows={[conversation]}
-      selectedConversation={conversation}
+      selectedConversation={selectedConversation}
       selectedVisit={null}
       stages={[]}
       storeName="Zenthor EV"
@@ -323,6 +334,35 @@ afterEach(() => {
 });
 
 describe('ConversationsWorkspace assisted task send', () => {
+  it('shows the middle empty state and hides the right panel without a selection', () => {
+    const { container } = renderWorkspace(null, null);
+
+    expect(
+      screen.getByRole('heading', {
+        name: ptBR.conversations.selectConversation,
+      }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(ptBR.conversations.selectConversationDescription),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('complementary', { name: 'Dados do contato' }),
+    ).toBeNull();
+    expect(container.firstElementChild?.className).toContain(
+      'grid-cols-[360px_minmax(0,1fr)]',
+    );
+    expect(container.firstElementChild?.className).not.toContain('300px');
+  });
+
+  it('shows the right panel when a conversation is selected', () => {
+    const { container } = renderWorkspace(null);
+
+    expect(
+      screen.getByRole('complementary', { name: 'Dados do contato' }),
+    ).not.toBeNull();
+    expect(container.firstElementChild?.className).toContain('300px');
+  });
+
   it('marks a run item sent only after persistence and advances on a click', async () => {
     const user = userEvent.setup();
     mocks.search = '?envio=run-1';

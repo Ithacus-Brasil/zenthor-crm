@@ -184,6 +184,42 @@ afterEach(() => {
 });
 
 describe('TasksClient', () => {
+  it('shows the no-tasks state and opens the existing task dialog', async () => {
+    const user = userEvent.setup();
+    render(<TasksClient data={makeData({ tasks: [], visits: [] })} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Nada para hoje' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Nenhuma tarefa pendente. Bom trabalho!'),
+    ).not.toBeNull();
+
+    const emptyState = screen.getByRole('heading', {
+      name: 'Nada para hoje',
+    }).parentElement;
+    await user.click(emptyState!.querySelector('button') as HTMLButtonElement);
+
+    expect(screen.getByTestId('task-dialog').textContent).toBe('Nova tarefa');
+  });
+
+  it('shows the filtered no-results state with a clear-filters action', async () => {
+    const user = userEvent.setup();
+    navigation.search = '?escopo=minhas';
+    render(<TasksClient data={makeData({ tasks: [], visits: [] })} />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Nenhuma tarefa encontrada' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Nenhuma tarefa corresponde aos filtros selecionados.'),
+    ).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+
+    expect(push).toHaveBeenCalledWith('/tarefas');
+  });
+
   it('shows compact counters and pins selected task details to the right', () => {
     const task = makeTask({ isFinalCadenceStep: true });
     navigation.search = `?tarefa=${task.id}`;

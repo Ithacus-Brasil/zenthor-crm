@@ -44,6 +44,8 @@ describe('ConversationList', () => {
   it('shows an audio duration and omits an empty stage', () => {
     const { container } = render(
       <ConversationList
+        canManageWhatsApp={false}
+        filters={{ f: 'all', inbox: 'sales' }}
         lastMessageAudioDurationS={3}
         now={Date.now()}
         rows={[conversation]}
@@ -57,5 +59,61 @@ describe('ConversationList', () => {
     const icon = container.querySelector('svg[aria-hidden="true"]');
     expect(icon?.getAttribute('width')).toBe('14');
     expect(icon?.getAttribute('class')).toContain('text-texto2');
+  });
+
+  it('shows the filtered empty state with a clear-filters action', () => {
+    render(
+      <ConversationList
+        canManageWhatsApp
+        filters={{ f: 'all', inbox: 'sales', q: 'sem resultado' }}
+        now={Date.now()}
+        rows={[]}
+        selectedId={null}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Nenhuma conversa encontrada' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Tente outra busca ou limpe os filtros.'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Limpar filtros' }).getAttribute('href'),
+    ).toBe('/conversas');
+    expect(
+      screen.queryByRole('link', { name: 'Ver conexão do WhatsApp' }),
+    ).toBeNull();
+  });
+
+  it('offers WhatsApp settings only when the user can manage WhatsApp', () => {
+    const renderEmpty = (canManageWhatsApp: boolean) =>
+      render(
+        <ConversationList
+          canManageWhatsApp={canManageWhatsApp}
+          filters={{ f: 'all', inbox: 'sales' }}
+          now={Date.now()}
+          rows={[]}
+          selectedId={null}
+        />,
+      );
+
+    const { unmount } = renderEmpty(true);
+
+    expect(
+      screen.getByRole('heading', { name: 'Nenhuma conversa ainda' }),
+    ).not.toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Ver conexão do WhatsApp' })
+        .getAttribute('href'),
+    ).toBe('/ajustes/whatsapp');
+
+    unmount();
+    renderEmpty(false);
+
+    expect(
+      screen.queryByRole('link', { name: 'Ver conexão do WhatsApp' }),
+    ).toBeNull();
   });
 });
