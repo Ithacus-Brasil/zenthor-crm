@@ -196,6 +196,10 @@ describe('PipelineBoard', () => {
     const emptyState = emptyStage.querySelector(
       '[data-slot="empty-state"]',
     ) as HTMLElement;
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    const wonEmptyState = wonStage.querySelector(
+      '[data-slot="empty-state"]',
+    ) as HTMLElement;
     const card = screen
       .getByRole('link', { name: /Ana Costa/ })
       .closest('[data-slot="lead-card"]');
@@ -207,6 +211,9 @@ describe('PipelineBoard', () => {
     };
 
     expect(emptyState.dataset.size).toBe('compact');
+    expect(emptyState.className).not.toContain('flex-1');
+    expect(emptyStage.className).toContain('min-h-[26rem]');
+    expect(wonEmptyState.className).not.toContain('flex-1');
     expect(
       screen.getAllByRole('heading', { name: 'Nenhum lead' }).length,
     ).toBeGreaterThan(0);

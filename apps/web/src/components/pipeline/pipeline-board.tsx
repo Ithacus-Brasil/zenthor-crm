@@ -597,7 +597,7 @@ export function PipelineBoard({
                 ))}
                 {stageCards.length === 0 ? (
                   <EmptyState
-                    className="flex-1 rounded-control border border-dashed border-fio bg-branco"
+                    className="rounded-control border border-dashed border-fio bg-branco"
                     description={ptBR.pipeline.emptyState.description}
                     icon={Inbox}
                     size="compact"
@@ -679,7 +679,7 @@ export function PipelineBoard({
                 ))
               ) : (
                 <EmptyState
-                  className="flex-1 rounded-control border border-dashed border-fio bg-branco"
+                  className="rounded-control border border-dashed border-fio bg-branco"
                   description={ptBR.pipeline.emptyState.description}
                   icon={Inbox}
                   size="compact"
