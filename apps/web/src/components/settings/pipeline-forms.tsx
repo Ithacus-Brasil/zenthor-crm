@@ -144,7 +144,7 @@ function StageRow({
             {...attributes}
             {...listeners}
             aria-label={ptBR.settings.pipeline.reorderLabel(stage.name)}
-            className="shrink-0 cursor-grab text-texto2 focus-visible:outline-none focus-visible:shadow-focus active:cursor-grabbing"
+            className="shrink-0 cursor-grab touch-none text-texto2 focus-visible:outline-none focus-visible:shadow-focus active:cursor-grabbing"
             disabled={busy}
             ref={setActivatorNodeRef}
             type="button"

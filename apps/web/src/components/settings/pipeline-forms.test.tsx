@@ -182,14 +182,11 @@ describe('PipelineSettings sortable stages', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Reordenar Novo lead' }),
-    ).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'Reordenar Novo lead' })
-        .querySelector('svg')
-        ?.getAttribute('width'),
-    ).toBe('16');
+    const handle = screen.getByRole('button', {
+      name: 'Reordenar Novo lead',
+    });
+    expect(handle).toBeTruthy();
+    expect(handle.classList.contains('touch-none')).toBe(true);
+    expect(handle.querySelector('svg')?.getAttribute('width')).toBe('16');
   });
 });
