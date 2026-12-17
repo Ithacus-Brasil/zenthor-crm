@@ -37,7 +37,7 @@ const earlyVisit = {
   contact_id: 'contact-early',
   seller_id: 'seller-1',
   product_id: null,
-  starts_at: '2026-12-14T10:00:00.000Z',
+  starts_at: '2026-12-14T12:00:00.000Z',
   duration_min: 60,
   status: 'scheduled',
   confirmed_at: null,
@@ -61,7 +61,7 @@ const lateVisit = {
   ...earlyVisit,
   id: 'visit-late',
   contact_id: 'contact-late',
-  starts_at: '2026-12-15T23:30:00.000Z',
+  starts_at: '2026-12-19T18:30:00.000Z',
   contact: {
     ...earlyVisit.contact,
     id: 'contact-late',
@@ -82,6 +82,7 @@ describe('AgendaGrid month actions', () => {
   it('reveals add-visit actions on hover or focus while keeping them focusable', () => {
     render(
       <AgendaGrid
+        availableHeight={646}
         data={data}
         onJumpToDay={vi.fn()}
         onOpenVisit={vi.fn()}
@@ -103,13 +104,14 @@ describe('AgendaGrid month actions', () => {
 });
 
 describe('AgendaGrid time bounds', () => {
-  it('renders and opens an out-of-hours visit above a later-opening day', () => {
+  it('uses opening-hour bounds and the computed scale for visit positions', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
     const onOpenVisit = vi.fn();
 
     render(
       <AgendaGrid
+        availableHeight={646}
         data={weekData([earlyVisit])}
         onJumpToDay={vi.fn()}
         onOpenVisit={onOpenVisit}
@@ -117,9 +119,9 @@ describe('AgendaGrid time bounds', () => {
       />,
     );
 
-    const visitButton = screen.getByRole('button', { name: 'Early visit, 7h' });
-    expect(screen.getByText('7h')).not.toBeNull();
-    expect(visitButton.style.top).toBe('0px');
+    const visitButton = screen.getByRole('button', { name: 'Early visit, 9h' });
+    expect(screen.getByText('8h')).not.toBeNull();
+    expect(visitButton.style.top).toBe('60px');
     fireEvent.click(visitButton);
     expect(onOpenVisit).toHaveBeenCalledWith(earlyVisit);
   });
@@ -130,6 +132,7 @@ describe('AgendaGrid time bounds', () => {
     const onSchedule = vi.fn();
     const { container } = render(
       <AgendaGrid
+        availableHeight={646}
         data={weekData([earlyVisit, lateVisit])}
         onJumpToDay={vi.fn()}
         onOpenVisit={vi.fn()}
@@ -138,19 +141,25 @@ describe('AgendaGrid time bounds', () => {
     );
 
     const tuesday = container.querySelector('[data-agenda-day="2026-12-15"]');
-    const closedRanges = tuesday?.querySelectorAll(
+    const tuesdayClosedRanges = tuesday?.querySelectorAll(
       '[aria-label="Loja fechada"]',
     );
-    const beforeOpenShade = closedRanges?.[0] as HTMLElement | undefined;
-    const afterCloseShade = closedRanges?.[1] as HTMLElement | undefined;
-    expect(closedRanges).toHaveLength(2);
+    const beforeOpenShade = tuesdayClosedRanges?.[0] as HTMLElement | undefined;
+    expect(tuesdayClosedRanges).toHaveLength(1);
     expect(beforeOpenShade?.className).toContain('pointer-events-none');
     expect(beforeOpenShade?.style.top).toBe('0px');
-    expect(beforeOpenShade?.style.height).toBe('192px');
-    expect(afterCloseShade?.style.top).toBe('704px');
-    expect(afterCloseShade?.style.height).toBe('256px');
+    expect(beforeOpenShade?.style.height).toBe('120px');
 
-    fireEvent.click(closedRanges![0]!);
+    const saturday = container.querySelector('[data-agenda-day="2026-12-19"]');
+    const saturdayClosedRanges = saturday?.querySelectorAll(
+      '[aria-label="Loja fechada"]',
+    );
+    const afterCloseShade = saturdayClosedRanges?.[0] as
+      HTMLElement | undefined;
+    expect(saturdayClosedRanges).toHaveLength(1);
+    expect(afterCloseShade?.style.top).toBe('240px');
+    expect(afterCloseShade?.style.height).toBe('360px');
+    fireEvent.click(beforeOpenShade!);
     expect(onSchedule).not.toHaveBeenCalled();
     const openSlot = tuesday?.querySelector(
       'button[aria-label="Agendar visita 10h"]',

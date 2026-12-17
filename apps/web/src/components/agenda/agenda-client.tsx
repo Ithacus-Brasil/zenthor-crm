@@ -53,12 +53,28 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
+  const gridAreaRef = useRef<HTMLDivElement>(null);
+  const [gridAreaHeight, setGridAreaHeight] = useState(0);
   const [visitDialog, setVisitDialog] = useState<VisitDialogState>(null);
   const [selectedVisit, setSelectedVisit] = useState<AgendaVisit | null>(null);
   const dialogOpenRef = useRef(false);
   const refreshQueued = useRef(false);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   dialogOpenRef.current = visitDialog !== null || selectedVisit !== null;
+
+  useEffect(() => {
+    const gridArea = gridAreaRef.current;
+    if (!gridArea) return;
+
+    const measureHeight = () => setGridAreaHeight(gridArea.clientHeight);
+    measureHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(measureHeight);
+    observer.observe(gridArea);
+
+    return () => observer.disconnect();
+  }, []);
 
   const scheduleRefresh = useCallback(() => {
     if (dialogOpenRef.current) {
@@ -234,8 +250,9 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
         </span>
       </div>
 
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1" ref={gridAreaRef}>
         <AgendaGrid
+          availableHeight={gridAreaHeight}
           data={data}
           onJumpToDay={(date) => navigate({ date, view: 'day' })}
           onOpenVisit={setSelectedVisit}

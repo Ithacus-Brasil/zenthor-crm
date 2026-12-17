@@ -11,6 +11,7 @@ import {
   monthColumnWidths,
   parseAgendaUrlState,
   timeGridBounds,
+  timeGridSizing,
   visitAppearance,
 } from './calendar';
 import type { AgendaHoliday } from './calendar';
@@ -85,26 +86,32 @@ describe('agenda calendar ranges', () => {
     });
   });
 
-  it('extends time-grid bounds to openings and visits outside business hours', () => {
+  it('uses the earliest opening and latest closing across visible days', () => {
     const mixedOpeningHours = hours.map((day) =>
       day.weekday === 2 ? { ...day, opensAt: '10:00' as const } : day,
     );
     const days = buildWeekDays('2026-12-14', mixedOpeningHours, []);
+    const closedHours = hours.map((day) => ({
+      ...day,
+      closed: true,
+      opensAt: null,
+      closesAt: null,
+    }));
+    const closedDays = buildWeekDays('2026-12-14', closedHours, []);
 
-    expect(
-      timeGridBounds(days, [
-        {
-          id: 'early',
-          startsAt: '2026-12-14T10:00:00.000Z',
-          durationMin: 60,
-        },
-        {
-          id: 'late',
-          startsAt: '2026-12-15T23:30:00.000Z',
-          durationMin: 60,
-        },
-      ]),
-    ).toEqual({ startHour: 7, endHour: 22 });
+    expect(timeGridBounds(days)).toEqual({ startHour: 8, endHour: 18 });
+    expect(timeGridBounds(closedDays)).toEqual({ startHour: 8, endHour: 18 });
+  });
+
+  it('fits the hour scale to available height with a 40px minimum', () => {
+    expect(timeGridSizing(646, 10)).toEqual({
+      height: 646,
+      pixelsPerHour: 60,
+    });
+    expect(timeGridSizing(400, 10)).toEqual({
+      height: 446,
+      pixelsPerHour: 40,
+    });
   });
 
   it('builds a Monday-first month grid including adjacent dates', () => {

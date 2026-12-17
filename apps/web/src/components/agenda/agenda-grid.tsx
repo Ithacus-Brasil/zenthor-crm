@@ -15,6 +15,7 @@ import {
   layoutVisitOverlaps,
   monthColumnWidths,
   timeGridBounds,
+  timeGridSizing,
   visitAppearance,
 } from '@/lib/agenda/calendar';
 import type {
@@ -25,9 +26,8 @@ import type {
 import type { AgendaPageData, AgendaVisit } from '@/lib/agenda/page-data';
 import { cn } from '@/lib/utils';
 
-const PIXELS_PER_HOUR = 64;
-
 type AgendaGridProps = {
+  availableHeight: number;
   data: AgendaPageData;
   onJumpToDay: (date: string) => void;
   onOpenVisit: (visit: AgendaVisit) => void;
@@ -75,22 +75,24 @@ function appearanceClass(visit: AgendaVisit) {
 
 function HourLabels({
   endHour,
+  pixelsPerHour,
   startHour,
 }: {
   endHour: number;
+  pixelsPerHour: number;
   startHour: number;
 }) {
   return (
     <div
       aria-hidden="true"
       className="relative border-r border-fio bg-branco text-meta text-texto2"
-      style={{ height: (endHour - startHour) * PIXELS_PER_HOUR }}
+      style={{ height: (endHour - startHour) * pixelsPerHour }}
     >
       {Array.from({ length: endHour - startHour }, (_, index) => (
         <span
           className="absolute left-2"
           key={index}
-          style={{ top: index * PIXELS_PER_HOUR + 5 }}
+          style={{ top: index * pixelsPerHour + 5 }}
         >
           {startHour + index}h
         </span>
@@ -105,6 +107,7 @@ function GridDayColumn({
   endHour,
   onOpenVisit,
   onSchedule,
+  pixelsPerHour,
   startHour,
   visits,
   view,
@@ -114,13 +117,14 @@ function GridDayColumn({
   endHour: number;
   onOpenVisit: (visit: AgendaVisit) => void;
   onSchedule: (date: string, time?: string) => void;
+  pixelsPerHour: number;
   startHour: number;
   visits: AgendaVisit[];
   view: AgendaView;
 }) {
   const gridStart = startHour * 60;
   const gridEnd = endHour * 60;
-  const height = (endHour - startHour) * PIXELS_PER_HOUR;
+  const height = (endHour - startHour) * pixelsPerHour;
   const closedRanges: { top: number; height: number; label: string }[] = [];
 
   if (day.holidayLabel) {
@@ -138,15 +142,15 @@ function GridDayColumn({
     if (beforeOpenEnd > gridStart) {
       closedRanges.push({
         top: 0,
-        height: ((beforeOpenEnd - gridStart) / 60) * PIXELS_PER_HOUR,
+        height: ((beforeOpenEnd - gridStart) / 60) * pixelsPerHour,
         label: 'Loja fechada',
       });
     }
     const afterCloseStart = Math.max(closeAt, gridStart);
     if (afterCloseStart < gridEnd) {
       closedRanges.push({
-        top: ((afterCloseStart - gridStart) / 60) * PIXELS_PER_HOUR,
-        height: ((gridEnd - afterCloseStart) / 60) * PIXELS_PER_HOUR,
+        top: ((afterCloseStart - gridStart) / 60) * pixelsPerHour,
+        height: ((gridEnd - afterCloseStart) / 60) * pixelsPerHour,
         label: 'Loja fechada',
       });
     }
@@ -171,7 +175,7 @@ function GridDayColumn({
 
   return (
     <div
-      className="relative min-w-0 border-r border-fio bg-branco"
+      className="relative min-w-0 overflow-hidden border-r border-fio bg-branco"
       data-agenda-day={day.date}
       style={{ height }}
     >
@@ -180,7 +184,7 @@ function GridDayColumn({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 border-t border-fio"
           key={index}
-          style={{ top: index * PIXELS_PER_HOUR }}
+          style={{ top: index * pixelsPerHour }}
         />
       ))}
       {closedRanges.map((range, index) => (
@@ -206,7 +210,7 @@ function GridDayColumn({
         const minute = Number(
           localParts.find((part) => part.type === 'minute')?.value,
         );
-        const top = ((hour * 60 + minute - gridStart) / 60) * PIXELS_PER_HOUR;
+        const top = ((hour * 60 + minute - gridStart) / 60) * pixelsPerHour;
         return (
           <button
             aria-label={`Agendar visita ${formatAgendaTime(slot.startsAt)}`}
@@ -233,7 +237,7 @@ function GridDayColumn({
         const minute = Number(
           timeParts.find((part) => part.type === 'minute')?.value,
         );
-        const top = ((hour * 60 + minute - gridStart) / 60) * PIXELS_PER_HOUR;
+        const top = ((hour * 60 + minute - gridStart) / 60) * pixelsPerHour;
         const left = (position.columnIndex / position.columnCount) * 100;
         const width = 100 / position.columnCount;
 
@@ -248,7 +252,7 @@ function GridDayColumn({
             onClick={() => onOpenVisit(visit)}
             style={{
               top,
-              height: (visit.duration_min / 60) * PIXELS_PER_HOUR,
+              height: (visit.duration_min / 60) * pixelsPerHour,
               left: `calc(${left}% + 3px)`,
               width: `calc(${width}% - 6px)`,
             }}
@@ -276,6 +280,7 @@ function GridDayColumn({
 }
 
 function TimeGrid({
+  availableHeight,
   data,
   days,
   onOpenVisit,
@@ -283,6 +288,7 @@ function TimeGrid({
   view,
   visits,
 }: {
+  availableHeight: number;
   data: AgendaPageData;
   days: AgendaDay[];
   onOpenVisit: (visit: AgendaVisit) => void;
@@ -290,20 +296,19 @@ function TimeGrid({
   view: AgendaView;
   visits: AgendaVisit[];
 }) {
-  const { endHour, startHour } = timeGridBounds(
-    days,
-    visits.map(({ id, starts_at, duration_min }) => ({
-      id,
-      startsAt: starts_at,
-      durationMin: duration_min,
-    })),
+  const { endHour, startHour } = timeGridBounds(days);
+  const { height, pixelsPerHour } = timeGridSizing(
+    availableHeight,
+    endHour - startHour,
   );
   const columns = `56px repeat(${days.length}, minmax(132px, 1fr))`;
 
   return (
     <div
-      className="overflow-auto rounded-card border border-fio bg-branco"
+      className="overflow-x-auto rounded-card border border-fio bg-branco"
+      data-agenda-grid
       data-layout-scroll
+      style={{ height }}
     >
       <div
         className="grid min-w-[720px]"
@@ -332,7 +337,11 @@ function TimeGrid({
             </div>
           );
         })}
-        <HourLabels endHour={endHour} startHour={startHour} />
+        <HourLabels
+          endHour={endHour}
+          pixelsPerHour={pixelsPerHour}
+          startHour={startHour}
+        />
         {days.map((day) => (
           <GridDayColumn
             data={data}
@@ -341,6 +350,7 @@ function TimeGrid({
             key={day.date}
             onOpenVisit={onOpenVisit}
             onSchedule={onSchedule}
+            pixelsPerHour={pixelsPerHour}
             startHour={startHour}
             view={view}
             visits={visits.filter(
@@ -484,6 +494,7 @@ function MonthGrid({
 }
 
 export function AgendaGrid({
+  availableHeight,
   data,
   onJumpToDay,
   onOpenVisit,
@@ -510,6 +521,7 @@ export function AgendaGrid({
     <TimeGrid
       data={data}
       days={days}
+      availableHeight={availableHeight}
       onOpenVisit={onOpenVisit}
       onSchedule={onSchedule}
       view={data.state.view}

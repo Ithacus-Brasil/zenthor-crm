@@ -94,6 +94,9 @@ export const ptBR = {
       preSales: 'Pré-vendas',
       sales: 'Vendas',
     },
+    filtersButton: 'Filtros',
+    filtersPopoverTitle: 'Filtros do pipeline',
+    activeFiltersCount: 'Filtros ativos',
     emptyState: {
       title: 'Nenhum lead',
       description: 'Arraste um card para cá.',

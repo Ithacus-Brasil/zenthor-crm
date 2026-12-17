@@ -318,10 +318,7 @@ export function agendaMinuteOfDay(value: Date | string) {
   return hour * 60 + minute;
 }
 
-export function timeGridBounds(
-  days: AgendaDay[],
-  visits: VisitForLayout[] = [],
-) {
+export function timeGridBounds(days: AgendaDay[]) {
   const windows = days.flatMap((day) =>
     day.window
       ? [
@@ -334,17 +331,27 @@ export function timeGridBounds(
   );
   const opens = windows.map(({ open }) => agendaMinuteOfDay(open));
   const closes = windows.map(({ close }) => agendaMinuteOfDay(close));
-  const visitStarts = visits.map(({ startsAt }) => agendaMinuteOfDay(startsAt));
-  const visitEnds = visits.map(
-    ({ startsAt, durationMin }) => agendaMinuteOfDay(startsAt) + durationMin,
-  );
-  const startMinutes = [...opens, ...visitStarts];
-  const endMinutes = [...closes, ...visitEnds];
-  if (startMinutes.length === 0) return { startHour: 8, endHour: 18 };
+  if (opens.length === 0) return { startHour: 8, endHour: 18 };
   return {
-    startHour: Math.floor(Math.min(...startMinutes) / 60),
-    endHour: Math.ceil(Math.max(...endMinutes) / 60),
+    startHour: Math.floor(Math.min(...opens) / 60),
+    endHour: Math.ceil(Math.max(...closes) / 60),
   };
+}
+
+const MIN_TIME_GRID_PIXELS_PER_HOUR = 40;
+const TIME_GRID_HEADER_AND_BORDER_HEIGHT = 46;
+
+export function timeGridSizing(availableHeight: number, hourCount: number) {
+  const hours = Math.max(1, hourCount);
+  const pixelsPerHour = Math.max(
+    MIN_TIME_GRID_PIXELS_PER_HOUR,
+    Math.floor((availableHeight - TIME_GRID_HEADER_AND_BORDER_HEIGHT) / hours),
+  );
+  const height = Math.max(
+    availableHeight,
+    TIME_GRID_HEADER_AND_BORDER_HEIGHT + hours * pixelsPerHour,
+  );
+  return { height, pixelsPerHour };
 }
 
 export function generateVisitSlots({

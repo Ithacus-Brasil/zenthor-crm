@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PipelineBoard } from './pipeline-board';
@@ -16,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   rescheduleVisit: vi.fn(),
   searchVisitContacts: vi.fn(),
 }));
+
+let resizeObserverCallback: ResizeObserverCallback | null = null;
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh, push: mocks.push }),
@@ -172,14 +175,19 @@ function renderBoard(boardData: PipelineData = data) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
+  resizeObserverCallback = null;
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeObserverCallback = callback;
+      }
       observe() {}
       unobserve() {}
       disconnect() {}
@@ -256,6 +264,66 @@ describe('PipelineBoard', () => {
 
     const lostStage = screen.getByRole('region', { name: 'Perdido' });
     expect(lostStage.className).toContain('w-[200px]');
+  });
+
+  it('collapses overflowing filters and re-expands when the remembered width fits', async () => {
+    const user = userEvent.setup();
+    let rowWidth = 600;
+    const rect = (width: number) =>
+      ({
+        x: 0,
+        y: 0,
+        width,
+        height: 40,
+        top: 0,
+        right: width,
+        bottom: 40,
+        left: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    renderBoard({
+      ...data,
+      canViewAll: true,
+      filters: { responsavel: 'user-1', origem: 'seeds' },
+      profileOptions: [{ id: 'user-1', full_name: 'Ana Costa' }],
+    });
+
+    const row = screen.getByTestId('pipeline-filter-row');
+    const search = screen.getByTestId('pipeline-search');
+    const inlineFilters = screen.getByTestId('pipeline-inline-filters');
+    vi.spyOn(search, 'getBoundingClientRect').mockReturnValue(rect(200));
+    vi.spyOn(inlineFilters, 'getBoundingClientRect').mockReturnValue(rect(600));
+    Object.defineProperty(row, 'clientWidth', {
+      configurable: true,
+      value: rowWidth,
+    });
+
+    act(() => resizeObserverCallback?.([], {} as ResizeObserver));
+
+    const filtersButton = await screen.findByRole('button', {
+      name: /Filtros/,
+    });
+    expect(screen.queryByTestId('pipeline-inline-filters')).toBeNull();
+    expect(screen.getByTestId('pipeline-active-filter-count').textContent).toBe(
+      '2',
+    );
+    await user.click(filtersButton);
+    expect(
+      screen.getByRole('dialog', { name: 'Filtros do pipeline' }),
+    ).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Origem' })).not.toBeNull();
+
+    rowWidth = 812;
+    Object.defineProperty(row, 'clientWidth', {
+      configurable: true,
+      value: rowWidth,
+    });
+    act(() => resizeObserverCallback?.([], {} as ResizeObserver));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pipeline-inline-filters')).not.toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: /Filtros/ })).toBeNull();
   });
 
   it('hides the responsible filter without contacts.view_all', async () => {

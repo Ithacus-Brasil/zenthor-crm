@@ -2,7 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Inbox, Plus, Search, X, XCircle } from 'lucide-react';
+import {
+  Inbox,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+  XCircle,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -75,6 +82,8 @@ export function PipelineBoard({
     () => new Set(),
   );
   const [searchValue, setSearchValue] = useState(data.filters.q ?? '');
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isMoving, setIsMoving] = useState(false);
@@ -85,6 +94,10 @@ export function PipelineBoard({
   const refreshQueued = useRef(false);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const filterRowRef = useRef<HTMLDivElement>(null);
+  const searchFormRef = useRef<HTMLFormElement>(null);
+  const inlineFiltersRef = useRef<HTMLDivElement>(null);
+  const rememberedInlineWidth = useRef(0);
 
   useEffect(() => {
     setCards(data.openCards);
@@ -139,6 +152,57 @@ export function PipelineBoard({
     },
     [],
   );
+
+  useEffect(() => {
+    const row = filterRowRef.current;
+    if (!row) return;
+
+    const measure = () => {
+      const availableWidth = row.clientWidth;
+      if (filtersCollapsed) {
+        if (
+          rememberedInlineWidth.current > 0 &&
+          availableWidth >= rememberedInlineWidth.current
+        ) {
+          setFiltersOpen(false);
+          setFiltersCollapsed(false);
+        }
+        return;
+      }
+
+      const searchWidth =
+        searchFormRef.current?.getBoundingClientRect().width ?? 0;
+      const filtersWidth =
+        inlineFiltersRef.current?.getBoundingClientRect().width ?? 0;
+      if (searchWidth === 0 && filtersWidth === 0) return;
+      const gap =
+        Number.parseFloat(window.getComputedStyle(row).columnGap) || 12;
+      const inlineWidth = searchWidth + gap + filtersWidth;
+      if (inlineWidth > 0) rememberedInlineWidth.current = inlineWidth;
+      if (inlineWidth > availableWidth) {
+        setFiltersOpen(false);
+        setFiltersCollapsed(true);
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    if (searchFormRef.current) observer.observe(searchFormRef.current);
+    if (inlineFiltersRef.current) observer.observe(inlineFiltersRef.current);
+    return () => observer.disconnect();
+  }, [filtersCollapsed]);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [filtersOpen]);
 
   const currentFilters = {
     q: data.filters.q ?? '',
@@ -339,13 +403,123 @@ export function PipelineBoard({
     string,
     string,
   ][];
+  const activeFilterCount = [
+    data.canViewAll ? currentFilters.responsavel : '',
+    currentFilters.origem,
+    currentFilters.modelo,
+    currentFilters.etiqueta,
+  ].filter(Boolean).length;
   const wonDialog = dialog?.type === 'won' ? dialog : null;
   const lostDialog = dialog?.type === 'lost' ? dialog : null;
 
+  function renderFilterSelects(stacked: boolean) {
+    return (
+      <>
+        {data.canViewAll ? (
+          <Select
+            onValueChange={(value) => updateFilter('responsavel', value)}
+            value={currentFilters.responsavel || 'all'}
+          >
+            <SelectTrigger
+              aria-label="Responsável"
+              className={
+                stacked
+                  ? 'h-9 w-full px-2.5'
+                  : 'h-9 w-auto min-w-[180px] shrink-0 px-2.5'
+              }
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Responsável: todos</SelectItem>
+              <SelectItem value="eu">Meus</SelectItem>
+              <SelectItem value="ia">IA</SelectItem>
+              <SelectItem value="nenhum">Sem responsável</SelectItem>
+              {data.profileOptions.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {profile.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+        <Select
+          onValueChange={(value) => updateFilter('origem', value)}
+          value={currentFilters.origem || 'all'}
+        >
+          <SelectTrigger
+            aria-label="Origem"
+            className={
+              stacked
+                ? 'h-9 w-full px-2.5'
+                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+            }
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Origem: todas</SelectItem>
+            {sourceOptions.map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          onValueChange={(value) => updateFilter('modelo', value)}
+          value={currentFilters.modelo || 'all'}
+        >
+          <SelectTrigger
+            aria-label="Modelo"
+            className={
+              stacked
+                ? 'h-9 w-full px-2.5'
+                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+            }
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Modelo: todos</SelectItem>
+            {data.products.map((product) => (
+              <SelectItem key={product.id} value={product.id}>
+                {productLabel(product)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          onValueChange={(value) => updateFilter('etiqueta', value)}
+          value={currentFilters.etiqueta || 'all'}
+        >
+          <SelectTrigger
+            aria-label="Etiqueta"
+            className={
+              stacked
+                ? 'h-9 w-full px-2.5'
+                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+            }
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Etiqueta: todas</SelectItem>
+            {data.tagOptions.map((tag) => (
+              <SelectItem key={tag.id} value={tag.id}>
+                {tag.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-start gap-x-4 gap-y-3 min-[1360px]:flex-nowrap">
-        <div className="flex shrink-0 items-start gap-5">
+      <header className="flex flex-col gap-3">
+        <div className="flex items-center gap-5">
           <h1 className="text-[24px] leading-8 font-semibold text-marinho">
             Pipeline
           </h1>
@@ -366,8 +540,17 @@ export function PipelineBoard({
             value={data.phase}
           />
         </div>
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 min-[1360px]:flex-nowrap">
-          <form className="relative w-[200px] shrink-0" onSubmit={submitSearch}>
+        <div
+          className="flex min-w-0 items-center justify-between gap-3"
+          data-testid="pipeline-filter-row"
+          ref={filterRowRef}
+        >
+          <form
+            className="relative w-[350px] shrink-0"
+            data-testid="pipeline-search"
+            onSubmit={submitSearch}
+            ref={searchFormRef}
+          >
             <Search
               aria-hidden="true"
               className="absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
@@ -381,90 +564,61 @@ export function PipelineBoard({
               value={searchValue}
             />
           </form>
-          {data.canViewAll ? (
-            <Select
-              onValueChange={(value) => updateFilter('responsavel', value)}
-              value={currentFilters.responsavel || 'all'}
-            >
-              <SelectTrigger
-                aria-label="Responsável"
-                className="h-9 w-auto min-w-[142px] shrink-0 px-2.5"
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {filtersCollapsed ? (
+              <div className="relative">
+                <Button
+                  aria-controls="pipeline-filters-popover"
+                  aria-expanded={filtersOpen}
+                  aria-haspopup="dialog"
+                  iconLeft={SlidersHorizontal}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  size="md"
+                  variant="secondary"
+                >
+                  {ptBR.pipeline.filtersButton}
+                  <span
+                    aria-label={ptBR.pipeline.activeFiltersCount}
+                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
+                    data-testid="pipeline-active-filter-count"
+                  >
+                    {activeFilterCount}
+                  </span>
+                </Button>
+                {filtersOpen ? (
+                  <div
+                    aria-label={ptBR.pipeline.filtersPopoverTitle}
+                    className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
+                    id="pipeline-filters-popover"
+                    role="dialog"
+                  >
+                    <h2 className="text-label font-semibold text-marinho">
+                      {ptBR.pipeline.filtersPopoverTitle}
+                    </h2>
+                    <div className="flex flex-col gap-2">
+                      {renderFilterSelects(true)}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div
+                className="flex shrink-0 items-center gap-2"
+                data-testid="pipeline-inline-filters"
+                ref={inlineFiltersRef}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Responsável: todos</SelectItem>
-                <SelectItem value="eu">Meus</SelectItem>
-                <SelectItem value="ia">IA</SelectItem>
-                <SelectItem value="nenhum">Sem responsável</SelectItem>
-                {data.profileOptions.map((profile) => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.full_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          <Select
-            onValueChange={(value) => updateFilter('origem', value)}
-            value={currentFilters.origem || 'all'}
-          >
-            <SelectTrigger
-              aria-label="Origem"
-              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Origem: todas</SelectItem>
-              {sourceOptions.map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            onValueChange={(value) => updateFilter('modelo', value)}
-            value={currentFilters.modelo || 'all'}
-          >
-            <SelectTrigger
-              aria-label="Modelo"
-              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Modelo: todos</SelectItem>
-              {data.products.map((product) => (
-                <SelectItem key={product.id} value={product.id}>
-                  {productLabel(product)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            onValueChange={(value) => updateFilter('etiqueta', value)}
-            value={currentFilters.etiqueta || 'all'}
-          >
-            <SelectTrigger
-              aria-label="Etiqueta"
-              className="h-9 w-auto min-w-[112px] shrink-0 px-2.5"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Etiqueta: todas</SelectItem>
-              {data.tagOptions.map((tag) => (
-                <SelectItem key={tag.id} value={tag.id}>
-                  {tag.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button asChild className="shrink-0">
-            <Link href="/contatos/novo">Novo lead</Link>
-          </Button>
+                {renderFilterSelects(false)}
+                <Button asChild className="shrink-0">
+                  <Link href="/contatos/novo">Novo lead</Link>
+                </Button>
+              </div>
+            )}
+            {filtersCollapsed ? (
+              <Button asChild className="shrink-0">
+                <Link href="/contatos/novo">Novo lead</Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
       </header>
 
