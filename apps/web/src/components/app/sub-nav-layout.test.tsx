@@ -43,7 +43,7 @@ describe('SubNavLayout', () => {
     expect(content?.className).toContain('pb-10');
   });
 
-  it('uses the default sub-navigation width unless wide is requested', () => {
+  it('keeps Ajustes, IA, and Contatos sub-navigation widths distinct', () => {
     const { container, rerender } = render(
       <SubNavLayout groups={[]} navigationLabel="Navegação" title="Ajustes">
         <div />
@@ -52,6 +52,21 @@ describe('SubNavLayout', () => {
 
     const aside = container.querySelector('aside');
     expect(aside?.className).toContain('subnav-default');
+
+    rerender(
+      <SubNavLayout
+        groups={[]}
+        icon={Bot}
+        navigationLabel="Navegação da IA"
+        title="IA"
+        width="ai"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    expect(aside?.className).toContain('subnav-ai');
+    expect(aside?.className).not.toContain('subnav-default');
 
     rerender(
       <SubNavLayout
@@ -66,6 +81,49 @@ describe('SubNavLayout', () => {
 
     expect(aside?.className).toContain('subnav-wide');
     expect(aside?.className).not.toContain('subnav-default');
+    expect(aside?.className).not.toContain('subnav-ai');
+  });
+
+  it('uses tokenized Ajustes navigation typography and active styling', () => {
+    pathname.value = '/ajustes/whatsapp';
+
+    render(
+      <SubNavLayout
+        groups={[
+          {
+            label: 'CANAIS',
+            items: [
+              { href: '/ajustes/whatsapp', label: 'WhatsApp' },
+              { href: '/ajustes/loja', label: 'Loja e horários' },
+            ],
+          },
+        ]}
+        navigationLabel="Navegação de ajustes"
+        title="Ajustes"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    const activeItem = screen.getByRole('link', { name: 'WhatsApp' });
+    const inactiveItem = screen.getByRole('link', {
+      name: 'Loja e horários',
+    });
+    const groupLabel = screen.getByText('CANAIS');
+
+    expect(activeItem.getAttribute('aria-current')).toBe('page');
+    expect(activeItem.className).toContain('px-2.5');
+    expect(activeItem.className).toContain('py-2');
+    expect(activeItem.className).toContain('rounded-control');
+    expect(activeItem.className).toContain('text-label');
+    expect(activeItem.className).toContain('font-semibold');
+    expect(activeItem.className).toContain('bg-faixa');
+    expect(inactiveItem.className).toContain('hover:bg-linha-hover');
+    expect(inactiveItem.className).toContain('font-medium');
+    expect(groupLabel.className).toContain('text-meta');
+    expect(groupLabel.className).toContain('font-semibold');
+    expect(groupLabel.className).toContain('uppercase');
+    expect(groupLabel.className).toContain('text-texto2');
   });
 
   it('renders an optional icon before the title', () => {

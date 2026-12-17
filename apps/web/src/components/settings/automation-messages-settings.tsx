@@ -25,7 +25,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { SettingsLabel } from '@/components/settings/settings-label';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import {
   updateAutomationMessageAction,
   updateAutomationsEnabledAction,
@@ -933,8 +933,8 @@ export function AutomationMessagesSettings({
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.automations.description}
+      <PageHeader
+        subtitle={ptBR.settings.automations.description}
         title={ptBR.settings.automations.title}
       />
 

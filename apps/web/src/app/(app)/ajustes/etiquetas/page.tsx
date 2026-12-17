@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { TagsForm } from '@/components/settings/tags-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -21,8 +21,8 @@ export default async function TagsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.tags.description}
+      <PageHeader
+        subtitle={ptBR.settings.tags.description}
         title={ptBR.settings.tags.title}
       />
       {error ? (

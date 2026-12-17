@@ -27,7 +27,7 @@ import { useFormAction } from '@/components/forms/use-form-action';
 import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import { SettingsActionMessage } from '@/components/settings/settings-action-message';
 import { SettingsLabel } from '@/components/settings/settings-label';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import {
   createQuickReplyAction,
   deleteQuickReplyAction,
@@ -359,20 +359,20 @@ export function QuickRepliesManager({
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <SettingsPageHeader
-          description={ptBR.settings.quickReplies.description}
-          title={ptBR.settings.quickReplies.title}
-        />
-        <Button
-          onClick={openCreateForm}
-          type="button"
-          variant="primary"
-          iconLeft={Plus}
-        >
-          {ptBR.settings.quickReplies.newReply}
-        </Button>
-      </div>
+      <PageHeader
+        actions={
+          <Button
+            onClick={openCreateForm}
+            type="button"
+            variant="primary"
+            iconLeft={Plus}
+          >
+            {ptBR.settings.quickReplies.newReply}
+          </Button>
+        }
+        subtitle={ptBR.settings.quickReplies.description}
+        title={ptBR.settings.quickReplies.title}
+      />
       {replies.length === 0 ? (
         <div className="rounded-card border border-fio bg-branco p-8 text-center text-[13px] text-texto2">
           {ptBR.settings.quickReplies.noReplies}

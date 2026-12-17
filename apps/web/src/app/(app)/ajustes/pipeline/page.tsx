@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { PipelineSettings } from '@/components/settings/pipeline-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -32,8 +32,8 @@ export default async function PipelinePage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.pipeline.description}
+      <PageHeader
+        subtitle={ptBR.settings.pipeline.description}
         title={ptBR.settings.pipeline.title}
       />
       {stagesError || settingsError ? (

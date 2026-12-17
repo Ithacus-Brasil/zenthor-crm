@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { CrmCostsManager } from '@/components/settings/crm-costs-manager';
 import { requireAccess } from '@/lib/auth/require-access';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -29,8 +29,8 @@ export default async function CostsSettingsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.costs.description}
+      <PageHeader
+        subtitle={ptBR.settings.costs.description}
         title={ptBR.settings.costs.title}
       />
       {settingsResult.error || fixedCostsResult.error ? (

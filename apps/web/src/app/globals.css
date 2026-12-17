@@ -204,6 +204,10 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 }
 
 @utility subnav-default {
+  width: 240px;
+}
+
+@utility subnav-ai {
   width: 248px;
 }
 

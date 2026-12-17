@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { SourcesForm } from '@/components/settings/sources-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -22,8 +22,8 @@ export default async function SourcesPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.sources.description}
+      <PageHeader
+        subtitle={ptBR.settings.sources.description}
         title={ptBR.settings.sources.title}
       />
       {error ? (

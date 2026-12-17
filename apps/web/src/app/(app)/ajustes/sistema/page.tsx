@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { SystemMonitorPanel } from '@/components/settings/system-monitor-panel';
 import { requireAccess } from '@/lib/auth/require-access';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -20,8 +20,8 @@ export default async function SystemSettingsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.system.description}
+      <PageHeader
+        subtitle={ptBR.settings.system.description}
         title={ptBR.settings.system.title}
       />
       {status ? (

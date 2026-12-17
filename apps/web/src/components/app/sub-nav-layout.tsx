@@ -15,7 +15,7 @@ type SubNavLayoutProps = {
   icon?: LucideIcon;
   navigationLabel: string;
   title: string;
-  width?: 'default' | 'wide';
+  width?: 'ai' | 'default' | 'wide';
 };
 
 export function SubNavLayout({
@@ -37,7 +37,11 @@ export function SubNavLayout({
       <aside
         className={cn(
           'h-full min-h-0 shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6',
-          width === 'wide' ? 'subnav-wide' : 'subnav-default',
+          width === 'wide'
+            ? 'subnav-wide'
+            : width === 'ai'
+              ? 'subnav-ai'
+              : 'subnav-default',
         )}
       >
         <h1
@@ -86,9 +90,11 @@ export function SubNavLayout({
                           }
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
-                            'flex justify-between gap-2 rounded-control px-3 py-2 text-[13px] font-medium text-marinho transition-colors',
+                            'flex justify-between gap-2 rounded-control px-2.5 py-2 text-label font-medium text-marinho transition-colors',
                             item.wrap ? 'items-start' : 'items-center',
-                            isActive ? 'bg-faixa' : 'hover:bg-fundo',
+                            isActive
+                              ? 'bg-faixa font-semibold'
+                              : 'hover:bg-linha-hover',
                           )}
                           href={item.href}
                         >
@@ -112,7 +118,7 @@ export function SubNavLayout({
                           {item.count !== undefined ? (
                             <span
                               className={cn(
-                                'text-[12px] font-normal text-texto2',
+                                'text-meta font-normal text-texto2',
                                 item.wrap && 'self-start',
                               )}
                             >

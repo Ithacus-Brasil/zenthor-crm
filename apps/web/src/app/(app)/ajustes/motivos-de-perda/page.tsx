@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { LostReasonsForm } from '@/components/settings/lost-reasons-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -21,8 +21,8 @@ export default async function LostReasonsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.lostReasons.description}
+      <PageHeader
+        subtitle={ptBR.settings.lostReasons.description}
         title={ptBR.settings.lostReasons.title}
       />
       {error ? (
