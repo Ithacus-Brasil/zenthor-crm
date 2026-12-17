@@ -44,6 +44,7 @@ type ModalFooterProps = {
   confirmDisabled?: boolean;
   confirmForm?: string;
   confirmLabel?: string;
+  confirmVariant?: 'destructive-solid' | 'primary';
   confirmType?: 'button' | 'reset' | 'submit';
   onConfirm?: () => void;
 };
@@ -54,6 +55,7 @@ function ModalFooter({
   confirmDisabled = false,
   confirmForm,
   confirmLabel = 'Salvar',
+  confirmVariant = 'primary',
   confirmType = 'button',
   onConfirm,
 }: ModalFooterProps) {
@@ -69,7 +71,7 @@ function ModalFooter({
         form={confirmForm}
         onClick={onConfirm}
         type={confirmType}
-        variant="primary"
+        variant={confirmVariant}
       >
         {confirmLabel}
       </Button>
@@ -106,6 +108,7 @@ type ModalProps = {
   confirmDisabled?: boolean;
   confirmForm?: string;
   confirmLabel?: string;
+  confirmVariant?: 'destructive-solid' | 'primary';
   confirmType?: 'button' | 'reset' | 'submit';
   contentClassName?: string;
   hideFooter?: boolean;
@@ -126,6 +129,7 @@ function Modal({
   confirmDisabled,
   confirmForm,
   confirmLabel,
+  confirmVariant,
   confirmType,
   contentClassName,
   hideFooter = false,
@@ -184,6 +188,7 @@ function Modal({
               confirmDisabled={confirmDisabled}
               confirmForm={confirmForm}
               confirmLabel={confirmLabel}
+              confirmVariant={confirmVariant}
               confirmType={confirmType}
               onConfirm={onConfirm}
             />

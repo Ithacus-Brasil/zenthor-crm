@@ -73,6 +73,7 @@ import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Toggle } from '@/components/ui/toggle';
+import { WhatsappConnection } from '@/components/settings/whatsapp-connection';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/notify';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -736,6 +737,57 @@ function BadgeGallery() {
   );
 }
 
+function WhatsappConnectionGallery() {
+  return (
+    <GallerySection
+      id="gallery-whatsapp-connection"
+      title="WhatsApp connection · §2.5"
+    >
+      <div className="grid gap-4 xl:grid-cols-2">
+        <StateCard label="Conectado">
+          <WhatsappConnection
+            canManage
+            channelId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            channelLabel="WhatsApp da loja"
+            lastError={null}
+            phone="+5511999999999"
+            preview
+            qrCode={null}
+            qrExpiresAt={null}
+            status="connected"
+          />
+        </StateCard>
+        <StateCard label="QR code atual">
+          <WhatsappConnection
+            canManage
+            channelId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            channelLabel="WhatsApp da loja"
+            lastError={null}
+            phone={null}
+            preview
+            qrCode="zenthor-dev-ui-sample"
+            qrExpiresAt="2099-12-31T23:59:59.000Z"
+            status="qr_pending"
+          />
+        </StateCard>
+        <StateCard label="Gerando">
+          <WhatsappConnection
+            canManage
+            channelId="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+            channelLabel="WhatsApp da loja"
+            lastError={null}
+            phone={null}
+            preview
+            qrCode={null}
+            qrExpiresAt={null}
+            status="disconnected"
+          />
+        </StateCard>
+      </div>
+    </GallerySection>
+  );
+}
+
 function AvatarGallery() {
   const sizes = [26, 36, 40, 48, 52, 60, 64] as const;
 
@@ -1222,6 +1274,7 @@ export function ComponentGallery() {
       <EmptyStateGallery />
       <TagGallery />
       <BadgeGallery />
+      <WhatsappConnectionGallery />
       <AvatarGallery />
       <TableGallery />
       <CardGallery />

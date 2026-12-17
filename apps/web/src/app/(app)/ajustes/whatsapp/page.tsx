@@ -2,7 +2,7 @@ import { formatDateBR, formatDateTimeBR, zonedDayKey } from '@zenthor/core';
 import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import { WhatsappConnection } from '@/components/settings/whatsapp-connection';
 import { requireAccess } from '@/lib/auth/require-access';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -65,8 +65,8 @@ function formatLatestInbound(value: string | null | undefined) {
 function MetricRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="text-[13px] text-texto2">{label}</dt>
-      <dd className="text-right text-[13px] font-medium text-marinho">
+      <dt className="text-label text-texto2">{label}</dt>
+      <dd className="text-right text-label font-medium text-marinho">
         {value}
       </dd>
     </div>
@@ -144,16 +144,17 @@ export default async function WhatsappSettingsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.whatsapp.description}
+      <PageHeader
+        subtitle={ptBR.settings.whatsapp.description}
         title={ptBR.settings.whatsapp.title}
       />
       {channelError || !channel ? (
-        <Card className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo p-4 text-label text-alerta">
           {ptBR.settings.whatsapp.loadError}
         </Card>
       ) : (
         <WhatsappConnection
+          canManage={user.permissions.includes('whatsapp.manage')}
           channelId={channel.id}
           channelLabel={channel.label}
           lastError={channel.last_error}
@@ -165,7 +166,7 @@ export default async function WhatsappSettingsPage() {
       )}
 
       {metricsError ? (
-        <Card className="border-alerta/20 bg-alerta/8 p-3 text-[13px] text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo p-3 text-label text-alerta">
           {ptBR.settings.whatsapp.metricsLoadError}
         </Card>
       ) : null}
@@ -249,7 +250,7 @@ export default async function WhatsappSettingsPage() {
                   size={16}
                   strokeWidth={2.5}
                 />
-                <span className="text-[13px] text-marinho">{item}</span>
+                <span className="text-label text-marinho">{item}</span>
               </li>
             ))}
           </ul>
