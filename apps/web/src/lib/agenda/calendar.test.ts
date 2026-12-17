@@ -101,6 +101,12 @@ describe('agenda calendar ranges', () => {
 
     expect(timeGridBounds(days)).toEqual({ startHour: 8, endHour: 18 });
     expect(timeGridBounds(closedDays)).toEqual({ startHour: 8, endHour: 18 });
+    expect(
+      timeGridBounds(days, [
+        { starts_at: '2026-12-14T10:00:00.000Z', duration_min: 60 },
+        { starts_at: '2026-12-19T22:30:00.000Z', duration_min: 90 },
+      ]),
+    ).toEqual({ startHour: 7, endHour: 21 });
   });
 
   it('fits the hour scale to available height with a 40px minimum', () => {

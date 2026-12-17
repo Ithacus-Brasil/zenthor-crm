@@ -78,6 +78,27 @@ function weekData(visits: AgendaVisit[]) {
   } as unknown as AgendaPageData;
 }
 
+const beforeOpeningHours = hours.map((day) =>
+  day.closed
+    ? day
+    : {
+        ...day,
+        opensAt: '09:00' as const,
+        closesAt: '18:00' as const,
+      },
+);
+const outsideHoursVisit = {
+  ...earlyVisit,
+  id: 'visit-outside-hours',
+  starts_at: '2026-12-14T10:00:00.000Z',
+  contact_id: 'contact-outside-hours',
+  contact: {
+    ...earlyVisit.contact,
+    id: 'contact-outside-hours',
+    name: 'Outside hours',
+  },
+} satisfies AgendaVisit;
+
 describe('AgendaGrid month actions', () => {
   it('reveals add-visit actions on hover or focus while keeping them focusable', () => {
     render(
@@ -104,6 +125,32 @@ describe('AgendaGrid month actions', () => {
 });
 
 describe('AgendaGrid time bounds', () => {
+  it('keeps an outside-hours visit visible and clickable', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+    const onOpenVisit = vi.fn();
+
+    render(
+      <AgendaGrid
+        availableHeight={646}
+        data={{
+          ...weekData([outsideHoursVisit]),
+          hours: beforeOpeningHours,
+        }}
+        onJumpToDay={vi.fn()}
+        onOpenVisit={onOpenVisit}
+        onSchedule={vi.fn()}
+      />,
+    );
+
+    const visitButton = screen.getByRole('button', {
+      name: 'Outside hours, 7h',
+    });
+    expect(visitButton.style.top).toBe('0px');
+    fireEvent.click(visitButton);
+    expect(onOpenVisit).toHaveBeenCalledWith(outsideHoursVisit);
+  });
+
   it('uses opening-hour bounds and the computed scale for visit positions', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));

@@ -318,7 +318,10 @@ export function agendaMinuteOfDay(value: Date | string) {
   return hour * 60 + minute;
 }
 
-export function timeGridBounds(days: AgendaDay[]) {
+export function timeGridBounds(
+  days: AgendaDay[],
+  visits: { duration_min: number; starts_at: string }[] = [],
+) {
   const windows = days.flatMap((day) =>
     day.window
       ? [
@@ -331,10 +334,32 @@ export function timeGridBounds(days: AgendaDay[]) {
   );
   const opens = windows.map(({ open }) => agendaMinuteOfDay(open));
   const closes = windows.map(({ close }) => agendaMinuteOfDay(close));
-  if (opens.length === 0) return { startHour: 8, endHour: 18 };
+  const visibleDays = new Set(days.map(({ date }) => date));
+  const visibleVisits = visits.filter((visit) =>
+    visibleDays.has(zonedLocalDayKey(new Date(visit.starts_at), TIMEZONE)),
+  );
+  const openingStartHour =
+    opens.length > 0 ? Math.floor(Math.min(...opens) / 60) : 8;
+  const openingEndHour =
+    closes.length > 0 ? Math.ceil(Math.max(...closes) / 60) : 18;
+
+  if (visibleVisits.length === 0) {
+    return { startHour: openingStartHour, endHour: openingEndHour };
+  }
+
+  const visitStarts = visibleVisits.map((visit) =>
+    agendaMinuteOfDay(visit.starts_at),
+  );
+  const visitEnds = visibleVisits.map(
+    (visit) => agendaMinuteOfDay(visit.starts_at) + visit.duration_min,
+  );
+
   return {
-    startHour: Math.floor(Math.min(...opens) / 60),
-    endHour: Math.ceil(Math.max(...closes) / 60),
+    startHour: Math.min(
+      openingStartHour,
+      Math.floor(Math.min(...visitStarts) / 60),
+    ),
+    endHour: Math.max(openingEndHour, Math.ceil(Math.max(...visitEnds) / 60)),
   };
 }
 

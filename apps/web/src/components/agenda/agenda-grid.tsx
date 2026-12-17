@@ -296,7 +296,7 @@ function TimeGrid({
   view: AgendaView;
   visits: AgendaVisit[];
 }) {
-  const { endHour, startHour } = timeGridBounds(days);
+  const { endHour, startHour } = timeGridBounds(days, visits);
   const { height, pixelsPerHour } = timeGridSizing(
     availableHeight,
     endHour - startHour,
