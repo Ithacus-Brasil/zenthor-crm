@@ -90,11 +90,11 @@ function LeadCard({
       >
         <h3 className="flex min-w-0 items-center gap-2 text-label">
           <span className="truncate">{name}</span>
-          {isDemo ? <DemoBadge /> : null}
         </h3>
       </header>
-      {model || source ? (
+      {isDemo || model || source ? (
         <div className="mt-2 flex min-w-0 items-center gap-2">
+          {isDemo ? <DemoBadge /> : null}
           {model ? <Tag>{model}</Tag> : null}
           {source ? <span className="truncate text-meta">{source}</span> : null}
         </div>

@@ -11,10 +11,39 @@ afterEach(() => {
 });
 
 describe('LeadCard', () => {
-  it('marks demo contacts beside their names', () => {
-    render(<LeadCard isDemo name="Ana Costa" />);
+  it('renders the demo badge before metadata without narrowing the name', () => {
+    render(
+      <LeadCard
+        isDemo
+        model="Z-Thor S"
+        name="Quitéria Demo Nunes"
+        source="Instagram"
+      />,
+    );
 
-    expect(screen.getByLabelText(ptBR.demoBadge.ariaLabel)).toBeTruthy();
+    const badge = screen.getByLabelText(ptBR.demoBadge.ariaLabel);
+    const heading = screen.getByRole('heading', {
+      name: 'Quitéria Demo Nunes',
+    });
+
+    expect(heading.contains(badge)).toBe(false);
+    expect(badge.parentElement?.firstElementChild).toBe(badge);
+    expect(badge.parentElement?.textContent).toContain('Z-Thor S');
+    expect(badge.parentElement?.textContent).toContain('Instagram');
+  });
+
+  it('shows the demo badge by itself when no metadata is available', () => {
+    render(<LeadCard isDemo name="Quitéria Demo Nunes" />);
+
+    const badge = screen.getByLabelText(ptBR.demoBadge.ariaLabel);
+
+    expect(badge.parentElement?.children).toHaveLength(1);
+    expect(badge.parentElement?.firstElementChild).toBe(badge);
+    expect(
+      screen
+        .getByRole('heading', { name: 'Quitéria Demo Nunes' })
+        .contains(badge),
+    ).toBe(false);
   });
 
   it('renders the AI avatar, unread count, next action, and stalled chip', () => {
