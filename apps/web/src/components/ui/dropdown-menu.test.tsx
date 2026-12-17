@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { MoreHorizontal } from 'lucide-react';
+import { fireEvent } from '@testing-library/react';
 import { cleanup, render, screen } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -106,5 +107,25 @@ describe('DropdownMenu', () => {
 
     expect(document.activeElement).toBe(nextTrigger);
     expect(screen.queryByRole('menu', { name: 'Ações para Ana' })).toBeNull();
+  });
+
+  it('keeps the menu open when blur has no related target', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <DropdownMenu
+        label="Ações para Ana"
+        trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+      >
+        <DropdownMenuItem>Desativar</DropdownMenuItem>
+      </DropdownMenu>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ações para Ana' }));
+    fireEvent.blur(screen.getByRole('menuitem', { name: 'Desativar' }), {
+      relatedTarget: null,
+    });
+
+    expect(screen.getByRole('menu')).toBeTruthy();
   });
 });

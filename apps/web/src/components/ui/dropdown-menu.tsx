@@ -61,10 +61,9 @@ function DropdownMenu({
     const nextTarget = event.relatedTarget;
 
     if (
-      nextTarget === null ||
-      !(nextTarget instanceof Node) ||
-      (!rootRef.current?.contains(nextTarget) &&
-        !triggerRef.current?.contains(nextTarget))
+      nextTarget instanceof Node &&
+      !rootRef.current?.contains(nextTarget) &&
+      !triggerRef.current?.contains(nextTarget)
     ) {
       setOpen(false);
     }
