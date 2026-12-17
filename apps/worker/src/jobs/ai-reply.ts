@@ -32,6 +32,7 @@ type GuardRow = {
   inbox: 'sales' | 'other';
   assignee_kind: 'none' | 'ai' | 'user';
   opt_out: boolean;
+  is_demo: boolean;
 };
 
 type AutoAudioRow = {
@@ -76,6 +77,7 @@ function toGuardState(row: GuardRow | undefined): AiGuardState | null {
     inbox: row.inbox === 'other' ? 'others' : 'sales',
     assigneeKind: row.assignee_kind,
     optOut: row.opt_out,
+    isDemo: row.is_demo,
   };
 }
 
@@ -88,7 +90,8 @@ async function loadGuardState(
             conversation.ai_paused,
             conversation.inbox,
             contact.assignee_kind,
-            contact.opt_out
+            contact.opt_out,
+            contact.is_demo
      from public.conversations as conversation
      join public.contacts as contact on contact.id = conversation.contact_id
      cross join public.ai_settings as settings

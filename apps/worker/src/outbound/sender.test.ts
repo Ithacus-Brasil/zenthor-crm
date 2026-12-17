@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import type { Pool, PoolClient } from 'pg';
+import pino from 'pino';
+import { describe, expect, it, vi } from 'vitest';
+import { FakeChannelProvider } from '../channel/fake-provider.js';
 import {
   OUTBOUND_RETRY_DELAYS_MS,
+  OutboundSender,
   pacedSendDelayMs,
   providerMessageIdFor,
   resolveRecipientJid,
@@ -44,5 +49,82 @@ describe('outbound sender helpers', () => {
       '551199990000@s.whatsapp.net',
     );
     expect(resolveRecipientJid(null, null)).toBeNull();
+  });
+});
+
+describe('OutboundSender demo protection', () => {
+  it('fails demo messages without calling the provider', async () => {
+    const message = {
+      id: 'f7300000-0000-4000-8000-000000000201',
+      conversation_id: 'f7320000-0000-4000-8000-000000000001',
+      sender_kind: 'user',
+      type: 'text',
+      body: 'Hello',
+      caption: null,
+      location: null,
+      media_path: null,
+      source_media_id: null,
+      saved_file_id: null,
+      media_file_name: null,
+      media_mime: null,
+      media_size: null,
+      media_duration_s: null,
+      quoted_message_id: null,
+      attempts: 1,
+      provider_message_id: '3EB0DEMO',
+    };
+    const listener = Object.assign(new EventEmitter(), {
+      query: vi.fn(async () => ({ rows: [] })),
+      release: vi.fn(),
+    });
+    let claimed = false;
+    const queries: string[] = [];
+    const pool = {
+      connect: vi.fn(async () => listener as unknown as PoolClient),
+      query: vi.fn(async (query: string) => {
+        queries.push(query);
+        if (query.includes('requeue_stale_sending')) {
+          return { rows: [{ requeued: 0 }] };
+        }
+        if (query.includes('claim_outbound_messages')) {
+          if (claimed) return { rows: [] };
+          claimed = true;
+          return { rows: [message] };
+        }
+        if (query.includes('from public.messages as message')) {
+          return {
+            rows: [
+              {
+                contact_id: 'contact-demo',
+                wa_jid: null,
+                phone_e164: '+5562900000001',
+                opt_out: false,
+                is_demo: true,
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+    const provider = new FakeChannelProvider();
+    const sender = new OutboundSender({
+      pool,
+      channelId: 'f7300000-0000-4000-8000-000000000001',
+      provider,
+      logger: pino({ enabled: false }),
+      isConnected: () => true,
+      onFatal: async () => undefined,
+      pollIntervalMs: 60_000,
+      staleSweepIntervalMs: 60_000,
+    });
+
+    await sender.start();
+    await sender.stop();
+
+    expect(provider.sentMessages).toHaveLength(0);
+    expect(
+      queries.some((query) => query.includes('public.fail_outbound')),
+    ).toBe(true);
   });
 });

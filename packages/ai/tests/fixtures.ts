@@ -37,6 +37,7 @@ export const ACTIVE_GUARD_STATE: AiGuardState = {
   assigneeKind: 'ai',
   inbox: 'sales',
   optOut: false,
+  isDemo: false,
 };
 
 const defaultSettings: AiSettingsRow = {

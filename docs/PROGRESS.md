@@ -53,6 +53,7 @@ _Last updated: 19/12/2026_
 - T11.3a — Admin-only LGPD contact anonymisation, transactional data cleanup, retryable media purge, inbox/pipeline exclusion, tests, screenshots, and runbooks complete.
 - T11.3b — Weekly encrypted backups, successful local restore drill, seeded performance measurements, 100-ID batched loaders, and runbooks complete. The slower search RPC rewrite was removed.
 - T11.3 — All substeps complete.
+- DEMO-1 — Deployment marker, production demo-data safeguards, staging-only seed/removal functions, runbook, and worker/web outbound, automation, and AI protections complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

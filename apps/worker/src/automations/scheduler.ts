@@ -32,6 +32,7 @@ type ContactRow = {
   opt_out: boolean;
   automations_paused: boolean;
   last_inbound_at: Date | string | null;
+  is_demo: boolean;
 };
 
 type VisitRow = {
@@ -321,16 +322,19 @@ export class AutomationScheduler {
 
       await client.query('begin');
       const claim = await client.query<ScheduledCandidate>(
-        `select id, contact_id
-         from public.scheduled_messages
-         where status = 'scheduled'::public.scheduled_message_status
-           and code in (
+        `select scheduled.id, scheduled.contact_id
+         from public.scheduled_messages as scheduled
+         join public.contacts as contact
+           on contact.id = scheduled.contact_id
+         where contact.is_demo = false
+           and scheduled.status = 'scheduled'::public.scheduled_message_status
+           and scheduled.code in (
              'M5'::public.automation_code,
              'M6'::public.automation_code
            )
-           and scheduled_for <= $1
-           and not (id = any($2::uuid[]))
-         order by scheduled_for, id
+           and scheduled.scheduled_for <= $1
+           and not (scheduled.id = any($2::uuid[]))
+         order by scheduled.scheduled_for, scheduled.id
          limit 1`,
         [now, excludeIds],
       );
@@ -350,13 +354,20 @@ export class AutomationScheduler {
            model_interest_id,
            opt_out,
            automations_paused,
-           last_inbound_at
+           last_inbound_at,
+           is_demo
          from public.contacts
          where id = $1
          for update`,
         [candidate.contact_id],
       );
       const contact = contactResult.rows[0] ?? null;
+      if (contact?.is_demo) {
+        await this.skipMessage(client, candidate.id, 'demo_contact');
+        await client.query('commit');
+        this.failures.delete(candidate.id);
+        return { found: true };
+      }
 
       const linkResult = await client.query<{
         contact_id: string;
@@ -388,12 +399,15 @@ export class AutomationScheduler {
       }
 
       const scheduledResult = await client.query<ScheduledMessageRow>(
-        `select id, contact_id, visit_id, code
-         from public.scheduled_messages
-         where id = $1
-           and status = 'scheduled'::public.scheduled_message_status
-           and scheduled_for <= $2
-         for update`,
+        `select scheduled.id, scheduled.contact_id, scheduled.visit_id, scheduled.code
+         from public.scheduled_messages as scheduled
+         join public.contacts as contact
+           on contact.id = scheduled.contact_id
+         where scheduled.id = $1
+           and contact.is_demo = false
+           and scheduled.status = 'scheduled'::public.scheduled_message_status
+           and scheduled.scheduled_for <= $2
+         for update of scheduled`,
         [candidate.id, now],
       );
       const scheduled = scheduledResult.rows[0];

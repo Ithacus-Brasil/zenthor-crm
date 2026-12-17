@@ -27,7 +27,7 @@ export async function transcribeAudioAction(input: unknown) {
   const { data: message, error: accessError } = await supabase
     .from('messages')
     .select(
-      'id, conversation_id, direction, type, media_status, transcript, media_path, media_mime, media_file_name, media_duration_s',
+      'id, conversation_id, direction, type, media_status, transcript, media_path, media_mime, media_file_name, media_duration_s, is_demo',
     )
     .eq('id', parsedId.data)
     .maybeSingle();
@@ -98,7 +98,14 @@ export async function transcribeAudioAction(input: unknown) {
           conversationId: message.conversation_id,
           aiTurnId,
           userId: user.id,
-          loadGuardState: async () => null,
+          loadGuardState: async () => ({
+            aiEnabled: true,
+            conversationAiPaused: false,
+            assigneeKind: 'none',
+            inbox: 'sales',
+            optOut: false,
+            isDemo: message.is_demo,
+          }),
         },
         {
           model: getAiModels().transcribeModel,

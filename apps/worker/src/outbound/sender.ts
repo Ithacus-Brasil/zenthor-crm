@@ -59,6 +59,7 @@ type SendContext = {
   wa_jid: string | null;
   phone_e164: string | null;
   opt_out: boolean;
+  is_demo: boolean;
   quoted_provider_message_id: string | null;
   quoted_direction: string | null;
   quoted_body: string | null;
@@ -468,6 +469,16 @@ export class OutboundSender {
     try {
       if (await this.failChangedAutomationVisit(message)) return;
       const context = await this.loadContext(message.id);
+      if (context?.is_demo) {
+        await this.recordFailure(
+          message,
+          'demo_contact',
+          null,
+          'demo_contact',
+          new NonRetryableError('demo_contact'),
+        );
+        return;
+      }
       const paced = isPacedSender(message.sender_kind);
       const recipient = resolveRecipientJid(
         context?.wa_jid ?? null,
@@ -677,6 +688,7 @@ export class OutboundSender {
          contact.wa_jid,
          contact.phone_e164,
          contact.opt_out,
+         contact.is_demo,
          quoted.provider_message_id as quoted_provider_message_id,
          quoted.direction::text as quoted_direction,
          quoted.body as quoted_body,

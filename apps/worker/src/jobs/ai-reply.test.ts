@@ -153,4 +153,56 @@ describe('ai.reply job handler', () => {
     expect(client.release).toHaveBeenCalledOnce();
     expect(provider.chat).not.toHaveBeenCalled();
   });
+
+  it('loads the demo flag and skips the AI provider for demo contacts', async () => {
+    const clientQuery = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] });
+    const client = {
+      query: clientQuery,
+      release: vi.fn(),
+    } as unknown as PoolClient;
+    const poolQuery = vi.fn(async (query: string) => {
+      if (query.includes('as has_newer')) {
+        return { rows: [{ has_newer: false }] };
+      }
+      if (query.includes('contact.is_demo')) {
+        return {
+          rows: [
+            {
+              enabled: true,
+              ai_paused: false,
+              inbox: 'sales',
+              assignee_kind: 'none',
+              opt_out: false,
+              is_demo: true,
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const pool = {
+      connect: vi.fn().mockResolvedValue(client),
+      query: poolQuery,
+    } as unknown as Pool;
+    const provider = {
+      chat: vi.fn(),
+      transcribe: vi.fn(),
+    } as unknown as LlmProvider;
+    const handler = createAiReplyHandler({
+      createProvider: () => provider,
+    });
+
+    await handler(job, context({ pool }));
+
+    const guardQuery = poolQuery.mock.calls.find(([query]) =>
+      query.includes('contact.is_demo'),
+    );
+    expect(guardQuery?.[0]).toContain('contact.is_demo');
+    expect(provider.chat).not.toHaveBeenCalled();
+    expect(provider.transcribe).not.toHaveBeenCalled();
+    expect(client.release).toHaveBeenCalledOnce();
+  });
 });

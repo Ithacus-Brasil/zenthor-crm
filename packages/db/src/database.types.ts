@@ -41,6 +41,7 @@ export type Database = {
           contact_id: string;
           created_at: string;
           id: number;
+          is_demo: boolean;
           payload: NonNullable<Json>;
           type: Database['public']['Enums']['activity_type'];
         };
@@ -51,6 +52,7 @@ export type Database = {
           contact_id: string;
           created_at?: string;
           id?: never;
+          is_demo?: boolean;
           payload?: NonNullable<Json>;
           type: Database['public']['Enums']['activity_type'];
         };
@@ -60,6 +62,7 @@ export type Database = {
           contact_id?: string;
           created_at?: string;
           id?: never;
+          is_demo?: boolean;
           payload?: NonNullable<Json>;
           type?: Database['public']['Enums']['activity_type'];
         };
@@ -245,6 +248,7 @@ export type Database = {
           handoff: Json | null;
           id: string;
           input: NonNullable<Json>;
+          is_demo: boolean;
           latency_ms: number | null;
           mode: Database['public']['Enums']['ai_mode'];
           model: string;
@@ -264,6 +268,7 @@ export type Database = {
           handoff?: Json | null;
           id?: string;
           input: NonNullable<Json>;
+          is_demo?: boolean;
           latency_ms?: number | null;
           mode: Database['public']['Enums']['ai_mode'];
           model: string;
@@ -282,6 +287,7 @@ export type Database = {
           handoff?: Json | null;
           id?: string;
           input?: NonNullable<Json>;
+          is_demo?: boolean;
           latency_ms?: number | null;
           mode?: Database['public']['Enums']['ai_mode'];
           model?: string;
@@ -312,6 +318,7 @@ export type Database = {
           error: string | null;
           id: number;
           input_tokens: number;
+          is_demo: boolean;
           latency_ms: number | null;
           mode: Database['public']['Enums']['ai_mode'];
           model: string;
@@ -331,6 +338,7 @@ export type Database = {
           error?: string | null;
           id?: never;
           input_tokens?: number;
+          is_demo?: boolean;
           latency_ms?: number | null;
           mode: Database['public']['Enums']['ai_mode'];
           model: string;
@@ -349,6 +357,7 @@ export type Database = {
           error?: string | null;
           id?: never;
           input_tokens?: number;
+          is_demo?: boolean;
           latency_ms?: number | null;
           mode?: Database['public']['Enums']['ai_mode'];
           model?: string;
@@ -498,6 +507,7 @@ export type Database = {
           contact_id: string;
           created_at: string;
           id: string;
+          is_demo: boolean;
           last_step: number;
           last_step_at: string | null;
           lost_at: string | null;
@@ -512,6 +522,7 @@ export type Database = {
           contact_id: string;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           last_step?: number;
           last_step_at?: string | null;
           lost_at?: string | null;
@@ -525,6 +536,7 @@ export type Database = {
           contact_id?: string;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           last_step?: number;
           last_step_at?: string | null;
           lost_at?: string | null;
@@ -729,6 +741,7 @@ export type Database = {
           first_response_at: string | null;
           handoff_at: string | null;
           id: string;
+          is_demo: boolean;
           last_inbound_at: string | null;
           last_outbound_at: string | null;
           lost_at: string | null;
@@ -767,6 +780,7 @@ export type Database = {
           first_response_at?: string | null;
           handoff_at?: string | null;
           id?: string;
+          is_demo?: boolean;
           last_inbound_at?: string | null;
           last_outbound_at?: string | null;
           lost_at?: string | null;
@@ -804,6 +818,7 @@ export type Database = {
           first_response_at?: string | null;
           handoff_at?: string | null;
           id?: string;
+          is_demo?: boolean;
           last_inbound_at?: string | null;
           last_outbound_at?: string | null;
           lost_at?: string | null;
@@ -885,6 +900,7 @@ export type Database = {
           created_at: string;
           id: string;
           inbox: Database['public']['Enums']['inbox_kind'];
+          is_demo: boolean;
           last_message_at: string | null;
           last_message_direction:
             Database['public']['Enums']['message_direction'] | null;
@@ -903,6 +919,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           inbox?: Database['public']['Enums']['inbox_kind'];
+          is_demo?: boolean;
           last_message_at?: string | null;
           last_message_direction?:
             Database['public']['Enums']['message_direction'] | null;
@@ -920,6 +937,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           inbox?: Database['public']['Enums']['inbox_kind'];
+          is_demo?: boolean;
           last_message_at?: string | null;
           last_message_direction?:
             Database['public']['Enums']['message_direction'] | null;
@@ -986,6 +1004,25 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      deployment_environment: {
+        Row: {
+          id: number;
+          name: string;
+          set_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: number;
+          name: string;
+          set_at?: string;
+        };
+        Update: {
+          id?: number;
+          name?: string;
+          set_at?: string;
+        };
+        Relationships: [];
       };
       fixed_costs: {
         Row: {
@@ -1139,6 +1176,7 @@ export type Database = {
           error: string | null;
           id: string;
           imported: boolean;
+          is_demo: boolean;
           location: Json | null;
           media_duration_s: number | null;
           media_file_name: string | null;
@@ -1177,6 +1215,7 @@ export type Database = {
           error?: string | null;
           id?: string;
           imported?: boolean;
+          is_demo?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
           media_file_name?: string | null;
@@ -1214,6 +1253,7 @@ export type Database = {
           error?: string | null;
           id?: string;
           imported?: boolean;
+          is_demo?: boolean;
           location?: Json | null;
           media_duration_s?: number | null;
           media_file_name?: string | null;
@@ -1333,6 +1373,7 @@ export type Database = {
           contact_id: string | null;
           created_at: string;
           id: string;
+          is_demo: boolean;
           link: string | null;
           read_at: string | null;
           title: string;
@@ -1345,6 +1386,7 @@ export type Database = {
           contact_id?: string | null;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           link?: string | null;
           read_at?: string | null;
           title: string;
@@ -1356,6 +1398,7 @@ export type Database = {
           contact_id?: string | null;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           link?: string | null;
           read_at?: string | null;
           title?: string;
@@ -1805,6 +1848,7 @@ export type Database = {
           down_payment: number | null;
           id: string;
           installments: number | null;
+          is_demo: boolean;
           note: string | null;
           payment_method: Database['public']['Enums']['sale_payment_method'];
           product_id: string;
@@ -1825,6 +1869,7 @@ export type Database = {
           down_payment?: number | null;
           id?: string;
           installments?: number | null;
+          is_demo?: boolean;
           note?: string | null;
           payment_method: Database['public']['Enums']['sale_payment_method'];
           product_id: string;
@@ -1844,6 +1889,7 @@ export type Database = {
           down_payment?: number | null;
           id?: string;
           installments?: number | null;
+          is_demo?: boolean;
           note?: string | null;
           payment_method?: Database['public']['Enums']['sale_payment_method'];
           product_id?: string;
@@ -1998,6 +2044,7 @@ export type Database = {
           conversation_id: string | null;
           created_at: string;
           id: string;
+          is_demo: boolean;
           message_id: string | null;
           scheduled_for: string;
           skip_reason: string | null;
@@ -2012,6 +2059,7 @@ export type Database = {
           conversation_id?: string | null;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           message_id?: string | null;
           scheduled_for: string;
           skip_reason?: string | null;
@@ -2025,6 +2073,7 @@ export type Database = {
           conversation_id?: string | null;
           created_at?: string;
           id?: string;
+          is_demo?: boolean;
           message_id?: string | null;
           scheduled_for?: string;
           skip_reason?: string | null;
@@ -2258,6 +2307,7 @@ export type Database = {
           dedupe_key: string | null;
           due_at: string;
           id: string;
+          is_demo: boolean;
           origin: Database['public']['Enums']['task_origin'];
           priority: Database['public']['Enums']['task_priority'];
           status: Database['public']['Enums']['task_status'];
@@ -2278,6 +2328,7 @@ export type Database = {
           dedupe_key?: string | null;
           due_at: string;
           id?: string;
+          is_demo?: boolean;
           origin?: Database['public']['Enums']['task_origin'];
           priority?: Database['public']['Enums']['task_priority'];
           status?: Database['public']['Enums']['task_status'];
@@ -2297,6 +2348,7 @@ export type Database = {
           dedupe_key?: string | null;
           due_at?: string;
           id?: string;
+          is_demo?: boolean;
           origin?: Database['public']['Enums']['task_origin'];
           priority?: Database['public']['Enums']['task_priority'];
           status?: Database['public']['Enums']['task_status'];
@@ -2355,6 +2407,7 @@ export type Database = {
           created_by_kind: Database['public']['Enums']['visit_created_by_kind'];
           duration_min: number;
           id: string;
+          is_demo: boolean;
           notes: string | null;
           product_id: string | null;
           rescheduled_to: string | null;
@@ -2374,6 +2427,7 @@ export type Database = {
           created_by_kind?: Database['public']['Enums']['visit_created_by_kind'];
           duration_min?: number;
           id?: string;
+          is_demo?: boolean;
           notes?: string | null;
           product_id?: string | null;
           rescheduled_to?: string | null;
@@ -2392,6 +2446,7 @@ export type Database = {
           created_by_kind?: Database['public']['Enums']['visit_created_by_kind'];
           duration_min?: number;
           id?: string;
+          is_demo?: boolean;
           notes?: string | null;
           product_id?: string | null;
           rescheduled_to?: string | null;
@@ -2630,6 +2685,7 @@ export type Database = {
           error: string | null;
           id: string;
           imported: boolean;
+          is_demo: boolean;
           location: Json | null;
           media_duration_s: number | null;
           media_file_name: string | null;
@@ -2663,11 +2719,16 @@ export type Database = {
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
       crm_costs_summary: { Args: { p_month: string }; Returns: Json };
+      current_deployment_environment: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       dashboard_metrics: {
         Args: { p_from: string; p_to: string };
         Returns: Json;
       };
+      demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       edit_outbound_message: {
         Args: { p_body: string; p_message_id: string };
         Returns: {
@@ -2685,6 +2746,7 @@ export type Database = {
           error: string | null;
           id: string;
           imported: boolean;
+          is_demo: boolean;
           location: Json | null;
           media_duration_s: number | null;
           media_file_name: string | null;
@@ -2777,6 +2839,7 @@ export type Database = {
           first_response_at: string | null;
           handoff_at: string | null;
           id: string;
+          is_demo: boolean;
           last_inbound_at: string | null;
           last_outbound_at: string | null;
           lost_at: string | null;
@@ -2891,6 +2954,7 @@ export type Database = {
       process_follow_ups: { Args: { p_now?: string }; Returns: Json };
       process_recovery: { Args: { p_now?: string }; Returns: Json };
       release_job: { Args: { p_id: string }; Returns: undefined };
+      remove_demo_data: { Args: Record<PropertyKey, never>; Returns: Json };
       reorder_pipeline_stages: {
         Args: {
           p_ids: string[];
@@ -2947,6 +3011,7 @@ export type Database = {
         };
         Returns: string;
       };
+      seed_demo_data: { Args: { p_now?: string }; Returns: Json };
       set_conversation_ai_paused: {
         Args: { p_conversation_id: string; p_paused: boolean };
         Returns: undefined;

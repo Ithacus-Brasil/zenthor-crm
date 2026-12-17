@@ -16,6 +16,7 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > packages/db/src/database.types.ts.tmp && mv packages/db/src/database.types.ts.tmp packages/db/src/database.types.ts && prettier --write packages/db/src/database.types.ts",
+    "demo:seed": "node scripts/seed-demo.mjs",
     "create-user": "node --env-file-if-exists=apps/web/.env.local --import tsx apps/web/scripts/create-user.ts"
   },
   "devDependencies": {
@@ -26,5 +27,8 @@
     "supabase": "2.122.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

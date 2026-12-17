@@ -35,6 +35,7 @@ describe('aiMayAct', () => {
     ['human_assigned', { assigneeKind: 'user' }],
     ['other_inbox', { inbox: 'others' }],
     ['opted_out', { optOut: true }],
+    ['demo_contact', { isDemo: true }],
   ] as const)('denies %s', (reason, changes) => {
     const decision = aiMayAct('reply', {
       ...ACTIVE_GUARD_STATE,
@@ -72,9 +73,15 @@ describe('aiMayAct', () => {
     expect(aiMayAct('transcription_on_demand', disabled)).toEqual({
       allowed: true,
     });
-    expect(aiMayAct('transcription_on_demand', null)).toEqual({
-      allowed: true,
-    });
+    expect(() => aiMayAct('transcription_on_demand', null)).toThrow(
+      'Guard state is required for a live AI call.',
+    );
+    expect(
+      aiMayAct('transcription_on_demand', {
+        ...ACTIVE_GUARD_STATE,
+        isDemo: true,
+      }),
+    ).toEqual({ allowed: false, reason: 'demo_contact' });
   });
 });
 

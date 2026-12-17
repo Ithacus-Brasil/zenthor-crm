@@ -78,10 +78,11 @@ if [[ "${SKIP_MIGRATIONS:-0}" == 1 ]]; then
 else
   docker run --rm \
     --env-file "$env_dir/$environment.worker.env" \
+    --env "DEPLOYMENT_ENVIRONMENT=$environment" \
     --volume "$release_dir/supabase:/supabase:ro" \
     --volume "$release_dir/deploy/certs/supabase-root-2021-ca.crt:/certs/supabase-ca.crt:ro" \
     node:22-slim \
-    sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir /'
+    sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir / && npx --yes supabase@2.122.1 db query --db-url "$DATABASE_URL" --workdir / "insert into public.deployment_environment (id, name) values (1, '\''$DEPLOYMENT_ENVIRONMENT'\'') on conflict (id) do nothing"'
 fi
 
 compose=(docker compose --project-name zenthor --env-file "$deploy_dir/.env" --file "$deploy_dir/compose.yml")

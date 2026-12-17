@@ -8,9 +8,7 @@ function createPool() {
   const client = {
     query: vi.fn(async (query: string, values?: unknown[]) => {
       queries.push({ query, values });
-      if (
-        query.startsWith('select id, contact_id from public.scheduled_messages')
-      ) {
+      if (query.includes('from public.scheduled_messages as scheduled')) {
         return { rows: [] };
       }
       if (query === 'select public.process_follow_ups($1) as counts') {
@@ -52,6 +50,11 @@ describe('AutomationScheduler recovery processing', () => {
     });
 
     await scheduler.runOnce();
+
+    const scheduledClaim = queries.find(({ query }) =>
+      query.includes('from public.scheduled_messages as scheduled'),
+    );
+    expect(scheduledClaim?.query).toContain('contact.is_demo = false');
 
     const followUpIndex = queries.findIndex(({ query }) =>
       query.startsWith('select public.process_follow_ups'),

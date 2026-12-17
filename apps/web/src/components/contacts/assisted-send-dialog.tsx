@@ -186,6 +186,11 @@ export function AssistedSendDialog({
                   prepared.skippedNoConversation,
                 )}
               </p>
+              {prepared.skippedDemo > 0 ? (
+                <p className="text-xs text-texto2">
+                  {ptBR.contacts.assistedSend.skippedDemo(prepared.skippedDemo)}
+                </p>
+              ) : null}
               {firstItem ? (
                 <div className="space-y-1 rounded-control border border-fio bg-fundo p-3">
                   <p className="text-[12px] font-semibold text-texto2">

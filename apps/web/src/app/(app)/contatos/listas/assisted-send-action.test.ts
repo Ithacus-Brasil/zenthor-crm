@@ -8,6 +8,7 @@ const ids = {
   optedOut: '550e8400-e29b-41d4-a716-446655440002',
   noConversation: '550e8400-e29b-41d4-a716-446655440003',
   last: '550e8400-e29b-41d4-a716-446655440004',
+  demo: '550e8400-e29b-41d4-a716-446655440005',
   product: '880e8400-e29b-41d4-a716-446655440001',
 };
 
@@ -18,6 +19,7 @@ const contacts = [
     phone_e164: '+5511999990001',
     model_interest_id: ids.product,
     opt_out: false,
+    is_demo: false,
   },
   {
     id: ids.optedOut,
@@ -25,6 +27,7 @@ const contacts = [
     phone_e164: '+5511999990002',
     model_interest_id: null,
     opt_out: true,
+    is_demo: false,
   },
   {
     id: ids.noConversation,
@@ -32,6 +35,7 @@ const contacts = [
     phone_e164: '+5511999990003',
     model_interest_id: null,
     opt_out: false,
+    is_demo: false,
   },
   {
     id: ids.last,
@@ -39,6 +43,15 @@ const contacts = [
     phone_e164: '+5511999990004',
     model_interest_id: null,
     opt_out: false,
+    is_demo: false,
+  },
+  {
+    id: ids.demo,
+    name: 'João Demo',
+    phone_e164: '+5562900000001',
+    model_interest_id: ids.product,
+    opt_out: false,
+    is_demo: true,
   },
 ];
 
@@ -116,6 +129,12 @@ beforeEach(() => {
       inbox: 'sales',
       created_at: '2026-12-15T10:00:00.000Z',
     },
+    {
+      id: 'demo-conversation',
+      contact_id: ids.demo,
+      inbox: 'sales',
+      created_at: '2026-12-15T09:00:00.000Z',
+    },
   ];
   mocks.products = [
     {
@@ -163,7 +182,7 @@ function input(overrides: Record<string, unknown> = {}) {
 }
 
 describe('prepareAssistedSendAction', () => {
-  it('preserves list order, drops opt-outs, skips contacts without sales conversations, and prefers sales', async () => {
+  it('preserves list order and skips opt-outs, missing conversations, and demos', async () => {
     await expect(prepareAssistedSendAction(input())).resolves.toEqual({
       listName: 'Perdidos por preço',
       templateBody: 'Oi, {name}!',
@@ -182,6 +201,7 @@ describe('prepareAssistedSendAction', () => {
         },
       ],
       skippedNoConversation: 1,
+      skippedDemo: 1,
     });
     expect(mocks.rpc).toHaveBeenCalledWith('list_contacts', {
       p_filters: {},
@@ -245,6 +265,7 @@ describe('prepareAssistedSendAction', () => {
       phone_e164: null,
       model_interest_id: null,
       opt_out: false,
+      is_demo: false,
     }));
     mocks.contactPages = [
       { data: cappedContacts.slice(0, 500), error: null },

@@ -228,19 +228,22 @@ export async function prepareAssistedSendAction(
   }
 
   const contacts = loadedContacts.contacts;
-  const contactIds = contacts.map(({ id }) => id);
+  const skippedDemo = contacts.filter(({ is_demo }) => is_demo).length;
+  const eligibleContacts = contacts.filter(({ is_demo }) => !is_demo);
+  const contactIds = eligibleContacts.map(({ id }) => id);
   if (contactIds.length === 0) {
     return {
       listName: list.name,
       templateBody: template.body,
       items: [],
       skippedNoConversation: 0,
+      skippedDemo,
     };
   }
 
   const productIds = Array.from(
     new Set(
-      contacts.flatMap((contact) =>
+      eligibleContacts.flatMap((contact) =>
         contact.model_interest_id ? [contact.model_interest_id] : [],
       ),
     ),
@@ -271,7 +274,7 @@ export async function prepareAssistedSendAction(
   const items: AssistedSendItem[] = [];
   let skippedNoConversation = 0;
 
-  for (const contact of contacts) {
+  for (const contact of eligibleContacts) {
     const conversationId = preferredTaskConversationId(
       conversationsByContact.get(contact.id) ?? [],
     );
@@ -304,6 +307,7 @@ export async function prepareAssistedSendAction(
     templateBody: template.body,
     items,
     skippedNoConversation,
+    skippedDemo,
   };
 }
 

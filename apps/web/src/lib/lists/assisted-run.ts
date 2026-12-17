@@ -13,6 +13,7 @@ export type AssistedSendPrepared = {
   templateBody: string;
   items: AssistedSendItem[];
   skippedNoConversation: number;
+  skippedDemo: number;
 };
 
 export type AssistedSendRun = {

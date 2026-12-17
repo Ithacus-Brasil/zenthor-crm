@@ -34,6 +34,7 @@ const prepared = {
     },
   ],
   skippedNoConversation: 3,
+  skippedDemo: 1,
 };
 const templates = [
   {
@@ -99,6 +100,9 @@ describe('AssistedSendDialog', () => {
     expect(screen.getByText('Para 2 contatos selecionados')).toBeTruthy();
     expect(
       screen.getByText('3 contatos sem conversa no WhatsApp serão pulados.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('1 contato de demonstração será ignorado.'),
     ).toBeTruthy();
     expect(mocks.prepare).toHaveBeenCalledWith({
       listId: 'list-1',

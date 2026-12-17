@@ -1735,6 +1735,10 @@ export const ptBR = {
         count === 1
           ? '1 contato sem conversa no WhatsApp será pulado.'
           : `${count} contatos sem conversa no WhatsApp serão pulados.`,
+      skippedDemo: (count: number) =>
+        count === 1
+          ? '1 contato de demonstração será ignorado.'
+          : `${count} contatos de demonstração serão ignorados.`,
       preview: 'Prévia para o primeiro contato',
       start: (count: number) => `Começar (${count})`,
       loading: 'Preparando contatos…',

@@ -7,6 +7,7 @@ export type AiGuardState = {
   assigneeKind: 'none' | 'ai' | 'user';
   inbox: 'sales' | 'others';
   optOut: boolean;
+  isDemo: boolean;
   isGroup?: boolean;
 };
 
@@ -19,20 +20,21 @@ export type GuardDecision =
         | 'ai_paused'
         | 'human_assigned'
         | 'other_inbox'
-        | 'opted_out';
+        | 'opted_out'
+        | 'demo_contact';
     };
 
 export function aiMayAct(
   purpose: AiPurpose,
   state: AiGuardState | null,
 ): GuardDecision {
-  if (purpose === 'test_reply' || purpose === 'transcription_on_demand') {
-    return { allowed: true };
-  }
+  if (state?.isDemo) return { allowed: false, reason: 'demo_contact' };
+  if (purpose === 'test_reply') return { allowed: true };
 
   if (state === null) {
     throw new Error('Guard state is required for a live AI call.');
   }
+  if (purpose === 'transcription_on_demand') return { allowed: true };
 
   if (!state.aiEnabled) return { allowed: false, reason: 'ai_disabled' };
   if (state.conversationAiPaused) {
