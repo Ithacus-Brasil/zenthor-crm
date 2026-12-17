@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import type { RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
@@ -12,6 +13,7 @@ type TemporaryPasswordRevealModalProps = {
   onOpenChange: (open: boolean) => void;
   open: boolean;
   password: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 };
 
 export function TemporaryPasswordRevealModal({
@@ -19,6 +21,7 @@ export function TemporaryPasswordRevealModal({
   onOpenChange,
   open,
   password,
+  returnFocusRef,
 }: TemporaryPasswordRevealModalProps) {
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -36,6 +39,7 @@ export function TemporaryPasswordRevealModal({
       hideFooter
       onOpenChange={onOpenChange}
       open={open}
+      returnFocusRef={returnFocusRef}
       title={ptBR.settings.users.temporaryPasswordTitle(name)}
     >
       <div className="space-y-4">

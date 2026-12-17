@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import type { FormEvent } from 'react';
 import { MoreHorizontal, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -117,6 +117,7 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
 
 function UserActionsMenu({ profile }: { profile: Profile }) {
   const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [dialog, setDialog] = useState<'deactivate' | 'reset' | null>(null);
   const [passwordReveal, setPasswordReveal] = useState<PasswordReveal | null>(
     null,
@@ -196,6 +197,7 @@ function UserActionsMenu({ profile }: { profile: Profile }) {
     <>
       <DropdownMenu
         label={`Ações para ${profile.full_name}`}
+        triggerRef={triggerRef}
         trigger={<MoreHorizontal aria-hidden="true" size={16} />}
       >
         <DropdownMenuItem onClick={() => setDialog('reset')}>
@@ -219,6 +221,7 @@ function UserActionsMenu({ profile }: { profile: Profile }) {
           if (!open) setDialog(null);
         }}
         open={dialog === 'reset'}
+        returnFocusRef={triggerRef}
         subtitle={ptBR.settings.users.resetPasswordConfirm(profile.full_name)}
         title={ptBR.settings.users.resetPassword}
       >
@@ -233,6 +236,7 @@ function UserActionsMenu({ profile }: { profile: Profile }) {
           if (!open) setDialog(null);
         }}
         open={dialog === 'deactivate'}
+        returnFocusRef={triggerRef}
         subtitle={ptBR.settings.users.deactivateConfirm(profile.full_name)}
         title={`${ptBR.settings.users.deactivate} usuário?`}
       >
@@ -246,6 +250,7 @@ function UserActionsMenu({ profile }: { profile: Profile }) {
           }}
           open
           password={passwordReveal.password}
+          returnFocusRef={triggerRef}
         />
       ) : null}
     </>

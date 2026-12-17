@@ -139,9 +139,10 @@ describe('UsersTable', () => {
     const user = userEvent.setup();
     render(<UsersTable currentUserId="current-user" profiles={profiles} />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'Ações para Ana Souza' }),
-    );
+    const menuTrigger = screen.getByRole('button', {
+      name: 'Ações para Ana Souza',
+    });
+    await user.click(menuTrigger);
     await user.click(screen.getByRole('menuitem', { name: 'Desativar' }));
 
     expect(
@@ -150,6 +151,7 @@ describe('UsersTable', () => {
     expect(updateUserActiveAction).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(updateUserActiveAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(menuTrigger);
   });
 
   it('reactivates without a confirmation dialog', async () => {
@@ -179,9 +181,10 @@ describe('UsersTable', () => {
     const user = userEvent.setup();
     render(<UsersTable currentUserId="current-user" profiles={profiles} />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'Ações para Ana Souza' }),
-    );
+    const menuTrigger = screen.getByRole('button', {
+      name: 'Ações para Ana Souza',
+    });
+    await user.click(menuTrigger);
     await user.click(screen.getByRole('menuitem', { name: 'Redefinir senha' }));
     expect(
       screen.getByText(
@@ -197,6 +200,8 @@ describe('UsersTable', () => {
     expect(
       screen.getByRole('heading', { name: 'Senha temporária de Ana Souza' }),
     ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(document.activeElement).toBe(menuTrigger);
   });
 });
 
