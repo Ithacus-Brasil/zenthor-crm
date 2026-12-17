@@ -2,6 +2,7 @@ begin;
 
 select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select set_config('app.demo_seed', 'off', true);
 
 select is(
   public.current_deployment_environment(),
@@ -136,12 +137,21 @@ select quantity
 from public.product_variants
 where id = '00000000-0000-0000-0000-000000009912';
 
-insert into public.contacts (id, name, phone_e164, is_demo)
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  assignee_kind,
+  assignee_user_id,
+  is_demo
+)
 values
   (
     '00000000-0000-0000-0000-000000009921',
     'Contato não demo',
     '+5562900000991',
+    'user',
+    '00000000-0000-0000-0000-000000009901',
     false
   );
 insert into public.conversations (
@@ -155,6 +165,36 @@ values (
   '00000000-0000-0000-0000-000000009921'
 );
 
+select set_config('app.demo_seed', 'off', true);
+select set_config(
+  'request.jwt.claims',
+  '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000009901"}',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$update public.contacts set is_demo = true
+    where id = '00000000-0000-0000-0000-000000009921'$$,
+  'P0001',
+  'demo_flag_immutable',
+  'seller cannot change a contact demo flag'
+);
+select throws_ok(
+  $$insert into public.contacts (id, name, phone_e164, is_demo)
+    values (
+      '00000000-0000-0000-0000-000000009940',
+      'Seller demo insert',
+      '+5562900000997',
+      true
+    )$$,
+  'P0001',
+  'demo_flag_immutable',
+  'seller cannot create a demo contact'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+select set_config('app.demo_seed', 'on', true);
 insert into public.contacts (id, name, phone_e164, is_demo)
 values (
   '00000000-0000-0000-0000-000000009923',
@@ -173,6 +213,7 @@ select is(
 );
 delete from public.contacts
 where id = '00000000-0000-0000-0000-000000009923';
+select set_config('app.demo_seed', 'off', true);
 insert into public.contacts (id, name, phone_e164, is_demo)
 values (
   '00000000-0000-0000-0000-000000009938',
@@ -180,15 +221,18 @@ values (
   '+5562900000995',
   false
 );
+select set_config('app.demo_seed', 'on', true);
 update public.contacts
 set is_demo = true
 where id = '00000000-0000-0000-0000-000000009938';
 delete from public.contacts
 where id = '00000000-0000-0000-0000-000000009938';
+select set_config('app.demo_seed', 'off', true);
 
 update public.deployment_environment
 set name = 'staging'
 where id = 1;
+select set_config('app.demo_seed', 'on', true);
 insert into public.contacts (id, name, phone_e164, is_demo)
 values (
   '00000000-0000-0000-0000-000000009924',
@@ -219,6 +263,7 @@ set is_demo = true
 where id = '00000000-0000-0000-0000-000000009939';
 delete from public.contacts
 where id = '00000000-0000-0000-0000-000000009939';
+select set_config('app.demo_seed', 'off', true);
 
 savepoint production_seed_refusal;
 update public.deployment_environment
@@ -557,6 +602,7 @@ values (
   true
 );
 
+select set_config('app.demo_seed', 'on', true);
 savepoint production_seeded_rows;
 update public.deployment_environment
 set name = 'production'
@@ -680,6 +726,7 @@ select throws_ok(
   'demo_data_not_allowed_in_production',
   'production rejects demo contact inserts'
 );
+select set_config('app.demo_seed', 'off', true);
 
 create temporary table demo_guard_probe (is_demo boolean not null);
 create trigger demo_guard_probe_reject

@@ -103,6 +103,48 @@ create index contacts_is_demo_idx
 on public.contacts (id)
 where is_demo;
 
+create or replace function public.guard_demo_contact_flag()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  demo_seed_authorized boolean;
+begin
+  demo_seed_authorized :=
+    pg_catalog.current_setting('app.demo_seed', true) = 'on'
+    and (
+      auth.role() = 'service_role'
+      or session_user = 'postgres'
+    );
+
+  if tg_op = 'INSERT' then
+    if new.is_demo and not coalesce(demo_seed_authorized, false) then
+      raise exception using
+        errcode = 'P0001',
+        message = 'demo_flag_immutable';
+    end if;
+  elsif new.is_demo is distinct from old.is_demo
+    and not coalesce(demo_seed_authorized, false)
+  then
+    raise exception using
+      errcode = 'P0001',
+      message = 'demo_flag_immutable';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_demo_contact_flag()
+from public, anon, authenticated;
+
+create trigger contacts_guard_demo_flag_immutable
+before insert or update of is_demo on public.contacts
+for each row
+execute function public.guard_demo_contact_flag();
+
 create or replace function public.reject_demo_in_production()
 returns trigger
 language plpgsql
