@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import type { FormActionState } from '@/lib/forms';
+import { generateTemporaryPassword } from '@/lib/auth/temporary-password';
 
 export type SettingsActionState = FormActionState;
 type StoreInfo = z.infer<typeof storeInfoSchema>;
@@ -248,14 +249,17 @@ export async function createUserAction(
   if (!result.success) {
     return {
       error: getFirstIssue(result.error, ptBR.settings.users.createError),
+      fieldErrors: result.error.flatten().fieldErrors,
     };
   }
+
+  const temporaryPassword = generateTemporaryPassword();
 
   try {
     const adminClient = createAdminClient();
     const { data, error } = await adminClient.auth.admin.createUser({
       email: result.data.email,
-      password: result.data.password,
+      password: temporaryPassword,
       email_confirm: true,
       app_metadata: { role: result.data.role, created_by: user.id },
       user_metadata: { full_name: result.data.full_name },
@@ -267,7 +271,12 @@ export async function createUserAction(
         error.code === 'user_already_exists' ||
         /already registered|email.*exists/i.test(error.message)
       ) {
-        return { error: ptBR.settings.users.duplicateEmail };
+        return {
+          error: ptBR.settings.users.duplicateEmail,
+          fieldErrors: {
+            email: [ptBR.settings.users.duplicateEmail],
+          },
+        };
       }
 
       return { error: ptBR.settings.users.createError };
@@ -302,7 +311,60 @@ export async function createUserAction(
   }
 
   revalidatePath('/ajustes/usuarios');
-  return { ok: true };
+  return { ok: true, temporaryPassword };
+}
+
+export async function resetUserPasswordAction(
+  userId: string,
+): Promise<SettingsActionState> {
+  const { user, error: permissionError } = await checkPermission(
+    'users.manage',
+    ptBR.settings.users.noManagePermission,
+  );
+
+  if (permissionError) {
+    return { error: permissionError };
+  }
+
+  if (user.id === userId) {
+    return { error: ptBR.settings.users.ownPasswordResetError };
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+
+  try {
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient.auth.admin.updateUserById(
+      userId,
+      { password: temporaryPassword },
+    );
+
+    if (error || !data.user) {
+      return { error: ptBR.settings.users.passwordResetError };
+    }
+
+    try {
+      const { error: auditError } = await adminClient.from('audit_log').insert({
+        actor_id: user.id,
+        action: 'user_password_reset',
+        table_name: 'profiles',
+        record_id: userId,
+        old: null,
+        new: null,
+      });
+
+      if (auditError) {
+        console.error('Failed to audit user password reset', auditError);
+      }
+    } catch (auditError) {
+      console.error('Failed to audit user password reset', auditError);
+    }
+  } catch {
+    return { error: ptBR.settings.users.passwordResetError };
+  }
+
+  revalidatePath('/ajustes/usuarios');
+  return { ok: true, temporaryPassword };
 }
 
 export async function updateUserRoleAction(

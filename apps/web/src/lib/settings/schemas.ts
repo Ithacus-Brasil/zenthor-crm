@@ -169,11 +169,6 @@ export const createUserSchema = objectInput.pipe(
     ),
     full_name: requiredText(validation.fullNameRequired),
     role: userRoleSchema,
-    password: z
-      .custom<string>((value): value is string => typeof value === 'string', {
-        message: validation.passwordMin,
-      })
-      .pipe(z.string().min(8, { message: validation.passwordMin })),
   }),
 );
 

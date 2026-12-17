@@ -126,7 +126,6 @@ describe('settings schemas', () => {
         email: 'ana@example.test',
         full_name: 'Ana Admin',
         role: 'admin',
-        password: 'initial-pass',
       }).success,
     ).toBe(true);
     expect(
@@ -134,7 +133,6 @@ describe('settings schemas', () => {
         email: 'not-an-email',
         full_name: '',
         role: 'owner',
-        password: 'short',
       }).success,
     ).toBe(false);
   });
