@@ -278,7 +278,7 @@ export function UsersTable({
                 {ptBR.settings.users.status}
               </TableHead>
               <TableHead className="w-12 text-center">
-                <span aria-label={ptBR.settings.users.actions}>⋯</span>
+                <span className="sr-only">{ptBR.settings.users.actions}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
