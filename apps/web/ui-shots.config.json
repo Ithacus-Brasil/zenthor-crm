@@ -6,6 +6,12 @@
       "design": "docs/design/01-conversas.png"
     },
     {
+      "name": "conversas-thread",
+      "route": "/conversas",
+      "resolve": "first-conversation",
+      "design": "docs/design/01-conversas.png"
+    },
+    {
       "name": "contato",
       "route": "/contatos",
       "resolve": "first-contact",
@@ -35,6 +41,11 @@
       "name": "contatos-lista-perdidos",
       "route": "/contatos",
       "resolve": "saved-list",
+      "design": "docs/design/06-contatos-e-listas.png"
+    },
+    {
+      "name": "contatos-listas",
+      "route": "/contatos/listas",
       "design": "docs/design/06-contatos-e-listas.png"
     },
     {
@@ -71,6 +82,11 @@
       "name": "arquivos",
       "route": "/estoque/arquivos",
       "design": "docs/design/11-arquivos.png"
+    },
+    {
+      "name": "estoque-historico",
+      "route": "/estoque/historico",
+      "design": "docs/design/09-estoque.png"
     },
     {
       "name": "ajustes-whatsapp",
@@ -136,6 +152,46 @@
     {
       "name": "ajustes-sistema",
       "route": "/ajustes/sistema"
+    },
+    {
+      "name": "ia-cidades",
+      "route": "/ia/cidades"
+    },
+    {
+      "name": "ia-instrucoes",
+      "route": "/ia/instrucoes"
+    },
+    {
+      "name": "ia-loja",
+      "route": "/ia/loja"
+    },
+    {
+      "name": "ia-pagamento",
+      "route": "/ia/pagamento"
+    },
+    {
+      "name": "ia-passagem",
+      "route": "/ia/passagem"
+    },
+    {
+      "name": "ia-perguntas-frequentes",
+      "route": "/ia/perguntas-frequentes"
+    },
+    {
+      "name": "ia-qualificacao",
+      "route": "/ia/qualificacao"
+    },
+    {
+      "name": "ia-registros",
+      "route": "/ia/registros"
+    },
+    {
+      "name": "ia-regras",
+      "route": "/ia/regras"
+    },
+    {
+      "name": "ia-tom-de-voz",
+      "route": "/ia/tom-de-voz"
     }
   ]
 }

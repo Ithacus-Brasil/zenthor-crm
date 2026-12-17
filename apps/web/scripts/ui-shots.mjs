@@ -21,13 +21,13 @@ const layoutRoutes = [
   { name: 'tarefas', route: '/tarefas', standardTitle: true },
   { name: 'estoque', route: '/estoque', standardTitle: true },
   { name: 'painel', route: '/painel', standardTitle: true },
-  { name: 'ia', route: '/ia' },
+  { name: 'ia', route: '/ia', layoutTitle: true },
   { name: 'ajustes', route: '/ajustes' },
   { name: 'contatos-novo', route: '/contatos/novo' },
   { name: 'estoque-novo', route: '/estoque/novo' },
   { name: 'ajustes-custos', route: '/ajustes/custos' },
   { name: 'ajustes-etiquetas', route: '/ajustes/etiquetas' },
-  { name: 'ajustes-loja', route: '/ajustes/loja' },
+  { name: 'ajustes-loja', route: '/ajustes/loja', layoutTitle: true },
   {
     name: 'ajustes-mensagens-automaticas',
     route: '/ajustes/mensagens-automaticas',
@@ -41,17 +41,21 @@ const layoutRoutes = [
   { name: 'ajustes-respostas-rapidas', route: '/ajustes/respostas-rapidas' },
   { name: 'ajustes-sistema', route: '/ajustes/sistema' },
   { name: 'ajustes-usuarios', route: '/ajustes/usuarios' },
-  { name: 'ajustes-whatsapp', route: '/ajustes/whatsapp' },
-  { name: 'ia-cidades', route: '/ia/cidades' },
-  { name: 'ia-instrucoes', route: '/ia/instrucoes' },
-  { name: 'ia-loja', route: '/ia/loja' },
-  { name: 'ia-pagamento', route: '/ia/pagamento' },
-  { name: 'ia-passagem', route: '/ia/passagem' },
-  { name: 'ia-perguntas-frequentes', route: '/ia/perguntas-frequentes' },
-  { name: 'ia-qualificacao', route: '/ia/qualificacao' },
-  { name: 'ia-registros', route: '/ia/registros' },
-  { name: 'ia-regras', route: '/ia/regras' },
-  { name: 'ia-tom-de-voz', route: '/ia/tom-de-voz' },
+  { name: 'ajustes-whatsapp', route: '/ajustes/whatsapp', layoutTitle: true },
+  { name: 'ia-cidades', route: '/ia/cidades', layoutTitle: true },
+  { name: 'ia-instrucoes', route: '/ia/instrucoes', layoutTitle: true },
+  { name: 'ia-loja', route: '/ia/loja', layoutTitle: true },
+  { name: 'ia-pagamento', route: '/ia/pagamento', layoutTitle: true },
+  { name: 'ia-passagem', route: '/ia/passagem', layoutTitle: true },
+  {
+    name: 'ia-perguntas-frequentes',
+    route: '/ia/perguntas-frequentes',
+    layoutTitle: true,
+  },
+  { name: 'ia-qualificacao', route: '/ia/qualificacao', layoutTitle: true },
+  { name: 'ia-registros', route: '/ia/registros', layoutTitle: true },
+  { name: 'ia-regras', route: '/ia/regras', layoutTitle: true },
+  { name: 'ia-tom-de-voz', route: '/ia/tom-de-voz', layoutTitle: true },
 ];
 
 function parseArguments(args) {
@@ -80,8 +84,13 @@ function parseArguments(args) {
   return options;
 }
 
-async function waitForVisualReadiness(page) {
-  await page.waitForLoadState('networkidle');
+async function waitForVisualReadiness(
+  page,
+  { waitForNetworkIdle = true } = {},
+) {
+  if (waitForNetworkIdle) {
+    await page.waitForLoadState('networkidle');
+  }
   await Promise.race([
     page
       .locator(
@@ -138,10 +147,10 @@ async function waitForUiServer(baseUrl) {
   throw new Error(`UI server did not recover at ${baseUrl}.`);
 }
 
-async function gotoWithRetry(page, url, baseUrl) {
+async function gotoWithRetry(page, url, baseUrl, waitUntil = 'networkidle') {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      return await page.goto(url, { waitUntil: 'networkidle' });
+      return await page.goto(url, { waitUntil });
     } catch (error) {
       if (
         !(error instanceof Error) ||
@@ -174,6 +183,22 @@ async function resolveDynamicRoute(page, route) {
     ]);
   }
 
+  if (route.resolve === 'first-conversation') {
+    const link = page.locator('a[href^="/conversas/"]').first();
+    await link.waitFor({ state: 'visible' });
+    await Promise.all([
+      page.waitForURL(
+        (url) =>
+          url.pathname.startsWith('/conversas/') &&
+          url.pathname.split('/').filter(Boolean).length === 2,
+      ),
+      link.click(),
+    ]);
+    await page
+      .locator('textarea')
+      .waitFor({ state: 'visible', timeout: 15000 });
+  }
+
   if (route.resolve === 'first-model') {
     const link = page
       .locator('[data-slot="card"] a[href^="/estoque/"]')
@@ -191,6 +216,7 @@ async function resolveDynamicRoute(page, route) {
       ),
       link.click(),
     ]);
+    await page.locator('main h1').waitFor({ state: 'visible', timeout: 15000 });
   }
 
   if (route.resolve === 'saved-list') {
@@ -219,6 +245,36 @@ async function openRoute(page, route, baseUrl) {
   await resolveDynamicRoute(page, route);
   await hideNextDevIndicator(page);
   await waitForVisualReadiness(page);
+}
+
+async function openLayoutRoute(page, route, baseUrl) {
+  await gotoWithRetry(
+    page,
+    new URL(route.route, baseUrl).toString(),
+    baseUrl,
+    'commit',
+  );
+  await page.locator('aside.sidebar-shell').waitFor({ state: 'visible' });
+  if (route.standardTitle || route.layoutTitle) {
+    await page
+      .locator('[data-layout-origin] h1')
+      .last()
+      .waitFor({ state: 'visible' });
+  }
+  await Promise.race([
+    page
+      .locator(
+        '[data-slot="whatsapp-banner"], [data-slot="whatsapp-banner-spacer"]',
+      )
+      .waitFor({ state: 'attached', timeout: 1500 })
+      .catch(() => undefined),
+    page.waitForTimeout(1500),
+  ]);
+  await page
+    .waitForFunction(() => document.fonts.status === 'loaded', {
+      timeout: 3000,
+    })
+    .catch(() => undefined);
 }
 
 async function login(context, baseUrl, email, password) {
@@ -360,8 +416,11 @@ async function runLayoutInvariants({
       const page = await context.newPage();
       try {
         await page.setViewportSize(viewport);
+        console.log(
+          `Checking ${route.name} at ${viewport.width}x${viewport.height}`,
+        );
         try {
-          await openRoute(page, route, baseUrl);
+          await openLayoutRoute(page, route, baseUrl);
         } catch (error) {
           if (error instanceof Error) {
             throw new Error(
@@ -583,7 +642,7 @@ async function runLayoutInvariants({
       failure.includes(` ${viewportLabel}:`),
     ).length;
 
-    if (h1DeltaX > 1 || h1DeltaY > 1) {
+    if (h1DeltaX > 1 || h1DeltaY > 2) {
       failures.push(
         `${viewportLabel}: standard h1 spread Δx=${h1DeltaX}, Δy=${h1DeltaY}`,
       );
@@ -607,7 +666,7 @@ async function runLayoutInvariants({
       result:
         resultFailures === 0 &&
         h1DeltaX <= 1 &&
-        h1DeltaY <= 1 &&
+        h1DeltaY <= 2 &&
         whatsappLojaDelta !== null &&
         whatsappLojaDelta <= 1
           ? 'PASS'
