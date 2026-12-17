@@ -1,15 +1,34 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConversationList } from './conversation-list';
 import type { ConversationListRow } from '@/lib/conversations/query';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+const navigation = vi.hoisted(() => ({
+  pathname: '/conversas',
+  search: '',
+  push: vi.fn(),
+  replace: vi.fn(),
 }));
 
-afterEach(cleanup);
+vi.mock('next/navigation', () => ({
+  usePathname: () => navigation.pathname,
+  useRouter: () => ({
+    push: navigation.push,
+    replace: navigation.replace,
+  }),
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}));
+
+afterEach(() => {
+  cleanup();
+  navigation.pathname = '/conversas';
+  navigation.search = '';
+  vi.clearAllMocks();
+});
 
 const conversation = {
   id: 'conversation-1',
@@ -61,26 +80,50 @@ describe('ConversationList', () => {
     expect(icon?.getAttribute('class')).toContain('text-texto2');
   });
 
-  it('shows the filtered empty state with a clear-filters action', () => {
+  it('clears filters on the current conversation path without remounting its thread', async () => {
+    const user = userEvent.setup();
+    const threadMount = vi.fn();
+    function OpenThread() {
+      useEffect(() => {
+        threadMount();
+      }, []);
+      return <div data-testid="open-thread">Open thread</div>;
+    }
+
+    navigation.pathname = '/conversas/conversation-1';
+    navigation.search = '?q=sem+resultado&etapa=stage-1&f=unread&envio=run-1';
     render(
-      <ConversationList
-        canManageWhatsApp
-        filters={{ f: 'all', inbox: 'sales', q: 'sem resultado' }}
-        now={Date.now()}
-        rows={[]}
-        selectedId={null}
-      />,
+      <>
+        <ConversationList
+          canManageWhatsApp
+          filters={{
+            f: 'unread',
+            inbox: 'sales',
+            q: 'sem resultado',
+            etapa: 'stage-1',
+          }}
+          now={Date.now()}
+          rows={[]}
+          selectedId="conversation-1"
+        />
+        <OpenThread />
+      </>,
     );
 
+    const clearButton = screen.getByRole('button', { name: 'Limpar filtros' });
     expect(
       screen.getByRole('heading', { name: 'Nenhuma conversa encontrada' }),
     ).not.toBeNull();
     expect(
       screen.getByText('Tente outra busca ou limpe os filtros.'),
     ).not.toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Limpar filtros' }).getAttribute('href'),
-    ).toBe('/conversas');
+    await user.click(clearButton);
+    expect(navigation.push).toHaveBeenCalledWith(
+      '/conversas/conversation-1?envio=run-1',
+      { scroll: false },
+    );
+    expect(screen.getByTestId('open-thread')).not.toBeNull();
+    expect(threadMount).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByRole('link', { name: 'Ver conexão do WhatsApp' }),
     ).toBeNull();

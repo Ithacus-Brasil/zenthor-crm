@@ -11,13 +11,16 @@ import {
   Mic,
   Video,
 } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DemoBadge } from '@/components/ui/demo-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tag } from '@/components/ui/tag';
-import type { ConversationFilters } from '@/lib/conversations/filters';
+import {
+  conversationFilterHref,
+  type ConversationFilters,
+} from '@/lib/conversations/filters';
 import { formatConversationTime } from '@/lib/conversations/time';
 import { isContactTyping } from '@/lib/conversations/typing';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -60,11 +63,21 @@ export function ConversationList({
   selectedId,
   now,
 }: ConversationListProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   function conversationHref(id: string) {
     const query = searchParams.toString();
     return query ? `/conversas/${id}?${query}` : `/conversas/${id}`;
+  }
+
+  function clearFilters() {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ['q', 'etapa', 'responsavel', 'origem', 'f', 'inbox']) {
+      params.delete(key);
+    }
+    router.push(conversationFilterHref(pathname, params), { scroll: false });
   }
 
   if (rows.length === 0) {
@@ -81,8 +94,8 @@ export function ConversationList({
       <EmptyState
         action={
           hasActiveFilters ? (
-            <Button asChild variant="secondary">
-              <Link href="/conversas">{ptBR.conversations.clearFilters}</Link>
+            <Button onClick={clearFilters} variant="secondary">
+              {ptBR.conversations.clearFilters}
             </Button>
           ) : canManageWhatsApp ? (
             <Button asChild>

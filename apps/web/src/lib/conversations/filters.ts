@@ -21,6 +21,14 @@ export type ConversationFilters = {
   origem?: SourceType;
 };
 
+export function conversationFilterHref(
+  pathname: string,
+  params: URLSearchParams,
+) {
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
 export type ConversationCursor = {
   lastMessageAt: string | null;
   id: string;

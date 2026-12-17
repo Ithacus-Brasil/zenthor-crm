@@ -7,7 +7,10 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import type { ConversationFilters } from '@/lib/conversations/filters';
+import {
+  conversationFilterHref,
+  type ConversationFilters,
+} from '@/lib/conversations/filters';
 import type {
   ConversationProfileOption,
   ConversationStageOption,
@@ -23,11 +26,6 @@ type ConversationFiltersProps = {
   stages: ConversationStageOption[];
   profiles: ConversationProfileOption[];
 };
-
-function filterHref(pathname: string, params: URLSearchParams) {
-  const query = params.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
 
 export function ConversationFiltersToolbar({
   filters,
@@ -60,7 +58,9 @@ export function ConversationFiltersToolbar({
       } else {
         params.delete('q');
       }
-      router.replace(filterHref(pathname, params), { scroll: false });
+      router.replace(conversationFilterHref(pathname, params), {
+        scroll: false,
+      });
     }, 300);
 
     return () => window.clearTimeout(timer);
@@ -73,7 +73,7 @@ export function ConversationFiltersToolbar({
     } else {
       params.set('f', focus);
     }
-    router.push(filterHref(pathname, params), { scroll: false });
+    router.push(conversationFilterHref(pathname, params), { scroll: false });
   }
 
   function setInbox(inbox: 'sales' | 'other') {
@@ -83,7 +83,7 @@ export function ConversationFiltersToolbar({
       params.set('inbox', inbox);
       if (params.get('f') === 'ai') params.delete('f');
     }
-    router.push(filterHref(pathname, params), { scroll: false });
+    router.push(conversationFilterHref(pathname, params), { scroll: false });
   }
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
@@ -95,7 +95,9 @@ export function ConversationFiltersToolbar({
     } else {
       params.delete('q');
     }
-    router.replace(filterHref(pathname, params), { scroll: false });
+    router.replace(conversationFilterHref(pathname, params), {
+      scroll: false,
+    });
   }
 
   const definitions: {
@@ -172,13 +174,13 @@ export function ConversationFiltersToolbar({
   function removeFilter(key: AdditionalFilter) {
     const params = new URLSearchParams(searchParams.toString());
     params.delete(key);
-    router.push(filterHref(pathname, params), { scroll: false });
+    router.push(conversationFilterHref(pathname, params), { scroll: false });
   }
 
   function applyFilter(key: AdditionalFilter, value: string) {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
-    router.push(filterHref(pathname, params), { scroll: false });
+    router.push(conversationFilterHref(pathname, params), { scroll: false });
     setIsOpen(false);
     setSelectedFilter(null);
   }
