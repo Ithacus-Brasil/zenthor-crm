@@ -103,6 +103,48 @@ create index contacts_is_demo_idx
 on public.contacts (id)
 where is_demo;
 
+create or replace function public.guard_demo_contact_flag()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  demo_seed_authorized boolean;
+begin
+  demo_seed_authorized :=
+    pg_catalog.current_setting('app.demo_seed', true) = 'on'
+    and (
+      auth.role() = 'service_role'
+      or session_user = 'postgres'
+    );
+
+  if tg_op = 'INSERT' then
+    if new.is_demo and not coalesce(demo_seed_authorized, false) then
+      raise exception using
+        errcode = 'P0001',
+        message = 'demo_flag_immutable';
+    end if;
+  elsif new.is_demo is distinct from old.is_demo
+    and not coalesce(demo_seed_authorized, false)
+  then
+    raise exception using
+      errcode = 'P0001',
+      message = 'demo_flag_immutable';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_demo_contact_flag()
+from public, anon, authenticated;
+
+create trigger contacts_guard_demo_flag_immutable
+before insert or update of is_demo on public.contacts
+for each row
+execute function public.guard_demo_contact_flag();
+
 create or replace function public.reject_demo_in_production()
 returns trigger
 language plpgsql
@@ -216,16 +258,10 @@ begin
     return new;
   end if;
 
-  if found and contact_is_demo is distinct from new.is_demo then
-    if contact_is_demo
-      and pg_catalog.current_setting('app.demo_seed', true) = 'on'
-      and (
-        auth.role() = 'service_role'
-        or session_user = 'postgres'
-      )
-    then
+  if found then
+    if contact_is_demo then
       new.is_demo := true;
-    else
+    elsif new.is_demo then
       raise exception using
         errcode = 'P0001',
         message = 'demo_flag_mismatch';
@@ -268,6 +304,111 @@ create trigger tasks_demo_flag_consistency
 before insert or update of contact_id, is_demo on public.tasks
 for each row
 execute function public.enforce_demo_contact_consistency();
+
+create or replace function public.ai_usage_budget_alert()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_timezone text;
+  v_month date;
+  v_alert_month date;
+  v_budget numeric(10, 2);
+  v_spent numeric;
+  v_month_names text[] := array[
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro'
+  ];
+begin
+  if new.is_demo then
+    return new;
+  end if;
+
+  begin
+    select coalesce(settings.timezone, 'America/Sao_Paulo')
+    into v_timezone
+    from public.store_settings as settings
+    where settings.id = 1;
+
+    v_timezone := coalesce(v_timezone, 'America/Sao_Paulo');
+    v_month := pg_catalog.date_trunc(
+      'month',
+      pg_catalog.now() at time zone v_timezone
+    )::date;
+
+    select settings.budget_alert_month
+    into v_alert_month
+    from public.cost_settings as settings
+    where settings.id = 1;
+
+    if v_alert_month = v_month then
+      return new;
+    end if;
+
+    select settings.ai_budget_usd, settings.budget_alert_month
+    into v_budget, v_alert_month
+    from public.cost_settings as settings
+    where settings.id = 1
+    for update;
+
+    if v_budget is null or v_alert_month = v_month then
+      return new;
+    end if;
+
+    select coalesce(sum(coalesce(event.cost_usd, 0)), 0)
+    into v_spent
+    from public.ai_usage_events as event
+    where not event.is_demo
+      and event.created_at >= v_month::timestamp without time zone
+        at time zone v_timezone
+      and event.created_at < (v_month + interval '1 month')::date
+        ::timestamp without time zone at time zone v_timezone;
+
+    if v_spent >= v_budget * 0.8 then
+      insert into public.notifications (
+        user_id,
+        type,
+        title,
+        body,
+        link
+      )
+      select
+        profile.id,
+        'ai_budget'::public.notification_type,
+        'IA usou 80% do limite mensal',
+        'US$ ' || pg_catalog.to_char(v_spent, 'FM999999999999999990.00')
+          || ' de US$ '
+          || pg_catalog.to_char(v_budget, 'FM999999999999999990.00')
+          || ' em ' || v_month_names[extract(month from v_month)::integer],
+        '/painel'
+      from public.profiles as profile
+      where profile.role_key = 'admin'
+        and profile.active;
+
+      update public.cost_settings
+      set budget_alert_month = v_month
+      where id = 1;
+    end if;
+  exception
+    when others then
+      return new;
+  end;
+
+  return new;
+end;
+$$;
 
 create or replace function public.record_contact_created()
 returns trigger
@@ -851,10 +992,8 @@ begin
   select pg_catalog.array_agg(stage.id order by stage.position, stage.id)
   into progress_stage_ids
   from public.pipeline_stages as stage
-  where stage.system_kind not in (
-    'won'::public.stage_system_kind,
-    'lost'::public.stage_system_kind
-  );
+  where stage.system_kind is distinct from 'won'::public.stage_system_kind
+    and stage.system_kind is distinct from 'lost'::public.stage_system_kind;
 
   select stage.id
   into won_stage_id

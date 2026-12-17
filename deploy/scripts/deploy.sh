@@ -82,7 +82,7 @@ else
     --volume "$release_dir/supabase:/supabase:ro" \
     --volume "$release_dir/deploy/certs/supabase-root-2021-ca.crt:/certs/supabase-ca.crt:ro" \
     node:22-slim \
-    sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir / && npx --yes supabase@2.122.1 db query --db-url "$DATABASE_URL" --workdir / "insert into public.deployment_environment (id, name) values (1, '\''$DEPLOYMENT_ENVIRONMENT'\'') on conflict (id) do nothing"'
+    sh -ec 'npx --yes supabase@2.122.1 db push --db-url "$DATABASE_URL" --workdir / && npx --yes supabase@2.122.1 db query --db-url "$DATABASE_URL" --workdir / "insert into public.deployment_environment (id, name) values (1, '\''$DEPLOYMENT_ENVIRONMENT'\'') on conflict (id) do nothing" && npx --yes supabase@2.122.1 db query --db-url "$DATABASE_URL" --workdir / "do \$\$ declare target_environment text := \$target\$${DEPLOYMENT_ENVIRONMENT}\$target\$; actual_environment text; begin select name into actual_environment from public.deployment_environment where id = 1; if actual_environment is distinct from target_environment then raise exception using message = pg_catalog.format(\$message\$deployment_environment_mismatch: expected=%s, actual=%s\$message\$, target_environment, coalesce(actual_environment, \$missing\$<missing>\$missing\$)); end if; end \$\$"'
 fi
 
 compose=(docker compose --project-name zenthor --env-file "$deploy_dir/.env" --file "$deploy_dir/compose.yml")
