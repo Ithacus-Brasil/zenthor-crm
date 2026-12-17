@@ -360,6 +360,10 @@ export function CrmCostsManager({
         </CardContent>
       </Card>
 
+      <p className="text-meta text-texto2">
+        {ptBR.settings.costs.closedMonthsNotice}
+      </p>
+
       {editorOpen ? (
         <FixedCostDialog
           cost={editingCost}

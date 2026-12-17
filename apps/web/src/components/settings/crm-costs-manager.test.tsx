@@ -47,5 +47,8 @@ describe('CrmCostsManager', () => {
       'value',
       '30,00',
     );
+    expect(
+      screen.getByText(ptBR.settings.costs.closedMonthsNotice),
+    ).toBeTruthy();
   });
 });

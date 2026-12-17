@@ -1328,6 +1328,31 @@ export type Database = {
           },
         ];
       };
+      monthly_cost_snapshots: {
+        Row: {
+          ai_budget_usd: number;
+          closed_at: string;
+          fixed_costs: NonNullable<Json>;
+          month: string;
+          usd_brl_rate: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_budget_usd: number;
+          closed_at?: string;
+          fixed_costs?: NonNullable<Json>;
+          month: string;
+          usd_brl_rate: number;
+        };
+        Update: {
+          ai_budget_usd?: number;
+          closed_at?: string;
+          fixed_costs?: NonNullable<Json>;
+          month?: string;
+          usd_brl_rate?: number;
+        };
+        Relationships: [];
+      };
       monthly_targets: {
         Row: {
           created_at: string;
@@ -2635,6 +2660,10 @@ export type Database = {
         };
         Returns: boolean;
       };
+      backfill_monthly_cost_snapshots: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
       can_see_conversation: {
         Args: { p_conversation_id: string };
@@ -2714,6 +2743,11 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      close_cost_month: { Args: { p_month: string }; Returns: undefined };
+      close_missing_monthly_cost_snapshots: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };

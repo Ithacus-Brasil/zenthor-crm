@@ -347,7 +347,7 @@ describe('DashboardPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Total de novembro')).toBeTruthy();
+    expect(screen.getByText('Valores do fechamento de novembro')).toBeTruthy();
     expect(screen.queryByText(/Previsto para novembro/)).toBeNull();
   });
 

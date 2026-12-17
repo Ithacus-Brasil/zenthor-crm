@@ -260,6 +260,12 @@ select is(
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+delete from public.monthly_cost_snapshots
+where month in (date '2026-10-01', date '2026-11-01');
+
+select public.close_cost_month(date '2026-10-01');
+select public.close_cost_month(date '2026-11-01');
+
 insert into public.ai_usage_events (
   created_at,
   purpose,

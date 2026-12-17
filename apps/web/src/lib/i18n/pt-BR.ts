@@ -270,7 +270,7 @@ export const ptBR = {
       projection: (month: string, amount: string) =>
         `Previsto para ${month}. Até agora: ≈ ${amount}`,
       futureProjection: (month: string) => `Previsto para ${month}`,
-      monthTotal: (month: string) => `Total de ${month}`,
+      closedMonth: (month: string) => `Valores do fechamento de ${month}`,
       aiSection: 'IA (OPENAI) · VARIA COM O USO',
       replies: (conversations: number) =>
         `Respostas da IA · ${conversations} ${
@@ -736,6 +736,7 @@ export const ptBR = {
       quoteAndLimit: 'Cotação e limite',
       quoteAndLimitDescription:
         'Defina a cotação usada na conversão e o limite mensal de gastos com IA.',
+      closedMonthsNotice: 'Meses fechados usam os valores do fechamento.',
       usdBrlRate: 'Cotação do dólar (R$ por US$)',
       aiBudget: 'Limite mensal da OpenAI (US$)',
       saveSettings: 'Salvar',
