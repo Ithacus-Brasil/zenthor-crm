@@ -34,7 +34,10 @@ export default async function SourcesPage() {
           {ptBR.settings.sources.loadError}
         </p>
       ) : null}
-      <SourcesForm sources={sources ?? []} />
+      <SourcesForm
+        editable={user.permissions.includes('settings.edit')}
+        sources={sources ?? []}
+      />
     </div>
   );
 }

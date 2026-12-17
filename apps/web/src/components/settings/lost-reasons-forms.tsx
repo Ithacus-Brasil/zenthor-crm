@@ -1,5 +1,9 @@
 'use client';
 
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -8,9 +12,10 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { InlineEditInput } from '@/components/settings/inline-edit-input';
 import { Input } from '@/components/ui/input';
-import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { Modal } from '@/components/ui/modal';
 import { Tag } from '@/components/ui/tag';
 import {
   addLostReasonAction,
@@ -18,9 +23,9 @@ import {
   setLostReasonActiveAction,
   updateLostReasonAction,
 } from '@/app/(app)/ajustes/pipeline-actions';
-import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useFormAction } from '@/components/forms/use-form-action';
+import type { FormActionState } from '@/lib/forms';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type LostReason = {
   id: string;
@@ -31,180 +36,347 @@ type LostReason = {
   position: number;
 };
 
-function LostReasonRow({ reason }: { reason: LostReason }) {
-  const [saveState, saveOnSubmit, savePending] = useFormAction(
-    updateLostReasonAction.bind(null, reason.id),
-  );
-  const [activeState, activeOnSubmit, activePending] = useFormAction(
-    setLostReasonActiveAction.bind(null, reason.id),
-  );
-  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
-    deleteLostReasonAction.bind(null, reason.id),
-  );
+type LostReasonValues = {
+  label: string;
+  recoveryDelay: number | null;
+};
+
+function LostReasonRow({
+  editable,
+  reason,
+}: {
+  editable: boolean;
+  reason: LostReason;
+}) {
+  const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const valuesRef = useRef<LostReasonValues>({
+    label: reason.label,
+    recoveryDelay: reason.recovery_delay_days,
+  });
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    valuesRef.current = {
+      label: reason.label,
+      recoveryDelay: reason.recovery_delay_days,
+    };
+  }, [reason.label, reason.recovery_delay_days]);
+
+  function saveValues(values: LostReasonValues): Promise<FormActionState> {
+    const formData = new FormData();
+    formData.set('label', values.label);
+    formData.set(
+      'recovery_delay_days',
+      values.recoveryDelay === null ? '' : String(values.recoveryDelay),
+    );
+
+    return updateLostReasonAction(reason.id, null, formData).then((result) => {
+      if (!result?.error && !result?.fieldErrors) {
+        valuesRef.current = values;
+      }
+      return result;
+    });
+  }
+
+  function updateActive() {
+    const formData = new FormData();
+    formData.set('active', String(!reason.active));
+    startTransition(async () => {
+      const result = await setLostReasonActiveAction(reason.id, null, formData);
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      notify.success(ptBR.settings.inlineEdit.saved);
+      router.refresh();
+    });
+  }
+
+  function deleteReason() {
+    startTransition(async () => {
+      const result = await deleteLostReasonAction(
+        reason.id,
+        null,
+        new FormData(),
+      );
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      setDeleteOpen(false);
+      notify.success(ptBR.settings.lostReasons.deleted);
+      router.refresh();
+    });
+  }
 
   return (
-    <li className="rounded-card border border-fio bg-branco p-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-        <form
-          className="grid flex-1 gap-4 sm:grid-cols-[2fr_1fr_auto]"
-          method="post"
-          onSubmit={saveOnSubmit}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`lost-reason-${reason.id}`}>
-              {ptBR.settings.lostReasons.label}
-            </Label>
-            <Input
-              defaultValue={reason.label}
-              id={`lost-reason-${reason.id}`}
-              name="label"
-              required
-              type="text"
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`lost-recovery-${reason.id}`}>
-              {ptBR.settings.lostReasons.recoveryDelay}
-            </Label>
-            <Input
-              defaultValue={reason.recovery_delay_days ?? ''}
-              id={`lost-recovery-${reason.id}`}
-              max={365}
-              min={1}
-              name="recovery_delay_days"
-              type="number"
-            />
-          </div>
-          <Button disabled={savePending} type="submit" variant="secondary">
-            {ptBR.settings.lostReasons.save}
-          </Button>
-        </form>
-        {!reason.system_kind ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <form
-              className="flex items-center gap-2"
-              method="post"
-              onSubmit={activeOnSubmit}
-            >
-              <Checkbox
-                defaultChecked={reason.active}
-                id={`lost-active-${reason.id}`}
-                name="active"
-                value="true"
-              />
-              <Label htmlFor={`lost-active-${reason.id}`}>
-                {ptBR.settings.lostReasons.active}
-              </Label>
-              <Button
-                disabled={activePending}
-                size="sm"
-                type="submit"
-                variant="secondary"
-              >
-                {ptBR.settings.lostReasons.save}
-              </Button>
-            </form>
-            <form method="post" onSubmit={deleteOnSubmit}>
-              <Button
-                disabled={deletePending}
-                size="sm"
-                type="submit"
-                className="text-alerta"
-                variant="secondary"
-              >
-                {ptBR.settings.lostReasons.delete}
-              </Button>
-            </form>
-          </div>
-        ) : null}
-      </div>
-      <Tag
-        className={
-          reason.active
-            ? 'mt-3 bg-verde/8 text-verde'
-            : 'mt-3 bg-faixa text-texto2'
-        }
+    <>
+      <li
+        className={`flex min-h-13 items-center gap-4 px-6 py-1 ${
+          reason.active ? '' : 'opacity-60'
+        }`}
       >
-        {reason.active
-          ? ptBR.settings.lostReasons.active
-          : ptBR.settings.users.inactive}
-      </Tag>
-      <div className="mt-2 space-y-1">
-        <SettingsActionMessage
-          state={saveState}
-          successMessage={ptBR.settings.lostReasons.saved}
-        />
-        <SettingsActionMessage
-          state={activeState}
-          successMessage={ptBR.settings.lostReasons.saved}
-        />
-        <SettingsActionMessage
-          state={deleteState}
-          successMessage={ptBR.settings.lostReasons.deleted}
-        />
-      </div>
-    </li>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <InlineEditInput
+            className="min-w-0 flex-1"
+            disabled={!editable || pending}
+            invalidMessage={ptBR.settings.validation.lostReasonRequired}
+            label={ptBR.settings.lostReasons.label}
+            name="label"
+            onSave={(value) =>
+              saveValues({ ...valuesRef.current, label: value })
+            }
+            value={reason.label}
+          />
+          {reason.system_kind ? (
+            <Tag className="shrink-0">{ptBR.settings.pipeline.system}</Tag>
+          ) : null}
+          {!reason.active ? (
+            <Tag className="shrink-0">{ptBR.settings.lostReasons.inactive}</Tag>
+          ) : null}
+        </div>
+        <div className="w-44 shrink-0">
+          <InlineEditInput
+            className="w-full"
+            disabled={!editable || pending}
+            invalidMessage={ptBR.settings.validation.recoveryDelayInvalid}
+            label={ptBR.settings.lostReasons.recoveryDelay}
+            max={365}
+            min={1}
+            name="recovery_delay_days"
+            onSave={(value) =>
+              saveValues({
+                ...valuesRef.current,
+                recoveryDelay: value === '' ? null : Number(value),
+              })
+            }
+            placeholder={ptBR.settings.lostReasons.recoveryPlaceholder}
+            required={false}
+            suffix="dias"
+            type="number"
+            value={reason.recovery_delay_days}
+          />
+        </div>
+        <div className="flex w-8 shrink-0 justify-end">
+          {editable ? (
+            <DropdownMenu
+              label={ptBR.settings.listActions.actionsFor(reason.label)}
+              trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+              triggerRef={triggerRef}
+            >
+              <DropdownMenuItem onClick={updateActive}>
+                {reason.active
+                  ? ptBR.settings.listActions.deactivate
+                  : ptBR.settings.listActions.activate}
+              </DropdownMenuItem>
+              {!reason.system_kind ? (
+                <DropdownMenuItem
+                  destructive
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  {ptBR.settings.listActions.delete}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </li>
+      <Modal
+        confirmDisabled={pending}
+        confirmLabel={ptBR.settings.listActions.delete}
+        confirmVariant="destructive-solid"
+        onConfirm={deleteReason}
+        onOpenChange={setDeleteOpen}
+        open={deleteOpen}
+        returnFocusRef={triggerRef}
+        subtitle={`${reason.label} será excluído.`}
+        title={ptBR.settings.lostReasons.deleteTitle}
+      >
+        <p className="text-body text-texto">
+          {ptBR.settings.lostReasons.deleteConfirm}
+        </p>
+      </Modal>
+    </>
   );
 }
 
-export function LostReasonsForm({ reasons }: { reasons: LostReason[] }) {
-  const [state, onSubmit, pending] = useFormAction(addLostReasonAction, {
-    resetOnSuccess: true,
-  });
+function LostReasonAddRow() {
+  const router = useRouter();
+  const labelId = useId();
+  const recoveryId = useId();
+  const labelRef = useRef<HTMLInputElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const [recoveryDelay, setRecoveryDelay] = useState('');
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (open) labelRef.current?.focus();
+  }, [open]);
+
+  function cancel() {
+    setOpen(false);
+    setLabel('');
+    setRecoveryDelay('');
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancel();
+    }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!label.trim() || pending) return;
+
+    const formData = new FormData();
+    formData.set('label', label.trim());
+    formData.set('recovery_delay_days', recoveryDelay);
+    startTransition(async () => {
+      try {
+        const result = await addLostReasonAction(null, formData);
+        const fieldError = Object.values(result?.fieldErrors ?? {})
+          .flat()
+          .find(Boolean);
+        const error = result?.error ?? fieldError;
+        if (error) {
+          notify.error(error);
+          return;
+        }
+
+        setLabel('');
+        setRecoveryDelay('');
+        labelRef.current?.focus();
+        notify.success(ptBR.settings.lostReasons.added);
+        router.refresh();
+      } catch {
+        notify.error(ptBR.settings.lostReasons.addError);
+      }
+    });
+  }
+
+  if (!open) {
+    return (
+      <Button
+        iconLeft={Plus}
+        onClick={() => setOpen(true)}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
+        {ptBR.settings.lostReasons.add}
+      </Button>
+    );
+  }
 
   return (
-    <Card className="rounded-card border-fio bg-branco">
+    <form className="flex min-h-13 items-center gap-4" onSubmit={onSubmit}>
+      <div className="flex min-w-0 flex-1 gap-2">
+        <label className="sr-only" htmlFor={labelId}>
+          {ptBR.settings.lostReasons.label}
+        </label>
+        <Input
+          className="min-w-0 flex-1"
+          disabled={pending}
+          id={labelId}
+          onChange={(event) => setLabel(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          ref={labelRef}
+          required
+          value={label}
+        />
+      </div>
+      <div className="w-44 shrink-0">
+        <label className="sr-only" htmlFor={recoveryId}>
+          {ptBR.settings.lostReasons.recoveryDelay}
+        </label>
+        <Input
+          className="w-full"
+          disabled={pending}
+          id={recoveryId}
+          max={365}
+          min={1}
+          onChange={(event) => setRecoveryDelay(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          placeholder={ptBR.settings.lostReasons.recoveryPlaceholder}
+          suffix="dias"
+          type="number"
+          value={recoveryDelay}
+        />
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Button disabled={pending} size="sm" type="submit">
+          {ptBR.settings.listActions.add}
+        </Button>
+        <Button
+          disabled={pending}
+          onClick={cancel}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {ptBR.settings.listActions.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function LostReasonsForm({
+  editable = true,
+  reasons,
+}: {
+  editable?: boolean;
+  reasons: LostReason[];
+}) {
+  return (
+    <Card>
       <CardHeader>
         <CardTitle>{ptBR.settings.lostReasons.title}</CardTitle>
         <CardDescription>
           {ptBR.settings.lostReasons.description}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {reasons.length > 0 ? (
-          <ul className="space-y-3">
-            {reasons.map((reason) => (
-              <LostReasonRow key={JSON.stringify(reason)} reason={reason} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-texto2">
-            {ptBR.settings.lostReasons.noReasons}
-          </p>
-        )}
-        <form
-          className="grid gap-4 border-t border-fio pt-5 sm:grid-cols-[2fr_1fr_auto]"
-          method="post"
-          onSubmit={onSubmit}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="new-lost-reason">
-              {ptBR.settings.lostReasons.label}
-            </Label>
-            <Input id="new-lost-reason" name="label" required type="text" />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="new-lost-recovery">
-              {ptBR.settings.lostReasons.recoveryDelay}
-            </Label>
-            <Input
-              id="new-lost-recovery"
-              max={365}
-              min={1}
-              name="recovery_delay_days"
-              type="number"
+      <CardContent className="p-0">
+        <div className="flex h-10 items-center gap-4 px-6 text-meta font-medium text-texto2">
+          <span className="min-w-0 flex-1">
+            {ptBR.settings.lostReasons.label}
+          </span>
+          <span className="w-44 shrink-0">
+            {ptBR.settings.lostReasons.recoveryHeader}
+          </span>
+          <span
+            aria-label={ptBR.settings.users.actions}
+            className="w-8 shrink-0 text-right"
+          >
+            ⋯
+          </span>
+        </div>
+        <ul className="divide-y divide-fio border-t border-fio">
+          {reasons.map((reason) => (
+            <LostReasonRow
+              editable={editable}
+              key={reason.id}
+              reason={reason}
             />
+          ))}
+          {reasons.length === 0 ? (
+            <li className="px-6 py-4 text-body text-texto2">
+              {ptBR.settings.lostReasons.noReasons}
+            </li>
+          ) : null}
+        </ul>
+        {editable ? (
+          <div className="border-t border-fio px-6 py-2">
+            <LostReasonAddRow />
           </div>
-          <Button disabled={pending} type="submit">
-            {ptBR.settings.lostReasons.add}
-          </Button>
-          <div className="sm:col-span-3">
-            <SettingsActionMessage
-              state={state}
-              successMessage={ptBR.settings.lostReasons.added}
-            />
-          </div>
-        </form>
+        ) : null}
       </CardContent>
     </Card>
   );

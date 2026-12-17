@@ -1,6 +1,8 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
+import { useRef, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { MoreHorizontal } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -8,19 +10,18 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { InlineAddRow } from '@/components/settings/inline-add-row';
+import { InlineEditInput } from '@/components/settings/inline-edit-input';
 import { Tag } from '@/components/ui/tag';
 import {
   addSourceDetailAction,
   setSourceDetailActiveAction,
   updateSourceDetailAction,
 } from '@/app/(app)/ajustes/pipeline-actions';
-import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useFormAction } from '@/components/forms/use-form-action';
 import type { SourceType } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type SourceDetail = {
   id: string;
@@ -29,142 +30,135 @@ type SourceDetail = {
   active: boolean;
 };
 
-function SourceDetailRow({ source }: { source: SourceDetail }) {
-  const [state, onSubmit, pending] = useFormAction(
-    updateSourceDetailAction.bind(null, source.id),
-  );
-  const [activeState, activeOnSubmit, activePending] = useFormAction(
-    setSourceDetailActiveAction.bind(null, source.id),
-  );
+function SourceDetailRow({
+  editable,
+  source,
+}: {
+  editable: boolean;
+  source: SourceDetail;
+}) {
+  const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  async function saveLabel(value: string) {
+    const formData = new FormData();
+    formData.set('label', value);
+    return updateSourceDetailAction(source.id, null, formData);
+  }
+
+  function updateActive() {
+    const formData = new FormData();
+    formData.set('active', String(!source.active));
+    startTransition(async () => {
+      const result = await setSourceDetailActiveAction(
+        source.id,
+        null,
+        formData,
+      );
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      notify.success(ptBR.settings.inlineEdit.saved);
+      router.refresh();
+    });
+  }
 
   return (
-    <li className="rounded-card border border-fio bg-branco p-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-        <form
-          className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-end"
-          method="post"
-          onSubmit={onSubmit}
-        >
-          <div className="flex flex-1 flex-col gap-2">
-            <Label htmlFor={`source-label-${source.id}`}>
-              {ptBR.settings.sources.label}
-            </Label>
-            <Input
-              defaultValue={source.label}
-              id={`source-label-${source.id}`}
-              name="label"
-              required
-              type="text"
-            />
-          </div>
-          <Button disabled={pending} type="submit" variant="secondary">
-            {ptBR.settings.sources.save}
-          </Button>
-          <SettingsActionMessage
-            state={state}
-            successMessage={ptBR.settings.sources.saved}
-          />
-        </form>
-        <form
-          className="flex items-center gap-2"
-          method="post"
-          onSubmit={activeOnSubmit}
-        >
-          <Checkbox
-            defaultChecked={source.active}
-            id={`source-active-${source.id}`}
-            name="active"
-            value="true"
-          />
-          <Label htmlFor={`source-active-${source.id}`}>
-            {ptBR.settings.sources.active}
-          </Label>
-          <Button
-            disabled={activePending}
-            size="sm"
-            type="submit"
-            variant="secondary"
+    <li
+      className={`flex min-h-13 items-center gap-3 px-6 py-1 ${
+        source.active ? '' : 'opacity-60'
+      }`}
+    >
+      <InlineEditInput
+        className="min-w-0 flex-1"
+        disabled={!editable || pending}
+        invalidMessage={ptBR.settings.validation.sourceLabelRequired}
+        label={ptBR.settings.sources.label}
+        name="label"
+        onSave={saveLabel}
+        value={source.label}
+      />
+      {!source.active ? (
+        <Tag className="shrink-0">{ptBR.settings.sources.inactive}</Tag>
+      ) : null}
+      <div className="flex w-8 shrink-0 justify-end">
+        {editable ? (
+          <DropdownMenu
+            label={ptBR.settings.listActions.actionsFor(source.label)}
+            trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+            triggerRef={triggerRef}
           >
-            {ptBR.settings.sources.save}
-          </Button>
-          <SettingsActionMessage
-            state={activeState}
-            successMessage={ptBR.settings.sources.saved}
-          />
-        </form>
+            <DropdownMenuItem onClick={updateActive}>
+              {source.active
+                ? ptBR.settings.listActions.deactivate
+                : ptBR.settings.listActions.activate}
+            </DropdownMenuItem>
+          </DropdownMenu>
+        ) : null}
       </div>
-      <Tag
-        className={
-          source.active
-            ? 'mt-3 bg-verde/8 text-verde'
-            : 'mt-3 bg-faixa text-texto2'
-        }
-      >
-        {source.active
-          ? ptBR.settings.sources.active
-          : ptBR.settings.users.inactive}
-      </Tag>
     </li>
   );
 }
 
 function SourceGroup({
-  sourceType,
+  editable,
   label,
+  sourceType,
   sources,
 }: {
-  sourceType: SourceType;
+  editable: boolean;
   label: string;
+  sourceType: SourceType;
   sources: SourceDetail[];
 }) {
-  const [state, onSubmit, pending] = useFormAction(
-    addSourceDetailAction.bind(null, sourceType),
-    { resetOnSuccess: true },
-  );
-
   return (
-    <section className="space-y-4">
-      <h2 className="text-[15px] font-semibold leading-[1.35] text-marinho">
-        {label}
-      </h2>
-      {sources.length > 0 ? (
-        <ul className="space-y-3">
-          {sources.map((source) => (
-            <SourceDetailRow key={JSON.stringify(source)} source={source} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-texto2">{ptBR.settings.sources.noSources}</p>
-      )}
-      <form
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
-        method="post"
-        onSubmit={onSubmit}
-      >
-        <div className="flex flex-1 flex-col gap-2">
-          <Label htmlFor={`new-source-${sourceType}`}>
-            {ptBR.settings.sources.label}
-          </Label>
-          <Input
-            id={`new-source-${sourceType}`}
-            name="label"
-            required
-            type="text"
+    <section>
+      <div className="px-6 pb-2 pt-4">
+        <Tag>{label}</Tag>
+      </div>
+      <ul className="divide-y divide-fio border-y border-fio">
+        {sources.map((source) => (
+          <SourceDetailRow
+            editable={editable}
+            key={source.id}
+            source={source}
+          />
+        ))}
+        {sources.length === 0 ? (
+          <li className="px-6 py-3 text-body text-texto2">
+            {ptBR.settings.sources.noSources}
+          </li>
+        ) : null}
+      </ul>
+      {editable ? (
+        <div className="px-6 py-2">
+          <InlineAddRow
+            addLabel={ptBR.settings.sources.add}
+            errorMessage={ptBR.settings.sources.addError}
+            label={ptBR.settings.sources.label}
+            onAdd={(value) => {
+              const formData = new FormData();
+              formData.set('label', value);
+              return addSourceDetailAction(sourceType, null, formData);
+            }}
+            successMessage={ptBR.settings.sources.added}
           />
         </div>
-        <Button disabled={pending} type="submit">
-          {ptBR.settings.sources.add}
-        </Button>
-        <SettingsActionMessage
-          state={state}
-          successMessage={ptBR.settings.sources.added}
-        />
-      </form>
+      ) : null}
     </section>
   );
 }
 
-export function SourcesForm({ sources }: { sources: SourceDetail[] }) {
+export function SourcesForm({
+  editable = true,
+  sources,
+}: {
+  editable?: boolean;
+  sources: SourceDetail[];
+}) {
   const groups: { sourceType: SourceType; label: string }[] = [
     { sourceType: 'seeds', label: ptBR.settings.sources.groups.seeds },
     { sourceType: 'nets', label: ptBR.settings.sources.groups.nets },
@@ -172,14 +166,15 @@ export function SourcesForm({ sources }: { sources: SourceDetail[] }) {
   ];
 
   return (
-    <Card className="rounded-card border-fio bg-branco">
+    <Card>
       <CardHeader>
         <CardTitle>{ptBR.settings.sources.title}</CardTitle>
         <CardDescription>{ptBR.settings.sources.description}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-8">
+      <CardContent className="p-0">
         {groups.map((group) => (
           <SourceGroup
+            editable={editable}
             key={group.sourceType}
             label={group.label}
             sourceType={group.sourceType}

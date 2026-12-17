@@ -33,7 +33,10 @@ export default async function LostReasonsPage() {
           {ptBR.settings.lostReasons.loadError}
         </p>
       ) : null}
-      <LostReasonsForm reasons={reasons ?? []} />
+      <LostReasonsForm
+        editable={user.permissions.includes('settings.edit')}
+        reasons={reasons ?? []}
+      />
     </div>
   );
 }
