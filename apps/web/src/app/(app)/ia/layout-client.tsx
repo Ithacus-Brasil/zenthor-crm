@@ -24,7 +24,11 @@ export function AiLayoutClient({
       width="ai"
     >
       <div className="flex h-full min-h-0 min-w-0">
-        <main className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 py-6">
+        <main
+          className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 pt-6 pb-10"
+          data-layout-origin
+          data-layout-scroll
+        >
           {children}
         </main>
         <AiTestChatPanel

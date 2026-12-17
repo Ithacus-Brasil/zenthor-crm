@@ -22,6 +22,10 @@ vi.mock('@/components/app/app-sidebar', () => ({
   AppSidebar: () => <aside aria-label="Navegação principal" />,
 }));
 
+vi.mock('@/components/app/whatsapp-disconnected-banner', () => ({
+  WhatsappDisconnectedBanner: () => null,
+}));
+
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -43,6 +47,9 @@ describe('NotFound', () => {
 
     render(await NotFound());
 
+    const publicPage = screen.getByRole('main');
+    expect(publicPage.className).toContain('min-h-dvh');
+    expect(publicPage.className).not.toContain('overflow-hidden');
     expect(screen.getByRole('img', { name: 'Zenthor EV' })).toBeTruthy();
     expect(
       screen.getByRole('heading', { name: 'Página não encontrada' }),
@@ -60,6 +67,7 @@ describe('NotFound', () => {
     mocks.loadAppShellData.mockResolvedValue({
       initialNotifications: [],
       initialUnreadCount: 0,
+      initialWhatsAppStatus: 'disconnected',
       user,
     });
 

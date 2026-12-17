@@ -37,6 +37,7 @@ describe('AppContentLayout contact routes', () => {
 
     const shell = container.firstElementChild as HTMLElement;
     expect(shell.className).toContain('flex-1');
+    expect(shell.className).toContain('overflow-hidden');
     expect(shell.className).not.toContain('px-8');
   });
 
@@ -52,7 +53,31 @@ describe('AppContentLayout contact routes', () => {
     expect(shell.className).toContain('px-8');
     expect(shell.className).toContain('pt-6');
     expect(shell.className).toContain('pb-10');
+    expect(shell.hasAttribute('data-layout-origin')).toBe(true);
+    expect(shell.hasAttribute('data-layout-scroll')).toBe(true);
   });
+});
+
+describe('AppContentLayout standard routes', () => {
+  it.each(['/agenda', '/tarefas', '/pipeline', '/painel', '/estoque'])(
+    'uses the shell scroll container and padding for %s',
+    (route) => {
+      pathname.value = route;
+      const { container } = render(
+        <AppContentLayout>
+          <div>Page</div>
+        </AppContentLayout>,
+      );
+
+      const shell = container.firstElementChild as HTMLElement;
+      expect(shell.className).toContain('overflow-y-auto');
+      expect(shell.className).toContain('px-8');
+      expect(shell.className).toContain('pt-6');
+      expect(shell.className).toContain('pb-10');
+      expect(shell.hasAttribute('data-layout-origin')).toBe(true);
+      expect(shell.hasAttribute('data-layout-scroll')).toBe(true);
+    },
+  );
 });
 
 describe('AppContentLayout IA routes', () => {
@@ -68,6 +93,7 @@ describe('AppContentLayout IA routes', () => {
 
       const shell = container.firstElementChild as HTMLElement;
       expect(shell.className).toContain('flex-1');
+      expect(shell.className).toContain('overflow-hidden');
       expect(shell.className).not.toContain('px-8');
     },
   );
@@ -86,5 +112,6 @@ describe('AppContentLayout conversations', () => {
     expect(shell.className).toContain('overflow-hidden');
     expect(shell.className).toContain('min-h-0');
     expect(shell.className).not.toContain('px-8');
+    expect(shell.hasAttribute('data-layout-scroll')).toBe(true);
   });
 });

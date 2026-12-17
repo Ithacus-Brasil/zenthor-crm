@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AgendaLoading() {
   return (
-    <section className="mx-auto flex h-full min-h-0 max-w-full flex-col gap-4 px-6 py-5">
+    <section className="flex h-full min-h-0 flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Skeleton className="h-8 w-24" />

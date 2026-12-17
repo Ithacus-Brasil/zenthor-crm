@@ -59,6 +59,21 @@ describe('FormFooter', () => {
     expect(footer?.className).not.toContain('sticky');
   });
 
+  it('keeps a pinned footer in the form layout', () => {
+    const { container } = render(
+      <FormFooter
+        cancelHref="/contatos"
+        pending={false}
+        pinned
+        submitLabel="Criar contato"
+      />,
+    );
+
+    const footer = container.querySelector('[data-slot="form-footer"]');
+    expect(footer?.className).toContain('shrink-0');
+    expect(footer?.className).not.toContain('sticky');
+  });
+
   it('marks the body while mounted and removes the marker on unmount', () => {
     const { unmount } = render(
       <FormFooter cancelHref="/estoque" pending={false} submitLabel="Salvar" />,

@@ -66,6 +66,19 @@ Implement them as CSS variables / Tailwind theme colors with these exact names.
 - Screens with secondary navigation (IA, Ajustes, Contatos) use a white sub-nav column (220–272px) with grouped items; the selected item has a `faixa` background.
 - Target viewport 1440 × 900; must stay usable down to 1280px wide. A mobile layout will be designed later; do not block on it, but do not hard-code widths that prevent it.
 
+### Layout invariant check
+
+Run the authenticated layout check against the local app with a local admin account:
+
+```sh
+UI_BASE_URL=http://localhost:3003 UI_OUT=ui-shots/layout \
+  pnpm --filter @zenthor/web ui:shots -- --layout
+```
+
+The check also verifies public `/login` at 1280×600: if the page overflows, the submit button must be reachable by scrolling; otherwise the page content must fit without clipping.
+
+Set `UI_EMAIL` and `UI_PASSWORD` in the environment for that local account. The check visits every sidebar, Ajustes, and IA route plus `/contatos/novo` and `/estoque/novo` at 1440×900, 1280×800, and 1280×600. It verifies that the document does not scroll, the sidebar stays at the viewport top while the window and main content scroll, and standard page-title coordinates align. When `--before` is supplied, it also writes a comparison for the contact form scrolled to the bottom at 1280×600.
+
 ---
 
 ## 3. Components

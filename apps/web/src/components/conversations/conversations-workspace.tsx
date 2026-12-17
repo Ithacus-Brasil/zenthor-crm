@@ -1690,6 +1690,7 @@ export function ConversationsWorkspace({
         ) : null}
         <div
           className="min-h-0 flex-1 overflow-y-auto"
+          data-layout-scroll
           onScroll={(event) => {
             const element = event.currentTarget;
             if (

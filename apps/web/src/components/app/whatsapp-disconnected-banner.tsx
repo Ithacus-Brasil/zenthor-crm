@@ -9,6 +9,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 
 type WhatsappDisconnectedBannerProps = {
   canManageWhatsapp: boolean;
+  initialStatus: string;
 };
 
 type StatusResponse = {
@@ -18,9 +19,10 @@ type StatusResponse = {
 
 export function WhatsappDisconnectedBanner({
   canManageWhatsapp,
+  initialStatus,
 }: WhatsappDisconnectedBannerProps) {
   const pathname = usePathname();
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState(initialStatus);
 
   useEffect(() => {
     let active = true;
@@ -33,7 +35,9 @@ export function WhatsappDisconnectedBanner({
         if (!response.ok) return;
         const result = (await response.json()) as StatusResponse;
         if (active) {
-          setStatus(typeof result.status === 'string' ? result.status : null);
+          setStatus(
+            typeof result.status === 'string' ? result.status : 'disconnected',
+          );
         }
       } catch {
         return;
@@ -49,13 +53,19 @@ export function WhatsappDisconnectedBanner({
     };
   }, []);
 
+  if (status === 'connected') return null;
+
   if (
-    status === null ||
-    status === 'connected' ||
     pathname === '/ajustes/whatsapp' ||
     pathname.startsWith('/ajustes/whatsapp/')
   ) {
-    return null;
+    return (
+      <div
+        aria-hidden="true"
+        className="h-10 w-full shrink-0 bg-fundo"
+        data-slot="whatsapp-banner-spacer"
+      />
+    );
   }
 
   return (

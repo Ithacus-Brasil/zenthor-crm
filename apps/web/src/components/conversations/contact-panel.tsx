@@ -454,7 +454,10 @@ export function ContactPanel({
       aria-label="Dados do contato"
       className="flex h-full min-h-0 flex-col border-l border-fio bg-branco"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-5 py-6"
+        data-layout-scroll
+      >
         <div className="flex items-center gap-3">
           <Avatar className="text-[15px]" name={name} size={48} />
           <div className="min-w-0 flex-1">

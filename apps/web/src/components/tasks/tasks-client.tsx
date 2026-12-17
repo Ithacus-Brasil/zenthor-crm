@@ -1080,7 +1080,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
 
   return (
     <section
-      className={`mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-4 px-6 py-5 ${
+      className={`flex h-full min-h-0 flex-col gap-4 ${
         selectedTask || selectedGroup ? 'lg:pr-[336px]' : ''
       }`}
       data-slot="tasks-page"
@@ -1137,7 +1137,10 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         ))}
       </div>
 
-      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto">
+      <div
+        className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto"
+        data-layout-scroll
+      >
         {showEmpty ? (
           <div className="flex min-h-[240px] items-center justify-center rounded-card border border-dashed border-fio bg-branco px-6 text-center">
             <p className="text-[15px] font-medium text-texto2">

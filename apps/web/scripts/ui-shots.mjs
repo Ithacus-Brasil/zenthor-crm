@@ -12,14 +12,57 @@ const viewports = [
   { width: 1440, height: 900 },
   { width: 1280, height: 800 },
 ];
+const layoutViewports = [...viewports, { width: 1280, height: 600 }];
+const layoutRoutes = [
+  { name: 'conversas', route: '/conversas' },
+  { name: 'contatos', route: '/contatos' },
+  { name: 'pipeline', route: '/pipeline', standardTitle: true },
+  { name: 'agenda', route: '/agenda', standardTitle: true },
+  { name: 'tarefas', route: '/tarefas', standardTitle: true },
+  { name: 'estoque', route: '/estoque', standardTitle: true },
+  { name: 'painel', route: '/painel', standardTitle: true },
+  { name: 'ia', route: '/ia' },
+  { name: 'ajustes', route: '/ajustes' },
+  { name: 'contatos-novo', route: '/contatos/novo' },
+  { name: 'estoque-novo', route: '/estoque/novo' },
+  { name: 'ajustes-custos', route: '/ajustes/custos' },
+  { name: 'ajustes-etiquetas', route: '/ajustes/etiquetas' },
+  { name: 'ajustes-loja', route: '/ajustes/loja' },
+  {
+    name: 'ajustes-mensagens-automaticas',
+    route: '/ajustes/mensagens-automaticas',
+  },
+  {
+    name: 'ajustes-motivos-de-perda',
+    route: '/ajustes/motivos-de-perda',
+  },
+  { name: 'ajustes-origens', route: '/ajustes/origens' },
+  { name: 'ajustes-pipeline', route: '/ajustes/pipeline' },
+  { name: 'ajustes-respostas-rapidas', route: '/ajustes/respostas-rapidas' },
+  { name: 'ajustes-sistema', route: '/ajustes/sistema' },
+  { name: 'ajustes-usuarios', route: '/ajustes/usuarios' },
+  { name: 'ajustes-whatsapp', route: '/ajustes/whatsapp' },
+  { name: 'ia-cidades', route: '/ia/cidades' },
+  { name: 'ia-instrucoes', route: '/ia/instrucoes' },
+  { name: 'ia-loja', route: '/ia/loja' },
+  { name: 'ia-pagamento', route: '/ia/pagamento' },
+  { name: 'ia-passagem', route: '/ia/passagem' },
+  { name: 'ia-perguntas-frequentes', route: '/ia/perguntas-frequentes' },
+  { name: 'ia-qualificacao', route: '/ia/qualificacao' },
+  { name: 'ia-registros', route: '/ia/registros' },
+  { name: 'ia-regras', route: '/ia/regras' },
+  { name: 'ia-tom-de-voz', route: '/ia/tom-de-voz' },
+];
 
 function parseArguments(args) {
-  const options = { before: undefined, routes: undefined };
+  const options = { before: undefined, layout: false, routes: undefined };
   const normalizedArgs = args[0] === '--' ? args.slice(1) : args;
 
   for (let index = 0; index < normalizedArgs.length; index += 1) {
     const argument = normalizedArgs[index];
-    if (argument === '--routes') {
+    if (argument === '--layout') {
+      options.layout = true;
+    } else if (argument === '--routes') {
       const value = normalizedArgs[index + 1];
       if (!value) throw new Error('--routes requires a comma-separated list.');
       options.routes = value.split(',').map((name) => name.trim());
@@ -41,18 +84,76 @@ async function waitForVisualReadiness(page) {
   await page.waitForLoadState('networkidle');
   await Promise.race([
     page
-      .locator('[data-slot="whatsapp-banner"]')
+      .locator(
+        '[data-slot="whatsapp-banner"], [data-slot="whatsapp-banner-spacer"]',
+      )
       .waitFor({ state: 'attached', timeout: 1500 })
       .catch(() => undefined),
     page.waitForTimeout(1500),
   ]);
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await evaluateAfterNavigation(page, () =>
+    document.fonts.ready.then(() => true),
+  );
+}
+
+async function evaluateAfterNavigation(page, callback) {
+  try {
+    return await page.evaluate(callback);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !error.message.includes('Execution context was destroyed')
+    ) {
+      throw error;
+    }
+    await page.waitForLoadState('networkidle');
+    return page.evaluate(callback);
+  }
 }
 
 async function hideNextDevIndicator(page) {
-  await page.addStyleTag({
-    content: 'nextjs-portal { display: none !important; }',
-  });
+  try {
+    await page.addStyleTag({
+      content: 'nextjs-portal { display: none !important; }',
+    });
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !error.message.includes('Execution context was destroyed')
+    ) {
+      throw error;
+    }
+  }
+}
+
+async function waitForUiServer(baseUrl) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      const response = await fetch(new URL('/login', baseUrl));
+      if (response.ok) return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+  throw new Error(`UI server did not recover at ${baseUrl}.`);
+}
+
+async function gotoWithRetry(page, url, baseUrl) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await page.goto(url, { waitUntil: 'networkidle' });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !/ERR_CONNECTION_(RESET|REFUSED)/.test(error.message) ||
+        attempt === 2
+      ) {
+        throw error;
+      }
+      await waitForUiServer(baseUrl);
+    }
+  }
+  return null;
 }
 
 async function resolveDynamicRoute(page, route) {
@@ -113,9 +214,7 @@ async function resolveDynamicRoute(page, route) {
 }
 
 async function openRoute(page, route, baseUrl) {
-  await page.goto(new URL(route.route, baseUrl).toString(), {
-    waitUntil: 'networkidle',
-  });
+  await gotoWithRetry(page, new URL(route.route, baseUrl).toString(), baseUrl);
   await hideNextDevIndicator(page);
   await resolveDynamicRoute(page, route);
   await hideNextDevIndicator(page);
@@ -125,9 +224,7 @@ async function openRoute(page, route, baseUrl) {
 async function login(context, baseUrl, email, password) {
   const page = await context.newPage();
   await page.setViewportSize(viewports[0]);
-  await page.goto(new URL('/login', baseUrl).toString(), {
-    waitUntil: 'networkidle',
-  });
+  await gotoWithRetry(page, new URL('/login', baseUrl).toString(), baseUrl);
   await page.getByLabel('E-mail').fill(email);
   await page.locator('#password').fill(password);
   await Promise.all([
@@ -250,19 +347,365 @@ async function expandGalleryForFullPage(page) {
   });
 }
 
+async function runLayoutInvariants({
+  beforeDirectory,
+  context,
+  baseUrl,
+  outputDirectory,
+}) {
+  const results = [];
+
+  for (const viewport of layoutViewports) {
+    for (const route of layoutRoutes) {
+      const page = await context.newPage();
+      try {
+        await page.setViewportSize(viewport);
+        try {
+          await openRoute(page, route, baseUrl);
+        } catch (error) {
+          if (error instanceof Error) {
+            throw new Error(
+              `Failed to open ${route.name} at ${viewport.width}x${viewport.height}: ${error.message}`,
+              { cause: error },
+            );
+          }
+          throw error;
+        }
+        const measurement = await evaluateAfterNavigation(page, async () => {
+          const nextFrame = () =>
+            new Promise((resolve) => requestAnimationFrame(resolve));
+          const sidebar = document.querySelector('aside.sidebar-shell');
+          const metrics = (element) => {
+            if (!element) return null;
+            const rect = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            return {
+              clientHeight: element.clientHeight,
+              height: rect.height,
+              overflowY: style.overflowY,
+              scrollHeight: element.scrollHeight,
+              top: rect.top,
+            };
+          };
+          const heading = [
+            ...document.querySelectorAll('[data-layout-origin] h1'),
+          ].at(-1);
+          const headingRect = heading?.getBoundingClientRect();
+          const headingOrigin = heading?.closest('[data-layout-origin]');
+          const originRect = headingOrigin?.getBoundingClientRect();
+          const documentHeight = document.documentElement.scrollHeight;
+          const viewportHeight = window.innerHeight;
+          const h1Left = headingRect?.left ?? null;
+          const h1Top = headingRect?.top ?? null;
+
+          window.scrollTo(0, 10_000);
+          await nextFrame();
+          const sidebarTopAfterWindowScroll =
+            sidebar?.getBoundingClientRect().top ?? null;
+
+          const scrollContainers = [
+            ...document.querySelectorAll('[data-layout-scroll]'),
+          ];
+          for (const container of scrollContainers) {
+            container.scrollTop = container.scrollHeight;
+          }
+          await nextFrame();
+
+          return {
+            documentHeight,
+            h1Left,
+            h1Top,
+            h1RelativeLeft:
+              headingRect && originRect
+                ? headingRect.left - originRect.left
+                : null,
+            h1RelativeTop:
+              headingRect && originRect
+                ? headingRect.top - originRect.top
+                : null,
+            layoutMetrics: {
+              body: metrics(document.body),
+              html: metrics(document.documentElement),
+              main: metrics(sidebar?.nextElementSibling),
+              origin: metrics(document.querySelector('[data-layout-origin]')),
+              scrollContainers: scrollContainers.map(metrics),
+              shell: metrics(sidebar?.parentElement),
+            },
+            sidebarTopAfterMainScroll:
+              sidebar?.getBoundingClientRect().top ?? null,
+            sidebarTopAfterWindowScroll,
+            windowScrollYAfterWindowScroll: window.scrollY,
+            viewportHeight,
+          };
+        });
+        const result = {
+          ...measurement,
+          route: route.name,
+          standardTitle: Boolean(route.standardTitle),
+          viewport: `${viewport.width}x${viewport.height}`,
+        };
+        results.push(result);
+
+        if (
+          route.name === 'contatos-novo' &&
+          viewport.width === 1280 &&
+          viewport.height === 600
+        ) {
+          const filename = 'contatos-novo-1280x600.png';
+          const screenshotPath = path.join(outputDirectory, filename);
+          await page.screenshot({
+            animations: 'disabled',
+            path: screenshotPath,
+          });
+          if (beforeDirectory) {
+            const beforePath = path.join(beforeDirectory, filename);
+            await access(beforePath);
+            const comparisonPath = path.join(
+              outputDirectory,
+              'contatos-novo-1280x600-compare.png',
+            );
+            await createComparison({
+              afterPath: screenshotPath,
+              beforePath,
+              context,
+              outputPath: comparisonPath,
+              viewport,
+            });
+            result.comparison = comparisonPath;
+          }
+          result.screenshot = screenshotPath;
+        }
+      } finally {
+        await page.close();
+      }
+    }
+  }
+
+  const failures = [];
+  for (const result of results) {
+    if (result.documentHeight > result.viewportHeight) {
+      failures.push(
+        `${result.route} ${result.viewport}: document scrollHeight ${result.documentHeight} > ${result.viewportHeight}`,
+      );
+    }
+    if (
+      result.sidebarTopAfterWindowScroll === null ||
+      Math.abs(result.sidebarTopAfterWindowScroll) > 0.5
+    ) {
+      failures.push(
+        `${result.route} ${result.viewport}: sidebar top after window scroll ${result.sidebarTopAfterWindowScroll}`,
+      );
+    }
+    if (
+      result.sidebarTopAfterMainScroll === null ||
+      Math.abs(result.sidebarTopAfterMainScroll) > 0.5
+    ) {
+      failures.push(
+        `${result.route} ${result.viewport}: sidebar top after main scroll ${result.sidebarTopAfterMainScroll}`,
+      );
+    }
+    if (
+      result.standardTitle &&
+      (result.h1Left === null || result.h1Top === null)
+    ) {
+      failures.push(
+        `${result.route} ${result.viewport}: standard page h1 was not found`,
+      );
+    }
+  }
+
+  const scrollFailures = results.filter(
+    (result) =>
+      result.documentHeight > result.viewportHeight ||
+      result.sidebarTopAfterWindowScroll === null ||
+      result.sidebarTopAfterMainScroll === null ||
+      Math.abs(result.sidebarTopAfterWindowScroll) > 0.5 ||
+      Math.abs(result.sidebarTopAfterMainScroll) > 0.5,
+  );
+  if (scrollFailures.length > 0) {
+    console.log('Scroll layout diagnostics:');
+    console.log(
+      JSON.stringify(
+        scrollFailures.map((result) => ({
+          route: result.route,
+          viewport: result.viewport,
+          documentHeight: result.documentHeight,
+          viewportHeight: result.viewportHeight,
+          windowScrollY: result.windowScrollYAfterWindowScroll,
+          sidebarTopAfterWindowScroll: result.sidebarTopAfterWindowScroll,
+          sidebarTopAfterMainScroll: result.sidebarTopAfterMainScroll,
+          layoutMetrics: result.layoutMetrics,
+        })),
+        null,
+        2,
+      ),
+    );
+  }
+
+  const table = layoutViewports.map((viewport) => {
+    const viewportLabel = `${viewport.width}x${viewport.height}`;
+    const viewportResults = results.filter(
+      (result) => result.viewport === viewportLabel,
+    );
+    const standardTitles = viewportResults.filter(
+      (result) => result.standardTitle,
+    );
+    const xValues = standardTitles.map((result) => result.h1Left);
+    const yValues = standardTitles.map((result) => result.h1Top);
+    const h1DeltaX =
+      xValues.length > 0 ? Math.max(...xValues) - Math.min(...xValues) : 0;
+    const h1DeltaY =
+      yValues.length > 0 ? Math.max(...yValues) - Math.min(...yValues) : 0;
+    const whatsappTop = viewportResults.find(
+      (result) => result.route === 'ajustes-whatsapp',
+    )?.h1Top;
+    const storeTop = viewportResults.find(
+      (result) => result.route === 'ajustes-loja',
+    )?.h1Top;
+    const whatsappLojaDelta =
+      whatsappTop === undefined ||
+      storeTop === undefined ||
+      whatsappTop === null ||
+      storeTop === null
+        ? null
+        : Math.abs(whatsappTop - storeTop);
+    const documentFailures = viewportResults.filter(
+      (result) => result.documentHeight > result.viewportHeight,
+    ).length;
+    const sidebarFailures = viewportResults.filter(
+      (result) =>
+        result.sidebarTopAfterWindowScroll === null ||
+        result.sidebarTopAfterMainScroll === null ||
+        Math.abs(result.sidebarTopAfterWindowScroll) > 0.5 ||
+        Math.abs(result.sidebarTopAfterMainScroll) > 0.5,
+    ).length;
+    const resultFailures = failures.filter((failure) =>
+      failure.includes(` ${viewportLabel}:`),
+    ).length;
+
+    if (h1DeltaX > 1 || h1DeltaY > 1) {
+      failures.push(
+        `${viewportLabel}: standard h1 spread Δx=${h1DeltaX}, Δy=${h1DeltaY}`,
+      );
+    }
+    if (whatsappLojaDelta === null || whatsappLojaDelta > 1) {
+      failures.push(
+        `${viewportLabel}: WhatsApp/Loja h1 top delta ${whatsappLojaDelta}`,
+      );
+    }
+
+    return {
+      viewport: viewportLabel,
+      routes: viewportResults.length,
+      documentScroll: `${documentFailures} failures`,
+      sidebarTop: `${sidebarFailures} failures`,
+      standardH1Delta: `Δx ${h1DeltaX.toFixed(1)} / Δy ${h1DeltaY.toFixed(1)} px`,
+      whatsappLojaDelta:
+        whatsappLojaDelta === null
+          ? 'missing'
+          : `${whatsappLojaDelta.toFixed(1)} px`,
+      result:
+        resultFailures === 0 &&
+        h1DeltaX <= 1 &&
+        h1DeltaY <= 1 &&
+        whatsappLojaDelta !== null &&
+        whatsappLojaDelta <= 1
+          ? 'PASS'
+          : 'FAIL',
+    };
+  });
+
+  const titleTable = results
+    .filter((result) => result.standardTitle)
+    .map((result) => ({
+      viewport: result.viewport,
+      route: result.route,
+      h1Left: result.h1Left,
+      h1Top: result.h1Top,
+    }));
+
+  return { failures, results, table, titleTable };
+}
+
+async function checkPublicLogin(browser, baseUrl) {
+  const viewport = { width: 1280, height: 600 };
+  const context = await browser.newContext({
+    deviceScaleFactor: 1,
+    viewport,
+  });
+  const page = await context.newPage();
+
+  try {
+    await gotoWithRetry(page, new URL('/login', baseUrl).toString(), baseUrl);
+    await waitForVisualReadiness(page);
+
+    return await evaluateAfterNavigation(page, async () => {
+      const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      const main = document.querySelector('main');
+      const submit = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Entrar',
+      );
+      const documentHeight = document.documentElement.scrollHeight;
+      const viewportHeight = window.innerHeight;
+      const isScrollable = documentHeight > viewportHeight;
+
+      if (isScrollable) {
+        window.scrollTo(0, documentHeight);
+        await nextFrame();
+      }
+
+      const mainRect = main?.getBoundingClientRect();
+      const submitRect = submit?.getBoundingClientRect();
+      const submitVisible = Boolean(
+        submitRect &&
+        submitRect.top >= 0 &&
+        submitRect.bottom <= viewportHeight,
+      );
+      const pageFits =
+        mainRect !== undefined &&
+        mainRect !== null &&
+        mainRect.top >= 0 &&
+        mainRect.bottom <= viewportHeight;
+      const canScroll = window.scrollY > 0;
+
+      return {
+        canScroll,
+        documentHeight,
+        isScrollable,
+        pageFits,
+        result:
+          submitVisible && (isScrollable ? canScroll : pageFits)
+            ? 'PASS'
+            : 'FAIL',
+        submitVisible,
+        viewport: `${window.innerWidth}x${viewportHeight}`,
+      };
+    });
+  } finally {
+    await page.close();
+    await context.close();
+  }
+}
+
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   const config = JSON.parse(await readFile(configPath, 'utf8'));
   const routeByName = new Map(
     config.routes.map((route) => [route.name, route]),
   );
-  const routes = options.routes
-    ? options.routes.map((name) => {
-        const route = routeByName.get(name);
-        if (!route) throw new Error(`Unknown route name: ${name}`);
-        return route;
-      })
-    : config.routes;
+  if (options.layout && options.routes) {
+    throw new Error('--layout cannot be combined with --routes.');
+  }
+  const routes = options.layout
+    ? layoutRoutes
+    : options.routes
+      ? options.routes.map((name) => {
+          const route = routeByName.get(name);
+          if (!route) throw new Error(`Unknown route name: ${name}`);
+          return route;
+        })
+      : config.routes;
   const hasAuthenticatedRoute = routes.some((route) => route.auth !== false);
   const email = process.env.UI_EMAIL;
   const password = process.env.UI_PASSWORD;
@@ -292,6 +735,46 @@ async function main() {
   const written = [];
 
   try {
+    if (options.layout) {
+      await login(context, baseUrl, email, password);
+      const { failures, results, table, titleTable } =
+        await runLayoutInvariants({
+          beforeDirectory,
+          context,
+          baseUrl,
+          outputDirectory,
+        });
+      const loginCheck = await checkPublicLogin(browser, baseUrl);
+      console.table(table);
+      console.table(titleTable);
+      console.table([loginCheck]);
+      console.log(
+        `Checked ${layoutRoutes.length} routes at ${layoutViewports.length} viewports (${results.length} route/viewport pairs).`,
+      );
+      const contactScreenshot = results.find(
+        (result) => result.screenshot,
+      )?.screenshot;
+      if (contactScreenshot) {
+        console.log(`Contact form bottom screenshot: ${contactScreenshot}`);
+      }
+      const contactComparison = results.find(
+        (result) => result.comparison,
+      )?.comparison;
+      if (contactComparison) {
+        console.log(`Contact form comparison: ${contactComparison}`);
+      }
+      if (loginCheck.result !== 'PASS') {
+        failures.push(
+          `public /login at ${loginCheck.viewport}: submit button is clipped or page cannot scroll`,
+        );
+      }
+      if (failures.length > 0) {
+        console.error(failures.join('\n'));
+        process.exitCode = 1;
+      }
+      return;
+    }
+
     const unauthenticatedRoutes = routes.filter(
       (route) => route.auth === false,
     );

@@ -93,6 +93,7 @@
   --form-footer-toast-clearance: calc(4rem + 1rem);
 }
 
+html,
 body {
   margin: 0;
   background-color: var(--color-fundo);

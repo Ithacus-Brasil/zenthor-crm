@@ -301,7 +301,10 @@ function TimeGrid({
   const columns = `56px repeat(${days.length}, minmax(132px, 1fr))`;
 
   return (
-    <div className="overflow-auto rounded-card border border-fio bg-branco">
+    <div
+      className="overflow-auto rounded-card border border-fio bg-branco"
+      data-layout-scroll
+    >
       <div
         className="grid min-w-[720px]"
         style={{ gridTemplateColumns: columns }}
@@ -375,7 +378,10 @@ function MonthGrid({
   const columns = monthColumnWidths(data.hours);
 
   return (
-    <div className="overflow-auto rounded-card border border-fio bg-branco">
+    <div
+      className="overflow-auto rounded-card border border-fio bg-branco"
+      data-layout-scroll
+    >
       <div
         className="grid min-w-[700px]"
         style={{ gridTemplateColumns: columns.join(' ') }}

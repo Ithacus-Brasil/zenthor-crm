@@ -9,19 +9,24 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const { initialNotifications, initialUnreadCount, user } =
-    await loadAppShellData();
+  const {
+    initialNotifications,
+    initialUnreadCount,
+    initialWhatsAppStatus,
+    user,
+  } = await loadAppShellData();
 
   return (
-    <div className="flex h-screen min-w-0 overflow-hidden bg-fundo">
+    <div className="fixed inset-0 flex h-dvh min-w-0 overflow-hidden bg-fundo">
       <AppSidebar
         initialNotifications={initialNotifications}
         initialUnreadCount={initialUnreadCount}
         user={user}
       />
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-fundo">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-fundo">
         <WhatsappDisconnectedBanner
           canManageWhatsapp={user.permissions.includes('whatsapp.manage')}
+          initialStatus={initialWhatsAppStatus}
         />
         <AppContentLayout>{children}</AppContentLayout>
       </main>

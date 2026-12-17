@@ -128,8 +128,8 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
   }
 
   return (
-    <section className="mx-auto flex h-full min-h-0 max-w-[1440px] flex-col gap-4 px-6 py-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <section className="flex h-full min-h-0 flex-col gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="mr-2 text-2xl font-bold text-marinho">Agenda</h1>
           <Button

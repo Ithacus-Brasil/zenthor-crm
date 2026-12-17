@@ -726,7 +726,7 @@ export function DashboardPanel({
 
   return (
     <div className="w-full space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h1 className="text-2xl font-bold text-marinho">
           {ptBR.dashboard.title}
         </h1>

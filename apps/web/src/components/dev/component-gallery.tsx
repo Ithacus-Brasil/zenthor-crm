@@ -1021,10 +1021,16 @@ function PageLayoutGallery() {
           />
         </StateCard>
         <StateCard label="WhatsApp desconectado · admin">
-          <WhatsappDisconnectedBanner canManageWhatsapp />
+          <WhatsappDisconnectedBanner
+            canManageWhatsapp
+            initialStatus="disconnected"
+          />
         </StateCard>
         <StateCard label="WhatsApp desconectado · seller">
-          <WhatsappDisconnectedBanner canManageWhatsapp={false} />
+          <WhatsappDisconnectedBanner
+            canManageWhatsapp={false}
+            initialStatus="disconnected"
+          />
         </StateCard>
       </div>
     </GallerySection>

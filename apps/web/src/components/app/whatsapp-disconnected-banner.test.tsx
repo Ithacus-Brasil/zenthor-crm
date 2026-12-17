@@ -30,43 +30,73 @@ afterEach(() => {
 });
 
 describe('WhatsappDisconnectedBanner', () => {
-  it('stays hidden while the connection status is loading', () => {
+  it('renders the server-provided disconnected banner before polling', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise(() => {})),
     );
 
-    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+    render(
+      <WhatsappDisconnectedBanner
+        canManageWhatsapp
+        initialStatus="disconnected"
+      />,
+    );
 
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').getAttribute('data-slot')).toBe(
+      'whatsapp-banner',
+    );
   });
 
-  it('stays hidden when WhatsApp is connected', async () => {
+  it('renders no slot when WhatsApp is connected', async () => {
     const response = statusResponse('connected');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
 
-    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+    const { container } = render(
+      <WhatsappDisconnectedBanner
+        canManageWhatsapp
+        initialStatus="connected"
+      />,
+    );
 
     await waitFor(() => expect(response.json).toHaveBeenCalled());
     expect(screen.queryByRole('status')).toBeNull();
+    expect(container.querySelector('[data-slot]')).toBeNull();
   });
 
-  it('stays hidden on WhatsApp settings and its subpaths', async () => {
-    pathname.value = '/ajustes/whatsapp/qr';
-    const response = statusResponse('disconnected');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  it('reserves an empty, hidden slot on WhatsApp settings', () => {
+    pathname.value = '/ajustes/whatsapp';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
 
-    render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+    const { container } = render(
+      <WhatsappDisconnectedBanner
+        canManageWhatsapp
+        initialStatus="disconnected"
+      />,
+    );
 
-    await waitFor(() => expect(response.json).toHaveBeenCalled());
+    const slot = container.querySelector(
+      '[data-slot="whatsapp-banner-spacer"]',
+    );
+    expect(slot?.getAttribute('aria-hidden')).toBe('true');
+    expect(slot?.textContent).toBe('');
+    expect(slot?.className).toContain('h-10');
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('shows the admin reconnect button and seller notice after status is known', async () => {
+  it('shows the admin reconnect button and seller notice when disconnected', async () => {
     const adminResponse = statusResponse('disconnected');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(adminResponse));
 
-    const adminView = render(<WhatsappDisconnectedBanner canManageWhatsapp />);
+    const adminView = render(
+      <WhatsappDisconnectedBanner
+        canManageWhatsapp
+        initialStatus="disconnected"
+      />,
+    );
 
     const adminBanner = await screen.findByRole('status');
     expect(adminBanner.className).toContain('h-10');
@@ -78,7 +108,12 @@ describe('WhatsappDisconnectedBanner', () => {
     adminView.unmount();
     const sellerResponse = statusResponse('disconnected');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(sellerResponse));
-    render(<WhatsappDisconnectedBanner canManageWhatsapp={false} />);
+    render(
+      <WhatsappDisconnectedBanner
+        canManageWhatsapp={false}
+        initialStatus="disconnected"
+      />,
+    );
 
     await waitFor(() => expect(sellerResponse.json).toHaveBeenCalled());
     expect(screen.getByRole('status')).toBeTruthy();

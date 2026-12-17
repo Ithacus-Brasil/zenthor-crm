@@ -41,6 +41,32 @@ describe('SubNavLayout', () => {
     expect(content?.className).toContain('px-8');
     expect(content?.className).toContain('pt-6');
     expect(content?.className).toContain('pb-10');
+    expect(content?.hasAttribute('data-layout-origin')).toBe(true);
+    expect(content?.hasAttribute('data-layout-scroll')).toBe(true);
+  });
+
+  it('keeps the contact creation form inside its own scroll area', () => {
+    pathname.value = '/contatos/novo';
+
+    const { container } = render(
+      <SubNavLayout
+        groups={[]}
+        navigationLabel="Navegação de contatos"
+        title="Contatos"
+        width="wide"
+      >
+        <div data-layout-scroll>Form</div>
+      </SubNavLayout>,
+    );
+
+    const content = container.querySelector(
+      '[data-slot="subnav-content"]',
+    ) as HTMLElement;
+
+    expect(content.className).toContain('overflow-hidden');
+    expect(content.className).not.toContain('overflow-y-auto');
+    expect(content.hasAttribute('data-layout-origin')).toBe(true);
+    expect(content.hasAttribute('data-layout-scroll')).toBe(true);
   });
 
   it('keeps Ajustes, IA, and Contatos sub-navigation widths distinct', () => {

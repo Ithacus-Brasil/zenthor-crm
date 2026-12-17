@@ -342,8 +342,8 @@ export function PipelineBoard({
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 min-[1360px]:flex-nowrap">
-        <div className="flex shrink-0 items-center gap-5">
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-3 min-[1360px]:flex-nowrap">
+        <div className="flex shrink-0 items-start gap-5">
           <h1 className="text-[24px] leading-8 font-semibold text-marinho">
             Pipeline
           </h1>

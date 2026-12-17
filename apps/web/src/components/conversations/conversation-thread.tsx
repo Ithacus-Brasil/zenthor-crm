@@ -1006,6 +1006,7 @@ export function ConversationThread({
         <div
           aria-label="Mensagens"
           className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
+          data-layout-scroll
           onScroll={(event) => {
             const element = event.currentTarget;
             const distanceFromBottom = Math.max(

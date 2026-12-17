@@ -13,6 +13,7 @@ type FormFooterProps = {
   form?: string;
   onCancel?: () => void;
   pending: boolean;
+  pinned?: boolean;
   submitLabel: string;
   visible?: boolean;
 };
@@ -24,6 +25,7 @@ export function FormFooter({
   form,
   onCancel,
   pending,
+  pinned = false,
   submitLabel,
   visible = true,
 }: FormFooterProps) {
@@ -57,7 +59,9 @@ export function FormFooter({
   return (
     <div
       className={cn(
-        'sticky -bottom-10 z-10 -mx-8 -mb-10 flex h-16 items-center border-t border-fio bg-branco px-8',
+        pinned
+          ? 'z-10 -mx-8 -mb-10 flex h-16 shrink-0 items-center border-t border-fio bg-branco px-8'
+          : 'sticky -bottom-10 z-10 -mx-8 -mb-10 flex h-16 items-center border-t border-fio bg-branco px-8',
         className,
       )}
       data-slot="form-footer"

@@ -93,8 +93,8 @@ describe('contact create form', () => {
     expect(checkbox.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('shows the contact creation label in the sticky footer', () => {
-    render(
+  it('scrolls the form separately from its pinned footer', () => {
+    const { container } = render(
       <ContactCreatePageForm
         {...contactFormProps}
         canReassign={false}
@@ -104,6 +104,12 @@ describe('contact create form', () => {
       />,
     );
 
+    const formScroller = container.querySelector('[data-layout-scroll]');
+    const footer = container.querySelector('[data-slot="form-footer"]');
+
     expect(screen.getByRole('button', { name: 'Criar contato' })).toBeTruthy();
+    expect(formScroller?.className).toContain('overflow-y-auto');
+    expect(footer?.className).toContain('shrink-0');
+    expect(footer?.className).not.toContain('sticky');
   });
 });

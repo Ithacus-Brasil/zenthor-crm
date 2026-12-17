@@ -31,6 +31,7 @@ export function SubNavLayout({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const numberFormatter = new Intl.NumberFormat('pt-BR');
+  const isContactCreate = pathname === '/contatos/novo';
 
   return (
     <div className="flex h-full min-h-0 min-w-0">
@@ -141,9 +142,13 @@ export function SubNavLayout({
       </aside>
       <div
         className={cn(
-          'h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 pt-6 pb-10',
+          'h-full min-h-0 min-w-0 flex-1 bg-fundo px-8 pt-6 pb-10',
+          isContactCreate ? 'overflow-hidden' : 'overflow-y-auto',
           contentClassName,
         )}
+        data-layout-origin
+        data-layout-scroll
+        data-slot="subnav-content"
       >
         {contentHeader}
         {children}
