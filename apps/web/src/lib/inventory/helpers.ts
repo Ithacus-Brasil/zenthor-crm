@@ -76,15 +76,12 @@ export function buildInventoryCardMetadata({
 
 export function buildInventorySummary(
   products: readonly {
-    active: boolean;
     variants: readonly Pick<InventoryVariant, 'quantity'>[];
   }[],
 ): InventorySummary {
-  const activeProducts = products.filter((product) => product.active);
-
   return {
-    models: activeProducts.length,
-    units: activeProducts.reduce(
+    models: products.length,
+    units: products.reduce(
       (total, product) =>
         total +
         product.variants.reduce(
@@ -93,7 +90,7 @@ export function buildInventorySummary(
         ),
       0,
     ),
-    emptyColors: activeProducts.reduce(
+    emptyColors: products.reduce(
       (total, product) =>
         total +
         product.variants.filter((variant) => variant.quantity === 0).length,

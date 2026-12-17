@@ -258,6 +258,52 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   line-height: 36px;
 }
 
+@utility text-card-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+@utility text-card-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+@utility text-card-body {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+@utility text-notice-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+@utility text-notice-body {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+@utility h-card-media {
+  height: 180px;
+}
+
+@utility grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 1rem;
+}
+
+@media (min-width: 1280px) {
+  .grid-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @utility transition-button {
   transition-property: background-color, border-color, box-shadow;
   transition-duration: 120ms;

@@ -21,10 +21,10 @@ export function BackInStockWaitingStrip({
         size={20}
       />
       <div className="min-w-0">
-        <h2 className="text-[14px] font-semibold text-marinho">
+        <h2 className="text-notice-title text-marinho">
           {ptBR.inventory.backInStockNotice.title}
         </h2>
-        <p className="mt-1 text-[13px] leading-5 text-texto2">
+        <p className="mt-1 text-notice-body text-texto2">
           {ptBR.inventory.backInStockNotice.description}
           {waitingText ? ` ${waitingText}` : ''}
         </p>

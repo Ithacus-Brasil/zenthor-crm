@@ -1278,8 +1278,13 @@ export const ptBR = {
       selectedLimit: 'Você pode selecionar até 10 itens.',
     },
     newModel: 'Novo modelo',
-    showInactive: 'Mostrar inativos',
-    hideInactive: 'Ocultar inativos',
+    noColors: 'Nenhuma cor cadastrada',
+    statusFilter: {
+      label: 'Status dos modelos',
+      active: 'Ativos',
+      inactive: 'Inativos',
+      all: 'Todos',
+    },
     models: 'Modelos',
     summary: {
       models: 'modelos',
@@ -1307,6 +1312,8 @@ export const ptBR = {
       noResultsTitle: 'Nenhum modelo encontrado',
       noResultsDescription: 'Ajuste a busca ou os filtros.',
       clearFilters: 'Limpar filtros',
+      noInactiveModelsTitle: 'Nenhum modelo inativo',
+      noInactiveModelsDescription: 'Não há modelos inativos no estoque.',
     },
     loadError: 'Não foi possível carregar o estoque.',
     backInStockNotice: {

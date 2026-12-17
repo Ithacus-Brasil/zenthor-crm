@@ -9,7 +9,6 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent } from 'react';
@@ -47,6 +46,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Toggle } from '@/components/ui/toggle';
+import { NavTabs } from '@/components/ui/nav-tabs';
 import { uploadConversationMedia } from '@/lib/conversations/media-upload';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -305,26 +305,21 @@ export function SavedFilesLibrary({
         ) : null}
       </header>
 
-      <nav
+      <NavTabs
         aria-label={ptBR.inventory.modelsTab}
-        className="border-b border-fio"
-      >
-        <div className="flex gap-6">
-          <Link
-            className="inline-flex border-b-2 border-transparent px-1 py-3 text-[14px] font-medium text-texto2 hover:text-marinho"
-            href="/estoque"
-          >
-            {ptBR.inventory.modelsTab}
-          </Link>
-          <Link
-            aria-current="page"
-            className="inline-flex border-b-2 border-marinho px-1 py-3 text-[14px] font-semibold text-marinho"
-            href="/estoque/arquivos"
-          >
-            {ptBR.inventory.savedFiles.tab}
-          </Link>
-        </div>
-      </nav>
+        items={[
+          {
+            href: '/estoque',
+            label: ptBR.inventory.modelsTab,
+            active: false,
+          },
+          {
+            href: '/estoque/arquivos',
+            label: ptBR.inventory.savedFiles.tab,
+            active: true,
+          },
+        ]}
+      />
 
       <div className="flex flex-wrap gap-2" aria-label="Categorias de arquivos">
         {categoryFilters.map(({ value, label }) => (

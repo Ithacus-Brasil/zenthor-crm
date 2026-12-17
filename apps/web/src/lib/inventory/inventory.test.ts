@@ -235,23 +235,20 @@ describe('inventory helpers', () => {
     ).toBe('');
   });
 
-  it('counts active models, their units, and their zero-stock colors', () => {
+  it('counts models, units, and zero-stock colors in the selected set', () => {
     expect(
       buildInventorySummary([
         {
-          active: true,
           variants: [{ quantity: 3 }, { quantity: 0 }],
         },
         {
-          active: true,
           variants: [{ quantity: 4 }],
         },
         {
-          active: false,
           variants: [{ quantity: 0 }, { quantity: 2 }],
         },
       ]),
-    ).toEqual({ models: 2, units: 7, emptyColors: 1 });
+    ).toEqual({ models: 3, units: 9, emptyColors: 2 });
   });
 
   it('formats and parses BRL prices', () => {
