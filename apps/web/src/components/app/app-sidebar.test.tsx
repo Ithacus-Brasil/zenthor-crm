@@ -88,6 +88,14 @@ describe('AppSidebar', () => {
     expect(bottomGroup?.classList.contains('px-2')).toBe(true);
   });
 
+  it('layers the sidebar above pinned form footers', () => {
+    render(<AppSidebar user={user} />);
+
+    expect(screen.getByRole('complementary').classList.contains('z-20')).toBe(
+      true,
+    );
+  });
+
   it('keeps nested route matching for the active item', () => {
     mocks.usePathname.mockReturnValue('/contatos/contato-1');
     render(<AppSidebar user={user} />);
