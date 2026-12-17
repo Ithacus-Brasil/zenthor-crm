@@ -998,6 +998,115 @@ select is(
   'removal writes exactly one audit entry containing counts only'
 );
 
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+update public.cost_settings
+set ai_budget_usd = 1,
+    budget_alert_month = null
+where id = 1;
+select set_config(
+  'test.demo_data.month_start',
+  pg_catalog.date_trunc(
+    'month',
+    pg_catalog.now() at time zone 'America/Sao_Paulo'
+  )::date::text,
+  true
+);
+select set_config(
+  'test.demo_data.ai_budget_notifications_before',
+  (
+    select pg_catalog.count(*)::text
+    from public.notifications
+    where type = 'ai_budget'
+  ),
+  true
+);
+select lives_ok(
+  $$
+    select public.seed_demo_data(
+      (
+        pg_catalog.date_trunc(
+          'month',
+          pg_catalog.now() at time zone 'America/Sao_Paulo'
+        ) + interval '30 days'
+      ) at time zone 'America/Sao_Paulo'
+    )
+  $$,
+  'demo usage can be seeded for the budget alert test'
+);
+select ok(
+  (
+    select coalesce(pg_catalog.sum(event.cost_usd), 0) > 0.8
+    from public.ai_usage_events as event
+    where event.is_demo
+      and event.created_at >= current_setting('test.demo_data.month_start')::date
+        ::timestamp without time zone at time zone 'America/Sao_Paulo'
+      and event.created_at < (
+        current_setting('test.demo_data.month_start')::date + interval '1 month'
+      )::date::timestamp without time zone at time zone 'America/Sao_Paulo'
+  ),
+  'seeded demo usage exceeds 80 percent of the budget'
+);
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications
+    where type = 'ai_budget'
+  ),
+  current_setting('test.demo_data.ai_budget_notifications_before')::integer,
+  'demo seed usage does not create a budget alert'
+);
+select is(
+  (
+    select budget_alert_month
+    from public.cost_settings
+    where id = 1
+  ),
+  null::date,
+  'demo seed usage does not set the monthly alert marker'
+);
+
+insert into public.ai_usage_events (
+  created_at,
+  purpose,
+  mode,
+  model,
+  cost_usd,
+  price_version,
+  conversation_id,
+  is_demo
+)
+values (
+  (
+    current_setting('test.demo_data.month_start')::date::timestamp
+      without time zone at time zone 'America/Sao_Paulo'
+  ) + interval '1 day',
+  'test_reply',
+  'test',
+  'gpt-4.1-mini',
+  0.10,
+  'demo-budget-filter-test',
+  '00000000-0000-0000-0000-000000009922',
+  false
+);
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications
+    where type = 'ai_budget'
+  ),
+  current_setting('test.demo_data.ai_budget_notifications_before')::integer,
+  'monthly budget spend excludes seeded demo usage'
+);
+select is(
+  (
+    select budget_alert_month
+    from public.cost_settings
+    where id = 1
+  ),
+  null::date,
+  'non-demo usage below the threshold leaves the marker unchanged'
+);
+
 select counts as seed_counts
 from pg_temp.demo_seed_result;
 
