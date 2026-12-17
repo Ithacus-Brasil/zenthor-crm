@@ -38,7 +38,7 @@ type LostReason = {
 
 type LostReasonValues = {
   label: string;
-  recoveryDelay: number | null;
+  recovery_delay_days: number | null;
 };
 
 function LostReasonRow({
@@ -52,32 +52,43 @@ function LostReasonRow({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const valuesRef = useRef<LostReasonValues>({
     label: reason.label,
-    recoveryDelay: reason.recovery_delay_days,
+    recovery_delay_days: reason.recovery_delay_days,
   });
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     valuesRef.current = {
       label: reason.label,
-      recoveryDelay: reason.recovery_delay_days,
+      recovery_delay_days: reason.recovery_delay_days,
     };
   }, [reason.label, reason.recovery_delay_days]);
 
-  function saveValues(values: LostReasonValues): Promise<FormActionState> {
-    const formData = new FormData();
-    formData.set('label', values.label);
-    formData.set(
-      'recovery_delay_days',
-      values.recoveryDelay === null ? '' : String(values.recoveryDelay),
-    );
-
-    return updateLostReasonAction(reason.id, null, formData).then((result) => {
+  function saveValues(
+    update: (values: LostReasonValues) => LostReasonValues,
+  ): Promise<FormActionState> {
+    const save = saveQueueRef.current.then(async () => {
+      const values = update(valuesRef.current);
+      const formData = new FormData();
+      formData.set('label', values.label);
+      formData.set(
+        'recovery_delay_days',
+        values.recovery_delay_days === null
+          ? ''
+          : String(values.recovery_delay_days),
+      );
+      const result = await updateLostReasonAction(reason.id, null, formData);
       if (!result?.error && !result?.fieldErrors) {
         valuesRef.current = values;
       }
       return result;
     });
+    saveQueueRef.current = save.then(
+      () => undefined,
+      () => undefined,
+    );
+    return save;
   }
 
   function updateActive() {
@@ -128,7 +139,7 @@ function LostReasonRow({
             label={ptBR.settings.lostReasons.label}
             name="label"
             onSave={(value) =>
-              saveValues({ ...valuesRef.current, label: value })
+              saveValues((values) => ({ ...values, label: value }))
             }
             value={reason.label}
           />
@@ -149,10 +160,10 @@ function LostReasonRow({
             min={1}
             name="recovery_delay_days"
             onSave={(value) =>
-              saveValues({
-                ...valuesRef.current,
-                recoveryDelay: value === '' ? null : Number(value),
-              })
+              saveValues((values) => ({
+                ...values,
+                recovery_delay_days: value === '' ? null : Number(value),
+              }))
             }
             placeholder={ptBR.settings.lostReasons.recoveryPlaceholder}
             required={false}

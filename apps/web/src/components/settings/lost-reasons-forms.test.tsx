@@ -66,6 +66,44 @@ describe('LostReasonsForm', () => {
     expect(formData?.get('recovery_delay_days')).toBe('');
   });
 
+  it('queues edits using the most recently saved values', async () => {
+    let resolveFirst!: (value: { ok: true }) => void;
+    vi.mocked(updateLostReasonAction).mockImplementationOnce(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    render(<LostReasonsForm reasons={[reason]} />);
+    const nameInput = screen.getByRole('textbox', { name: 'Motivo' });
+    const delayInput = screen.getByRole('spinbutton', {
+      name: 'Recuperar após (dias)',
+    });
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Preço atualizado');
+    await user.tab();
+    await waitFor(() => expect(updateLostReasonAction).toHaveBeenCalledOnce());
+
+    await user.clear(delayInput);
+    await user.type(delayInput, '45');
+    await user.tab();
+    expect(updateLostReasonAction).toHaveBeenCalledOnce();
+
+    const firstFormData = vi.mocked(updateLostReasonAction).mock.calls[0]?.[2];
+    expect(firstFormData?.get('label')).toBe('Preço atualizado');
+    expect(firstFormData?.get('recovery_delay_days')).toBe('30');
+
+    resolveFirst({ ok: true });
+    await waitFor(() =>
+      expect(updateLostReasonAction).toHaveBeenCalledTimes(2),
+    );
+    const secondFormData = vi.mocked(updateLostReasonAction).mock.calls[1]?.[2];
+    expect(secondFormData?.get('label')).toBe('Preço atualizado');
+    expect(secondFormData?.get('recovery_delay_days')).toBe('45');
+  });
+
   it('does not offer Excluir for a system reason', async () => {
     const user = userEvent.setup();
     render(
