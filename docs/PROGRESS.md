@@ -78,10 +78,10 @@ The blocking owner review is being addressed in small, screenshot-backed PRs. Ti
 - [x] WhatsApp banner §1.7 — one status-aware bar at the top of the app content.
 - [x] Feedback states §1.8 — mutation toasts, route loading skeletons, and scoped empty states.
 - [x] Accessibility baseline §1.10 — named icon controls, 32px targets, focus indicators, and secondary text sizing.
-- [ ] Contatos, Estoque, and every Ajustes page are reworked per §2.
+- [x] Contatos, Estoque, and every Ajustes page are reworked per §2.
 - [ ] Every UI PR attaches before/after screenshots beside the matching design.
 
-Section 1 is complete; the remaining UI review work is §2.
+Sections 1 and 2 are complete; visual evidence remains local until staging is updated.
 
 ### Planned PRs
 1. UI-0 — gallery, forced interaction states, Playwright visual checks, and token baseline.
@@ -95,7 +95,7 @@ Section 1 is complete; the remaining UI review work is §2.
 9. [x] UI-2d — §2.4 Estoque list.
 10. [x] UI-2e — §2.5 Ajustes navigation, WhatsApp, and Loja.
 11. [x] UI-2f — §2 Usuários.
-12. §2 etapas, motivos, etiquetas, and origens.
+12. [x] UI-2g — §2 Etapas do funil, Motivos de perda, Etiquetas, and Origens.
 
 UI-0 screenshots use the local seed and remain local evidence until staging is updated.
 
