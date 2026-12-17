@@ -36,8 +36,8 @@ new_case() {
   export ZENTHOR_DEPLOY_USER
   ZENTHOR_DEPLOY_USER="$(id -un)"
   export DOCKER_LOG="$docker_log"
-  unset ALLOW_UNSTAGED_PRODUCTION DOCKER_FAIL_UP ROLLBACK_CALL_LOG \
-    SKIP_IMAGE_PULL SKIP_MIGRATIONS || true
+  unset ALLOW_UNSTAGED_PRODUCTION DOCKER_FAIL_MARKER_CHECK DOCKER_FAIL_UP \
+    ROLLBACK_CALL_LOG SKIP_IMAGE_PULL SKIP_MIGRATIONS || true
 
   for environment in staging production; do
     for service in web worker; do
@@ -177,6 +177,36 @@ test_failed_up_does_not_record_history() {
   [[ "$(stat -c '%a' "$app_dir/state/staging.attempt")" == 600 ]] \
     || fail 'failed attempt file mode is not 600'
   pass 'failed compose up does not append deployment history'
+}
+
+test_marker_mismatch_aborts_before_compose_up() {
+  local sha
+  local output
+  local status
+  sha="$(repeat_sha e)"
+  new_case marker-mismatch
+  create_release "$sha"
+
+  if output="$(DOCKER_FAIL_MARKER_CHECK=1 SKIP_IMAGE_PULL=1 \
+    "$app_dir/releases/$sha/deploy/scripts/deploy.sh" staging "$sha" 2>&1)"
+  then
+    fail 'deployment unexpectedly continued after a marker mismatch'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -ne 0 ]] || fail 'marker mismatch did not return an error'
+  [[ "$output" == *"deployment_environment_mismatch: expected=staging, actual=production"* ]] \
+    || fail 'marker mismatch error did not include expected and actual values'
+  grep -q 'select name into actual_environment from public.deployment_environment where id = 1' \
+    "$docker_log" || fail 'deployment did not read back the environment marker'
+  grep -q 'deployment_environment_mismatch: expected=%s, actual=%s' "$docker_log" \
+    || fail 'deployment did not compare the actual marker with the target'
+  ! grep -q 'compose.* up ' "$docker_log" \
+    || fail 'compose up ran after a marker mismatch'
+  [[ ! -e "$app_dir/state/staging.history" ]] \
+    || fail 'marker mismatch wrote staging history'
+  pass 'marker mismatch aborts deployment before compose up'
 }
 
 test_release_retention() {
@@ -510,6 +540,11 @@ if [[ "${DOCKER_FAIL_UP:-0}" == 1 ]]; then
     [[ "$argument" != up ]] || exit 1
   done
 fi
+if [[ "${DOCKER_FAIL_MARKER_CHECK:-0}" == 1 ]] \
+  && [[ "$*" == *deployment_environment_mismatch* ]]; then
+  echo 'deployment_environment_mismatch: expected=staging, actual=production' >&2
+  exit 1
+fi
 DOCKER
 chmod 700 "$test_root/bin/docker"
 export PATH="$test_root/bin:$PATH"
@@ -518,6 +553,7 @@ test_production_promotion_guard
 test_staging_then_promote
 test_break_glass
 test_failed_up_does_not_record_history
+test_marker_mismatch_aborts_before_compose_up
 test_release_retention
 test_first_upgrade_retains_newest_releases_without_history
 test_retention_keeps_untracked_upload
