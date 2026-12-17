@@ -1,9 +1,8 @@
 import { Card } from '@/components/ui/card';
-import { SettingsPageHeader } from '@/components/settings/settings-page-header';
+import { PageHeader } from '@/components/app/page-header';
 import {
   HolidaysPanel,
-  OpeningHoursForm,
-  StoreInfoForm,
+  StoreSettingsForm,
 } from '@/components/settings/store-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
@@ -52,25 +51,21 @@ export default async function LojaPage() {
 
   return (
     <div className="w-full space-y-6">
-      <SettingsPageHeader
-        description={ptBR.settings.store.description}
+      <PageHeader
+        subtitle={ptBR.settings.store.description}
         title={ptBR.settings.store.title}
       />
       {storeError || hoursError || holidaysError ? (
-        <Card className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo p-4 text-label text-alerta">
           {ptBR.settings.store.loadError}
         </Card>
       ) : null}
       <div className="space-y-5">
-        <StoreInfoForm
-          editable={editable}
-          key={JSON.stringify(storeInfo)}
-          store={storeInfo}
-        />
-        <OpeningHoursForm
+        <StoreSettingsForm
           editable={editable}
           hours={openingHours}
-          key={JSON.stringify(openingHours)}
+          key={JSON.stringify({ hours: openingHours, store: storeInfo })}
+          store={storeInfo}
         />
         <HolidaysPanel editable={editable} holidays={holidays ?? []} />
       </div>

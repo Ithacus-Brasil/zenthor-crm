@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   createUserSchema,
@@ -16,6 +17,8 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import type { FormActionState } from '@/lib/forms';
 
 export type SettingsActionState = FormActionState;
+type StoreInfo = z.infer<typeof storeInfoSchema>;
+type OpeningHours = z.infer<typeof openingHoursSchema>;
 
 async function checkPermission(permission: string, message: string) {
   const user = await getCurrentUser();
@@ -39,7 +42,33 @@ function getFirstIssue(
   return error.issues[0]?.message ?? fallback;
 }
 
-export async function saveStoreInfoAction(
+async function updateStoreInfo(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  store: StoreInfo,
+) {
+  return supabase
+    .from('store_settings')
+    .update({ ...store, updated_by: userId })
+    .eq('id', 1);
+}
+
+async function upsertOpeningHours(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  hours: OpeningHours,
+) {
+  return supabase.from('opening_hours').upsert(
+    hours.map((hour) => ({
+      weekday: hour.weekday,
+      closed: hour.closed,
+      opens_at: hour.closed ? null : hour.opens_at,
+      closes_at: hour.closed ? null : hour.closes_at,
+    })),
+    { onConflict: 'weekday' },
+  );
+}
+
+export async function saveStoreSettingsAction(
   _previousState: SettingsActionState,
   formData: FormData,
 ): Promise<SettingsActionState> {
@@ -52,67 +81,73 @@ export async function saveStoreInfoAction(
     return { error: permissionError };
   }
 
-  const result = storeInfoSchema.safeParse(Object.fromEntries(formData));
-
-  if (!result.success) {
-    return {
-      error: getFirstIssue(result.error, ptBR.settings.store.saveError),
-    };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('store_settings')
-    .update({ ...result.data, updated_by: user.id })
-    .eq('id', 1);
-
-  if (error) {
-    return { error: ptBR.settings.store.saveError };
-  }
-
-  revalidatePath('/ajustes/loja');
-  return { ok: true };
-}
-
-export async function saveOpeningHoursAction(
-  _previousState: SettingsActionState,
-  formData: FormData,
-): Promise<SettingsActionState> {
-  const { error: permissionError } = await checkPermission(
-    'settings.edit',
-    ptBR.settings.store.noEditPermission,
-  );
-
-  if (permissionError) {
-    return { error: permissionError };
-  }
-
+  const storeResult = storeInfoSchema.safeParse(Object.fromEntries(formData));
   const hours = Array.from({ length: 7 }, (_, weekday) => ({
     weekday: Number(getFormString(formData, `weekday_${weekday}`)),
-    closed: getFormString(formData, `closed_${weekday}`) === 'true',
+    closed: getFormString(formData, `closed_${weekday}`) === 'on',
     opens_at: getFormString(formData, `opens_at_${weekday}`),
     closes_at: getFormString(formData, `closes_at_${weekday}`),
   }));
-  const result = openingHoursSchema.safeParse(hours);
+  const hoursResult = openingHoursSchema.safeParse(hours);
+  const fieldErrors: Record<string, string[]> = {};
+  let validationError: string | undefined;
 
-  if (!result.success) {
-    return {
-      error: getFirstIssue(result.error, ptBR.settings.store.saveError),
-    };
+  if (!storeResult.success) {
+    for (const [field, messages] of Object.entries(
+      storeResult.error.flatten().fieldErrors,
+    )) {
+      if (messages?.length) fieldErrors[field] = messages;
+    }
+    validationError = getFirstIssue(
+      storeResult.error,
+      ptBR.settings.store.saveError,
+    );
+  }
+
+  if (!hoursResult.success) {
+    for (const issue of hoursResult.error.issues) {
+      const [rowIndex, field] = issue.path;
+      if (typeof rowIndex !== 'number' || typeof field !== 'string') continue;
+
+      const weekday = hours[rowIndex]?.weekday;
+      const fieldName =
+        field === 'weekday' || weekday === undefined
+          ? `weekday_${rowIndex}`
+          : `${field}_${weekday}`;
+      fieldErrors[fieldName] = [
+        ...(fieldErrors[fieldName] ?? []),
+        issue.message,
+      ];
+    }
+    validationError ??= getFirstIssue(
+      hoursResult.error,
+      ptBR.settings.store.saveError,
+    );
+  }
+
+  if (validationError) {
+    return { error: validationError, fieldErrors };
+  }
+
+  if (!storeResult.success || !hoursResult.success) {
+    return { error: ptBR.settings.store.saveError, fieldErrors };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from('opening_hours').upsert(
-    result.data.map((hour) => ({
-      weekday: hour.weekday,
-      closed: hour.closed,
-      opens_at: hour.closed ? null : hour.opens_at,
-      closes_at: hour.closed ? null : hour.closes_at,
-    })),
-    { onConflict: 'weekday' },
+  const { error: storeError } = await updateStoreInfo(
+    supabase,
+    user.id,
+    storeResult.data,
   );
+  if (storeError) {
+    return { error: ptBR.settings.store.saveError };
+  }
 
-  if (error) {
+  const { error: hoursError } = await upsertOpeningHours(
+    supabase,
+    hoursResult.data,
+  );
+  if (hoursError) {
     return { error: ptBR.settings.store.saveError };
   }
 
