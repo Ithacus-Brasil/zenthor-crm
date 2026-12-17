@@ -94,7 +94,7 @@ Section 1 is complete; the remaining UI review work is §2.
 8. [x] §2.3 Novo contato and Novo modelo.
 9. [x] UI-2d — §2.4 Estoque list.
 10. [x] UI-2e — §2.5 Ajustes navigation, WhatsApp, and Loja.
-11. §2 Usuários.
+11. [x] UI-2f — §2 Usuários.
 12. §2 etapas, motivos, etiquetas, and origens.
 
 UI-0 screenshots use the local seed and remain local evidence until staging is updated.
