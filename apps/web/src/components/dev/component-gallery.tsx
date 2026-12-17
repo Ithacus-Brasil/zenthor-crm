@@ -69,10 +69,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { TablePagination } from '@/components/ui/table-pagination';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Tag } from '@/components/ui/tag';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
 import { Toggle } from '@/components/ui/toggle';
+import { TemporaryPasswordRevealModal } from '@/components/settings/temporary-password-reveal-modal';
 import { WhatsappConnection } from '@/components/settings/whatsapp-connection';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/notify';
@@ -737,6 +739,36 @@ function BadgeGallery() {
   );
 }
 
+function UsersGallery() {
+  const [revealOpen, setRevealOpen] = useState(false);
+
+  return (
+    <>
+      <GallerySection id="gallery-users" title="Usuários · §2.6">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <StateCard label="Ativo">
+            <StatusBadge active />
+          </StateCard>
+          <StateCard label="Inativo">
+            <StatusBadge active={false} />
+          </StateCard>
+          <StateCard label="Senha temporária">
+            <Button onClick={() => setRevealOpen(true)} variant="secondary">
+              Prévia da senha temporária
+            </Button>
+          </StateCard>
+        </div>
+      </GallerySection>
+      <TemporaryPasswordRevealModal
+        name="Marina Costa"
+        onOpenChange={setRevealOpen}
+        open={revealOpen}
+        password="Ab3x-D7km-P9tq"
+      />
+    </>
+  );
+}
+
 function WhatsappConnectionGallery() {
   return (
     <GallerySection
@@ -1274,6 +1306,7 @@ export function ComponentGallery() {
       <EmptyStateGallery />
       <TagGallery />
       <BadgeGallery />
+      <UsersGallery />
       <WhatsappConnectionGallery />
       <AvatarGallery />
       <TableGallery />

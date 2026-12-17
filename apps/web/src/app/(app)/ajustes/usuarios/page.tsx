@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/app/page-header';
-import { NewUserForm, UsersTable } from '@/components/settings/users-forms';
+import { NewUserAction, UsersTable } from '@/components/settings/users-forms';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
 import { canAccessSettingsTab } from '@/lib/settings/navigation';
@@ -22,6 +22,7 @@ export default async function UsuariosPage() {
   return (
     <div className="w-full space-y-6">
       <PageHeader
+        actions={<NewUserAction />}
         subtitle={ptBR.settings.users.description}
         title={ptBR.settings.users.title}
       />
@@ -34,7 +35,6 @@ export default async function UsuariosPage() {
         </p>
       ) : null}
       <UsersTable currentUserId={user.id} profiles={profiles ?? []} />
-      <NewUserForm />
     </div>
   );
 }
