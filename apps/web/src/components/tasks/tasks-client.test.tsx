@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TasksClient } from './tasks-client';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import type { TaskPageData, TaskPageTask } from '@/lib/tasks/page-data';
 
 const {
@@ -100,6 +101,7 @@ function makeTask(overrides: Partial<TaskPageTask> = {}): TaskPageTask {
     completed_at: null,
     variant_id: null,
     variant: null,
+    isDemo: false,
     isFinalCadenceStep: false,
     contact: {
       id: '11111111-1111-4111-8111-111111111111',
@@ -247,6 +249,25 @@ describe('TasksClient', () => {
     expect(contactLink.className).toContain('h-10');
     expect(contactLink.className).toContain('px-4');
     expect(contactLink.querySelector('svg')).toBeNull();
+  });
+
+  it('shows the demo badge for a demo task without a contact', () => {
+    const task = makeTask({
+      contact_id: null,
+      contact: null,
+      conversationId: null,
+      isDemo: true,
+      origin: 'manual',
+      suggested_message: null,
+    });
+
+    render(<TasksClient data={makeData({ tasks: [task] })} />);
+
+    const row = screen.getByRole('button', { name: `Tarefa: ${task.title}` });
+
+    expect(row.contains(screen.getByLabelText(ptBR.demoBadge.ariaLabel))).toBe(
+      true,
+    );
   });
 
   it.each([

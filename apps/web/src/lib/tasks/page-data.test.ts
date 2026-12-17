@@ -58,6 +58,7 @@ describe('loadTaskPageData cadence steps', () => {
       completed_at: null,
       cadence_run_id: 'run-1',
       dedupe_key: 'cadence:run-1:1',
+      is_demo: true,
     };
     const cadenceRuns = makeQuery({
       data: [{ id: 'run-1', total_steps: 3 }],
@@ -109,6 +110,7 @@ describe('loadTaskPageData cadence steps', () => {
     expect(cadenceRuns.select).toHaveBeenCalledWith('id, total_steps');
     expect(cadenceRuns.in).toHaveBeenCalledWith('id', ['run-1']);
     expect(result.tasks[0]?.isFinalCadenceStep).toBe(false);
+    expect(result.tasks[0]?.isDemo).toBe(true);
   });
 
   it('marks the step matching total_steps as final', async () => {

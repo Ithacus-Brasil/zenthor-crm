@@ -222,7 +222,7 @@ function TaskRow({
           <span className="min-w-0 truncate">
             {contactLabel(task) ?? 'Sem contato'}
           </span>
-          {task.contact?.isDemo ? <DemoBadge /> : null}
+          {task.isDemo || task.contact?.isDemo ? <DemoBadge /> : null}
           <span className="min-w-0 truncate">
             {task.contact?.modelName
               ? ` · ${

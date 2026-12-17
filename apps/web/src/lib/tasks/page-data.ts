@@ -51,6 +51,7 @@ export type TaskPageTask = Pick<
   | 'completed_at'
   | 'variant_id'
 > & {
+  isDemo: boolean;
   contact: TaskContactDetails | null;
   variant: { model: string; version: string | null; color: string } | null;
   assigneeName: string | null;
@@ -202,6 +203,7 @@ function mapTask(
     origin: task.origin,
     completed_at: task.completed_at,
     variant_id: task.variant_id ?? null,
+    isDemo: task.is_demo,
     contact,
     variant: task.variant_id ? (variants.get(task.variant_id) ?? null) : null,
     assigneeName: profileNames.get(task.assignee_id) ?? null,
@@ -236,6 +238,8 @@ export async function loadTaskPageData(
     ...(canReassign ? ['contacts.reassign'] : []),
     ...(canViewAll ? ['contacts.view_all'] : []),
   ];
+  const taskColumns =
+    'id, title, type, contact_id, assignee_id, due_at, priority, status, suggested_message, origin, completed_at, variant_id, is_demo, cadence_run_id, dedupe_key';
   const agendaPromise = loadAgendaPageData(
     supabase,
     {
@@ -253,7 +257,7 @@ export async function loadTaskPageData(
   );
   let taskQuery = supabase
     .from('tasks')
-    .select('*')
+    .select(taskColumns)
     .eq('status', 'open')
     .order('due_at');
   if (scope === 'minhas')
@@ -262,7 +266,7 @@ export async function loadTaskPageData(
   let selectedTaskQuery = selectedId.success
     ? supabase
         .from('tasks')
-        .select('*')
+        .select(taskColumns)
         .eq('id', selectedId.data)
         .neq('status', 'cancelled')
     : null;
