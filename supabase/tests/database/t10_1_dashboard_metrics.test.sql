@@ -659,13 +659,13 @@ select has_table('public', 'monthly_targets', 'monthly targets table exists');
 select has_function(
   'public',
   'dashboard_metrics',
-  array['date', 'date'],
+  array['date', 'date', 'boolean'],
   'dashboard metrics function exists'
 );
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.dashboard_metrics(date,date)',
+    'public.dashboard_metrics(date,date,boolean)',
     'EXECUTE'
   ),
   'authenticated users can execute dashboard metrics'
@@ -673,7 +673,7 @@ select ok(
 select ok(
   not has_function_privilege(
     'anon',
-    'public.dashboard_metrics(date,date)',
+    'public.dashboard_metrics(date,date,boolean)',
     'EXECUTE'
   ),
   'anonymous users cannot execute dashboard metrics'
