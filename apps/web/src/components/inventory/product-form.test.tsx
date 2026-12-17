@@ -159,6 +159,45 @@ describe('ProductForm action feedback', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
   });
 
+  it('keeps only currently invalid fields after another badInput submit', async () => {
+    const { form } = renderProductForm();
+    const power = form.querySelector<HTMLInputElement>('input[name="power_w"]');
+    const topSpeed = form.querySelector<HTMLInputElement>(
+      'input[name="top_speed_kmh"]',
+    );
+    if (!power || !topSpeed) throw new Error('Number inputs were not rendered');
+    const powerScrollIntoView = vi.fn();
+    const topSpeedScrollIntoView = vi.fn();
+    Object.defineProperty(power, 'scrollIntoView', {
+      value: powerScrollIntoView,
+    });
+    Object.defineProperty(topSpeed, 'scrollIntoView', {
+      value: topSpeedScrollIntoView,
+    });
+    const powerValidity = vi.spyOn(power, 'validity', 'get');
+    const topSpeedValidity = vi.spyOn(topSpeed, 'validity', 'get');
+    powerValidity.mockReturnValue({ badInput: true } as ValidityState);
+    topSpeedValidity.mockReturnValue({ badInput: true } as ValidityState);
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(power.getAttribute('aria-invalid')).toBe('true');
+      expect(topSpeed.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    power.value = '72';
+    powerValidity.mockReturnValue({ badInput: false } as ValidityState);
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(power.getAttribute('aria-invalid')).toBeNull();
+      expect(topSpeed.getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(screen.getAllByText('Número inválido.')).toHaveLength(1);
+    expect(mocks.createProduct).not.toHaveBeenCalled();
+  });
+
   it('clears badInput errors on the next valid submit', async () => {
     const { form } = renderProductForm();
     const power = form.querySelector<HTMLInputElement>('input[name="power_w"]');

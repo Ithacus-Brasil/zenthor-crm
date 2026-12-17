@@ -282,10 +282,7 @@ export function ProductForm({
       }
 
       clientInvalidInputRef.current = invalidInputs[0] ?? null;
-      setClientFieldErrors((current) => ({
-        ...(current ?? {}),
-        ...invalidFieldErrors,
-      }));
+      setClientFieldErrors(invalidFieldErrors);
       notify.error(message);
       return;
     }
