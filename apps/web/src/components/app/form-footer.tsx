@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { UnsavedChangesDialog } from '@/components/app/unsaved-changes-guard';
 
 type FormFooterProps = {
   cancelHref: string;
   className?: string;
+  dirty?: boolean;
   form?: string;
+  onCancel?: () => void;
   pending: boolean;
   submitLabel: string;
   visible?: boolean;
@@ -17,11 +20,15 @@ type FormFooterProps = {
 export function FormFooter({
   cancelHref,
   className,
+  dirty = false,
   form,
+  onCancel,
   pending,
   submitLabel,
   visible = true,
 }: FormFooterProps) {
+  const [discardOpen, setDiscardOpen] = useState(false);
+
   useEffect(() => {
     if (!visible) return;
 
@@ -30,6 +37,20 @@ export function FormFooter({
       delete document.body.dataset.formFooter;
     };
   }, [visible]);
+
+  function handleCancel() {
+    if (!onCancel) return;
+    if (dirty) {
+      setDiscardOpen(true);
+      return;
+    }
+    onCancel();
+  }
+
+  function discardChanges() {
+    setDiscardOpen(false);
+    onCancel?.();
+  }
 
   if (!visible) return null;
 
@@ -42,13 +63,26 @@ export function FormFooter({
       data-slot="form-footer"
     >
       <div className="flex w-full max-w-240 justify-end gap-2">
-        <Button asChild variant="secondary">
-          <Link href={cancelHref}>Cancelar</Link>
-        </Button>
+        {onCancel ? (
+          <Button onClick={handleCancel} type="button" variant="secondary">
+            Cancelar
+          </Button>
+        ) : (
+          <Button asChild variant="secondary">
+            <Link href={cancelHref}>Cancelar</Link>
+          </Button>
+        )}
         <Button form={form} loading={pending} type="submit">
           {submitLabel}
         </Button>
       </div>
+      {onCancel ? (
+        <UnsavedChangesDialog
+          onCancel={() => setDiscardOpen(false)}
+          onDiscard={discardChanges}
+          open={discardOpen}
+        />
+      ) : null}
     </div>
   );
 }

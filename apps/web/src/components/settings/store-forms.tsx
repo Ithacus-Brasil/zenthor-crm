@@ -160,15 +160,30 @@ function OpeningHoursRow({
   );
 }
 
-export function StoreSettingsForm({
-  store,
-  hours,
-  editable,
-}: {
+type StoreSettingsFormProps = {
   store: StoreFormValues;
   hours: OpeningHour[];
   editable: boolean;
-}) {
+};
+
+export function StoreSettingsForm(props: StoreSettingsFormProps) {
+  const [resetKey, setResetKey] = useState(0);
+
+  return (
+    <StoreSettingsFormContent
+      {...props}
+      key={resetKey}
+      onCancel={() => setResetKey((current) => current + 1)}
+    />
+  );
+}
+
+function StoreSettingsFormContent({
+  store,
+  hours,
+  editable,
+  onCancel,
+}: StoreSettingsFormProps & { onCancel: () => void }) {
   const router = useRouter();
   const [state, onSubmit, isPending] = useFormAction(saveStoreSettingsAction);
   const [dirty, setDirty] = useState(false);
@@ -349,6 +364,8 @@ export function StoreSettingsForm({
         />
         <FormFooter
           cancelHref="/ajustes/loja"
+          dirty={dirty}
+          onCancel={onCancel}
           pending={isPending}
           submitLabel={ptBR.settings.store.save}
           visible={editable}

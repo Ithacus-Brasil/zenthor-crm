@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@/test-utils';
+import { cleanup, render, screen, within } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HolidaysPanel, StoreSettingsForm } from './store-forms';
@@ -108,6 +108,54 @@ describe('StoreSettingsForm', () => {
     expect(document.getElementById('closes_at_1-error')?.textContent).toContain(
       'O horário de fechamento deve ser após o horário de abertura.',
     );
+  });
+
+  it('discards changes and resets server values after confirming cancellation', async () => {
+    const user = userEvent.setup();
+    renderStoreSettings();
+
+    const storeName = screen.getByLabelText(/Nome da loja/) as HTMLInputElement;
+    const mondayOpening = screen.getByLabelText(
+      'Segunda-feira · Abre',
+    ) as HTMLInputElement;
+    await user.clear(storeName);
+    await user.type(storeName, 'Loja alterada');
+    await user.clear(mondayOpening);
+    await user.type(mondayOpening, '10:00');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Descartar alterações?');
+    await user.click(within(dialog).getByRole('button', { name: 'Descartar' }));
+
+    expect(
+      (screen.getByLabelText(/Nome da loja/) as HTMLInputElement).value,
+    ).toBe('Loja exemplo');
+    expect(
+      (screen.getByLabelText('Segunda-feira · Abre') as HTMLInputElement).value,
+    ).toBe('09:00');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Loja edits when cancellation is dismissed', async () => {
+    const user = userEvent.setup();
+    renderStoreSettings();
+
+    const storeName = screen.getByLabelText(/Nome da loja/) as HTMLInputElement;
+    await user.clear(storeName);
+    await user.type(storeName, 'Loja alterada');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    const dialog = screen.getByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Continuar editando' }),
+    );
+
+    expect(storeName.value).toBe('Loja alterada');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('maps an off toggle to the schema closed marker', async () => {
