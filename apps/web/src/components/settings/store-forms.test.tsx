@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from '@/test-utils';
+import { cleanup, render, screen, waitFor, within } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HolidaysPanel, StoreSettingsForm } from './store-forms';
@@ -100,7 +100,14 @@ describe('StoreSettingsForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
-    const mondayClosing = await screen.findByLabelText('Segunda-feira · Fecha');
+    await waitFor(() =>
+      expect(
+        screen
+          .getByLabelText('Segunda-feira · Fecha')
+          .getAttribute('aria-invalid'),
+      ).toBe('true'),
+    );
+    const mondayClosing = screen.getByLabelText('Segunda-feira · Fecha');
     expect(mondayClosing.getAttribute('aria-invalid')).toBe('true');
     expect(mondayClosing.getAttribute('aria-describedby')).toBe(
       'closes_at_1-error',
