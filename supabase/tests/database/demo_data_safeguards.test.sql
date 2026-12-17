@@ -333,6 +333,7 @@ where contact.is_demo
   and current_stage.system_kind is distinct from 'lost'::public.stage_system_kind
 order by visit.id
 limit 1;
+grant select on pg_temp.demo_rpc_probe to authenticated;
 
 select set_config(
   'request.jwt.claims',
@@ -643,16 +644,38 @@ select throws_ok(
   'seed refuses when demo data already exists'
 );
 
+insert into public.channels (id, label)
+values (
+  '00000000-0000-0000-0000-000000009942',
+  'DEMO consistency test channel'
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-0000-0000-000000009931',
+  '00000000-0000-0000-0000-000000009942',
+  'd3000000-0000-4000-8000-000000000001'
+);
+select is(
+  (
+    select conversation.is_demo
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-0000-0000-000000009931'
+  ),
+  true,
+  'consistency trigger marks a conversation for a demo contact as demo'
+);
 select throws_ok(
-  $$insert into public.conversations (id, channel_id, contact_id)
+  $$insert into public.conversations (id, channel_id, contact_id, is_demo)
     values (
-      '00000000-0000-0000-0000-000000009931',
-      (select id from public.channels order by created_at, id limit 1),
-      'd3000000-0000-4000-8000-000000000001'
+      '00000000-0000-0000-0000-000000009943',
+      '00000000-0000-0000-0000-000000009942',
+      '00000000-0000-0000-0000-000000009921',
+      true
     )$$,
   'P0001',
   'demo_flag_mismatch',
-  'consistency trigger rejects a non-demo conversation for a demo contact'
+  'consistency trigger rejects a demo conversation for a non-demo contact'
 );
 
 select throws_ok(
