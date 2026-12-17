@@ -12,6 +12,7 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Field as FormField, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -308,8 +309,8 @@ export function ProductForm({
       <Label htmlFor="included_items">
         {ptBR.inventory.fields.includedItems}
       </Label>
-      <textarea
-        className="min-h-28 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
+      <Textarea
+        className="min-h-28"
         defaultValue={product?.included_items.join('\n') ?? ''}
         disabled={fieldsDisabled}
         id="included_items"
@@ -322,8 +323,8 @@ export function ProductForm({
   const descriptionField = (
     <div className="space-y-2 sm:col-span-2">
       <Label htmlFor="description">{ptBR.inventory.fields.description}</Label>
-      <textarea
-        className="min-h-32 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio disabled:cursor-not-allowed disabled:opacity-50"
+      <Textarea
+        className="min-h-32"
         defaultValue={product?.description ?? ''}
         disabled={fieldsDisabled}
         id="description"
@@ -575,7 +576,7 @@ export function ProductForm({
         </FormField>
       )}
       {!createLayout && !canEditPrice && !hidePrice ? (
-        <p className="text-xs text-texto2 sm:col-span-2">
+        <p className="text-size-caption text-texto2 sm:col-span-2">
           {ptBR.inventory.pricePermissionHint}
         </p>
       ) : null}

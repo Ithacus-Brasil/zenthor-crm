@@ -82,16 +82,16 @@ describe('LeadCard', () => {
     );
 
     const avatar = screen.getByRole('img', { name: 'Fernanda Seller' });
-    expect(avatar.className).toContain('right-[14px]');
+    expect(avatar.className).toContain('right-3.5');
     const header = screen
       .getByRole('heading', { name: 'Ana Costa' })
       .closest('header');
-    expect(header?.className).toContain('pr-[26px]');
+    expect(header?.className).toContain('pr-lead-card-avatar-clearance');
 
     const summary = screen.getByLabelText('Mover para');
     const details = summary.closest('details');
     const actions = summary.closest('div.absolute');
-    expect(actions?.className).toContain('right-[14px]');
+    expect(actions?.className).toContain('right-3.5');
     expect(actions?.className).toContain('group-hover:opacity-100');
     expect(actions?.className).toContain('group-focus-within:opacity-100');
     expect(actions?.firstElementChild?.className).toContain('bg-branco');

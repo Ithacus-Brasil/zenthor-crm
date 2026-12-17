@@ -70,7 +70,7 @@ export function AiFaqsForm({
   }
 
   return (
-    <div className="w-full max-w-[688px] space-y-6">
+    <div className="w-full max-w-form-ai space-y-6">
       <AiPageHeader
         description={ptBR.aiSettings.pages.faqs.description}
         dirty={dirty}
@@ -144,7 +144,7 @@ export function AiFaqsForm({
                 />
               </div>
               <label
-                className="flex items-center justify-between gap-4 text-[13px] text-marinho"
+                className="flex items-center justify-between gap-4 text-size-label text-marinho"
                 title={
                   answerEmpty
                     ? ptBR.aiSettings.pages.faqs.emptyAnswer

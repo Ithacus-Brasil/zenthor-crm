@@ -99,7 +99,7 @@ export function AiToneForm({ settings, updatedLabel }: SettingsProps) {
             value={form.values.tone_formality}
           />
         </div>
-        <label className="flex items-center justify-between gap-4 text-[13px] text-marinho">
+        <label className="flex items-center justify-between gap-4 text-size-label text-marinho">
           <span>{ptBR.aiSettings.pages.tone.emojis}</span>
           <Toggle
             aria-label={ptBR.aiSettings.pages.tone.emojis}
@@ -128,7 +128,7 @@ export function AiToneForm({ settings, updatedLabel }: SettingsProps) {
               type="number"
               value={form.values.max_message_chars}
             />
-            <span className="text-[13px] text-texto2">
+            <span className="text-size-label text-texto2">
               {ptBR.aiSettings.pages.tone.characters}
             </span>
           </div>
@@ -202,7 +202,9 @@ export function AiQualificationForm({ settings, updatedLabel }: SettingsProps) {
               key={field.key}
             >
               <div className="min-w-0">
-                <p className="text-[14px] font-medium text-marinho">{label}</p>
+                <p className="text-size-body font-medium text-marinho">
+                  {label}
+                </p>
                 {locked ? (
                   <p className="mt-1 text-meta text-texto2">
                     {ptBR.aiSettings.pages.qualification.requiredLock}
@@ -211,7 +213,7 @@ export function AiQualificationForm({ settings, updatedLabel }: SettingsProps) {
               </div>
               <div className="flex flex-wrap items-center gap-5">
                 <label
-                  className="flex items-center gap-2 text-[13px] text-marinho"
+                  className="flex items-center gap-2 text-size-label text-marinho"
                   htmlFor={askId}
                 >
                   <span>{ptBR.aiSettings.pages.qualification.ask}</span>
@@ -226,7 +228,7 @@ export function AiQualificationForm({ settings, updatedLabel }: SettingsProps) {
                   />
                 </label>
                 <label
-                  className="flex items-center gap-2 text-[13px] text-marinho"
+                  className="flex items-center gap-2 text-size-label text-marinho"
                   htmlFor={requiredId}
                 >
                   <Checkbox
@@ -299,13 +301,13 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
     >
       <Card className="space-y-5 border-fio bg-branco p-5">
         <fieldset className="space-y-3">
-          <legend className="text-[14px] font-semibold text-marinho">
+          <legend className="text-size-body font-semibold text-marinho">
             {ptBR.aiSettings.pages.payment.methods}
           </legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {methods.map((method) => (
               <label
-                className="flex items-center gap-2 text-[13px] text-marinho"
+                className="flex items-center gap-2 text-size-label text-marinho"
                 key={method}
               >
                 <Checkbox
@@ -358,7 +360,7 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
           />
         </div>
         <div className="space-y-2 border-t border-fio pt-4">
-          <label className="flex items-center justify-between gap-4 text-[14px] font-medium text-marinho">
+          <label className="flex items-center justify-between gap-4 text-size-body font-medium text-marinho">
             <span>{ptBR.aiSettings.pages.payment.canStatePrices}</span>
             <Toggle
               aria-label={ptBR.aiSettings.pages.payment.canStatePrices}
@@ -371,7 +373,7 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
               }
             />
           </label>
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {ptBR.aiSettings.pages.payment.priceHelp}
           </p>
         </div>
@@ -458,7 +460,7 @@ export function AiCitiesForm({ settings, updatedLabel }: SettingsProps) {
           >
             {form.values.visit_cities.map((city, index) => (
               <li
-                className="flex items-center gap-1 rounded-full border border-fio bg-fundo px-3 py-1 text-[13px] text-marinho"
+                className="flex items-center gap-1 rounded-full border border-fio bg-fundo px-3 py-1 text-size-label text-marinho"
                 key={`${city}-${index}`}
               >
                 <span>{city}</span>
@@ -546,23 +548,23 @@ export function AiStoreSummary({
     >
       <Card className="space-y-5 border-fio bg-branco p-5">
         <div className="space-y-1">
-          <h2 className="text-[14px] font-semibold text-marinho">
+          <h2 className="text-size-body font-semibold text-marinho">
             {ptBR.aiSettings.pages.store.storeName}
           </h2>
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {store.store_name || ptBR.aiSettings.pages.store.empty}
           </p>
         </div>
         <div className="space-y-1">
-          <h2 className="text-[14px] font-semibold text-marinho">
+          <h2 className="text-size-body font-semibold text-marinho">
             {ptBR.aiSettings.pages.store.address}
           </h2>
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {store.address || ptBR.aiSettings.pages.store.empty}
           </p>
           {store.map_link ? (
             <a
-              className="text-[13px] font-medium text-marinho underline"
+              className="text-size-label font-medium text-marinho underline"
               href={store.map_link}
               rel="noreferrer"
               target="_blank"
@@ -572,16 +574,16 @@ export function AiStoreSummary({
           ) : null}
         </div>
         <div className="space-y-1">
-          <h2 className="text-[14px] font-semibold text-marinho">
+          <h2 className="text-size-body font-semibold text-marinho">
             {ptBR.aiSettings.pages.store.phone}
           </h2>
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {store.phone || ptBR.aiSettings.pages.store.empty}
           </p>
         </div>
       </Card>
       <Card className="space-y-3 border-fio bg-branco p-5">
-        <h2 className="text-[14px] font-semibold text-marinho">
+        <h2 className="text-size-body font-semibold text-marinho">
           {ptBR.aiSettings.pages.store.openingHours}
         </h2>
         <ul className="space-y-2">
@@ -596,7 +598,7 @@ export function AiStoreSummary({
                   : ptBR.aiSettings.pages.store.empty;
             return (
               <li
-                className="flex justify-between gap-4 text-[13px] text-texto2"
+                className="flex justify-between gap-4 text-size-label text-texto2"
                 key={weekday}
               >
                 <span>{weekday}</span>
@@ -607,14 +609,14 @@ export function AiStoreSummary({
         </ul>
       </Card>
       <Card className="space-y-3 border-fio bg-branco p-5">
-        <h2 className="text-[14px] font-semibold text-marinho">
+        <h2 className="text-size-body font-semibold text-marinho">
           {ptBR.aiSettings.pages.store.holidays}
         </h2>
         {holidays.length ? (
           <ul className="space-y-2">
             {holidays.map((holiday) => (
               <li
-                className="flex justify-between gap-4 text-[13px] text-texto2"
+                className="flex justify-between gap-4 text-size-label text-texto2"
                 key={holiday.id}
               >
                 <span>{holiday.label}</span>
@@ -623,7 +625,7 @@ export function AiStoreSummary({
             ))}
           </ul>
         ) : (
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {ptBR.aiSettings.pages.store.empty}
           </p>
         )}
@@ -647,7 +649,7 @@ export function AiRecordsPlaceholder({
       updatedLabel={updatedLabel}
     >
       <Card className="border-fio bg-branco p-8 text-center">
-        <p className="text-[13px] text-texto2">
+        <p className="text-size-label text-texto2">
           {ptBR.aiSettings.pages.logs.empty}
         </p>
       </Card>

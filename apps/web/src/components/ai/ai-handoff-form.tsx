@@ -156,7 +156,7 @@ export function AiHandoffForm({
   const preview = values.handoff_message.replaceAll('{seller_name}', 'Eduardo');
 
   return (
-    <div className="w-full max-w-[688px] space-y-6">
+    <div className="w-full max-w-form-ai space-y-6">
       <AiPageHeader
         description={ptBR.aiSettings.pages.handoff.description}
         dirty={dirty}
@@ -167,20 +167,20 @@ export function AiHandoffForm({
       />
       {error ? (
         <Card
-          className="border-alerta/20 bg-alerta/8 p-4 text-[13px] text-alerta"
+          className="border-alerta/20 bg-alerta/8 p-4 text-size-label text-alerta"
           role="alert"
         >
           {error}
         </Card>
       ) : null}
       <Card className="space-y-1 border-fio bg-branco p-5">
-        <h2 className="text-[15px] font-semibold text-marinho">
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
           {ptBR.aiSettings.pages.handoff.whenTitle}
         </h2>
         <div className="divide-y divide-fio">
           {handoffTriggers.map(([key, label]) => (
             <label
-              className="flex items-center justify-between gap-4 py-3 text-[13px] text-marinho"
+              className="flex items-center justify-between gap-4 py-3 text-size-label text-marinho"
               key={key}
             >
               <span>{label}</span>
@@ -196,7 +196,7 @@ export function AiHandoffForm({
         </div>
       </Card>
       <Card className="space-y-4 border-fio bg-branco p-5">
-        <h2 className="text-[15px] font-semibold text-marinho">
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
           {ptBR.aiSettings.pages.handoff.messageTitle}
         </h2>
         <div className="space-y-2">
@@ -249,10 +249,10 @@ export function AiHandoffForm({
       </Card>
       <Card className="space-y-4 border-fio bg-branco p-5">
         <div>
-          <h2 className="text-[15px] font-semibold text-marinho">
+          <h2 className="text-size-card-subtitle font-semibold text-marinho">
             {ptBR.aiSettings.pages.handoff.roundRobinTitle}
           </h2>
-          <p className="mt-1 text-[13px] text-texto2">
+          <p className="mt-1 text-size-label text-texto2">
             {ptBR.aiSettings.pages.handoff.roundRobinNote}
           </p>
         </div>
@@ -273,7 +273,7 @@ export function AiHandoffForm({
                     )
                   }
                 />
-                <span className="min-w-0 flex-1 text-[13px] text-marinho">
+                <span className="min-w-0 flex-1 text-size-label text-marinho">
                   {profile.full_name}
                 </span>
                 <span className="text-meta text-texto2">
@@ -300,7 +300,7 @@ export function AiHandoffForm({
           })}
         </ul>
         {pool.length === 0 ? (
-          <p className="text-[13px] text-alerta" role="status">
+          <p className="text-size-label text-alerta" role="status">
             {ptBR.aiSettings.pages.handoff.emptyPool}
           </p>
         ) : null}

@@ -125,12 +125,9 @@ describe('SavedListFilterEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Filtro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Etapa' }));
 
-    const option = screen.getByRole('option', {
-      name: 'Fora do pipeline',
-    }) as HTMLOptionElement;
+    const option = screen.getByRole('option', { name: 'Fora do pipeline' });
     expect(option).toBeTruthy();
-    option.selected = true;
-    fireEvent.change(screen.getByRole('listbox'));
+    fireEvent.click(option);
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
 
     await waitFor(() => {

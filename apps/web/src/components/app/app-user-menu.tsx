@@ -150,7 +150,7 @@ export function AppUserMenu({
       {isOpen ? (
         <div
           aria-label={ptBR.shell.accountMenu}
-          className="absolute bottom-0 left-full z-50 ml-3 w-[340px] max-w-[calc(100vw-112px)] max-h-[calc(100vh-24px)] overflow-y-auto rounded-card border border-fio bg-branco shadow-floating"
+          className="absolute bottom-0 left-full z-50 ml-3 w-gallery-panel max-w-user-menu-viewport max-h-dialog-viewport overflow-y-auto rounded-card border border-fio bg-branco shadow-floating"
           id="user-menu"
           role="menu"
         >

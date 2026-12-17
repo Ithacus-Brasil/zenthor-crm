@@ -65,7 +65,7 @@ function appearanceClass(visit: AgendaVisit) {
     case 'awaiting':
       return 'border-transparent bg-faixa text-marinho';
     case 'attended':
-      return 'border-transparent border-l-[3px] border-l-verde bg-verde/12 text-marinho';
+      return 'border-transparent border-l-indicator border-l-verde bg-verde/12 text-marinho';
     case 'no-show':
       return 'border-transparent bg-alerta/8 text-alerta';
     default:
@@ -190,7 +190,7 @@ function GridDayColumn({
       {closedRanges.map((range, index) => (
         <div
           aria-label={range.label}
-          className="pointer-events-none absolute inset-x-0 z-[1] bg-fundo/90 px-2 pt-2 text-[12px] text-texto2"
+          className="pointer-events-none absolute inset-x-0 z-base bg-fundo/90 px-2 pt-2 text-size-caption text-texto2"
           key={`${range.label}-${index}`}
           style={{ top: range.top, height: range.height }}
         >
@@ -258,17 +258,17 @@ function GridDayColumn({
             }}
             type="button"
           >
-            <span className="flex min-w-0 items-center gap-2 text-[13px] font-bold">
+            <span className="flex min-w-0 items-center gap-2 text-size-label font-bold">
               <span className="truncate">{visitName(visit)}</span>
               {visit.contact?.isDemo ? <DemoBadge /> : null}
             </span>
-            <span className="truncate text-[12px]">
+            <span className="truncate text-size-caption">
               {formatAgendaTime(visit.starts_at)}
               {visit.productModel ? ` · ${visit.productModel}` : ''}
               {visit.sellerName ? ` · ${visit.sellerName}` : ''}
             </span>
             {view === 'day' && visit.contact?.phone ? (
-              <span className="truncate text-[12px]">
+              <span className="truncate text-size-caption">
                 {formatPhoneBR(visit.contact.phone)}
               </span>
             ) : null}
@@ -311,7 +311,7 @@ function TimeGrid({
       style={{ height }}
     >
       <div
-        className="grid min-w-[720px]"
+        className="grid min-w-agenda-week"
         style={{ gridTemplateColumns: columns }}
       >
         <div className="h-11 border-b border-fio" />
@@ -321,7 +321,7 @@ function TimeGrid({
             <div
               aria-current={isToday ? 'date' : undefined}
               className={cn(
-                'flex h-11 items-center border-b border-r border-fio px-3 text-[13px] font-bold',
+                'flex h-11 items-center border-b border-r border-fio px-3 text-size-label font-bold',
                 'text-marinho',
                 day.holidayLabel && 'bg-fundo',
               )}
@@ -400,13 +400,13 @@ function MonthGrid({
       data-layout-scroll
     >
       <div
-        className="grid min-w-[700px]"
+        className="grid min-w-agenda-day"
         style={{ gridTemplateColumns: columns.join(' ') }}
       >
         {weekdayLabels.map((label, index) => (
           <div
             className={cn(
-              'border-b border-r border-fio px-2 py-3 text-[12px] font-semibold text-texto2',
+              'border-b border-r border-fio px-2 py-3 text-size-caption font-semibold text-texto2',
               columns[index] === '36px' && 'px-1 text-center',
             )}
             key={`${label}-${index}`}
@@ -429,7 +429,7 @@ function MonthGrid({
           return (
             <div
               className={cn(
-                'group min-h-[118px] border-b border-r border-fio p-2',
+                'group min-h-agenda-day-cell-height border-b border-r border-fio p-2',
                 !day.window && 'bg-fundo',
                 !day.inMonth && 'opacity-55',
               )}
@@ -437,7 +437,7 @@ function MonthGrid({
             >
               <button
                 aria-label={`Abrir dia ${formatAgendaDayHeader(day.date)}`}
-                className="mb-1 rounded px-1 text-[12px] font-semibold text-marinho hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                className="mb-1 rounded px-1 text-size-caption font-semibold text-marinho hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
                 onClick={() => onJumpToDay(day.date)}
                 type="button"
               >
@@ -452,7 +452,7 @@ function MonthGrid({
                 <button
                   aria-label={`${visitName(visit)}, ${formatAgendaTime(visit.starts_at)}`}
                   className={cn(
-                    'mb-1 flex w-full min-w-0 items-center gap-1 rounded-control px-1.5 py-1 text-left text-[11px] font-medium',
+                    'mb-1 flex w-full min-w-0 items-center gap-1 rounded-control px-1.5 py-1 text-left text-size-caption font-medium',
                     appearanceClass(visit),
                   )}
                   key={visit.id}
@@ -467,7 +467,7 @@ function MonthGrid({
               ))}
               {dayVisits.length > 3 ? (
                 <button
-                  className="text-[11px] font-medium text-marinho hover:underline"
+                  className="text-size-caption font-medium text-marinho hover:underline"
                   onClick={() => onJumpToDay(day.date)}
                   type="button"
                 >

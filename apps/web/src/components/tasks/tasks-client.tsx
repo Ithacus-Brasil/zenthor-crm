@@ -205,7 +205,7 @@ function TaskRow({
       />
       <div className="min-w-0 flex-1">
         <p
-          className={`truncate text-[14px] font-medium ${
+          className={`truncate text-size-body font-medium ${
             task.status === 'done' ? 'text-texto2 line-through' : 'text-marinho'
           }`}
           data-slot="task-row-title"
@@ -213,7 +213,7 @@ function TaskRow({
           {task.title}
         </p>
         <div
-          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-texto2"
+          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-size-caption text-texto2"
           data-slot="task-row-meta"
         >
           <Tag>{taskOriginLabel(task.origin, task.type)}</Tag>
@@ -247,7 +247,7 @@ function TaskRow({
         </div>
       </div>
       <p
-        className={`shrink-0 text-[12px] font-medium ${dueToneClass(due.tone)}`}
+        className={`shrink-0 text-size-caption font-medium ${dueToneClass(due.tone)}`}
       >
         {due.label}
       </p>
@@ -385,13 +385,13 @@ function BackInStockGroupRow({
       />
       <div className="min-w-0 flex-1">
         <p
-          className="truncate text-[14px] font-medium text-marinho"
+          className="truncate text-size-body font-medium text-marinho"
           data-slot="task-row-title"
         >
           {title}
         </p>
         <div
-          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-texto2"
+          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-size-caption text-texto2"
           data-slot="task-row-meta"
         >
           <Tag>{ptBR.tasks.origins.backInStock}</Tag>
@@ -402,7 +402,7 @@ function BackInStockGroupRow({
         </div>
       </div>
       <p
-        className={`shrink-0 text-[12px] font-medium ${
+        className={`shrink-0 text-size-caption font-medium ${
           dueToday ? 'text-texto2' : dueToneClass(due.tone)
         }`}
         data-slot="task-row-due"
@@ -445,16 +445,16 @@ function VisitRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Tag>Visita agendada</Tag>
-          <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold text-marinho">
+          <p className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
             <span className="truncate">Visita: {contactName}</span>
             {visit.contact?.isDemo ? <DemoBadge /> : null}
           </p>
         </div>
-        <p className="mt-1 truncate text-[12px] text-texto2">
+        <p className="mt-1 truncate text-size-caption text-texto2">
           {visit.productModel ?? 'Sem modelo'} · com {visit.sellerName ?? '—'}
         </p>
       </div>
-      <p className="shrink-0 text-[12px] font-medium text-texto2">
+      <p className="shrink-0 text-size-caption font-medium text-texto2">
         {taskTime(visit.starts_at)}
       </p>
       <Button
@@ -507,24 +507,24 @@ function TaskDetailsPanel({
   return (
     <aside
       aria-label="Detalhes da tarefa"
-      className="fixed inset-y-0 right-0 z-30 flex h-screen w-[360px] max-w-[calc(100vw-88px)] flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
+      className="fixed inset-y-0 right-0 z-30 flex h-screen w-task-sidebar max-w-app-viewport flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
       data-slot="task-details"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {suggestedMessage ? (
             <>
-              <h2 className="text-[16px] font-semibold text-marinho">
+              <h2 className="text-size-section-title font-semibold text-marinho">
                 Mensagem sugerida
               </h2>
-              <p className="mt-1 break-words text-[12px] text-texto2">
+              <p className="mt-1 break-words text-size-caption text-texto2">
                 {task.title} · {contactLabel(task) ?? 'Contato'}
               </p>
             </>
           ) : (
             <>
               <Tag>{taskOriginLabel(task.origin, task.type)}</Tag>
-              <h2 className="mt-2 break-words text-[16px] font-semibold text-marinho">
+              <h2 className="mt-2 break-words text-size-section-title font-semibold text-marinho">
                 {task.title}
               </h2>
             </>
@@ -569,10 +569,10 @@ function TaskDetailsPanel({
         <>
           {message ? (
             <section className="space-y-3">
-              <div className="whitespace-pre-wrap rounded-control bg-fundo p-3 text-[13px] text-marinho">
+              <div className="whitespace-pre-wrap rounded-control bg-fundo p-3 text-size-label text-marinho">
                 {message.text}
               </div>
-              <p className="text-[12px] leading-5 text-texto2">
+              <p className="text-size-caption leading-5 text-texto2">
                 {messageSource(task)}
               </p>
               {task.status === 'open' ? (
@@ -612,7 +612,7 @@ function TaskDetailsPanel({
                 </Button>
               ) : null}
               {task.isFinalCadenceStep ? (
-                <p className="text-[12px] leading-5 text-texto2">
+                <p className="text-size-caption leading-5 text-texto2">
                   Sem resposta {autoLostDays} dias depois deste último
                   follow-up, o negócio vai sozinho para Perdido, com motivo
                   &quot;Parou de responder&quot;.
@@ -620,7 +620,7 @@ function TaskDetailsPanel({
               ) : null}
             </section>
           ) : (
-            <dl className="space-y-3 border-y border-fio py-3 text-[13px]">
+            <dl className="space-y-3 border-y border-fio py-3 text-size-label">
               <div className="flex justify-between gap-3">
                 <dt className="text-texto2">Tipo</dt>
                 <dd className="text-right font-medium text-marinho">
@@ -688,7 +688,7 @@ function TaskDetailsPanel({
               >
                 Marcar como perdido (parou de responder)
               </Button>
-              <p className="text-[12px] leading-5 text-texto2">
+              <p className="text-size-caption leading-5 text-texto2">
                 Sem resposta {autoLostDays} dias depois deste último follow-up,
                 o negócio vai sozinho para Perdido, com motivo &quot;Parou de
                 responder&quot;.
@@ -765,16 +765,16 @@ function BackInStockDetailsPanel({
   return (
     <aside
       aria-label={ptBR.tasks.backInStock.customersPanel}
-      className="fixed inset-y-0 right-0 z-30 flex h-screen w-[360px] max-w-[calc(100vw-88px)] flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
+      className="fixed inset-y-0 right-0 z-30 flex h-screen w-task-sidebar max-w-app-viewport flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
       data-slot="task-details"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Tag>{ptBR.tasks.origins.backInStock}</Tag>
-          <h2 className="mt-2 break-words text-[16px] font-semibold text-marinho">
+          <h2 className="mt-2 break-words text-size-section-title font-semibold text-marinho">
             {backInStockLabel(group)} {ptBR.tasks.backInStock.returnedTitle}
           </h2>
-          <p className="mt-1 text-[12px] text-texto2">
+          <p className="mt-1 text-size-caption text-texto2">
             {backInStockMeta(count)}
           </p>
         </div>
@@ -800,13 +800,13 @@ function BackInStockDetailsPanel({
           return (
             <li className="space-y-2 py-3" key={task.id}>
               <div className="min-w-0">
-                <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-marinho">
+                <p className="flex min-w-0 items-center gap-2 text-size-label font-medium text-marinho">
                   {contactLabel(task) ??
                     ptBR.tasks.backInStock.restrictedContact}
                   {task.contact?.isDemo ? <DemoBadge /> : null}
                 </p>
                 {task.contact?.phone ? (
-                  <p className="text-[12px] text-texto2">
+                  <p className="text-size-caption text-texto2">
                     {task.contact.phone}
                   </p>
                 ) : null}
@@ -1085,14 +1085,14 @@ export function TasksClient({ data }: { data: TaskPageData }) {
   return (
     <section
       className={`flex h-full min-h-0 flex-col gap-4 ${
-        selectedTask || selectedGroup ? 'lg:pr-[336px]' : ''
+        selectedTask || selectedGroup ? 'lg:pr-task-detail-panel-reserved' : ''
       }`}
       data-slot="tasks-page"
     >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-marinho">Meu dia</h1>
-          <p className="mt-1 text-[13px] text-texto2">
+          <p className="mt-1 text-size-label text-texto2">
             {headingDate} ·{' '}
             {data.scope === 'todas'
               ? ptBR.tasks.scope.allSellers
@@ -1128,7 +1128,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
             key={section}
           >
             <span
-              className={`text-[16px] font-semibold ${
+              className={`text-size-section-title font-semibold ${
                 section === 'overdue' ? 'text-alerta' : 'text-marinho'
               }`}
             >
@@ -1165,7 +1165,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
                 </Button>
               )
             }
-            className="min-h-[240px] rounded-card border border-dashed border-fio bg-branco"
+            className="min-h-task-panel-min rounded-card border border-dashed border-fio bg-branco"
             description={
               hasActiveFilters
                 ? ptBR.tasks.emptyStates.noResultsDescription
@@ -1200,9 +1200,9 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         {rowsBySection.today.length > 0 || data.visits.length > 0 ? (
           <section className="overflow-hidden rounded-card border border-fio bg-branco">
             <header className="flex items-center justify-between border-b border-fio px-4 py-3">
-              <h2 className="text-[14px] font-semibold text-marinho">
+              <h2 className="text-size-body font-semibold text-marinho">
                 Hoje
-                <span className="ml-1.5 text-[12px] font-normal text-texto2">
+                <span className="ml-1.5 text-size-caption font-normal text-texto2">
                   {rowsBySection.today.length + data.visits.length}
                 </span>
               </h2>
@@ -1260,10 +1260,10 @@ export function TasksClient({ data }: { data: TaskPageData }) {
 
         {rowsBySection.upcoming.length > 0 ? (
           <details className="overflow-hidden rounded-card border border-fio bg-branco">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[14px] font-semibold text-marinho [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-size-body font-semibold text-marinho [&::-webkit-details-marker]:hidden">
               <span>
                 Próximos 7 dias
-                <span className="ml-1.5 text-[12px] font-normal text-texto2">
+                <span className="ml-1.5 text-size-caption font-normal text-texto2">
                   {rowsBySection.upcoming.length}
                 </span>
               </span>
@@ -1325,7 +1325,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
 
       {undoTasks ? (
         <div
-          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-control bg-marinho px-4 py-3 text-[13px] text-branco shadow-floating"
+          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-control bg-marinho px-4 py-3 text-size-label text-branco shadow-floating"
           role="status"
         >
           <span>
@@ -1465,13 +1465,13 @@ function TaskSection({
     <section className="overflow-hidden rounded-card border border-fio bg-branco">
       <header className="flex items-center border-b border-fio px-4 py-3">
         <h2
-          className={`text-[14px] font-semibold ${
+          className={`text-size-body font-semibold ${
             section === 'overdue' ? 'text-alerta' : 'text-marinho'
           }`}
         >
           {sectionLabels[section]}
           <span
-            className={`ml-1.5 text-[12px] font-normal ${
+            className={`ml-1.5 text-size-caption font-normal ${
               section === 'overdue' ? 'text-alerta' : 'text-texto2'
             }`}
           >

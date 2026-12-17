@@ -78,7 +78,7 @@ function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium ${colors.badge}`}
+      className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-size-caption font-medium ${colors.badge}`}
     >
       <span
         aria-hidden="true"
@@ -92,8 +92,8 @@ function StatusBadge({
 function MetricRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="text-[13px] text-texto2">{label}</dt>
-      <dd className="text-right text-[13px] font-medium text-marinho">
+      <dt className="text-size-label text-texto2">{label}</dt>
+      <dd className="text-right text-size-label font-medium text-marinho">
         {value}
       </dd>
     </div>
@@ -148,7 +148,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
           aria-label={ptBR.settings.system.activeAlerts}
           className="space-y-3"
         >
-          <h2 className="text-[15px] font-semibold leading-[1.35] text-marinho">
+          <h2 className="text-size-card-subtitle font-semibold leading-body text-marinho">
             {ptBR.settings.system.activeAlerts}
           </h2>
           {activeAlerts.map((alert) => (
@@ -164,7 +164,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
               />
               <div>
                 <p className="text-sm font-semibold">{alertTitle(alert)}</p>
-                <p className="mt-1 text-[13px]">
+                <p className="mt-1 text-size-label">
                   {ptBR.settings.system.alertSince(
                     alert.active_since
                       ? clockTime(alert.active_since)
@@ -194,7 +194,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
                 <p className="text-sm font-medium text-marinho">
                   {activeWorker.worker_id}
                 </p>
-                <p className="mt-1 text-[13px] text-texto2">
+                <p className="mt-1 text-size-label text-texto2">
                   {ptBR.settings.system.lastSignal(
                     relativeTime(activeWorker.last_beat_at, status.now),
                   )}
@@ -221,19 +221,19 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
                 </dl>
               </>
             ) : (
-              <p className="text-[13px] text-texto2">
+              <p className="text-size-label text-texto2">
                 {ptBR.settings.system.noActiveWorker}
               </p>
             )}
             {otherWorkers.length > 0 ? (
               <div className="mt-4 border-t border-fio pt-3">
-                <h3 className="text-[12px] font-medium text-texto2">
+                <h3 className="text-size-caption font-medium text-texto2">
                   {ptBR.settings.system.otherWorkers}
                 </h3>
                 <ul className="mt-2 space-y-2">
                   {otherWorkers.map((worker) => (
                     <li
-                      className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-texto2"
+                      className="flex flex-wrap items-center justify-between gap-2 text-size-caption text-texto2"
                       key={worker.worker_id}
                     >
                       <span>
@@ -264,7 +264,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
           </CardHeader>
           <CardContent>
             {serverHealth === 'stopped' ? (
-              <p className="mb-3 text-[12px] text-texto2">
+              <p className="mb-3 text-size-caption text-texto2">
                 {ptBR.settings.system.channelStatusUnknownWhileServerStopped}
               </p>
             ) : null}
@@ -296,7 +296,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
               />
             </dl>
             {channel.last_error ? (
-              <p className="mt-3 break-words rounded-control bg-alerta/8 p-3 text-[13px] text-alerta">
+              <p className="mt-3 break-words rounded-control bg-alerta/8 p-3 text-size-label text-alerta">
                 <span className="font-medium">
                   {ptBR.settings.whatsapp.lastError}:{' '}
                 </span>
@@ -304,7 +304,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
               </p>
             ) : null}
             <Link
-              className="mt-4 inline-flex text-[13px] font-medium text-marinho underline underline-offset-2"
+              className="mt-4 inline-flex text-size-label font-medium text-marinho underline underline-offset-2"
               href="/ajustes/whatsapp"
             >
               {ptBR.settings.system.openWhatsappSettings}
@@ -337,17 +337,17 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
             />
           </dl>
           <div className="mt-5 border-t border-fio pt-4">
-            <h3 className="text-[13px] font-semibold text-marinho">
+            <h3 className="text-size-label font-semibold text-marinho">
               {ptBR.settings.system.recentFailures}
             </h3>
             {status.jobs.recent_failures.length === 0 ? (
-              <p className="mt-3 text-[13px] text-texto2">
+              <p className="mt-3 text-size-label text-texto2">
                 {ptBR.settings.system.noFailures}
               </p>
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[540px] text-left text-[13px]">
-                  <thead className="bg-fundo text-[12px] font-medium text-texto2">
+                <table className="w-full min-w-system-table text-left text-size-label">
+                  <thead className="bg-fundo text-size-caption font-medium text-texto2">
                     <tr>
                       <th className="px-3 py-2">
                         {ptBR.settings.system.failureType}
@@ -388,7 +388,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
               </div>
             )}
           </div>
-          <p className="mt-4 text-[12px] text-texto2">
+          <p className="mt-4 text-size-caption text-texto2">
             {ptBR.settings.system.refreshNote}
           </p>
         </CardContent>

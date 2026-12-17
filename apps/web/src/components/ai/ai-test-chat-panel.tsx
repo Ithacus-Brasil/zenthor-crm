@@ -85,8 +85,10 @@ function PanelContents({
     >
       <header className="flex items-start justify-between gap-3 border-b border-fio px-4 py-4">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{copy.title}</h2>
-          <p className="mt-1 text-[12px] text-texto2">{copy.subtitle}</p>
+          <h2 className="text-size-card-subtitle font-semibold">
+            {copy.title}
+          </h2>
+          <p className="mt-1 text-size-caption text-texto2">{copy.subtitle}</p>
         </div>
         <Button
           aria-label={copy.clear}
@@ -101,7 +103,7 @@ function PanelContents({
         </Button>
       </header>
       {!enabled ? (
-        <p className="border-b border-fio bg-faixa px-4 py-2 text-[12px] text-texto2">
+        <p className="border-b border-fio bg-faixa px-4 py-2 text-size-caption text-texto2">
           {copy.disabledNotice}
         </p>
       ) : null}
@@ -112,14 +114,14 @@ function PanelContents({
         ref={scrollRef}
       >
         {thread.length === 0 ? (
-          <p className="my-auto text-center text-[13px] text-texto2">
+          <p className="my-auto text-center text-size-label text-texto2">
             {copy.empty}
           </p>
         ) : (
           thread.map((item, index) =>
             item.kind === 'error' ? (
               <p
-                className="py-1 text-center text-[12px] text-alerta"
+                className="py-1 text-center text-size-caption text-alerta"
                 key={`error-${index}`}
                 role="status"
               >
@@ -133,7 +135,7 @@ function PanelContents({
                 key={`message-${index}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[14px] ${
+                  className={`max-w-chat-response rounded-2xl px-3 py-2 text-size-body ${
                     item.role === 'customer'
                       ? 'border border-fio bg-branco'
                       : 'bg-faixa'
@@ -148,7 +150,7 @@ function PanelContents({
                     <div className="mt-2 space-y-1">
                       {item.annotations.map((annotation, annotationIndex) => (
                         <p
-                          className="flex items-start gap-1.5 text-[12px] text-texto2"
+                          className="flex items-start gap-1.5 text-size-caption text-texto2"
                           key={`${annotationIndex}-${annotation}`}
                         >
                           <Search
@@ -167,15 +169,19 @@ function PanelContents({
           )
         )}
         {handoffNotice ? (
-          <p className="py-1 text-center text-[12px] text-texto2">
+          <p className="py-1 text-center text-size-caption text-texto2">
             {handoffNotice}
           </p>
         ) : null}
         {waiting ? (
-          <p className="text-center text-[12px] text-texto2">{copy.typing}</p>
+          <p className="text-center text-size-caption text-texto2">
+            {copy.typing}
+          </p>
         ) : null}
         {atLimit ? (
-          <p className="text-center text-[12px] text-texto2">{copy.atLimit}</p>
+          <p className="text-center text-size-caption text-texto2">
+            {copy.atLimit}
+          </p>
         ) : null}
       </div>
       <form
@@ -184,7 +190,7 @@ function PanelContents({
       >
         <Textarea
           aria-label={copy.composerPlaceholder}
-          className="max-h-32 min-h-10 resize-none bg-branco py-2 text-[13px]"
+          className="max-h-32 min-h-10 resize-none bg-branco py-2 text-size-label"
           disabled={composerDisabled}
           maxLength={2000}
           onChange={(event) => onComposerChange(event.target.value)}
@@ -360,7 +366,7 @@ export function AiTestChatPanel({
     <>
       <aside
         aria-hidden={!visible}
-        className={`hidden h-full w-[380px] shrink-0 border-l border-fio bg-branco xl:flex ${
+        className={`hidden h-full w-test-chat-panel shrink-0 border-l border-fio bg-branco xl:flex ${
           visible ? '' : 'xl:hidden'
         }`}
       >
@@ -381,7 +387,7 @@ export function AiTestChatPanel({
           {visible ? (
             <SheetContent
               aria-label={copy.title}
-              className="w-[min(380px,calc(100vw-1rem))] max-w-full p-0"
+              className="w-chat-popover max-w-full p-0"
               closeLabel={copy.clear}
               side="right"
             >

@@ -298,7 +298,7 @@ describe('DashboardPanel', () => {
     );
 
     const costTitle = screen.getByRole('heading', { name: 'Custos do CRM' });
-    expect(costTitle.className).toContain('text-[15px]');
+    expect(costTitle.className).toContain('text-size-card-subtitle');
     expect(screen.getByText('Só admin')).toBeTruthy();
     const costValue = screen.getByText(/≈ R\$\s*294/);
     expect(costValue.className).toContain('text-kpi');
@@ -316,7 +316,7 @@ describe('DashboardPanel', () => {
     expect(aiHeading.className).toContain('uppercase');
     const replyRow = screen.getByText('Respostas da IA · 143 conversas')
       .parentElement as HTMLElement;
-    expect(replyRow.className).toContain('text-[12px]');
+    expect(replyRow.className).toContain('text-size-caption');
     expect(screen.getByText('Respostas da IA · 143 conversas')).toBeTruthy();
     expect(screen.getByText('Transcrição de áudios · 290 min')).toBeTruthy();
     expect(within(replyRow).getByText(/US\$\s*4,82/).className).toContain(

@@ -350,7 +350,7 @@ export function VisitDialog({
             : 'Remarcar visita'
       }
       confirmType="submit"
-      contentClassName="max-w-[560px]"
+      contentClassName="max-w-dialog-compact"
       onOpenChange={onOpenChange}
       open={open}
       scrollableBody
@@ -444,7 +444,7 @@ export function VisitDialog({
           <div className="space-y-2">
             <Label htmlFor="visit-duration">Duração</Label>
             {mode === 'reschedule' ? (
-              <div className="flex h-10 items-center rounded-control border border-fio bg-fundo px-3 text-[13px] text-texto2">
+              <div className="flex h-10 items-center rounded-control border border-fio bg-fundo px-3 text-size-label text-texto2">
                 {durationMin} min
               </div>
             ) : (
@@ -489,7 +489,7 @@ export function VisitDialog({
               </SelectContent>
             </Select>
             {inactiveSellerNotice ? (
-              <p className="text-[11px] text-alerta" role="status">
+              <p className="text-size-caption text-alerta" role="status">
                 {inactiveSellerNotice}
               </p>
             ) : null}
@@ -499,7 +499,7 @@ export function VisitDialog({
         <div className="space-y-2">
           <Label htmlFor="visit-product">Modelo</Label>
           {mode === 'reschedule' ? (
-            <div className="flex h-10 items-center rounded-control border border-fio bg-fundo px-3 text-[13px] text-texto2">
+            <div className="flex h-10 items-center rounded-control border border-fio bg-fundo px-3 text-size-label text-texto2">
               {visit?.productModel ?? 'Sem modelo'}
             </div>
           ) : (
@@ -523,10 +523,10 @@ export function VisitDialog({
 
         <div className="flex items-center justify-between gap-3 rounded-control border border-fio px-3 py-3">
           <div>
-            <p className="text-[13px] font-medium text-marinho">
+            <p className="text-size-label font-medium text-marinho">
               Lembrete 30 min antes
             </p>
-            <p className="text-[12px] text-texto2">Opcional</p>
+            <p className="text-size-caption text-texto2">Opcional</p>
           </div>
           <Toggle
             aria-label="Lembrete 30 min antes"
@@ -560,12 +560,12 @@ export function VisitDialog({
           </InfoStrip>
         ) : null}
         {error ? (
-          <p className="text-[13px] text-alerta" role="alert">
+          <p className="text-size-label text-alerta" role="alert">
             {error}
           </p>
         ) : null}
         {slotError ? (
-          <p className="text-[12px] text-alerta" role="status">
+          <p className="text-size-caption text-alerta" role="status">
             {slotError}
           </p>
         ) : null}

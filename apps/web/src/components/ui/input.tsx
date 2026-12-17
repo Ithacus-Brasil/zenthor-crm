@@ -8,7 +8,7 @@ type InputProps = Omit<ComponentProps<'input'>, 'prefix'> & {
 };
 
 const inputClasses =
-  'input-control h-10 w-full rounded-control border border-fio bg-branco px-3 text-body text-marinho outline-none transition-colors placeholder:text-texto2/80 enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 read-only:bg-fundo read-only:text-texto2 aria-invalid:border-alerta';
+  'input-control h-10 w-full rounded-control border border-fio bg-branco px-3 text-body text-marinho outline-none transition-colors placeholder:text-texto2/80 enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-branco disabled:text-texto2 read-only:bg-branco read-only:text-texto2 aria-invalid:border-alerta';
 
 function Input({
   className,
@@ -43,7 +43,7 @@ function Input({
       className={cn(
         'input-control flex h-10 w-full items-center gap-2 rounded-control border border-fio bg-branco px-3 transition-colors focus-within:border-marinho focus-within:shadow-focus-input',
         !props.disabled && 'hover:border-texto2',
-        (props.disabled || props.readOnly) && 'bg-fundo',
+        (props.disabled || props.readOnly) && 'bg-branco',
         className,
       )}
       data-slot="input-affix"

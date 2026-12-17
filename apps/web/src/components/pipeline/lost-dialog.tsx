@@ -9,9 +9,12 @@ import {
   type FormEvent,
 } from 'react';
 import { markLostAction } from '@/app/(app)/pipeline/actions';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoStrip, Modal } from '@/components/ui/modal';
+import { RadioCard } from '@/components/ui/radio-card';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -222,45 +225,15 @@ export function LostDialog({
 
         <div className="space-y-2">
           <Label>Motivo *</Label>
-          <fieldset
-            aria-label="Motivo da perda"
-            className="grid gap-2 sm:grid-cols-2"
-            role="radiogroup"
-          >
-            {reasons.map(({ id, label }) => {
-              const selected = reasonId === id;
-              return (
-                <label className="cursor-pointer" key={id}>
-                  <input
-                    checked={selected}
-                    className="peer sr-only"
-                    name="reason-choice"
-                    onChange={() => changeReason(id)}
-                    required
-                    type="radio"
-                    value={id}
-                  />
-                  <span
-                    className={`flex min-h-10 items-center gap-2 rounded-control bg-branco px-3 py-2 text-[13px] text-marinho transition-colors ${
-                      selected ? 'border-2 border-marinho' : 'border border-fio'
-                    } peer-focus-visible:ring-2 peer-focus-visible:ring-marinho`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-[18px] shrink-0 items-center justify-center rounded-full border ${
-                        selected ? 'border-marinho' : 'border-fio'
-                      }`}
-                    >
-                      {selected ? (
-                        <span className="size-2 rounded-full bg-marinho" />
-                      ) : null}
-                    </span>
-                    <span>{label}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </fieldset>
+          <RadioCard
+            ariaLabel="Motivo da perda"
+            className="gap-2"
+            name="reason-choice"
+            onValueChange={changeReason}
+            options={reasons.map(({ id, label }) => ({ label, value: id }))}
+            required
+            value={reasonId}
+          />
         </div>
 
         {selectedReason ? (
@@ -324,16 +297,16 @@ export function LostDialog({
                       </SelectContent>
                     </Select>
                   </div>
-                  <label className="flex items-center gap-2 text-body text-marinho">
-                    <input
+                  <div className="flex items-center gap-2 text-body text-marinho">
+                    <Checkbox
+                      aria-label="Avisar quando voltar ao estoque"
                       checked={backInStockAlert}
-                      onChange={(event) =>
-                        setBackInStockAlert(event.target.checked)
+                      onCheckedChange={(checked) =>
+                        setBackInStockAlert(checked === true)
                       }
-                      type="checkbox"
                     />
-                    Avisar quando voltar ao estoque
-                  </label>
+                    <span>Avisar quando voltar ao estoque</span>
+                  </div>
                 </div>
               ) : null}
 
@@ -392,8 +365,8 @@ export function LostDialog({
 
         <div className="space-y-2">
           <Label htmlFor="lost-comment">Comentário (opcional)</Label>
-          <textarea
-            className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+          <Textarea
+            className="min-h-22"
             id="lost-comment"
             maxLength={1000}
             onChange={(event) => setComment(event.target.value)}

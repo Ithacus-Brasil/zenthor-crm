@@ -320,7 +320,7 @@ function InlineAssigneeControl({
         <Select disabled={pending} onValueChange={updateAssignee} value={value}>
           <SelectTrigger
             aria-label={ptBR.contacts.fields.assignee}
-            className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+            className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-size-label hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
           >
             <SelectValue />
           </SelectTrigger>
@@ -343,7 +343,7 @@ function InlineAssigneeControl({
     return (
       <div className="text-right">
         <button
-          className="rounded-control px-2 py-1 text-[13px] font-medium text-marinho hover:bg-faixa disabled:opacity-50"
+          className="rounded-control px-2 py-1 text-size-label font-medium text-marinho hover:bg-faixa disabled:opacity-50"
           disabled={pending}
           onClick={() => updateAssignee('none')}
           type="button"
@@ -500,13 +500,13 @@ export function ContactTagEditor({
         aria-label={ptBR.contacts.fields.tags}
         className="border-t border-fio pt-3"
       >
-        <h3 className="mb-2 text-[12px] font-medium text-texto2">
+        <h3 className="mb-2 text-size-caption font-medium text-texto2">
           {ptBR.contacts.fields.tags}
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           {currentTags.map((tag) => (
             <div
-              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px]"
+              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-size-caption"
               key={tag.id}
               style={{ borderColor: tag.color, color: tag.color }}
             >
@@ -515,7 +515,7 @@ export function ContactTagEditor({
             </div>
           ))}
           {currentTags.length === 0 ? (
-            <p className="text-[12px] text-texto2">
+            <p className="text-size-caption text-texto2">
               {ptBR.contacts.fields.noCurrentTags}
             </p>
           ) : null}
@@ -603,7 +603,7 @@ export function ContactNoteForm({
           {ptBR.contacts.fields.notePlaceholder}
         </Label>
         <Textarea
-          className="min-h-[3.5rem] max-h-32 resize-none overflow-y-auto"
+          className="max-h-32 min-h-22 resize-none overflow-y-auto"
           id="contact-note"
           maxLength={4000}
           name="text"
@@ -647,8 +647,8 @@ export function ContactNoteForm({
         <Label htmlFor="contact-note">
           {ptBR.contacts.fields.notePlaceholder}
         </Label>
-        <textarea
-          className="min-h-24 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio"
+        <Textarea
+          className="min-h-24"
           id="contact-note"
           maxLength={4000}
           name="text"

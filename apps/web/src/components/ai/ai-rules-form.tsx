@@ -140,7 +140,7 @@ export function AiRulesForm({
       >
         <div className="min-w-0 flex-1">
           {system ? (
-            <span className="text-[13px] text-marinho">{rule.text}</span>
+            <span className="text-size-label text-marinho">{rule.text}</span>
           ) : editingId === rule.key ? (
             <Input
               aria-label={ptBR.aiSettings.pages.rules.editRule}
@@ -164,7 +164,7 @@ export function AiRulesForm({
             />
           ) : (
             <button
-              className="w-full text-left text-[13px] text-marinho"
+              className="w-full text-left text-size-label text-marinho"
               onClick={() => {
                 cancelEditRef.current = false;
                 setEditingId(rule.key);
@@ -232,8 +232,10 @@ export function AiRulesForm({
 
     return (
       <Card className="border-fio bg-branco p-5" key={kind}>
-        <h2 className="text-[15px] font-semibold text-marinho">{title}</h2>
-        <p className="mt-1 text-[13px] text-texto2">{description}</p>
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
+          {title}
+        </h2>
+        <p className="mt-1 text-size-label text-texto2">{description}</p>
         <ul className="mt-3">
           {rows.filter((rule) => rule.kind === kind).map(renderRule)}
           {pendingKind === kind ? (
@@ -277,7 +279,7 @@ export function AiRulesForm({
   }
 
   return (
-    <div className="w-full max-w-[688px] space-y-6">
+    <div className="w-full max-w-form-ai space-y-6">
       <AiPageHeader
         description={ptBR.aiSettings.pages.rules.description}
         dirty={dirty}

@@ -85,7 +85,7 @@ function LeadCard({
       <header
         className={cn(
           'flex min-w-0 items-center gap-2',
-          hasAvatar && 'pr-[26px]',
+          hasAvatar && 'pr-lead-card-avatar-clearance',
         )}
       >
         <h3 className="flex min-w-0 items-center gap-2 text-label">
@@ -100,12 +100,12 @@ function LeadCard({
         </div>
       ) : null}
       {wonDateLabel ? (
-        <p className="mt-3 flex items-center gap-2 text-[13px] text-marinho">
+        <p className="mt-3 flex items-center gap-2 text-size-label text-marinho">
           <Clock3 aria-hidden="true" size={14} strokeWidth={2} />
           <span>{wonDateLabel}</span>
         </p>
       ) : nextAction ? (
-        <div className="mt-3 flex min-w-0 items-start gap-2 text-[13px] text-marinho">
+        <div className="mt-3 flex min-w-0 items-start gap-2 text-size-label text-marinho">
           <Clock3
             aria-hidden="true"
             className="mt-0.5 shrink-0"
@@ -114,14 +114,14 @@ function LeadCard({
           />
           <span className="line-clamp-2 min-w-0 flex-1">{nextAction}</span>
           {unreadCount > 0 ? (
-            <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-0.5 text-[11px] font-semibold text-branco">
+            <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-0.5 text-size-caption font-semibold text-branco">
               {unreadCount}
             </span>
           ) : null}
         </div>
       ) : null}
       {stagnantDays !== undefined && !wonDateLabel ? (
-        <p className="mt-2 inline-flex rounded-tag bg-alerta/8 px-2 py-1 text-[11px] font-medium text-alerta">
+        <p className="mt-2 inline-flex rounded-tag bg-alerta/8 px-2 py-1 text-size-caption font-medium text-alerta">
           {stagnantDays} dias parado
         </p>
       ) : null}
@@ -131,7 +131,7 @@ function LeadCard({
   return (
     <article
       className={cn(
-        'group relative rounded-leadcard border border-fio bg-branco p-[14px] transition-colors',
+        'group relative rounded-leadcard border border-fio bg-branco p-lead-card-inset transition-colors',
         className,
       )}
       data-slot="lead-card"
@@ -152,13 +152,13 @@ function LeadCard({
       {hasAvatar ? (
         assigneeKind === 'ai' ? (
           <Avatar
-            className="absolute right-[14px] top-[14px] bg-marinho text-branco"
+            className="absolute right-3.5 top-lead-card-inset bg-marinho text-branco"
             name="IA"
             size={26}
           />
         ) : assigneeName ? (
           <Avatar
-            className="absolute right-[14px] top-[14px]"
+            className="absolute right-3.5 top-lead-card-inset"
             name={assigneeName}
             size={26}
           />
@@ -167,10 +167,10 @@ function LeadCard({
       {actionCount > 0 ? (
         <div
           className={cn(
-            'pointer-events-none absolute right-[14px] top-[13px] opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
+            'pointer-events-none absolute right-3.5 top-lead-card-action-inset opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
           )}
         >
-          <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-['']">
+          <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-blank">
             {conversationId ? (
               <Tooltip content="Abrir conversa">
                 <Button

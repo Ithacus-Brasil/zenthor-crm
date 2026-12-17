@@ -5,7 +5,15 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FilterChip } from '@/components/ui/filter-chip';
 import { Input } from '@/components/ui/input';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   listFiltersToChips,
@@ -246,7 +254,7 @@ export function SavedListFilterEditor({
   return (
     <section aria-label={pageLabels.filter} className="space-y-3">
       {!canEdit ? (
-        <p className="text-[12px] text-texto2">{pageLabels.readOnly}</p>
+        <p className="text-size-caption text-texto2">{pageLabels.readOnly}</p>
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {chips.map((chip) => (
@@ -283,7 +291,7 @@ export function SavedListFilterEditor({
                 />
                 <div
                   aria-label={pageLabels.filterDialogTitle}
-                  className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-4 shadow-floating"
+                  className="absolute left-0 top-full z-50 mt-2 w-80 max-w-viewport-inset rounded-card border border-fio bg-branco p-4 shadow-floating"
                   onKeyDown={(event) => {
                     if (event.key === 'Escape') setOpen(false);
                   }}
@@ -313,30 +321,33 @@ export function SavedListFilterEditor({
                       </div>
                       {selectedField === 'date' ? (
                         <div className="space-y-3">
-                          <label className="block space-y-1 text-[12px] font-medium text-marinho">
+                          <label className="block space-y-1 text-size-caption font-medium text-marinho">
                             <span>{pageLabels.filterDate}</span>
-                            <select
-                              aria-label={pageLabels.filterDate}
-                              className="h-10 w-full rounded-control border border-fio bg-fundo px-3 text-body text-marinho"
-                              onChange={(event) =>
+                            <Select
+                              onValueChange={(value) =>
                                 setDateField(
-                                  event.target.value as NonNullable<
+                                  value as NonNullable<
                                     SavedListFilters['date_field']
                                   >,
                                 )
                               }
                               value={dateField}
                             >
-                              <option value="lost_at">
-                                {pageLabels.lostAt}
-                              </option>
-                              <option value="created_at">
-                                {pageLabels.createdAt}
-                              </option>
-                              <option value="last_inbound_at">
-                                {pageLabels.lastInboundAt}
-                              </option>
-                            </select>
+                              <SelectTrigger aria-label={pageLabels.filterDate}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="lost_at">
+                                  {pageLabels.lostAt}
+                                </SelectItem>
+                                <SelectItem value="created_at">
+                                  {pageLabels.createdAt}
+                                </SelectItem>
+                                <SelectItem value="last_inbound_at">
+                                  {pageLabels.lastInboundAt}
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
                           </label>
                           <SegmentedControl
                             aria-label={pageLabels.dateModeLabel}
@@ -354,7 +365,7 @@ export function SavedListFilterEditor({
                             value={dateMode}
                           />
                           {dateMode === 'relative' ? (
-                            <label className="block space-y-1 text-[12px] font-medium text-marinho">
+                            <label className="block space-y-1 text-size-caption font-medium text-marinho">
                               <span>{pageLabels.relativeDays}</span>
                               <Input
                                 aria-label={pageLabels.relativeDays}
@@ -370,7 +381,7 @@ export function SavedListFilterEditor({
                             </label>
                           ) : (
                             <div className="grid grid-cols-2 gap-3">
-                              <label className="block space-y-1 text-[12px] font-medium text-marinho">
+                              <label className="block space-y-1 text-size-caption font-medium text-marinho">
                                 <span>{pageLabels.dateRangeFrom}</span>
                                 <Input
                                   aria-label={pageLabels.dateRangeFrom}
@@ -382,7 +393,7 @@ export function SavedListFilterEditor({
                                   value={from}
                                 />
                               </label>
-                              <label className="block space-y-1 text-[12px] font-medium text-marinho">
+                              <label className="block space-y-1 text-size-caption font-medium text-marinho">
                                 <span>{pageLabels.dateRangeTo}</span>
                                 <Input
                                   aria-label={pageLabels.dateRangeTo}
@@ -400,7 +411,7 @@ export function SavedListFilterEditor({
                       ) : selectedField === 'cities' ? (
                         <div className="space-y-3">
                           {filters.cities?.length ? (
-                            <p className="text-[12px] text-texto2">
+                            <p className="text-size-caption text-texto2">
                               {`${pageLabels.selectedValues}: ${filters.cities.join(', ')}`}
                             </p>
                           ) : null}
@@ -414,34 +425,26 @@ export function SavedListFilterEditor({
                           />
                         </div>
                       ) : (
-                        <label className="block space-y-2 text-[12px] font-medium text-marinho">
+                        <label className="block space-y-2 text-size-caption font-medium text-marinho">
                           <span>{pageLabels.selectedValues}</span>
-                          <select
+                          <MultiSelect
                             aria-label={pageLabels.selectedValues}
-                            className="min-h-28 w-full rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho"
-                            multiple
-                            onChange={(event) => {
-                              setSelectedValues(
-                                Array.from(
-                                  event.currentTarget.selectedOptions,
-                                  ({ value }) => value,
-                                ),
-                              );
-                            }}
+                            emptyLabel={pageLabels.selectedValues}
+                            onValueChange={setSelectedValues}
+                            options={
+                              arrayDefinitions.find(
+                                ({ key }) => key === selectedField,
+                              )?.options ?? []
+                            }
                             value={selectedValues}
-                          >
-                            {arrayDefinitions
-                              .find(({ key }) => key === selectedField)
-                              ?.options.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                          </select>
+                          />
                         </label>
                       )}
                       {error ? (
-                        <p className="text-[12px] text-alerta" role="alert">
+                        <p
+                          className="text-size-caption text-alerta"
+                          role="alert"
+                        >
                           {error}
                         </p>
                       ) : null}
@@ -456,7 +459,7 @@ export function SavedListFilterEditor({
                       </h2>
                       {error ? (
                         <p
-                          className="px-3 py-2 text-[12px] text-alerta"
+                          className="px-3 py-2 text-size-caption text-alerta"
                           role="alert"
                         >
                           {error}
@@ -464,7 +467,7 @@ export function SavedListFilterEditor({
                       ) : null}
                       {arrayDefinitions.map(({ key, label }) => (
                         <button
-                          className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                          className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                           key={key}
                           onClick={() => chooseField(key)}
                           type="button"
@@ -473,14 +476,14 @@ export function SavedListFilterEditor({
                         </button>
                       ))}
                       <button
-                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                        className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                         onClick={() => chooseField('cities')}
                         type="button"
                       >
                         {pageLabels.filterCity}
                       </button>
                       <button
-                        className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                        className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                         onClick={() => chooseField('date')}
                         type="button"
                       >
@@ -495,10 +498,10 @@ export function SavedListFilterEditor({
         ) : null}
       </div>
       {canEdit && chips.length === 0 ? (
-        <p className="text-[12px] text-texto2">{pageLabels.noFilters}</p>
+        <p className="text-size-caption text-texto2">{pageLabels.noFilters}</p>
       ) : null}
       {error && !open ? (
-        <p className="text-[12px] text-alerta" role="alert">
+        <p className="text-size-caption text-alerta" role="alert">
           {error}
         </p>
       ) : null}

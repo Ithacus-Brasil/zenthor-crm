@@ -278,7 +278,7 @@ export function ContactStageStepper({
   return (
     <Card className="border-fio bg-branco p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-marinho">
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
           Etapas do negócio
         </h2>
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -288,7 +288,7 @@ export function ContactStageStepper({
             </Badge>
           ) : null}
           {handoffLabel ? (
-            <p className="text-[12px] text-texto2">
+            <p className="text-size-caption text-texto2">
               Pré-vendas concluída pela IA em {handoffLabel}
             </p>
           ) : null}
@@ -317,7 +317,7 @@ export function ContactStageStepper({
                         : `${index + 1}`
                   }
                   className={[
-                    'inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px]',
+                    'inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-size-caption',
                     state === 'done'
                       ? 'border-marinho bg-marinho text-branco'
                       : state === 'current'
@@ -335,7 +335,7 @@ export function ContactStageStepper({
                 </span>
                 <span
                   className={[
-                    'min-w-0 text-[13px] font-medium leading-tight',
+                    'min-w-0 text-size-label font-medium leading-tight',
                     state === 'current'
                       ? 'text-marinho'
                       : state === 'upcoming'
@@ -373,7 +373,7 @@ function RecordRow({
   valueClassName?: string;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-start gap-2 text-[13px]">
+    <div className="grid grid-cols-contact-history items-start gap-2 text-size-label">
       <span className="text-texto2">{label}</span>
       <div
         className={`min-w-0 break-words text-right text-marinho ${valueClassName}`}
@@ -479,7 +479,9 @@ function HistoryCard({
   return (
     <Card className="border-fio bg-branco">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-        <h2 className="text-[15px] font-semibold text-marinho">Histórico</h2>
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
+          Histórico
+        </h2>
         <div aria-label="Filtrar histórico" className="flex flex-wrap gap-1.5">
           {filters.map((option) => (
             <Chip
@@ -495,7 +497,7 @@ function HistoryCard({
       <div className="space-y-4 p-5 pt-4">
         <ContactNoteForm compact contactId={contactId} />
         {visibleActivities.length === 0 ? (
-          <p className="py-4 text-center text-[13px] text-texto2">
+          <p className="py-4 text-center text-size-label text-texto2">
             {filter === 'tasks'
               ? 'Nenhuma tarefa ainda.'
               : ptBR.contacts.noHistory}
@@ -520,13 +522,13 @@ function HistoryCard({
 
               return (
                 <li
-                  className="relative grid grid-cols-[28px_minmax(0,1fr)] gap-x-3"
+                  className="relative grid grid-cols-icon-label gap-x-3"
                   key={activity.id}
                 >
                   {index < visibleActivities.length - 1 ? (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-[-16px] left-[13px] top-7 border-l border-fio"
+                      className="absolute -bottom-4 left-conversation-progress-left top-7 border-l border-fio"
                     />
                   ) : null}
                   <span className="z-10 inline-flex size-7 items-center justify-center rounded-full bg-fundo text-marinho">
@@ -534,18 +536,18 @@ function HistoryCard({
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <h3 className="text-[13px] font-semibold text-marinho">
+                      <h3 className="text-size-label font-semibold text-marinho">
                         {description.title}
                       </h3>
                       <time
-                        className="shrink-0 text-[12px] text-texto2"
+                        className="shrink-0 text-size-caption text-texto2"
                         dateTime={activity.created_at}
                       >
                         {activityTimeLabel(activity.created_at)}
                       </time>
                     </div>
                     {detail ? (
-                      <p className="mt-1 whitespace-pre-wrap text-[12px] text-texto2">
+                      <p className="mt-1 whitespace-pre-wrap text-size-caption text-texto2">
                         {detail}
                       </p>
                     ) : null}
@@ -584,7 +586,9 @@ function ContactBusinessCard({
 
   return (
     <Card className="border-fio bg-branco p-5">
-      <h2 className="text-[15px] font-semibold text-marinho">Negócio</h2>
+      <h2 className="text-size-card-subtitle font-semibold text-marinho">
+        Negócio
+      </h2>
       <div className="mt-4 space-y-3">
         {isWon && sale ? (
           <>
@@ -613,7 +617,7 @@ function ContactBusinessCard({
             <RecordRow label="Observação">{sale.note || '—'}</RecordRow>
           </>
         ) : isWon ? (
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             Nenhum registro de venda encontrado.
           </p>
         ) : isLost ? (
@@ -654,7 +658,9 @@ function ContactBusinessCard({
       </div>
       {!isWon ? (
         <div className="mt-5 border-t border-fio pt-4">
-          <h3 className="mb-3 text-[13px] font-medium text-marinho">Etapa</h3>
+          <h3 className="mb-3 text-size-label font-medium text-marinho">
+            Etapa
+          </h3>
           <ContactStageForm
             compact
             contactId={contact.id}
@@ -700,10 +706,10 @@ export function ContactRecord({
 
   if (contact.anonymized_at) {
     return (
-      <div className="mx-auto max-w-[1280px] space-y-4">
+      <div className="mx-auto max-w-contact-record space-y-4">
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-[13px] text-texto2"
+          className="flex items-center gap-2 text-size-label text-texto2"
         >
           <Link className="hover:text-marinho" href="/contatos">
             Contatos
@@ -726,10 +732,10 @@ export function ContactRecord({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {ptBR.contacts.anonymize.emptyCards.map((title) => (
             <Card className="border-fio bg-branco p-5" key={title}>
-              <h2 className="text-[15px] font-semibold text-marinho">
+              <h2 className="text-size-card-subtitle font-semibold text-marinho">
                 {title}
               </h2>
-              <p className="mt-3 text-[13px] text-texto2">
+              <p className="mt-3 text-size-label text-texto2">
                 {ptBR.contacts.anonymize.emptyState}
               </p>
             </Card>
@@ -853,10 +859,10 @@ export function ContactRecord({
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-4">
+    <div className="mx-auto max-w-contact-record space-y-4">
       <nav
         aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-[13px] text-texto2"
+        className="flex items-center gap-2 text-size-label text-texto2"
       >
         <Link className="hover:text-marinho" href="/contatos">
           Contatos
@@ -887,7 +893,9 @@ export function ContactRecord({
               {contactName}
               {contact.is_demo ? <DemoBadge /> : null}
             </h1>
-            <p className="mt-1 text-[13px] text-texto2">{meta.join(' · ')}</p>
+            <p className="mt-1 text-size-label text-texto2">
+              {meta.join(' · ')}
+            </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {currentStage ? <Tag>{currentStage.name}</Tag> : null}
               {product ? <Tag>{product.model}</Tag> : null}
@@ -938,11 +946,13 @@ export function ContactRecord({
         stages={stages}
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-4 xl:grid-cols-contact-record">
         <div className="space-y-4">
           <Card className="border-fio bg-branco p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-marinho">Dados</h2>
+              <h2 className="text-size-card-subtitle font-semibold text-marinho">
+                Dados
+              </h2>
               <Button
                 aria-label="Editar contato"
                 className="size-8"
@@ -988,7 +998,7 @@ export function ContactRecord({
           </Card>
 
           <Card className="border-fio bg-branco p-5">
-            <h2 className="text-[15px] font-semibold text-marinho">
+            <h2 className="text-size-card-subtitle font-semibold text-marinho">
               Interesse
             </h2>
             <div className="mt-4 space-y-3">
@@ -1000,7 +1010,7 @@ export function ContactRecord({
                   : '—'}
               </RecordRow>
               {contact.notes ? (
-                <p className="whitespace-pre-wrap text-[13px] text-marinho">
+                <p className="whitespace-pre-wrap text-size-label text-marinho">
                   {contact.notes}
                 </p>
               ) : null}
@@ -1073,7 +1083,7 @@ export function ContactRecord({
 
       <Sheet onOpenChange={setEditing} open={editing}>
         <SheetContent
-          className="w-full overflow-y-auto p-6 sm:w-[42rem] sm:max-w-[calc(100vw-3rem)]"
+          className="w-full overflow-y-auto p-6 sm:w-ai-form sm:max-w-viewport-drawer"
           closeLabel="Fechar edição do contato"
           side="right"
         >

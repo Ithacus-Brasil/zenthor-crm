@@ -253,13 +253,13 @@ describe('TasksClient', () => {
       name: 'Marcar como perdido (parou de responder)',
     });
 
-    expect(page?.className).toContain('lg:pr-[336px]');
+    expect(page?.className).toContain('lg:pr-task-detail-panel-reserved');
     expect(counters?.className).toContain('gap-2');
     expect(counter.className).toContain('inline-flex');
     expect(panel.className).toContain('fixed');
     expect(panel.className).toContain('right-0');
     expect(panel.className).toContain('h-screen');
-    expect(panel.className).toContain('w-[360px]');
+    expect(panel.className).toContain('w-task-sidebar');
     expect(panel.className).toContain('border-l');
     expect(conversationAction.className).toContain('w-full');
     expect(cadenceAction.className).toContain('w-full');

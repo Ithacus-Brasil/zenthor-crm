@@ -110,10 +110,10 @@ export function AiLogsClient({
     <div className="space-y-5">
       <header>
         <h1 className="text-page-title">{copy.title}</h1>
-        <p className="mt-1 text-[13px] text-texto2">{copy.description}</p>
+        <p className="mt-1 text-size-label text-texto2">{copy.description}</p>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] font-medium text-marinho">
+        <p className="text-size-label font-medium text-marinho">
           {monthlySummary}
           {summary.unpricedCalls > 0
             ? copy.unpricedCalls.replace(
@@ -142,12 +142,12 @@ export function AiLogsClient({
       </div>
       {rows.length === 0 ? (
         <div className="rounded-card border border-fio bg-branco p-8 text-center">
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {ptBR.aiSettings.testChat.logs.empty}
           </p>
         </div>
       ) : (
-        <Table containerClassName="max-h-[calc(100vh-240px)]">
+        <Table containerClassName="max-h-log-viewport">
           <TableHeader>
             <TableRow>
               <TableHead>{copy.when}</TableHead>
@@ -181,7 +181,7 @@ export function AiLogsClient({
                 </TableCell>
                 <TableCell>
                   {row.mode === 'test' ? (
-                    <span className="rounded-full border border-fio bg-faixa px-2 py-1 text-[12px]">
+                    <span className="rounded-full border border-fio bg-faixa px-2 py-1 text-size-caption">
                       {copy.test}
                     </span>
                   ) : row.conversationId ? (
@@ -209,7 +209,7 @@ export function AiLogsClient({
                 </TableCell>
                 <TableCell>
                   {row.error ? (
-                    <span className="rounded-full bg-alerta/10 px-2 py-1 text-[11px] font-medium text-alerta">
+                    <span className="rounded-full bg-alerta/10 px-2 py-1 text-size-caption font-medium text-alerta">
                       {row.error}
                     </span>
                   ) : (
@@ -235,7 +235,7 @@ export function AiLogsClient({
         open={selected !== null}
       >
         <SheetContent
-          className="w-[min(600px,calc(100vw-1rem))] max-w-full overflow-y-auto p-5"
+          className="w-log-dialog max-w-full overflow-y-auto p-5"
           closeLabel={copy.close}
           side="right"
         >
@@ -251,11 +251,13 @@ export function AiLogsClient({
               </SheetDescription>
               <div className="mt-5 space-y-5">
                 <section className="space-y-2">
-                  <h3 className="text-[13px] font-semibold">{copy.messages}</h3>
+                  <h3 className="text-size-label font-semibold">
+                    {copy.messages}
+                  </h3>
                   {selected.history.map((message, index) => {
                     const item = record(message);
                     return (
-                      <p className="text-[13px] text-texto2" key={index}>
+                      <p className="text-size-label text-texto2" key={index}>
                         <span className="font-medium text-marinho">
                           {item.role === 'user'
                             ? copy.customerSaid
@@ -272,7 +274,7 @@ export function AiLogsClient({
                   })}
                   {selected.messages.map((message, index) => (
                     <p
-                      className="text-[13px] text-marinho"
+                      className="text-size-label text-marinho"
                       key={`out-${index}`}
                     >
                       {copy.aiReplied}: {message}
@@ -281,8 +283,10 @@ export function AiLogsClient({
                 </section>
                 {selected.notes.length ? (
                   <section className="space-y-2">
-                    <h3 className="text-[13px] font-semibold">{copy.notes}</h3>
-                    <ul className="list-disc space-y-1 pl-5 text-[13px] text-texto2">
+                    <h3 className="text-size-label font-semibold">
+                      {copy.notes}
+                    </h3>
+                    <ul className="list-disc space-y-1 pl-5 text-size-label text-texto2">
                       {selected.notes.map((note, index) => (
                         <li key={index}>{note}</li>
                       ))}
@@ -291,10 +295,10 @@ export function AiLogsClient({
                 ) : null}
                 {selected.dropped.length ? (
                   <section className="space-y-2">
-                    <h3 className="text-[13px] font-semibold">
+                    <h3 className="text-size-label font-semibold">
                       {copy.droppedMessages}
                     </h3>
-                    <ul className="space-y-1 text-[12px] text-texto2">
+                    <ul className="space-y-1 text-size-caption text-texto2">
                       {selected.dropped.map((dropped, index) => {
                         const item = record(dropped);
                         const reasons =
@@ -315,7 +319,7 @@ export function AiLogsClient({
                   </section>
                 ) : null}
                 <section className="space-y-2">
-                  <h3 className="text-[13px] font-semibold">
+                  <h3 className="text-size-label font-semibold">
                     {copy.toolCalls}
                   </h3>
                   {selected.toolCalls.length ? (
@@ -326,10 +330,10 @@ export function AiLogsClient({
                           className="space-y-1 rounded-control border border-fio p-3"
                           key={index}
                         >
-                          <p className="text-[12px] font-semibold">
+                          <p className="text-size-caption font-semibold">
                             {String(item.name ?? '')}
                           </p>
-                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-[11px]">
+                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-size-caption">
                             {pretty({
                               args: item.arguments,
                               result: item.result,
@@ -339,20 +343,22 @@ export function AiLogsClient({
                       );
                     })
                   ) : (
-                    <p className="text-[12px] text-texto2">{copy.noValue}</p>
+                    <p className="text-size-caption text-texto2">
+                      {copy.noValue}
+                    </p>
                   )}
                 </section>
                 {selected.handoff ? (
                   <section className="space-y-2">
-                    <h3 className="text-[13px] font-semibold">
+                    <h3 className="text-size-label font-semibold">
                       {copy.transition}
                     </h3>
-                    <p className="text-[13px] text-texto2">
+                    <p className="text-size-label text-texto2">
                       {handoffReason(selected.handoffReason)}
                     </p>
                   </section>
                 ) : null}
-                <section className="grid grid-cols-2 gap-3 rounded-control border border-fio p-3 text-[12px]">
+                <section className="grid grid-cols-2 gap-3 rounded-control border border-fio p-3 text-size-caption">
                   <span>{copy.inputTokens}</span>
                   <span className="text-right">{selected.inputTokens}</span>
                   <span>{copy.cachedTokens}</span>
@@ -371,18 +377,18 @@ export function AiLogsClient({
                   <span className="text-right">{selected.rounds}</span>
                 </section>
                 <details className="rounded-control border border-fio p-3">
-                  <summary className="cursor-pointer text-[13px] font-medium">
+                  <summary className="cursor-pointer text-size-label font-medium">
                     {copy.systemPrompt}
                   </summary>
-                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-[11px]">
+                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption">
                     {selected.systemPrompt}
                   </pre>
                 </details>
                 <details className="rounded-control border border-fio p-3">
-                  <summary className="cursor-pointer text-[13px] font-medium">
+                  <summary className="cursor-pointer text-size-label font-medium">
                     {copy.sentHistory}
                   </summary>
-                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-[11px]">
+                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption">
                     {pretty(selected.history)}
                   </pre>
                 </details>

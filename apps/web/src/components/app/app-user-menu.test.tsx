@@ -190,7 +190,7 @@ describe('AppUserMenu', () => {
       screen.getByRole('button', { name: 'Menu do usuário' }),
     );
     expect(screen.getByRole('menu').className).toContain(
-      'max-h-[calc(100vh-24px)]',
+      'max-h-dialog-viewport',
     );
     expect(screen.getByRole('menu').className).toContain('overflow-y-auto');
     expect(screen.getByRole('list').className).toContain('max-h-64');

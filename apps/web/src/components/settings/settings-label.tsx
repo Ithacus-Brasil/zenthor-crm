@@ -7,7 +7,7 @@ type SettingsLabelProps = ComponentProps<typeof Label>;
 export function SettingsLabel({ className, ...props }: SettingsLabelProps) {
   return (
     <Label
-      className={cn('text-[13px] font-medium text-marinho', className)}
+      className={cn('text-size-label font-medium text-marinho', className)}
       {...props}
     />
   );

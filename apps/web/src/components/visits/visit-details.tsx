@@ -103,7 +103,7 @@ function MessageRow({
 }) {
   const title = code === 'M5' ? 'Confirmação' : 'Lembrete';
   return (
-    <p className="text-[13px] text-texto2">
+    <p className="text-size-label text-texto2">
       {title} {clockLabel(scheduledFor)} —{' '}
       {automationMessageStatusLabel(
         status,
@@ -117,7 +117,7 @@ function MessageRow({
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-3 py-1.5 text-[13px]">
+    <div className="grid grid-cols-visit-summary gap-3 py-1.5 text-size-label">
       <span className="text-texto2">{label}</span>
       <span className="text-right font-medium text-marinho">{value}</span>
     </div>
@@ -189,7 +189,7 @@ export function VisitDetails({
   return (
     <>
       <Modal
-        contentClassName="max-w-[560px]"
+        contentClassName="max-w-dialog-compact"
         hideFooter
         onOpenChange={onOpenChange}
         open={open}
@@ -203,25 +203,28 @@ export function VisitDetails({
           <div className="flex flex-wrap items-center justify-between gap-3">
             {visit.contact ? (
               <Link
-                className="flex items-center gap-2 text-[15px] font-semibold text-marinho underline-offset-2 hover:underline"
+                className="flex items-center gap-2 text-size-card-subtitle font-semibold text-marinho underline-offset-2 hover:underline"
                 href={`/contatos/${visit.contact.id}`}
               >
                 {contactName}
                 {visit.contact.isDemo ? <DemoBadge /> : null}
               </Link>
             ) : (
-              <p className="flex items-center gap-2 text-[15px] font-semibold text-marinho">
+              <p className="flex items-center gap-2 text-size-card-subtitle font-semibold text-marinho">
                 {contactName}
               </p>
             )}
             <Tag
-              className={cn('px-2.5 py-1 text-[12px]', visitStatusClass(visit))}
+              className={cn(
+                'px-2.5 py-1 text-size-caption',
+                visitStatusClass(visit),
+              )}
             >
               {visitStatusLabel(visit)}
             </Tag>
           </div>
 
-          <p className="text-[14px] font-semibold text-marinho">
+          <p className="text-size-body font-semibold text-marinho">
             {dateTimeLabel(visit.starts_at)} · {formatAgendaTime(start)}–
             {formatAgendaTime(end)}
           </p>
@@ -236,8 +239,10 @@ export function VisitDetails({
 
           {visit.notes ? (
             <div className="space-y-1">
-              <p className="text-[12px] font-medium text-texto2">Observações</p>
-              <p className="whitespace-pre-wrap text-[13px] text-marinho">
+              <p className="text-size-caption font-medium text-texto2">
+                Observações
+              </p>
+              <p className="whitespace-pre-wrap text-size-label text-marinho">
                 {visit.notes}
               </p>
             </div>
@@ -253,7 +258,7 @@ export function VisitDetails({
                 updatedAt={confirmation.updated_at}
               />
             ) : (
-              <p className="text-[13px] text-texto2">
+              <p className="text-size-label text-texto2">
                 Confirmação: não agendada
               </p>
             )}
@@ -266,7 +271,7 @@ export function VisitDetails({
                 updatedAt={reminder.updated_at}
               />
             ) : (
-              <p className="text-[13px] text-texto2">
+              <p className="text-size-label text-texto2">
                 Lembrete 30 min antes: desligado
               </p>
             )}
@@ -299,7 +304,7 @@ export function VisitDetails({
                   Confirmar
                 </Button>
               ) : (
-                <span className="inline-flex h-10 items-center text-[13px] font-medium text-marinho">
+                <span className="inline-flex h-10 items-center text-size-label font-medium text-marinho">
                   Confirmada em {confirmedAtLabel(visit.confirmed_at)}
                 </span>
               )}
@@ -359,7 +364,7 @@ export function VisitDetails({
           ) : null}
 
           {visit.status === 'cancelled' && visit.cancel_reason ? (
-            <p className="text-[13px] text-texto2">
+            <p className="text-size-label text-texto2">
               Motivo do cancelamento: {visit.cancel_reason}
             </p>
           ) : null}

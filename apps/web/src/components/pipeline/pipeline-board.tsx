@@ -425,7 +425,7 @@ export function PipelineBoard({
               className={
                 stacked
                   ? 'h-9 w-full px-2.5'
-                  : 'h-9 w-auto min-w-[180px] shrink-0 px-2.5'
+                  : 'h-9 w-auto min-w-45 shrink-0 px-2.5'
               }
             >
               <SelectValue />
@@ -452,7 +452,7 @@ export function PipelineBoard({
             className={
               stacked
                 ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
             }
           >
             <SelectValue />
@@ -475,7 +475,7 @@ export function PipelineBoard({
             className={
               stacked
                 ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
             }
           >
             <SelectValue />
@@ -498,7 +498,7 @@ export function PipelineBoard({
             className={
               stacked
                 ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-[168px] shrink-0 px-2.5'
+                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
             }
           >
             <SelectValue />
@@ -520,7 +520,7 @@ export function PipelineBoard({
     <div className="space-y-5">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-5">
-          <h1 className="text-[24px] leading-8 font-semibold text-marinho">
+          <h1 className="text-size-page-title leading-8 font-semibold text-marinho">
             Pipeline
           </h1>
           <SegmentedControl
@@ -546,7 +546,7 @@ export function PipelineBoard({
           ref={filterRowRef}
         >
           <form
-            className="relative w-[350px] shrink-0"
+            className="relative w-pipeline-dialog shrink-0"
             data-testid="pipeline-search"
             onSubmit={submitSearch}
             ref={searchFormRef}
@@ -625,7 +625,7 @@ export function PipelineBoard({
       </header>
 
       <section aria-label="Resumo do pipeline" className="space-y-1">
-        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] leading-5">
+        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-size-label leading-5">
           <span>
             <strong className="font-bold text-marinho">{openCount}</strong>{' '}
             <span className="text-texto2">
@@ -667,7 +667,7 @@ export function PipelineBoard({
 
       <div
         aria-label="Colunas do pipeline"
-        className="flex min-h-[28rem] items-start gap-3 overflow-x-auto pb-3"
+        className="flex min-h-pipeline-board-min items-start gap-3 overflow-x-auto pb-3"
       >
         {columns.map((stage) => {
           const stageCards = cardsByStage.get(stage.id) ?? [];
@@ -682,7 +682,7 @@ export function PipelineBoard({
             <section
               aria-label={stage.name}
               className={cn(
-                'flex min-h-[26rem] min-w-[200px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
+                'flex min-h-pipeline-stage-height min-w-pipeline-lost-column flex-1 flex-col rounded-card bg-faixa/60 p-3',
                 dropTarget === stage.id && 'ring-2 ring-marinho',
               )}
               key={stage.id}
@@ -798,7 +798,7 @@ export function PipelineBoard({
           <section
             aria-label="Ganho"
             className={cn(
-              'flex min-h-[26rem] min-w-[200px] flex-1 flex-col rounded-card bg-faixa/60 p-3',
+              'flex min-h-pipeline-stage-height min-w-pipeline-lost-column flex-1 flex-col rounded-card bg-faixa/60 p-3',
               dropTarget === 'won' && 'ring-2 ring-verde',
             )}
             {...dropTargetProps('won')}
@@ -850,7 +850,7 @@ export function PipelineBoard({
           <section
             aria-label="Perdido"
             className={cn(
-              'flex min-h-[26rem] w-[200px] shrink-0 flex-col rounded-card border border-fio bg-branco p-3',
+              'flex min-h-pipeline-stage-height w-pipeline-lost-column shrink-0 flex-col rounded-card border border-fio bg-branco p-3',
               dropTarget === 'lost' && 'ring-2 ring-alerta',
             )}
             {...dropTargetProps('lost')}

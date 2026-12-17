@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -400,8 +401,8 @@ export function ContactForm({
           error={fieldErrors?.notes?.[0]}
           label={ptBR.contacts.fields.notes}
         >
-          <textarea
-            className="min-h-24 w-full rounded-md border border-fio bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fio"
+          <Textarea
+            className="min-h-24"
             defaultValue={initial?.notes ?? ''}
             id="notes"
             maxLength={4000}

@@ -179,7 +179,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
             iconOnly={ChevronRight}
             variant="secondary"
           />
-          <p className="ml-1 text-[14px] font-semibold text-marinho">
+          <p className="ml-1 text-size-body font-semibold text-marinho">
             {formatAgendaRange(
               data.state.view,
               data.state.date,
@@ -196,7 +196,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
           >
             <SelectTrigger
               aria-label="Vendedor"
-              className="h-9 w-[180px] bg-branco text-[13px]"
+              className="h-9 w-45 bg-branco text-size-label"
             >
               <SelectValue />
             </SelectTrigger>
@@ -230,7 +230,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
 
       <div
         aria-label="Legenda de status"
-        className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-texto2"
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 text-size-caption text-texto2"
       >
         <span className="inline-flex items-center gap-2">
           <span className="size-2 rounded-full bg-marinho" />

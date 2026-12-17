@@ -254,7 +254,7 @@ export function CrmCostsManager({
         </CardHeader>
         <CardContent>
           <form
-            className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+            className="grid gap-4 sm:grid-cols-cost-settings"
             method="post"
             onSubmit={settingsOnSubmit}
           >
@@ -315,7 +315,7 @@ export function CrmCostsManager({
         </CardHeader>
         <CardContent className="space-y-4">
           {fixedCosts.length === 0 ? (
-            <p className="text-[13px] text-texto2">
+            <p className="text-size-label text-texto2">
               {ptBR.settings.costs.noFixedCosts}
             </p>
           ) : (
@@ -326,10 +326,10 @@ export function CrmCostsManager({
                   key={cost.id}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-marinho">
+                    <p className="truncate text-size-label font-medium text-marinho">
                       {cost.name}
                     </p>
-                    <p className="text-[12px] text-texto2">
+                    <p className="text-size-caption text-texto2">
                       {formatCurrency(cost.amount, cost.currency)}
                     </p>
                   </div>
@@ -388,7 +388,7 @@ export function CrmCostsManager({
       >
         {deletingCost ? (
           <div className="space-y-3">
-            <p className="text-[13px] text-texto2">{deletingCost.name}</p>
+            <p className="text-size-label text-texto2">{deletingCost.name}</p>
           </div>
         ) : null}
       </Modal>

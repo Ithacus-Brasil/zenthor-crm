@@ -74,14 +74,14 @@ export function AnonymizeContactDialog({
               {ptBR.contacts.anonymize.removed}
             </DialogDescription>
           </DialogHeader>
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {ptBR.contacts.anonymize.retained}
           </p>
-          <p className="text-[13px] font-semibold text-alerta">
+          <p className="text-size-label font-semibold text-alerta">
             {ptBR.contacts.anonymize.irreversible}
           </p>
           <label
-            className="text-[13px] font-medium text-marinho"
+            className="text-size-label font-medium text-marinho"
             htmlFor="anonymize-confirmation"
           >
             {ptBR.contacts.anonymize.confirmationLabel}

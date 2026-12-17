@@ -204,7 +204,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                           {item.kind === 'image' ? (
                             <Image
                               alt={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label}`}
-                              className="aspect-[4/3] h-auto w-full object-cover"
+                              className="aspect-media-card h-auto w-full object-cover"
                               height={360}
                               src={item.signedUrl}
                               unoptimized
@@ -213,7 +213,7 @@ export function MediaPicker({ library, onSelect, trigger }: MediaPickerProps) {
                           ) : (
                             <video
                               aria-label={`${ptBR.inventory.media.thumbnailAlt} ${selectedGroup.label}`}
-                              className="aspect-[4/3] w-full bg-faixa object-cover"
+                              className="aspect-media-card w-full bg-faixa object-cover"
                               preload="metadata"
                               src={item.signedUrl}
                             />

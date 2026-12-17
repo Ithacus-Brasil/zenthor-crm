@@ -43,7 +43,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] max-w-[600px] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-modal border border-fio bg-branco px-6 py-7 shadow-floating outline-none',
+          'fixed left-1/2 top-1/2 z-50 grid max-h-dialog w-dialog-viewport max-w-dialog -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-modal border border-fio bg-branco px-6 py-7 shadow-floating outline-none',
           className,
         )}
         data-slot="dialog-content"
@@ -90,7 +90,7 @@ function DialogDescription(
 ) {
   return (
     <DialogPrimitive.Description
-      className="text-[13px] text-texto2"
+      className="text-size-label text-texto2"
       data-slot="dialog-description"
       {...props}
     />

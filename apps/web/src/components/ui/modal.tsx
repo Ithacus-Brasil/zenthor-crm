@@ -86,7 +86,7 @@ type InfoStripProps = {
 function InfoStrip({ children }: InfoStripProps) {
   return (
     <div
-      className="flex items-start gap-2 rounded-control bg-faixa p-3 text-[13px] text-marinho"
+      className="flex items-start gap-2 rounded-control bg-faixa p-3 text-size-label text-marinho"
       data-slot="info-strip"
       role="note"
     >
@@ -148,7 +148,7 @@ function Modal({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
         className={cn(
-          scrollableBody && 'flex max-h-[90vh] flex-col overflow-hidden',
+          scrollableBody && 'flex max-h-dialog flex-col overflow-hidden',
           contentClassName,
         )}
         onCloseAutoFocus={(event) => {

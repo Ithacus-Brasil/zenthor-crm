@@ -40,9 +40,14 @@ Implement them as CSS variables / Tailwind theme colors with these exact names.
 | Page title | 24 / Bold | 120% |
 | Section / card title | 15 / SemiBold | 135% |
 | Body | 13–14 / Regular | 135% |
-| Label, button, nav | 13–14 / Medium | 135% |
-| Small / meta / table header | 11–12 / Regular or Medium, color `texto2` | 135% |
+| Label, button, nav | 12–14 / Medium | 135% |
+| Small / meta / table header | 12 / Regular or Medium, color `texto2` | 135% |
 | KPI value | 32 / Bold | 115% |
+
+Use the semantic Tailwind type tokens in `apps/web/src/app/globals.css`: `text-size-caption` (12px),
+`text-size-label` (13px), `text-size-body` (14px), `text-size-card-subtitle` (15px),
+`text-size-section-title` (16px), `text-size-emphasis` (17px), `text-size-title-small` (18px),
+`text-size-metric` (22px), and `text-size-page-title` (24px). Do not use text below 12px.
 
 ### 1.3 Spacing, radius, elevation
 
@@ -52,6 +57,12 @@ Implement them as CSS variables / Tailwind theme colors with these exact names.
 - Buttons and inputs radius: **8**. Tags: 6. Pills / chips: fully rounded.
 - Shadows only on floating layers (modals, popovers): soft, marinho at ~16–20% opacity, blur 24–32, y-offset 8–12.
 - Modal backdrop: `marinho` at 45% opacity.
+
+Use the semantic spacing, width, radius, and typography tokens from the Tailwind v4 `@theme` in
+`globals.css`. If a utility value has no existing token, add a named token or utility there; do not
+put arbitrary values in component classes. Runtime-computed inline styles remain appropriate for
+measurements such as Agenda positions. Examples include `text-size-label`,
+`--spacing-conversation-list`, `--spacing-task-sidebar`, `--container-dialog`, and `--radius-control`.
 
 ### 1.4 Icons
 
@@ -89,12 +100,12 @@ Build these once as reusable components (see `docs/design/00-componentes.png`):
 |---|---|
 | Button / primary | `marinho` fill, white Medium 14, padding 10 × 16, radius 8 |
 | Button / secondary | white fill, 1px `fio` border, `marinho` Medium 14 |
-| Tag (Etiqueta) | `faixa` fill, `marinho` Medium 11, padding 3 × 8, radius 6 |
+| Tag (Etiqueta) | `faixa` fill, `marinho` Medium 12, padding 3 × 8, radius 6 |
 | Avatar | circle, `faixa` fill, initials SemiBold `marinho` (36px default; 26, 40, 52, 60 variants) |
 | Chip / filter | pill; selected = `marinho` fill + white text; unselected = white + `fio` border |
 | Segmented control | `faixa` track, selected segment white with SemiBold text |
 | Toggle | 32–36 × 18–20; on = `marinho`, off = `faixa` |
-| Conversation row | avatar 40, name SemiBold 14, time 12 `texto2`, preview 13 `texto2` (one line, ellipsis), unread badge (green circle, white Bold 11), stage tag, "IA atendendo" indicator (bot icon + text) |
+| Conversation row | avatar 40, name SemiBold 14, time 12 `texto2`, preview 13 `texto2` (one line, ellipsis), unread badge (green circle, white Bold 12), stage tag, "IA atendendo" indicator (bot icon + text) |
 | Lead card (kanban) | white, `fio` border, radius 10, padding 14: name + assignee avatar; model tag + source; clock icon + next action; optional "X dias parado" in `alerta` |
 | KPI card | label Medium 13 `texto2`, value 32 Bold, comparison 12 `texto2` |
 | Progress bar | 8px, `faixa` track, `marinho` fill (green only for sales vs. target) |

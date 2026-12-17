@@ -377,7 +377,7 @@ function UserMenuGallery() {
     <GallerySection id="gallery-user-menu" title="Menu do usuário · §2.6">
       <div
         aria-label="Menu do usuário"
-        className="w-[340px] max-w-full overflow-hidden rounded-card border border-fio bg-branco shadow-floating"
+        className="w-gallery-panel max-w-full overflow-hidden rounded-card border border-fio bg-branco shadow-floating"
         role="menu"
       >
         <div className="border-b border-fio px-4 py-3">

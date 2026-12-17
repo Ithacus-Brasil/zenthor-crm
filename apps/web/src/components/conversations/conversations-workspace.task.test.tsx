@@ -349,7 +349,7 @@ describe('ConversationsWorkspace assisted task send', () => {
       screen.queryByRole('complementary', { name: 'Dados do contato' }),
     ).toBeNull();
     expect(container.firstElementChild?.className).toContain(
-      'grid-cols-[360px_minmax(0,1fr)]',
+      'grid-cols-conversation-list',
     );
     expect(container.firstElementChild?.className).not.toContain('300px');
   });

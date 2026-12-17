@@ -74,11 +74,11 @@ export function ContactSearchCombobox({
       {contact ? (
         <div className="flex items-center justify-between rounded-control border border-fio bg-fundo px-3 py-2">
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-marinho">
+            <p className="truncate text-size-label font-semibold text-marinho">
               {contactLabel(contact)}
             </p>
             {contact.phone ? (
-              <p className="text-[12px] text-texto2">
+              <p className="text-size-caption text-texto2">
                 {formatPhoneBR(contact.phone)}
               </p>
             ) : null}
@@ -123,9 +123,11 @@ export function ContactSearchCombobox({
               role="listbox"
             >
               {searching ? (
-                <p className="px-3 py-2 text-[13px] text-texto2">Buscando…</p>
+                <p className="px-3 py-2 text-size-label text-texto2">
+                  Buscando…
+                </p>
               ) : searchError ? (
-                <p className="px-3 py-2 text-[13px] text-alerta">
+                <p className="px-3 py-2 text-size-label text-alerta">
                   {searchError}
                 </p>
               ) : searchResults.length > 0 ? (
@@ -144,18 +146,18 @@ export function ContactSearchCombobox({
                     role="option"
                     type="button"
                   >
-                    <span className="text-[13px] font-medium text-marinho">
+                    <span className="text-size-label font-medium text-marinho">
                       {contactLabel(result)}
                     </span>
                     {result.phone ? (
-                      <span className="text-[12px] text-texto2">
+                      <span className="text-size-caption text-texto2">
                         {formatPhoneBR(result.phone)}
                       </span>
                     ) : null}
                   </button>
                 ))
               ) : (
-                <p className="px-3 py-2 text-[13px] text-texto2">
+                <p className="px-3 py-2 text-size-label text-texto2">
                   Nenhum contato encontrado.
                 </p>
               )}

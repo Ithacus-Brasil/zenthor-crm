@@ -337,7 +337,7 @@ export function InventoryGallery({
               strokeWidth={2}
             />
             <span className="min-w-0 space-y-1 text-left">
-              <span className="block text-[13px] font-semibold text-marinho">
+              <span className="block text-size-label font-semibold text-marinho">
                 {selectedGroup.key === 'general'
                   ? ptBR.inventory.media.uploadGeneralDropzone.replace(
                       '{model}',
@@ -368,11 +368,11 @@ export function InventoryGallery({
 
       {selectedGroup?.items.length ? (
         <div className="space-y-3">
-          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(112px,1fr))] gap-3">
+          <div className="grid grid-media-gallery gap-3">
             {selectedGroup.items.map((item, index) => (
               <div
                 key={item.id}
-                className={`group relative aspect-[4/3] overflow-hidden rounded-control border border-fio bg-fundo ${
+                className={`group relative aspect-media-card overflow-hidden rounded-control border border-fio bg-fundo ${
                   draggedPhotoId === item.id ? 'opacity-50' : ''
                 }`}
                 onDragOver={(event) => event.preventDefault()}

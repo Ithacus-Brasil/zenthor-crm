@@ -33,7 +33,7 @@ function ProgressBar({
       <div
         aria-hidden="true"
         className={cn(
-          'h-full rounded-full transition-[width] duration-300',
+          'h-full rounded-full transition-width duration-300',
           tone === 'sales' ? 'bg-verde' : 'bg-marinho',
         )}
         style={{ width: `${clampedValue}%` }}

@@ -1672,8 +1672,8 @@ export function ConversationsWorkspace({
     <div
       className={`grid h-full min-h-0 min-w-0 overflow-hidden bg-fundo ${
         activeConversation
-          ? 'grid-cols-[360px_minmax(0,1fr)_300px]'
-          : 'grid-cols-[360px_minmax(0,1fr)]'
+          ? 'grid-cols-conversation-thread'
+          : 'grid-cols-conversation-list'
       }`}
     >
       <aside
@@ -1692,7 +1692,7 @@ export function ConversationsWorkspace({
         />
         {loadError ? (
           <p
-            className="shrink-0 px-4 py-2 text-[12px] text-alerta"
+            className="shrink-0 px-4 py-2 text-size-caption text-alerta"
             role="alert"
           >
             {ptBR.conversations.loadError}

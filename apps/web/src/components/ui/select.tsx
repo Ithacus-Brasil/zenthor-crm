@@ -109,7 +109,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       aria-required={required || undefined}
       className={cn(
-        'input-control flex h-10 w-full items-center justify-between gap-2 rounded-control border border-fio bg-branco px-3 text-left text-body text-marinho outline-none enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-fundo disabled:text-texto2 aria-invalid:border-alerta',
+        'input-control flex h-10 w-full items-center justify-between gap-2 rounded-control border border-fio bg-branco px-3 text-left text-body text-marinho outline-none enabled:hover:border-texto2 focus:border-marinho focus:shadow-focus-input disabled:cursor-not-allowed disabled:bg-branco disabled:text-texto2 aria-invalid:border-alerta',
         className,
       )}
       {...props}
@@ -137,7 +137,7 @@ function SelectContent({
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         className={cn(
-          'z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-control border border-fio bg-branco shadow-floating',
+          'z-50 max-h-80 min-w-select-content overflow-hidden rounded-control border border-fio bg-branco shadow-floating',
           className,
         )}
         position={position}

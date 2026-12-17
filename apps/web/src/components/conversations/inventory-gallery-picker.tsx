@@ -334,11 +334,11 @@ export function InventoryGalleryPicker({
       {open ? (
         <section
           aria-label={ptBR.conversations.gallery.title}
-          className="absolute bottom-full left-1/2 z-30 mb-3 flex max-h-[min(560px,calc(100vh-160px))] w-[min(520px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-[16px] border border-fio bg-branco"
+          className="absolute bottom-full left-1/2 z-30 mb-3 flex max-h-gallery-viewport w-inventory-picker -translate-x-1/2 flex-col overflow-hidden rounded-modal border border-fio bg-branco"
         >
           <header className="shrink-0 border-b border-fio px-4 pt-4">
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 text-[16px] font-semibold text-marinho">
+              <h2 className="flex-1 text-size-section-title font-semibold text-marinho">
                 {ptBR.conversations.gallery.title}
               </h2>
               <button
@@ -368,7 +368,7 @@ export function InventoryGalleryPicker({
             {searchOpen ? (
               <Input
                 aria-label={ptBR.conversations.gallery.searchModels}
-                className="my-2 h-9 rounded-control bg-fundo text-[13px]"
+                className="my-2 h-9 rounded-control bg-fundo text-size-label"
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={ptBR.conversations.gallery.searchModels}
                 ref={searchRef}
@@ -417,7 +417,7 @@ export function InventoryGalleryPicker({
                 <button
                   key={tab.id}
                   aria-selected={activeTab === tab.id}
-                  className={`shrink-0 border-b-2 px-1 py-2 text-[12px] font-medium ${
+                  className={`shrink-0 border-b-2 px-1 py-2 text-size-caption font-medium ${
                     activeTab === tab.id
                       ? 'border-marinho text-marinho'
                       : 'border-transparent text-texto2'
@@ -441,13 +441,13 @@ export function InventoryGalleryPicker({
                 <LoaderCircle aria-hidden="true" className="animate-spin" />
               </div>
             ) : fileTab && visibleSavedGroups.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-texto2">
+              <p className="py-10 text-center text-size-label text-texto2">
                 {savedFiles
                   ? ptBR.inventory.savedFiles.noFiles
                   : ptBR.conversations.gallery.loadError}
               </p>
             ) : !fileTab && visibleGroups.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-texto2">
+              <p className="py-10 text-center text-size-label text-texto2">
                 {library
                   ? ptBR.conversations.gallery.empty
                   : ptBR.conversations.gallery.loadError}
@@ -456,7 +456,7 @@ export function InventoryGalleryPicker({
               <div className="space-y-4">
                 {visibleSavedGroups.map((group) => (
                   <section key={group.key}>
-                    <h3 className="mb-2 truncate text-[12px] font-semibold text-marinho">
+                    <h3 className="mb-2 truncate text-size-caption font-semibold text-marinho">
                       {group.label}
                     </h3>
                     <div className="space-y-1">
@@ -497,7 +497,7 @@ export function InventoryGalleryPicker({
                               size={18}
                             />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13px] font-medium text-marinho">
+                              <span className="block truncate text-size-label font-medium text-marinho">
                                 {item.title}
                               </span>
                               {meta ? (
@@ -522,11 +522,11 @@ export function InventoryGalleryPicker({
               <div className="space-y-4">
                 {visibleGroups.map((group) => (
                   <section
-                    className={group.outOfStock ? 'opacity-[0.45]' : ''}
+                    className={group.outOfStock ? 'opacity-muted' : ''}
                     key={group.key}
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="truncate text-[12px] font-semibold text-marinho">
+                      <h3 className="truncate text-size-caption font-semibold text-marinho">
                         {group.label}
                       </h3>
                       <span className="shrink-0 text-meta text-texto2">
@@ -541,7 +541,7 @@ export function InventoryGalleryPicker({
                           <button
                             aria-label={`${group.label}, foto ${index + 1}`}
                             aria-pressed={isSelected}
-                            className={`relative aspect-[4/3] overflow-hidden rounded-control border bg-fundo ${
+                            className={`relative aspect-media-card overflow-hidden rounded-control border bg-fundo ${
                               isSelected
                                 ? 'border-marinho ring-1 ring-marinho'
                                 : 'border-fio'
@@ -578,7 +578,7 @@ export function InventoryGalleryPicker({
 
           <div className="shrink-0 border-t border-fio px-4 py-3">
             {selected.some((item) => item.selectionKind === 'photo') ? (
-              <p className="mb-3 text-meta leading-[1.4] text-texto2">
+              <p className="mb-3 text-meta leading-message text-texto2">
                 {ptBR.conversations.gallery.stockNotice}
               </p>
             ) : null}
@@ -598,7 +598,7 @@ export function InventoryGalleryPicker({
                 }
               />
               <label
-                className="flex-1 cursor-pointer text-[12px] text-marinho"
+                className="flex-1 cursor-pointer text-size-caption text-marinho"
                 htmlFor="gallery-model-caption"
               >
                 {ptBR.conversations.gallery.includeCaption}
@@ -607,7 +607,7 @@ export function InventoryGalleryPicker({
                 {pickerSelectionCountLabel(selected.length)}
               </span>
               <Button
-                className="shrink-0 px-3 py-2 text-[12px]"
+                className="shrink-0 px-3 py-2 text-size-caption"
                 disabled={disabled || sending || selected.length === 0}
                 onClick={requestSend}
                 type="button"
@@ -622,9 +622,9 @@ export function InventoryGalleryPicker({
       ) : null}
 
       <Dialog onOpenChange={setConfirmOpen} open={confirmOpen}>
-        <DialogContent className="max-w-[420px]">
+        <DialogContent className="max-w-dialog-small">
           <DialogTitle>{ptBR.conversations.gallery.confirmTitle}</DialogTitle>
-          <p className="text-[13px] leading-[1.5] text-texto2">
+          <p className="text-size-label leading-reading text-texto2">
             {ptBR.conversations.gallery.confirmMessage}
           </p>
           <div className="flex justify-end gap-2">

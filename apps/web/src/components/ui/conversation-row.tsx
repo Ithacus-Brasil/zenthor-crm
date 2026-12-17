@@ -39,13 +39,13 @@ function ConversationRow({
           <time className="shrink-0 text-meta">{time}</time>
         </div>
         <div className="flex min-w-0 items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-[13px] text-texto2">
+          <p className="min-w-0 flex-1 truncate text-size-label text-texto2">
             {preview}
           </p>
           {unreadCount > 0 ? (
             <span
               aria-label={`${unreadCount} mensagens não lidas`}
-              className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-verde text-[11px] font-bold leading-none text-branco"
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-verde text-size-caption font-bold leading-none text-branco"
               role="status"
             >
               {unreadCount}

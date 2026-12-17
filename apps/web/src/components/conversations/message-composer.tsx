@@ -652,7 +652,7 @@ export const MessageComposer = forwardRef<
                 enviar.
               </span>
               <Button
-                className="shrink-0 px-0 text-[12px] font-semibold underline underline-offset-2"
+                className="shrink-0 px-0 text-size-caption font-semibold underline underline-offset-2"
                 onClick={() => {
                   setValue('');
                   onDiscardTask?.();
@@ -668,7 +668,7 @@ export const MessageComposer = forwardRef<
       ) : null}
       {toast ? (
         <p
-          className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2 rounded-control bg-marinho px-4 py-2 text-[12px] font-medium text-branco shadow-floating"
+          className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2 rounded-control bg-marinho px-4 py-2 text-size-caption font-medium text-branco shadow-floating"
           role="alert"
         >
           {toast}
@@ -678,15 +678,15 @@ export const MessageComposer = forwardRef<
       {quickReplyPopover.open ? (
         <section
           aria-label={ptBR.conversations.quickReplies.title}
-          className="absolute bottom-full left-4 z-40 mb-2 max-h-[320px] w-[min(400px,calc(100vw-32px))] overflow-y-auto rounded-card border border-fio bg-branco p-2"
+          className="absolute bottom-full left-4 z-40 mb-2 max-h-80 w-message-popover overflow-y-auto rounded-card border border-fio bg-branco p-2"
           role="listbox"
         >
           {quickRepliesLoading ? (
-            <p className="p-3 text-[13px] text-texto2" role="status">
+            <p className="p-3 text-size-label text-texto2" role="status">
               {ptBR.conversations.quickReplies.loading}
             </p>
           ) : matchingQuickReplies.length === 0 ? (
-            <p className="p-3 text-[13px] text-texto2">
+            <p className="p-3 text-size-label text-texto2">
               {ptBR.conversations.quickReplies.empty}
             </p>
           ) : (
@@ -705,10 +705,10 @@ export const MessageComposer = forwardRef<
                 type="button"
               >
                 <span className="flex items-baseline gap-2">
-                  <span className="shrink-0 text-[12px] font-medium text-marinho">
+                  <span className="shrink-0 text-size-caption font-medium text-marinho">
                     /{reply.shortcut}
                   </span>
-                  <span className="truncate text-[12px] font-medium text-marinho">
+                  <span className="truncate text-size-caption font-medium text-marinho">
                     {reply.title}
                   </span>
                 </span>
@@ -726,7 +726,7 @@ export const MessageComposer = forwardRef<
       {trayOpen ? (
         <section
           aria-label="Arquivos para envio"
-          className="absolute bottom-full left-4 right-4 z-30 mb-3 rounded-[16px] border border-fio bg-branco p-4 shadow-floating"
+          className="absolute bottom-full left-4 right-4 z-30 mb-3 rounded-modal border border-fio bg-branco p-4 shadow-floating"
         >
           <div className="flex max-h-48 flex-wrap gap-3 overflow-y-auto">
             {tray.items.map((item) => {
@@ -738,11 +738,11 @@ export const MessageComposer = forwardRef<
                     : ImageIcon;
               return (
                 <div
-                  className="relative w-[104px] shrink-0"
+                  className="relative w-composer-attachment shrink-0"
                   key={item.id}
                   title={item.file.name}
                 >
-                  <div className="flex h-[76px] items-center justify-center overflow-hidden rounded-control bg-fundo">
+                  <div className="flex h-composer-thumbnail items-center justify-center overflow-hidden rounded-control bg-fundo">
                     {item.previewUrl ? (
                       <NextImage
                         alt=""
@@ -778,7 +778,7 @@ export const MessageComposer = forwardRef<
             {tray.items.length < 10 ? (
               <button
                 aria-label={ptBR.conversations.message.addFiles}
-                className="flex h-[76px] w-[76px] items-center justify-center rounded-control border border-dashed border-fio text-texto2 hover:bg-fundo"
+                className="flex h-composer-thumbnail w-composer-thumbnail items-center justify-center rounded-control border border-dashed border-fio text-texto2 hover:bg-fundo"
                 disabled={sendingMedia}
                 onClick={() => fileInputRef.current?.click()}
                 type="button"
@@ -790,7 +790,7 @@ export const MessageComposer = forwardRef<
 
           <Textarea
             aria-label={ptBR.conversations.message.captionOptional}
-            className="mt-3 min-h-10 resize-none rounded-control bg-fundo px-3 py-2 text-[13px]"
+            className="mt-3 min-h-10 resize-none rounded-control bg-branco px-3 py-2 text-size-label"
             disabled={sendingMedia}
             onChange={(event) =>
               dispatchTray({
@@ -840,7 +840,7 @@ export const MessageComposer = forwardRef<
           </Button>
         </div>
       ) : recording || sendingVoice || readyVoice ? (
-        <div className="flex min-h-[64px] items-center gap-3 px-4 py-3">
+        <div className="flex min-h-16 items-center gap-3 px-4 py-3">
           <span
             aria-hidden="true"
             className={`size-2.5 shrink-0 rounded-full bg-alerta ${
@@ -849,18 +849,20 @@ export const MessageComposer = forwardRef<
           />
           <span
             aria-label="Duração da gravação"
-            className="min-w-10 font-mono text-[13px] text-marinho"
+            className="min-w-10 font-mono text-size-label text-marinho"
           >
             {formatMediaDuration(recordingMs / 1000)}
           </span>
           {readyVoice ? (
-            <span className="flex-1 text-[13px] text-texto2">
+            <span className="flex-1 text-size-label text-texto2">
               Limite de 5 min atingido
             </span>
           ) : sendingVoice ? (
-            <span className="flex-1 text-[13px] text-texto2">Enviando…</span>
+            <span className="flex-1 text-size-label text-texto2">
+              Enviando…
+            </span>
           ) : (
-            <span className="flex-1 text-[13px] text-texto2">
+            <span className="flex-1 text-size-label text-texto2">
               Gravando áudio
             </span>
           )}
@@ -930,7 +932,7 @@ export const MessageComposer = forwardRef<
           />
           <Textarea
             aria-label={ptBR.conversations.message.placeholder}
-            className="max-h-32 min-h-10 resize-none rounded-2xl bg-fundo px-4 py-2.5 text-[14px]"
+            className="max-h-32 min-h-10 resize-none rounded-2xl bg-branco px-4 py-2.5 text-size-body"
             disabled={disabled || sendingText}
             onChange={(event) => {
               const nextValue = event.target.value;

@@ -108,7 +108,7 @@ function conversationVisitLabel(value: string) {
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-2 py-1 text-[13px]">
+    <div className="grid grid-cols-contact-summary items-center gap-2 py-1 text-size-label">
       <span className="text-texto2">{label}</span>
       <div className="min-w-0 text-right font-medium text-marinho">
         {children}
@@ -169,7 +169,7 @@ function StageControl({
       <Select disabled={pending} onValueChange={updateStage} value={value}>
         <SelectTrigger
           aria-label={ptBR.conversations.contactPanel.stage}
-          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-size-label hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
         >
           <SelectValue>
             {selectedStage && isTerminalPipelineStage(selectedStage.system_kind)
@@ -244,7 +244,7 @@ function ModelControl({
       <Select disabled={pending} onValueChange={updateModel} value={value}>
         <SelectTrigger
           aria-label={ptBR.conversations.contactPanel.model}
-          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-[13px] hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+          className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-size-label hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
         >
           <SelectValue />
         </SelectTrigger>
@@ -304,13 +304,13 @@ function ContactTags({
 
   return (
     <section className="mt-5 border-t border-fio pt-4">
-      <h3 className="text-[13px] font-medium text-texto2">
+      <h3 className="text-size-label font-medium text-texto2">
         {ptBR.contacts.fields.tags}
       </h3>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {currentTags.map((tag) => (
           <span
-            className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px]"
+            className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-size-caption"
             key={tag.id}
             style={{ borderColor: tag.color, color: tag.color }}
           >
@@ -331,7 +331,7 @@ function ContactTags({
             <button
               aria-expanded={open}
               aria-haspopup="dialog"
-              className="rounded-control px-2 py-1 text-[12px] font-medium text-marinho hover:bg-faixa disabled:opacity-50"
+              className="rounded-control px-2 py-1 text-size-caption font-medium text-marinho hover:bg-faixa disabled:opacity-50"
               disabled={pending}
               onClick={() => setOpen((isOpen) => !isOpen)}
               type="button"
@@ -346,7 +346,7 @@ function ContactTags({
               >
                 {availableTags.map((tag) => (
                   <button
-                    className="block w-full rounded-control px-3 py-2 text-left text-[12px] text-marinho hover:bg-faixa"
+                    className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
                     key={tag.id}
                     onClick={() => changeTag(tag.id, true)}
                     type="button"
@@ -459,13 +459,13 @@ export function ContactPanel({
         data-layout-scroll
       >
         <div className="flex items-center gap-3">
-          <Avatar className="text-[15px]" name={name} size={48} />
+          <Avatar className="text-size-card-subtitle" name={name} size={48} />
           <div className="min-w-0 flex-1">
-            <h2 className="flex flex-wrap items-center gap-2 break-words text-[18px] font-semibold text-marinho">
+            <h2 className="flex flex-wrap items-center gap-2 break-words text-size-title-small font-semibold text-marinho">
               {name}
               {contact.is_demo ? <DemoBadge /> : null}
             </h2>
-            <p className="mt-1 text-[12px] text-texto2">
+            <p className="mt-1 text-size-caption text-texto2">
               {[
                 contact.city,
                 sinceDate
@@ -479,7 +479,7 @@ export function ContactPanel({
         </div>
 
         <section className="mt-7 border-t border-fio pt-4">
-          <h3 className="text-[13px] font-medium text-texto2">
+          <h3 className="text-size-label font-medium text-texto2">
             {ptBR.conversations.contactPanel.business}
           </h3>
           <div className="mt-2">
@@ -516,7 +516,7 @@ export function ContactPanel({
         </section>
 
         <section className="mt-5 border-t border-fio pt-4">
-          <h3 className="text-[13px] font-medium text-texto2">
+          <h3 className="text-size-label font-medium text-texto2">
             {ptBR.conversations.contactPanel.interest}
           </h3>
           <div className="mt-2">
@@ -549,7 +549,7 @@ export function ContactPanel({
       <div className="shrink-0 border-t border-fio p-4">
         {selectedVisit ? (
           <button
-            className="mb-3 w-full rounded-control border border-fio px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-faixa"
+            className="mb-3 w-full rounded-control border border-fio px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-faixa"
             onClick={() => setVisitDetailsOpen(true)}
             type="button"
           >
@@ -573,7 +573,7 @@ export function ContactPanel({
         {!isWon && !isLost ? (
           <div className="mb-3 grid grid-cols-2 gap-2">
             <Button
-              className="gap-1 px-2 text-[12px]"
+              className="gap-1 px-2 text-size-caption"
               onClick={() => setLostOpen(true)}
               size="sm"
               type="button"
@@ -583,7 +583,7 @@ export function ContactPanel({
               Perdido
             </Button>
             <Button
-              className="gap-1 px-2 text-[12px]"
+              className="gap-1 px-2 text-size-caption"
               onClick={() => setWonOpen(true)}
               size="sm"
               type="button"

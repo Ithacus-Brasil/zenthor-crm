@@ -151,13 +151,13 @@ export function ConversationList({
             >
               <Avatar
                 aria-hidden="true"
-                className="mt-0.5 text-[13px]"
+                className="mt-0.5 text-size-label"
                 name={name}
                 size={40}
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-semibold text-marinho">
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-size-body font-semibold text-marinho">
                     <span className="truncate">{name}</span>
                     {conversation.contact?.is_demo ? <DemoBadge /> : null}
                   </span>
@@ -167,11 +167,11 @@ export function ConversationList({
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   {typing ? (
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-marinho">
+                    <span className="min-w-0 flex-1 truncate text-size-label font-medium text-marinho">
                       {ptBR.conversations.typing}
                     </span>
                   ) : (
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-texto2">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-size-label text-texto2">
                       {PreviewIcon ? (
                         <PreviewIcon
                           aria-hidden="true"
@@ -186,7 +186,7 @@ export function ConversationList({
                   {unreadCount > 0 ? (
                     <span
                       aria-label={`${unreadCount} mensagens não lidas`}
-                      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-verde text-[11px] font-bold leading-none text-branco"
+                      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-verde text-size-caption font-bold leading-none text-branco"
                       role="status"
                     >
                       {unreadCount > 99 ? '99+' : unreadCount}
@@ -196,7 +196,7 @@ export function ConversationList({
                 {conversation.contact?.stage?.name || aiAttending ? (
                   <div className="flex min-w-0 items-center gap-2">
                     {conversation.contact?.stage?.name ? (
-                      <Tag className="max-w-[130px] truncate">
+                      <Tag className="max-w-tag-max-width truncate">
                         {conversation.contact.stage.name}
                       </Tag>
                     ) : null}

@@ -36,7 +36,7 @@ export default async function CostsSettingsPage() {
       {settingsResult.error || fixedCostsResult.error ? (
         <p
           aria-live="polite"
-          className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-[13px] text-alerta"
+          className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-size-label text-alerta"
         >
           {ptBR.settings.costs.loadError}
         </p>

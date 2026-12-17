@@ -655,7 +655,7 @@ describe('ContactStageStepper', () => {
     ).not.toBeNull();
     expect(screen.getByText('Perdido · Preço')).not.toBeNull();
     const stageLabel = screen.getByText('Novo lead');
-    expect(stageLabel.className).toContain('text-[13px]');
+    expect(stageLabel.className).toContain('text-size-label');
     expect(stageLabel.className).toContain('font-medium');
   });
 });

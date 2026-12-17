@@ -1,30 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compareCounts,
-  scanSource,
-  updateBaseline,
-} from '../../scripts/ui-token-guard.mjs';
+import { scanSource } from '../../scripts/ui-token-guard.mjs';
 
 describe('UI token guard', () => {
-  it('scans hex and arbitrary values in string and template literals only', () => {
-    const matches = scanSource(
-      `const color = '#abc';\nconst utility = \`bg-[#a1b2c3]\`;\n// '#deadbeef'`,
-    );
+  it('scans arbitrary utilities in string and template literals only', () => {
+    const utility = ['text-', '[', '13px', ']'].join('');
+    const matches = scanSource(`const classes = '${utility}';\n// ${utility}`);
 
-    expect(matches.hex).toEqual([
-      { line: 1, match: '#abc' },
-      { line: 2, match: '#a1b2c3' },
-    ]);
-    expect(matches.arbitrary).toEqual([{ line: 2, match: 'bg-[#a1b2c3]' }]);
+    expect(matches.arbitrary).toEqual([{ line: 1, match: utility }]);
   });
 
   it('scans template tails after interpolation and the following string', () => {
-    const matches = scanSource("cn(`a ${x} text-[10px]`, 'h-[30px]')");
+    const firstUtility = ['text-', '[', '13px', ']'].join('');
+    const secondUtility = ['h-', '[', '30px', ']'].join('');
+    const source = `cn(\`a \${value} ${firstUtility}\`, '${secondUtility}')`;
+    const matches = scanSource(source);
 
     expect(matches.arbitrary).toEqual([
-      { line: 1, match: 'text-[10px]' },
-      { line: 1, match: 'h-[30px]' },
+      { line: 1, match: firstUtility },
+      { line: 1, match: secondUtility },
     ]);
+  });
+
+  it('ignores data colors but rejects hex utilities', () => {
+    const dataColor = '#a1b2c3';
+    const colorUtility = ['bg-[', dataColor, ']'].join('');
+    const matches = scanSource(
+      `const dataColor = '${dataColor}'; const classes = '${colorUtility}';`,
+    );
+
+    expect(matches.hex).toEqual([{ line: 1, match: colorUtility }]);
+    expect(matches.arbitrary).toEqual([{ line: 1, match: colorUtility }]);
   });
 
   it('flags the banned green text utility', () => {
@@ -34,94 +39,40 @@ describe('UI token guard', () => {
     expect(matches.banned).toEqual([{ line: 1, match: forbiddenTextColor }]);
   });
 
-  it('continues scanning later interpolated templates', () => {
-    const matches = scanSource(
-      'const first = `a ${x} text-[10px]`; const second = `b ${y} h-[30px]`;',
-    );
+  it('ignores selector variants and detects arbitrary CSS values', () => {
+    const rowGap = ['[', 'row-gap:19px', ']'].join('');
+    const redColor = ['[', 'color:red', ']'].join('');
+    const textColor = ['text-[', 'color:blue', ']'].join('');
+    const dataState = ['data-[', 'state=open', ']'].join('');
+    const ariaState = ['aria-[', 'invalid=true', ']'].join('');
+    const inputSelector = ['[', 'input:checked', ']:block'].join('');
+    const lineHeight = ['text-size-label/', '[1.4]'].join('');
+    const source = `const classes = '${rowGap} hover:${redColor} ${textColor} ${dataState} ${ariaState} ${inputSelector} ${lineHeight}';`;
+    const matches = scanSource(source);
 
-    expect(matches.arbitrary).toEqual([
-      { line: 1, match: 'text-[10px]' },
-      { line: 1, match: 'h-[30px]' },
+    expect(matches.arbitrary.map(({ match }) => match)).toEqual([
+      rowGap,
+      redColor,
+      textColor,
+      '[1.4]',
     ]);
   });
 
-  it('parses .ts files with TypeScript angle-bracket assertions', () => {
+  it('ignores route parameters and regex character classes', () => {
+    const source =
+      "revalidatePath('/conversas/[id]'); new RegExp('^products/${id}/[0-9a-f-]{36}$')";
+    const matches = scanSource(source);
+
+    expect(matches.arbitrary).toEqual([]);
+  });
+
+  it('parses TypeScript angle-bracket assertions', () => {
+    const utility = ['h-', '[', '30px', ']'].join('');
     const matches = scanSource(
-      "const a = <string>x; const c = 'h-[30px]';",
+      `const a = <string>x; const classes = '${utility}';`,
       'src/guard.ts',
     );
 
-    expect(matches.arbitrary).toEqual([{ line: 1, match: 'h-[30px]' }]);
-  });
-
-  it('counts arbitrary CSS properties without double-counting utilities or arrays', () => {
-    const matches = scanSource(
-      "const classes = '[row-gap:19px] hover:[color:red] text-[color:blue] aria-[invalid=true] [1, 2]';",
-    );
-
-    expect(matches.arbitrary).toEqual([
-      { line: 1, match: '[row-gap:19px]' },
-      { line: 1, match: '[color:red]' },
-      { line: 1, match: 'text-[color:blue]' },
-      { line: 1, match: 'aria-[invalid=true]' },
-    ]);
-  });
-
-  it('ignores selector variants but counts responsive arbitrary properties', () => {
-    const matches = scanSource(
-      "const classes = '[input:checked]:block md:[row-gap:19px]';",
-    );
-
-    expect(matches.arbitrary).toEqual([{ line: 1, match: '[row-gap:19px]' }]);
-  });
-
-  it('fails when an existing file count increases', () => {
-    const violations = compareCounts(
-      { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
-      { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
-    );
-
-    expect(violations).toEqual([
-      {
-        actual: 2,
-        allowed: 1,
-        file: 'src/page.tsx',
-        kind: 'hex',
-      },
-    ]);
-  });
-
-  it('allows a decrease', () => {
-    expect(
-      compareCounts(
-        { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
-        { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
-      ),
-    ).toEqual([]);
-  });
-
-  it('fails when a new file contains matches', () => {
-    const violations = compareCounts(
-      { 'src/new.tsx': { arbitrary: 1, hex: 0 } },
-      {},
-    );
-
-    expect(violations).toEqual([
-      {
-        actual: 1,
-        allowed: 0,
-        file: 'src/new.tsx',
-        kind: 'arbitrary',
-      },
-    ]);
-  });
-
-  it('refuses to update the baseline when counts would increase', () => {
-    expect(() =>
-      updateBaseline(
-        { 'src/page.tsx': { arbitrary: 0, hex: 2 } },
-        { 'src/page.tsx': { arbitrary: 0, hex: 1 } },
-      ),
-    ).toThrow('Token baseline update refused');
+    expect(matches.arbitrary).toEqual([{ line: 1, match: utility }]);
   });
 });

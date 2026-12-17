@@ -469,7 +469,7 @@ export function SavedFilesLibrary({
         </Table>
       )}
 
-      <p className="text-[12px] leading-5 text-texto2">
+      <p className="text-size-caption leading-5 text-texto2">
         {ptBR.inventory.savedFiles.footer}
       </p>
 
@@ -911,33 +911,34 @@ function SavedFileUploadDialog({
               multiple
               onChange={addFiles}
             />
-            <button
+            <Button
               type="button"
-              className="flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed border-fio bg-fundo px-4 py-3 text-left text-sm text-texto2 transition-colors hover:bg-faixa focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+              className="flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed border-fio bg-fundo px-4 py-3 text-left text-body font-normal text-texto2 transition-colors hover:bg-faixa"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSaving}
               onDragOver={(event) => event.preventDefault()}
               onDrop={dropFiles}
+              variant="secondary"
             >
               <Upload aria-hidden="true" size={16} />
               {ptBR.inventory.savedFiles.dropFiles}
-            </button>
+            </Button>
             {entries.length > 0 ? (
-              <div className="max-h-[40vh] space-y-3 overflow-y-auto">
+              <div className="max-h-file-list space-y-3 overflow-y-auto">
                 {entries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="grid gap-3 rounded-card border border-fio p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                    className="grid gap-3 rounded-card border border-fio p-3 md:grid-cols-saved-file-form"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-marinho">
                         {entry.file.name}
                       </p>
-                      <p className="text-xs text-texto2">
+                      <p className="text-size-caption text-texto2">
                         {formatSavedFileSize(entry.file.size)}
                       </p>
                     </div>
-                    <label className="space-y-1 text-xs">
+                    <label className="space-y-1 text-size-caption">
                       <span>{ptBR.inventory.savedFiles.fileTitle}</span>
                       <Input
                         value={entry.title}
@@ -953,12 +954,15 @@ function SavedFileUploadDialog({
                         }
                       />
                       {entry.titleError ? (
-                        <p role="alert" className="text-xs text-alerta">
+                        <p
+                          role="alert"
+                          className="text-size-caption text-alerta"
+                        >
                           {entry.titleError}
                         </p>
                       ) : null}
                     </label>
-                    <label className="space-y-1 text-xs">
+                    <label className="space-y-1 text-size-caption">
                       <span>{ptBR.inventory.savedFiles.category}</span>
                       <Select
                         value={entry.category}
@@ -1010,7 +1014,7 @@ function SavedFileUploadDialog({
                       />
                       {ptBR.inventory.savedFiles.aiCanSend}
                     </label>
-                    <label className="space-y-1 text-xs">
+                    <label className="space-y-1 text-size-caption">
                       <span>{ptBR.inventory.savedFiles.model}</span>
                       <Select
                         value={entry.productId || 'all'}
@@ -1038,7 +1042,7 @@ function SavedFileUploadDialog({
                         </SelectContent>
                       </Select>
                     </label>
-                    <div className="self-center text-xs text-texto2">
+                    <div className="self-center text-size-caption text-texto2">
                       {entry.done
                         ? '100%'
                         : entry.progress > 0
@@ -1054,7 +1058,7 @@ function SavedFileUploadDialog({
                     {entry.error ? (
                       <p
                         role="alert"
-                        className="text-xs text-alerta md:col-span-4"
+                        className="text-size-caption text-alerta md:col-span-4"
                       >
                         {entry.error}
                       </p>

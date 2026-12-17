@@ -13,6 +13,7 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { InfoStrip, Modal } from '@/components/ui/modal';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -354,8 +355,8 @@ export function WonDialog({
         </div>
         <div className="space-y-2">
           <Label htmlFor="won-note">Observação</Label>
-          <textarea
-            className="min-h-20 w-full resize-y rounded-control border border-fio bg-fundo px-3 py-2 text-body text-marinho outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+          <Textarea
+            className="min-h-22"
             id="won-note"
             maxLength={1000}
             name="note"

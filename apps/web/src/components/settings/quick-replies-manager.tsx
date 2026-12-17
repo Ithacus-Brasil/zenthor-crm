@@ -135,10 +135,10 @@ function QuickReplyFormModal({
           <SettingsLabel htmlFor="quick-reply-shortcut">
             {ptBR.settings.quickReplies.shortcut}
           </SettingsLabel>
-          <div className="flex h-10 items-center rounded-control border border-fio bg-fundo">
+          <div className="flex h-10 items-center rounded-control border border-fio bg-branco">
             <span
               aria-hidden="true"
-              className="pl-3 text-[14px] font-medium text-texto2"
+              className="pl-3 text-size-body font-medium text-texto2"
             >
               /
             </span>
@@ -160,7 +160,7 @@ function QuickReplyFormModal({
             {ptBR.settings.quickReplies.shortcutHint}
           </p>
           {shortcut && !isValidQuickReplyShortcut(shortcut) ? (
-            <p className="text-[12px] text-alerta" role="alert">
+            <p className="text-size-caption text-alerta" role="alert">
               {ptBR.settings.quickReplies.invalidShortcut}
             </p>
           ) : null}
@@ -199,7 +199,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertVariable}
             </span>
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               onClick={() => insertVariable('name')}
               type="button"
               variant="secondary"
@@ -207,7 +207,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertName}
             </Button>
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               onClick={() => insertVariable('model')}
               type="button"
               variant="secondary"
@@ -215,7 +215,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertModel}
             </Button>
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               onClick={() => insertVariable('store_name')}
               type="button"
               variant="secondary"
@@ -226,7 +226,7 @@ function QuickReplyFormModal({
         </div>
 
         <div className="space-y-2">
-          <p className="text-[13px] font-medium text-marinho">
+          <p className="text-size-label font-medium text-marinho">
             {ptBR.settings.quickReplies.preview}
           </p>
           <div className="min-h-14 rounded-control border border-fio bg-fundo p-3">
@@ -240,7 +240,7 @@ function QuickReplyFormModal({
             />
           </div>
           {unknownVariables.map((variable) => (
-            <p className="text-[12px] text-atencao" key={variable}>
+            <p className="text-size-caption text-atencao" key={variable}>
               {ptBR.settings.quickReplies.unknownVariable.replace(
                 '{variable}',
                 `{${variable}}`,
@@ -374,11 +374,11 @@ export function QuickRepliesManager({
         title={ptBR.settings.quickReplies.title}
       />
       {replies.length === 0 ? (
-        <div className="rounded-card border border-fio bg-branco p-8 text-center text-[13px] text-texto2">
+        <div className="rounded-card border border-fio bg-branco p-8 text-center text-size-label text-texto2">
           {ptBR.settings.quickReplies.noReplies}
         </div>
       ) : (
-        <Table className="min-w-[850px]">
+        <Table className="min-w-quick-replies-table">
           <caption className="sr-only">
             {ptBR.settings.quickReplies.title}
           </caption>
@@ -400,7 +400,7 @@ export function QuickRepliesManager({
                 <TableCell className="font-medium">{reply.title}</TableCell>
                 <TableCell>
                   <span
-                    className="block max-w-[420px] truncate"
+                    className="block max-w-dialog-small truncate"
                     title={reply.body}
                   >
                     {reply.body}
@@ -491,7 +491,7 @@ export function QuickRepliesManager({
       >
         {deletingReply ? (
           <div className="space-y-3">
-            <p className="text-[13px] text-texto2">{deletingReply.title}</p>
+            <p className="text-size-label text-texto2">{deletingReply.title}</p>
           </div>
         ) : null}
       </Modal>

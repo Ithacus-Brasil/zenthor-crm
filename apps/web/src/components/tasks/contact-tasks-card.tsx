@@ -63,7 +63,9 @@ export function ContactTasksCard({
     <>
       <Card className="space-y-3 p-4" data-slot="contact-tasks-card">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[15px] font-semibold text-marinho">Tarefas</h2>
+          <h2 className="text-size-card-subtitle font-semibold text-marinho">
+            Tarefas
+          </h2>
           <Button
             onClick={() => setDialogOpen(true)}
             size="sm"
@@ -99,11 +101,11 @@ export function ContactTasksCard({
                           size={14}
                         />
                       ) : null}
-                      <p className="min-w-0 flex-1 break-words text-[13px] font-medium text-marinho">
+                      <p className="min-w-0 flex-1 break-words text-size-label font-medium text-marinho">
                         {task.title}
                       </p>
                       <span
-                        className={`shrink-0 text-[11px] ${
+                        className={`shrink-0 text-size-caption ${
                           overdue ? 'font-medium text-alerta' : 'text-texto2'
                         }`}
                       >
@@ -116,7 +118,7 @@ export function ContactTasksCard({
             })}
           </div>
         ) : (
-          <p className="text-[13px] text-texto2">Nenhuma tarefa aberta.</p>
+          <p className="text-size-label text-texto2">Nenhuma tarefa aberta.</p>
         )}
 
         {tasks.done.length > 0 ? (
@@ -126,7 +128,7 @@ export function ContactTasksCard({
                 className="flex items-start justify-between gap-2 py-1"
                 key={task.id}
               >
-                <p className="break-words text-[12px] text-texto2 line-through">
+                <p className="break-words text-size-caption text-texto2 line-through">
                   {task.title}
                 </p>
                 <Tag className="shrink-0">Feita</Tag>

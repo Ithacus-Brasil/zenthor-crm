@@ -220,7 +220,7 @@ describe('PipelineBoard', () => {
 
     expect(emptyState.dataset.size).toBe('compact');
     expect(emptyState.className).not.toContain('flex-1');
-    expect(emptyStage.className).toContain('min-h-[26rem]');
+    expect(emptyStage.className).toContain('min-h-pipeline-stage-height');
     expect(wonEmptyState.className).not.toContain('flex-1');
     expect(
       screen.getAllByRole('heading', { name: 'Nenhum lead' }).length,
@@ -254,16 +254,16 @@ describe('PipelineBoard', () => {
     expect(summary.textContent).not.toContain('·');
 
     const regularStage = screen.getByRole('region', { name: 'Novo lead' });
-    expect(regularStage.className).toContain('min-w-[200px]');
+    expect(regularStage.className).toContain('min-w-pipeline-lost-column');
     expect(regularStage.querySelector('h2 .size-2')).toBeNull();
 
     const wonStage = screen.getByRole('region', { name: 'Ganho' });
-    expect(wonStage.className).toContain('min-w-[200px]');
+    expect(wonStage.className).toContain('min-w-pipeline-lost-column');
     expect(wonStage.className).toContain('bg-faixa/60');
     expect(wonStage.querySelector('header .bg-verde')).not.toBeNull();
 
     const lostStage = screen.getByRole('region', { name: 'Perdido' });
-    expect(lostStage.className).toContain('w-[200px]');
+    expect(lostStage.className).toContain('w-pipeline-lost-column');
   });
 
   it('collapses overflowing filters and re-expands when the remembered width fits', async () => {

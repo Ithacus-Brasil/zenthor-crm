@@ -150,7 +150,7 @@ export function AssistedSendDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <label className="block space-y-2 text-[13px] font-medium text-marinho">
+          <label className="block space-y-2 text-size-label font-medium text-marinho">
             <span>{ptBR.contacts.assistedSend.template}</span>
             <Select onValueChange={setTemplateKey} value={selectedOption.key}>
               <SelectTrigger aria-label={ptBR.contacts.assistedSend.template}>
@@ -166,7 +166,7 @@ export function AssistedSendDialog({
             </Select>
           </label>
 
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             {selectedContactIds
               ? ptBR.contacts.assistedSend.selectedScope(
                   selectedContactIds.length,
@@ -175,40 +175,40 @@ export function AssistedSendDialog({
           </p>
 
           {loading ? (
-            <p className="text-[13px] text-texto2" role="status">
+            <p className="text-size-label text-texto2" role="status">
               {ptBR.contacts.assistedSend.loading}
             </p>
           ) : null}
           {prepared ? (
             <div className="space-y-3">
-              <p className="text-[13px] text-texto2">
+              <p className="text-size-label text-texto2">
                 {ptBR.contacts.assistedSend.skippedNoConversation(
                   prepared.skippedNoConversation,
                 )}
               </p>
               {prepared.skippedDemo > 0 ? (
-                <p className="text-xs text-texto2">
+                <p className="text-size-caption text-texto2">
                   {ptBR.contacts.assistedSend.skippedDemo(prepared.skippedDemo)}
                 </p>
               ) : null}
               {firstItem ? (
                 <div className="space-y-1 rounded-control border border-fio bg-fundo p-3">
-                  <p className="text-[12px] font-semibold text-texto2">
+                  <p className="text-size-caption font-semibold text-texto2">
                     {ptBR.contacts.assistedSend.preview}
                   </p>
-                  <p className="whitespace-pre-wrap text-[13px] text-marinho">
+                  <p className="whitespace-pre-wrap text-size-label text-marinho">
                     {preview}
                   </p>
                 </div>
               ) : (
-                <p className="text-[13px] text-texto2">
+                <p className="text-size-label text-texto2">
                   {ptBR.contacts.assistedSend.empty}
                 </p>
               )}
             </div>
           ) : null}
           {error ? (
-            <p className="text-[13px] text-alerta" role="alert">
+            <p className="text-size-label text-alerta" role="alert">
               {error}
             </p>
           ) : null}

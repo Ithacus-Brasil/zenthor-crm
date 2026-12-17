@@ -233,7 +233,7 @@ function MessageStatus({
     }
     if (message.sender_kind !== 'user') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] text-alerta">
+        <span className="inline-flex items-center gap-1 text-size-caption text-alerta">
           <CircleAlert aria-hidden="true" size={14} />
           {ptBR.conversations.message.failed}
         </span>
@@ -242,7 +242,7 @@ function MessageStatus({
     return (
       <button
         aria-label={`${ptBR.conversations.message.failed} · ${ptBR.conversations.message.retry}`}
-        className="inline-flex items-center gap-1 text-[11px] text-alerta hover:underline"
+        className="inline-flex items-center gap-1 text-size-caption text-alerta hover:underline"
         onClick={onRetry}
         type="button"
       >
@@ -321,22 +321,22 @@ function LocationCard({ message }: { message: ConversationMessageView }) {
       : null;
 
   return (
-    <div className="flex w-[280px] max-w-full items-start gap-3 rounded-control bg-fundo p-3">
+    <div className="flex w-message-bubble max-w-full items-start gap-3 rounded-control bg-fundo p-3">
       <MapPin
         aria-hidden="true"
         className="mt-0.5 shrink-0 text-texto2"
         size={20}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium text-marinho">
+        <p className="text-size-label font-medium text-marinho">
           {details[0] ?? ptBR.conversations.message.location}
         </p>
         {details[1] ? (
-          <p className="mt-0.5 text-[12px] text-texto2">{details[1]}</p>
+          <p className="mt-0.5 text-size-caption text-texto2">{details[1]}</p>
         ) : null}
         {mapQuery ? (
           <a
-            className="mt-2 inline-block text-[12px] font-medium text-marinho hover:underline"
+            className="mt-2 inline-block text-size-caption font-medium text-marinho hover:underline"
             href={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}`}
             rel="noreferrer"
             target="_blank"
@@ -353,11 +353,11 @@ function MediaSkeleton() {
   return (
     <div
       aria-label={ptBR.conversations.message.mediaLoadPending}
-      className="flex h-36 w-[280px] max-w-full flex-col items-center justify-center gap-3 rounded-control bg-fundo"
+      className="flex h-36 w-message-bubble max-w-full flex-col items-center justify-center gap-3 rounded-control bg-fundo"
       role="status"
     >
       <span className="h-5 w-32 animate-pulse rounded bg-faixa" />
-      <span className="text-[12px] text-texto2">
+      <span className="text-size-caption text-texto2">
         {ptBR.conversations.message.mediaLoadPending}
       </span>
     </div>
@@ -401,7 +401,7 @@ function AudioMessagePlayer({
   }
 
   return (
-    <div className="flex w-[280px] max-w-full items-center gap-3">
+    <div className="flex w-message-bubble max-w-full items-center gap-3">
       <button
         aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'}
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marinho text-branco"
@@ -415,10 +415,10 @@ function AudioMessagePlayer({
         )}
       </button>
       <div className="min-w-0 flex-1">
-        <div aria-hidden="true" className="flex h-8 items-center gap-[3px]">
+        <div aria-hidden="true" className="flex h-8 items-center gap-compact">
           {bars.map((height, index) => (
             <span
-              className={`w-[3px] shrink-0 rounded-full ${
+              className={`w-message-progress shrink-0 rounded-full ${
                 index < playedBars ? 'bg-marinho' : 'bg-texto2'
               }`}
               key={`${message.id}-${index}`}
@@ -546,7 +546,7 @@ function ConversationMediaContent({
 
   if (message.media_status === 'failed' || (localError && !refreshing)) {
     return (
-      <div className="flex items-center gap-2 rounded-control bg-fundo px-3 py-3 text-[12px] text-texto2">
+      <div className="flex items-center gap-2 rounded-control bg-fundo px-3 py-3 text-size-caption text-texto2">
         <ImageOff aria-hidden="true" size={17} />
         {ptBR.conversations.message.mediaUnavailable}
       </div>
@@ -566,13 +566,13 @@ function ConversationMediaContent({
     return (
       <button
         aria-label="Abrir imagem"
-        className={`block overflow-hidden ${sticker ? 'size-[120px]' : 'w-[280px] max-w-full'}`}
+        className={`block overflow-hidden ${sticker ? 'size-contact-photo' : 'w-message-bubble max-w-full'}`}
         onClick={() => onOpenImage(message)}
         type="button"
       >
         <NextImage
           alt={message.caption ?? ''}
-          className={`object-cover ${sticker ? 'size-[120px]' : 'h-[280px] w-full rounded-[8px]'}`}
+          className={`object-cover ${sticker ? 'size-contact-photo' : 'h-media-preview w-full rounded-control'}`}
           height={size}
           onError={handleMediaError}
           src={message.media_signed_url}
@@ -586,7 +586,7 @@ function ConversationMediaContent({
   if (message.type === 'video') {
     return (
       <video
-        className="max-h-[280px] w-[280px] max-w-full rounded-[8px] bg-marinho"
+        className="max-h-message-preview w-message-bubble max-w-full rounded-control bg-marinho"
         controls
         onError={handleMediaError}
         preload="metadata"
@@ -601,7 +601,7 @@ function ConversationMediaContent({
       <div className="space-y-1.5">
         <AudioMessagePlayer message={message} onError={handleMediaError} />
         {transcript ? (
-          <p className="text-[13px] text-texto2">
+          <p className="text-size-label text-texto2">
             <span>{ptBR.conversations.message.transcriptLabel}</span>{' '}
             {transcript}
           </p>
@@ -609,7 +609,7 @@ function ConversationMediaContent({
           <div>
             <button
               aria-busy={transcribing}
-              className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-1 text-[14px] text-texto2 hover:bg-fundo hover:text-marinho disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-1 text-size-body text-texto2 hover:bg-fundo hover:text-marinho disabled:cursor-not-allowed disabled:opacity-60"
               disabled={transcribing}
               onClick={() => void transcribeAudio()}
               type="button"
@@ -620,7 +620,7 @@ function ConversationMediaContent({
                 : ptBR.conversations.message.transcribeAudio}
             </button>
             {transcriptionError ? (
-              <p className="mt-1 text-[12px] text-alerta" role="alert">
+              <p className="mt-1 text-size-caption text-alerta" role="alert">
                 {
                   ptBR.conversations.message.transcriptionErrors[
                     transcriptionError
@@ -640,14 +640,14 @@ function ConversationMediaContent({
       message.media_path?.split('/').at(-1) ||
       ptBR.conversations.message.document;
     return (
-      <div className="flex w-[280px] max-w-full items-center gap-3 rounded-control bg-fundo p-3">
+      <div className="flex w-message-bubble max-w-full items-center gap-3 rounded-control bg-fundo p-3">
         <FileText
           aria-hidden="true"
           className="shrink-0 text-texto2"
           size={22}
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-marinho">
+          <p className="truncate text-size-label font-medium text-marinho">
             {filename}
           </p>
           <p className="text-meta text-texto2">
@@ -657,7 +657,7 @@ function ConversationMediaContent({
           </p>
         </div>
         <a
-          className="shrink-0 text-[12px] font-medium text-marinho hover:underline"
+          className="shrink-0 text-size-caption font-medium text-marinho hover:underline"
           download={filename}
           href={message.media_signed_url}
           onClick={(event) => {
@@ -893,12 +893,12 @@ export function ConversationThread({
       <header className="relative flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
         <Avatar name={name} size={40} />
         <div className="min-w-0 flex-1">
-          <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-marinho">
+          <h2 className="flex min-w-0 items-center gap-2 text-size-card-subtitle font-semibold text-marinho">
             <span className="truncate">{name}</span>
             {contact?.is_demo ? <DemoBadge /> : null}
           </h2>
           <p
-            className={`truncate text-[12px] ${
+            className={`truncate text-size-caption ${
               typing ? 'font-medium text-marinho' : 'text-texto2'
             }`}
           >
@@ -920,7 +920,7 @@ export function ConversationThread({
                 {ptBR.conversations.aiPaused}
               </Tag>
               <button
-                className="rounded-control px-2 py-1 text-[12px] font-medium text-marinho hover:bg-faixa"
+                className="rounded-control px-2 py-1 text-size-caption font-medium text-marinho hover:bg-faixa"
                 onClick={() =>
                   void runHeaderAction(
                     () => onSetAiPaused(false),
@@ -951,7 +951,7 @@ export function ConversationThread({
               >
                 {!conversation.ai_paused ? (
                   <button
-                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
+                    className="block w-full rounded-control px-3 py-2 text-left text-size-label text-marinho hover:bg-faixa"
                     onClick={() =>
                       void runHeaderAction(
                         () => onSetAiPaused(true),
@@ -965,7 +965,7 @@ export function ConversationThread({
                   </button>
                 ) : null}
                 <button
-                  className="block w-full rounded-control px-3 py-2 text-left text-[13px] text-marinho hover:bg-faixa"
+                  className="block w-full rounded-control px-3 py-2 text-left text-size-label text-marinho hover:bg-faixa"
                   onClick={() =>
                     void runHeaderAction(
                       () =>
@@ -991,7 +991,7 @@ export function ConversationThread({
       </header>
       {threadToast ? (
         <p
-          className="shrink-0 border-b border-fio bg-branco px-5 py-2 text-[12px] text-alerta"
+          className="shrink-0 border-b border-fio bg-branco px-5 py-2 text-size-caption text-alerta"
           role="alert"
         >
           {threadToast}
@@ -1036,7 +1036,7 @@ export function ConversationThread({
             </p>
           ) : null}
           {messages.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-[13px] text-texto2">
+            <div className="flex h-full items-center justify-center text-size-label text-texto2">
               {ptBR.conversations.noMessages}
             </div>
           ) : (
@@ -1058,7 +1058,7 @@ export function ConversationThread({
                   <div key={message.id}>
                     {showDay ? <DaySeparator label={day} /> : null}
                     <div className="flex justify-center py-1">
-                      <p className="max-w-[80%] rounded-full bg-faixa px-3 py-1.5 text-center text-[12px] text-texto2">
+                      <p className="max-w-message-bubble rounded-full bg-faixa px-3 py-1.5 text-center text-size-caption text-texto2">
                         {message.body}
                       </p>
                     </div>
@@ -1089,7 +1089,7 @@ export function ConversationThread({
                     }`}
                   >
                     <article
-                      className={`group relative max-w-[65%] ${
+                      className={`group relative max-w-message-outgoing ${
                         sticker
                           ? 'bg-transparent p-0'
                           : `rounded-xl px-3 py-2.5 ${
@@ -1128,7 +1128,7 @@ export function ConversationThread({
                               role="menu"
                             >
                               <button
-                                className="block w-full rounded-control px-3 py-2 text-left text-[12px] text-marinho hover:bg-faixa"
+                                className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
                                 onClick={() => beginEdit(message)}
                                 role="menuitem"
                                 type="button"
@@ -1144,7 +1144,7 @@ export function ConversationThread({
                           <Textarea
                             aria-label={ptBR.conversations.message.edit}
                             autoFocus
-                            className="min-h-16 resize-y bg-branco text-[14px]"
+                            className="min-h-16 resize-y bg-branco text-size-body"
                             onChange={(event) =>
                               setEditDraft(event.target.value)
                             }
@@ -1172,7 +1172,7 @@ export function ConversationThread({
                           />
                           <div className="flex justify-end gap-2">
                             <button
-                              className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-branco"
+                              className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-size-caption text-texto2 hover:bg-branco"
                               disabled={savingEdit}
                               onClick={cancelEdit}
                               type="button"
@@ -1181,7 +1181,7 @@ export function ConversationThread({
                               {ptBR.conversations.message.cancel}
                             </button>
                             <button
-                              className="inline-flex items-center gap-1 rounded-control bg-marinho px-2 py-1 text-[12px] font-medium text-branco disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-control bg-marinho px-2 py-1 text-size-caption font-medium text-branco disabled:opacity-50"
                               disabled={savingEdit || !editDraft.trim()}
                               onClick={() => void saveEdit(message)}
                               type="button"
@@ -1193,7 +1193,7 @@ export function ConversationThread({
                         </div>
                       ) : message.localFile ? (
                         <div className="min-w-48">
-                          <p className="max-w-64 truncate text-[13px]">
+                          <p className="max-w-64 truncate text-size-label">
                             {message.localFile.name}
                           </p>
                           <div
@@ -1205,7 +1205,7 @@ export function ConversationThread({
                             role="progressbar"
                           >
                             <div
-                              className="h-full bg-marinho transition-[width]"
+                              className="h-full bg-marinho transition-width"
                               style={{
                                 width: `${message.uploadProgress ?? 0}%`,
                               }}
@@ -1231,7 +1231,7 @@ export function ConversationThread({
                           onRefresh={onRefreshMedia}
                         />
                       ) : kind && KindIcon ? (
-                        <div className="flex items-center gap-2 text-[14px]">
+                        <div className="flex items-center gap-2 text-size-body">
                           <KindIcon
                             aria-hidden="true"
                             className="shrink-0 text-texto2"
@@ -1240,7 +1240,7 @@ export function ConversationThread({
                           <span>{kind.label}</span>
                         </div>
                       ) : (
-                        <p className="whitespace-pre-wrap break-words text-[14px]">
+                        <p className="whitespace-pre-wrap break-words text-size-body">
                           {message.body}
                         </p>
                       )}
@@ -1248,7 +1248,7 @@ export function ConversationThread({
                         message.type === 'video' ||
                         message.type === 'document') &&
                       message.caption ? (
-                        <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">
+                        <p className="mt-1 whitespace-pre-wrap break-words text-size-body">
                           {message.caption}
                         </p>
                       ) : null}
@@ -1272,7 +1272,7 @@ export function ConversationThread({
                         ) : null}
                       </div>
                       {message.error === 'edit_failed' ? (
-                        <p className="mt-1 text-right text-[11px] text-alerta">
+                        <p className="mt-1 text-right text-size-caption text-alerta">
                           {ptBR.conversations.message.editFailed}
                         </p>
                       ) : null}
@@ -1285,7 +1285,7 @@ export function ConversationThread({
         </div>
         {newMessagesCount > 0 ? (
           <button
-            className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-marinho px-4 py-2 text-[12px] font-medium text-branco shadow-md"
+            className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-marinho px-4 py-2 text-size-caption font-medium text-branco shadow-md"
             onClick={jumpToLatest}
             type="button"
           >
@@ -1301,13 +1301,13 @@ export function ConversationThread({
         open={Boolean(lightboxMessage)}
       >
         {lightboxMessage?.media_signed_url ? (
-          <DialogContent className="flex max-h-[90vh] max-w-[calc(100vw-32px)] flex-col items-center justify-center gap-3 border-0 bg-transparent p-3 shadow-none">
+          <DialogContent className="flex max-h-dialog max-w-viewport-dialog flex-col items-center justify-center gap-3 border-0 bg-transparent p-3 shadow-none">
             <DialogTitle className="sr-only">
               Visualização da imagem
             </DialogTitle>
             <NextImage
               alt={lightboxMessage.caption ?? ''}
-              className="max-h-[78vh] w-auto max-w-full object-contain"
+              className="max-h-chat-viewport w-auto max-w-full object-contain"
               height={1200}
               onError={() => void onRefreshMedia(lightboxMessage)}
               src={lightboxMessage.media_signed_url}
@@ -1315,7 +1315,7 @@ export function ConversationThread({
               width={1200}
             />
             <a
-              className="rounded-control bg-branco px-4 py-2 text-[13px] font-medium text-marinho"
+              className="rounded-control bg-branco px-4 py-2 text-size-label font-medium text-marinho"
               download={
                 lightboxMessage.media_path?.split('/').at(-1) ?? 'imagem'
               }
@@ -1331,7 +1331,7 @@ export function ConversationThread({
 
       {contact?.opt_out && !taskDraft && !showAssistedRun ? (
         <p
-          className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-[13px] text-texto2"
+          className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-size-label text-texto2"
           role="note"
         >
           {ptBR.conversations.message.optOutNotice}
@@ -1339,14 +1339,17 @@ export function ConversationThread({
       ) : null}
       {showAssistedCompletion && assistedCompletion ? (
         <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
-          <p className="text-[13px] font-semibold text-marinho" role="status">
+          <p
+            className="text-size-label font-semibold text-marinho"
+            role="status"
+          >
             {ptBR.conversations.assistedSend.completed(
               assistedCompletion.sent,
               assistedCompletion.skipped,
             )}
           </p>
           <Link
-            className="mt-1 inline-block text-[12px] font-medium text-marinho underline underline-offset-2"
+            className="mt-1 inline-block text-size-caption font-medium text-marinho underline underline-offset-2"
             href={`/contatos/listas/${assistedCompletion.listId}`}
           >
             {ptBR.conversations.assistedSend.backToList}
@@ -1355,7 +1358,7 @@ export function ConversationThread({
       ) : null}
       {showAssistedRun && assistedRun && assistedItem ? (
         <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
-          <p className="text-[13px] font-semibold text-marinho">
+          <p className="text-size-label font-semibold text-marinho">
             {ptBR.conversations.assistedSend.banner(
               assistedRun.listName,
               assistedRun.index + 1,
@@ -1363,13 +1366,13 @@ export function ConversationThread({
             )}
           </p>
           {assistedOptedOut ? (
-            <p className="mt-1 text-[13px] text-texto2" role="note">
+            <p className="mt-1 text-size-label text-texto2" role="note">
               {ptBR.conversations.assistedSend.optedOut}
             </p>
           ) : null}
           {assistedItemSent ? (
             <p
-              className="mt-1 text-[13px] font-medium text-marinho"
+              className="mt-1 text-size-label font-medium text-marinho"
               role="status"
             >
               {ptBR.conversations.assistedSend.sent}

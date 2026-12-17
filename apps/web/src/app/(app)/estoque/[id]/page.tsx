@@ -63,7 +63,7 @@ function ProductHistoryView({
     <div className="w-full space-y-6">
       <nav
         aria-label={ptBR.inventory.breadcrumb}
-        className="flex items-center gap-2 text-[13px] text-texto2"
+        className="flex items-center gap-2 text-size-label text-texto2"
       >
         <Link className="hover:text-marinho hover:underline" href="/estoque">
           {ptBR.inventory.title}

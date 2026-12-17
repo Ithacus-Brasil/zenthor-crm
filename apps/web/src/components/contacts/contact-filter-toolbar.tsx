@@ -286,7 +286,7 @@ export function ContactFilterToolbar({
             />
             <div
               aria-label={ptBR.contacts.filters.addFilter}
-              className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-4 shadow-floating"
+              className="absolute left-0 top-full z-50 mt-2 w-80 max-w-viewport-inset rounded-card border border-fio bg-branco p-4 shadow-floating"
               role="dialog"
             >
               {selectedFilter ? (
@@ -350,7 +350,7 @@ export function ContactFilterToolbar({
                   </h2>
                   {definitions.map((definition, index) => (
                     <button
-                      className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                      className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                       key={definition.key}
                       onClick={() => chooseFilter(definition)}
                       ref={index === 0 ? firstFilterButtonRef : undefined}

@@ -50,7 +50,7 @@ export function AutomationsPauseControl({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label
-        className="text-[13px] font-medium text-marinho"
+        className="text-size-label font-medium text-marinho"
         htmlFor={controlId}
       >
         {ptBR.conversations.contactPanel.pauseAutomations}

@@ -74,7 +74,7 @@ export function AiPageHeader({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-page-title">{title}</h1>
-          <p className="mt-1 text-[13px] text-texto2">{description}</p>
+          <p className="mt-1 text-size-label text-texto2">{description}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
           <div className="flex items-center gap-2 rounded-control border border-fio bg-branco px-3 py-2">
@@ -87,7 +87,7 @@ export function AiPageHeader({
               }
               size={9}
             />
-            <span className="whitespace-nowrap text-[13px] font-medium text-marinho">
+            <span className="whitespace-nowrap text-size-label font-medium text-marinho">
               {currentEnabled
                 ? ptBR.aiSettings.common.enabled
                 : ptBR.aiSettings.common.disabled}
@@ -150,5 +150,5 @@ export function AiPageHeader({
 }
 
 export function AiPageFooter({ text }: { text: string }) {
-  return <p className="text-[12px] text-texto2">{text}</p>;
+  return <p className="text-size-caption text-texto2">{text}</p>;
 }

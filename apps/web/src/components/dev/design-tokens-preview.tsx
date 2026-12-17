@@ -161,7 +161,7 @@ export function DesignTokensPreview() {
         <div className="space-y-4 rounded-card border border-fio bg-branco p-5">
           {typeScale.map((sample) => (
             <div
-              className="grid gap-2 border-b border-fio pb-3 last:border-0 last:pb-0 sm:grid-cols-[12rem_1fr]"
+              className="grid gap-2 border-b border-fio pb-3 last:border-0 last:pb-0 sm:grid-cols-ai-tokens"
               key={sample.utility}
             >
               <div>

@@ -252,7 +252,7 @@ export function SavedListDetailClient({
       <div className="overflow-hidden rounded-card border border-fio bg-branco">
         {contacts.length === 0 ? (
           <div className="flex min-h-40 items-center justify-center px-4 py-8 text-center">
-            <p className="text-[13px] text-texto2">
+            <p className="text-size-label text-texto2">
               {ptBR.contacts.savedListPage.empty}
             </p>
           </div>

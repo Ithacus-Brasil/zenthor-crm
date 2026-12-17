@@ -194,7 +194,7 @@ export function ConversationFiltersToolbar({
       <button
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="inline-flex h-8 items-center text-[12px] font-medium text-marinho hover:underline"
+        className="inline-flex h-8 items-center text-size-caption font-medium text-marinho hover:underline"
         onClick={() => {
           setIsOpen((open) => !open);
           setSelectedFilter(null);
@@ -213,7 +213,7 @@ export function ConversationFiltersToolbar({
           />
           <div
             aria-label={ptBR.conversations.addFilter}
-            className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw_-_24px)] rounded-card border border-fio bg-branco p-2 shadow-floating"
+            className="absolute left-0 top-full z-50 mt-2 w-72 max-w-viewport-inset rounded-card border border-fio bg-branco p-2 shadow-floating"
             onKeyDown={(event) => {
               if (event.key === 'Escape') setIsOpen(false);
             }}
@@ -223,7 +223,7 @@ export function ConversationFiltersToolbar({
               <div className="space-y-1">
                 <div className="flex items-center gap-1">
                   <button
-                    className="rounded-control px-2 py-1 text-[12px] text-texto2 hover:bg-fundo"
+                    className="rounded-control px-2 py-1 text-size-caption text-texto2 hover:bg-fundo"
                     onClick={() => setSelectedFilter(null)}
                     type="button"
                   >
@@ -235,7 +235,7 @@ export function ConversationFiltersToolbar({
                 </div>
                 {selectedDefinition.options.map((option) => (
                   <button
-                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                    className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                     key={option.value}
                     onClick={() =>
                       applyFilter(selectedDefinition.key, option.value)
@@ -250,7 +250,7 @@ export function ConversationFiltersToolbar({
               <div className="space-y-1">
                 {definitions.map((definition) => (
                   <button
-                    className="block w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+                    className="block w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
                     key={definition.key}
                     onClick={() => setSelectedFilter(definition.key)}
                     type="button"
@@ -292,7 +292,7 @@ export function ConversationFiltersToolbar({
         />
         <Input
           aria-label={ptBR.conversations.search}
-          className="h-9 bg-branco pl-9 text-[13px]"
+          className="h-9 bg-branco pl-9 text-size-label"
           onChange={(event) => setSearch(event.target.value)}
           placeholder={ptBR.conversations.search}
           type="search"
@@ -302,21 +302,21 @@ export function ConversationFiltersToolbar({
 
       <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 pb-0.5">
         <Chip
-          className="h-8 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-size-caption"
           onClick={() => setFocus('all')}
           selected={filters.f === 'all'}
         >
           {ptBR.conversations.all}
         </Chip>
         <Chip
-          className="h-8 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-size-caption"
           onClick={() => setFocus('unread')}
           selected={filters.f === 'unread'}
         >
           {ptBR.conversations.unread} · {unreadCount}
         </Chip>
         <Chip
-          className="h-8 shrink-0 px-2 text-[11px]"
+          className="h-8 shrink-0 px-2 text-size-caption"
           onClick={() => setFocus('mine')}
           selected={filters.f === 'mine'}
         >
@@ -324,7 +324,7 @@ export function ConversationFiltersToolbar({
         </Chip>
         {filters.inbox !== 'other' ? (
           <Chip
-            className="h-8 shrink-0 px-2 text-[11px]"
+            className="h-8 shrink-0 px-2 text-size-caption"
             onClick={() => setFocus('ai')}
             selected={filters.f === 'ai'}
           >
@@ -338,7 +338,7 @@ export function ConversationFiltersToolbar({
         {activeFilters.map(({ key, label }) => (
           <button
             aria-label={`${ptBR.conversations.removeFilter} ${label}`}
-            className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-[11px] font-medium text-marinho hover:bg-faixa"
+            className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-size-caption font-medium text-marinho hover:bg-faixa"
             key={key}
             onClick={() => removeFilter(key)}
             type="button"

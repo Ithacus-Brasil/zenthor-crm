@@ -17,13 +17,13 @@ function KpiCard({
   return (
     <article
       className={cn(
-        'rounded-card border border-fio bg-branco px-[18px] py-5',
+        'rounded-card border border-fio bg-branco px-kpi-card-inline py-5',
         className,
       )}
       data-slot="kpi-card"
       {...props}
     >
-      <p className="text-[13px] font-medium text-texto2">{label}</p>
+      <p className="text-size-label font-medium text-texto2">{label}</p>
       <p className="text-kpi text-marinho">{value}</p>
       <p className="text-meta">{comparison}</p>
     </article>

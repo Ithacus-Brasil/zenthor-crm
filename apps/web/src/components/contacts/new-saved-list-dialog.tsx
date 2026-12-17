@@ -81,7 +81,7 @@ export function NewSavedListDialog({
     >
       <DialogTrigger asChild>
         <Button
-          className="h-auto w-full justify-start px-3 py-2 text-[13px]"
+          className="h-auto w-full justify-start px-3 py-2 text-size-label"
           size="sm"
           variant="ghost"
         >
@@ -94,7 +94,7 @@ export function NewSavedListDialog({
           <DialogDescription>{labels.description}</DialogDescription>
         </DialogHeader>
         <form className="space-y-5" onSubmit={submit}>
-          <label className="block space-y-2 text-[13px] font-medium text-marinho">
+          <label className="block space-y-2 text-size-label font-medium text-marinho">
             <span>{labels.name}</span>
             <Input
               autoFocus
@@ -106,7 +106,7 @@ export function NewSavedListDialog({
             />
           </label>
           {canShare ? (
-            <label className="flex items-center gap-3 text-[13px] font-medium text-marinho">
+            <label className="flex items-center gap-3 text-size-label font-medium text-marinho">
               <Toggle
                 checked={shared}
                 onCheckedChange={setShared}

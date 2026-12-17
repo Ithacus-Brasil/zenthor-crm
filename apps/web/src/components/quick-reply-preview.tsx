@@ -18,7 +18,7 @@ export function QuickReplyPreview({
 
   return (
     <div className={className}>
-      <p className="line-clamp-2 whitespace-pre-wrap break-words text-[12px] leading-[1.4] text-texto2">
+      <p className="line-clamp-2 whitespace-pre-wrap break-words text-size-caption leading-message text-texto2">
         {resolution.previewSegments.map((segment, index) =>
           segment.unresolvedVariable ? (
             <span
@@ -33,7 +33,7 @@ export function QuickReplyPreview({
         )}
       </p>
       {resolution.unresolvedVariables.length > 0 ? (
-        <p className="mt-1 text-[10px] leading-[1.3] text-atencao">
+        <p className="mt-1 text-size-caption leading-compact text-atencao">
           {resolution.unresolvedVariables
             .map((variable) => `Sem valor para {${variable}}`)
             .join(' · ')}

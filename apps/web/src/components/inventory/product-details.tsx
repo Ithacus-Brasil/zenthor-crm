@@ -157,7 +157,7 @@ function AddVariantDialog({ productId }: { productId: string }) {
   return (
     <>
       <Button
-        className="px-0 py-0 text-[13px]"
+        className="px-0 py-0 text-size-label"
         onClick={() => setOpen(true)}
         type="button"
         variant="ghost"
@@ -433,8 +433,8 @@ function VariantStockRow({
     : null;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio py-2 last:border-b-0 xl:grid xl:grid-cols-[110px_96px_56px_minmax(0,1fr)_32px]">
-      <div className="flex min-w-0 items-center gap-2 xl:w-[110px]">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio py-2 last:border-b-0 xl:grid xl:grid-cols-product-variant-row">
+      <div className="flex min-w-0 items-center gap-2 xl:w-product-variant-label">
         <span
           aria-hidden="true"
           className={`size-3.5 shrink-0 rounded-full ${
@@ -444,7 +444,7 @@ function VariantStockRow({
             backgroundColor: variant.color_hex ?? 'var(--color-faixa)',
           }}
         />
-        <span className="min-w-0 truncate text-[14px] font-medium text-marinho">
+        <span className="min-w-0 truncate text-size-body font-medium text-marinho">
           {variant.color}
         </span>
       </div>
@@ -463,7 +463,7 @@ function VariantStockRow({
           </Button>
         ) : null}
         <span
-          className={`min-w-6 text-center text-[15px] font-semibold ${
+          className={`min-w-6 text-center text-size-card-subtitle font-semibold ${
             variant.quantity === 0 ? 'text-alerta' : 'text-marinho'
           }`}
         >
@@ -483,7 +483,7 @@ function VariantStockRow({
           </Button>
         ) : null}
       </div>
-      <span className="shrink-0 whitespace-nowrap text-meta xl:w-[56px]">
+      <span className="shrink-0 whitespace-nowrap text-meta xl:w-14">
         {formatInventoryPhotoCount(photoCount)}
       </span>
       {lastChange ? (
@@ -657,7 +657,7 @@ export function ProductDetails({
         }
       />
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-product-details">
         <div className="min-w-0 space-y-4">
           <Card className="rounded-card border-fio bg-branco p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -710,7 +710,7 @@ export function ProductDetails({
                 {specificationItems.map((item) => (
                   <div
                     key={item.label}
-                    className="flex items-start justify-between gap-3 text-[13px]"
+                    className="flex items-start justify-between gap-3 text-size-label"
                   >
                     <dt className="text-texto2">{item.label}</dt>
                     <dd className="text-right font-semibold text-marinho">
@@ -764,7 +764,7 @@ export function ProductDetails({
                 successMessage={ptBR.inventory.price.saved}
               />
             </form>
-            <div className="mt-3 flex items-start justify-between gap-3 text-[13px]">
+            <div className="mt-3 flex items-start justify-between gap-3 text-size-label">
               <span className="text-texto2">
                 {ptBR.inventory.price.condition}
               </span>
@@ -783,7 +783,7 @@ export function ProductDetails({
                   {ptBR.inventory.history.detailTitle}
                 </h2>
                 <Link
-                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-marinho hover:underline"
+                  className="inline-flex items-center gap-1 text-size-label font-semibold text-marinho hover:underline"
                   href={`/estoque/${product.id}?tab=historico`}
                 >
                   {ptBR.inventory.history.viewAll}
@@ -798,7 +798,7 @@ export function ProductDetails({
                 <div className="space-y-3">
                   {movements.slice(0, 5).map((movement) => (
                     <div key={movement.id} className="space-y-1">
-                      <p className="text-[13px] font-semibold text-marinho">
+                      <p className="text-size-label font-semibold text-marinho">
                         {movement.color}: {movement.before} → {movement.after}
                       </p>
                       <p className="text-meta">

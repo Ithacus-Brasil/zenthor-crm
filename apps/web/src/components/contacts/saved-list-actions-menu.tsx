@@ -113,7 +113,7 @@ export function SavedListActionsMenu({
           role="menu"
         >
           <button
-            className="w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo"
+            className="w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo"
             onClick={() => {
               setNextName(name);
               setDialog('rename');
@@ -126,7 +126,7 @@ export function SavedListActionsMenu({
           </button>
           {canShare || shared ? (
             <button
-              className="w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-marinho hover:bg-fundo disabled:opacity-50"
+              className="w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-fundo disabled:opacity-50"
               disabled={pending}
               onClick={toggleSharing}
               role="menuitem"
@@ -136,7 +136,7 @@ export function SavedListActionsMenu({
             </button>
           ) : null}
           <button
-            className="w-full rounded-control px-3 py-2 text-left text-[13px] font-medium text-alerta hover:bg-alerta/8"
+            className="w-full rounded-control px-3 py-2 text-left text-size-label font-medium text-alerta hover:bg-alerta/8"
             onClick={() => {
               setDialog('delete');
               setMenuOpen(false);

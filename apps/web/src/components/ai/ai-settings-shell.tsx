@@ -31,7 +31,7 @@ export function AiSettingsShell({
   updatedLabel,
 }: AiSettingsShellProps) {
   return (
-    <div className="w-full max-w-[688px] space-y-6">
+    <div className="w-full max-w-form-ai space-y-6">
       <AiPageHeader
         description={description}
         dirty={dirty}

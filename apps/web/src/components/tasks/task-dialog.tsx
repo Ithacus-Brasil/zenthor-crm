@@ -177,7 +177,7 @@ export function TaskDialog({
       confirmForm="task-dialog-form"
       confirmLabel={pending ? 'Salvando…' : 'Salvar tarefa'}
       confirmType="submit"
-      contentClassName="max-w-[560px]"
+      contentClassName="max-w-dialog-compact"
       onOpenChange={onOpenChange}
       open={open}
       scrollableBody
@@ -201,7 +201,7 @@ export function TaskDialog({
         </div>
 
         <fieldset className="space-y-2" disabled={generatedTask}>
-          <legend className="text-[13px] font-medium text-marinho">
+          <legend className="text-size-label font-medium text-marinho">
             {ptBR.tasks.type} *
           </legend>
           <SegmentedControl
@@ -312,12 +312,12 @@ export function TaskDialog({
             value={suggestedMessage}
           />
           {unknownVariables.length > 0 ? (
-            <p className="text-[12px] text-alerta">
+            <p className="text-size-caption text-alerta">
               Variáveis desconhecidas:{' '}
               {unknownVariables.map((variable) => `{${variable}}`).join(', ')}
             </p>
           ) : (
-            <p className="text-[12px] text-texto2">
+            <p className="text-size-caption text-texto2">
               Use {'{name}'}, {'{model}'}, {'{store_name}'} e {'{time}'}.
               {'{time}'}: horário da próxima visita.
             </p>

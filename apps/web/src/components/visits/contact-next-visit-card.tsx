@@ -82,31 +82,31 @@ export function ContactNextVisitCard({
   return (
     <>
       <Card className="border-fio bg-branco p-5">
-        <h2 className="text-[15px] font-semibold text-marinho">
+        <h2 className="text-size-card-subtitle font-semibold text-marinho">
           Próxima visita
         </h2>
         {visit && date ? (
           <>
             <div className="mt-4 flex items-center gap-3">
               <div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-card bg-marinho text-branco">
-                <span className="text-[11px] font-semibold uppercase">
+                <span className="text-size-caption font-semibold uppercase">
                   {date.weekday}
                 </span>
-                <span className="text-[22px] font-bold leading-7">
+                <span className="text-size-metric font-bold leading-7">
                   {date.day}
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-semibold text-marinho">
+                <p className="truncate text-size-body font-semibold text-marinho">
                   {formatAgendaTime(visit.starts_at)} · {visitHeadline(visit)}
                 </p>
-                <p className="mt-1 text-[12px] text-texto2">
+                <p className="mt-1 text-size-caption text-texto2">
                   {visit.productModel ?? 'Sem modelo'} · com{' '}
                   {visit.sellerName ?? '—'}
                 </p>
               </div>
             </div>
-            <div className="mt-4 space-y-2 border-t border-fio pt-3 text-[12px] text-texto2">
+            <div className="mt-4 space-y-2 border-t border-fio pt-3 text-size-caption text-texto2">
               <p>
                 Confirmação:{' '}
                 {confirmation
@@ -158,7 +158,9 @@ export function ContactNextVisitCard({
           </>
         ) : (
           <div className="mt-4">
-            <p className="text-[13px] text-texto2">Nenhuma visita agendada.</p>
+            <p className="text-size-label text-texto2">
+              Nenhuma visita agendada.
+            </p>
             {canSchedule ? (
               <Button
                 className="mt-3 w-full gap-2"

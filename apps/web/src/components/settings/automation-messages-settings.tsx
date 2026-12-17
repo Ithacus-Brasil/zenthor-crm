@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { InfoStrip } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -172,9 +173,11 @@ function MessageCard({
   return (
     <Card className="space-y-5 border-fio bg-branco p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold text-marinho">{title}</h2>
+        <h2 className="text-size-emphasis font-semibold text-marinho">
+          {title}
+        </h2>
         <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-marinho">
+          <span className="text-size-label font-medium text-marinho">
             {toggleLabel}
           </span>
           <Toggle
@@ -190,7 +193,7 @@ function MessageCard({
         </div>
       </div>
 
-      <div className="max-w-[260px] space-y-2">
+      <div className="max-w-input-hint space-y-2">
         <SettingsLabel htmlFor={`automation-${code}-timing`}>
           {timingLabel}
         </SettingsLabel>
@@ -242,7 +245,7 @@ function MessageCard({
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -258,17 +261,21 @@ function MessageCard({
         </p>
         <p className="text-meta text-texto2">{template.length}/1000</p>
         {!hasTemplateContent(template) ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
           </p>
         ) : null}
         {template.length > 1000 ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateTooLong}
           </p>
         ) : null}
         {unknownVariables.map((variable) => (
-          <p className="text-[12px] text-alerta" key={variable} role="alert">
+          <p
+            className="text-size-caption text-alerta"
+            key={variable}
+            role="alert"
+          >
             {ptBR.settings.automations.unknownVariable.replace(
               '{variable}',
               variable,
@@ -278,7 +285,7 @@ function MessageCard({
       </div>
 
       <div className="space-y-2">
-        <p className="text-[13px] font-medium text-marinho">
+        <p className="text-size-label font-medium text-marinho">
           {ptBR.settings.automations.preview}
         </p>
         <div className="rounded-control bg-fundo p-3">
@@ -434,9 +441,11 @@ function SuggestedMessageCard({
   return (
     <Card className="space-y-5 border-fio bg-branco p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[17px] font-semibold text-marinho">{title}</h3>
+        <h3 className="text-size-emphasis font-semibold text-marinho">
+          {title}
+        </h3>
         <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-marinho">
+          <span className="text-size-label font-medium text-marinho">
             {ptBR.settings.automations.activated}
           </span>
           <Toggle
@@ -453,7 +462,7 @@ function SuggestedMessageCard({
       </div>
 
       {hasTiming ? (
-        <div className="max-w-[260px] space-y-2">
+        <div className="max-w-input-hint space-y-2">
           <SettingsLabel htmlFor={`automation-${code}-timing`}>
             {code === 'M10'
               ? ptBR.settings.automations.m10Timing
@@ -512,7 +521,7 @@ function SuggestedMessageCard({
           </span>
           {templateVariables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -525,17 +534,21 @@ function SuggestedMessageCard({
         </div>
         <p className="text-meta text-texto2">{template.length}/1000</p>
         {!hasTemplateContent(template) ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
           </p>
         ) : null}
         {template.length > 1000 ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateTooLong}
           </p>
         ) : null}
         {unknownVariables.map((variable) => (
-          <p className="text-[12px] text-alerta" key={variable} role="alert">
+          <p
+            className="text-size-caption text-alerta"
+            key={variable}
+            role="alert"
+          >
             {ptBR.settings.automations.unknownVariable.replace(
               '{variable}',
               variable,
@@ -545,7 +558,7 @@ function SuggestedMessageCard({
       </div>
 
       <div className="space-y-2">
-        <p className="text-[13px] font-medium text-marinho">
+        <p className="text-size-label font-medium text-marinho">
           {ptBR.settings.automations.preview}
         </p>
         <div className="rounded-control bg-fundo p-3">
@@ -564,7 +577,7 @@ function SuggestedMessageCard({
       <InfoStrip>{helper}</InfoStrip>
 
       {!canEdit ? (
-        <p className="text-[13px] text-texto2" role="status">
+        <p className="text-size-label text-texto2" role="status">
           {ptBR.settings.automations.readOnly}
         </p>
       ) : null}
@@ -703,11 +716,11 @@ function FollowUpMessageCard({
   return (
     <Card className="space-y-5 border-fio bg-branco p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[17px] font-semibold text-marinho">
+        <h3 className="text-size-emphasis font-semibold text-marinho">
           {ptBR.settings.automations.m9Title}
         </h3>
         <div className="flex items-center gap-2">
-          <span className="text-[13px] font-medium text-marinho">
+          <span className="text-size-label font-medium text-marinho">
             {ptBR.settings.automations.activated}
           </span>
           <Toggle
@@ -732,8 +745,8 @@ function FollowUpMessageCard({
                 String(index + 1),
               )}
             </SettingsLabel>
-            <input
-              className="h-9 w-full rounded-control border border-fio bg-branco px-3 text-[13px] text-marinho"
+            <Input
+              className="h-9"
               disabled={!canEdit || pending}
               id={`automation-M9-day-${index + 1}`}
               max={30}
@@ -755,17 +768,17 @@ function FollowUpMessageCard({
         ))}
       </div>
       {!validDays ? (
-        <p className="text-[12px] text-alerta" role="alert">
+        <p className="text-size-caption text-alerta" role="alert">
           {ptBR.settings.automations.invalidCadenceDays}
         </p>
       ) : null}
 
-      <div className="max-w-[300px] space-y-2">
+      <div className="max-w-contact-details space-y-2">
         <SettingsLabel htmlFor="automation-auto-lost-days">
           {ptBR.settings.automations.autoLostDays}
         </SettingsLabel>
-        <input
-          className="h-9 w-full rounded-control border border-fio bg-branco px-3 text-[13px] text-marinho"
+        <Input
+          className="h-9"
           disabled={!canEdit || pending}
           id="automation-auto-lost-days"
           max={60}
@@ -780,7 +793,7 @@ function FollowUpMessageCard({
         />
       </div>
       {!validAutoLostDays ? (
-        <p className="text-[12px] text-alerta" role="alert">
+        <p className="text-size-caption text-alerta" role="alert">
           {ptBR.settings.automations.invalidAutoLostDays}
         </p>
       ) : null}
@@ -808,7 +821,7 @@ function FollowUpMessageCard({
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-[11px]"
+              className="h-8 px-2 text-size-caption"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -831,17 +844,21 @@ function FollowUpMessageCard({
           />
         </div>
         {!hasTemplateContent(template) ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateRequired}
           </p>
         ) : null}
         {template.length > 1000 ? (
-          <p className="text-[12px] text-alerta" role="alert">
+          <p className="text-size-caption text-alerta" role="alert">
             {ptBR.settings.automations.templateTooLong}
           </p>
         ) : null}
         {unknownVariables.map((variable) => (
-          <p className="text-[12px] text-alerta" key={variable} role="alert">
+          <p
+            className="text-size-caption text-alerta"
+            key={variable}
+            role="alert"
+          >
             {ptBR.settings.automations.unknownVariable.replace(
               '{variable}',
               variable,
@@ -853,7 +870,7 @@ function FollowUpMessageCard({
       <InfoStrip>{ptBR.settings.automations.m9Info}</InfoStrip>
 
       {!canEdit ? (
-        <p className="text-[13px] text-texto2" role="status">
+        <p className="text-size-label text-texto2" role="status">
           {ptBR.settings.automations.readOnly}
         </p>
       ) : null}
@@ -941,16 +958,16 @@ export function AutomationMessagesSettings({
       <Card className="space-y-4 border-fio bg-branco p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-[17px] font-semibold text-marinho">
+            <h2 className="text-size-emphasis font-semibold text-marinho">
               {ptBR.settings.automations.globalTitle}
             </h2>
-            <p className="mt-1 max-w-2xl text-[13px] text-texto2">
+            <p className="mt-1 max-w-2xl text-size-label text-texto2">
               {ptBR.settings.automations.globalDescription}
             </p>
           </div>
           {canEditGlobal ? (
             <div className="flex items-center gap-2">
-              <span className="text-[13px] font-medium text-marinho">
+              <span className="text-size-label font-medium text-marinho">
                 {ptBR.settings.automations.globalSwitch}
               </span>
               <Toggle
@@ -964,7 +981,10 @@ export function AutomationMessagesSettings({
               />
             </div>
           ) : (
-            <p className="text-[13px] font-semibold text-marinho" role="status">
+            <p
+              className="text-size-label font-semibold text-marinho"
+              role="status"
+            >
               {globalEnabled
                 ? ptBR.settings.automations.enabled
                 : ptBR.settings.automations.disabled}
@@ -1006,7 +1026,7 @@ export function AutomationMessagesSettings({
       />
       <section aria-labelledby="suggested-automation-messages">
         <h2
-          className="mb-4 text-[17px] font-semibold text-marinho"
+          className="mb-4 text-size-emphasis font-semibold text-marinho"
           id="suggested-automation-messages"
         >
           {ptBR.settings.automations.suggestedTitle}
