@@ -258,16 +258,10 @@ begin
     return new;
   end if;
 
-  if found and contact_is_demo is distinct from new.is_demo then
-    if contact_is_demo
-      and pg_catalog.current_setting('app.demo_seed', true) = 'on'
-      and (
-        auth.role() = 'service_role'
-        or session_user = 'postgres'
-      )
-    then
+  if found then
+    if contact_is_demo then
       new.is_demo := true;
-    else
+    elsif new.is_demo then
       raise exception using
         errcode = 'P0001',
         message = 'demo_flag_mismatch';

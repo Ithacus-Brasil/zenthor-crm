@@ -291,6 +291,112 @@ select public.seed_demo_data('2030-01-15 15:00:00+00'::timestamptz);
 select diag('seed counts: ' || counts::text)
 from pg_temp.demo_seed_result;
 
+create temporary table demo_rpc_probe as
+select
+  visit.id as visit_id,
+  contact.id as contact_id,
+  (
+    select stage.id
+    from public.pipeline_stages as stage
+    where stage.active
+      and stage.id is distinct from contact.stage_id
+      and stage.system_kind is distinct from 'won'::public.stage_system_kind
+      and stage.system_kind is distinct from 'lost'::public.stage_system_kind
+    order by stage.position
+    limit 1
+  ) as target_stage_id
+from public.visits as visit
+join public.contacts as contact
+  on contact.id = visit.contact_id
+join public.pipeline_stages as current_stage
+  on current_stage.id = contact.stage_id
+where contact.is_demo
+  and visit.is_demo
+  and visit.status = 'scheduled'::public.visit_status
+  and current_stage.system_kind is distinct from 'won'::public.stage_system_kind
+  and current_stage.system_kind is distinct from 'lost'::public.stage_system_kind
+order by visit.id
+limit 1;
+
+select set_config(
+  'request.jwt.claims',
+  '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000009902"}',
+  true
+);
+set local role authenticated;
+select lives_ok(
+  pg_catalog.format(
+    'select public.cancel_visit(%L::uuid, %L)',
+    (select visit_id from pg_temp.demo_rpc_probe),
+    'DEMO test cancellation'
+  ),
+  'admin can cancel a seeded demo visit'
+);
+select lives_ok(
+  pg_catalog.format(
+    'insert into public.tasks (title, type, contact_id, assignee_id, due_at) '
+    'select %L, %L::public.task_type, contact_id, %L::uuid, pg_catalog.now() '
+    'from pg_temp.demo_rpc_probe',
+    'DEMO consistency task',
+    'other',
+    '00000000-0000-0000-0000-000000009902'
+  ),
+  'admin can create a task for a seeded demo contact'
+);
+select lives_ok(
+  pg_catalog.format(
+    'select public.move_contact_stage(%L::uuid, %L::uuid)',
+    (select contact_id from pg_temp.demo_rpc_probe),
+    (select target_stage_id from pg_temp.demo_rpc_probe)
+  ),
+  'admin can move a seeded demo contact'
+);
+select is(
+  (
+    select visit.is_demo
+    from public.visits as visit
+    join pg_temp.demo_rpc_probe as probe
+      on probe.visit_id = visit.id
+  ),
+  true,
+  'cancelled demo visit remains marked as demo'
+);
+select is(
+  (
+    select task.is_demo
+    from public.tasks as task
+    join pg_temp.demo_rpc_probe as probe
+      on probe.contact_id = task.contact_id
+    where task.title = 'DEMO consistency task'
+  ),
+  true,
+  'task created for a demo contact inherits the demo flag'
+);
+select ok(
+  exists (
+    select 1
+    from public.activities as activity
+    join pg_temp.demo_rpc_probe as probe
+      on probe.contact_id = activity.contact_id
+    where activity.type = 'visit_cancelled'::public.activity_type
+      and activity.is_demo
+  ),
+  'cancel_visit marks its activity as demo'
+);
+select ok(
+  exists (
+    select 1
+    from public.activities as activity
+    join pg_temp.demo_rpc_probe as probe
+      on probe.contact_id = activity.contact_id
+    where activity.type = 'stage_changed'::public.activity_type
+      and activity.is_demo
+  ),
+  'move_contact_stage marks its activity as demo'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
 select is(
   (select (counts ->> 'contacts')::integer from pg_temp.demo_seed_result),
   40,
