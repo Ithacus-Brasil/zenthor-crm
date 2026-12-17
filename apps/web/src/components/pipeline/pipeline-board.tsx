@@ -581,6 +581,7 @@ export function PipelineBoard({
                     conversationId={card.conversation?.id}
                     currentStageId={card.stageId}
                     draggable={!isMoving}
+                    isDemo={card.isDemo}
                     key={card.id}
                     model={card.model}
                     name={card.name}
@@ -675,6 +676,7 @@ export function PipelineBoard({
                   contactId={card.id}
                   conversationId={card.conversation?.id}
                   key={card.id}
+                  isDemo={card.isDemo}
                   model={card.model}
                   name={card.name}
                   source={card.sourceLabel}

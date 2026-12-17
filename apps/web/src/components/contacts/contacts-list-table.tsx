@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { LinkRow } from '@/components/ui/link-row';
 import {
   Table,
@@ -21,6 +22,7 @@ export type ContactsListTableRow = {
   assignee: string;
   city: string;
   id: string;
+  isDemo?: boolean;
   lastInteraction: string;
   model: string;
   name: string;
@@ -178,11 +180,12 @@ export function ContactsListTable({
                 </TableCell>
                 <TableCell className="w-36 truncate">
                   <Link
-                    className="block truncate font-semibold text-marinho hover:underline"
+                    className="flex min-w-0 items-center gap-2 font-semibold text-marinho hover:underline"
                     href={`/contatos/${contact.id}`}
                     title={contact.name}
                   >
-                    {contact.name}
+                    <span className="truncate">{contact.name}</span>
+                    {contact.isDemo ? <DemoBadge /> : null}
                   </Link>
                 </TableCell>
                 <TableCell className="w-28 truncate" title={contact.phone}>

@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Toggle } from '@/components/ui/toggle';
 import { Tag } from '@/components/ui/tag';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
@@ -699,23 +700,28 @@ export function DashboardPanel({
     data.months.find(({ value }) => value === data.month)?.label ?? data.month;
   const extras = formatExtras(data);
 
+  function dashboardHref(period: DashboardPeriod, month: string) {
+    const params = new URLSearchParams({ periodo: period, mes: month });
+    if (!data.includeDemo) params.set('demo', '0');
+    return `/painel?${params.toString()}`;
+  }
+
   function updatePeriod(period: string) {
     if (!['hoje', 'semana', 'mes'].includes(period)) return;
-    router.push(
-      `/painel?${new URLSearchParams({
-        periodo: period as DashboardPeriod,
-        mes: data.month,
-      }).toString()}`,
-    );
+    router.push(dashboardHref(period as DashboardPeriod, data.month));
   }
 
   function updateMonth(month: string) {
-    router.push(
-      `/painel?${new URLSearchParams({
-        periodo: 'mes',
-        mes: month,
-      }).toString()}`,
-    );
+    router.push(dashboardHref('mes', month));
+  }
+
+  function updateDemo(includeDemo: boolean) {
+    const params = new URLSearchParams({
+      periodo: data.period,
+      mes: data.month,
+    });
+    if (!includeDemo) params.set('demo', '0');
+    router.push(`/painel?${params.toString()}`);
   }
 
   return (
@@ -750,6 +756,18 @@ export function DashboardPanel({
               ))}
             </SelectContent>
           </Select>
+          {data.hasDemoData ? (
+            <label className="flex items-center gap-2 text-meta text-texto2">
+              <span id="dashboard-include-demo-label">
+                {ptBR.dashboard.includeDemo}
+              </span>
+              <Toggle
+                aria-labelledby="dashboard-include-demo-label"
+                checked={data.includeDemo}
+                onCheckedChange={updateDemo}
+              />
+            </label>
+          ) : null}
         </div>
       </header>
 

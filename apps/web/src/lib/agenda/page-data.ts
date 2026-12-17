@@ -17,6 +17,7 @@ export type AgendaContact = {
   assigneeUserId: string | null;
   assigneeName?: string | null;
   conversationId: string | null;
+  isDemo?: boolean;
   id: string;
   modelInterestId: string | null;
   name: string | null;
@@ -299,7 +300,9 @@ export async function loadAgendaPageData(
       queryInBatches(contactIds, (ids) =>
         supabase
           .from('contacts')
-          .select('id, name, phone_e164, model_interest_id, assignee_user_id')
+          .select(
+            'id, name, phone_e164, model_interest_id, assignee_user_id, is_demo',
+          )
           .in('id', ids),
       ),
       queryInBatches(sellerIds, (ids) =>
@@ -346,6 +349,7 @@ export async function loadAgendaPageData(
         phone: contact.phone_e164,
         modelInterestId: contact.model_interest_id,
         assigneeUserId: contact.assignee_user_id,
+        isDemo: contact.is_demo,
         conversationId: conversationsByContact.get(contact.id) ?? null,
       },
     ]),
@@ -420,7 +424,9 @@ export async function loadNextScheduledVisit(
   ] = await Promise.all([
     supabase
       .from('contacts')
-      .select('id, name, phone_e164, model_interest_id, assignee_user_id')
+      .select(
+        'id, name, phone_e164, model_interest_id, assignee_user_id, is_demo',
+      )
       .eq('id', contactId)
       .maybeSingle(),
     supabase
@@ -465,6 +471,7 @@ export async function loadNextScheduledVisit(
           phone: contactResult.data.phone_e164,
           modelInterestId: contactResult.data.model_interest_id,
           assigneeUserId: contactResult.data.assignee_user_id,
+          isDemo: contactResult.data.is_demo,
           conversationId: conversationResult.data?.id ?? null,
         }
       : null,

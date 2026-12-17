@@ -28,6 +28,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Chip } from '@/components/ui/chip';
 import { Tag } from '@/components/ui/tag';
 import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
@@ -827,6 +828,7 @@ export function ContactRecord({
   ].filter(Boolean);
   const dialogContact: PipelineCardData = {
     id: contact.id,
+    isDemo: contact.is_demo,
     name: contactName,
     phone: contact.phone_e164,
     stageId: contact.stage_id ?? '',
@@ -881,8 +883,9 @@ export function ContactRecord({
         <div className="flex min-w-0 flex-1 items-start gap-4">
           <Avatar className="text-base" name={contactName} size={64} />
           <div className="min-w-0">
-            <h1 className="break-words text-2xl font-bold text-marinho">
+            <h1 className="flex flex-wrap items-center gap-2 break-words text-2xl font-bold text-marinho">
               {contactName}
+              {contact.is_demo ? <DemoBadge /> : null}
             </h1>
             <p className="mt-1 text-[13px] text-texto2">{meta.join(' · ')}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">

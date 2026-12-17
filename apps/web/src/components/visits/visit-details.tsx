@@ -11,6 +11,7 @@ import {
   markVisitNoShowAction,
 } from '@/app/(app)/agenda/actions';
 import { Button } from '@/components/ui/button';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
 import { Tag } from '@/components/ui/tag';
@@ -200,13 +201,14 @@ export function VisitDetails({
           <div className="flex flex-wrap items-center justify-between gap-3">
             {visit.contact ? (
               <Link
-                className="text-[15px] font-semibold text-marinho underline-offset-2 hover:underline"
+                className="flex items-center gap-2 text-[15px] font-semibold text-marinho underline-offset-2 hover:underline"
                 href={`/contatos/${visit.contact.id}`}
               >
                 {contactName}
+                {visit.contact.isDemo ? <DemoBadge /> : null}
               </Link>
             ) : (
-              <p className="text-[15px] font-semibold text-marinho">
+              <p className="flex items-center gap-2 text-[15px] font-semibold text-marinho">
                 {contactName}
               </p>
             )}

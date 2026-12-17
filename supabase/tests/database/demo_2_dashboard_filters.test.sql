@@ -2,6 +2,7 @@ begin;
 
 select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select set_config('app.demo_seed', 'on', true);
 
 insert into auth.users (
   id,
@@ -34,6 +35,8 @@ values (
   timestamptz '2098-11-15 12:00:00+00',
   true
 );
+
+select set_config('app.demo_seed', 'off', true);
 
 insert into public.ai_usage_events (
   created_at,

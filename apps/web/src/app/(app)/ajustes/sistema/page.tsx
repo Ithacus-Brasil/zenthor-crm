@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/app/page-header';
+import { DemoDataCard } from '@/components/settings/demo-data-card';
 import { SystemMonitorPanel } from '@/components/settings/system-monitor-panel';
 import { requireAccess } from '@/lib/auth/require-access';
+import { parseDemoDataCounts } from '@/lib/demo-data';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { canAccessSettingsTab } from '@/lib/settings/navigation';
 import { parseSystemStatus } from '@/lib/settings/system-status';
@@ -15,8 +17,19 @@ export default async function SystemSettingsPage() {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('system_status');
-  const status = error ? null : parseSystemStatus(data);
+  const [statusResult, demoCountsResult] = await Promise.all([
+    supabase.rpc('system_status'),
+    user.roleKey === 'admin'
+      ? supabase.rpc('demo_data_counts')
+      : Promise.resolve(null),
+  ]);
+  const status = statusResult.error
+    ? null
+    : parseSystemStatus(statusResult.data);
+  const demoCounts =
+    demoCountsResult && !demoCountsResult.error
+      ? parseDemoDataCounts(demoCountsResult.data)
+      : null;
 
   return (
     <div className="w-full space-y-6">
@@ -24,6 +37,9 @@ export default async function SystemSettingsPage() {
         subtitle={ptBR.settings.system.description}
         title={ptBR.settings.system.title}
       />
+      {user.roleKey === 'admin' ? (
+        <DemoDataCard counts={demoCounts} loadError={demoCounts === null} />
+      ) : null}
       {status ? (
         <SystemMonitorPanel status={status} />
       ) : (

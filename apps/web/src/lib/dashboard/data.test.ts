@@ -82,6 +82,7 @@ function crmCostsSummary() {
 describe('dashboard period ranges', () => {
   it('defaults to the current São Paulo month', () => {
     expect(parseDashboardState({}, now)).toMatchObject({
+      includeDemo: true,
       period: 'mes',
       month: '2026-12',
     });
@@ -96,6 +97,11 @@ describe('dashboard period ranges', () => {
       from: '2026-12-15',
       to: '2026-12-15',
     });
+  });
+
+  it('excludes demo data only when the URL explicitly sets demo=0', () => {
+    expect(parseDashboardState({ demo: '0' }, now).includeDemo).toBe(false);
+    expect(parseDashboardState({ demo: '1' }, now).includeDemo).toBe(true);
   });
 
   it('uses Monday through Sunday for the week containing today', () => {
@@ -170,6 +176,10 @@ describe('loadDashboardPageData', () => {
       .mockResolvedValueOnce({
         data: dashboardMetrics('2026-02-01', '2026-02-28', 19),
         error: null,
+      })
+      .mockResolvedValueOnce({
+        data: true,
+        error: null,
       });
     const maybeSingle = vi.fn().mockResolvedValue({
       data: { id: '00000000-0000-4000-8000-000000000401' },
@@ -189,8 +199,23 @@ describe('loadDashboardPageData', () => {
     );
 
     expect(rpc.mock.calls).toEqual([
-      ['dashboard_metrics', { p_from: '2026-03-01', p_to: '2026-03-31' }],
-      ['dashboard_metrics', { p_from: '2026-02-01', p_to: '2026-02-28' }],
+      [
+        'dashboard_metrics',
+        {
+          p_from: '2026-03-01',
+          p_to: '2026-03-31',
+          p_include_demo: true,
+        },
+      ],
+      [
+        'dashboard_metrics',
+        {
+          p_from: '2026-02-01',
+          p_to: '2026-02-28',
+          p_include_demo: true,
+        },
+      ],
+      ['has_demo_data'],
     ]);
     expect(data.metrics.leads).toEqual({ count: 12, previous_count: 19 });
     expect(data.canManageCosts).toBe(false);
@@ -209,7 +234,8 @@ describe('loadDashboardPageData', () => {
         data: dashboardMetrics('2026-12-01', '2026-12-31', 20),
         error: null,
       })
-      .mockResolvedValueOnce({ data: costs, error: null });
+      .mockResolvedValueOnce({ data: costs, error: null })
+      .mockResolvedValueOnce({ data: true, error: null });
     const maybeSingle = vi.fn().mockResolvedValue({
       data: { id: '00000000-0000-4000-8000-000000000401' },
       error: null,
@@ -230,9 +256,65 @@ describe('loadDashboardPageData', () => {
 
     expect(rpc).toHaveBeenCalledWith('crm_costs_summary', {
       p_month: '2026-12-01',
+      p_include_demo: true,
     });
     expect(data.canManageCosts).toBe(true);
     expect(data.costs).toEqual(costs);
+  });
+
+  it('passes demo=0 through metrics and CRM costs RPCs', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-12-01', '2026-12-31', 0),
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: dashboardMetrics('2026-11-01', '2026-11-30', 0),
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: crmCostsSummary(), error: null })
+      .mockResolvedValueOnce({ data: true, error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: '00000000-0000-4000-8000-000000000401' },
+      error: null,
+    });
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq }));
+    const supabase = {
+      rpc,
+      from: vi.fn(() => ({ select })),
+    } as unknown as SupabaseClient<Database>;
+
+    const data = await loadDashboardPageData(
+      supabase,
+      { demo: '0', periodo: 'mes', mes: '2026-12' },
+      now,
+      true,
+    );
+
+    expect(rpc.mock.calls).toEqual([
+      [
+        'dashboard_metrics',
+        {
+          p_from: '2026-12-01',
+          p_to: '2026-12-31',
+          p_include_demo: false,
+        },
+      ],
+      [
+        'dashboard_metrics',
+        {
+          p_from: '2026-11-01',
+          p_to: '2026-11-30',
+          p_include_demo: false,
+        },
+      ],
+      ['crm_costs_summary', { p_month: '2026-12-01', p_include_demo: false }],
+      ['has_demo_data'],
+    ]);
+    expect(data.includeDemo).toBe(false);
+    expect(data.hasDemoData).toBe(true);
   });
 });
 

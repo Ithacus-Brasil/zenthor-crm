@@ -34,6 +34,7 @@ type ContactForCard = Pick<
   | 'source_type'
   | 'source_detail_id'
   | 'model_interest_id'
+  | 'is_demo'
   | 'lost_reason_id'
   | 'lost_at'
 >;
@@ -41,6 +42,7 @@ type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
 
 export type PipelineCardData = {
   id: string;
+  isDemo?: boolean;
   name: string;
   phone: string | null;
   stageId: string;
@@ -348,6 +350,7 @@ export async function loadPipelineData(
 
     return {
       id: contact.id,
+      isDemo: contact.is_demo,
       name:
         contact.name?.trim() ||
         (contact.phone_e164

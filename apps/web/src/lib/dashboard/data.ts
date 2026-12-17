@@ -18,6 +18,7 @@ export type DashboardMonthOption = {
 };
 
 export type DashboardSearchParams = {
+  demo?: string | string[];
   mes?: string | string[];
   periodo?: string | string[];
 };
@@ -151,6 +152,7 @@ export const crmCostsSummarySchema = z.object({
 export type CrmCostsSummary = z.infer<typeof crmCostsSummarySchema>;
 
 export type DashboardState = {
+  includeDemo: boolean;
   period: DashboardPeriod;
   month: string;
   months: DashboardMonthOption[];
@@ -218,6 +220,7 @@ export function parseDashboardState(
         ? requestedMonth
         : currentMonth,
     months,
+    includeDemo: firstParam(params.demo) !== '0',
   };
 }
 
@@ -326,21 +329,25 @@ export async function loadDashboardPageData(
     previousMonthResult,
     lostStageResult,
     costsResult,
+    hasDemoResult,
   ] = await Promise.all([
     supabase.rpc('dashboard_metrics', {
       p_from: range.from,
       p_to: range.to,
+      p_include_demo: state.includeDemo,
     }),
     state.period === 'mes'
       ? Promise.resolve(null)
       : supabase.rpc('dashboard_metrics', {
           p_from: monthRange.from,
           p_to: monthRange.to,
+          p_include_demo: state.includeDemo,
         }),
     previousMonthRange
       ? supabase.rpc('dashboard_metrics', {
           p_from: previousMonthRange.from,
           p_to: previousMonthRange.to,
+          p_include_demo: state.includeDemo,
         })
       : Promise.resolve(null),
     supabase
@@ -351,14 +358,19 @@ export async function loadDashboardPageData(
     canManageCosts
       ? supabase.rpc('crm_costs_summary', {
           p_month: `${state.month}-01`,
+          p_include_demo: state.includeDemo,
         })
       : Promise.resolve(null),
+    supabase.rpc('has_demo_data'),
   ]);
 
   if (periodResult.error || !periodResult.data) {
     throw new Error(ptBR.dashboard.loadError);
   }
   if (lostStageResult.error) {
+    throw new Error(ptBR.dashboard.loadError);
+  }
+  if (hasDemoResult.error) {
     throw new Error(ptBR.dashboard.loadError);
   }
   if (
@@ -402,6 +414,8 @@ export async function loadDashboardPageData(
     monthRange,
     forecastTiming: getDashboardForecastTiming(state.month, now),
     currentMonth: zonedDayKey(now).slice(0, 7),
+    hasDemoData: hasDemoResult.data === true,
+    includeDemo: state.includeDemo,
     metrics,
     forecastMetrics,
     canManageCosts,

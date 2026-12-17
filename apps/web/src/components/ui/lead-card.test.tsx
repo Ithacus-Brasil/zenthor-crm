@@ -3,6 +3,7 @@
 import { cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import { LeadCard } from './lead-card';
 
 afterEach(() => {
@@ -10,6 +11,12 @@ afterEach(() => {
 });
 
 describe('LeadCard', () => {
+  it('marks demo contacts beside their names', () => {
+    render(<LeadCard isDemo name="Ana Costa" />);
+
+    expect(screen.getByLabelText(ptBR.demoBadge.ariaLabel)).toBeTruthy();
+  });
+
   it('renders the AI avatar, unread count, next action, and stalled chip', () => {
     render(
       <LeadCard

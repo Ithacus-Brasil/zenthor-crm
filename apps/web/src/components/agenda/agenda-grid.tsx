@@ -4,6 +4,7 @@ import { formatPhoneBR, TIMEZONE, zonedLocalDayKey } from '@zenthor/core';
 import { openingWindow } from '@zenthor/core';
 import { CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import {
   agendaMinuteOfDay,
   buildMonthDays,
@@ -253,8 +254,9 @@ function GridDayColumn({
             }}
             type="button"
           >
-            <span className="truncate text-[13px] font-bold">
-              {visitName(visit)}
+            <span className="flex min-w-0 items-center gap-2 text-[13px] font-bold">
+              <span className="truncate">{visitName(visit)}</span>
+              {visit.contact?.isDemo ? <DemoBadge /> : null}
             </span>
             <span className="truncate text-[12px]">
               {formatAgendaTime(visit.starts_at)}

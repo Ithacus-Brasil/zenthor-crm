@@ -32,6 +32,7 @@ import {
 import NextImage from 'next/image';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/avatar';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Tag } from '@/components/ui/tag';
@@ -890,8 +891,9 @@ export function ConversationThread({
       <header className="relative flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
         <Avatar name={name} size={40} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-semibold text-marinho">
-            {name}
+          <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-marinho">
+            <span className="truncate">{name}</span>
+            {contact?.is_demo ? <DemoBadge /> : null}
           </h2>
           <p
             className={`truncate text-[12px] ${

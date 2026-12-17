@@ -14,6 +14,7 @@ import { SavedListFilterEditor } from '@/components/contacts/saved-list-filter-e
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { LinkRow } from '@/components/ui/link-row';
 import { TablePagination } from '@/components/ui/table-pagination';
 import {
@@ -335,11 +336,12 @@ export function SavedListDetailClient({
                     </TableCell>
                     <TableCell className="w-36 truncate">
                       <Link
-                        className="block truncate font-semibold text-marinho hover:underline"
+                        className="flex min-w-0 items-center gap-2 font-semibold text-marinho hover:underline"
                         href={`/contatos/${contact.id}`}
                         title={name}
                       >
-                        {name}
+                        <span className="truncate">{name}</span>
+                        {contact.is_demo ? <DemoBadge /> : null}
                       </Link>
                     </TableCell>
                     <TableCell

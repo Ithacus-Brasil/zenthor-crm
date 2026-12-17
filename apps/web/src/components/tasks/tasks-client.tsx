@@ -21,6 +21,7 @@ import { VisitDetails } from '@/components/visits/visit-details';
 import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { InfoStrip } from '@/components/ui/modal';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Tag } from '@/components/ui/tag';
@@ -122,6 +123,7 @@ function lostContact(task: TaskPageTask): PipelineCardData | null {
   const contact = task.contact;
   return {
     id: contact.id,
+    isDemo: contact.isDemo,
     name: contact.name ?? contact.phone ?? 'Contato',
     phone: contact.phone,
     stageId: contact.stageId ?? '',
@@ -219,6 +221,9 @@ function TaskRow({
           ) : null}
           <span className="min-w-0 truncate">
             {contactLabel(task) ?? 'Sem contato'}
+          </span>
+          {task.contact?.isDemo ? <DemoBadge /> : null}
+          <span className="min-w-0 truncate">
             {task.contact?.modelName
               ? ` · ${
                   task.origin === 'recovery'
@@ -437,8 +442,9 @@ function VisitRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Tag>Visita agendada</Tag>
-          <p className="truncate text-[14px] font-semibold text-marinho">
-            Visita: {contactName}
+          <p className="flex min-w-0 items-center gap-2 text-[14px] font-semibold text-marinho">
+            <span className="truncate">Visita: {contactName}</span>
+            {visit.contact?.isDemo ? <DemoBadge /> : null}
           </p>
         </div>
         <p className="mt-1 truncate text-[12px] text-texto2">
@@ -624,10 +630,11 @@ function TaskDetailsPanel({
                   <dd className="text-right font-medium text-marinho">
                     {task.contact ? (
                       <Link
-                        className="underline underline-offset-2"
+                        className="inline-flex items-center gap-2 underline underline-offset-2"
                         href={`/contatos/${task.contact_id}`}
                       >
                         {contactLabel(task) ?? 'Contato restrito'}
+                        {task.contact.isDemo ? <DemoBadge /> : null}
                       </Link>
                     ) : (
                       <span>Contato restrito</span>
@@ -790,9 +797,10 @@ function BackInStockDetailsPanel({
           return (
             <li className="space-y-2 py-3" key={task.id}>
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-medium text-marinho">
+                <p className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-marinho">
                   {contactLabel(task) ??
                     ptBR.tasks.backInStock.restrictedContact}
+                  {task.contact?.isDemo ? <DemoBadge /> : null}
                 </p>
                 {task.contact?.phone ? (
                   <p className="text-[12px] text-texto2">

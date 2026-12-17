@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test-utils';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import UiGalleryPage from './page';
 
 const mocks = vi.hoisted(() => ({
@@ -89,5 +90,6 @@ describe('/dev/ui', () => {
     ]) {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
+    expect(screen.getByLabelText(ptBR.demoBadge.ariaLabel)).toBeTruthy();
   });
 });

@@ -394,6 +394,7 @@ export default async function ContactsPage({
       assignee,
       city: contact.city ?? ptBR.contacts.unknown,
       id: contact.id,
+      isDemo: contact.is_demo,
       lastInteraction,
       model: product ? productLabel(product) : ptBR.contacts.unknown,
       name,

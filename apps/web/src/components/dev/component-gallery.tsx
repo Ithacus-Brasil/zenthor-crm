@@ -24,6 +24,7 @@ import { SidebarItem } from '@/components/app/sidebar-item';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import {
   Card,
   CardContent,
@@ -697,12 +698,15 @@ function TagGallery() {
 
   return (
     <GallerySection id="gallery-tag" title="Tag · §2.5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <StateCard label="Etapa">
           <Tag>Em negociação</Tag>
         </StateCard>
         <StateCard label="Aviso">
           <Tag className="bg-alerta/8 text-alerta">5 dias parado</Tag>
+        </StateCard>
+        <StateCard label={ptBR.settings.system.demoData.title}>
+          <DemoBadge />
         </StateCard>
         <StateCard label="Chip selecionável">
           <Chip

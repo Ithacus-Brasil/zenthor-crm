@@ -5,6 +5,7 @@ import { formatPhoneBR } from '@zenthor/core';
 import { Bot, Camera, FileText, MapPin, Mic, Video } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Avatar } from '@/components/ui/avatar';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Tag } from '@/components/ui/tag';
 import { formatConversationTime } from '@/lib/conversations/time';
 import { isContactTyping } from '@/lib/conversations/typing';
@@ -95,8 +96,9 @@ export function ConversationList({
               />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex min-w-0 items-center justify-between gap-2">
-                  <span className="truncate text-[14px] font-semibold text-marinho">
-                    {name}
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-semibold text-marinho">
+                    <span className="truncate">{name}</span>
+                    {conversation.contact?.is_demo ? <DemoBadge /> : null}
                   </span>
                   <time className="shrink-0 text-meta">
                     {formatConversationTime(conversation.last_message_at)}

@@ -2718,14 +2718,17 @@ export type Database = {
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
-      crm_costs_summary: { Args: { p_month: string }; Returns: Json };
+      crm_costs_summary: {
+        Args: { p_include_demo?: boolean; p_month: string };
+        Returns: Json;
+      };
       current_deployment_environment: {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
       current_role_key: { Args: Record<PropertyKey, never>; Returns: string };
       dashboard_metrics: {
-        Args: { p_from: string; p_to: string };
+        Args: { p_from: string; p_include_demo?: boolean; p_to: string };
         Returns: Json;
       };
       demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -2811,6 +2814,7 @@ export type Database = {
           transition_message_id: string;
         }[];
       };
+      has_demo_data: { Args: Record<PropertyKey, never>; Returns: boolean };
       has_permission: { Args: { p: string }; Returns: boolean };
       ingest_inbound_message: {
         Args: { p_channel_id: string; p_import?: boolean; p_message: Json };

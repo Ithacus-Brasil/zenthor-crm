@@ -1,4 +1,8 @@
 export const ptBR = {
+  demoBadge: {
+    ariaLabel: 'Dado de demonstração',
+    label: 'DEMO',
+  },
   nav: {
     conversas: 'Conversas',
     pipeline: 'Pipeline',
@@ -93,6 +97,7 @@ export const ptBR = {
   },
   dashboard: {
     loadError: 'Não foi possível carregar os indicadores do painel.',
+    includeDemo: 'Incluir dados de demonstração',
     comparison: {
       today: 'em relação a ontem',
       week: 'em relação à semana anterior',
@@ -498,6 +503,42 @@ export const ptBR = {
       title: 'Sistema',
       description:
         'Acompanhe o servidor de mensagens, a conexão do WhatsApp e a fila de tarefas.',
+      demoData: {
+        title: 'Dados de demonstração',
+        description:
+          'Consulte os registros de demonstração marcados no sistema.',
+        total: 'Total',
+        empty: 'Nenhum dado de demonstração.',
+        remove: 'Remover dados de demonstração',
+        modalTitle: 'Remover dados de demonstração',
+        modalInfo:
+          'Somente registros marcados como dados de demonstração serão removidos. Esta ação não pode ser desfeita.',
+        confirmLabel: 'Digite REMOVER para confirmar',
+        confirmPlaceholder: 'Digite REMOVER',
+        confirm: 'Remover dados de demonstração',
+        removing: 'Removendo…',
+        confirmationRequired: 'Digite REMOVER para continuar.',
+        permissionError:
+          'Somente administradores podem remover dados de demonstração.',
+        loadError: 'Não foi possível carregar os dados de demonstração.',
+        removeError: 'Não foi possível remover os dados de demonstração.',
+        removed: (count: number) =>
+          `${count} registros de demonstração removidos.`,
+        tables: {
+          contacts: 'Contatos',
+          conversations: 'Conversas',
+          messages: 'Mensagens',
+          activities: 'Atividades',
+          sales: 'Vendas',
+          visits: 'Visitas',
+          tasks: 'Tarefas',
+          scheduled_messages: 'Mensagens agendadas',
+          cadence_runs: 'Execuções de cadência',
+          notifications: 'Notificações',
+          ai_usage_events: 'Eventos de uso da IA',
+          ai_turns: 'Turnos da IA',
+        },
+      },
       loadError: 'Não foi possível carregar o status do sistema.',
       activeAlerts: 'Alertas ativos',
       whatsappAlertTitle: 'WhatsApp desconectado há mais de 5 minutos',

@@ -9,6 +9,7 @@ import {
 import type { DragEvent } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Tag } from '@/components/ui/tag';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ type LeadCardProps = {
   conversationId?: string | null;
   currentStageId?: string;
   draggable?: boolean;
+  isDemo?: boolean;
   model?: string | null;
   name: string;
   nextAction?: string;
@@ -52,6 +54,7 @@ function LeadCard({
   conversationId,
   currentStageId,
   draggable = false,
+  isDemo = false,
   model,
   name,
   nextAction,
@@ -85,7 +88,10 @@ function LeadCard({
           hasAvatar && 'pr-[26px]',
         )}
       >
-        <h3 className="min-w-0 truncate text-label">{name}</h3>
+        <h3 className="flex min-w-0 items-center gap-2 text-label">
+          <span className="truncate">{name}</span>
+          {isDemo ? <DemoBadge /> : null}
+        </h3>
       </header>
       {model || source ? (
         <div className="mt-2 flex min-w-0 items-center gap-2">

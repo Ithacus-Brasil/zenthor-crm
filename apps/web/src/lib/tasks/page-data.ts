@@ -18,6 +18,7 @@ type TaskRow = Database['public']['Tables']['tasks']['Row'];
 
 export type TaskContactDetails = {
   id: string;
+  isDemo?: boolean;
   name: string | null;
   phone: string | null;
   modelId: string | null;
@@ -103,6 +104,7 @@ type ContactRow = Pick<
   | 'assignee_kind'
   | 'assignee_user_id'
   | 'opt_out'
+  | 'is_demo'
 >;
 
 type ProfileRow = Pick<
@@ -122,6 +124,7 @@ function contactDetails(
   if (!contact) return null;
   return {
     id: contact.id,
+    isDemo: contact.is_demo,
     name: contact.name,
     phone: contact.phone_e164,
     modelId: contact.model_interest_id,
@@ -343,7 +346,7 @@ export async function loadTaskPageData(
       supabase
         .from('contacts')
         .select(
-          'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, lost_at, assignee_kind, assignee_user_id, opt_out',
+          'id, name, phone_e164, model_interest_id, stage_id, stage_entered_at, lost_at, assignee_kind, assignee_user_id, opt_out, is_demo',
         )
         .in('id', ids),
     ),

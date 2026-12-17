@@ -10,6 +10,7 @@ import { WonDialog } from '@/components/pipeline/won-dialog';
 import { VisitDetails } from '@/components/visits/visit-details';
 import { VisitDialog } from '@/components/visits/visit-dialog';
 import { Avatar } from '@/components/ui/avatar';
+import { DemoBadge } from '@/components/ui/demo-badge';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -422,6 +423,7 @@ export function ContactPanel({
   const isLost = contact.stage?.system_kind === 'lost';
   const pipelineContact: PipelineCardData = {
     id: contact.id,
+    isDemo: contact.is_demo,
     name,
     phone: contact.phone_e164,
     stageId: contact.stage_id ?? '',
@@ -456,8 +458,9 @@ export function ContactPanel({
         <div className="flex items-center gap-3">
           <Avatar className="text-[15px]" name={name} size={48} />
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-[18px] font-semibold text-marinho">
+            <h2 className="flex flex-wrap items-center gap-2 break-words text-[18px] font-semibold text-marinho">
               {name}
+              {contact.is_demo ? <DemoBadge /> : null}
             </h2>
             <p className="mt-1 text-[12px] text-texto2">
               {[

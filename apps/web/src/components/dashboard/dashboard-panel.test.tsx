@@ -9,6 +9,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ptBR } from '@/lib/i18n/pt-BR';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CrmCostsSummary, DashboardMetrics } from '@/lib/dashboard/data';
 import { DashboardPanel } from './dashboard-panel';
@@ -17,6 +19,11 @@ const mocks = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
   saveMonthlyTargetAction: vi.fn(),
 }));
+
+Object.defineProperty(Element.prototype, 'scrollIntoView', {
+  configurable: true,
+  value: vi.fn(),
+});
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: ComponentProps<'a'>) => (
@@ -110,7 +117,10 @@ const metrics: DashboardMetrics = {
   },
 };
 
-function dashboardData(overrides: Partial<DashboardMetrics> = {}) {
+function dashboardData(
+  overrides: Partial<DashboardMetrics> = {},
+  options: { hasDemoData?: boolean; includeDemo?: boolean } = {},
+) {
   const currentMetrics = { ...metrics, ...overrides };
 
   return {
@@ -128,6 +138,8 @@ function dashboardData(overrides: Partial<DashboardMetrics> = {}) {
     forecastMetrics: currentMetrics,
     canManageCosts: false,
     costs: null,
+    hasDemoData: options.hasDemoData ?? false,
+    includeDemo: options.includeDemo ?? true,
     lostStageId: '00000000-0000-4000-8000-000000000401',
   } satisfies ComponentProps<typeof DashboardPanel>['data'];
 }
@@ -210,6 +222,63 @@ describe('DashboardPanel', () => {
       screen.getByText(/Primeira resposta: mediana 4 min · média 9 min/),
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Custos do CRM' })).toBeNull();
+  });
+
+  it('shows the demo toggle only when data exists and preserves the URL filter', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('switch', { name: ptBR.dashboard.includeDemo }),
+    ).toBeNull();
+
+    rerender(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({}, { hasDemoData: true })}
+      />,
+    );
+
+    const toggle = screen.getByRole('switch', {
+      name: ptBR.dashboard.includeDemo,
+    });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await user.click(toggle);
+    expect(mocks.router.push).toHaveBeenLastCalledWith(
+      '/painel?periodo=mes&mes=2026-12&demo=0',
+    );
+
+    rerender(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({}, { hasDemoData: true, includeDemo: false })}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('radio', { name: ptBR.dashboard.periods.week }),
+    );
+    expect(mocks.router.push).toHaveBeenLastCalledWith(
+      '/painel?periodo=semana&mes=2026-12&demo=0',
+    );
+
+    await user.click(
+      screen.getByRole('combobox', { name: ptBR.dashboard.monthSelect }),
+    );
+    await user.click(
+      await screen.findByRole('option', { name: 'Novembro de 2026' }),
+    );
+    expect(mocks.router.push).toHaveBeenLastCalledWith(
+      '/painel?periodo=mes&mes=2026-11&demo=0',
+    );
   });
 
   it('renders the admin CRM costs card with design-case values', () => {
