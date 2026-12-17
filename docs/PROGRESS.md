@@ -92,7 +92,7 @@ Section 1 is complete; the remaining UI review work is §2.
 6. [x] UI-2a — §2.1 login and §2.6 user menu.
 7. [x] UI-2b — §2.2 Contatos list.
 8. [x] §2.3 Novo contato and Novo modelo.
-9. §2 Estoque.
+9. [x] UI-2d — §2.4 Estoque list.
 10. §2 Ajustes navigation, WhatsApp, and Loja.
 11. §2 Usuários.
 12. §2 etapas, motivos, etiquetas, and origens.
