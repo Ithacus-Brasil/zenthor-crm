@@ -11,7 +11,6 @@ import {
   settingsRecordIdSchema,
   sourceDetailSchema,
   sourceTypeSchema,
-  stageMoveDirectionSchema,
   tagSchema,
 } from '@/lib/settings/schemas';
 import { createClient } from '@/lib/supabase/server';
@@ -26,11 +25,6 @@ async function checkPermission(permission: string, message: string) {
   }
 
   return { user, error: null };
-}
-
-function getFormString(formData: FormData, name: string) {
-  const value = formData.get(name);
-  return typeof value === 'string' ? value : '';
 }
 
 function getFirstIssue(
@@ -227,11 +221,9 @@ export async function deletePipelineStageAction(
   return { ok: true };
 }
 
-export async function movePipelineStageAction(
+export async function reorderPipelineStagesAction(
   phase: string,
-  stageId: string,
-  _previousState: SettingsActionState,
-  formData: FormData,
+  ids: string[],
 ): Promise<SettingsActionState> {
   const { error: permissionError } = await checkPermission(
     'stages.edit',
@@ -243,12 +235,20 @@ export async function movePipelineStageAction(
   }
 
   const phaseResult = pipelinePhaseSchema.safeParse(phase);
-  const idResult = settingsRecordIdSchema.safeParse(stageId);
-  const directionResult = stageMoveDirectionSchema.safeParse(
-    getFormString(formData, 'direction'),
-  );
 
-  if (!phaseResult.success || !idResult.success || !directionResult.success) {
+  if (!phaseResult.success) {
+    return {
+      error: getFirstIssue(
+        phaseResult.error,
+        ptBR.settings.validation.invalidPipelinePhase,
+      ),
+    };
+  }
+
+  if (
+    !Array.isArray(ids) ||
+    ids.some((id) => !settingsRecordIdSchema.safeParse(id).success)
+  ) {
     return {
       error: ptBR.settings.pipeline.stageOrderError,
     };
@@ -257,35 +257,21 @@ export async function movePipelineStageAction(
   const supabase = await createClient();
   const { data: stages, error: stagesError } = await supabase
     .from('pipeline_stages')
-    .select('id, position')
-    .eq('phase', phaseResult.data)
-    .order('position');
+    .select('id')
+    .eq('phase', phaseResult.data);
 
-  if (stagesError) {
+  if (stagesError || !stages) {
     return { error: ptBR.settings.pipeline.stageOrderError };
   }
 
-  const currentIndex = stages.findIndex(({ id }) => id === idResult.data);
-  const nextIndex = currentIndex + (directionResult.data === 'up' ? -1 : 1);
-
-  if (currentIndex < 0) {
+  const requestedIds = new Set(ids);
+  if (
+    ids.length !== stages.length ||
+    requestedIds.size !== ids.length ||
+    stages.some(({ id }) => !requestedIds.has(id))
+  ) {
     return { error: ptBR.settings.pipeline.stageOrderError };
   }
-
-  if (nextIndex < 0 || nextIndex >= stages.length) {
-    return { ok: true };
-  }
-
-  const ids = stages.map(({ id }) => id);
-  const currentStageId = ids[currentIndex];
-  const nextStageId = ids[nextIndex];
-
-  if (!currentStageId || !nextStageId) {
-    return { error: ptBR.settings.pipeline.stageOrderError };
-  }
-
-  ids[currentIndex] = nextStageId;
-  ids[nextIndex] = currentStageId;
 
   const { error } = await supabase.rpc('reorder_pipeline_stages', {
     p_phase: phaseResult.data,

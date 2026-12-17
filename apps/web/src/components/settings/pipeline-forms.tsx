@@ -1,6 +1,25 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import type { Announcements, DragEndEvent } from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { MoreHorizontal, GripVertical } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -8,22 +27,22 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { SettingsLabel as Label } from '@/components/settings/settings-label';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { InlineAddRow } from '@/components/settings/inline-add-row';
+import { InlineEditInput } from '@/components/settings/inline-edit-input';
+import { Modal } from '@/components/ui/modal';
 import { Tag } from '@/components/ui/tag';
 import {
   addPipelineStageAction,
   deletePipelineStageAction,
-  movePipelineStageAction,
+  reorderPipelineStagesAction,
   saveAutoLostDaysAction,
   setPipelineStageActiveAction,
   updatePipelineStageAction,
 } from '@/app/(app)/ajustes/pipeline-actions';
-import { SettingsActionMessage } from '@/components/settings/settings-action-message';
-import { useFormAction } from '@/components/forms/use-form-action';
 import type { PipelinePhase } from '@/lib/settings/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type PipelineStage = {
   id: string;
@@ -34,229 +53,314 @@ type PipelineStage = {
   active: boolean;
 };
 
-function PipelineStageRow({
-  stage,
-  phase,
-  index,
-  stageCount,
+const screenReaderInstructions = {
+  draggable: ptBR.settings.pipeline.dragInstructions,
+};
+
+function StageRow({
+  busy,
   editable,
+  stage,
 }: {
-  stage: PipelineStage;
-  phase: PipelinePhase;
-  index: number;
-  stageCount: number;
+  busy: boolean;
   editable: boolean;
+  stage: PipelineStage;
 }) {
-  const [renameState, renameOnSubmit, renamePending] = useFormAction(
-    updatePipelineStageAction.bind(null, stage.id),
-  );
-  const [activeState, activeOnSubmit, activePending] = useFormAction(
-    setPipelineStageActiveAction.bind(null, stage.id),
-  );
-  const [deleteState, deleteOnSubmit, deletePending] = useFormAction(
-    deletePipelineStageAction.bind(null, stage.id),
-  );
-  const [moveState, moveOnSubmit, movePending] = useFormAction(
-    movePipelineStageAction.bind(null, phase, stage.id),
-  );
+  const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const {
+    attributes,
+    isDragging,
+    listeners,
+    setActivatorNodeRef,
+    setNodeRef,
+    transform,
+    transition,
+  } = useSortable({
+    disabled: !editable || busy,
+    id: stage.id,
+  });
+
+  function saveName(value: string) {
+    const formData = new FormData();
+    formData.set('name', value);
+    return updatePipelineStageAction(stage.id, null, formData);
+  }
+
+  function updateActive() {
+    const formData = new FormData();
+    formData.set('active', String(!stage.active));
+    startTransition(async () => {
+      const result = await setPipelineStageActiveAction(
+        stage.id,
+        null,
+        formData,
+      );
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      notify.success(ptBR.settings.inlineEdit.saved);
+      router.refresh();
+    });
+  }
+
+  function deleteStage() {
+    startTransition(async () => {
+      const result = await deletePipelineStageAction(
+        stage.id,
+        null,
+        new FormData(),
+      );
+      if (result?.error) {
+        notify.error(result.error);
+        return;
+      }
+
+      setDeleteOpen(false);
+      notify.success(ptBR.settings.pipeline.stageDeleted);
+      router.refresh();
+    });
+  }
 
   return (
-    <li className="rounded-card border border-fio bg-branco p-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <form
-          className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-end"
-          method="post"
-          onSubmit={renameOnSubmit}
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Label htmlFor={`stage-name-${stage.id}`}>
-              {ptBR.settings.pipeline.stageName}
-            </Label>
-            <Input
-              defaultValue={stage.name}
-              disabled={!editable}
-              id={`stage-name-${stage.id}`}
-              name="name"
-              required
-              type="text"
-            />
-          </div>
-          {editable ? (
-            <Button disabled={renamePending} type="submit" variant="secondary">
-              {ptBR.settings.pipeline.saveStage}
-            </Button>
-          ) : null}
-          {stage.system_kind ? (
-            <Tag className="bg-faixa text-marinho">
-              {ptBR.settings.pipeline.system}
-            </Tag>
-          ) : null}
-        </form>
-        <div className="flex flex-wrap items-center gap-3">
-          <Tag
-            className={
-              stage.active ? 'bg-verde/8 text-verde' : 'bg-faixa text-texto2'
-            }
+    <>
+      <li
+        className={`flex min-h-13 items-center gap-3 px-6 py-1 ${
+          stage.active ? '' : 'opacity-60'
+        } ${isDragging ? 'z-10' : ''}`}
+        data-sortable-id={stage.id}
+        ref={setNodeRef}
+        style={{
+          transform: CSS.Transform.toString(transform),
+          transition,
+        }}
+      >
+        {editable ? (
+          <button
+            {...attributes}
+            {...listeners}
+            aria-label={ptBR.settings.pipeline.reorderLabel(stage.name)}
+            className="shrink-0 cursor-grab text-texto2 focus-visible:outline-none focus-visible:shadow-focus active:cursor-grabbing"
+            disabled={busy}
+            ref={setActivatorNodeRef}
+            type="button"
           >
-            {stage.active
-              ? ptBR.settings.pipeline.active
-              : ptBR.settings.users.inactive}
-          </Tag>
-          {editable ? (
-            <>
-              {!stage.system_kind ? (
-                <form
-                  className="flex items-center gap-2"
-                  method="post"
-                  onSubmit={activeOnSubmit}
-                >
-                  <Checkbox
-                    defaultChecked={stage.active}
-                    id={`stage-active-${stage.id}`}
-                    name="active"
-                    value="true"
-                  />
-                  <Label htmlFor={`stage-active-${stage.id}`}>
-                    {ptBR.settings.pipeline.active}
-                  </Label>
-                  <Button
-                    disabled={activePending}
-                    size="sm"
-                    type="submit"
-                    variant="secondary"
-                  >
-                    {ptBR.settings.pipeline.saveStage}
-                  </Button>
-                </form>
-              ) : null}
-              {!stage.system_kind ? (
-                <form method="post" onSubmit={deleteOnSubmit}>
-                  <Button
-                    disabled={deletePending}
-                    size="sm"
-                    type="submit"
-                    className="text-alerta"
-                    variant="secondary"
-                  >
-                    {ptBR.settings.pipeline.deleteStage}
-                  </Button>
-                </form>
-              ) : null}
-              <div className="flex gap-1">
-                <form method="post" onSubmit={moveOnSubmit}>
-                  <input name="direction" type="hidden" value="up" />
-                  <Button
-                    aria-label={`${ptBR.settings.pipeline.moveUp}: ${stage.name}`}
-                    disabled={movePending || index === 0}
-                    size="sm"
-                    type="submit"
-                    variant="secondary"
-                  >
-                    ↑
-                  </Button>
-                </form>
-                <form method="post" onSubmit={moveOnSubmit}>
-                  <input name="direction" type="hidden" value="down" />
-                  <Button
-                    aria-label={`${ptBR.settings.pipeline.moveDown}: ${stage.name}`}
-                    disabled={movePending || index === stageCount - 1}
-                    size="sm"
-                    type="submit"
-                    variant="secondary"
-                  >
-                    ↓
-                  </Button>
-                </form>
-              </div>
-            </>
+            <GripVertical aria-hidden="true" size={16} />
+          </button>
+        ) : (
+          <GripVertical
+            aria-hidden="true"
+            className="shrink-0 text-texto2"
+            size={16}
+          />
+        )}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <InlineEditInput
+            className="min-w-0 flex-1"
+            disabled={!editable || busy || pending}
+            invalidMessage={ptBR.settings.validation.stageNameRequired}
+            label={ptBR.settings.pipeline.stageName}
+            name="name"
+            onSave={saveName}
+            value={stage.name}
+          />
+          {stage.system_kind ? (
+            <Tag className="shrink-0">{ptBR.settings.pipeline.system}</Tag>
+          ) : null}
+          {!stage.active ? (
+            <Tag className="shrink-0">{ptBR.settings.pipeline.inactive}</Tag>
           ) : null}
         </div>
-      </div>
-      <div className="mt-2 space-y-1">
-        <SettingsActionMessage
-          state={renameState}
-          successMessage={ptBR.settings.pipeline.stageSaved}
-        />
-        <SettingsActionMessage
-          state={activeState}
-          successMessage={ptBR.settings.pipeline.saved}
-        />
-        <SettingsActionMessage
-          state={deleteState}
-          successMessage={ptBR.settings.pipeline.stageDeleted}
-        />
-        <SettingsActionMessage
-          state={moveState}
-          successMessage={ptBR.settings.pipeline.stageReordered}
-        />
-      </div>
-    </li>
+        {editable ? (
+          <div className="flex w-8 shrink-0 justify-end">
+            <DropdownMenu
+              label={ptBR.settings.listActions.actionsFor(stage.name)}
+              trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+              triggerRef={triggerRef}
+            >
+              <DropdownMenuItem onClick={updateActive}>
+                {stage.active
+                  ? ptBR.settings.listActions.deactivate
+                  : ptBR.settings.listActions.activate}
+              </DropdownMenuItem>
+              {!stage.system_kind ? (
+                <DropdownMenuItem
+                  destructive
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  {ptBR.settings.listActions.delete}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenu>
+          </div>
+        ) : null}
+      </li>
+      {editable && !stage.system_kind ? (
+        <Modal
+          confirmDisabled={pending}
+          confirmLabel={ptBR.settings.listActions.delete}
+          confirmVariant="destructive-solid"
+          onConfirm={deleteStage}
+          onOpenChange={setDeleteOpen}
+          open={deleteOpen}
+          returnFocusRef={triggerRef}
+          subtitle={`${stage.name} será excluída.`}
+          title={ptBR.settings.pipeline.deleteTitle}
+        >
+          <p className="text-body text-texto">
+            {ptBR.settings.pipeline.deleteConfirm}
+          </p>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
 function PipelineStageSection({
+  editable,
   phase,
   stages,
-  editable,
 }: {
+  editable: boolean;
   phase: PipelinePhase;
   stages: PipelineStage[];
-  editable: boolean;
 }) {
-  const [state, onSubmit, pending] = useFormAction(
-    addPipelineStageAction.bind(null, phase),
-    { resetOnSuccess: true },
+  const router = useRouter();
+  const [items, setItems] = useState(stages);
+  const [pending, startTransition] = useTransition();
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
+
+  useEffect(() => {
+    setItems(stages);
+  }, [stages]);
+
+  const announcements: Announcements = {
+    onDragStart({ active }) {
+      const stage = items.find((item) => item.id === active.id);
+      return stage ? ptBR.settings.pipeline.dragLifted(stage.name) : undefined;
+    },
+    onDragOver({ active, over }) {
+      if (!over) return undefined;
+      const stage = items.find((item) => item.id === active.id);
+      const position = items.findIndex((item) => item.id === over.id) + 1;
+      return stage
+        ? ptBR.settings.pipeline.dragMoved(stage.name, position, items.length)
+        : undefined;
+    },
+    onDragEnd({ active, over }) {
+      const stage = items.find((item) => item.id === active.id);
+      const position = over
+        ? items.findIndex((item) => item.id === over.id) + 1
+        : items.findIndex((item) => item.id === active.id) + 1;
+      return stage
+        ? ptBR.settings.pipeline.dragDropped(stage.name, position)
+        : undefined;
+    },
+    onDragCancel({ active }) {
+      const stage = items.find((item) => item.id === active.id);
+      return stage
+        ? ptBR.settings.pipeline.dragCancelled(stage.name)
+        : undefined;
+    },
+  };
+
+  function reorder(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id || pending) return;
+
+    const oldIndex = items.findIndex((item) => item.id === active.id);
+    const newIndex = items.findIndex((item) => item.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+
+    const previousItems = items;
+    const nextItems = arrayMove(items, oldIndex, newIndex);
+    setItems(nextItems);
+    startTransition(async () => {
+      try {
+        const result = await reorderPipelineStagesAction(
+          phase,
+          nextItems.map(({ id }) => id),
+        );
+        if (result?.error) {
+          setItems(previousItems);
+          notify.error(result.error);
+          return;
+        }
+
+        notify.success(ptBR.settings.pipeline.stageReordered);
+        router.refresh();
+      } catch {
+        setItems(previousItems);
+        notify.error(ptBR.settings.pipeline.stageOrderError);
+      }
+    });
+  }
+
   const title =
     phase === 'presales'
       ? ptBR.settings.pipeline.presales
       : ptBR.settings.pipeline.sales;
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-[15px] font-semibold leading-[1.35] text-marinho">
-        {title}
-      </h2>
-      {stages.length > 0 ? (
-        <ol className="space-y-3">
-          {stages.map((stage, index) => (
-            <PipelineStageRow
-              editable={editable}
-              index={index}
-              key={JSON.stringify(stage)}
-              phase={phase}
-              stage={stage}
-              stageCount={stages.length}
-            />
-          ))}
-        </ol>
-      ) : (
-        <p className="text-sm text-texto2">{ptBR.settings.pipeline.noStages}</p>
-      )}
-      {editable ? (
-        <form
-          className="flex flex-col gap-3 sm:flex-row sm:items-end"
-          method="post"
-          onSubmit={onSubmit}
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <DndContext
+          accessibility={{ announcements, screenReaderInstructions }}
+          collisionDetection={closestCenter}
+          onDragEnd={reorder}
+          sensors={sensors}
         >
-          <div className="flex flex-1 flex-col gap-2">
-            <Label htmlFor={`new-stage-${phase}`}>
-              {ptBR.settings.pipeline.stageName}
-            </Label>
-            <Input id={`new-stage-${phase}`} name="name" required type="text" />
-          </div>
-          <Button disabled={pending} type="submit">
-            {ptBR.settings.pipeline.addStage}
-          </Button>
-          <div className="sm:col-span-2">
-            <SettingsActionMessage
-              state={state}
-              successMessage={ptBR.settings.pipeline.stageSaved}
+          <SortableContext
+            disabled={!editable || pending}
+            items={items.map(({ id }) => id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ol className="divide-y divide-fio border-y border-fio">
+              {items.map((stage) => (
+                <StageRow
+                  busy={pending}
+                  editable={editable}
+                  key={stage.id}
+                  stage={stage}
+                />
+              ))}
+              {items.length === 0 ? (
+                <li className="px-6 py-4 text-body text-texto2">
+                  {ptBR.settings.pipeline.noStages}
+                </li>
+              ) : null}
+            </ol>
+          </SortableContext>
+        </DndContext>
+        {editable ? (
+          <div className="px-6 py-2">
+            <InlineAddRow
+              addLabel={ptBR.settings.pipeline.addStage}
+              errorMessage={ptBR.settings.pipeline.stageError}
+              label={ptBR.settings.pipeline.stageName}
+              onAdd={(value) => {
+                const formData = new FormData();
+                formData.set('name', value);
+                return addPipelineStageAction(phase, null, formData);
+              }}
+              successMessage={ptBR.settings.pipeline.stageAdded}
             />
           </div>
-        </form>
-      ) : null}
-    </section>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -267,10 +371,14 @@ function AutoLostDaysCard({
   autoLostDays: number;
   editable: boolean;
 }) {
-  const [state, onSubmit, pending] = useFormAction(saveAutoLostDaysAction);
+  function saveDays(value: string) {
+    const formData = new FormData();
+    formData.set('auto_lost_days', value);
+    return saveAutoLostDaysAction(null, formData);
+  }
 
   return (
-    <Card className="rounded-card border-fio bg-branco">
+    <Card>
       <CardHeader>
         <CardTitle>{ptBR.settings.pipeline.autoLost}</CardTitle>
         <CardDescription>
@@ -281,36 +389,20 @@ function AutoLostDaysCard({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form
-          className="flex flex-col gap-4 sm:flex-row sm:items-end"
-          method="post"
-          onSubmit={onSubmit}
-        >
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="auto-lost-days">
-              {ptBR.settings.pipeline.autoLostDays}
-            </Label>
-            <Input
-              defaultValue={autoLostDays}
-              disabled={!editable}
-              id="auto-lost-days"
-              max={90}
-              min={1}
-              name="auto_lost_days"
-              required
-              type="number"
-            />
-          </div>
-          {editable ? (
-            <Button disabled={pending} type="submit">
-              {ptBR.settings.pipeline.saveSettings}
-            </Button>
-          ) : null}
-          <SettingsActionMessage
-            state={state}
-            successMessage={ptBR.settings.pipeline.saved}
+        <div className="max-w-xs">
+          <InlineEditInput
+            disabled={!editable}
+            invalidMessage={ptBR.settings.validation.autoLostDaysInvalid}
+            label={ptBR.settings.pipeline.autoLostDays}
+            max={90}
+            min={1}
+            name="auto_lost_days"
+            onSave={saveDays}
+            suffix="dias"
+            type="number"
+            value={autoLostDays}
           />
-        </form>
+        </div>
       </CardContent>
     </Card>
   );
@@ -331,7 +423,7 @@ export function PipelineSettings({
   const salesStages = stages.filter((stage) => stage.phase === 'sales');
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <AutoLostDaysCard
         autoLostDays={autoLostDays}
         editable={canEditSettings}
@@ -339,11 +431,13 @@ export function PipelineSettings({
       />
       <PipelineStageSection
         editable={canEditStages}
+        key="presales"
         phase="presales"
         stages={presalesStages}
       />
       <PipelineStageSection
         editable={canEditStages}
+        key="sales"
         phase="sales"
         stages={salesStages}
       />

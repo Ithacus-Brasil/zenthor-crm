@@ -233,11 +233,6 @@ export const activeStatusSchema = objectInput.pipe(
   }),
 );
 
-export const stageMoveDirectionSchema = z.custom<'up' | 'down'>(
-  (value): value is 'up' | 'down' => value === 'up' || value === 'down',
-  { message: validation.invalidDirection },
-);
-
 export const autoLostDaysSchema = objectInput.pipe(
   z.object({
     auto_lost_days: integerField(1, 90, validation.autoLostDaysInvalid),
