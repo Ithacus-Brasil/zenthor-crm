@@ -577,13 +577,15 @@ export function PipelineBoard({
                   variant="secondary"
                 >
                   {ptBR.pipeline.filtersButton}
-                  <span
-                    aria-label={ptBR.pipeline.activeFiltersCount}
-                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
-                    data-testid="pipeline-active-filter-count"
-                  >
-                    {activeFilterCount}
-                  </span>
+                  {activeFilterCount > 0 ? (
+                    <span
+                      aria-label={ptBR.pipeline.activeFiltersCount}
+                      className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
+                      data-testid="pipeline-active-filter-count"
+                    >
+                      {activeFilterCount}
+                    </span>
+                  ) : null}
                 </Button>
                 {filtersOpen ? (
                   <div

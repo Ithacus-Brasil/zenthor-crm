@@ -281,7 +281,7 @@ describe('PipelineBoard', () => {
         left: 0,
         toJSON: () => ({}),
       }) as DOMRect;
-    renderBoard({
+    const { rerender } = renderBoard({
       ...data,
       canViewAll: true,
       filters: { responsavel: 'user-1', origem: 'seeds' },
@@ -312,6 +312,16 @@ describe('PipelineBoard', () => {
       screen.getByRole('dialog', { name: 'Filtros do pipeline' }),
     ).not.toBeNull();
     expect(screen.getByRole('combobox', { name: 'Origem' })).not.toBeNull();
+
+    rerender(
+      boardElement({
+        ...data,
+        canViewAll: true,
+        filters: {},
+        profileOptions: [{ id: 'user-1', full_name: 'Ana Costa' }],
+      }),
+    );
+    expect(screen.queryByTestId('pipeline-active-filter-count')).toBeNull();
 
     rowWidth = 812;
     Object.defineProperty(row, 'clientWidth', {
