@@ -3,7 +3,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
-import { addTagAction } from '@/app/(app)/ajustes/pipeline-actions';
+import {
+  addTagAction,
+  updateTagAction,
+} from '@/app/(app)/ajustes/pipeline-actions';
 import { tagSchema } from '@/lib/settings/schemas';
 import tagPalette from '@/lib/tags/tag-palette.json';
 import { TagsForm } from './tags-forms';
@@ -114,6 +117,40 @@ describe('TagsForm', () => {
       ).every((checked) => checked === 'false'),
     ).toBe(true);
     expect(container.querySelector('input[type="color"]')).toBeNull();
+  });
+
+  it('matches lowercase stored colors and saves the palette value when renaming', async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateTagAction).mockResolvedValue({ ok: true });
+    render(
+      <TagsForm
+        tags={[
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            name: 'Cliente',
+            color: '#369a46',
+          },
+        ]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Ações para Cliente' }),
+    );
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+
+    expect(
+      screen.getByRole('radio', { name: 'Verde' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    const nameInput = screen.getByRole('textbox', { name: 'Nome' });
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Cliente atualizado');
+    await user.click(screen.getByRole('button', { name: 'Salvar etiqueta' }));
+
+    await waitFor(() => expect(updateTagAction).toHaveBeenCalledOnce());
+    const formData = vi.mocked(updateTagAction).mock.calls[0]?.[2];
+    expect(formData?.get('name')).toBe('Cliente atualizado');
+    expect(formData?.get('color')).toBe('#369A46');
   });
 
   it('accepts every preset color in the existing tag schema', () => {

@@ -66,8 +66,9 @@ function ColorRadioGroup({
   selectedColor: string | null;
 }) {
   const swatchRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const normalizedSelectedColor = selectedColor?.toUpperCase();
   const selectedIndex = tagPalette.findIndex(
-    ({ value }) => value === selectedColor,
+    ({ value }) => value.toUpperCase() === normalizedSelectedColor,
   );
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -103,7 +104,9 @@ function ColorRadioGroup({
     >
       {tagPalette.map((color, index) => (
         <button
-          aria-checked={selectedColor === color.value}
+          aria-checked={
+            selectedColor?.toUpperCase() === color.value.toUpperCase()
+          }
           aria-label={color.name}
           className={`size-6 shrink-0 rounded-full border border-fio focus-visible:outline-none focus-visible:shadow-focus ${
             selectedColor === color.value
@@ -343,7 +346,11 @@ export function TagsForm({
   const [adding, setAdding] = useState(false);
 
   function initialColor(color: string) {
-    return tagPalette.some((item) => item.value === color) ? color : null;
+    const normalizedColor = color.toUpperCase();
+    return (
+      tagPalette.find((item) => item.value.toUpperCase() === normalizedColor)
+        ?.value ?? null
+    );
   }
 
   return (
