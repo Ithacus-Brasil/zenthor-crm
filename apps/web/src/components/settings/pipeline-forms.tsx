@@ -182,11 +182,13 @@ function StageRow({
               trigger={<MoreHorizontal aria-hidden="true" size={16} />}
               triggerRef={triggerRef}
             >
-              <DropdownMenuItem onClick={updateActive}>
-                {stage.active
-                  ? ptBR.settings.listActions.deactivate
-                  : ptBR.settings.listActions.activate}
-              </DropdownMenuItem>
+              {(!stage.system_kind || !stage.active) && (
+                <DropdownMenuItem onClick={updateActive}>
+                  {stage.active
+                    ? ptBR.settings.listActions.deactivate
+                    : ptBR.settings.listActions.activate}
+                </DropdownMenuItem>
+              )}
               {!stage.system_kind ? (
                 <DropdownMenuItem
                   destructive

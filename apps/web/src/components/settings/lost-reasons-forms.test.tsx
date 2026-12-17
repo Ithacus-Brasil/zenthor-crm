@@ -112,7 +112,22 @@ describe('LostReasonsForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ações para Preço' }));
 
-    expect(screen.getByRole('menuitem', { name: 'Desativar' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
+  });
+
+  it('lets an inactive system reason be activated', async () => {
+    const user = userEvent.setup();
+    render(
+      <LostReasonsForm
+        reasons={[{ ...reason, active: false, system_kind: 'system' }]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ações para Preço' }));
+
+    expect(screen.getByRole('menuitem', { name: 'Ativar' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
   });
 });

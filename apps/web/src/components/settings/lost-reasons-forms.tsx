@@ -179,11 +179,13 @@ function LostReasonRow({
               trigger={<MoreHorizontal aria-hidden="true" size={16} />}
               triggerRef={triggerRef}
             >
-              <DropdownMenuItem onClick={updateActive}>
-                {reason.active
-                  ? ptBR.settings.listActions.deactivate
-                  : ptBR.settings.listActions.activate}
-              </DropdownMenuItem>
+              {(!reason.system_kind || !reason.active) && (
+                <DropdownMenuItem onClick={updateActive}>
+                  {reason.active
+                    ? ptBR.settings.listActions.deactivate
+                    : ptBR.settings.listActions.activate}
+                </DropdownMenuItem>
+              )}
               {!reason.system_kind ? (
                 <DropdownMenuItem
                   destructive

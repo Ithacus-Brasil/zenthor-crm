@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { cleanup, render, screen, waitFor } from '@/test-utils';
 import { PipelineSettings } from './pipeline-forms';
 import { reorderPipelineStagesAction } from '@/app/(app)/ajustes/pipeline-actions';
@@ -87,6 +88,45 @@ afterEach(() => {
 });
 
 describe('PipelineSettings sortable stages', () => {
+  it('does not offer deactivation or deletion for an active system stage', async () => {
+    const user = userEvent.setup();
+    render(
+      <PipelineSettings
+        autoLostDays={7}
+        canEditSettings
+        canEditStages
+        stages={[{ ...stages[0]!, system_kind: 'system' }]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Ações para Novo lead' }),
+    );
+
+    expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
+  });
+
+  it('lets an inactive system stage be activated', async () => {
+    const user = userEvent.setup();
+    render(
+      <PipelineSettings
+        autoLostDays={7}
+        canEditSettings
+        canEditStages
+        stages={[{ ...stages[0]!, active: false, system_kind: 'system' }]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Ações para Novo lead' }),
+    );
+
+    expect(screen.getByRole('menuitem', { name: 'Ativar' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
+  });
+
   it('submits the keyboard-reordered order', async () => {
     vi.mocked(reorderPipelineStagesAction).mockResolvedValue({ ok: true });
     const { container } = render(
