@@ -8,23 +8,36 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import type {
+  ComponentProps,
+  FocusEvent,
+  KeyboardEvent,
+  RefObject,
+  ReactNode,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type DropdownMenuProps = {
   children: ReactNode;
   label: string;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   trigger: ReactNode;
 };
 
 const DropdownMenuCloseContext = createContext<() => void>(() => undefined);
 
-function DropdownMenu({ children, label, trigger }: DropdownMenuProps) {
+function DropdownMenu({
+  children,
+  label,
+  trigger,
+  triggerRef: externalTriggerRef,
+}: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const localTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const triggerRef = externalTriggerRef ?? localTriggerRef;
   const contentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -43,6 +56,19 @@ function DropdownMenu({ children, label, trigger }: DropdownMenuProps) {
 
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [open]);
+
+  function onRootBlur(event: FocusEvent<HTMLDivElement>) {
+    const nextTarget = event.relatedTarget;
+
+    if (
+      nextTarget === null ||
+      !(nextTarget instanceof Node) ||
+      (!rootRef.current?.contains(nextTarget) &&
+        !triggerRef.current?.contains(nextTarget))
+    ) {
+      setOpen(false);
+    }
+  }
 
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(
@@ -79,7 +105,7 @@ function DropdownMenu({ children, label, trigger }: DropdownMenuProps) {
   }
 
   return (
-    <div className="relative inline-flex" ref={rootRef}>
+    <div className="relative inline-flex" onBlur={onRootBlur} ref={rootRef}>
       <Button
         aria-controls={menuId}
         aria-expanded={open}

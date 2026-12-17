@@ -52,4 +52,59 @@ describe('DropdownMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it('closes when Tab moves focus out of the open menu', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <>
+        <DropdownMenu
+          label="Ações para Ana"
+          trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+        >
+          <DropdownMenuItem>Desativar</DropdownMenuItem>
+        </DropdownMenu>
+        <button type="button">Depois</button>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ações para Ana' }));
+    await user.tab();
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Depois' }),
+    );
+  });
+
+  it('closes when focus moves from one menu to another trigger', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <>
+        <DropdownMenu
+          label="Ações para Ana"
+          trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+        >
+          <DropdownMenuItem>Desativar</DropdownMenuItem>
+        </DropdownMenu>
+        <DropdownMenu
+          label="Ações para Bruno"
+          trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+        >
+          <DropdownMenuItem>Reativar</DropdownMenuItem>
+        </DropdownMenu>
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Ações para Ana' }));
+    expect(screen.getByRole('menu', { name: 'Ações para Ana' })).toBeTruthy();
+    const nextTrigger = screen.getByRole('button', {
+      name: 'Ações para Bruno',
+    });
+    await user.tab();
+
+    expect(document.activeElement).toBe(nextTrigger);
+    expect(screen.queryByRole('menu', { name: 'Ações para Ana' })).toBeNull();
+  });
 });
