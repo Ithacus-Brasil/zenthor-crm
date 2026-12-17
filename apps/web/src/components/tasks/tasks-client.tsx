@@ -913,7 +913,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     rowsBySection.today.length === 0 &&
     rowsBySection.upcoming.length === 0 &&
     data.visits.length === 0;
-  const hasActiveFilters = searchParams.has('escopo');
+  const hasActiveFilters = searchParams.get('escopo') === 'todas';
 
   const updateQuery = useCallback(
     (values: { escopo?: string | null; tarefa?: string | null }) => {

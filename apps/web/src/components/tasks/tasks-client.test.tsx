@@ -184,29 +184,42 @@ afterEach(() => {
 });
 
 describe('TasksClient', () => {
-  it('shows the no-tasks state and opens the existing task dialog', async () => {
+  it.each(['', '?escopo=minhas'])(
+    'shows the no-tasks state for the default scope (%s)',
+    async (search) => {
+      const user = userEvent.setup();
+      navigation.search = search;
+      render(<TasksClient data={makeData({ tasks: [], visits: [] })} />);
+
+      expect(
+        screen.getByRole('heading', { name: 'Nada para hoje' }),
+      ).not.toBeNull();
+      expect(
+        screen.getByText('Nenhuma tarefa pendente. Bom trabalho!'),
+      ).not.toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Limpar filtros' }),
+      ).toBeNull();
+
+      const emptyState = screen.getByRole('heading', {
+        name: 'Nada para hoje',
+      }).parentElement;
+      await user.click(
+        emptyState!.querySelector('button') as HTMLButtonElement,
+      );
+
+      expect(screen.getByTestId('task-dialog').textContent).toBe('Nova tarefa');
+    },
+  );
+
+  it('shows the filtered no-results state for Todas with a clear-filters action', async () => {
     const user = userEvent.setup();
-    render(<TasksClient data={makeData({ tasks: [], visits: [] })} />);
-
-    expect(
-      screen.getByRole('heading', { name: 'Nada para hoje' }),
-    ).not.toBeNull();
-    expect(
-      screen.getByText('Nenhuma tarefa pendente. Bom trabalho!'),
-    ).not.toBeNull();
-
-    const emptyState = screen.getByRole('heading', {
-      name: 'Nada para hoje',
-    }).parentElement;
-    await user.click(emptyState!.querySelector('button') as HTMLButtonElement);
-
-    expect(screen.getByTestId('task-dialog').textContent).toBe('Nova tarefa');
-  });
-
-  it('shows the filtered no-results state with a clear-filters action', async () => {
-    const user = userEvent.setup();
-    navigation.search = '?escopo=minhas';
-    render(<TasksClient data={makeData({ tasks: [], visits: [] })} />);
+    navigation.search = '?escopo=todas';
+    render(
+      <TasksClient
+        data={makeData({ scope: 'todas', tasks: [], visits: [] })}
+      />,
+    );
 
     expect(
       screen.getByRole('heading', { name: 'Nenhuma tarefa encontrada' }),
