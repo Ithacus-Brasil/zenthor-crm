@@ -210,8 +210,16 @@ describe('AgendaGrid time bounds', () => {
     expect(onSchedule).not.toHaveBeenCalled();
     const openSlot = tuesday?.querySelector(
       'button[aria-label="Agendar visita 10h"]',
-    );
+    ) as HTMLButtonElement | null;
+    const adjacentSlot = tuesday?.querySelector(
+      'button[aria-label="Agendar visita 10h30"]',
+    ) as HTMLButtonElement | null;
     expect(openSlot).not.toBeNull();
+    expect(adjacentSlot).not.toBeNull();
+    expect(
+      Number.parseFloat(openSlot!.style.top) +
+        Number.parseFloat(openSlot!.style.height),
+    ).toBe(Number.parseFloat(adjacentSlot!.style.top));
     fireEvent.click(openSlot!);
     expect(onSchedule).toHaveBeenCalledWith('2026-12-15', '10:00');
   });

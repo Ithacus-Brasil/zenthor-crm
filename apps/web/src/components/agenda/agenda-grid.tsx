@@ -214,10 +214,10 @@ function GridDayColumn({
         return (
           <button
             aria-label={`Agendar visita ${formatAgendaTime(slot.startsAt)}`}
-            className="absolute inset-x-0 z-0 h-8 bg-transparent outline-none transition-colors hover:bg-marinho/5 focus-visible:bg-marinho/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marinho"
+            className="absolute inset-x-0 z-0 bg-transparent outline-none transition-colors hover:bg-marinho/5 focus-visible:bg-marinho/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marinho"
             key={slot.time}
             onClick={() => onSchedule(day.date, slot.time)}
-            style={{ top }}
+            style={{ top, height: pixelsPerHour / 2 }}
             type="button"
           />
         );
