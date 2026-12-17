@@ -35,6 +35,7 @@ const cadenceTask: TaskPageTask = {
   completed_at: null,
   variant_id: null,
   variant: null,
+  isDemo: false,
   isFinalCadenceStep: false,
   contact: {
     id: '11111111-1111-4111-8111-111111111111',
