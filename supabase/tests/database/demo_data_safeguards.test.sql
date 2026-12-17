@@ -280,6 +280,13 @@ rollback to savepoint production_seed_refusal;
 update public.deployment_environment
 set name = 'staging'
 where id = 1;
+insert into public.pipeline_stages (id, name, phase, position)
+select
+  '00000000-0000-0000-0000-000000009941',
+  'Etapa personalizada demo',
+  'presales',
+  coalesce(pg_catalog.max(stage.position), 0) + 1
+from public.pipeline_stages as stage;
 
 create temporary table demo_jobs_before (count bigint not null);
 insert into pg_temp.demo_jobs_before
@@ -290,6 +297,15 @@ insert into pg_temp.demo_seed_result
 select public.seed_demo_data('2030-01-15 15:00:00+00'::timestamptz);
 select diag('seed counts: ' || counts::text)
 from pg_temp.demo_seed_result;
+select ok(
+  exists (
+    select 1
+    from public.contacts as contact
+    where contact.is_demo
+      and contact.stage_id = '00000000-0000-0000-0000-000000009941'
+  ),
+  'seed populates custom pipeline stages with demo contacts'
+);
 
 create temporary table demo_rpc_probe as
 select

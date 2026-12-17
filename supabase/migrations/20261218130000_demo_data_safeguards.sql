@@ -992,10 +992,8 @@ begin
   select pg_catalog.array_agg(stage.id order by stage.position, stage.id)
   into progress_stage_ids
   from public.pipeline_stages as stage
-  where stage.system_kind not in (
-    'won'::public.stage_system_kind,
-    'lost'::public.stage_system_kind
-  );
+  where stage.system_kind is distinct from 'won'::public.stage_system_kind
+    and stage.system_kind is distinct from 'lost'::public.stage_system_kind;
 
   select stage.id
   into won_stage_id
