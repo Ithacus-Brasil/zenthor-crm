@@ -85,7 +85,7 @@ export function AiToneForm({ settings, updatedLabel }: SettingsProps) {
         <div className="space-y-2">
           <Label>{ptBR.aiSettings.pages.tone.title}</Label>
           <SegmentedControl
-            ariaLabel={ptBR.aiSettings.pages.tone.title}
+            aria-label={ptBR.aiSettings.pages.tone.title}
             onValueChange={(value) =>
               form.setValues((current) => ({
                 ...current,

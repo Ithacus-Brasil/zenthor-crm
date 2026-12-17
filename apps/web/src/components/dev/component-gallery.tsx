@@ -644,9 +644,9 @@ function ToggleGallery() {
             <Toggle aria-label="Toggle em foco" />
           </ForceState>
         </StateCard>
-        <StateCard label="Segmented control">
+        <StateCard label="Segmented control · Default">
           <SegmentedControl
-            ariaLabel="Período de exemplo"
+            aria-label="Período de exemplo"
             onValueChange={setSegment}
             options={[
               { label: 'Dia', value: 'dia' },
@@ -655,6 +655,34 @@ function ToggleGallery() {
             ]}
             value={segment}
           />
+        </StateCard>
+        <StateCard label="Segmented control · Hover forced">
+          <ForceState state="hover">
+            <SegmentedControl
+              aria-label="Período de exemplo em hover"
+              onValueChange={setSegment}
+              options={[
+                { label: 'Dia', value: 'dia' },
+                { label: 'Semana', value: 'semana' },
+                { label: 'Mês', value: 'mes' },
+              ]}
+              value={segment}
+            />
+          </ForceState>
+        </StateCard>
+        <StateCard label="Segmented control · Focus forced">
+          <ForceState state="focus">
+            <SegmentedControl
+              aria-label="Período de exemplo em foco"
+              onValueChange={setSegment}
+              options={[
+                { label: 'Dia', value: 'dia' },
+                { label: 'Semana', value: 'semana' },
+                { label: 'Mês', value: 'mes' },
+              ]}
+              value={segment}
+            />
+          </ForceState>
         </StateCard>
       </div>
     </GallerySection>

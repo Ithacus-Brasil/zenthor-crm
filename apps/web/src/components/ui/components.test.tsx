@@ -26,6 +26,7 @@ import {
 import { Field, FormGrid } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { NavTabs } from '@/components/ui/nav-tabs';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { CardSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -402,13 +403,59 @@ describe('shared UI components', () => {
     expect(onSelectedChange).toHaveBeenCalledWith(false);
   });
 
-  it('moves through SegmentedControl options with arrow keys', async () => {
+  it('renders selectable SegmentedControl radio options', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const options = [
+      { label: 'Hoje', value: 'today' },
+      { label: 'Semana', value: 'week' },
+      { label: 'Mês', value: 'month' },
+    ] as const;
+
+    const { rerender } = render(
+      <SegmentedControl
+        aria-label="Período"
+        onValueChange={onValueChange}
+        options={options}
+        value="today"
+      />,
+    );
+
+    const group = screen.getByRole('radiogroup', { name: 'Período' });
+    const today = screen.getByRole('radio', { name: 'Hoje' });
+    const week = screen.getByRole('radio', { name: 'Semana' });
+
+    expect(today.getAttribute('aria-checked')).toBe('true');
+    expect(today.tabIndex).toBe(0);
+    expect(week.getAttribute('aria-checked')).toBe('false');
+    expect(week.tabIndex).toBe(-1);
+
+    await user.click(week);
+
+    expect(onValueChange).toHaveBeenCalledWith('week');
+    rerender(
+      <SegmentedControl
+        aria-label="Período"
+        onValueChange={onValueChange}
+        options={options}
+        value="week"
+      />,
+    );
+    expect(
+      screen
+        .getByRole('radio', { name: 'Semana' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(group.getAttribute('role')).toBe('radiogroup');
+  });
+
+  it('moves and selects options with arrow keys', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
 
     render(
       <SegmentedControl
-        ariaLabel="Período"
+        aria-label="Período"
         onValueChange={onValueChange}
         options={[
           { label: 'Hoje', value: 'today' },
@@ -426,6 +473,66 @@ describe('shared UI components', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('radio', { name: 'Semana' }),
     );
+    await user.keyboard('{ArrowDown}');
+    expect(onValueChange).toHaveBeenLastCalledWith('month');
+    expect(document.activeElement).toBe(
+      screen.getByRole('radio', { name: 'Mês' }),
+    );
+    await user.keyboard('{ArrowLeft}');
+    expect(onValueChange).toHaveBeenLastCalledWith('week');
+  });
+
+  it('moves to the first and last option with Home and End', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+
+    render(
+      <SegmentedControl
+        aria-label="Período"
+        onValueChange={onValueChange}
+        options={[
+          { label: 'Hoje', value: 'today' },
+          { label: 'Semana', value: 'week' },
+          { label: 'Mês', value: 'month' },
+        ]}
+        value="week"
+      />,
+    );
+
+    screen.getByRole('radio', { name: 'Semana' }).focus();
+    await user.keyboard('{Home}');
+    expect(onValueChange).toHaveBeenLastCalledWith('today');
+    expect(document.activeElement).toBe(
+      screen.getByRole('radio', { name: 'Hoje' }),
+    );
+    await user.keyboard('{End}');
+    expect(onValueChange).toHaveBeenLastCalledWith('month');
+    expect(document.activeElement).toBe(
+      screen.getByRole('radio', { name: 'Mês' }),
+    );
+  });
+
+  it('marks the active NavTabs item as the current page', () => {
+    render(
+      <NavTabs
+        aria-label="Navegação do estoque"
+        items={[
+          { href: '/estoque', label: 'Modelos', active: true },
+          { href: '/estoque/arquivos', label: 'Arquivos', active: false },
+        ]}
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole('link', { name: 'Modelos' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      screen
+        .getByRole('link', { name: 'Arquivos' })
+        .getAttribute('aria-current'),
+    ).toBeNull();
   });
 
   it('renders and submits the selected default value in Select', async () => {

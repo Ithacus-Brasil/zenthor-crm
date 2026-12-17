@@ -1090,7 +1090,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         <div className="flex flex-wrap items-center gap-3">
           {data.canViewAll ? (
             <SegmentedControl
-              ariaLabel="Escopo das tarefas"
+              aria-label="Escopo das tarefas"
               onValueChange={(scope) => updateQuery({ escopo: scope })}
               options={[
                 { value: 'minhas', label: 'Minhas' },

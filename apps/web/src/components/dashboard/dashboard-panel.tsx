@@ -726,7 +726,7 @@ export function DashboardPanel({
         </h1>
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl
-            ariaLabel={ptBR.dashboard.periods.ariaLabel}
+            aria-label={ptBR.dashboard.periods.ariaLabel}
             onValueChange={updatePeriod}
             options={[
               { value: 'hoje', label: ptBR.dashboard.periods.today },

@@ -267,7 +267,7 @@ export function ConversationFiltersToolbar({
   return (
     <div className="space-y-2 border-b border-fio px-3 py-3">
       <SegmentedControl
-        ariaLabel="Caixa de entrada"
+        aria-label="Caixa de entrada"
         className="w-full justify-center"
         onValueChange={(value) => setInbox(value as 'sales' | 'other')}
         options={[

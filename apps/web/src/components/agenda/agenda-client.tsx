@@ -193,7 +193,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
             </SelectContent>
           </Select>
           <SegmentedControl
-            ariaLabel="Visualização da agenda"
+            aria-label="Visualização da agenda"
             onValueChange={(view) =>
               navigate({ view: view as AgendaPageData['state']['view'] })
             }

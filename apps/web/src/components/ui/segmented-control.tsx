@@ -4,68 +4,74 @@ import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 
-type SegmentOption = {
-  value: string;
+type SegmentOption<Value extends string> = {
+  value: Value;
   label: string;
   disabled?: boolean;
 };
 
-type SegmentedControlProps = {
-  ariaLabel: string;
+type SegmentedControlProps<Value extends string> = {
+  'aria-label': string;
   className?: string;
-  onValueChange: (value: string) => void;
-  options: SegmentOption[];
-  value: string;
+  onValueChange: (value: Value) => void;
+  options: readonly SegmentOption<Value>[];
+  value: Value;
 };
 
-function SegmentedControl({
-  ariaLabel,
+function SegmentedControl<Value extends string>({
+  'aria-label': ariaLabel,
   className,
   onValueChange,
   options,
   value,
-}: SegmentedControlProps) {
+}: SegmentedControlProps<Value>) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) {
+    const enabledIndices = options.flatMap((option, optionIndex) =>
+      option.disabled ? [] : [optionIndex],
+    );
+    if (enabledIndices.length === 0) return;
+
     const direction =
       event.key === 'ArrowRight' || event.key === 'ArrowDown'
         ? 1
         : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
           ? -1
-          : 0;
-
-    if (direction === 0) return;
-
-    const enabledIndices = options.flatMap((option, optionIndex) =>
-      option.disabled ? [] : [optionIndex],
-    );
+          : null;
     const currentIndex = enabledIndices.indexOf(index);
-
-    if (currentIndex < 0 || enabledIndices.length === 0) return;
-
-    event.preventDefault();
     const nextIndex =
-      enabledIndices[
-        (currentIndex + direction + enabledIndices.length) %
-          enabledIndices.length
-      ];
+      event.key === 'Home'
+        ? enabledIndices[0]
+        : event.key === 'End'
+          ? enabledIndices[enabledIndices.length - 1]
+          : direction !== null && currentIndex >= 0
+            ? enabledIndices[
+                (currentIndex + direction + enabledIndices.length) %
+                  enabledIndices.length
+              ]
+            : undefined;
+
     if (nextIndex === undefined) return;
     const nextOption = options[nextIndex];
     if (nextOption === undefined) return;
 
+    event.preventDefault();
     onValueChange(nextOption.value);
     buttonRefs.current[nextIndex]?.focus();
   }
+
+  const hasSelectedOption = options.some((option) => option.value === value);
+  const firstEnabledIndex = options.findIndex((option) => !option.disabled);
 
   return (
     <div
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex items-center gap-1 rounded-control bg-faixa p-1',
+        'inline-flex h-8 items-center rounded-control border border-fio bg-branco p-0.5',
         className,
       )}
       data-slot="segmented-control"
@@ -78,8 +84,8 @@ function SegmentedControl({
           <button
             aria-checked={selected}
             className={cn(
-              'rounded-control px-3 py-2 text-[13px] text-texto2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho disabled:cursor-not-allowed disabled:opacity-50',
-              selected && 'bg-branco font-semibold text-marinho',
+              'h-full rounded-control px-3 text-label text-marinho transition-button hover:bg-linha-hover focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50',
+              selected && 'bg-marinho text-branco hover:bg-marinho-hover',
             )}
             data-slot="segmented-control-option"
             disabled={option.disabled}
@@ -90,7 +96,11 @@ function SegmentedControl({
               buttonRefs.current[index] = element;
             }}
             role="radio"
-            tabIndex={selected ? 0 : -1}
+            tabIndex={
+              selected || (!hasSelectedOption && index === firstEnabledIndex)
+                ? 0
+                : -1
+            }
             type="button"
           >
             {option.label}
