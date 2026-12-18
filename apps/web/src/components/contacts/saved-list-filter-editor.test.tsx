@@ -124,6 +124,11 @@ describe('SavedListFilterEditor', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '+ Filtro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Etapa' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Valores selecionados: Valores selecionados',
+      }),
+    );
 
     const option = screen.getByRole('option', { name: 'Fora do pipeline' });
     expect(option).toBeTruthy();

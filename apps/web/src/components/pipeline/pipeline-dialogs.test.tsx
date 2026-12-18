@@ -71,10 +71,19 @@ const reasons: PipelineLostReasonOption[] = [
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 
 describe('WonDialog', () => {
@@ -156,13 +165,11 @@ describe('LostDialog', () => {
     }) as HTMLInputElement;
     expect(selectedReason.checked).toBe(true);
     expect(selectedReason.nextElementSibling?.className).toContain(
-      'border-2 border-marinho',
+      'peer-checked:border-marinho',
     );
-    expect(
-      selectedReason.nextElementSibling?.querySelector(
-        '[aria-hidden="true"] span',
-      )?.className,
-    ).toContain('bg-marinho');
+    expect(selectedReason.nextElementSibling?.className).toContain(
+      'peer-checked:bg-faixa/45',
+    );
     expect(
       screen.getByLabelText('Quanto o cliente esperava pagar?'),
     ).not.toBeNull();
@@ -180,12 +187,12 @@ describe('LostDialog', () => {
       screen.getByRole('combobox', { name: 'Modelo e cor' }),
     ).not.toBeNull();
     expect(
-      (
-        screen.getByRole('checkbox', {
+      screen
+        .getByRole('checkbox', {
           name: 'Avisar quando voltar ao estoque',
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+        })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     expect(
       screen.getByRole('combobox', { name: 'Retomar contato em' }).textContent,
     ).toContain('Escolha uma data');

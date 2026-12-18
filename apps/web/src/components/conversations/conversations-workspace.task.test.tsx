@@ -360,7 +360,9 @@ describe('ConversationsWorkspace assisted task send', () => {
     expect(
       screen.getByRole('complementary', { name: 'Dados do contato' }),
     ).not.toBeNull();
-    expect(container.firstElementChild?.className).toContain('300px');
+    expect(container.firstElementChild?.className).toContain(
+      'grid-cols-conversation-thread',
+    );
   });
 
   it('marks a run item sent only after persistence and advances on a click', async () => {
