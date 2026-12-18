@@ -77,6 +77,23 @@ Both samples below used `next dev`, two warm-ups, and ten requests per route. Th
 
 The `/pipeline` failure was caused by oversized `.in(...)` filters derived from the unbounded card-contact list. Loaders now split dynamic ID lists into parallel groups of 100 and merge the results; the pipeline data test verifies three calls and 250 merged contacts. The route returns HTTP 200 on the seeded dataset. Because this is `next dev`, the 1,294.8 ms pipeline median is not a production-build measurement.
 
+## Private trigram message-body search helper
+
+The earlier invoker-side `IN (SELECT ...)` experiment did not avoid per-message RLS and remains rejected. The new search path uses a private `SECURITY DEFINER` helper for message-body queries with at least three trimmed characters; one- and two-character queries retain the correlated `EXISTS`. The outer `list_conversation_page_ids` function remains `SECURITY INVOKER`. `can_see_conversation` delegates to `can_see_contact`, the same visibility predicate used by the conversation select policy, and the outer query continues excluding anonymized contacts.
+
+This comparison used a fresh isolated local stack because the regular local database was at 0 contacts, 0 conversations, and 0 messages rather than the historical 109 / 6 / 4 baseline shown above. One local admin and one local seller profile were created for the run. The unchanged performance seed produced 500 contacts, 500 conversations, and 50,500 messages; the cleanup restored the isolated stack to 0 / 0 / 0. The regular local stack was not modified. These timings are not directly comparable to the earlier 1,296.984 / 478.135 ms baseline because the starting data and role mix differed.
+
+Each query was run three times as `authenticated`, with the respective admin or seller JWT claims set inside each transaction. The RPC's top-level plan was `Function Scan`. After the 12 RPC trials, `messages_body_trgm_idx` reported 12 index scans and 120,000 index tuples read, confirming index use by the helper.
+
+| Query | Before median (ms) | After median (ms) | Improvement |
+| --- | ---: | ---: | ---: |
+| Search `moto` — admin RPC | 468.251 | 105.429 | 4.44× |
+| Search `moto` — seller RPC | 453.355 | 102.105 | 4.44× |
+| No match `qzxvnonmatch` — admin RPC | 9,489.955 | 83.724 | 113.35× |
+| No match `qzxvnonmatch` — seller RPC | 9,416.445 | 102.808 | 91.59× |
+
+The admin `moto` median is below the 300 ms target. The standalone literal plan for common `moto` selected a sequential scan because it matched 20,000 of 50,500 messages; the selective no-match diagnostic used a bitmap scan on `messages_body_trgm_idx`.
+
 ## Outcome
 
-The conversation-list RPC measured 130.640 ms admin in the initial pass and 161.910 ms in the fresh pre-trial run; the function scan is the known slower database query, while `/conversas` remained below one second at a 695.9 ms median. The candidate conversation-ordering index did not improve the authenticated plan and was not retained. The proposed search rewrite was also removed because its RPC medians rose from 1,296.984 to 21,450.399 ms admin and from 478.135 to 19,954.761 ms seller. No new index or search migration is retained. The performance seed cleanup restored the correct 109 / 6 / 4 baseline.
+The conversation-list RPC measured 130.640 ms admin in the initial pass and 161.910 ms in the fresh pre-trial run; the function scan is the known slower database query, while `/conversas` remained below one second at a 695.9 ms median. The candidate conversation-ordering index did not improve the authenticated plan and was not retained. The earlier invoker-side search rewrite was also removed after its RPC medians rose from 1,296.984 to 21,450.399 ms admin and from 478.135 to 19,954.761 ms seller. The later private definer helper is a separate, retained search path and meets the admin target on the isolated benchmark above. The earlier performance seed cleanup restored the historical 109 / 6 / 4 baseline; the isolated helper run restored its own 0 / 0 / 0 baseline.
