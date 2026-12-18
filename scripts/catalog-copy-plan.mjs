@@ -80,14 +80,15 @@ export const COPY_TABLE_SPECS = [
     name: 'ai_rules',
     primaryKey: ['id'],
     naturalKey: (row) =>
-      row.system_key == null ? ['kind', 'position'] : ['system_key'],
-    switchColumns: ['enabled'],
+      row.system_key == null ? null : ['system_key'],
+    mirror: (row) => row.system_key == null,
+    switchColumns: (row) =>
+      row.system_key == null ? [] : ['enabled'],
   },
   {
     name: 'ai_faqs',
     primaryKey: ['id'],
-    naturalKey: ['position'],
-    switchColumns: ['enabled'],
+    mirror: () => true,
   },
 ];
 
@@ -161,6 +162,13 @@ function naturalKeyColumns(spec, row) {
     : spec.naturalKey;
 }
 
+function switchColumnsFor(spec, row) {
+  if (!spec.switchColumns) return [];
+  return typeof spec.switchColumns === 'function'
+    ? spec.switchColumns(row)
+    : spec.switchColumns;
+}
+
 function transformRow({
   spec,
   sourceRow,
@@ -207,9 +215,10 @@ function transformRow({
     }
   }
 
+  const switchColumns = switchColumnsFor(spec, sourceRow);
   if (targetRow) {
     for (const column of [
-      ...(spec.switchColumns ?? []),
+      ...switchColumns,
       ...(spec.stockColumns ?? []),
       ...(spec.preserveTargetColumns ?? []),
     ]) {
@@ -219,7 +228,7 @@ function transformRow({
       values[column] = targetRow[column];
     }
   } else {
-    for (const column of spec.switchColumns ?? []) {
+    for (const column of switchColumns) {
       values[column] = false;
     }
     for (const column of spec.stockColumns ?? []) {
@@ -345,15 +354,25 @@ export function planTableRows({
     planned.values = values;
   }
 
+  const deletes = spec.mirror
+    ? targetRows.filter(
+        (row) =>
+          spec.mirror(row) &&
+          !seenTargetKeys.has(primaryKeyFor(row, spec.primaryKey)),
+      )
+    : [];
+
   return {
     name: spec.name,
     spec,
     rows: plannedRows,
+    deletes,
     idMap,
     counts: {
       insert,
       update,
       skip: unchanged + demoExcluded,
+      delete: deletes.length,
       demoExcluded,
     },
   };

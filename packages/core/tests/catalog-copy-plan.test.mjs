@@ -129,6 +129,7 @@ describe('catalog copy planning', () => {
       insert: 1,
       update: 0,
       skip: 1,
+      delete: 0,
       demoExcluded: 1,
     });
     expect(plan.idMap.has('demo-product')).toBe(false);
@@ -221,5 +222,131 @@ describe('catalog copy planning', () => {
     expect(messagePlan.rows[0].operation).toBe('update');
     expect(messagePlan.rows[0].values.code).toBe('M5');
     expect(messagePlan.rows[0].values.enabled).toBe(false);
+  });
+
+  it('mirrors FAQs by ID when positions shift and removes target-only rows', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.ai_faqs = [
+      {
+        id: 'faq-b',
+        question: 'Second FAQ',
+        answer: 'Updated answer',
+        enabled: false,
+        position: 1,
+      },
+      {
+        id: 'faq-blank',
+        question: 'Draft FAQ',
+        answer: '',
+        enabled: false,
+        position: 2,
+      },
+    ];
+    targetRowsByTable.ai_faqs = [
+      {
+        id: 'faq-a',
+        question: 'Removed FAQ',
+        answer: 'Old answer',
+        enabled: true,
+        position: 1,
+      },
+      {
+        id: 'faq-b',
+        question: 'Second FAQ',
+        answer: 'Old answer',
+        enabled: true,
+        position: 2,
+      },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const faqPlan = plan.plans.find(({ name }) => name === 'ai_faqs');
+    const existingFaq = faqPlan.rows.find(
+      ({ sourceRow }) => sourceRow.id === 'faq-b',
+    );
+    const blankFaq = faqPlan.rows.find(
+      ({ sourceRow }) => sourceRow.id === 'faq-blank',
+    );
+
+    expect(existingFaq.operation).toBe('update');
+    expect(existingFaq.values.position).toBe(1);
+    expect(existingFaq.values.enabled).toBe(false);
+    expect(blankFaq.operation).toBe('insert');
+    expect(blankFaq.values.answer).toBe('');
+    expect(blankFaq.values.enabled).toBe(false);
+    expect(faqPlan.deletes.map(({ id }) => id)).toEqual(['faq-a']);
+    expect(faqPlan.counts).toMatchObject({
+      insert: 1,
+      update: 1,
+      delete: 1,
+    });
+  });
+
+  it('mirrors editable AI rules but preserves system-rule switches', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.ai_rules = [
+      {
+        id: 'source-system',
+        system_key: 'never-financing',
+        kind: 'never',
+        text: 'System rule',
+        enabled: true,
+        position: 1,
+      },
+      {
+        id: 'editable-rule',
+        system_key: null,
+        kind: 'never',
+        text: 'Updated editable rule',
+        enabled: false,
+        position: 1,
+      },
+    ];
+    targetRowsByTable.ai_rules = [
+      {
+        id: 'target-system',
+        system_key: 'never-financing',
+        kind: 'never',
+        text: 'Old system rule',
+        enabled: false,
+        position: 1,
+      },
+      {
+        id: 'editable-rule',
+        system_key: null,
+        kind: 'never',
+        text: 'Old editable rule',
+        enabled: true,
+        position: 4,
+      },
+      {
+        id: 'removed-rule',
+        system_key: null,
+        kind: 'never',
+        text: 'Target-only rule',
+        enabled: true,
+        position: 5,
+      },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const rulesPlan = plan.plans.find(({ name }) => name === 'ai_rules');
+    const systemRule = rulesPlan.rows.find(
+      ({ sourceRow }) => sourceRow.id === 'source-system',
+    );
+    const editableRule = rulesPlan.rows.find(
+      ({ sourceRow }) => sourceRow.id === 'editable-rule',
+    );
+
+    expect(systemRule.values.id).toBe('target-system');
+    expect(systemRule.values.enabled).toBe(false);
+    expect(editableRule.operation).toBe('update');
+    expect(editableRule.values.enabled).toBe(false);
+    expect(rulesPlan.deletes.map(({ id }) => id)).toEqual(['removed-rule']);
+    expect(plan.idMaps.get('ai_rules').get('source-system')).toBe(
+      'target-system',
+    );
   });
 });

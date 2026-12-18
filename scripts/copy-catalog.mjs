@@ -308,9 +308,10 @@ async function buildStoragePlan(source, target, references) {
 function printPlan(plans, objects, mode) {
   console.log(`Mode: ${mode}`);
   for (const plan of plans) {
-    const { insert, update, skip, demoExcluded } = plan.counts;
+    const { insert, update, skip, delete: deleteCount, demoExcluded } =
+      plan.counts;
     console.log(
-      `${plan.name}: insert=${insert} update=${update} skip=${skip} demo_excluded=${demoExcluded}`,
+      `${plan.name}: insert=${insert} update=${update} delete=${deleteCount} skip=${skip} demo_excluded=${demoExcluded}`,
     );
   }
 
@@ -462,8 +463,38 @@ async function writeUpdate(client, plan, row, columns) {
   }
 }
 
+async function writeDelete(client, plan, row) {
+  const where = plan.spec.primaryKey.map(
+    (column, index) => `${quoteIdentifier(column)} = $${index + 1}`,
+  );
+  const sql = `delete from public.${quoteIdentifier(plan.name)}
+    where ${where.join(' and ')}`;
+  const result = await client.query(
+    sql,
+    plan.spec.primaryKey.map((column) => row[column]),
+  );
+  if (result.rowCount !== 1) {
+    throw new CopyError(`Delete did not affect one row in ${plan.name}.`);
+  }
+}
+
 async function applyDatabasePlan(client, plans, columnsByTable) {
   for (const plan of plans) {
+    for (const row of plan.deletes) {
+      try {
+        await writeDelete(client, plan, row);
+      } catch (error) {
+        if (error instanceof CopyError) throw error;
+        const code =
+          typeof error?.code === 'string' && /^[A-Z0-9]+$/.test(error.code)
+            ? ` (${error.code})`
+            : '';
+        throw new CopyError(
+          `Database delete failed for public.${plan.name}${code}.`,
+        );
+      }
+    }
+
     for (const row of plan.rows) {
       try {
         if (row.operation === 'insert') {

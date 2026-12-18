@@ -27,9 +27,9 @@ From the repository root, first review a dry run:
 node scripts/copy-catalog.mjs
 ```
 
-The default mode is read-only. It reports per-table inserts, updates, skips,
-demo exclusions, and referenced Storage objects to copy. Review the plan before
-running:
+The default mode is read-only. It reports per-table inserts, updates, deletes,
+skips, demo exclusions, and referenced Storage objects to copy. Review the plan
+before running:
 
 ```sh
 node scripts/copy-catalog.mjs --apply
@@ -52,9 +52,10 @@ Copied tables are exactly:
 
 Contacts, conversations, messages, deals/sales, tasks, visits, activities,
 costs, targets, round-robin state, profiles/users, stock movements, and the
-`media` bucket are not copied. The script does not delete target-only rows. If
-an allowlisted table has an `is_demo` column, source rows with `is_demo = true`
-are excluded and counted.
+`media` bucket are not copied. Target-only rows are deleted only from
+`ai_faqs` and editable `ai_rules` rows (`system_key is null`), so those lists
+exactly mirror staging. If an allowlisted table has an `is_demo` column, source
+rows with `is_demo = true` are excluded and counted.
 
 Storage is handled first. An existing target object with the same size is
 skipped; missing or different-size target objects are copied. If a referenced
@@ -73,8 +74,8 @@ Migration-seeded rows match by their natural key and keep the target ID:
 | `source_details` | `(source_type, label)` |
 | `automation_messages` | `code` |
 | `ai_settings` | `id` singleton |
-| `ai_rules` | `system_key` when non-null; otherwise `(kind, position)` |
-| `ai_faqs` | `position` |
+| `ai_rules` | `system_key` when non-null; editable rules match by ID |
+| `ai_faqs` | ID |
 
 Other rows match by primary key. Foreign keys among copied tables are remapped,
 including product/variant/media relationships and quick-reply media IDs.
@@ -93,11 +94,13 @@ On/off columns protected from the staging value are
 `ai_settings.handoff_on_human_request`,
 `ai_settings.handoff_on_visit_scheduled`,
 `ai_settings.handoff_on_discount_request`,
-`ai_settings.handoff_on_price_question`, `ai_rules.enabled`,
-`ai_faqs.enabled`, and `saved_files.ai_can_send`. Existing target values are
-retained; newly inserted rows get `false`. `ai_settings.can_state_prices` (“IA
-informa preços”) is copied from staging as-is; it is currently off.
+`ai_settings.handoff_on_price_question`, and `saved_files.ai_can_send`.
+Existing target values are retained; newly inserted rows get `false`.
+`ai_settings.can_state_prices` (“IA informa preços”) is copied from staging
+as-is; it is currently off. FAQ and editable AI-rule `enabled` values are copied
+from staging. System AI-rule rows retain their target `enabled` value; a new
+system row starts disabled. The global AI settings switches remain protected.
 
-The operation is idempotent: rerunning `--apply` skips unchanged table rows and
-same-size Storage objects, reporting zero inserts and updates when no source or
-target data has changed. No records are deleted.
+The operation is idempotent: rerunning `--apply` skips unchanged table rows,
+deletes no additional rows, and skips same-size Storage objects, reporting zero
+inserts, updates, and deletes when no source or target data has changed.
