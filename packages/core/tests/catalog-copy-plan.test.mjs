@@ -243,12 +243,8 @@ describe('catalog copy planning', () => {
   it('adopts the target ID for a tag with the same case-folded name', () => {
     const plan = planTableRows({
       spec: COPY_TABLE_SPECS.find(({ name }) => name === 'tags'),
-      sourceRows: [
-        { id: 'source-tag', name: 'Promoção', color: '#112233' },
-      ],
-      targetRows: [
-        { id: 'target-tag', name: 'promoção', color: '#445566' },
-      ],
+      sourceRows: [{ id: 'source-tag', name: 'Promoção', color: '#112233' }],
+      targetRows: [{ id: 'target-tag', name: 'promoção', color: '#445566' }],
     });
 
     expect(plan.rows[0].operation).toBe('update');
@@ -287,7 +283,8 @@ describe('catalog copy planning', () => {
       ({ name }) => name === 'product_variants',
     );
 
-    expect(variantPlan.rows[0].operation).toBe('skip');
+    expect(variantPlan.rows[0].operation).toBe('update');
+    expect(variantPlan.rows[0].values.color).toBe('Blue');
     expect(variantPlan.rows[0].values.id).toBe('target-variant');
     expect(variantPlan.rows[0].values.product_id).toBe('target-product');
     expect(variantPlan.rows[0].values.quantity).toBe(4);

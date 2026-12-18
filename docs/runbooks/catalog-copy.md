@@ -67,25 +67,25 @@ script uses these unique constraints and indexes to adopt an existing target ID.
 The list is derived from the current migrations and must be updated alongside
 schema changes.
 
-| Table | Unique constraints and indexes |
-| --- | --- |
-| `products` | Primary key `id`; `(brand, model, version)` with `NULLS NOT DISTINCT` |
-| `product_variants` | Primary key `id`; `(product_id, lower(color))`; `(id, product_id)` |
-| `product_media` | Primary key `id`; `storage_path` |
-| `saved_files` | Primary key `id`; non-null `storage_path` |
-| `store_settings` | Primary key `id` only |
-| `opening_hours` | Primary key `weekday` only |
-| `holidays` | Primary key `id`; `date` |
-| `app_settings` | Primary key `id` only |
-| `pipeline_stages` | Primary key `id`; non-null `system_kind` |
-| `lost_reasons` | Primary key `id`; non-null `system_kind` |
-| `tags` | Primary key `id`; `lower(name)` |
-| `source_details` | Primary key `id`; `(source_type, label)`; `(id, source_type)` |
-| `quick_replies` | Primary key `id`; `shortcut` |
-| `automation_messages` | Primary key `code` only |
-| `ai_settings` | Primary key `id` only |
-| `ai_rules` | Primary key `id`; `system_key` when non-null |
-| `ai_faqs` | Primary key `id` only; `position` is not unique |
+| Table                 | Unique constraints and indexes                                        |
+| --------------------- | --------------------------------------------------------------------- |
+| `products`            | Primary key `id`; `(brand, model, version)` with `NULLS NOT DISTINCT` |
+| `product_variants`    | Primary key `id`; `(product_id, lower(color))`; `(id, product_id)`    |
+| `product_media`       | Primary key `id`; `storage_path`                                      |
+| `saved_files`         | Primary key `id`; non-null `storage_path`                             |
+| `store_settings`      | Primary key `id` only                                                 |
+| `opening_hours`       | Primary key `weekday` only                                            |
+| `holidays`            | Primary key `id`; `date`                                              |
+| `app_settings`        | Primary key `id` only                                                 |
+| `pipeline_stages`     | Primary key `id`; non-null `system_kind`                              |
+| `lost_reasons`        | Primary key `id`; non-null `system_kind`                              |
+| `tags`                | Primary key `id`; `lower(name)`                                       |
+| `source_details`      | Primary key `id`; `(source_type, label)`; `(id, source_type)`         |
+| `quick_replies`       | Primary key `id`; `shortcut`                                          |
+| `automation_messages` | Primary key `code` only                                               |
+| `ai_settings`         | Primary key `id` only                                                 |
+| `ai_rules`            | Primary key `id`; `system_key` when non-null                          |
+| `ai_faqs`             | Primary key `id` only; `position` is not unique                       |
 
 Unique keys containing a primary key, such as `product_variants (id,
 product_id)` and `source_details (id, source_type)`, do not provide a separate

@@ -63,8 +63,7 @@ function validateSupabaseUrl(name, value) {
   }
 
   const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  const isLocalHttp =
-    url.protocol === 'http:' && LOOPBACK_HOSTS.has(hostname);
+  const isLocalHttp = url.protocol === 'http:' && LOOPBACK_HOSTS.has(hostname);
   if (url.protocol !== 'https:' && !isLocalHttp) {
     throw new CopyError(
       `${name} must use HTTPS; plain HTTP is allowed only for localhost, 127.0.0.1, or ::1.`,
@@ -84,14 +83,8 @@ export function readEnvironment(env = process.env) {
     REQUIRED_ENV.map((name) => [name, env[name]]),
   );
 
-  validateSupabaseUrl(
-    'SOURCE_SUPABASE_URL',
-    environment.SOURCE_SUPABASE_URL,
-  );
-  validateSupabaseUrl(
-    'TARGET_SUPABASE_URL',
-    environment.TARGET_SUPABASE_URL,
-  );
+  validateSupabaseUrl('SOURCE_SUPABASE_URL', environment.SOURCE_SUPABASE_URL);
+  validateSupabaseUrl('TARGET_SUPABASE_URL', environment.TARGET_SUPABASE_URL);
 
   if (
     environment.SOURCE_DATABASE_URL === environment.TARGET_DATABASE_URL ||
@@ -308,8 +301,13 @@ async function buildStoragePlan(source, target, references) {
 function printPlan(plans, objects, mode) {
   console.log(`Mode: ${mode}`);
   for (const plan of plans) {
-    const { insert, update, skip, delete: deleteCount, demoExcluded } =
-      plan.counts;
+    const {
+      insert,
+      update,
+      skip,
+      delete: deleteCount,
+      demoExcluded,
+    } = plan.counts;
     console.log(
       `${plan.name}: insert=${insert} update=${update} delete=${deleteCount} skip=${skip} demo_excluded=${demoExcluded}`,
     );

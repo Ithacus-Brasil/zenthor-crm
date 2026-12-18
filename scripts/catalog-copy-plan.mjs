@@ -97,8 +97,7 @@ export const COPY_TABLE_SPECS = [
     primaryKey: ['id'],
     uniqueKeys: [{ columns: ['system_key'] }],
     mirror: (row) => row.system_key == null,
-    switchColumns: (row) =>
-      row.system_key == null ? [] : ['enabled'],
+    switchColumns: (row) => (row.system_key == null ? [] : ['enabled']),
   },
   {
     name: 'ai_faqs',
@@ -142,10 +141,7 @@ function uniqueKeyForRow(row, uniqueKey) {
 
   const values = uniqueKey.columns.map((column) => row[column]);
   if (values.some((value) => value === undefined)) return null;
-  if (
-    !uniqueKey.nullsNotDistinct &&
-    values.some((value) => value === null)
-  ) {
+  if (!uniqueKey.nullsNotDistinct && values.some((value) => value === null)) {
     return null;
   }
   const normalizedValues = values.map((value, index) => {

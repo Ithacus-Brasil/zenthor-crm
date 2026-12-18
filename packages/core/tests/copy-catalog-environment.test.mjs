@@ -16,7 +16,10 @@ describe('catalog copy environment', () => {
     'rejects remote HTTP for %s',
     (name) => {
       expect(() =>
-        readEnvironment({ ...baseEnvironment, [name]: 'http://staging.example' }),
+        readEnvironment({
+          ...baseEnvironment,
+          [name]: 'http://staging.example',
+        }),
       ).toThrow(`${name} must use HTTPS`);
     },
   );
