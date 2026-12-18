@@ -18,6 +18,7 @@ const REQUIRED_ENV = [
 ];
 
 const STORAGE_BUCKETS = ['inventory', 'files'];
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 class CopyError extends Error {}
 
@@ -51,8 +52,28 @@ Required environment variables:
 ${REQUIRED_ENV.map((name) => `  ${name}`).join('\n')}`);
 }
 
-function readEnvironment() {
-  const missing = REQUIRED_ENV.filter((name) => !process.env[name]?.trim());
+function validateSupabaseUrl(name, value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new CopyError(
+      `${name} must be a valid HTTPS URL; plain HTTP is allowed only for loopback hosts.`,
+    );
+  }
+
+  const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const isLocalHttp =
+    url.protocol === 'http:' && LOOPBACK_HOSTS.has(hostname);
+  if (url.protocol !== 'https:' && !isLocalHttp) {
+    throw new CopyError(
+      `${name} must use HTTPS; plain HTTP is allowed only for localhost, 127.0.0.1, or ::1.`,
+    );
+  }
+}
+
+export function readEnvironment(env = process.env) {
+  const missing = REQUIRED_ENV.filter((name) => !env[name]?.trim());
   if (missing.length > 0) {
     throw new CopyError(
       `Missing required environment variables: ${missing.join(', ')}`,
@@ -60,7 +81,16 @@ function readEnvironment() {
   }
 
   const environment = Object.fromEntries(
-    REQUIRED_ENV.map((name) => [name, process.env[name]]),
+    REQUIRED_ENV.map((name) => [name, env[name]]),
+  );
+
+  validateSupabaseUrl(
+    'SOURCE_SUPABASE_URL',
+    environment.SOURCE_SUPABASE_URL,
+  );
+  validateSupabaseUrl(
+    'TARGET_SUPABASE_URL',
+    environment.TARGET_SUPABASE_URL,
   );
 
   if (
