@@ -228,14 +228,22 @@
   --form-footer-toast-clearance: calc(4rem + 1rem);
 }
 
+/*
+ * Keep the root (html) at the browser default of 16px so every rem-based
+ * utility matches the spec (h-10 = 40px, text-sm = 14px, px-8 = 32px).
+ * Body copy is 14px via the body rule only.
+ */
 html,
 body {
   margin: 0;
   background-color: var(--color-fundo);
   color: var(--color-marinho);
   font-family: var(--font-sans);
-  font-size: var(--text-size-body);
   font-weight: 400;
+}
+
+body {
+  font-size: var(--text-size-body);
   line-height: var(--text-size-body--line-height);
 }
 
