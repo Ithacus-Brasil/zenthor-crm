@@ -281,9 +281,9 @@ function observeSchedulerPool(
 function isCandidateQuery(query: string): boolean {
   const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
   return (
-    normalized.startsWith(
-      'select id, contact_id from public.scheduled_messages',
-    ) && normalized.includes('order by scheduled_for, id')
+    normalized.includes('from public.scheduled_messages as scheduled') &&
+    normalized.includes('contact.is_demo = false') &&
+    normalized.includes('order by scheduled.scheduled_for, scheduled.id')
   );
 }
 
@@ -443,7 +443,7 @@ describe('automation scheduler integration', () => {
     await scheduler.runOnce();
 
     const scheduledBatchIndex = queries.findIndex((query) =>
-      query.startsWith('select id, contact_id from public.scheduled_messages'),
+      isCandidateQuery(query),
     );
     const followUpIndex = queries.findIndex((query) =>
       query.startsWith('select public.process_follow_ups($1)'),
