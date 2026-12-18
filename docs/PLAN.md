@@ -1,6 +1,6 @@
 # Implementation plan — Zenthor EV CRM
 
-Each task = one small PR. Order is the execution order. "AC" = acceptance criteria. Requirement IDs refer to `BRIEFING.md`. Phase order follows the brief's suggestion, with two adjustments recorded in `DECISIONS.md` (D-16): basic Settings move into Foundation, and staging deployment is set up as soon as credentials exist (not at the end).
+Each task = one small PR. Order is the execution order. "AC" = acceptance criteria. Requirement IDs refer to `BRIEFING.md`. Phase order follows the brief's suggestion, with two adjustments recorded in `DECISIONS.md` (D-16): basic Settings move into Foundation, and staging deployment is set up as soon as credentials exist (not at the end). Hosting follows D-18/D-19 (single São Paulo VPS, no Vercel).
 
 Every PR: updates `docs/PROGRESS.md`, adds/updates tests for business rules it touches, passes CI.
 
@@ -18,7 +18,7 @@ Every PR: updates `docs/PROGRESS.md`, adds/updates tests for business rules it t
 | T1.4 | App shell: sidebar navigation (Meu dia, Conversas, Pipeline, Contatos, Agenda, Listas, Estoque, Dashboard, Agente IA, Configurações) filtered by permission, top bar (user, WhatsApp status placeholder, notifications placeholder), pt-BR dictionary; reuse the existing date, currency, and zoned-day helpers in `@zenthor/core` from T1.1 (superseded visually by T1.10) | brief header, §6 | Seller does not see admin-only menu items; dates render DD/MM/YYYY in America/Sao_Paulo. |
 | T1.5 | Settings › Loja: store info, opening hours, holidays (tables + RLS + UI); Settings › Usuários: list, invite/create user, change role, deactivate (admin only) | SET-01, SET-02, AI-30 (data) | Admin edits store info and hours; seller gets RLS error trying to edit; admin creates a seller who can log in. |
 | T1.6 | Settings › Pipeline: stages (rename/reorder/add custom, system stages protected), lost reasons + recovery delays, tags, source details; seed migration with brief §8 defaults | SET-04, SET-07, PIPE-01 (config), CONT-03 (config), §8 | Defaults present after `supabase db reset`; deleting a system stage is refused. |
-| T1.7 | Staging deployment on the VPS: Supabase staging project (Free org), web + worker images, Docker Compose + Caddy, deploy workflow from GitHub Actions, migrations applied from the VPS (D-33); `restart: unless-stopped` | §1.2 | Staging web is healthy; deploy workflow applies migrations and restarts the worker after fatal exits. |
+| T1.7 | Staging deployment on the VPS: Supabase staging project (Free org), web + worker images, Docker Compose + Caddy, deploy workflow from GitHub Actions, migrations applied from the VPS (D-33); `restart: unless-stopped` | §1.2 | Staging web is healthy; public sign-ups are disabled in hosted Supabase projects; deploy workflow applies migrations and restarts the worker after fatal exits. |
 
 ## Phase 1B — Design system + app shell
 
@@ -107,7 +107,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
 | T11.1 | Sentry (web + worker), worker `/health`, "Sistema" admin page (heartbeats, queue depth, WhatsApp status), disconnect alerts by email + in-app | NFR-22, NFR-02 | Simulated disconnect >5 min alerts admins. |
-| T11.2 | Production compose profile and deploy hardening (staging stack built in T1.7) | NFR-06, §1.2 | Worker redeploys from CI without new QR scan. |
+| T11.2 | VPS provisioning and hardening runbook (`docs/runbooks/vps.md`), production compose profile and deploy hardening (staging stack built in T1.7) | NFR-06, §1.2 | Worker redeploys from CI without new QR scan. |
 | T11.3 | Backups (Supabase daily + weekly `pg_dump` action), performance pass with 50k seeded messages (indexes, query plans), LGPD anonymise contact action | NFR-21, NFR-12, NFR-20 | Chat list and thread load < 1 s on seeded data. |
 | T11.4 | Production environment (Supabase prod on Pro, web + worker prod containers on the same VPS) — deploy manually with `workflow_dispatch` from `main`; **real number linked only after explicit approval** | §13.4, NFR-08 | Production deployed and documented via manual dispatch from `main`; real number not linked until approved. |
 | T11.5 | Staging end-to-end run of the Definition-of-done scenario, final README/runbook | §13.3 | Inbound → AI → handoff → visit → confirmations → attended → won → dashboard verified on staging. |
