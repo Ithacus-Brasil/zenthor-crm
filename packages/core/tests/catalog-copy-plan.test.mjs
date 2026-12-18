@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  COPY_TABLE_SPECS,
+  planCatalogCopy,
+  planTableRows,
+} from '../../../scripts/catalog-copy-plan.mjs';
+
+function emptyTables() {
+  return Object.fromEntries(COPY_TABLE_SPECS.map(({ name }) => [name, []]));
+}
+
+describe('catalog copy planning', () => {
+  it('matches migration-seeded rows by natural key and preserves target IDs', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.pipeline_stages = [
+      {
+        id: 'source-stage',
+        system_kind: 'new',
+        label: 'Entrada',
+        active: true,
+      },
+    ];
+    targetRowsByTable.pipeline_stages = [
+      {
+        id: 'target-stage',
+        system_kind: 'new',
+        label: 'Novo',
+        active: true,
+      },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const stagePlan = plan.plans.find(({ name }) => name === 'pipeline_stages');
+
+    expect(stagePlan.rows[0].operation).toBe('update');
+    expect(stagePlan.rows[0].values.id).toBe('target-stage');
+    expect(plan.idMaps.get('pipeline_stages').get('source-stage')).toBe(
+      'target-stage',
+    );
+  });
+
+  it('remaps foreign keys through the source-to-target ID map', () => {
+    const parentIds = new Map([['source-parent', 'target-parent']]);
+    const childPlan = planTableRows({
+      spec: {
+        name: 'children',
+        primaryKey: ['id'],
+        foreignKeys: { parent_id: 'parents' },
+      },
+      sourceRows: [
+        { id: 'child', parent_id: 'source-parent', label: 'Copied' },
+      ],
+      targetRows: [],
+      idMaps: new Map([['parents', parentIds]]),
+    });
+
+    expect(childPlan.rows[0].values.parent_id).toBe('target-parent');
+  });
+
+  it('remaps quick-reply media ID arrays', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'quick_replies'),
+      sourceRows: [
+        {
+          id: 'reply',
+          shortcut: 'catalog',
+          media_ids: ['source-media'],
+        },
+      ],
+      targetRows: [],
+      idMaps: new Map([
+        ['product_media', new Map([['source-media', 'target-media']])],
+      ]),
+    });
+
+    expect(plan.rows[0].values.media_ids).toEqual(['target-media']);
+  });
+
+  it('zeroes new stock and preserves existing stock during updates', () => {
+    const spec = COPY_TABLE_SPECS.find(
+      ({ name }) => name === 'product_variants',
+    );
+    const plan = planTableRows({
+      spec,
+      sourceRows: [
+        {
+          id: 'existing',
+          product_id: 'product',
+          color: 'Blue',
+          quantity: 12,
+        },
+        {
+          id: 'new',
+          product_id: 'product',
+          color: 'Red',
+          quantity: 5,
+        },
+      ],
+      targetRows: [
+        {
+          id: 'existing',
+          product_id: 'product',
+          color: 'Black',
+          quantity: 4,
+        },
+      ],
+      idMaps: new Map([['products', new Map([['product', 'product']])]]),
+    });
+
+    expect(plan.rows[0].operation).toBe('update');
+    expect(plan.rows[0].values.quantity).toBe(4);
+    expect(plan.rows[1].operation).toBe('insert');
+    expect(plan.rows[1].values.quantity).toBe(0);
+  });
+
+  it('excludes and reports demo rows without mapping their IDs', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'products'),
+      sourceRows: [
+        { id: 'demo-product', is_demo: true, name: 'Demo' },
+        { id: 'real-product', is_demo: false, name: 'Real' },
+      ],
+      targetRows: [],
+    });
+
+    expect(plan.counts).toEqual({
+      insert: 1,
+      update: 0,
+      skip: 1,
+      demoExcluded: 1,
+    });
+    expect(plan.idMap.has('demo-product')).toBe(false);
+  });
+
+  it('preserves existing AI switches but copies the price-answer setting', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.ai_settings = [
+      {
+        id: 1,
+        enabled: true,
+        handoff_on_qualified: true,
+        can_state_prices: false,
+        updated_by: null,
+      },
+    ];
+    targetRowsByTable.ai_settings = [
+      {
+        id: 1,
+        enabled: false,
+        handoff_on_qualified: false,
+        can_state_prices: true,
+        updated_by: null,
+      },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const settingsPlan = plan.plans.find(({ name }) => name === 'ai_settings');
+
+    expect(settingsPlan.rows[0].values.enabled).toBe(false);
+    expect(settingsPlan.rows[0].values.handoff_on_qualified).toBe(false);
+    expect(settingsPlan.rows[0].values.can_state_prices).toBe(false);
+  });
+
+  it('sets protected AI switches false for a new settings row', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'ai_settings'),
+      sourceRows: [
+        {
+          id: 1,
+          enabled: true,
+          handoff_on_qualified: true,
+          can_state_prices: false,
+        },
+      ],
+      targetRows: [],
+    });
+
+    expect(plan.rows[0].values.enabled).toBe(false);
+    expect(plan.rows[0].values.handoff_on_qualified).toBe(false);
+    expect(plan.rows[0].values.can_state_prices).toBe(false);
+  });
+
+  it('nulls missing user references and disables new AI-send switches', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'saved_files'),
+      sourceRows: [
+        {
+          id: 'file',
+          product_id: null,
+          created_by: 'staging-user',
+          ai_can_send: true,
+        },
+      ],
+      targetRows: [],
+      idMaps: new Map([['products', new Map()]]),
+      targetProfileIds: new Set(),
+    });
+
+    expect(plan.rows[0].values.created_by).toBeNull();
+    expect(plan.rows[0].values.ai_can_send).toBe(false);
+  });
+
+  it('matches migration-seeded automation messages by code', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.automation_messages = [
+      { code: 'M5', body: 'Source', enabled: true },
+    ];
+    targetRowsByTable.automation_messages = [
+      { code: 'M5', body: 'Target', enabled: false },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const messagePlan = plan.plans.find(
+      ({ name }) => name === 'automation_messages',
+    );
+
+    expect(messagePlan.rows[0].operation).toBe('update');
+    expect(messagePlan.rows[0].values.code).toBe('M5');
+    expect(messagePlan.rows[0].values.enabled).toBe(false);
+  });
+});
