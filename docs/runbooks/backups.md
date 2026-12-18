@@ -12,7 +12,7 @@ Configure these GitHub Actions secrets:
 | `PRODUCTION_DATABASE_URL` | Production database connection URL |
 | `BACKUP_AGE_RECIPIENT` | `age` public recipient shared by both environments |
 
-An environment with no database URL is skipped with a workflow notice. A configured database URL without `BACKUP_AGE_RECIPIENT` fails; the workflow never uploads an unencrypted dump. The workflow does not back up Supabase Storage file contents. The database dump can include `storage.objects` metadata, but media, inventory, and files bucket contents require a separate Storage backup plan.
+An environment with no database URL is skipped with a workflow notice. A configured database URL without `BACKUP_AGE_RECIPIENT` fails; the workflow never uploads an unencrypted dump. The workflow does not back up Supabase Storage file contents. The database dump can include `storage.objects` metadata, but media, inventory, and files bucket contents require a separate Storage backup; see the [media backup plan](media-backup-plan.md) proposal.
 
 ## Key management
 
