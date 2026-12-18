@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  deploy-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+      - run: shellcheck deploy/scripts/*.sh
+      - run: deploy/scripts/test-deploy.sh
+      - name: Prepare Compose environment files
+        run: |
+          sudo mkdir -p /opt/zenthor/env
+          for env_file in \
+            staging.web.env \
+            staging.worker.env \
+            production.web.env \
+            production.worker.env; do
+            sudo install -m 600 -o "$(id -u)" -g "$(id -g)" /dev/null \
+              "/opt/zenthor/env/$env_file"
+          done
+      - name: Validate production Compose config
+        env:
+          WEB_STAGING_IMAGE: ghcr.io/example/zenthor-web:staging
+          WEB_PRODUCTION_IMAGE: ghcr.io/example/zenthor-web:production
+          WORKER_IMAGE: ghcr.io/example/zenthor-worker:ci
+        run: docker compose -f deploy/compose.yml --profile production config -q
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.122.1'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:start
+      - run: pnpm db:test
+      - run: pnpm --filter @zenthor/worker test:integration
+      - run: pnpm db:types
+      - run: git diff --exit-code packages/db/src/database.types.ts

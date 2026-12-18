@@ -1,0 +1,219 @@
+import type { Pool } from 'pg';
+import { describe, expect, it, vi } from 'vitest';
+import { loadAgentInputs, loadConversationInputs } from './agent-data.js';
+
+function databasePool(
+  query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>,
+) {
+  return { query: vi.fn(query) } as unknown as Pool;
+}
+
+describe('loadAgentInputs', () => {
+  it('loads shared config, inventory, photo counts and sendable catalog IDs', async () => {
+    const pool = databasePool(async (text) => {
+      if (text.includes('public.ai_settings')) {
+        return {
+          rows: [
+            {
+              id: 1,
+              enabled: false,
+              handoff_message: 'handoff',
+              can_state_prices: true,
+              emojis_enabled: false,
+              handoff_on_discount_request: true,
+              handoff_on_human_request: true,
+              handoff_on_price_question: true,
+              handoff_on_qualified: true,
+              handoff_on_visit_scheduled: true,
+              instructions: '',
+              max_installments: null,
+              max_message_chars: 160,
+              other_city_instructions: '',
+              payment_condition: '',
+              payment_methods: [],
+              qualification_fields: {},
+              qualification_notes: '',
+              tone_formality: 'informal',
+              tone_notes: '',
+              visit_cities: ['Goiânia'],
+              updated_at: '2026-12-14T12:00:00.000Z',
+              updated_by: null,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.ai_rules')) return { rows: [] };
+      if (text.includes('public.ai_faqs')) return { rows: [] };
+      if (text.includes('public.store_settings')) {
+        return {
+          rows: [
+            {
+              id: 1,
+              store_name: 'Zenthor EV',
+              address: 'Rua 1',
+              map_link: null,
+              phone: null,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.opening_hours')) return { rows: [] };
+      if (text.includes('public.holidays')) {
+        return {
+          rows: [
+            {
+              id: 'holiday-1',
+              date: text.includes('date::text as date')
+                ? '2026-12-25'
+                : new Date('2026-12-25T00:00:00.000Z'),
+              label: 'Natal',
+              created_at: '2026-12-14T12:00:00.000Z',
+            },
+          ],
+        };
+      }
+      if (text.includes('public.products')) {
+        return {
+          rows: [
+            {
+              id: 'product-1',
+              brand: 'Zenthor',
+              model: 'ZTX',
+              version: null,
+              active: true,
+              position: 1,
+              price: '12500',
+              power_w: 500,
+              top_speed_kmh: 45,
+              range_km: 60,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.product_variants')) {
+        return {
+          rows: [
+            {
+              id: 'variant-1',
+              product_id: 'product-1',
+              color: 'Branca',
+              quantity: 2,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.product_media')) {
+        return {
+          rows: [
+            { product_id: 'product-1', variant_id: 'variant-1', count: 3 },
+          ],
+        };
+      }
+      if (text.includes('public.saved_files')) {
+        return { rows: [{ id: 'catalog-1' }] };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+
+    const inputs = await loadAgentInputs(
+      pool,
+      new Date('2026-12-14T12:00:00.000Z'),
+    );
+
+    expect(inputs.inventory).toMatchObject([
+      { productId: 'product-1', price: 12500, label: 'Zenthor ZTX' },
+    ]);
+    expect(inputs.photoCounts.get('product-1:variant-1')).toBe(3);
+    expect(inputs.catalogFileIds).toEqual(['catalog-1']);
+    expect(inputs.config.settings.enabled).toBe(false);
+    expect(inputs.config.upcomingHolidays).toEqual([
+      { date: '2026-12-25', label: 'Natal' },
+    ]);
+  });
+});
+
+describe('loadConversationInputs', () => {
+  it('keeps unofferable model interest unset and includes only the latest eligible image data', async () => {
+    const messages = Array.from({ length: 5 }, (_, index) => ({
+      id: `message-${index}`,
+      seq: index + 1,
+      direction: 'in' as const,
+      sender_kind: 'contact' as const,
+      type: 'image',
+      body: null,
+      caption: null,
+      transcript: null,
+      created_at: new Date(`2026-12-14T12:0${index}:00.000Z`),
+      media_path: `conversation/message-${index}.png`,
+      media_mime: 'image/png',
+      media_size: index === 4 ? 6 * 1024 * 1024 : 3,
+      media_status: 'ready',
+    }));
+    const pool = databasePool(async (text) => {
+      if (text.includes('from public.conversations')) {
+        return {
+          rows: [
+            {
+              channel_id: 'channel-1',
+              contact_id: 'contact-1',
+              name: 'Ana',
+              city: 'Goiânia',
+              model_interest_id: 'product-1',
+            },
+          ],
+        };
+      }
+      if (text.includes('from public.messages')) {
+        return { rows: [...messages].reverse() };
+      }
+      throw new Error(`Unexpected query: ${text}`);
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'Content-Type': 'image/png' },
+        }),
+    );
+
+    try {
+      const inputs = await loadConversationInputs(
+        pool,
+        'conversation-1',
+        [
+          {
+            brand: 'Zenthor',
+            productId: 'product-1',
+            label: 'Zenthor ZTX',
+            price: null,
+            specs: '',
+            colors: [{ variantId: 'variant-1', color: 'Branca', quantity: 0 }],
+          },
+        ],
+        {
+          SUPABASE_URL: 'http://127.0.0.1:54321',
+          SUPABASE_SERVICE_ROLE_KEY: 'local-test-key',
+        },
+      );
+
+      expect(inputs.contact).toEqual({
+        name: 'Ana',
+        city: 'Goiânia',
+        modelInterest: null,
+      });
+      expect(inputs.channelId).toBe('channel-1');
+      expect(inputs.contactId).toBe('contact-1');
+      expect(inputs.history).toHaveLength(5);
+      expect(inputs.history[0]?.imageUrl).toBeNull();
+      expect(inputs.history[1]?.imageUrl).toBe('data:image/png;base64,AQID');
+      expect(inputs.history[2]?.imageUrl).toBe('data:image/png;base64,AQID');
+      expect(inputs.history[3]?.imageUrl).toBe('data:image/png;base64,AQID');
+      expect(inputs.history[4]?.imageUrl).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe(
+        'http://127.0.0.1:54321/storage/v1/object/media/conversation/message-1.png',
+      );
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

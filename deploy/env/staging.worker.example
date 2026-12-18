@@ -1,0 +1,11 @@
+# Use the session pooler or direct host on port 5432; never the transaction pooler.
+# Example: postgresql://user:password@host:5432/postgres?sslmode=verify-full&sslrootcert=/certs/supabase-ca.crt
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+CHANNEL_PROVIDER=baileys
+APP_ENV=staging
+WA_SYNC_FULL_HISTORY=false
+SENTRY_DSN=
+SENTRY_ENVIRONMENT=staging
+OPENAI_API_KEY=

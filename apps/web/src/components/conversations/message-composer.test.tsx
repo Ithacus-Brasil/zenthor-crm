@@ -1,0 +1,830 @@
+// @vitest-environment jsdom
+
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MessageComposer } from './message-composer';
+
+type QuickReplyTestRow = {
+  id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+  kind: 'quick_reply';
+  active: boolean;
+  position: number;
+};
+
+const quickReplyRows = vi.hoisted(() => ({
+  rows: [
+    {
+      id: 'quick-reply-1',
+      shortcut: 'preco',
+      title: 'Preço',
+      body: 'Olá, {name}! Temos {model}.',
+      kind: 'quick_reply' as const,
+      active: true,
+      position: 0,
+    },
+  ] as QuickReplyTestRow[],
+}));
+
+const { loadGalleryMock, loadSavedFilesMock } = vi.hoisted(() => ({
+  loadGalleryMock: vi.fn().mockResolvedValue([]),
+  loadSavedFilesMock: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
+  loadConversationGalleryAction: loadGalleryMock,
+}));
+
+vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
+  loadConversationSavedFilesAction: loadSavedFilesMock,
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: () => {
+    type QueryBuilder = {
+      select: () => QueryBuilder;
+      eq: () => QueryBuilder;
+      order: () => QueryBuilder;
+      then: (
+        onfulfilled: (value: {
+          data: QuickReplyTestRow[];
+          error: null;
+        }) => unknown,
+        onrejected?: (reason: unknown) => unknown,
+      ) => Promise<unknown>;
+    };
+    const createQuery = (): QueryBuilder => {
+      const query: QueryBuilder = {
+        select: () => query,
+        eq: () => query,
+        order: () => query,
+        then: (onfulfilled, onrejected) =>
+          Promise.resolve({ data: quickReplyRows.rows, error: null }).then(
+            onfulfilled,
+            onrejected,
+          ),
+      };
+      return query;
+    };
+
+    return { from: () => createQuery() };
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const noopSendMedia = vi.fn().mockResolvedValue(undefined);
+
+describe('MessageComposer', () => {
+  it('prefills a task message and discards it without sending', () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onDiscardTask = vi.fn();
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onDiscardTask={onDiscardTask}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar.' }));
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+    expect(onDiscardTask).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('sends the edited task draft and clears it only after send succeeds', async () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Oi, Mariana! Revisei a mensagem.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith('Oi, Mariana! Revisei a mensagem.'),
+    );
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('keeps the task draft when sending fails', async () => {
+    const onSend = vi.fn().mockResolvedValue(false);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Oi, Mariana!'));
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Oi, Mariana!',
+    );
+    expect(
+      screen.getByText(
+        'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('offers only task completion when the opted-out contact cannot receive messages', () => {
+    const onSend = vi.fn();
+    const onCompleteTask = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled
+        initialDraft="Não enviar"
+        onCompleteTask={onCompleteTask}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        taskOptedOut
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByText(/não aceita mensagens pelo WhatsApp/),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir tarefa' }));
+    expect(onCompleteTask).toHaveBeenCalledOnce();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('does not submit Enter while an IME composition is active', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Mensagem' } });
+
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      isComposing: true,
+      key: 'Enter',
+      keyCode: 13,
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('does not submit Enter when the IME key code is 229', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Mensagem' } });
+
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      isComposing: false,
+      key: 'Enter',
+      keyCode: 229,
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('submits a regular Enter', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Mensagem' } });
+
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      isComposing: false,
+      key: 'Enter',
+      keyCode: 13,
+    });
+
+    expect(onSend).toHaveBeenCalledWith('Mensagem');
+  });
+
+  it('selects a quick reply with Enter instead of sending the message', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        quickReplyContext={{
+          contactName: 'Mariana da Silva',
+          model: 'ZTX',
+          storeName: 'Zenthor EV',
+        }}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, {
+      target: { selectionStart: 4, value: '/pre' },
+    });
+
+    await screen.findByRole('option', { name: /\/preco/ });
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      key: 'Enter',
+      keyCode: 13,
+    });
+
+    await waitFor(() =>
+      expect((textarea as HTMLTextAreaElement).value).toBe(
+        'Olá, Mariana! Temos ZTX.',
+      ),
+    );
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('closes the quick-reply popover and leaves Shift+Enter unhandled', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: '/pre' } });
+    expect(await screen.findByRole('listbox')).not.toBeNull();
+
+    const event = createEvent.keyDown(textarea, {
+      code: 'Enter',
+      key: 'Enter',
+      keyCode: 13,
+      shiftKey: true,
+    });
+    fireEvent(textarea, event);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('opens the attachment tray and sends files with one caption', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={onSendMedia}
+      />,
+    );
+
+    const first = new File(['one'], 'one.jpg', { type: 'image/jpeg' });
+    const second = new File(['two'], 'two.png', { type: 'image/png' });
+    const picker = document.querySelector('input[type="file"]');
+    expect(picker).not.toBeNull();
+    fireEvent.change(picker!, { target: { files: [first, second] } });
+    fireEvent.change(screen.getByLabelText('Legenda (opcional)'), {
+      target: { value: 'Legenda comum' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar 2 fotos' }));
+
+    expect(onSendMedia).toHaveBeenCalledTimes(1);
+    expect(onSendMedia).toHaveBeenCalledWith(
+      [
+        { file: first, type: 'image' },
+        { file: second, type: 'image' },
+      ],
+      'Legenda comum',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('rejects unsupported formats and oversized files with a toast', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+
+    const picker = document.querySelector('input[type="file"]');
+    fireEvent.change(picker!, {
+      target: {
+        files: [new File(['gif'], 'animacao.gif', { type: 'image/gif' })],
+      },
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'animacao.gif: formato não suportado',
+    );
+
+    fireEvent.change(picker!, {
+      target: {
+        files: [
+          new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'grande.jpg', {
+            type: 'image/jpeg',
+          }),
+        ],
+      },
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'grande.jpg: maior que 10 MB',
+    );
+  });
+
+  it('shows the microphone permission toast when access is denied', async () => {
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(new DOMException('', 'NotAllowedError')),
+      },
+    });
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={noopSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Permita o acesso ao microfone para gravar áudio.',
+      );
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('records a voice note with the preferred MIME and sends its duration', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    const stopTrack = vi.fn();
+    const getUserMedia = vi.fn().mockResolvedValue({
+      getTracks: () => [{ stop: stopTrack }],
+    });
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+
+    let recorderOptions: MediaRecorderOptions | undefined;
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(
+        (mimeType: string) => mimeType === 'audio/ogg;codecs=opus',
+      );
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/ogg;codecs=opus';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor(_stream: MediaStream, options?: MediaRecorderOptions) {
+        recorderOptions = options;
+      }
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice data'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={onSend}
+          onSendMedia={onSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await screen.findByText('Gravando áudio');
+      expect(getUserMedia).toHaveBeenCalledWith({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      expect(recorderOptions).toEqual({
+        audioBitsPerSecond: 32_000,
+        mimeType: 'audio/ogg;codecs=opus',
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+      await waitFor(() => expect(onSendMedia).toHaveBeenCalledOnce());
+      const [attachments, caption] = onSendMedia.mock.calls[0] as [
+        { file: File; type: string; durationS: number }[],
+        string,
+      ];
+      expect(attachments[0]?.type).toBe('audio');
+      expect(attachments[0]?.file.type).toBe('audio/ogg;codecs=opus');
+      expect(attachments[0]?.durationS).toBeGreaterThanOrEqual(0);
+      expect(caption).toBe('');
+      expect(stopTrack).toHaveBeenCalledOnce();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('keeps a five-minute voice note ready until explicitly sent', async () => {
+    vi.useFakeTimers();
+    const onSendMedia = vi.fn().mockResolvedValue(undefined);
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor() {}
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice data'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={onSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await act(async () => {});
+      expect(screen.getByText('Gravando áudio')).not.toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      });
+
+      expect(screen.getByText('Limite de 5 min atingido')).not.toBeNull();
+      expect(screen.getByLabelText('Duração da gravação').textContent).toBe(
+        '5:00',
+      );
+      expect(screen.getByRole('button', { name: 'Cancelar' })).not.toBeNull();
+      expect(onSendMedia).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+      expect(onSendMedia).toHaveBeenCalledOnce();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('cancels a tray upload without aborting an overlapping voice note', async () => {
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+    const resolvers: (() => void)[] = [];
+    const onSendMedia = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor() {}
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice data'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={onSendMedia}
+        />,
+      );
+      const picker = document.querySelector('input[type="file"]');
+      fireEvent.change(picker!, {
+        target: {
+          files: [
+            new File(['document'], 'contract.pdf', { type: 'application/pdf' }),
+          ],
+        },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 arquivo' }));
+      await waitFor(() => expect(onSendMedia).toHaveBeenCalledOnce());
+      const traySignal = onSendMedia.mock.calls[0]?.[2] as AbortSignal;
+
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await screen.findByText('Gravando áudio');
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+      await waitFor(() => expect(onSendMedia).toHaveBeenCalledTimes(2));
+      const voiceSignal = onSendMedia.mock.calls[1]?.[2] as AbortSignal;
+
+      fireEvent.click(
+        within(
+          screen.getByRole('region', { name: 'Arquivos para envio' }),
+        ).getByRole('button', { name: 'Cancelar' }),
+      );
+
+      expect(traySignal.aborted).toBe(true);
+      expect(voiceSignal.aborted).toBe(false);
+      await act(async () => resolvers[0]?.());
+      expect(screen.getByText('Enviando…')).not.toBeNull();
+
+      await act(async () => resolvers[1]?.());
+      await waitFor(() => expect(screen.queryByText('Enviando…')).toBeNull());
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('stops a late microphone stream after switching conversations', async () => {
+    let resolveStream: ((stream: MediaStream) => void) | undefined;
+    const getUserMedia = vi.fn(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          resolveStream = resolve;
+        }),
+    );
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    const stopTrack = vi.fn();
+    let recorderConstructions = 0;
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+
+      constructor() {
+        recorderConstructions += 1;
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      const props = {
+        disabled: false,
+        onSend: vi.fn().mockResolvedValue(undefined),
+        onSendMedia: noopSendMedia,
+      };
+      const view = render(
+        <MessageComposer conversationId="conversation-1" {...props} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await act(async () => {});
+
+      view.rerender(
+        <MessageComposer conversationId="conversation-2" {...props} />,
+      );
+      await act(async () => {
+        resolveStream?.({
+          getTracks: () => [{ stop: stopTrack }],
+        } as unknown as MediaStream);
+      });
+
+      expect(stopTrack).toHaveBeenCalledOnce();
+      expect(recorderConstructions).toBe(0);
+      view.unmount();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+
+  it('stops an active recorder and its tracks on unmount', async () => {
+    const stopTrack = vi.fn();
+    const stream = {
+      getTracks: () => [{ stop: stopTrack }],
+    } as unknown as MediaStream;
+    const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      'mediaDevices',
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(stream) },
+    });
+    const recorderStop = vi.fn();
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+
+      constructor() {}
+
+      start() {
+        this.state = 'recording';
+      }
+
+      stop() {
+        recorderStop();
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+
+    try {
+      const view = render(
+        <MessageComposer
+          conversationId="conversation-1"
+          disabled={false}
+          onSend={vi.fn().mockResolvedValue(undefined)}
+          onSendMedia={noopSendMedia}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Gravar áudio' }));
+      await screen.findByText('Gravando áudio');
+
+      view.unmount();
+
+      expect(recorderStop).toHaveBeenCalledOnce();
+      expect(stopTrack).toHaveBeenCalled();
+    } finally {
+      if (mediaDevicesDescriptor) {
+        Object.defineProperty(
+          navigator,
+          'mediaDevices',
+          mediaDevicesDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices');
+      }
+    }
+  });
+});

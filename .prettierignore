@@ -1,0 +1,11 @@
+node_modules
+.next
+coverage
+dist
+pnpm-lock.yaml
+BRIEFING.md
+docs/
+**/.next/**
+**/coverage/**
+**/dist/**
+supabase/.temp/

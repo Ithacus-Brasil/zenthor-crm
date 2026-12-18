@@ -1,0 +1,136 @@
+import type { Database } from '@zenthor/db';
+import { createClient } from '@/lib/supabase/server';
+
+export type AiSettingsRow = Database['public']['Tables']['ai_settings']['Row'];
+export type AiRuleRow = Database['public']['Tables']['ai_rules']['Row'];
+export type AiFaqRow = Database['public']['Tables']['ai_faqs']['Row'];
+
+export type AiProfileRow = Pick<
+  Database['public']['Tables']['profiles']['Row'],
+  'active' | 'full_name' | 'id' | 'role_key' | 'rr_enabled' | 'rr_order'
+>;
+
+const timezone = 'America/Sao_Paulo';
+
+function dateParts(date: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: timezone,
+    year: 'numeric',
+  }).formatToParts(date);
+  const values = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+
+  return {
+    day: Number(values.day),
+    key: `${values.year}-${values.month}-${values.day}`,
+    month: Number(values.month),
+    year: Number(values.year),
+  };
+}
+
+export function formatAiLastUpdated(
+  updatedAt: string,
+  author: string,
+  now = new Date(),
+) {
+  const updated = new Date(updatedAt);
+  const updatedParts = dateParts(updated);
+  const nowParts = dateParts(now);
+  const yesterday = new Date(
+    Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day - 1, 12),
+  );
+  const yesterdayKey = dateParts(yesterday).key;
+  const relativeDate =
+    updatedParts.key === nowParts.key
+      ? 'hoje'
+      : updatedParts.key === yesterdayKey
+        ? 'ontem'
+        : `${String(updatedParts.day).padStart(2, '0')}/${String(
+            updatedParts.month,
+          ).padStart(2, '0')}`;
+  const time = new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    hourCycle: 'h23',
+    minute: '2-digit',
+    timeZone: timezone,
+  }).format(updated);
+
+  return `Última alteração: ${author}, ${relativeDate} às ${time}`;
+}
+
+export async function loadAiSettingsData() {
+  const supabase = await createClient();
+  const { data: settings, error } = await supabase
+    .from('ai_settings')
+    .select('*')
+    .eq('id', 1)
+    .single();
+
+  if (error || !settings) {
+    throw new Error('Could not load AI settings');
+  }
+
+  let author = 'Sistema';
+  if (settings.updated_by) {
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', settings.updated_by)
+      .maybeSingle();
+    author = profile?.full_name || author;
+  }
+
+  return {
+    settings,
+    updatedLabel: formatAiLastUpdated(settings.updated_at, author),
+  };
+}
+
+export async function loadAiRules() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('ai_rules').select('*');
+  if (error) throw new Error('Could not load AI rules');
+
+  return (data ?? []).sort((left, right) => {
+    const kindOrder = { never: 0, conduct: 1 };
+    return (
+      kindOrder[left.kind] - kindOrder[right.kind] ||
+      left.position - right.position
+    );
+  });
+}
+
+export async function loadAiFaqs() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('ai_faqs')
+    .select('*')
+    .order('position');
+  if (error) throw new Error('Could not load AI FAQs');
+
+  return data ?? [];
+}
+
+export async function loadAiRoundRobinProfiles() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, role_key, active, rr_enabled, rr_order')
+    .eq('active', true)
+    .in('role_key', ['seller', 'manager', 'admin']);
+
+  if (error) throw new Error('Could not load AI round-robin profiles');
+
+  return (data ?? []).sort((left, right) => {
+    if (left.rr_enabled !== right.rr_enabled) return left.rr_enabled ? -1 : 1;
+    if (left.rr_order !== null && right.rr_order !== null) {
+      return left.rr_order - right.rr_order;
+    }
+    if (left.rr_order !== null) return -1;
+    if (right.rr_order !== null) return 1;
+    return left.full_name.localeCompare(right.full_name, 'pt-BR');
+  });
+}

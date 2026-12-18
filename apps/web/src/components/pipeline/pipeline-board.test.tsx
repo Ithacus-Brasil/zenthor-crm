@@ -1,0 +1,538 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
+import { act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PipelineBoard } from './pipeline-board';
+import type { OpeningHours } from '@zenthor/core';
+import type { PipelineData } from '@/lib/pipeline/page-data';
+import type { VisitDialogData } from '@/lib/agenda/page-data';
+
+const mocks = vi.hoisted(() => ({
+  move: vi.fn(),
+  refresh: vi.fn(),
+  push: vi.fn(),
+  scheduleVisit: vi.fn(),
+  rescheduleVisit: vi.fn(),
+  searchVisitContacts: vi.fn(),
+}));
+
+let resizeObserverCallback: ResizeObserverCallback | null = null;
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: mocks.refresh, push: mocks.push }),
+}));
+
+vi.mock('@/app/(app)/pipeline/actions', () => ({
+  markLostAction: vi.fn(),
+  markWonAction: vi.fn(),
+  moveContactStageAction: mocks.move,
+}));
+
+vi.mock('@/app/(app)/agenda/actions', () => ({
+  cancelVisitAction: vi.fn(),
+  confirmVisitAction: vi.fn(),
+  markVisitAttendedAction: vi.fn(),
+  markVisitNoShowAction: vi.fn(),
+  rescheduleVisitAction: mocks.rescheduleVisit,
+  scheduleVisitAction: mocks.scheduleVisit,
+  searchVisitContactsAction: mocks.searchVisitContacts,
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: () => {
+    const channel = {
+      on: vi.fn(function (this: unknown) {
+        return this;
+      }),
+      subscribe: vi.fn(),
+    };
+    return {
+      channel: vi.fn(() => channel),
+      removeChannel: vi.fn(),
+    };
+  },
+}));
+
+vi.mock('./won-dialog', () => ({
+  WonDialog: ({ open }: { open: boolean }) =>
+    open ? <div>Won dialog test</div> : null,
+}));
+
+vi.mock('./lost-dialog', () => ({
+  LostDialog: ({
+    onOpenChange,
+    open,
+  }: {
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+  }) =>
+    open ? (
+      <div>
+        <div>Lost dialog test</div>
+        <button onClick={() => onOpenChange(false)} type="button">
+          Cancelar perda
+        </button>
+      </div>
+    ) : null,
+}));
+
+const contactId = '550e8400-e29b-41d4-a716-446655440000';
+const stages = [
+  {
+    id: 'stage-new',
+    name: 'Novo lead',
+    phase: 'sales',
+    position: 1,
+    system_kind: 'new_lead',
+  },
+  {
+    id: 'stage-qualified',
+    name: 'Qualificado',
+    phase: 'sales',
+    position: 2,
+    system_kind: 'qualified',
+  },
+  {
+    id: 'stage-won',
+    name: 'Ganho',
+    phase: 'sales',
+    position: 3,
+    system_kind: 'won',
+  },
+  {
+    id: 'stage-lost',
+    name: 'Perdido',
+    phase: 'sales',
+    position: 4,
+    system_kind: 'lost',
+  },
+] as const;
+
+const data: PipelineData = {
+  phase: 'vendas',
+  canViewAll: false,
+  filters: {},
+  stages: stages.map((stage) => ({ ...stage, phase: stage.phase as 'sales' })),
+  openCards: [
+    {
+      id: contactId,
+      name: 'Ana Costa',
+      phone: '+5511999999999',
+      stageId: 'stage-new',
+      stageEnteredAt: null,
+      assigneeKind: 'none',
+      assigneeName: null,
+      sourceLabel: null,
+      modelId: null,
+      model: null,
+      conversation: null,
+    },
+  ],
+  openCount: 1,
+  reachedOpenLimit: false,
+  wonCards: [],
+  salesThisMonthCount: 0,
+  lostReasonCounts: [],
+  lostStageId: 'stage-lost',
+  products: [],
+  lostReasons: [],
+  profileOptions: [],
+  tagOptions: [],
+};
+
+const openingHours: OpeningHours = [
+  { weekday: 0, opensAt: null, closesAt: null, closed: true },
+  { weekday: 1, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 2, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 3, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 4, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 5, opensAt: '08:00', closesAt: '18:00', closed: false },
+  { weekday: 6, opensAt: '08:00', closesAt: '12:00', closed: false },
+];
+const visitDialogData: VisitDialogData = {
+  canReassign: false,
+  currentUserId: 'user-1',
+  defaultM6Enabled: false,
+  holidays: [],
+  hours: openingHours,
+  m5At: '08:00',
+  m5Enabled: true,
+  m6MinutesBefore: 30,
+  profiles: [{ id: 'user-1', fullName: 'Ana Costa' }],
+  products: [],
+};
+
+function boardElement(boardData: PipelineData = data) {
+  return <PipelineBoard data={boardData} visitDialogData={visitDialogData} />;
+}
+
+function renderBoard(boardData: PipelineData = data) {
+  return render(boardElement(boardData));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  resizeObserverCallback = null;
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeObserverCallback = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+describe('PipelineBoard', () => {
+  it('renders compact empty states without removing a lead column drop target', async () => {
+    mocks.move.mockResolvedValue({ ok: true });
+    renderBoard();
+
+    const emptyStage = screen.getByRole('region', { name: 'Qualificado' });
+    const emptyState = emptyStage.querySelector(
+      '[data-slot="empty-state"]',
+    ) as HTMLElement;
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    const wonEmptyState = wonStage.querySelector(
+      '[data-slot="empty-state"]',
+    ) as HTMLElement;
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    expect(emptyState.dataset.size).toBe('compact');
+    expect(emptyState.className).not.toContain('flex-1');
+    expect(emptyStage.className).toContain('min-h-pipeline-stage-height');
+    expect(wonEmptyState.className).not.toContain('flex-1');
+    expect(
+      screen.getAllByRole('heading', { name: 'Nenhum lead' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('Arraste um card para cá.').length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(emptyStage, { dataTransfer });
+
+    await waitFor(() =>
+      expect(mocks.move).toHaveBeenCalledWith(contactId, 'stage-qualified'),
+    );
+  });
+
+  it('keeps filters in the header and uses the compact summary and neutral columns', () => {
+    renderBoard();
+
+    const title = screen.getByRole('heading', { name: 'Pipeline' });
+    expect(title.classList.contains('text-page-title')).toBe(true);
+    const header = title.closest('header');
+    expect(header?.querySelector('form')).not.toBeNull();
+    expect(header?.querySelector('a[href="/contatos/novo"]')).not.toBeNull();
+
+    const summary = screen.getByRole('region', {
+      name: 'Resumo do pipeline',
+    });
+    expect(summary.textContent).toContain('1 negócio aberto');
+    expect(summary.textContent).toContain('0 vendas no mês');
+    expect(summary.textContent).not.toContain('·');
+
+    const regularStage = screen.getByRole('region', { name: 'Novo lead' });
+    expect(regularStage.className).toContain('min-w-pipeline-lost-column');
+    expect(regularStage.querySelector('h2 .size-2')).toBeNull();
+
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    expect(wonStage.className).toContain('min-w-pipeline-lost-column');
+    expect(wonStage.className).toContain('bg-faixa/60');
+    expect(wonStage.querySelector('header .bg-verde')).not.toBeNull();
+
+    const lostStage = screen.getByRole('region', { name: 'Perdido' });
+    expect(lostStage.className).toContain('w-pipeline-lost-column');
+  });
+
+  it('collapses overflowing filters and re-expands when the remembered width fits', async () => {
+    const user = userEvent.setup();
+    let rowWidth = 600;
+    const rect = (width: number) =>
+      ({
+        x: 0,
+        y: 0,
+        width,
+        height: 40,
+        top: 0,
+        right: width,
+        bottom: 40,
+        left: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const { rerender } = renderBoard({
+      ...data,
+      canViewAll: true,
+      filters: { responsavel: 'user-1', origem: 'seeds' },
+      profileOptions: [{ id: 'user-1', full_name: 'Ana Costa' }],
+    });
+
+    const row = screen.getByTestId('pipeline-filter-row');
+    const search = screen.getByTestId('pipeline-search');
+    const inlineFilters = screen.getByTestId('pipeline-inline-filters');
+    vi.spyOn(search, 'getBoundingClientRect').mockReturnValue(rect(200));
+    vi.spyOn(inlineFilters, 'getBoundingClientRect').mockReturnValue(rect(600));
+    Object.defineProperty(row, 'clientWidth', {
+      configurable: true,
+      value: rowWidth,
+    });
+
+    act(() => resizeObserverCallback?.([], {} as ResizeObserver));
+
+    const filtersButton = await screen.findByRole('button', {
+      name: /Filtros/,
+    });
+    expect(screen.queryByTestId('pipeline-inline-filters')).toBeNull();
+    expect(screen.getByTestId('pipeline-active-filter-count').textContent).toBe(
+      '2',
+    );
+    await user.click(filtersButton);
+    expect(
+      screen.getByRole('dialog', { name: 'Filtros do pipeline' }),
+    ).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Origem' })).not.toBeNull();
+
+    rerender(
+      boardElement({
+        ...data,
+        canViewAll: true,
+        filters: {},
+        profileOptions: [{ id: 'user-1', full_name: 'Ana Costa' }],
+      }),
+    );
+    expect(screen.queryByTestId('pipeline-active-filter-count')).toBeNull();
+
+    rowWidth = 812;
+    Object.defineProperty(row, 'clientWidth', {
+      configurable: true,
+      value: rowWidth,
+    });
+    act(() => resizeObserverCallback?.([], {} as ResizeObserver));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pipeline-inline-filters')).not.toBeNull(),
+    );
+    expect(screen.queryByRole('button', { name: /Filtros/ })).toBeNull();
+  });
+
+  it('hides the responsible filter without contacts.view_all', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderBoard();
+    expect(screen.queryByRole('combobox', { name: 'Responsável' })).toBeNull();
+
+    rerender(
+      boardElement({
+        ...data,
+        canViewAll: true,
+        profileOptions: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440010',
+            full_name: 'Marina Vendas',
+          },
+        ],
+      }),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Responsável' }));
+    expect(
+      screen.getByRole('option', { name: 'Marina Vendas' }),
+    ).not.toBeNull();
+  });
+
+  it('uses full product labels in the Modelo filter', async () => {
+    const user = userEvent.setup();
+    renderBoard({
+      ...data,
+      products: [
+        {
+          id: '550e8400-e29b-41d4-a716-446655440001',
+          brand: 'Zenth',
+          model: 'ZTX',
+          version: 'Premium',
+          price: 10000,
+          variants: [],
+        },
+        {
+          id: '550e8400-e29b-41d4-a716-446655440006',
+          brand: 'Zenth',
+          model: 'ZTX',
+          version: 'Sport',
+          price: 10000,
+          variants: [],
+        },
+      ],
+    });
+
+    await user.click(screen.getByRole('combobox', { name: 'Modelo' }));
+
+    expect(
+      screen.getByRole('option', { name: 'Zenth ZTX Premium' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('option', { name: 'Zenth ZTX Sport' }),
+    ).not.toBeNull();
+  });
+
+  it('opens a fixed-contact visit dialog from the lead card menu', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByLabelText('Mover para'));
+    await user.click(screen.getByRole('button', { name: 'Agendar visita' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+    expect(screen.getByRole('dialog').textContent).toContain('Ana Costa');
+  });
+
+  it('keeps a Won card without the visit scheduling menu', () => {
+    const wonCard = {
+      ...data.openCards[0]!,
+      stageId: 'stage-won',
+      wonDateLabel: '14/12',
+    };
+    renderBoard({
+      ...data,
+      openCards: [],
+      openCount: 0,
+      wonCards: [wonCard],
+    });
+
+    const wonStage = screen.getByRole('region', { name: 'Ganho' });
+    expect(wonStage.querySelector('[aria-label="Mover para"]')).toBeNull();
+  });
+
+  it('keeps dragging to Visita agendada as a plain stage move', async () => {
+    mocks.move.mockResolvedValue({ ok: true });
+    const pipelineData = {
+      ...data,
+      stages: [
+        ...data.stages,
+        {
+          id: 'stage-visit',
+          name: 'Visita agendada',
+          phase: 'sales' as const,
+          position: 5,
+          system_kind: 'visit_scheduled' as const,
+        },
+      ],
+    };
+    renderBoard(pipelineData);
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(screen.getByRole('region', { name: 'Visita agendada' }), {
+      dataTransfer,
+    });
+
+    await waitFor(() =>
+      expect(mocks.move).toHaveBeenCalledWith(contactId, 'stage-visit'),
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'Agendar visita' }),
+    ).toBeNull();
+  });
+
+  it('opens the won dialog from the stage menu', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByLabelText('Mover para'));
+    await user.click(screen.getByRole('button', { name: 'Marcar como ganho' }));
+
+    expect(screen.getByText('Won dialog test')).not.toBeNull();
+  });
+
+  it('reverts an optimistic stage move and shows an error banner', async () => {
+    mocks.move.mockResolvedValue({
+      error: 'Não foi possível mover o negócio.',
+    });
+    renderBoard();
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    expect(card).not.toBeNull();
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(screen.getByRole('region', { name: 'Qualificado' }), {
+      dataTransfer,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Não foi possível mover o negócio.',
+      ),
+    );
+    expect(
+      screen
+        .getByRole('region', { name: 'Novo lead' })
+        .querySelector('[data-slot="lead-card"]'),
+    ).not.toBeNull();
+    expect(
+      screen
+        .getByRole('region', { name: 'Qualificado' })
+        .querySelector('[data-slot="lead-card"]'),
+    ).toBeNull();
+  });
+
+  it('keeps the card in place when the lost dialog is cancelled', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+    const card = screen
+      .getByRole('link', { name: /Ana Costa/ })
+      .closest('[data-slot="lead-card"]');
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      getData: vi.fn(() => contactId),
+      setData: vi.fn(),
+    };
+
+    fireEvent.dragStart(card as HTMLElement, { dataTransfer });
+    fireEvent.drop(screen.getByRole('region', { name: 'Perdido' }), {
+      dataTransfer,
+    });
+    expect(screen.getByText('Lost dialog test')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancelar perda' }));
+    expect(
+      screen
+        .getByRole('region', { name: 'Novo lead' })
+        .querySelector('[data-slot="lead-card"]'),
+    ).not.toBeNull();
+  });
+});

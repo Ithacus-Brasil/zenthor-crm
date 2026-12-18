@@ -1,0 +1,1442 @@
+'use client';
+
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { formatPhoneBR } from '@zenthor/core';
+import {
+  Bot,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  CircleAlert,
+  Clock,
+  FileText,
+  Image,
+  ImageOff,
+  MapPin,
+  Mic,
+  MoreVertical,
+  Pause,
+  Play,
+  Smile,
+  Tag as TagIcon,
+  Video,
+  X,
+} from 'lucide-react';
+import NextImage from 'next/image';
+import Link from 'next/link';
+import { Avatar } from '@/components/ui/avatar';
+import { DemoBadge } from '@/components/ui/demo-badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Tag } from '@/components/ui/tag';
+import { Textarea } from '@/components/ui/textarea';
+import { transcribeAudioAction } from '@/app/(app)/conversas/transcribe-actions';
+import type { TranscribeAudioError } from '@/app/(app)/conversas/transcribe-actions';
+import { notify } from '@/lib/notify';
+import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
+import { canEditMessage } from '@/lib/conversations/message-edit';
+import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
+import { isContactTyping } from '@/lib/conversations/typing';
+import {
+  createWaveformBars,
+  formatMediaDuration,
+  formatMediaSize,
+  formatUploadProgress,
+  type MediaAttachment,
+} from '@/lib/conversations/media';
+import type {
+  ConversationListRow,
+  ConversationMessageRow,
+} from '@/lib/conversations/query';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
+import {
+  resolveQuickReply,
+  type QuickReplyContext,
+} from '@/lib/conversations/quick-replies';
+import type { TaskSendDraft } from '@/lib/tasks/types';
+import type {
+  AssistedSendCompletion,
+  AssistedSendRun,
+} from '@/lib/lists/assisted-run';
+import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  MessageComposer,
+  type MessageComposerHandle,
+} from './message-composer';
+
+export type ConversationMessageView = Pick<
+  ConversationMessageRow,
+  | 'id'
+  | 'conversation_id'
+  | 'direction'
+  | 'sender_kind'
+  | 'sender_user_id'
+  | 'type'
+  | 'status'
+  | 'created_at'
+  | 'client_id'
+> &
+  Partial<
+    Omit<
+      ConversationMessageRow,
+      | 'id'
+      | 'conversation_id'
+      | 'direction'
+      | 'sender_kind'
+      | 'sender_user_id'
+      | 'type'
+      | 'status'
+      | 'created_at'
+      | 'client_id'
+    >
+  > & {
+    optimistic?: boolean;
+    localFile?: File;
+    uploadProgress?: number;
+    uploadError?: boolean;
+    media_signed_url?: string | null;
+    media_signed_expires_at?: number;
+    media_unavailable?: boolean;
+  };
+
+type ConversationThreadProps = {
+  conversation: ConversationListRow;
+  currentUserId: string;
+  quickReplyContext: QuickReplyContext;
+  messages: ConversationMessageView[];
+  hasMoreMessages: boolean;
+  isReconnecting: boolean;
+  currentUserName: string;
+  newMessagesCount: number;
+  now: number;
+  onLoadOlder: () => Promise<boolean>;
+  onReachedBottom: (distanceFromBottom: number) => void;
+  onScrollDistanceChange: (distanceFromBottom: number) => void;
+  onDownloadDocument: (message: ConversationMessageView) => void;
+  onSend: (body: string) => Promise<boolean | void>;
+  taskDraft?: TaskSendDraft | null;
+  taskActionPending?: boolean;
+  onDiscardTask?: () => void;
+  onCompleteTask?: () => Promise<void>;
+  assistedRun?: AssistedSendRun | null;
+  assistedCompletion?: AssistedSendCompletion | null;
+  assistedSendPending?: boolean;
+  onAssistedNext?: () => void;
+  onAssistedSkip?: () => void;
+  onEndAssistedRun?: () => void;
+  onSendMedia: (
+    attachments: readonly MediaAttachment[],
+    caption: string,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  onSendGallery: (
+    items: readonly ConversationPickerSendItem[],
+  ) => Promise<void>;
+  onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
+  onRetry: (message: ConversationMessageView) => Promise<void>;
+  onEditMessage: (
+    message: ConversationMessageView,
+    body: string,
+  ) => Promise<void>;
+  onSetAiPaused: (paused: boolean) => Promise<void>;
+  onSetInbox: (inbox: ConversationListRow['inbox']) => Promise<void>;
+};
+
+function originLabel(sourceType: string | null | undefined) {
+  if (
+    sourceType === 'seeds' ||
+    sourceType === 'nets' ||
+    sourceType === 'spears'
+  ) {
+    return ptBR.settings.sources.groups[sourceType];
+  }
+  return null;
+}
+
+function messageKind(message: ConversationMessageView) {
+  switch (message.type) {
+    case 'image':
+      return { icon: Image, label: ptBR.conversations.message.image };
+    case 'video':
+      return { icon: Video, label: ptBR.conversations.message.video };
+    case 'audio': {
+      const duration =
+        message.media_duration_s === null ||
+        message.media_duration_s === undefined
+          ? ''
+          : ` (${Math.floor(message.media_duration_s / 60)}:${String(
+              Math.floor(message.media_duration_s % 60),
+            ).padStart(2, '0')})`;
+      return {
+        icon: Mic,
+        label: `${ptBR.conversations.message.audio}${duration}`,
+      };
+    }
+    case 'document':
+      return { icon: FileText, label: ptBR.conversations.message.document };
+    case 'location':
+      return { icon: MapPin, label: ptBR.conversations.message.location };
+    case 'sticker':
+      return { icon: Smile, label: ptBR.conversations.message.sticker };
+    case 'unsupported':
+      return { icon: FileText, label: ptBR.conversations.message.unsupported };
+    case 'reaction':
+    case 'text':
+      return null;
+  }
+}
+
+function senderLabel(
+  message: ConversationMessageView,
+  currentUserName: string,
+) {
+  switch (message.sender_kind) {
+    case 'ai':
+      return (
+        <span className="inline-flex items-center gap-1">
+          <Bot aria-hidden="true" size={13} />
+          {ptBR.conversations.message.ai}
+        </span>
+      );
+    case 'user':
+      return message.sender?.full_name ?? currentUserName;
+    case 'automation':
+      return ptBR.conversations.message.automation;
+    case 'contact':
+    case 'system':
+      return null;
+  }
+}
+
+function MessageStatus({
+  message,
+  onRetry,
+}: {
+  message: ConversationMessageView;
+  onRetry: () => void;
+}) {
+  if (message.status === 'failed') {
+    if (message.error === 'superseded') {
+      return (
+        <span className="inline-flex items-center gap-1 text-meta text-texto2">
+          <CircleAlert aria-hidden="true" size={14} />
+          {ptBR.conversations.message.superseded}
+        </span>
+      );
+    }
+    if (message.sender_kind !== 'user') {
+      return (
+        <span className="inline-flex items-center gap-1 text-size-caption text-alerta">
+          <CircleAlert aria-hidden="true" size={14} />
+          {ptBR.conversations.message.failed}
+        </span>
+      );
+    }
+    return (
+      <button
+        aria-label={`${ptBR.conversations.message.failed} · ${ptBR.conversations.message.retry}`}
+        className="inline-flex items-center gap-1 text-size-caption text-alerta hover:underline"
+        onClick={onRetry}
+        type="button"
+      >
+        <CircleAlert aria-hidden="true" size={14} />
+        {ptBR.conversations.message.failed} · {ptBR.conversations.message.retry}
+      </button>
+    );
+  }
+
+  let Icon = Clock;
+  if (message.status === 'sent') Icon = Check;
+  if (message.status === 'delivered' || message.status === 'read') {
+    Icon = CheckCheck;
+  }
+
+  return (
+    <span
+      aria-label={`Status: ${message.status}`}
+      className="text-texto2"
+      title={message.status}
+    >
+      <Icon
+        aria-hidden="true"
+        className={message.status === 'read' ? 'stroke-verde' : undefined}
+        size={14}
+      />
+    </span>
+  );
+}
+
+function DaySeparator({ label }: { label: string }) {
+  return (
+    <div className="flex justify-center py-3">
+      <span className="rounded-full bg-faixa px-3 py-1 text-meta font-medium text-texto2">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function locationDetails(value: unknown) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const location = value as Record<string, unknown>;
+  const latitude =
+    typeof location.lat === 'number'
+      ? location.lat
+      : typeof location.latitude === 'number'
+        ? location.latitude
+        : null;
+  const longitude =
+    typeof location.lng === 'number'
+      ? location.lng
+      : typeof location.longitude === 'number'
+        ? location.longitude
+        : null;
+
+  return {
+    latitude,
+    longitude,
+    name: typeof location.name === 'string' ? location.name : null,
+    address: typeof location.address === 'string' ? location.address : null,
+  };
+}
+
+function LocationCard({ message }: { message: ConversationMessageView }) {
+  const location = locationDetails(message.location);
+  const details = [location?.name, location?.address].filter(Boolean);
+  const mapQuery =
+    location?.latitude !== null &&
+    location?.latitude !== undefined &&
+    location.longitude !== null &&
+    location.longitude !== undefined
+      ? `${location.latitude},${location.longitude}`
+      : null;
+
+  return (
+    <div className="flex w-message-bubble max-w-full items-start gap-3 rounded-control bg-fundo p-3">
+      <MapPin
+        aria-hidden="true"
+        className="mt-0.5 shrink-0 text-texto2"
+        size={20}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="text-size-label font-medium text-marinho">
+          {details[0] ?? ptBR.conversations.message.location}
+        </p>
+        {details[1] ? (
+          <p className="mt-0.5 text-size-caption text-texto2">{details[1]}</p>
+        ) : null}
+        {mapQuery ? (
+          <a
+            className="mt-2 inline-block text-size-caption font-medium text-marinho hover:underline"
+            href={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}`}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {ptBR.conversations.message.openMap}
+          </a>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MediaSkeleton() {
+  return (
+    <div
+      aria-label={ptBR.conversations.message.mediaLoadPending}
+      className="flex h-36 w-message-bubble max-w-full flex-col items-center justify-center gap-3 rounded-control bg-fundo"
+      role="status"
+    >
+      <span className="h-5 w-32 animate-pulse rounded bg-faixa" />
+      <span className="text-size-caption text-texto2">
+        {ptBR.conversations.message.mediaLoadPending}
+      </span>
+    </div>
+  );
+}
+
+function AudioMessagePlayer({
+  message,
+  onError,
+}: {
+  message: ConversationMessageView;
+  onError: () => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(message.media_duration_s ?? 0);
+  const bars = useMemo(() => createWaveformBars(message.id), [message.id]);
+  const totalDuration = duration || message.media_duration_s || 0;
+  const playedBars =
+    totalDuration > 0
+      ? Math.floor((currentTime / totalDuration) * bars.length)
+      : 0;
+
+  useEffect(() => {
+    audioRef.current?.load();
+  }, [message.media_signed_url]);
+
+  async function togglePlayback() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+      } catch {
+        onError();
+      }
+    } else {
+      audio.pause();
+    }
+  }
+
+  return (
+    <div className="flex w-message-bubble max-w-full items-center gap-3">
+      <button
+        aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'}
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marinho text-branco"
+        onClick={() => void togglePlayback()}
+        type="button"
+      >
+        {playing ? (
+          <Pause aria-hidden="true" size={16} fill="currentColor" />
+        ) : (
+          <Play aria-hidden="true" size={16} fill="currentColor" />
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div aria-hidden="true" className="flex h-8 items-center gap-compact">
+          {bars.map((height, index) => (
+            <span
+              className={`w-message-progress shrink-0 rounded-full ${
+                index < playedBars ? 'bg-marinho' : 'bg-texto2'
+              }`}
+              key={`${message.id}-${index}`}
+              style={{ height: `${height}%` }}
+            />
+          ))}
+        </div>
+        <p className="text-right text-meta text-texto2">
+          {formatMediaDuration(currentTime)} /{' '}
+          {formatMediaDuration(totalDuration)}
+        </p>
+      </div>
+      <audio
+        className="hidden"
+        onDurationChange={(event) => {
+          if (Number.isFinite(event.currentTarget.duration)) {
+            setDuration(event.currentTarget.duration);
+          }
+        }}
+        onEnded={() => setPlaying(false)}
+        onError={onError}
+        onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)}
+        onTimeUpdate={(event) =>
+          setCurrentTime(event.currentTarget.currentTime)
+        }
+        preload="none"
+        ref={audioRef}
+        src={message.media_signed_url ?? undefined}
+      />
+    </div>
+  );
+}
+
+function ConversationMediaContent({
+  message,
+  onOpenImage,
+  onRefresh,
+  onDownloadDocument,
+}: {
+  message: ConversationMessageView;
+  onOpenImage: (message: ConversationMessageView) => void;
+  onRefresh: (message: ConversationMessageView) => Promise<void>;
+  onDownloadDocument: (message: ConversationMessageView) => void;
+}) {
+  const [refreshing, setRefreshing] = useState(false);
+  const [localError, setLocalError] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [transcriptionError, setTranscriptionError] =
+    useState<TranscribeAudioError | null>(null);
+  const [localTranscript, setLocalTranscript] = useState<string | null>(null);
+  const unavailableRef = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setLocalError(true);
+    try {
+      await onRefresh(message);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [message, onRefresh, refreshing]);
+
+  useEffect(() => {
+    if (message.media_signed_url) {
+      setLocalError(false);
+      unavailableRef.current = false;
+    }
+  }, [message.media_signed_url]);
+
+  useEffect(() => {
+    if (message.transcript?.trim()) {
+      setLocalTranscript(null);
+      setTranscriptionError(null);
+    }
+  }, [message.transcript]);
+
+  async function transcribeAudio() {
+    if (transcribing) return;
+    setTranscribing(true);
+    setTranscriptionError(null);
+    try {
+      const result = await transcribeAudioAction(message.id);
+      if (!result.ok) {
+        setTranscriptionError(result.error);
+        return;
+      }
+      setLocalTranscript(result.transcript);
+    } catch {
+      setTranscriptionError('failed');
+    } finally {
+      setTranscribing(false);
+    }
+  }
+
+  useEffect(() => {
+    if (
+      message.media_unavailable &&
+      message.media_status === 'ready' &&
+      !unavailableRef.current
+    ) {
+      unavailableRef.current = true;
+      void refresh();
+    }
+  }, [message.media_status, message.media_unavailable, refresh]);
+
+  useEffect(() => {
+    if (!message.media_signed_url || !message.media_signed_expires_at) return;
+    const timeout = window.setTimeout(
+      () => void refresh(),
+      Math.max(0, message.media_signed_expires_at - Date.now() + 250),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [
+    message.media_signed_expires_at,
+    message.media_signed_url,
+    message.id,
+    refresh,
+  ]);
+
+  function handleMediaError() {
+    void refresh();
+  }
+
+  if (message.media_status === 'failed' || (localError && !refreshing)) {
+    return (
+      <div className="flex items-center gap-2 rounded-control bg-fundo px-3 py-3 text-size-caption text-texto2">
+        <ImageOff aria-hidden="true" size={17} />
+        {ptBR.conversations.message.mediaUnavailable}
+      </div>
+    );
+  }
+  if (
+    message.media_status === 'pending' ||
+    refreshing ||
+    !message.media_signed_url
+  ) {
+    return <MediaSkeleton />;
+  }
+
+  if (message.type === 'image' || message.type === 'sticker') {
+    const sticker = message.type === 'sticker';
+    const size = sticker ? 120 : 280;
+    return (
+      <button
+        aria-label="Abrir imagem"
+        className={`block overflow-hidden ${sticker ? 'size-contact-photo' : 'w-message-bubble max-w-full'}`}
+        onClick={() => onOpenImage(message)}
+        type="button"
+      >
+        <NextImage
+          alt={message.caption ?? ''}
+          className={`object-cover ${sticker ? 'size-contact-photo' : 'h-media-preview w-full rounded-control'}`}
+          height={size}
+          onError={handleMediaError}
+          src={message.media_signed_url}
+          unoptimized
+          width={size}
+        />
+      </button>
+    );
+  }
+
+  if (message.type === 'video') {
+    return (
+      <video
+        className="max-h-message-preview w-message-bubble max-w-full rounded-control bg-marinho"
+        controls
+        onError={handleMediaError}
+        preload="metadata"
+        src={message.media_signed_url}
+      />
+    );
+  }
+
+  if (message.type === 'audio') {
+    const transcript = message.transcript?.trim() || localTranscript;
+    return (
+      <div className="space-y-1.5">
+        <AudioMessagePlayer message={message} onError={handleMediaError} />
+        {transcript ? (
+          <p className="text-size-label text-texto2">
+            <span>{ptBR.conversations.message.transcriptLabel}</span>{' '}
+            {transcript}
+          </p>
+        ) : message.direction === 'in' ? (
+          <div>
+            <button
+              aria-busy={transcribing}
+              className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-1 text-size-body text-texto2 hover:bg-fundo hover:text-marinho disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={transcribing}
+              onClick={() => void transcribeAudio()}
+              type="button"
+            >
+              <FileText aria-hidden="true" size={14} />
+              {transcribing
+                ? ptBR.conversations.message.transcribingAudio
+                : ptBR.conversations.message.transcribeAudio}
+            </button>
+            {transcriptionError ? (
+              <p className="mt-1 text-size-caption text-alerta" role="alert">
+                {
+                  ptBR.conversations.message.transcriptionErrors[
+                    transcriptionError
+                  ]
+                }
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (message.type === 'document') {
+    const filename =
+      message.media_file_name?.trim() ||
+      message.media_path?.split('/').at(-1) ||
+      ptBR.conversations.message.document;
+    return (
+      <div className="flex w-message-bubble max-w-full items-center gap-3 rounded-control bg-fundo p-3">
+        <FileText
+          aria-hidden="true"
+          className="shrink-0 text-texto2"
+          size={22}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-size-label font-medium text-marinho">
+            {filename}
+          </p>
+          <p className="text-meta text-texto2">
+            {message.media_size === null || message.media_size === undefined
+              ? '—'
+              : formatMediaSize(message.media_size)}
+          </p>
+        </div>
+        <a
+          className="shrink-0 text-size-caption font-medium text-marinho hover:underline"
+          download={filename}
+          href={message.media_signed_url}
+          onClick={(event) => {
+            event.preventDefault();
+            onDownloadDocument(message);
+          }}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {ptBR.conversations.message.download}
+        </a>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+export function ConversationThread({
+  conversation,
+  currentUserId,
+  quickReplyContext,
+  messages,
+  hasMoreMessages,
+  isReconnecting,
+  currentUserName,
+  newMessagesCount,
+  now,
+  onLoadOlder,
+  onReachedBottom,
+  onScrollDistanceChange,
+  onSend,
+  onSendMedia,
+  onSendGallery,
+  onDownloadDocument,
+  onRefreshMedia,
+  onRetry,
+  onEditMessage,
+  onSetAiPaused,
+  onSetInbox,
+  taskDraft,
+  taskActionPending = false,
+  onDiscardTask,
+  onCompleteTask,
+  assistedRun,
+  assistedCompletion,
+  assistedSendPending = false,
+  onAssistedNext,
+  onAssistedSkip,
+  onEndAssistedRun,
+}: ConversationThreadProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<MessageComposerHandle>(null);
+  const pendingAnchorRef = useRef<{ top: number; height: number } | null>(null);
+  const stickToBottomRef = useRef(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [threadToast, setThreadToast] = useState<string | null>(null);
+  const threadToastTimerRef = useRef<number | null>(null);
+  const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(
+    null,
+  );
+  const lightboxMessage =
+    messages.find(({ id }) => id === lightboxMessageId) ?? null;
+  const contact = conversation.contact;
+  const name =
+    contact?.name ??
+    (contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : 'Contato');
+  const typing = isContactTyping(conversation.contact_typing_at, now);
+  const assistedItem = assistedRun?.items[assistedRun.index];
+  const showAssistedRun = Boolean(
+    assistedRun &&
+    !taskDraft &&
+    assistedItem &&
+    assistedItem.conversationId === conversation.id &&
+    assistedItem.contactId === conversation.contact_id,
+  );
+  const assistedItemSent = Boolean(
+    showAssistedRun &&
+    assistedItem &&
+    assistedRun?.sent.includes(assistedItem.contactId),
+  );
+  const assistedOptedOut = Boolean(
+    showAssistedRun && !assistedItemSent && contact?.opt_out,
+  );
+  const assistedDraft =
+    showAssistedRun &&
+    !assistedItemSent &&
+    assistedRun &&
+    assistedItem &&
+    !contact?.opt_out
+      ? resolveQuickReply(assistedRun.templateBody, {
+          contactName: assistedItem.name,
+          model: assistedItem.model,
+          storeName: quickReplyContext.storeName,
+          time: null,
+        }).text
+      : null;
+  const showAssistedCompletion = Boolean(
+    !taskDraft && assistedCompletion?.conversationId === conversation.id,
+  );
+
+  useEffect(
+    () => () => {
+      if (threadToastTimerRef.current !== null) {
+        window.clearTimeout(threadToastTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function showToast(message: string) {
+    setThreadToast(message);
+    if (threadToastTimerRef.current !== null) {
+      window.clearTimeout(threadToastTimerRef.current);
+    }
+    threadToastTimerRef.current = window.setTimeout(
+      () => setThreadToast(null),
+      3500,
+    );
+  }
+
+  function beginEdit(message: ConversationMessageView) {
+    setMessageMenuId(null);
+    setEditingMessageId(message.id);
+    setEditDraft(message.body ?? '');
+  }
+
+  function cancelEdit() {
+    setEditingMessageId(null);
+    setEditDraft('');
+    setSavingEdit(false);
+  }
+
+  async function saveEdit(message: ConversationMessageView) {
+    const body = editDraft.trim();
+    if (!body || body === message.body || savingEdit) {
+      cancelEdit();
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await onEditMessage(message, body);
+      cancelEdit();
+    } catch {
+      setSavingEdit(false);
+      showToast(ptBR.conversations.message.editError);
+    }
+  }
+
+  async function runHeaderAction(
+    action: () => Promise<void>,
+    successMessage: string,
+  ) {
+    setHeaderMenuOpen(false);
+    try {
+      await action();
+      notify.success(successMessage);
+    } catch {
+      notify.error(ptBR.conversations.actionError);
+    }
+  }
+
+  useLayoutEffect(() => {
+    const scrollElement = scrollRef.current;
+    if (!scrollElement) return;
+
+    if (pendingAnchorRef.current) {
+      const anchor = pendingAnchorRef.current;
+      scrollElement.scrollTop =
+        anchor.top + scrollElement.scrollHeight - anchor.height;
+      pendingAnchorRef.current = null;
+      return;
+    }
+
+    if (stickToBottomRef.current) {
+      scrollElement.scrollTop = scrollElement.scrollHeight;
+    }
+  }, [messages.length]);
+
+  async function loadOlder() {
+    const scrollElement = scrollRef.current;
+    if (!scrollElement || loadingOlder || !hasMoreMessages) return;
+
+    pendingAnchorRef.current = {
+      top: scrollElement.scrollTop,
+      height: scrollElement.scrollHeight,
+    };
+    setLoadingOlder(true);
+    const loaded = await onLoadOlder();
+    if (!loaded) pendingAnchorRef.current = null;
+    setLoadingOlder(false);
+  }
+
+  function jumpToLatest() {
+    const scrollElement = scrollRef.current;
+    if (!scrollElement) return;
+
+    stickToBottomRef.current = true;
+    onScrollDistanceChange(0);
+    scrollElement.scrollTop = scrollElement.scrollHeight;
+    onReachedBottom(0);
+  }
+
+  const stage = contact?.stage?.name;
+  const phoneAndOrigin = [
+    contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : null,
+    originLabel(contact?.source_type),
+  ]
+    .filter((value): value is string => Boolean(value))
+    .join(' · ');
+
+  return (
+    <section
+      aria-label="Conversa"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-fundo"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) {
+          event.preventDefault();
+        }
+      }}
+      onDrop={(event) => {
+        if (event.dataTransfer.files.length === 0) return;
+        event.preventDefault();
+        composerRef.current?.addFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
+      <header className="relative flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
+        <Avatar name={name} size={40} />
+        <div className="min-w-0 flex-1">
+          <h2 className="flex min-w-0 items-center gap-2 text-size-card-subtitle font-semibold text-marinho">
+            <span className="truncate">{name}</span>
+            {contact?.is_demo ? <DemoBadge /> : null}
+          </h2>
+          <p
+            className={`truncate text-size-caption ${
+              typing ? 'font-medium text-marinho' : 'text-texto2'
+            }`}
+          >
+            {typing ? ptBR.conversations.typing : phoneAndOrigin}
+          </p>
+        </div>
+        {stage ? <Tag className="shrink-0">{stage}</Tag> : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {conversation.inbox === 'other' ? (
+            <Tag className="inline-flex items-center gap-1">
+              <TagIcon aria-hidden="true" size={13} />
+              {ptBR.conversations.inboxOther}
+            </Tag>
+          ) : null}
+          {conversation.ai_paused ? (
+            <>
+              <Tag className="inline-flex items-center gap-1 bg-faixa text-marinho">
+                <Bot aria-hidden="true" size={14} />
+                {ptBR.conversations.aiPaused}
+              </Tag>
+              <button
+                className="rounded-control px-2 py-1 text-size-caption font-medium text-marinho hover:bg-faixa"
+                onClick={() =>
+                  void runHeaderAction(
+                    () => onSetAiPaused(false),
+                    ptBR.conversations.aiResumedSuccess,
+                  )
+                }
+                type="button"
+              >
+                {ptBR.conversations.resumeAi}
+              </button>
+            </>
+          ) : null}
+          <div className="relative">
+            <button
+              aria-expanded={headerMenuOpen}
+              aria-haspopup="menu"
+              aria-label="Mais ações da conversa"
+              className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-faixa"
+              onClick={() => setHeaderMenuOpen((open) => !open)}
+              type="button"
+            >
+              <MoreVertical aria-hidden="true" size={17} />
+            </button>
+            {headerMenuOpen ? (
+              <div
+                className="absolute right-0 top-full z-30 mt-1 min-w-48 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                role="menu"
+              >
+                {!conversation.ai_paused ? (
+                  <button
+                    className="block w-full rounded-control px-3 py-2 text-left text-size-label text-marinho hover:bg-faixa"
+                    onClick={() =>
+                      void runHeaderAction(
+                        () => onSetAiPaused(true),
+                        ptBR.conversations.aiPausedSuccess,
+                      )
+                    }
+                    role="menuitem"
+                    type="button"
+                  >
+                    {ptBR.conversations.pauseAi}
+                  </button>
+                ) : null}
+                <button
+                  className="block w-full rounded-control px-3 py-2 text-left text-size-label text-marinho hover:bg-faixa"
+                  onClick={() =>
+                    void runHeaderAction(
+                      () =>
+                        onSetInbox(
+                          conversation.inbox === 'sales' ? 'other' : 'sales',
+                        ),
+                      conversation.inbox === 'sales'
+                        ? ptBR.conversations.inboxOtherSuccess
+                        : ptBR.conversations.inboxSalesSuccess,
+                    )
+                  }
+                  role="menuitem"
+                  type="button"
+                >
+                  {conversation.inbox === 'sales'
+                    ? ptBR.conversations.moveToOtherInbox
+                    : ptBR.conversations.moveToSalesInbox}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
+      {threadToast ? (
+        <p
+          className="shrink-0 border-b border-fio bg-branco px-5 py-2 text-size-caption text-alerta"
+          role="alert"
+        >
+          {threadToast}
+        </p>
+      ) : null}
+
+      {isReconnecting ? (
+        <p className="shrink-0 border-b border-fio bg-branco px-5 py-1 text-meta text-texto2">
+          {ptBR.conversations.reconnecting}
+        </p>
+      ) : null}
+
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          aria-label="Mensagens"
+          className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
+          data-layout-scroll
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            const distanceFromBottom = Math.max(
+              0,
+              element.scrollHeight - element.scrollTop - element.clientHeight,
+            );
+            const wasAtBottom = stickToBottomRef.current;
+            const isAtBottom =
+              distanceFromBottom <= conversationReadBottomThresholdPx;
+            stickToBottomRef.current = isAtBottom;
+            onScrollDistanceChange(distanceFromBottom);
+            if (isAtBottom && !wasAtBottom) {
+              onReachedBottom(distanceFromBottom);
+            }
+            if (element.scrollTop < 60 && hasMoreMessages) {
+              void loadOlder();
+            }
+          }}
+          ref={scrollRef}
+          role="log"
+        >
+          {loadingOlder ? (
+            <p className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rounded-full bg-branco px-3 py-1 text-meta text-texto2 shadow-sm">
+              {ptBR.conversations.message.loadingOlder}
+            </p>
+          ) : null}
+          {messages.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-size-label text-texto2">
+              {ptBR.conversations.noMessages}
+            </div>
+          ) : (
+            messages.map((message, index) => {
+              if (message.type === 'reaction') return null;
+
+              const day = formatMessageDay(message.created_at, new Date(now));
+              const previousDay =
+                index > 0
+                  ? formatMessageDay(
+                      messages[index - 1]?.created_at,
+                      new Date(now),
+                    )
+                  : null;
+              const showDay = day !== previousDay;
+
+              if (message.sender_kind === 'system') {
+                return (
+                  <div key={message.id}>
+                    {showDay ? <DaySeparator label={day} /> : null}
+                    <div className="flex justify-center py-1">
+                      <p className="max-w-message-bubble rounded-full bg-faixa px-3 py-1.5 text-center text-size-caption text-texto2">
+                        {message.body}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              const outgoing = message.direction === 'out';
+              const kind = messageKind(message);
+              const KindIcon = kind?.icon;
+              const label = senderLabel(message, currentUserName);
+              const canEdit = canEditMessage(message, currentUserId, now);
+              const hasMedia = [
+                'image',
+                'video',
+                'audio',
+                'document',
+                'sticker',
+              ].includes(message.type);
+              const sticker = message.type === 'sticker';
+
+              return (
+                <div key={message.id}>
+                  {showDay ? <DaySeparator label={day} /> : null}
+                  <div
+                    className={`flex py-1 ${
+                      outgoing ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    <article
+                      className={`group relative max-w-message-outgoing ${
+                        sticker
+                          ? 'bg-transparent p-0'
+                          : `rounded-xl px-3 py-2.5 ${
+                              outgoing
+                                ? 'bg-faixa text-marinho'
+                                : 'border border-fio bg-branco text-marinho'
+                            }`
+                      }`}
+                    >
+                      {label ? (
+                        <p className="mb-1 text-meta font-medium text-texto2">
+                          {label}
+                        </p>
+                      ) : null}
+                      {canEdit && editingMessageId !== message.id ? (
+                        <div className="relative mb-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            aria-expanded={messageMenuId === message.id}
+                            aria-haspopup="menu"
+                            aria-label={
+                              ptBR.conversations.message.messageActions
+                            }
+                            className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-branco/70"
+                            onClick={() =>
+                              setMessageMenuId((openId) =>
+                                openId === message.id ? null : message.id,
+                              )
+                            }
+                            type="button"
+                          >
+                            <ChevronDown aria-hidden="true" size={15} />
+                          </button>
+                          {messageMenuId === message.id ? (
+                            <div
+                              className="absolute right-0 top-full z-20 min-w-28 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                              role="menu"
+                            >
+                              <button
+                                className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                onClick={() => beginEdit(message)}
+                                role="menuitem"
+                                type="button"
+                              >
+                                {ptBR.conversations.message.edit}
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {editingMessageId === message.id ? (
+                        <div className="min-w-56 space-y-2">
+                          <Textarea
+                            aria-label={ptBR.conversations.message.edit}
+                            autoFocus
+                            className="min-h-16 resize-y bg-branco text-size-body"
+                            onChange={(event) =>
+                              setEditDraft(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (
+                                event.key === 'Enter' &&
+                                (event.nativeEvent.isComposing ||
+                                  event.keyCode === 229)
+                              ) {
+                                return;
+                              }
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                cancelEdit();
+                              } else if (
+                                event.key === 'Enter' &&
+                                !event.shiftKey
+                              ) {
+                                event.preventDefault();
+                                void saveEdit(message);
+                              }
+                            }}
+                            value={editDraft}
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-size-caption text-texto2 hover:bg-branco"
+                              disabled={savingEdit}
+                              onClick={cancelEdit}
+                              type="button"
+                            >
+                              <X aria-hidden="true" size={13} />
+                              {ptBR.conversations.message.cancel}
+                            </button>
+                            <button
+                              className="inline-flex items-center gap-1 rounded-control bg-marinho px-2 py-1 text-size-caption font-medium text-branco disabled:opacity-50"
+                              disabled={savingEdit || !editDraft.trim()}
+                              onClick={() => void saveEdit(message)}
+                              type="button"
+                            >
+                              <Check aria-hidden="true" size={13} />
+                              {ptBR.conversations.message.save}
+                            </button>
+                          </div>
+                        </div>
+                      ) : message.localFile ? (
+                        <div className="min-w-48">
+                          <p className="max-w-64 truncate text-size-label">
+                            {message.localFile.name}
+                          </p>
+                          <div
+                            aria-label="Progresso do envio"
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={message.uploadProgress ?? 0}
+                            className="mt-2 h-1.5 overflow-hidden rounded-full bg-fio"
+                            role="progressbar"
+                          >
+                            <div
+                              className="h-full bg-marinho transition-width"
+                              style={{
+                                width: `${message.uploadProgress ?? 0}%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1 text-meta text-texto2">
+                            {message.uploadError
+                              ? ptBR.conversations.message.failed
+                              : formatUploadProgress(
+                                  message.uploadProgress ?? 0,
+                                )}
+                          </p>
+                        </div>
+                      ) : message.type === 'location' ? (
+                        <LocationCard message={message} />
+                      ) : hasMedia ? (
+                        <ConversationMediaContent
+                          message={message}
+                          onDownloadDocument={onDownloadDocument}
+                          onOpenImage={(imageMessage) =>
+                            setLightboxMessageId(imageMessage.id)
+                          }
+                          onRefresh={onRefreshMedia}
+                        />
+                      ) : kind && KindIcon ? (
+                        <div className="flex items-center gap-2 text-size-body">
+                          <KindIcon
+                            aria-hidden="true"
+                            className="shrink-0 text-texto2"
+                            size={17}
+                          />
+                          <span>{kind.label}</span>
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-size-body">
+                          {message.body}
+                        </p>
+                      )}
+                      {(message.type === 'image' ||
+                        message.type === 'video' ||
+                        message.type === 'document') &&
+                      message.caption ? (
+                        <p className="mt-1 whitespace-pre-wrap break-words text-size-body">
+                          {message.caption}
+                        </p>
+                      ) : null}
+                      <div className="mt-1 flex items-center justify-end gap-1.5 text-meta text-texto2">
+                        {message.edited_at ? (
+                          <span
+                            title={new Intl.DateTimeFormat('pt-BR', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            }).format(new Date(message.edited_at))}
+                          >
+                            {ptBR.conversations.message.edited}
+                          </span>
+                        ) : null}
+                        <time>{formatMessageTime(message.created_at)}</time>
+                        {outgoing ? (
+                          <MessageStatus
+                            message={message}
+                            onRetry={() => void onRetry(message)}
+                          />
+                        ) : null}
+                      </div>
+                      {message.error === 'edit_failed' ? (
+                        <p className="mt-1 text-right text-size-caption text-alerta">
+                          {ptBR.conversations.message.editFailed}
+                        </p>
+                      ) : null}
+                    </article>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+        {newMessagesCount > 0 ? (
+          <button
+            className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-marinho px-4 py-2 text-size-caption font-medium text-branco shadow-md"
+            onClick={jumpToLatest}
+            type="button"
+          >
+            {newMessagesCount} novas mensagens ↓
+          </button>
+        ) : null}
+      </div>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) setLightboxMessageId(null);
+        }}
+        open={Boolean(lightboxMessage)}
+      >
+        {lightboxMessage?.media_signed_url ? (
+          <DialogContent className="flex max-h-dialog max-w-viewport-dialog flex-col items-center justify-center gap-3 border-0 bg-transparent p-3 shadow-none">
+            <DialogTitle className="sr-only">
+              Visualização da imagem
+            </DialogTitle>
+            <NextImage
+              alt={lightboxMessage.caption ?? ''}
+              className="max-h-chat-viewport w-auto max-w-full object-contain"
+              height={1200}
+              onError={() => void onRefreshMedia(lightboxMessage)}
+              src={lightboxMessage.media_signed_url}
+              unoptimized
+              width={1200}
+            />
+            <a
+              className="rounded-control bg-branco px-4 py-2 text-size-label font-medium text-marinho"
+              download={
+                lightboxMessage.media_path?.split('/').at(-1) ?? 'imagem'
+              }
+              href={lightboxMessage.media_signed_url}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {ptBR.conversations.message.download}
+            </a>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      {contact?.opt_out && !taskDraft && !showAssistedRun ? (
+        <p
+          className="shrink-0 bg-branco px-5 pb-2 pt-3 text-center text-size-label text-texto2"
+          role="note"
+        >
+          {ptBR.conversations.message.optOutNotice}
+        </p>
+      ) : null}
+      {showAssistedCompletion && assistedCompletion ? (
+        <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
+          <p
+            className="text-size-label font-semibold text-marinho"
+            role="status"
+          >
+            {ptBR.conversations.assistedSend.completed(
+              assistedCompletion.sent,
+              assistedCompletion.skipped,
+            )}
+          </p>
+          <Link
+            className="mt-1 inline-block text-size-caption font-medium text-marinho underline underline-offset-2"
+            href={`/contatos/listas/${assistedCompletion.listId}`}
+          >
+            {ptBR.conversations.assistedSend.backToList}
+          </Link>
+        </div>
+      ) : null}
+      {showAssistedRun && assistedRun && assistedItem ? (
+        <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
+          <p className="text-size-label font-semibold text-marinho">
+            {ptBR.conversations.assistedSend.banner(
+              assistedRun.listName,
+              assistedRun.index + 1,
+              assistedRun.items.length,
+            )}
+          </p>
+          {assistedOptedOut ? (
+            <p className="mt-1 text-size-label text-texto2" role="note">
+              {ptBR.conversations.assistedSend.optedOut}
+            </p>
+          ) : null}
+          {assistedItemSent ? (
+            <p
+              className="mt-1 text-size-label font-medium text-marinho"
+              role="status"
+            >
+              {ptBR.conversations.assistedSend.sent}
+            </p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {assistedOptedOut ? (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onAssistedSkip}
+                type="button"
+              >
+                {ptBR.conversations.assistedSend.skip}
+              </Button>
+            ) : assistedItemSent ? (
+              assistedRun.index < assistedRun.items.length - 1 ? (
+                <Button
+                  disabled={assistedSendPending}
+                  onClick={onAssistedNext}
+                  type="button"
+                >
+                  {ptBR.conversations.assistedSend.next}
+                </Button>
+              ) : null
+            ) : (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onAssistedSkip}
+                type="button"
+                variant="secondary"
+              >
+                {ptBR.conversations.assistedSend.skip}
+              </Button>
+            )}
+            {!assistedOptedOut ? (
+              <Button
+                disabled={assistedSendPending}
+                onClick={onEndAssistedRun}
+                type="button"
+                variant="ghost"
+              >
+                {ptBR.conversations.assistedSend.end}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <MessageComposer
+        conversationId={conversation.id}
+        disabled={Boolean(contact?.opt_out)}
+        initialDraft={taskDraft?.body ?? assistedDraft}
+        onCompleteTask={onCompleteTask}
+        onDiscardTask={onDiscardTask}
+        onSend={onSend}
+        onSendMedia={onSendMedia}
+        onSendGallery={onSendGallery}
+        quickReplyContext={quickReplyContext}
+        ref={composerRef}
+        taskActionPending={taskActionPending}
+        taskOptedOut={Boolean(
+          taskDraft && (taskDraft.optedOut || contact?.opt_out),
+        )}
+        taskTitle={taskDraft?.title}
+      />
+    </section>
+  );
+}

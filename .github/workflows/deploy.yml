@@ -1,0 +1,174 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      ref:
+        description: Git ref to build and deploy
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Guard production deploys
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_REF: ${{ github.ref }}
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TARGET_REF: ${{ inputs.ref }}
+        shell: bash
+        run: |
+          if [[ "$TARGET_ENVIRONMENT" == "production" ]]; then
+            if [[ "$EVENT_NAME" != "workflow_dispatch" || "$WORKFLOW_REF" != "refs/heads/main" || "$TARGET_REF" != "main" ]]; then
+              echo "::error::Production deploys must be dispatched manually from main."
+              exit 1
+            fi
+          fi
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+      supabase_url: ${{ steps.values.outputs.supabase_url }}
+      supabase_anon_key: ${{ steps.values.outputs.supabase_anon_key }}
+      sentry_dsn: ${{ steps.values.outputs.sentry_dsn }}
+    env:
+      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
+
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - id: values
+        shell: bash
+        run: |
+          case "$DEPLOY_ENV" in
+            staging)
+              echo "supabase_url=https://hpsqkcpljqrixylxevmy.supabase.co" >> "$GITHUB_OUTPUT"
+              echo "supabase_anon_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhwc3FrY3BsanFyaXh5bHhldm15Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTYxNDgsImV4cCI6MjExMjU5MjE0OH0.0wfrKyTNsZnN7WShliUb2phvzvCJnKRgUMyXc9-Bwp4" >> "$GITHUB_OUTPUT"
+              echo "sentry_dsn=https://5eb13e034eb5e8e5622a233bab8a0536@o4512586156670976.ingest.us.sentry.io/4512586165518337" >> "$GITHUB_OUTPUT"
+              ;;
+            production)
+              echo "supabase_url=https://replace-production-project-ref.supabase.co" >> "$GITHUB_OUTPUT"
+              echo "supabase_anon_key=REPLACE_PRODUCTION_ANON_KEY" >> "$GITHUB_OUTPUT"
+              echo "sentry_dsn=REPLACE_PRODUCTION_SENTRY_DSN" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported deploy environment." >&2
+              exit 2
+              ;;
+          esac
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: true
+          tags: ghcr.io/ithacus-brasil/zenthor-crm-worker:${{ steps.revision.outputs.sha }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ghcr.io/ithacus-brasil/zenthor-crm-web:${{ steps.revision.outputs.sha }}-${{ env.DEPLOY_ENV }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ steps.values.outputs.supabase_url }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ steps.values.outputs.supabase_anon_key }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ steps.values.outputs.sentry_dsn }}
+            APP_ENV=${{ env.DEPLOY_ENV }}
+            SENTRY_RELEASE=${{ steps.revision.outputs.sha }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+      DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      - name: Reject placeholder production values
+        if: env.DEPLOY_ENV == 'production'
+        env:
+          SUPABASE_URL: ${{ needs.build.outputs.supabase_url }}
+          SUPABASE_ANON_KEY: ${{ needs.build.outputs.supabase_anon_key }}
+          SENTRY_DSN: ${{ needs.build.outputs.sentry_dsn }}
+        run: |
+          if [[ "$SUPABASE_URL" == *replace-production-project-ref* || "$SUPABASE_ANON_KEY" == REPLACE_* || "$SENTRY_DSN" == REPLACE_* ]]; then
+            echo "Production build values are placeholders; refusing deployment." >&2
+            exit 1
+          fi
+
+      - name: Copy release and deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | ssh-add -
+
+          ssh_args=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/known_hosts")
+          release="/opt/zenthor/releases/$DEPLOY_SHA"
+          tar -cf - deploy supabase/config.toml supabase/migrations \
+            | ssh "${ssh_args[@]}" "deploy@$VPS_HOST" \
+              "mkdir -p '$release' && tar -xf - -C '$release' && ln -sfn '$release' /opt/zenthor/current"
+
+          printf '%s' "$GITHUB_TOKEN" \
+            | ssh "${ssh_args[@]}" "deploy@$VPS_HOST" \
+              "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin && /opt/zenthor/current/deploy/scripts/deploy.sh '$DEPLOY_ENV' '$DEPLOY_SHA'"

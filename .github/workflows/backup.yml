@@ -1,0 +1,152 @@
+name: Database backups
+
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to back up
+        required: true
+        default: both
+        type: choice
+        options:
+          - staging
+          - production
+          - both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.environment != 'both' && format('["{0}"]', inputs.environment) || '["staging","production"]') }}
+    env:
+      BACKUP_ENV: ${{ matrix.environment }}
+      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dump and encrypt database
+        id: backup
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          case "$BACKUP_ENV" in
+            staging)
+              DATABASE_URL="$STAGING_DATABASE_URL"
+              DATABASE_SECRET="STAGING_DATABASE_URL"
+              ;;
+            production)
+              DATABASE_URL="$PRODUCTION_DATABASE_URL"
+              DATABASE_SECRET="PRODUCTION_DATABASE_URL"
+              ;;
+            *)
+              echo "::error::Unsupported backup environment."
+              exit 2
+              ;;
+          esac
+
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "::notice::backup skipped: ${DATABASE_SECRET} not configured"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "::add-mask::$DATABASE_URL"
+          if [[ -z "$BACKUP_AGE_RECIPIENT" ]]; then
+            echo "::error::BACKUP_AGE_RECIPIENT is required when a database URL is configured."
+            exit 1
+          fi
+
+          sudo apt-get update
+          sudo apt-get install --yes age
+
+          work_dir="$RUNNER_TEMP/database-backup"
+          mkdir -p "$work_dir"
+          cd "$work_dir"
+          trap 'rm -f roles.sql schema.sql data.sql manifest.json' EXIT
+
+          migration_state_before="$(psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -F '|' \
+            -c "select coalesce(max(version), ''), count(*) from supabase_migrations.schema_migrations")"
+          IFS='|' read -r LATEST_MIGRATION_BEFORE MIGRATION_COUNT_BEFORE <<< "$migration_state_before"
+          if [[ ! "$MIGRATION_COUNT_BEFORE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read migration state from the source database."
+            exit 1
+          fi
+
+          npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f roles.sql --role-only
+          npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f schema.sql
+          npx --yes supabase@2.122.1 db dump --db-url "$DATABASE_URL" -f data.sql --use-copy --data-only
+
+          migration_state_after="$(psql "$DATABASE_URL" -X -qAt -v ON_ERROR_STOP=1 -F '|' \
+            -c "select coalesce(max(version), ''), count(*) from supabase_migrations.schema_migrations")"
+          IFS='|' read -r LATEST_MIGRATION_AFTER MIGRATION_COUNT_AFTER <<< "$migration_state_after"
+          if [[ ! "$MIGRATION_COUNT_AFTER" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read migration state from the source database after the dump."
+            exit 1
+          fi
+          if [[ "$LATEST_MIGRATION_BEFORE" != "$LATEST_MIGRATION_AFTER" \
+            || "$MIGRATION_COUNT_BEFORE" != "$MIGRATION_COUNT_AFTER" ]]; then
+            echo "::error::migrations changed during backup; rerun"
+            exit 1
+          fi
+          LATEST_MIGRATION="$LATEST_MIGRATION_AFTER"
+          MIGRATION_COUNT="$MIGRATION_COUNT_AFTER"
+
+          timestamp="$(date -u +%Y%m%dT%H%MZ)"
+          backup_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          cli_version="$(npx --yes supabase@2.122.1 --version)"
+          export BACKUP_ENV backup_time timestamp cli_version
+          WORKFLOW_SHA="$GITHUB_SHA"
+          ROLES_SHA256="$(sha256sum roles.sql | cut -d ' ' -f 1)"
+          SCHEMA_SHA256="$(sha256sum schema.sql | cut -d ' ' -f 1)"
+          DATA_SHA256="$(sha256sum data.sql | cut -d ' ' -f 1)"
+          export WORKFLOW_SHA LATEST_MIGRATION MIGRATION_COUNT
+          export ROLES_SHA256 SCHEMA_SHA256 DATA_SHA256
+          python3 - <<'PY'
+          import json
+          import os
+
+          manifest = {
+              "environment": os.environ["BACKUP_ENV"],
+              "created_at": os.environ["backup_time"],
+              "workflow_sha": os.environ["WORKFLOW_SHA"],
+              "latest_migration": os.environ["LATEST_MIGRATION"],
+              "migration_count": int(os.environ["MIGRATION_COUNT"]),
+              "supabase_cli": os.environ["cli_version"],
+              "sha256": {
+                  "roles.sql": os.environ["ROLES_SHA256"],
+                  "schema.sql": os.environ["SCHEMA_SHA256"],
+                  "data.sql": os.environ["DATA_SHA256"],
+              },
+          }
+          with open("manifest.json", "w", encoding="utf-8") as file:
+              json.dump(manifest, file, indent=2)
+              file.write("\n")
+          PY
+
+          tar -czf - roles.sql schema.sql data.sql manifest.json \
+            | age -r "$BACKUP_AGE_RECIPIENT" > "$work_dir/backup.tar.gz.age"
+          rm -f roles.sql schema.sql data.sql manifest.json
+          echo "timestamp=$timestamp" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.backup.outputs.skipped != 'true'
+        with:
+          name: db-backup-${{ matrix.environment }}-${{ steps.backup.outputs.timestamp }}
+          path: ${{ runner.temp }}/database-backup/backup.tar.gz.age
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0

@@ -1,0 +1,197 @@
+{
+  "routes": [
+    {
+      "name": "conversas",
+      "route": "/conversas",
+      "design": "docs/design/01-conversas.png"
+    },
+    {
+      "name": "conversas-thread",
+      "route": "/conversas",
+      "resolve": "first-conversation",
+      "design": "docs/design/01-conversas.png"
+    },
+    {
+      "name": "contato",
+      "route": "/contatos",
+      "resolve": "first-contact",
+      "design": "docs/design/02-ficha-do-cliente.png"
+    },
+    {
+      "name": "pipeline",
+      "route": "/pipeline",
+      "design": "docs/design/03-pipeline.png"
+    },
+    {
+      "name": "painel",
+      "route": "/painel",
+      "design": "docs/design/04-painel.png"
+    },
+    {
+      "name": "ia",
+      "route": "/ia",
+      "design": "docs/design/05-ia.png"
+    },
+    {
+      "name": "contatos",
+      "route": "/contatos",
+      "design": "docs/design/06-contatos-e-listas.png"
+    },
+    {
+      "name": "contatos-lista-perdidos",
+      "route": "/contatos",
+      "resolve": "saved-list",
+      "design": "docs/design/06-contatos-e-listas.png"
+    },
+    {
+      "name": "contatos-listas",
+      "route": "/contatos/listas",
+      "design": "docs/design/06-contatos-e-listas.png"
+    },
+    {
+      "name": "agenda",
+      "route": "/agenda",
+      "design": "docs/design/07-agenda.png"
+    },
+    {
+      "name": "tarefas",
+      "route": "/tarefas",
+      "design": "docs/design/08-tarefas-meu-dia.png"
+    },
+    {
+      "name": "estoque",
+      "route": "/estoque",
+      "design": "docs/design/09-estoque.png"
+    },
+    {
+      "name": "estoque-novo",
+      "route": "/estoque/novo",
+      "design": "docs/design/10-estoque-modelo.png"
+    },
+    {
+      "name": "contatos-novo",
+      "route": "/contatos/novo"
+    },
+    {
+      "name": "estoque-modelo",
+      "route": "/estoque",
+      "resolve": "first-model",
+      "design": "docs/design/10-estoque-modelo.png"
+    },
+    {
+      "name": "arquivos",
+      "route": "/estoque/arquivos",
+      "design": "docs/design/11-arquivos.png"
+    },
+    {
+      "name": "estoque-historico",
+      "route": "/estoque/historico",
+      "design": "docs/design/09-estoque.png"
+    },
+    {
+      "name": "ajustes-whatsapp",
+      "route": "/ajustes/whatsapp",
+      "design": "docs/design/12-ajustes-whatsapp.png"
+    },
+    {
+      "name": "dev-ui",
+      "route": "/dev/ui",
+      "design": "docs/design/00-componentes.png"
+    },
+    {
+      "name": "login",
+      "route": "/login",
+      "auth": false
+    },
+    {
+      "name": "user-menu",
+      "route": "/conversas",
+      "design": "docs/design/00-componentes.png",
+      "openUserMenu": true
+    },
+    {
+      "name": "ajustes",
+      "route": "/ajustes"
+    },
+    {
+      "name": "ajustes-loja",
+      "route": "/ajustes/loja"
+    },
+    {
+      "name": "ajustes-usuarios",
+      "route": "/ajustes/usuarios"
+    },
+    {
+      "name": "ajustes-pipeline",
+      "route": "/ajustes/pipeline"
+    },
+    {
+      "name": "ajustes-motivos-de-perda",
+      "route": "/ajustes/motivos-de-perda"
+    },
+    {
+      "name": "ajustes-etiquetas",
+      "route": "/ajustes/etiquetas"
+    },
+    {
+      "name": "ajustes-origens",
+      "route": "/ajustes/origens"
+    },
+    {
+      "name": "ajustes-respostas-rapidas",
+      "route": "/ajustes/respostas-rapidas"
+    },
+    {
+      "name": "ajustes-mensagens-automaticas",
+      "route": "/ajustes/mensagens-automaticas"
+    },
+    {
+      "name": "ajustes-custos",
+      "route": "/ajustes/custos"
+    },
+    {
+      "name": "ajustes-sistema",
+      "route": "/ajustes/sistema"
+    },
+    {
+      "name": "ia-cidades",
+      "route": "/ia/cidades"
+    },
+    {
+      "name": "ia-instrucoes",
+      "route": "/ia/instrucoes"
+    },
+    {
+      "name": "ia-loja",
+      "route": "/ia/loja"
+    },
+    {
+      "name": "ia-pagamento",
+      "route": "/ia/pagamento"
+    },
+    {
+      "name": "ia-passagem",
+      "route": "/ia/passagem"
+    },
+    {
+      "name": "ia-perguntas-frequentes",
+      "route": "/ia/perguntas-frequentes"
+    },
+    {
+      "name": "ia-qualificacao",
+      "route": "/ia/qualificacao"
+    },
+    {
+      "name": "ia-registros",
+      "route": "/ia/registros"
+    },
+    {
+      "name": "ia-regras",
+      "route": "/ia/regras"
+    },
+    {
+      "name": "ia-tom-de-voz",
+      "route": "/ia/tom-de-voz"
+    }
+  ]
+}

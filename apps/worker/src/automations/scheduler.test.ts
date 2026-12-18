@@ -1,0 +1,98 @@
+import type { Pool, PoolClient } from 'pg';
+import type { Logger } from 'pino';
+import { describe, expect, it, vi } from 'vitest';
+import { AutomationScheduler } from './scheduler.js';
+
+function createPool() {
+  const queries: { query: string; values?: unknown[] }[] = [];
+  const client = {
+    query: vi.fn(async (query: string, values?: unknown[]) => {
+      queries.push({ query, values });
+      if (query.includes('from public.scheduled_messages as scheduled')) {
+        return { rows: [] };
+      }
+      if (query === 'select public.process_follow_ups($1) as counts') {
+        return { rows: [{ counts: { follow_ups_created: 1 } }] };
+      }
+      if (query === 'select public.process_recovery($1) as counts') {
+        return { rows: [{ counts: { recovery_created: 2 } }] };
+      }
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+  const pool = {
+    connect: vi.fn().mockResolvedValue(client),
+  };
+  return {
+    queries,
+    pool: pool as unknown as Pool,
+    client: client as unknown as PoolClient,
+  };
+}
+
+describe('AutomationScheduler recovery processing', () => {
+  it('runs recovery after follow-ups in a separate transaction', async () => {
+    const { client, pool, queries } = createPool();
+    const logger = {
+      debug: vi.fn(),
+      info: vi.fn(),
+      error: vi.fn(),
+    };
+    const now = new Date('2026-12-12T15:00:00.000Z');
+    const scheduler = new AutomationScheduler({
+      pool,
+      logger: logger as unknown as Logger,
+      channelStatus: () => 'connected',
+      tickMs: 30_000,
+      batchSize: 10,
+      now: () => now,
+    });
+
+    await scheduler.runOnce();
+
+    const scheduledClaim = queries.find(({ query }) =>
+      query.includes('from public.scheduled_messages as scheduled'),
+    );
+    expect(scheduledClaim?.query).toContain('contact.is_demo = false');
+
+    const followUpIndex = queries.findIndex(({ query }) =>
+      query.startsWith('select public.process_follow_ups'),
+    );
+    const recoveryIndex = queries.findIndex(({ query }) =>
+      query.startsWith('select public.process_recovery'),
+    );
+    expect(followUpIndex).toBeGreaterThanOrEqual(0);
+    expect(recoveryIndex).toBeGreaterThan(followUpIndex);
+    expect(queries[recoveryIndex]).toEqual({
+      query: 'select public.process_recovery($1) as counts',
+      values: [now],
+    });
+    expect(
+      queries
+        .slice(followUpIndex - 1, followUpIndex + 2)
+        .map(({ query }) => query),
+    ).toEqual([
+      'begin',
+      'select public.process_follow_ups($1) as counts',
+      'commit',
+    ]);
+    expect(
+      queries
+        .slice(recoveryIndex - 1, recoveryIndex + 2)
+        .map(({ query }) => query),
+    ).toEqual([
+      'begin',
+      'select public.process_recovery($1) as counts',
+      'commit',
+    ]);
+    expect(logger.info).toHaveBeenCalledWith(
+      {
+        component: 'automation_scheduler',
+        recoveryCounts: { recovery_created: 2 },
+      },
+      'Recovery work created',
+    );
+    expect(client.release).toHaveBeenCalledTimes(3);
+  });
+});

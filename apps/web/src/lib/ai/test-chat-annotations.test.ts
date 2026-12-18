@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import { buildTestAnnotations } from './test-chat-annotations';
+import { makeAgentConfig, makeTurnResult } from './tests/fixtures';
+
+describe('buildTestAnnotations', () => {
+  it('orders notes, simulated events, tool errors, dropped messages, and handoff', () => {
+    const config = makeAgentConfig({
+      visit_cities: ['Goiânia', 'Anápolis'],
+    });
+    const result = makeTurnResult({
+      notes: ['Regra: não falar em financiamento'],
+      toolCalls: [
+        {
+          name: 'send_product_photos',
+          arguments: { model: 'Zenthor ZTX', color: 'Vermelha', max: 2 },
+          result: { error: 'no_photos' },
+        },
+        {
+          name: 'send_catalog',
+          arguments: {},
+          result: { error: 'no_catalog' },
+        },
+        {
+          name: 'update_contact',
+          arguments: {
+            name: null,
+            city: null,
+            model_interest: 'Zenthor ZTX',
+          },
+          result: { error: 'unknown_product' },
+        },
+        {
+          name: 'update_contact',
+          arguments: {
+            name: 'Paulo',
+            city: 'Anápolis',
+            model_interest: 'Zenthor ZTX',
+          },
+          result: { error: 'not_said_by_customer' },
+        },
+        {
+          name: 'send_product_photos',
+          arguments: { model: 'Zenthor ZTX', color: 'Azul', max: 2 },
+          result: { error: 'out_of_stock' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'in_past' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'outside_opening_hours' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'city_unknown' },
+        },
+        {
+          name: 'schedule_visit',
+          arguments: { starts_at: '2026-12-14T13:00:00.000Z', model: null },
+          result: { error: 'other_city' },
+        },
+        {
+          name: 'update_contact',
+          arguments: { name: null, city: null, model_interest: null },
+          result: { error: 'invalid_arguments' },
+        },
+      ],
+      dropped: [
+        { text: 'Não fale em financiamento.', reason: 'financing' },
+        { text: 'Só um momento.', reason: 'filler' },
+        { text: 'Custa R$ 12.500.', reason: 'price' },
+        { text: 'Vou te passar para um vendedor.', reason: 'transfer' },
+        { text: '', reason: 'empty' },
+      ],
+      handoff: {
+        reason: 'human_request',
+        qualificationComplete: false,
+        source: 'tool',
+      },
+    });
+    const events = [
+      { kind: 'contact', field: 'name', value: 'Paulo' },
+      { kind: 'contact', field: 'city', value: 'Brasília' },
+      {
+        kind: 'contact',
+        field: 'modelInterest',
+        value: 'Zenthor ZTX',
+      },
+      {
+        kind: 'photos',
+        label: 'Zenthor ZTX',
+        color: 'Vermelha',
+        sent: 2,
+      },
+      { kind: 'photos', label: 'Zenthor ZTX', color: null, sent: 1 },
+      { kind: 'catalog' },
+      { kind: 'visit', startsAt: '2026-12-14T13:00:00.000Z' },
+    ] as const;
+
+    expect(
+      buildTestAnnotations(result, [...events], config, {
+        id: 'seller-1',
+        name: 'Marina',
+      }),
+    ).toEqual([
+      'Regra: não falar em financiamento',
+      'Nome salvo: Paulo',
+      'Cidade salva: Brasília · fora de Goiânia e Anápolis, não insistir em visita',
+      'Modelo de interesse: Zenthor ZTX',
+      'Fotos enviadas (simulado): Zenthor ZTX · Vermelha (2)',
+      'Fotos enviadas (simulado): Zenthor ZTX (1)',
+      'Catálogo enviado (simulado)',
+      'Visita agendada (simulado): seg 14/12 às 10:00',
+      'Ferramenta send_product_photos: sem fotos cadastradas',
+      'Ferramenta send_catalog: nenhum catálogo liberado para a IA',
+      'Ferramenta update_contact: modelo não encontrado',
+      'Ferramenta update_contact: o cliente ainda não escolheu esse modelo',
+      'Ferramenta send_product_photos: sem estoque',
+      'Ferramenta schedule_visit: horário já passou',
+      'Ferramenta schedule_visit: fora do horário da loja',
+      'Visita não agendada · cidade não informada',
+      'Visita não agendada · cliente de outra cidade',
+      'Ferramenta update_contact: dados inválidos',
+      'Mensagem removida: falava em financiamento',
+      'Mensagem removida: frase de espera',
+      'Mensagem removida: informava preço',
+      'Mensagem removida: prometia passar para vendedor',
+      'Passaria para Marina · cliente pediu uma pessoa',
+    ]);
+  });
+
+  it('skips the outside-city note for a configured visit city', () => {
+    const result = makeTurnResult();
+    expect(
+      buildTestAnnotations(
+        result,
+        [{ kind: 'contact', field: 'city', value: 'Goiânia' }],
+        makeAgentConfig(),
+        null,
+      ),
+    ).toEqual(['Cidade salva: Goiânia']);
+  });
+
+  it('uses the empty-pool handoff label and all handoff reasons', () => {
+    const reasons = [
+      ['qualified', 'qualificação completa'],
+      ['human_request', 'cliente pediu uma pessoa'],
+      ['visit_scheduled', 'visita agendada'],
+      ['negotiation', 'negociação'],
+      ['cannot_answer', 'não soube responder'],
+      ['price_question', 'pergunta de preço'],
+      ['other_city', 'outra cidade'],
+      ['other', 'outro motivo'],
+    ] as const;
+
+    for (const [reason, label] of reasons) {
+      const result = makeTurnResult({
+        handoff: {
+          reason,
+          qualificationComplete: false,
+          source: 'tool',
+        },
+      });
+      expect(buildTestAnnotations(result, [], makeAgentConfig(), null)).toEqual(
+        [`Passaria para ninguém (rodízio vazio) · ${label}`],
+      );
+    }
+  });
+
+  it('uses the visit-scheduled annotation for visit handoff sources', () => {
+    const result = makeTurnResult({
+      handoff: {
+        reason: 'qualified',
+        qualificationComplete: true,
+        source: 'visit_scheduled',
+      },
+    });
+
+    expect(
+      buildTestAnnotations(result, [], makeAgentConfig(), {
+        id: 'seller-1',
+        name: 'Eduardo',
+      }),
+    ).toEqual(['Passaria para Eduardo · visita agendada']);
+  });
+});
