@@ -63,6 +63,7 @@ _Last updated: 19/12/2026_
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
+- T11.4 — Complete the [production launch checklist](runbooks/production-launch.md) after the Owner finishes project and GitHub setup.
 
 ## UI Review 01
 
