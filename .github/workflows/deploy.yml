@@ -64,9 +64,6 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
 
-      - id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
       - id: values
         shell: bash
         env:
@@ -81,6 +78,18 @@ jobs:
               echo "sentry_dsn=https://5eb13e034eb5e8e5622a233bab8a0536@o4512586156670976.ingest.us.sentry.io/4512586165518337" >> "$GITHUB_OUTPUT"
               ;;
             production)
+              reject_empty_or_placeholder() {
+                local variable_name="$1"
+                local value="$2"
+                if [[ -z "${value//[[:space:]]/}" || "$value" == *replace-* || "$value" == *REPLACE_* ]]; then
+                  echo "::error::$variable_name is empty or still a placeholder."
+                  exit 1
+                fi
+              }
+
+              reject_empty_or_placeholder "PRODUCTION_SUPABASE_URL" "$PRODUCTION_SUPABASE_URL"
+              reject_empty_or_placeholder "PRODUCTION_SUPABASE_ANON_KEY" "$PRODUCTION_SUPABASE_ANON_KEY"
+              reject_empty_or_placeholder "PRODUCTION_SENTRY_DSN_WEB" "$PRODUCTION_SENTRY_DSN_WEB"
               echo "supabase_url=${PRODUCTION_SUPABASE_URL}" >> "$GITHUB_OUTPUT"
               echo "supabase_anon_key=${PRODUCTION_SUPABASE_ANON_KEY}" >> "$GITHUB_OUTPUT"
               echo "sentry_dsn=${PRODUCTION_SENTRY_DSN_WEB}" >> "$GITHUB_OUTPUT"
@@ -90,6 +99,9 @@ jobs:
               exit 2
               ;;
           esac
+
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -136,27 +148,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.build.outputs.sha }}
-
-      - name: Reject empty or placeholder production values
-        if: env.DEPLOY_ENV == 'production'
-        env:
-          PRODUCTION_SUPABASE_URL: ${{ needs.build.outputs.supabase_url }}
-          PRODUCTION_SUPABASE_ANON_KEY: ${{ needs.build.outputs.supabase_anon_key }}
-          PRODUCTION_SENTRY_DSN_WEB: ${{ needs.build.outputs.sentry_dsn }}
-        shell: bash
-        run: |
-          reject_empty_or_placeholder() {
-            local variable_name="$1"
-            local value="$2"
-            if [[ -z "${value//[[:space:]]/}" || "$value" == *replace-* || "$value" == *REPLACE_* ]]; then
-              echo "::error::$variable_name is empty or still a placeholder."
-              exit 1
-            fi
-          }
-
-          reject_empty_or_placeholder "PRODUCTION_SUPABASE_URL" "$PRODUCTION_SUPABASE_URL"
-          reject_empty_or_placeholder "PRODUCTION_SUPABASE_ANON_KEY" "$PRODUCTION_SUPABASE_ANON_KEY"
-          reject_empty_or_placeholder "PRODUCTION_SENTRY_DSN_WEB" "$PRODUCTION_SENTRY_DSN_WEB"
 
       - name: Copy release and deploy over SSH
         env:
