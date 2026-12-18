@@ -62,23 +62,40 @@ skipped; missing or different-size target objects are copied. If a referenced
 source object is missing, `--apply` stops before catalog table writes. The
 allowlisted database writes then run in one transaction.
 
-Migration-seeded rows match by their natural key and keep the target ID:
+Rows match by primary key first. If the source ID has no target match, the
+script uses these unique constraints and indexes to adopt an existing target ID.
+The list is derived from the current migrations and must be updated alongside
+schema changes.
 
-| Table | Match key |
+| Table | Unique constraints and indexes |
 | --- | --- |
-| `store_settings` | `id` singleton |
-| `opening_hours` | `weekday` |
-| `app_settings` | `id` singleton |
-| `pipeline_stages` | `system_kind` when non-null; otherwise `id` |
-| `lost_reasons` | `system_kind` when non-null; otherwise `id` |
-| `source_details` | `(source_type, label)` |
-| `automation_messages` | `code` |
-| `ai_settings` | `id` singleton |
-| `ai_rules` | `system_key` when non-null; editable rules match by ID |
-| `ai_faqs` | ID |
+| `products` | Primary key `id`; `(brand, model, version)` with `NULLS NOT DISTINCT` |
+| `product_variants` | Primary key `id`; `(product_id, lower(color))`; `(id, product_id)` |
+| `product_media` | Primary key `id`; `storage_path` |
+| `saved_files` | Primary key `id`; non-null `storage_path` |
+| `store_settings` | Primary key `id` only |
+| `opening_hours` | Primary key `weekday` only |
+| `holidays` | Primary key `id`; `date` |
+| `app_settings` | Primary key `id` only |
+| `pipeline_stages` | Primary key `id`; non-null `system_kind` |
+| `lost_reasons` | Primary key `id`; non-null `system_kind` |
+| `tags` | Primary key `id`; `lower(name)` |
+| `source_details` | Primary key `id`; `(source_type, label)`; `(id, source_type)` |
+| `quick_replies` | Primary key `id`; `shortcut` |
+| `automation_messages` | Primary key `code` only |
+| `ai_settings` | Primary key `id` only |
+| `ai_rules` | Primary key `id`; `system_key` when non-null |
+| `ai_faqs` | Primary key `id` only; `position` is not unique |
 
-Other rows match by primary key. Foreign keys among copied tables are remapped,
-including product/variant/media relationships and quick-reply media IDs.
+Unique keys containing a primary key, such as `product_variants (id,
+product_id)` and `source_details (id, source_type)`, do not provide a separate
+fallback match. The partial `quick_replies_active_position_idx` is non-unique;
+no partial unique index applies to the copied tables. Nullable unique-key values
+are ignored except for `products`, whose version key uses `NULLS NOT DISTINCT`.
+
+Foreign keys among copied tables are remapped, including product/variant/media
+relationships and quick-reply media IDs. Product IDs are remapped before
+matching variants by product and lowercased color.
 References to users are never copied. Incoming user IDs are used only when that
 profile exists in the target; otherwise they become `null`. The existing
 target `ai_settings.updated_by` is retained because its database trigger owns

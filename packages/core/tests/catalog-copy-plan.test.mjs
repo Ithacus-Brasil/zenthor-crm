@@ -224,6 +224,75 @@ describe('catalog copy planning', () => {
     expect(messagePlan.rows[0].values.enabled).toBe(false);
   });
 
+  it('adopts the target ID for a holiday with the same unique date', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'holidays'),
+      sourceRows: [
+        { id: 'source-holiday', date: '2027-01-01', label: 'New Year' },
+      ],
+      targetRows: [
+        { id: 'target-holiday', date: '2027-01-01', label: 'Holiday' },
+      ],
+    });
+
+    expect(plan.rows[0].operation).toBe('update');
+    expect(plan.rows[0].values.id).toBe('target-holiday');
+    expect(plan.idMap.get('source-holiday')).toBe('target-holiday');
+  });
+
+  it('adopts the target ID for a tag with the same case-folded name', () => {
+    const plan = planTableRows({
+      spec: COPY_TABLE_SPECS.find(({ name }) => name === 'tags'),
+      sourceRows: [
+        { id: 'source-tag', name: 'Promoção', color: '#112233' },
+      ],
+      targetRows: [
+        { id: 'target-tag', name: 'promoção', color: '#445566' },
+      ],
+    });
+
+    expect(plan.rows[0].operation).toBe('update');
+    expect(plan.rows[0].values.id).toBe('target-tag');
+    expect(plan.idMap.get('source-tag')).toBe('target-tag');
+  });
+
+  it('matches variants by remapped product ID and case-folded color', () => {
+    const sourceRowsByTable = emptyTables();
+    const targetRowsByTable = emptyTables();
+    sourceRowsByTable.products = [
+      { id: 'source-product', brand: 'Brand', model: 'Model', version: null },
+    ];
+    targetRowsByTable.products = [
+      { id: 'target-product', brand: 'Brand', model: 'Model', version: null },
+    ];
+    sourceRowsByTable.product_variants = [
+      {
+        id: 'source-variant',
+        product_id: 'source-product',
+        color: 'Blue',
+        quantity: 10,
+      },
+    ];
+    targetRowsByTable.product_variants = [
+      {
+        id: 'target-variant',
+        product_id: 'target-product',
+        color: 'blue',
+        quantity: 4,
+      },
+    ];
+
+    const plan = planCatalogCopy({ sourceRowsByTable, targetRowsByTable });
+    const variantPlan = plan.plans.find(
+      ({ name }) => name === 'product_variants',
+    );
+
+    expect(variantPlan.rows[0].operation).toBe('skip');
+    expect(variantPlan.rows[0].values.id).toBe('target-variant');
+    expect(variantPlan.rows[0].values.product_id).toBe('target-product');
+    expect(variantPlan.rows[0].values.quantity).toBe(4);
+  });
+
   it('mirrors FAQs by ID when positions shift and removes target-only rows', () => {
     const sourceRowsByTable = emptyTables();
     const targetRowsByTable = emptyTables();

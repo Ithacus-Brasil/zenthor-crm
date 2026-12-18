@@ -1,15 +1,25 @@
 export const COPY_TABLE_SPECS = [
-  { name: 'products', primaryKey: ['id'] },
+  {
+    name: 'products',
+    primaryKey: ['id'],
+    uniqueKeys: [
+      { columns: ['brand', 'model', 'version'], nullsNotDistinct: true },
+    ],
+  },
   {
     name: 'product_variants',
     primaryKey: ['id'],
     foreignKeys: { product_id: 'products' },
     stockColumns: ['quantity'],
+    uniqueKeys: [
+      { columns: ['product_id', 'color'], lowercaseColumns: ['color'] },
+    ],
   },
   {
     name: 'product_media',
     primaryKey: ['id'],
     foreignKeys: { product_id: 'products', variant_id: 'product_variants' },
+    uniqueKeys: [{ columns: ['storage_path'] }],
   },
   {
     name: 'saved_files',
@@ -17,54 +27,60 @@ export const COPY_TABLE_SPECS = [
     foreignKeys: { product_id: 'products' },
     userReferenceColumns: ['created_by'],
     switchColumns: ['ai_can_send'],
+    uniqueKeys: [{ columns: ['storage_path'] }],
   },
   {
     name: 'store_settings',
     primaryKey: ['id'],
-    naturalKey: ['id'],
     userReferenceColumns: ['updated_by'],
   },
-  { name: 'opening_hours', primaryKey: ['weekday'], naturalKey: ['weekday'] },
-  { name: 'holidays', primaryKey: ['id'] },
+  { name: 'opening_hours', primaryKey: ['weekday'] },
+  {
+    name: 'holidays',
+    primaryKey: ['id'],
+    uniqueKeys: [{ columns: ['date'] }],
+  },
   {
     name: 'app_settings',
     primaryKey: ['id'],
-    naturalKey: ['id'],
     userReferenceColumns: ['updated_by'],
     switchColumns: ['automations_enabled'],
   },
   {
     name: 'pipeline_stages',
     primaryKey: ['id'],
-    naturalKey: (row) => (row.system_kind == null ? null : ['system_kind']),
+    uniqueKeys: [{ columns: ['system_kind'] }],
   },
   {
     name: 'lost_reasons',
     primaryKey: ['id'],
-    naturalKey: (row) => (row.system_kind == null ? null : ['system_kind']),
+    uniqueKeys: [{ columns: ['system_kind'] }],
   },
-  { name: 'tags', primaryKey: ['id'] },
+  {
+    name: 'tags',
+    primaryKey: ['id'],
+    uniqueKeys: [{ columns: ['name'], lowercaseColumns: ['name'] }],
+  },
   {
     name: 'source_details',
     primaryKey: ['id'],
-    naturalKey: ['source_type', 'label'],
+    uniqueKeys: [{ columns: ['source_type', 'label'] }],
   },
   {
     name: 'quick_replies',
     primaryKey: ['id'],
     arrayForeignKeys: { media_ids: 'product_media' },
+    uniqueKeys: [{ columns: ['shortcut'] }],
   },
   {
     name: 'automation_messages',
     primaryKey: ['code'],
-    naturalKey: ['code'],
     userReferenceColumns: ['updated_by'],
     switchColumns: ['enabled'],
   },
   {
     name: 'ai_settings',
     primaryKey: ['id'],
-    naturalKey: ['id'],
     userReferenceColumns: ['updated_by'],
     preserveTargetColumns: ['updated_by'],
     switchColumns: [
@@ -79,8 +95,7 @@ export const COPY_TABLE_SPECS = [
   {
     name: 'ai_rules',
     primaryKey: ['id'],
-    naturalKey: (row) =>
-      row.system_key == null ? null : ['system_key'],
+    uniqueKeys: [{ columns: ['system_key'] }],
     mirror: (row) => row.system_key == null,
     switchColumns: (row) =>
       row.system_key == null ? [] : ['enabled'],
@@ -122,12 +137,25 @@ function valuesEqual(left, right) {
   );
 }
 
-function keyFor(row, columns) {
-  const values = columns.map((column) => row[column]);
-  if (values.some((value) => value === undefined || value === null)) {
+function uniqueKeyForRow(row, uniqueKey) {
+  if (uniqueKey.when && !uniqueKey.when(row)) return null;
+
+  const values = uniqueKey.columns.map((column) => row[column]);
+  if (values.some((value) => value === undefined)) return null;
+  if (
+    !uniqueKey.nullsNotDistinct &&
+    values.some((value) => value === null)
+  ) {
     return null;
   }
-  return JSON.stringify(canonicalize(values));
+  const normalizedValues = values.map((value, index) => {
+    const column = uniqueKey.columns[index];
+    if (value != null && uniqueKey.lowercaseColumns?.includes(column)) {
+      return String(value).toLowerCase();
+    }
+    return value;
+  });
+  return JSON.stringify(canonicalize(normalizedValues));
 }
 
 function primaryValue(row, columns) {
@@ -155,18 +183,24 @@ function indexRows(rows, keySelector, label) {
   return index;
 }
 
-function naturalKeyColumns(spec, row) {
-  if (!spec.naturalKey) return null;
-  return typeof spec.naturalKey === 'function'
-    ? spec.naturalKey(row)
-    : spec.naturalKey;
-}
-
 function switchColumnsFor(spec, row) {
   if (!spec.switchColumns) return [];
   return typeof spec.switchColumns === 'function'
     ? spec.switchColumns(row)
     : spec.switchColumns;
+}
+
+function sourceRowForMatching(sourceRow, spec, idMaps) {
+  const row = { ...sourceRow };
+  for (const [column, referencedTable] of Object.entries(
+    spec.foreignKeys ?? {},
+  )) {
+    const sourceId = sourceRow[column];
+    if (sourceId == null) continue;
+    const mappedId = idMaps.get(referencedTable)?.get(String(sourceId));
+    if (mappedId !== undefined) row[column] = mappedId;
+  }
+  return row;
 }
 
 function transformRow({
@@ -271,17 +305,17 @@ export function planTableRows({
     (row) => primaryKeyFor(row, spec.primaryKey),
     `${spec.name} primary key`,
   );
-  const targetByNaturalKey = indexRows(
-    targetRowsToMatch,
-    (row) => {
-      const columns = naturalKeyColumns(spec, row);
-      return columns ? keyFor(row, columns) : null;
-    },
-    `${spec.name} natural key`,
+  const uniqueKeys = spec.uniqueKeys ?? [];
+  const targetByUniqueKeys = uniqueKeys.map((uniqueKey) =>
+    indexRows(
+      targetRowsToMatch,
+      (row) => uniqueKeyForRow(row, uniqueKey),
+      `${spec.name} unique key (${uniqueKey.columns.join(', ')})`,
+    ),
   );
 
   const seenTargetKeys = new Set();
-  const seenSourceNaturalKeys = new Set();
+  const seenSourceUniqueKeys = uniqueKeys.map(() => new Set());
   const idMap = new Map();
   const plannedRows = [];
   let insert = 0;
@@ -290,19 +324,35 @@ export function planTableRows({
 
   for (const sourceRow of sourceRowsToCopy) {
     const sourcePrimaryKey = primaryKeyFor(sourceRow, spec.primaryKey);
-    const columns = naturalKeyColumns(spec, sourceRow);
-    const naturalKey = columns ? keyFor(sourceRow, columns) : null;
-    if (naturalKey && seenSourceNaturalKeys.has(naturalKey)) {
-      throw new Error(`Duplicate source natural key in ${spec.name}.`);
-    }
-    if (naturalKey) seenSourceNaturalKeys.add(naturalKey);
+    const matchingRow = sourceRowForMatching(sourceRow, spec, idMaps);
+    const uniqueKeyValues = uniqueKeys.map((uniqueKey, index) => {
+      const key = uniqueKeyForRow(matchingRow, uniqueKey);
+      if (key !== null && seenSourceUniqueKeys[index].has(key)) {
+        throw new Error(
+          `Duplicate source unique key in ${spec.name} (${uniqueKey.columns.join(', ')}).`,
+        );
+      }
+      if (key !== null) seenSourceUniqueKeys[index].add(key);
+      return key;
+    });
 
-    const naturalMatch = naturalKey ? targetByNaturalKey.get(naturalKey) : null;
+    const uniqueMatches = new Set();
+    for (const [index, key] of uniqueKeyValues.entries()) {
+      if (key === null) continue;
+      const uniqueMatch = targetByUniqueKeys[index].get(key);
+      if (uniqueMatch) uniqueMatches.add(uniqueMatch);
+    }
+
     const primaryMatch = targetByPrimaryKey.get(sourcePrimaryKey);
-    if (naturalMatch && primaryMatch && naturalMatch !== primaryMatch) {
+    if (
+      [...uniqueMatches].some(
+        (uniqueMatch) => primaryMatch && uniqueMatch !== primaryMatch,
+      ) ||
+      (!primaryMatch && uniqueMatches.size > 1)
+    ) {
       throw new Error(`Conflicting matches in ${spec.name}.`);
     }
-    const targetRow = naturalMatch ?? primaryMatch;
+    const targetRow = primaryMatch ?? [...uniqueMatches][0] ?? null;
 
     const targetKey = targetRow
       ? primaryKeyFor(targetRow, spec.primaryKey)
