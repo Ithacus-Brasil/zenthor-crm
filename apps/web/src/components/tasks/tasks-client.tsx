@@ -1091,7 +1091,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
     >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-marinho">Meu dia</h1>
+          <h1 className="text-page-title text-marinho">Meu dia</h1>
           <p className="mt-1 text-size-label text-texto2">
             {headingDate} ·{' '}
             {data.scope === 'todas'

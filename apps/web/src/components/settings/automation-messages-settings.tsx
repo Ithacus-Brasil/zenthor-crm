@@ -773,7 +773,7 @@ function FollowUpMessageCard({
         </p>
       ) : null}
 
-      <div className="max-w-contact-details space-y-2">
+      <div className="max-w-detail-panel space-y-2">
         <SettingsLabel htmlFor="automation-auto-lost-days">
           {ptBR.settings.automations.autoLostDays}
         </SettingsLabel>

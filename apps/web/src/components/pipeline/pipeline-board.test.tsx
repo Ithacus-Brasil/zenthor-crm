@@ -240,9 +240,9 @@ describe('PipelineBoard', () => {
   it('keeps filters in the header and uses the compact summary and neutral columns', () => {
     renderBoard();
 
-    const header = screen
-      .getByRole('heading', { name: 'Pipeline' })
-      .closest('header');
+    const title = screen.getByRole('heading', { name: 'Pipeline' });
+    expect(title.classList.contains('text-page-title')).toBe(true);
+    const header = title.closest('header');
     expect(header?.querySelector('form')).not.toBeNull();
     expect(header?.querySelector('a[href="/contatos/novo"]')).not.toBeNull();
 

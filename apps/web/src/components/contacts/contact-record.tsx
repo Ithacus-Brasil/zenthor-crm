@@ -719,7 +719,7 @@ export function ContactRecord({
         </nav>
         <Card className="border-fio bg-branco p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold text-marinho">
+            <h1 className="text-page-title text-marinho">
               {ptBR.contacts.anonymize.label}
             </h1>
             <Badge className="border-fio bg-fundo text-texto2">
@@ -889,7 +889,7 @@ export function ContactRecord({
         <div className="flex min-w-0 flex-1 items-start gap-4">
           <Avatar className="text-base" name={contactName} size={64} />
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 break-words text-2xl font-bold text-marinho">
+            <h1 className="flex flex-wrap items-center gap-2 break-words text-page-title text-marinho">
               {contactName}
               {contact.is_demo ? <DemoBadge /> : null}
             </h1>

@@ -520,9 +520,7 @@ export function PipelineBoard({
     <div className="space-y-5">
       <header className="flex flex-col gap-3">
         <div className="flex items-center gap-5">
-          <h1 className="text-size-page-title leading-8 font-semibold text-marinho">
-            Pipeline
-          </h1>
+          <h1 className="text-page-title text-marinho">Pipeline</h1>
           <SegmentedControl
             aria-label={ptBR.pipeline.boardPhases.ariaLabel}
             options={[

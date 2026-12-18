@@ -152,13 +152,13 @@ function LeadCard({
       {hasAvatar ? (
         assigneeKind === 'ai' ? (
           <Avatar
-            className="absolute right-3.5 top-lead-card-inset bg-marinho text-branco"
+            className="absolute right-lead-card-inset top-lead-card-inset bg-marinho text-branco"
             name="IA"
             size={26}
           />
         ) : assigneeName ? (
           <Avatar
-            className="absolute right-3.5 top-lead-card-inset"
+            className="absolute right-lead-card-inset top-lead-card-inset"
             name={assigneeName}
             size={26}
           />
@@ -167,7 +167,7 @@ function LeadCard({
       {actionCount > 0 ? (
         <div
           className={cn(
-            'pointer-events-none absolute right-3.5 top-lead-card-action-inset opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
+            'pointer-events-none absolute right-lead-card-menu-inset top-lead-card-menu-top opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
           )}
         >
           <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-blank">
