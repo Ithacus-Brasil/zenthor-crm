@@ -104,14 +104,14 @@ describe('LostReasonsForm', () => {
     expect(secondFormData?.get('recovery_delay_days')).toBe('45');
   });
 
-  it('does not offer Excluir for a system reason', async () => {
-    const user = userEvent.setup();
+  it('does not offer Excluir for a system reason', () => {
     render(
       <LostReasonsForm reasons={[{ ...reason, system_kind: 'system' }]} />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Ações para Preço' }));
-
+    expect(
+      screen.queryByRole('button', { name: 'Ações para Preço' }),
+    ).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
   });

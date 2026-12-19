@@ -171,7 +171,7 @@ function MessageCard({
     unknownVariables.length === 0;
 
   return (
-    <Card className="space-y-5 border-fio bg-branco p-5">
+    <Card className="space-y-5 px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-size-emphasis font-semibold text-marinho">
           {title}
@@ -245,7 +245,7 @@ function MessageCard({
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -439,7 +439,7 @@ function SuggestedMessageCard({
   }
 
   return (
-    <Card className="space-y-5 border-fio bg-branco p-5">
+    <Card className="space-y-5 px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-size-emphasis font-semibold text-marinho">
           {title}
@@ -521,7 +521,7 @@ function SuggestedMessageCard({
           </span>
           {templateVariables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -714,7 +714,7 @@ function FollowUpMessageCard({
   }
 
   return (
-    <Card className="space-y-5 border-fio bg-branco p-5">
+    <Card className="space-y-5 px-6 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-size-emphasis font-semibold text-marinho">
           {ptBR.settings.automations.m9Title}
@@ -746,7 +746,6 @@ function FollowUpMessageCard({
               )}
             </SettingsLabel>
             <Input
-              className="h-9"
               disabled={!canEdit || pending}
               id={`automation-M9-day-${index + 1}`}
               max={30}
@@ -778,7 +777,6 @@ function FollowUpMessageCard({
           {ptBR.settings.automations.autoLostDays}
         </SettingsLabel>
         <Input
-          className="h-9"
           disabled={!canEdit || pending}
           id="automation-auto-lost-days"
           max={60}
@@ -821,7 +819,7 @@ function FollowUpMessageCard({
           </span>
           {variables.map(([variable, label]) => (
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               disabled={!canEdit || pending}
               key={variable}
               onClick={() => insertVariable(variable)}
@@ -949,13 +947,14 @@ export function AutomationMessagesSettings({
   }
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.automations.description}
         title={ptBR.settings.automations.title}
       />
 
-      <Card className="space-y-4 border-fio bg-branco p-5">
+      <Card className="space-y-4 px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-size-emphasis font-semibold text-marinho">
@@ -1031,7 +1030,7 @@ export function AutomationMessagesSettings({
         >
           {ptBR.settings.automations.suggestedTitle}
         </h2>
-        <div className="space-y-5">
+        <div className="space-y-4">
           <SuggestedMessageCard
             at={m7.at}
             canEdit={canEditTemplates}

@@ -1,7 +1,8 @@
 import { formatDateBR, formatDateTimeBR, zonedDayKey } from '@zenthor/core';
 import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { ReactNode } from 'react';
+import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
 import { WhatsappConnection } from '@/components/settings/whatsapp-connection';
 import { requireAccess } from '@/lib/auth/require-access';
@@ -65,11 +66,24 @@ function formatLatestInbound(value: string | null | undefined) {
 function MetricRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="text-label text-texto2">{label}</dt>
-      <dd className="text-right text-label font-medium text-marinho">
-        {value}
-      </dd>
+      <dt className="text-section-subtitle">{label}</dt>
+      <dd className="text-right text-label text-marinho">{value}</dd>
     </div>
+  );
+}
+
+function SettingsCard({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <Card className="px-6 py-5">
+      <h2 className="text-section-title">{title}</h2>
+      <div className="mt-3">{children}</div>
+    </Card>
   );
 }
 
@@ -143,13 +157,14 @@ export default async function WhatsappSettingsPage() {
   ].some(Boolean);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.whatsapp.description}
         title={ptBR.settings.whatsapp.title}
       />
       {channelError || !channel ? (
-        <Card className="border-alerta-borda bg-alerta-fundo p-4 text-label text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo px-6 py-4 text-label text-alerta">
           {ptBR.settings.whatsapp.loadError}
         </Card>
       ) : (
@@ -166,96 +181,81 @@ export default async function WhatsappSettingsPage() {
       )}
 
       {metricsError ? (
-        <Card className="border-alerta-borda bg-alerta-fundo p-3 text-label text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo px-6 py-3 text-label text-alerta">
           {ptBR.settings.whatsapp.metricsLoadError}
         </Card>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="rounded-card border-fio bg-branco">
-          <CardHeader>
-            <CardTitle>{ptBR.settings.whatsapp.connectionHealth}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="space-y-3">
-              <MetricRow
-                label={ptBR.settings.whatsapp.lastInbound}
-                value={
-                  inboundResult.error
-                    ? '—'
-                    : formatLatestInbound(inboundResult.data?.created_at)
-                }
-              />
-              <MetricRow
-                label={ptBR.settings.whatsapp.queuedMessages}
-                value={
-                  queuedResult.error
-                    ? '—'
-                    : numberFormatter.format(queuedResult.count ?? 0)
-                }
-              />
-              <MetricRow
-                label={ptBR.settings.whatsapp.connectedSince}
-                value={
-                  channel?.last_connected_at
-                    ? formatDateBR(channel.last_connected_at)
-                    : '—'
-                }
-              />
-            </dl>
-          </CardContent>
-        </Card>
+        <SettingsCard title={ptBR.settings.whatsapp.connectionHealth}>
+          <dl className="space-y-2">
+            <MetricRow
+              label={ptBR.settings.whatsapp.lastInbound}
+              value={
+                inboundResult.error
+                  ? '—'
+                  : formatLatestInbound(inboundResult.data?.created_at)
+              }
+            />
+            <MetricRow
+              label={ptBR.settings.whatsapp.queuedMessages}
+              value={
+                queuedResult.error
+                  ? '—'
+                  : numberFormatter.format(queuedResult.count ?? 0)
+              }
+            />
+            <MetricRow
+              label={ptBR.settings.whatsapp.connectedSince}
+              value={
+                channel?.last_connected_at
+                  ? formatDateBR(channel.last_connected_at)
+                  : '—'
+              }
+            />
+          </dl>
+        </SettingsCard>
 
-        <Card className="rounded-card border-fio bg-branco">
-          <CardHeader>
-            <CardTitle>{ptBR.settings.whatsapp.historyImport}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="space-y-3">
-              <MetricRow
-                label={ptBR.settings.whatsapp.importedConversations}
-                value={
-                  importedConversationsResult.error
-                    ? '—'
-                    : numberFormatter.format(
-                        importedConversationsResult.count ?? 0,
-                      )
-                }
-              />
-              <MetricRow
-                label={ptBR.settings.whatsapp.importedMessages}
-                value={
-                  importedMessagesResult.error
-                    ? '—'
-                    : numberFormatter.format(importedMessageCount ?? 0)
-                }
-              />
-            </dl>
-            <p className="mt-4 text-meta">{importedMeta}</p>
-          </CardContent>
-        </Card>
+        <SettingsCard title={ptBR.settings.whatsapp.historyImport}>
+          <dl className="space-y-2">
+            <MetricRow
+              label={ptBR.settings.whatsapp.importedConversations}
+              value={
+                importedConversationsResult.error
+                  ? '—'
+                  : numberFormatter.format(
+                      importedConversationsResult.count ?? 0,
+                    )
+              }
+            />
+            <MetricRow
+              label={ptBR.settings.whatsapp.importedMessages}
+              value={
+                importedMessagesResult.error
+                  ? '—'
+                  : numberFormatter.format(importedMessageCount ?? 0)
+              }
+            />
+          </dl>
+          <p className="mt-3 text-meta">{importedMeta}</p>
+        </SettingsCard>
       </div>
 
-      <Card className="rounded-card border-fio bg-branco">
-        <CardHeader>
-          <CardTitle>{ptBR.settings.whatsapp.goodToKnow}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-3">
-            {ptBR.settings.whatsapp.goodToKnowItems.map((item) => (
-              <li className="flex items-start gap-2.5" key={item}>
-                <Check
-                  aria-hidden="true"
-                  className="mt-0.5 shrink-0 stroke-verde"
-                  size={16}
-                  strokeWidth={2.5}
-                />
-                <span className="text-label text-marinho">{item}</span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+      <SettingsCard title={ptBR.settings.whatsapp.goodToKnow}>
+        <ul className="space-y-2.5">
+          {ptBR.settings.whatsapp.goodToKnowItems.map((item) => (
+            <li className="flex items-start gap-2.5" key={item}>
+              <Check
+                aria-hidden="true"
+                className="mt-px shrink-0 stroke-verde"
+                size={16}
+                strokeWidth={2}
+              />
+              <span className="text-card-body text-marinho">{item}</span>
+            </li>
+          ))}
+        </ul>
+      </SettingsCard>
     </div>
   );
 }

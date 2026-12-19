@@ -337,6 +337,16 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   margin-block-start: 1rem;
 }
 
+/*
+ * Settings pages cap their content at 960px, but the sticky form footer must
+ * span the whole content column. The settings page wrapper is an inline-size
+ * container as wide as that column, so 100cqw plus the 32px gutters on each
+ * side (4rem) reaches both edges.
+ */
+@utility settings-footer-bleed {
+  width: calc(100cqw + 4rem);
+}
+
 @utility text-nav {
   font-size: var(--text-size-caption);
   font-weight: 500;

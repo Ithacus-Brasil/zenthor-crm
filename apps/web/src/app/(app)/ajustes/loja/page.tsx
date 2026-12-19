@@ -50,25 +50,24 @@ export default async function LojaPage() {
   const editable = user.permissions.includes('settings.edit');
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.store.description}
         title={ptBR.settings.store.title}
       />
       {storeError || hoursError || holidaysError ? (
-        <Card className="border-alerta-borda bg-alerta-fundo p-4 text-label text-alerta">
+        <Card className="border-alerta-borda bg-alerta-fundo px-6 py-4 text-label text-alerta">
           {ptBR.settings.store.loadError}
         </Card>
       ) : null}
-      <div className="space-y-5">
-        <StoreSettingsForm
-          editable={editable}
-          hours={openingHours}
-          key={JSON.stringify({ hours: openingHours, store: storeInfo })}
-          store={storeInfo}
-        />
-        <HolidaysPanel editable={editable} holidays={holidays ?? []} />
-      </div>
+      <StoreSettingsForm
+        after={<HolidaysPanel editable={editable} holidays={holidays ?? []} />}
+        editable={editable}
+        hours={openingHours}
+        key={JSON.stringify({ hours: openingHours, store: storeInfo })}
+        store={storeInfo}
+      />
     </div>
   );
 }

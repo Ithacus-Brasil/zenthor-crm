@@ -3,16 +3,11 @@
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { MoreHorizontal, Plus, Tags } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Tag as TagPill } from '@/components/ui/tag';
@@ -204,10 +199,7 @@ function TagEditor({
   }
 
   return (
-    <form
-      className="space-y-3 border-b border-fio px-6 py-3"
-      onSubmit={onFormSubmit}
-    >
+    <form className="space-y-3 px-6 py-3" onSubmit={onFormSubmit}>
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <label className="sr-only" htmlFor={inputId}>
@@ -224,9 +216,7 @@ function TagEditor({
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <span className="text-meta font-medium text-texto">
-            {ptBR.settings.tags.color}
-          </span>
+          <span className="text-caption">{ptBR.settings.tags.color}</span>
           <ColorRadioGroup
             onChange={setSelectedColor}
             selectedColor={selectedColor}
@@ -326,7 +316,7 @@ function TagRow({
           subtitle={`${tag.name} será excluída.`}
           title={ptBR.settings.tags.deleteTitle}
         >
-          <p className="text-body text-texto">
+          <p className="text-body text-marinho">
             {ptBR.settings.tags.deleteConfirm}
           </p>
         </Modal>
@@ -353,14 +343,29 @@ export function TagsForm({
     );
   }
 
+  const empty = tags.length === 0 && !adding;
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{ptBR.settings.tags.title}</CardTitle>
-        <CardDescription>{ptBR.settings.tags.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        <ul className="divide-y divide-fio border-y border-fio">
+      {empty ? (
+        <EmptyState
+          action={
+            editable ? (
+              <Button
+                iconLeft={Plus}
+                onClick={() => setAdding(true)}
+                type="button"
+              >
+                {ptBR.settings.tags.add}
+              </Button>
+            ) : undefined
+          }
+          description={ptBR.settings.tags.noTagsDescription}
+          icon={Tags}
+          title={ptBR.settings.tags.noTags}
+        />
+      ) : (
+        <ul className="divide-y divide-fio">
           {tags.map((tag) =>
             editingId === tag.id ? (
               <li key={tag.id}>
@@ -386,14 +391,11 @@ export function TagsForm({
               />
             ),
           )}
-          {tags.length === 0 && !adding ? (
-            <li className="px-6 py-4 text-body text-texto2">
-              {ptBR.settings.tags.noTags}
-            </li>
-          ) : null}
         </ul>
-        {editable ? (
-          adding ? (
+      )}
+      {editable && !empty ? (
+        <div className={tags.length > 0 ? 'border-t border-fio' : undefined}>
+          {adding ? (
             <TagEditor
               errorMessage={ptBR.settings.tags.addError}
               initialColor={tagPalette[0]?.value ?? null}
@@ -416,9 +418,9 @@ export function TagsForm({
                 {ptBR.settings.tags.add}
               </Button>
             </div>
-          )
-        ) : null}
-      </CardContent>
+          )}
+        </div>
+      ) : null}
     </Card>
   );
 }

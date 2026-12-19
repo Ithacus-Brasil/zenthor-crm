@@ -49,4 +49,14 @@ describe('PageHeader', () => {
 
     expect(actions?.textContent).toBe('SecundáriaPrimária');
   });
+
+  it('keeps the default header spacing unless a caller opts in', () => {
+    const { container, rerender } = render(<PageHeader title="Padrão" />);
+
+    expect(container.querySelector('header')?.className).toBe('mb-6');
+
+    rerender(<PageHeader className="mb-4" title="Padrão" />);
+
+    expect(container.querySelector('header')?.className).toBe('mb-4');
+  });
 });

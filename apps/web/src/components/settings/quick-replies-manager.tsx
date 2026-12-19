@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -11,6 +11,8 @@ import {
   useTransition,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import {
@@ -199,7 +201,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertVariable}
             </span>
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               onClick={() => insertVariable('name')}
               type="button"
               variant="secondary"
@@ -207,7 +209,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertName}
             </Button>
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               onClick={() => insertVariable('model')}
               type="button"
               variant="secondary"
@@ -215,7 +217,7 @@ function QuickReplyFormModal({
               {ptBR.settings.quickReplies.insertModel}
             </Button>
             <Button
-              className="h-8 px-2 text-size-caption"
+              size="sm"
               onClick={() => insertVariable('store_name')}
               type="button"
               variant="secondary"
@@ -360,6 +362,7 @@ export function QuickRepliesManager({
   return (
     <>
       <PageHeader
+        className="mb-4"
         actions={
           <Button
             onClick={openCreateForm}
@@ -374,9 +377,13 @@ export function QuickRepliesManager({
         title={ptBR.settings.quickReplies.title}
       />
       {replies.length === 0 ? (
-        <div className="rounded-card border border-fio bg-branco p-8 text-center text-size-label text-texto2">
-          {ptBR.settings.quickReplies.noReplies}
-        </div>
+        <Card>
+          <EmptyState
+            description={ptBR.settings.quickReplies.noRepliesDescription}
+            icon={Zap}
+            title={ptBR.settings.quickReplies.noReplies}
+          />
+        </Card>
       ) : (
         <Table className="min-w-quick-replies-table">
           <caption className="sr-only">
@@ -450,7 +457,7 @@ export function QuickRepliesManager({
                     />
                     <Button
                       aria-label={`${ptBR.settings.quickReplies.delete} ${reply.title}`}
-                      className="size-8 p-0 text-alerta"
+                      className="size-8 p-0 text-alerta hover:bg-alerta-fundo active:bg-alerta-fundo-active"
                       onClick={() => {
                         setDeletingReply(reply);
                       }}
@@ -479,6 +486,7 @@ export function QuickRepliesManager({
         cancelLabel={ptBR.settings.quickReplies.cancel}
         confirmDisabled={pending}
         confirmLabel={ptBR.settings.quickReplies.confirmDelete}
+        confirmVariant="destructive-solid"
         onConfirm={deleteReply}
         onOpenChange={(open) => {
           if (!open) {

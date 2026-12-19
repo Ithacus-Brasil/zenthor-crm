@@ -31,8 +31,9 @@ export default async function PipelinePage() {
   ]);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.pipeline.description}
         title={ptBR.settings.pipeline.title}
       />

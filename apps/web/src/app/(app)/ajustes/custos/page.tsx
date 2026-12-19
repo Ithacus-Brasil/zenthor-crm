@@ -28,8 +28,9 @@ export default async function CostsSettingsPage() {
   ]);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.costs.description}
         title={ptBR.settings.costs.title}
       />

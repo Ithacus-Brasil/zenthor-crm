@@ -5,13 +5,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { InlineEditInput } from '@/components/settings/inline-edit-input';
 import { Input } from '@/components/ui/input';
@@ -57,6 +51,8 @@ function LostReasonRow({
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const canToggleActive = !reason.system_kind || !reason.active;
+  const canDelete = !reason.system_kind;
 
   useEffect(() => {
     valuesRef.current = {
@@ -173,20 +169,22 @@ function LostReasonRow({
           />
         </div>
         <div className="flex w-8 shrink-0 justify-end">
-          {editable ? (
+          {/* Active system reasons have no available action, so they get no
+              menu instead of an empty one. */}
+          {editable && (canToggleActive || canDelete) ? (
             <DropdownMenu
               label={ptBR.settings.listActions.actionsFor(reason.label)}
               trigger={<MoreHorizontal aria-hidden="true" size={16} />}
               triggerRef={triggerRef}
             >
-              {(!reason.system_kind || !reason.active) && (
+              {canToggleActive ? (
                 <DropdownMenuItem onClick={updateActive}>
                   {reason.active
                     ? ptBR.settings.listActions.deactivate
                     : ptBR.settings.listActions.activate}
                 </DropdownMenuItem>
-              )}
-              {!reason.system_kind ? (
+              ) : null}
+              {canDelete ? (
                 <DropdownMenuItem
                   destructive
                   onClick={() => setDeleteOpen(true)}
@@ -209,7 +207,7 @@ function LostReasonRow({
         subtitle={`${reason.label} será excluído.`}
         title={ptBR.settings.lostReasons.deleteTitle}
       >
-        <p className="text-body text-texto">
+        <p className="text-body text-marinho">
           {ptBR.settings.lostReasons.deleteConfirm}
         </p>
       </Modal>
@@ -350,47 +348,31 @@ export function LostReasonsForm({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{ptBR.settings.lostReasons.title}</CardTitle>
-        <CardDescription>
-          {ptBR.settings.lostReasons.description}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="flex h-10 items-center gap-4 px-6 text-meta font-medium text-texto2">
-          <span className="min-w-0 flex-1">
-            {ptBR.settings.lostReasons.label}
-          </span>
-          <span className="w-44 shrink-0">
-            {ptBR.settings.lostReasons.recoveryHeader}
-          </span>
-          <span
-            aria-label={ptBR.settings.users.actions}
-            className="w-8 shrink-0 text-right"
-          >
-            ⋯
-          </span>
-        </div>
-        <ul className="divide-y divide-fio border-t border-fio">
-          {reasons.map((reason) => (
-            <LostReasonRow
-              editable={editable}
-              key={reason.id}
-              reason={reason}
-            />
-          ))}
-          {reasons.length === 0 ? (
-            <li className="px-6 py-4 text-body text-texto2">
-              {ptBR.settings.lostReasons.noReasons}
-            </li>
-          ) : null}
-        </ul>
-        {editable ? (
-          <div className="border-t border-fio px-6 py-2">
-            <LostReasonAddRow />
-          </div>
+      <div className="flex h-10 items-center gap-4 rounded-t-card border-b border-fio bg-fundo px-6 text-caption">
+        <span className="min-w-0 flex-1">
+          {ptBR.settings.lostReasons.label}
+        </span>
+        <span className="w-44 shrink-0">
+          {ptBR.settings.lostReasons.recoveryHeader}
+        </span>
+        <span className="sr-only">{ptBR.settings.users.actions}</span>
+        <span aria-hidden="true" className="w-8 shrink-0" />
+      </div>
+      <ul className="divide-y divide-fio">
+        {reasons.map((reason) => (
+          <LostReasonRow editable={editable} key={reason.id} reason={reason} />
+        ))}
+        {reasons.length === 0 ? (
+          <li className="px-6 py-4 text-body text-texto2">
+            {ptBR.settings.lostReasons.noReasons}
+          </li>
         ) : null}
-      </CardContent>
+      </ul>
+      {editable ? (
+        <div className="border-t border-fio px-6 py-2">
+          <LostReasonAddRow />
+        </div>
+      ) : null}
     </Card>
   );
 }
