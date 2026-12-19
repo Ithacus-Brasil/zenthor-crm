@@ -5,9 +5,7 @@ import {
   Check,
   CircleCheck,
   ChevronDown,
-  MessageCircle,
   Pencil,
-  Plus,
   SearchX,
   X,
 } from 'lucide-react';
@@ -44,6 +42,7 @@ import type { TaskPageData, TaskPageTask } from '@/lib/tasks/page-data';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
+import { cn } from '@/lib/utils';
 import { TaskDialog } from './task-dialog';
 
 type VisitDialogState = {
@@ -101,6 +100,56 @@ function dueToneClass(tone: string) {
   if (tone === 'alerta') return 'text-alerta';
   if (tone === 'atencao') return 'text-atencao';
   return 'text-texto2';
+}
+
+const rowClassName =
+  'flex items-center gap-3 border-b border-fio px-4 py-2.5 transition-colors last:border-b-0';
+const rowMetaClassName =
+  'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-size-caption text-texto2';
+
+const panelClassName =
+  'fixed inset-y-0 right-0 z-30 flex h-screen w-task-sidebar max-w-app-viewport flex-col gap-3.5 overflow-y-auto border-l border-fio bg-branco p-5';
+const panelTitleClassName =
+  'text-size-card-subtitle font-semibold text-marinho';
+const panelCloseClassName = '-mr-1.5 -mt-1.5 size-8 shrink-0';
+
+const sectionCardClassName =
+  'overflow-hidden rounded-card border border-fio bg-branco';
+const sectionHeaderClassName =
+  'flex items-center border-b border-fio px-4 py-2.5';
+
+function counterToneClass(section: SectionKey, count: number) {
+  if (section === 'overdue') return count > 0 ? 'text-alerta' : 'text-marinho';
+  if (section === 'upcoming') return 'text-texto2';
+  return 'text-marinho';
+}
+
+function rowStateClassName(selected: boolean) {
+  return selected ? 'bg-faixa/45' : 'bg-branco hover:bg-linha-hover';
+}
+
+function TaskSectionHeading({
+  count,
+  tone = 'default',
+  title,
+}: {
+  count: number;
+  tone?: 'default' | 'alerta';
+  title: string;
+}) {
+  return (
+    <h2
+      className={cn(
+        'text-card-label',
+        tone === 'alerta' ? 'text-alerta' : 'text-marinho',
+      )}
+    >
+      {title}
+      <span className="ml-2 text-size-caption font-normal text-texto2">
+        {count}
+      </span>
+    </h2>
+  );
 }
 
 function messageSource(task: TaskPageTask) {
@@ -180,9 +229,7 @@ function TaskRow({
     <div
       aria-label={`Tarefa: ${task.title}`}
       aria-pressed={selected}
-      className={`flex items-center gap-3 border-b border-fio px-4 py-3 transition-colors last:border-b-0 ${
-        selected ? 'bg-faixa/70' : 'bg-branco hover:bg-fundo'
-      }`}
+      className={cn(rowClassName, rowStateClassName(selected))}
       onClick={() => onOpen(task)}
       onKeyDown={(event) => {
         if (
@@ -199,55 +246,60 @@ function TaskRow({
       <Checkbox
         aria-label={`Concluir tarefa: ${task.title}`}
         checked={task.status === 'done'}
+        className="-mx-2"
         disabled={pendingTaskId === task.id}
         onClick={(event) => event.stopPropagation()}
         onCheckedChange={() => onComplete(task)}
       />
       <div className="min-w-0 flex-1">
         <p
-          className={`truncate text-size-body font-medium ${
-            task.status === 'done' ? 'text-texto2 line-through' : 'text-marinho'
-          }`}
+          className={cn(
+            'truncate text-size-body font-medium',
+            task.status === 'done'
+              ? 'text-texto2 line-through'
+              : 'text-marinho',
+          )}
           data-slot="task-row-title"
         >
           {task.title}
         </p>
-        <div
-          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-size-caption text-texto2"
-          data-slot="task-row-meta"
-        >
+        <div className={rowMetaClassName} data-slot="task-row-meta">
           <Tag>{taskOriginLabel(task.origin, task.type)}</Tag>
           {task.priority === 'high' ? (
-            <Tag className="shrink-0 border-atencao bg-atencao/10 text-atencao">
-              Alta
-            </Tag>
+            <Tag className="shrink-0 bg-atencao/10 text-atencao">Alta</Tag>
           ) : null}
-          <span className="min-w-0 truncate">
-            {contactLabel(task) ?? 'Sem contato'}
-          </span>
-          {task.isDemo || task.contact?.isDemo ? <DemoBadge /> : null}
-          <span className="min-w-0 truncate">
-            {task.contact?.modelName
-              ? ` · ${
-                  task.origin === 'recovery'
-                    ? (task.contact.modelLabel ?? task.contact.modelName)
-                    : task.contact.modelName
-                }`
-              : ''}
-            {task.origin === 'recovery' && task.contact?.lostAt
-              ? ` · ${ptBR.tasks.recovery.lostDate.replace(
-                  '{date}',
-                  recoveryLostDate(task.contact.lostAt),
-                )}`
-              : task.origin !== 'recovery' && task.contact?.stageName
-                ? ` · ${task.contact.stageName.toLocaleLowerCase('pt-BR')}`
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="min-w-0 truncate">
+              {contactLabel(task) ?? 'Sem contato'}
+            </span>
+            {task.isDemo || task.contact?.isDemo ? <DemoBadge /> : null}
+            <span className="min-w-0 truncate">
+              {task.contact?.modelName
+                ? ` · ${
+                    task.origin === 'recovery'
+                      ? (task.contact.modelLabel ?? task.contact.modelName)
+                      : task.contact.modelName
+                  }`
                 : ''}
-            {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
+              {task.origin === 'recovery' && task.contact?.lostAt
+                ? ` · ${ptBR.tasks.recovery.lostDate.replace(
+                    '{date}',
+                    recoveryLostDate(task.contact.lostAt),
+                  )}`
+                : task.origin !== 'recovery' && task.contact?.stageName
+                  ? ` · ${task.contact.stageName.toLocaleLowerCase('pt-BR')}`
+                  : ''}
+              {allScope && task.assigneeName ? ` · ${task.assigneeName}` : ''}
+            </span>
           </span>
         </div>
       </div>
       <p
-        className={`shrink-0 text-size-caption font-medium ${dueToneClass(due.tone)}`}
+        className={cn(
+          'shrink-0 text-size-caption font-medium',
+          dueToneClass(due.tone),
+        )}
+        data-slot="task-row-due"
       >
         {due.label}
       </p>
@@ -357,9 +409,7 @@ function BackInStockGroupRow({
     <div
       aria-label={accessibleTitle}
       aria-pressed={selected}
-      className={`flex items-center gap-3 border-b border-fio px-4 py-3 transition-colors last:border-b-0 ${
-        selected ? 'bg-faixa/70' : 'bg-branco hover:bg-fundo'
-      }`}
+      className={cn(rowClassName, rowStateClassName(selected))}
       onClick={() => onOpen(group)}
       onKeyDown={(event) => {
         if (
@@ -379,6 +429,7 @@ function BackInStockGroupRow({
           title,
         )}
         checked={false}
+        className="-mx-2"
         disabled={pending}
         onClick={(event) => event.stopPropagation()}
         onCheckedChange={() => onComplete(group)}
@@ -390,21 +441,21 @@ function BackInStockGroupRow({
         >
           {title}
         </p>
-        <div
-          className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-size-caption text-texto2"
-          data-slot="task-row-meta"
-        >
+        <div className={rowMetaClassName} data-slot="task-row-meta">
           <Tag>{ptBR.tasks.origins.backInStock}</Tag>
-          <span>{backInStockMeta(count)}</span>
-          {allScope && group.tasks[0]?.assigneeName ? (
-            <span>· {group.tasks[0].assigneeName}</span>
-          ) : null}
+          <span className="min-w-0 truncate">
+            {backInStockMeta(count)}
+            {allScope && group.tasks[0]?.assigneeName
+              ? ` · ${group.tasks[0].assigneeName}`
+              : ''}
+          </span>
         </div>
       </div>
       <p
-        className={`shrink-0 text-size-caption font-medium ${
-          dueToday ? 'text-texto2' : dueToneClass(due.tone)
-        }`}
+        className={cn(
+          'shrink-0 text-size-caption font-medium',
+          dueToday ? 'text-texto2' : dueToneClass(due.tone),
+        )}
         data-slot="task-row-due"
       >
         {dueToday ? 'Hoje' : due.label}
@@ -433,36 +484,26 @@ function VisitRow({
 }) {
   const contactName = visit.contact?.name || visit.contact?.phone || 'Contato';
   return (
-    <div
-      className="flex items-center gap-3 border-b border-fio bg-branco px-4 py-3 last:border-b-0"
-      data-slot="today-visit"
-    >
-      <CalendarDays
-        aria-hidden="true"
-        className="shrink-0 text-marinho"
-        size={18}
-      />
+    <div className={cn(rowClassName, 'bg-branco')} data-slot="today-visit">
+      <span className="-mx-2 flex size-8 shrink-0 items-center justify-center text-texto2">
+        <CalendarDays aria-hidden="true" size={16} />
+      </span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Tag>Visita agendada</Tag>
-          <p className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
-            <span className="truncate">Visita: {contactName}</span>
-            {visit.contact?.isDemo ? <DemoBadge /> : null}
-          </p>
-        </div>
-        <p className="mt-1 truncate text-size-caption text-texto2">
-          {visit.productModel ?? 'Sem modelo'} · com {visit.sellerName ?? '—'}
+        <p className="flex min-w-0 items-center gap-2 text-size-body font-medium text-marinho">
+          <span className="truncate">Visita: {contactName}</span>
+          {visit.contact?.isDemo ? <DemoBadge /> : null}
         </p>
+        <div className={rowMetaClassName}>
+          <Tag>Visita agendada</Tag>
+          <span className="min-w-0 truncate">
+            {visit.productModel ?? 'Sem modelo'} · com {visit.sellerName ?? '—'}
+          </span>
+        </div>
       </div>
       <p className="shrink-0 text-size-caption font-medium text-texto2">
         {taskTime(visit.starts_at)}
       </p>
-      <Button
-        onClick={() => onOpen(visit)}
-        size="sm"
-        type="button"
-        variant="secondary"
-      >
+      <Button onClick={() => onOpen(visit)} type="button" variant="secondary">
         Registrar visita
       </Button>
     </div>
@@ -507,24 +548,22 @@ function TaskDetailsPanel({
   return (
     <aside
       aria-label="Detalhes da tarefa"
-      className="fixed inset-y-0 right-0 z-30 flex h-screen w-task-sidebar max-w-app-viewport flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
+      className={panelClassName}
       data-slot="task-details"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {suggestedMessage ? (
             <>
-              <h2 className="text-size-section-title font-semibold text-marinho">
-                Mensagem sugerida
-              </h2>
-              <p className="mt-1 break-words text-size-caption text-texto2">
+              <h2 className={panelTitleClassName}>Mensagem sugerida</h2>
+              <p className="mt-3.5 break-words text-section-subtitle">
                 {task.title} · {contactLabel(task) ?? 'Contato'}
               </p>
             </>
           ) : (
             <>
               <Tag>{taskOriginLabel(task.origin, task.type)}</Tag>
-              <h2 className="mt-2 break-words text-size-section-title font-semibold text-marinho">
+              <h2 className={cn('mt-2 break-words', panelTitleClassName)}>
                 {task.title}
               </h2>
             </>
@@ -532,7 +571,7 @@ function TaskDetailsPanel({
         </div>
         <Button
           aria-label={ptBR.tasks.backInStock.closePanel}
-          className="size-8 shrink-0"
+          className={panelCloseClassName}
           onClick={onClose}
           iconOnly={X}
           type="button"
@@ -568,51 +607,50 @@ function TaskDetailsPanel({
       ) : (
         <>
           {message ? (
-            <section className="space-y-3">
-              <div className="whitespace-pre-wrap rounded-control bg-fundo p-3 text-size-label text-marinho">
+            <section className="flex flex-col gap-3.5">
+              <div className="whitespace-pre-wrap rounded-control bg-faixa px-3.5 py-3 text-size-body text-marinho">
                 {message.text}
               </div>
-              <p className="text-size-caption leading-5 text-texto2">
-                {messageSource(task)}
-              </p>
-              {task.status === 'open' ? (
-                <Button
-                  className="w-full"
-                  disabled={!task.conversationId}
-                  onClick={() => onOpenMessage(task)}
-                  title={
-                    task.conversationId
-                      ? undefined
-                      : 'Contato sem conversa no WhatsApp'
-                  }
-                  type="button"
-                  iconLeft={MessageCircle}
-                >
-                  Abrir conversa com a mensagem pronta
-                </Button>
-              ) : task.status === 'done' ? (
-                <Button
-                  className="w-full"
-                  disabled={pendingTaskId === task.id}
-                  onClick={() => onReopen(task)}
-                  type="button"
-                  variant="secondary"
-                >
-                  Reabrir
-                </Button>
-              ) : null}
+              <p className="text-meta">{messageSource(task)}</p>
+              <div className="flex flex-col gap-2">
+                {task.status === 'open' ? (
+                  <Button
+                    className="w-full"
+                    disabled={!task.conversationId}
+                    onClick={() => onOpenMessage(task)}
+                    title={
+                      task.conversationId
+                        ? undefined
+                        : 'Contato sem conversa no WhatsApp'
+                    }
+                    type="button"
+                  >
+                    Abrir conversa com a mensagem pronta
+                  </Button>
+                ) : task.status === 'done' ? (
+                  <Button
+                    className="w-full"
+                    disabled={pendingTaskId === task.id}
+                    onClick={() => onReopen(task)}
+                    type="button"
+                    variant="secondary"
+                  >
+                    Reabrir
+                  </Button>
+                ) : null}
+                {task.isFinalCadenceStep ? (
+                  <Button
+                    className="w-full"
+                    onClick={onOpenLost}
+                    type="button"
+                    variant="secondary"
+                  >
+                    Marcar como perdido (parou de responder)
+                  </Button>
+                ) : null}
+              </div>
               {task.isFinalCadenceStep ? (
-                <Button
-                  className="w-full"
-                  onClick={onOpenLost}
-                  type="button"
-                  variant="secondary"
-                >
-                  Marcar como perdido (parou de responder)
-                </Button>
-              ) : null}
-              {task.isFinalCadenceStep ? (
-                <p className="text-size-caption leading-5 text-texto2">
+                <p className="text-meta">
                   Sem resposta {autoLostDays} dias depois deste último
                   follow-up, o negócio vai sozinho para Perdido, com motivo
                   &quot;Parou de responder&quot;.
@@ -679,7 +717,7 @@ function TaskDetailsPanel({
           )}
 
           {!message && task.isFinalCadenceStep ? (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3.5">
               <Button
                 className="w-full"
                 onClick={onOpenLost}
@@ -688,7 +726,7 @@ function TaskDetailsPanel({
               >
                 Marcar como perdido (parou de responder)
               </Button>
-              <p className="text-size-caption leading-5 text-texto2">
+              <p className="text-meta">
                 Sem resposta {autoLostDays} dias depois deste último follow-up,
                 o negócio vai sozinho para Perdido, com motivo &quot;Parou de
                 responder&quot;.
@@ -765,22 +803,20 @@ function BackInStockDetailsPanel({
   return (
     <aside
       aria-label={ptBR.tasks.backInStock.customersPanel}
-      className="fixed inset-y-0 right-0 z-30 flex h-screen w-task-sidebar max-w-app-viewport flex-col gap-4 overflow-y-auto border-l border-fio bg-branco p-5"
+      className={panelClassName}
       data-slot="task-details"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Tag>{ptBR.tasks.origins.backInStock}</Tag>
-          <h2 className="mt-2 break-words text-size-section-title font-semibold text-marinho">
+          <h2 className={cn('mt-2 break-words', panelTitleClassName)}>
             {backInStockLabel(group)} {ptBR.tasks.backInStock.returnedTitle}
           </h2>
-          <p className="mt-1 text-size-caption text-texto2">
-            {backInStockMeta(count)}
-          </p>
+          <p className="mt-1 text-section-subtitle">{backInStockMeta(count)}</p>
         </div>
         <Button
           aria-label="Fechar detalhes da tarefa"
-          className="size-8 shrink-0"
+          className={panelCloseClassName}
           onClick={onClose}
           iconOnly={X}
           type="button"
@@ -1084,15 +1120,16 @@ export function TasksClient({ data }: { data: TaskPageData }) {
 
   return (
     <section
-      className={`flex h-full min-h-0 flex-col gap-4 ${
-        selectedTask || selectedGroup ? 'lg:pr-task-detail-panel-reserved' : ''
-      }`}
+      className={cn(
+        'flex h-full min-h-0 flex-col gap-3.5',
+        (selectedTask || selectedGroup) && 'lg:pr-task-detail-panel-reserved',
+      )}
       data-slot="tasks-page"
     >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-page-title text-marinho">Meu dia</h1>
-          <p className="mt-1 text-size-label text-texto2">
+          <p className="mt-0.5 text-size-label text-texto2">
             {headingDate} ·{' '}
             {data.scope === 'todas'
               ? ptBR.tasks.scope.allSellers
@@ -1111,7 +1148,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
               value={data.scope}
             />
           ) : null}
-          <Button onClick={() => openNewTask()} type="button" iconLeft={Plus}>
+          <Button onClick={() => openNewTask()} type="button">
             {ptBR.tasks.newTask}
           </Button>
         </div>
@@ -1119,22 +1156,23 @@ export function TasksClient({ data }: { data: TaskPageData }) {
 
       <div
         aria-label="Resumo das tarefas"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-2.5"
         data-slot="task-counters"
       >
         {(['overdue', 'today', 'upcoming'] as const).map((section) => (
           <div
-            className="inline-flex items-center gap-1.5 rounded-full border border-fio bg-branco px-3 py-1"
+            className="inline-flex h-9.5 items-center gap-1.5 rounded-control border border-fio bg-branco px-3"
             key={section}
           >
             <span
-              className={`text-size-section-title font-semibold ${
-                section === 'overdue' ? 'text-alerta' : 'text-marinho'
-              }`}
+              className={cn(
+                'text-size-section-title font-semibold leading-5',
+                counterToneClass(section, counters[section]),
+              )}
             >
               {counters[section]}
             </span>
-            <span className="text-meta text-texto2">
+            <span className="text-size-label text-texto2">
               {counterLabels[section]}
             </span>
           </div>
@@ -1142,42 +1180,42 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       </div>
 
       <div
-        className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto"
+        className="min-h-0 min-w-0 flex-1 space-y-3.5 overflow-y-auto"
         data-layout-scroll
       >
         {showEmpty ? (
-          <EmptyState
-            action={
-              hasActiveFilters ? (
-                <Button
-                  onClick={() => updateQuery({ escopo: null, tarefa: null })}
-                  variant="secondary"
-                >
-                  {ptBR.tasks.emptyStates.clearFilters}
-                </Button>
-              ) : (
-                <Button
-                  iconLeft={Plus}
-                  onClick={() => openNewTask()}
-                  type="button"
-                >
-                  {ptBR.tasks.newTask}
-                </Button>
-              )
-            }
-            className="min-h-task-panel-min rounded-card border border-dashed border-fio bg-branco"
-            description={
-              hasActiveFilters
-                ? ptBR.tasks.emptyStates.noResultsDescription
-                : ptBR.tasks.emptyStates.noTasksDescription
-            }
-            icon={hasActiveFilters ? SearchX : CircleCheck}
-            title={
-              hasActiveFilters
-                ? ptBR.tasks.emptyStates.noResultsTitle
-                : ptBR.tasks.emptyStates.noTasksTitle
-            }
-          />
+          <div
+            className="rounded-card border border-fio bg-branco"
+            data-slot="tasks-empty"
+          >
+            <EmptyState
+              action={
+                hasActiveFilters ? (
+                  <Button
+                    onClick={() => updateQuery({ escopo: null, tarefa: null })}
+                    variant="secondary"
+                  >
+                    {ptBR.tasks.emptyStates.clearFilters}
+                  </Button>
+                ) : (
+                  <Button onClick={() => openNewTask()} type="button">
+                    {ptBR.tasks.newTask}
+                  </Button>
+                )
+              }
+              description={
+                hasActiveFilters
+                  ? ptBR.tasks.emptyStates.noResultsDescription
+                  : ptBR.tasks.emptyStates.noTasksDescription
+              }
+              icon={hasActiveFilters ? SearchX : CircleCheck}
+              title={
+                hasActiveFilters
+                  ? ptBR.tasks.emptyStates.noResultsTitle
+                  : ptBR.tasks.emptyStates.noTasksTitle
+              }
+            />
+          </div>
         ) : null}
 
         {rowsBySection.overdue.length > 0 ? (
@@ -1198,14 +1236,12 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         ) : null}
 
         {rowsBySection.today.length > 0 || data.visits.length > 0 ? (
-          <section className="overflow-hidden rounded-card border border-fio bg-branco">
-            <header className="flex items-center justify-between border-b border-fio px-4 py-3">
-              <h2 className="text-size-body font-semibold text-marinho">
-                Hoje
-                <span className="ml-1.5 text-size-caption font-normal text-texto2">
-                  {rowsBySection.today.length + data.visits.length}
-                </span>
-              </h2>
+          <section className={sectionCardClassName}>
+            <header className={sectionHeaderClassName}>
+              <TaskSectionHeading
+                count={rowsBySection.today.length + data.visits.length}
+                title={sectionLabels.today}
+              />
             </header>
             {[
               ...rowsBySection.today.map((item) => ({
@@ -1259,15 +1295,19 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         ) : null}
 
         {rowsBySection.upcoming.length > 0 ? (
-          <details className="overflow-hidden rounded-card border border-fio bg-branco">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-size-body font-semibold text-marinho [&::-webkit-details-marker]:hidden">
+          <details className={cn('group', sectionCardClassName)}>
+            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-card-label text-marinho hover:bg-linha-hover focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
               <span>
-                Próximos 7 dias
-                <span className="ml-1.5 text-size-caption font-normal text-texto2">
+                {sectionLabels.upcoming}
+                <span className="ml-2 text-size-caption font-normal text-texto2">
                   {rowsBySection.upcoming.length}
                 </span>
               </span>
-              <ChevronDown aria-hidden="true" size={16} />
+              <ChevronDown
+                aria-hidden="true"
+                className="text-texto2 transition-transform group-open:rotate-180"
+                size={16}
+              />
             </summary>
             <div className="border-t border-fio">
               {rowsBySection.upcoming.map((item) =>
@@ -1462,22 +1502,13 @@ function TaskSection({
   items: TaskDisplayItem<TaskPageTask>[];
 }) {
   return (
-    <section className="overflow-hidden rounded-card border border-fio bg-branco">
-      <header className="flex items-center border-b border-fio px-4 py-3">
-        <h2
-          className={`text-size-body font-semibold ${
-            section === 'overdue' ? 'text-alerta' : 'text-marinho'
-          }`}
-        >
-          {sectionLabels[section]}
-          <span
-            className={`ml-1.5 text-size-caption font-normal ${
-              section === 'overdue' ? 'text-alerta' : 'text-texto2'
-            }`}
-          >
-            {taskCount}
-          </span>
-        </h2>
+    <section className={sectionCardClassName}>
+      <header className={sectionHeaderClassName}>
+        <TaskSectionHeading
+          count={taskCount}
+          title={sectionLabels[section]}
+          tone={section === 'overdue' ? 'alerta' : 'default'}
+        />
       </header>
       {items.map((item) =>
         item.kind === 'task' ? (

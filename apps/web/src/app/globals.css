@@ -52,7 +52,8 @@
   --spacing-lead-card-inset: 14px;
   --spacing-lead-card-avatar-clearance: 34px;
   --spacing-lead-card-action-inset: 13px;
-  --spacing-task-detail-panel-reserved: 336px;
+  --spacing-task-detail-panel-reserved: 380px;
+  --spacing-task-sidebar: 380px;
   --spacing-dashboard-row-day: 76px;
   --spacing-dashboard-row-date: 92px;
   --spacing-dashboard-row-price: 78px;
@@ -575,7 +576,7 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 }
 
 @utility w-task-sidebar {
-  width: var(--spacing-panel-wide);
+  width: var(--spacing-task-sidebar);
 }
 
 @utility w-product-variant-label {

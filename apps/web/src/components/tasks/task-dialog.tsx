@@ -49,6 +49,10 @@ type TaskDialogProps = {
   task?: TaskPageTask | null;
 };
 
+function RequiredMark() {
+  return <span className="text-alerta">*</span>;
+}
+
 function taskContact(task: TaskPageTask | null | undefined) {
   if (!task?.contact_id) return null;
   if (!task.contact) {
@@ -188,8 +192,10 @@ export function TaskDialog({
         id="task-dialog-form"
         onSubmit={(event) => void handleSubmit(event)}
       >
-        <div className="space-y-2">
-          <Label htmlFor="task-title">Título *</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="task-title">
+            Título <RequiredMark />
+          </Label>
           <Input
             id="task-title"
             maxLength={120}
@@ -200,9 +206,9 @@ export function TaskDialog({
           />
         </div>
 
-        <fieldset className="space-y-2" disabled={generatedTask}>
+        <fieldset className="space-y-1.5" disabled={generatedTask}>
           <legend className="text-size-label font-medium text-marinho">
-            {ptBR.tasks.type} *
+            {ptBR.tasks.type} <RequiredMark />
           </legend>
           <SegmentedControl
             aria-label={ptBR.tasks.type}
@@ -212,7 +218,7 @@ export function TaskDialog({
           />
         </fieldset>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <ContactSearchCombobox
             contact={contact}
             disabled={pending || generatedTask || Boolean(fixedContact)}
@@ -235,8 +241,10 @@ export function TaskDialog({
           ) : null}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="task-assignee">Responsável *</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="task-assignee">
+            Responsável <RequiredMark />
+          </Label>
           <Select
             disabled={!canReassign || pending}
             onValueChange={setAssigneeId}
@@ -255,9 +263,11 @@ export function TaskDialog({
           </Select>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="task-due-date">Vencimento *</Label>
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="task-due-date">
+              Vencimento <RequiredMark />
+            </Label>
             <Input
               id="task-due-date"
               onChange={(event) => setDueDate(event.target.value)}
@@ -266,8 +276,10 @@ export function TaskDialog({
               value={dueDate}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="task-due-time">Horário *</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="task-due-time">
+              Horário <RequiredMark />
+            </Label>
             <Select onValueChange={setDueTime} value={dueTime}>
               <SelectTrigger aria-label="Horário" id="task-due-time">
                 <SelectValue />
@@ -283,7 +295,7 @@ export function TaskDialog({
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label htmlFor="task-priority">Prioridade</Label>
           <Select
             onValueChange={(value) =>
@@ -302,7 +314,7 @@ export function TaskDialog({
           </Select>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label htmlFor="task-suggested-message">Mensagem sugerida</Label>
           <Textarea
             id="task-suggested-message"
@@ -318,7 +330,7 @@ export function TaskDialog({
             </p>
           ) : (
             <p className="text-size-caption text-texto2">
-              Use {'{name}'}, {'{model}'}, {'{store_name}'} e {'{time}'}.
+              Use {'{name}'}, {'{model}'}, {'{store_name}'} e {'{time}'}.{' '}
               {'{time}'}: horário da próxima visita.
             </p>
           )}
