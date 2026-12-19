@@ -50,7 +50,7 @@
   --spacing-avatar-lg: 52px;
   --spacing-avatar-xl: 60px;
   --spacing-lead-card-inset: 14px;
-  --spacing-lead-card-avatar-clearance: 26px;
+  --spacing-lead-card-avatar-clearance: 34px;
   --spacing-lead-card-action-inset: 13px;
   --spacing-task-detail-panel-reserved: 336px;
   --spacing-dashboard-row-day: 76px;
@@ -67,7 +67,7 @@
   --spacing-dashboard-chart-short: 224px;
   --spacing-dashboard-kpi-card: 124px;
   --spacing-pipeline-column: 200px;
-  --spacing-pipeline-stage-height: 416px;
+  --spacing-pipeline-lost-column: 144px;
   --spacing-pipeline-board-min: 448px;
   --spacing-agenda-day-cell-height: 118px;
   --spacing-agenda-week: 720px;
@@ -575,14 +575,6 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 
 @utility w-product-variant-label {
   width: var(--spacing-label-column);
-}
-
-@utility w-pipeline-lost-column {
-  width: var(--spacing-pipeline-column);
-}
-
-@utility min-w-pipeline-lost-column {
-  min-width: var(--spacing-pipeline-column);
 }
 
 @utility max-w-viewport-dialog {
