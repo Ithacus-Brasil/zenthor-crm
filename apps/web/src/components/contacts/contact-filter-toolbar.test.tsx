@@ -141,7 +141,7 @@ describe('ContactFilterToolbar', () => {
     const user = userEvent.setup();
     renderToolbar();
 
-    const addFilter = screen.getByRole('button', { name: '+ Filtro' });
+    const addFilter = screen.getByRole('button', { name: 'Filtro' });
     await user.click(addFilter);
     const firstFilter = screen.getByRole('button', { name: 'Etapa' });
     expect(document.activeElement).toBe(firstFilter);
@@ -164,7 +164,7 @@ describe('ContactFilterToolbar', () => {
     const user = userEvent.setup();
     renderToolbar();
 
-    const addFilter = screen.getByRole('button', { name: '+ Filtro' });
+    const addFilter = screen.getByRole('button', { name: 'Filtro' });
     await user.click(addFilter);
     await user.keyboard('{Escape}');
 

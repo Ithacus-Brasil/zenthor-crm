@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -81,7 +82,8 @@ export function NewSavedListDialog({
     >
       <DialogTrigger asChild>
         <Button
-          className="h-auto w-full justify-start px-3 py-2 text-size-label"
+          className="h-auto w-full justify-start px-2.5 py-2 text-size-label"
+          iconLeft={Plus}
           size="sm"
           variant="ghost"
         >

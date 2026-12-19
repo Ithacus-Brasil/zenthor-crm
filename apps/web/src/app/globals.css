@@ -533,7 +533,7 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 
 @utility grid-cols-contact-record {
   grid-template-columns:
-    var(--container-detail-panel) minmax(0, 1fr)
+    var(--spacing-contact-details) minmax(0, 1fr)
     var(--spacing-contact-details);
 }
 

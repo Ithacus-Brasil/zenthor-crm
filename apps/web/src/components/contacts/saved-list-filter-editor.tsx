@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { FilterChip } from '@/components/ui/filter-chip';
@@ -271,12 +272,13 @@ export function SavedListFilterEditor({
               aria-expanded={open}
               aria-haspopup="dialog"
               disabled={pending}
+              className="px-3"
+              iconLeft={Plus}
               onClick={() => {
                 setOpen((wasOpen) => !wasOpen);
                 setSelectedField(null);
                 setError('');
               }}
-              size="sm"
               variant="ghost"
             >
               {pageLabels.addFilter}

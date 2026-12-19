@@ -8,6 +8,7 @@ import {
   Check,
   CheckSquare,
   Inbox,
+  MoreHorizontal,
   Pencil,
   PencilLine,
   Star,
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import { formatCurrencyBRL, formatDateBR, formatPhoneBR } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
@@ -30,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DemoBadge } from '@/components/ui/demo-badge';
 import { Chip } from '@/components/ui/chip';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tag } from '@/components/ui/tag';
 import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-card';
 import { ContactTasksCard } from '@/components/tasks/contact-tasks-card';
@@ -38,9 +40,9 @@ import { AnonymizeContactDialog } from '@/components/contacts/anonymize-contact-
 import {
   ContactAssigneeControl,
   ContactNoteForm,
-  ContactStageForm,
   ContactTagEditor,
 } from '@/components/contacts/contact-controls';
+import { updateContactStageAction } from '@/app/(app)/contatos/actions';
 import {
   ContactForm,
   type ContactFormProduct,
@@ -70,6 +72,8 @@ import type { ContactTaskSummary } from '@/lib/tasks/page-data';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import { saoPauloToday } from '@/lib/pipeline/board';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
+import { cn } from '@/lib/utils';
 
 type ContactRow = Database['public']['Tables']['contacts']['Row'];
 type ActivityRow = Database['public']['Tables']['activities']['Row'];
@@ -250,21 +254,33 @@ function orderedStages(stages: StageOption[]): StageStep[] {
   return [...openStages, ...(wonStage ? [wonStage] : [])];
 }
 
+const cardTitleClass = 'text-size-body font-semibold text-marinho';
+
 export function ContactStageStepper({
   stages,
   selectedStageId,
   lostReasonLabel,
   handoffAt,
   isLost,
+  currentStageId,
+  disabled = false,
+  onSelectStage,
 }: {
   stages: StageOption[];
   selectedStageId: string | null;
   lostReasonLabel: string | null;
   handoffAt: string | null;
   isLost: boolean;
+  /** The contact's real stage (differs from `selectedStageId` when lost). */
+  currentStageId?: string | null;
+  disabled?: boolean;
+  /** When set, every step except the current one becomes a button. */
+  onSelectStage?: (stage: StageStep) => void;
 }) {
   const steps = orderedStages(stages);
   const currentIndex = steps.findIndex(({ id }) => id === selectedStageId);
+  const realStageId =
+    currentStageId === undefined ? selectedStageId : currentStageId;
   const handoffLabel = handoffAt
     ? new Intl.DateTimeFormat('pt-BR', {
         day: '2-digit',
@@ -276,10 +292,10 @@ export function ContactStageStepper({
     : null;
 
   return (
-    <Card className="border-fio bg-branco p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          Etapas do negócio
+    <Card className="px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-size-label font-semibold text-marinho">
+          {ptBR.contacts.record.stageSteps}
         </h2>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {isLost ? (
@@ -294,7 +310,10 @@ export function ContactStageStepper({
           ) : null}
         </div>
       </div>
-      <div className="mt-4 flex items-center">
+      <ol
+        aria-label={ptBR.contacts.record.stageSteps}
+        className="mt-3 flex items-center"
+      >
         {steps.map((stage, index) => {
           const state =
             index < currentIndex
@@ -302,63 +321,96 @@ export function ContactStageStepper({
               : index === currentIndex
                 ? 'current'
                 : 'upcoming';
-          return (
-            <div className="flex min-w-0 flex-1 items-center" key={stage.id}>
-              <div
-                className="flex min-w-0 items-center gap-1.5"
-                data-step-state={state}
-              >
-                <span
-                  aria-label={
-                    state === 'done'
+          const isLast = index === steps.length - 1;
+          const interactive =
+            onSelectStage !== undefined && stage.id !== realStageId;
+          const content = (
+            <>
+              <span
+                aria-label={
+                  interactive
+                    ? undefined
+                    : state === 'done'
                       ? 'Concluída'
                       : state === 'current'
                         ? 'Etapa atual'
                         : `${index + 1}`
-                  }
-                  className={[
-                    'inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-size-caption',
-                    state === 'done'
-                      ? 'border-marinho bg-marinho text-branco'
-                      : state === 'current'
-                        ? 'border-2 border-marinho bg-branco'
-                        : 'border-fio bg-branco text-texto2',
-                  ].join(' ')}
+                }
+                aria-hidden={interactive ? true : undefined}
+                className={cn(
+                  'inline-flex size-5.5 shrink-0 items-center justify-center rounded-full border text-size-caption',
+                  state === 'done'
+                    ? 'border-marinho bg-marinho text-branco'
+                    : state === 'current'
+                      ? 'border-2 border-marinho bg-branco'
+                      : 'border-fio bg-branco text-texto2',
+                )}
+              >
+                {state === 'done' ? (
+                  <Check aria-hidden="true" size={12} strokeWidth={3} />
+                ) : state === 'current' ? (
+                  <span className="size-2 rounded-full bg-verde" />
+                ) : (
+                  index + 1
+                )}
+              </span>
+              <span
+                className={cn(
+                  'min-w-0 text-size-label font-medium leading-tight',
+                  state === 'current'
+                    ? 'font-semibold text-marinho'
+                    : state === 'upcoming'
+                      ? 'text-texto2'
+                      : 'text-marinho',
+                )}
+              >
+                {stage.name}
+              </span>
+            </>
+          );
+
+          return (
+            <li
+              aria-current={state === 'current' ? 'step' : undefined}
+              className={cn(
+                'flex min-w-0 items-center',
+                isLast ? 'shrink-0' : 'flex-1',
+              )}
+              key={stage.id}
+            >
+              {interactive ? (
+                <button
+                  aria-label={ptBR.contacts.record.moveToStage(stage.name)}
+                  className="-mx-1.5 -my-1 flex min-w-0 items-center gap-1.5 rounded-control px-1.5 py-1 transition-colors hover:bg-fundo focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60"
+                  data-step-state={state}
+                  disabled={disabled}
+                  onClick={() => onSelectStage(stage)}
+                  title={ptBR.contacts.record.moveToStage(stage.name)}
+                  type="button"
                 >
-                  {state === 'done' ? (
-                    <Check aria-hidden="true" size={12} strokeWidth={3} />
-                  ) : state === 'current' ? (
-                    <span className="size-2 rounded-full bg-verde" />
-                  ) : (
-                    index + 1
-                  )}
-                </span>
-                <span
-                  className={[
-                    'min-w-0 text-size-label font-medium leading-tight',
-                    state === 'current'
-                      ? 'text-marinho'
-                      : state === 'upcoming'
-                        ? 'text-texto2'
-                        : 'text-marinho',
-                  ].join(' ')}
+                  {content}
+                </button>
+              ) : (
+                <div
+                  className="flex min-w-0 items-center gap-1.5"
+                  data-step-state={state}
                 >
-                  {stage.name}
-                </span>
-              </div>
-              {index < steps.length - 1 ? (
+                  {content}
+                </div>
+              )}
+              {isLast ? null : (
                 <span
                   aria-hidden="true"
-                  className={[
-                    'mx-2 h-px min-w-2 flex-1',
-                    index < currentIndex ? 'bg-marinho' : 'bg-fio',
-                  ].join(' ')}
+                  className={cn(
+                    'mx-3 min-w-2 flex-1 rounded-full',
+                    index < currentIndex ? 'h-0.5 bg-marinho' : 'h-px bg-fio',
+                  )}
                 />
-              ) : null}
-            </div>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ol>
     </Card>
   );
 }
@@ -477,12 +529,10 @@ function HistoryCard({
   ];
 
   return (
-    <Card className="border-fio bg-branco">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          Histórico
-        </h2>
-        <div aria-label="Filtrar histórico" className="flex flex-wrap gap-1.5">
+    <Card className="px-5 py-4.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className={cardTitleClass}>Histórico</h2>
+        <div aria-label="Filtrar histórico" className="flex flex-wrap gap-2">
           {filters.map((option) => (
             <Chip
               key={option.id}
@@ -494,70 +544,75 @@ function HistoryCard({
           ))}
         </div>
       </div>
-      <div className="space-y-4 p-5 pt-4">
+      <div className="mt-4">
         <ContactNoteForm compact contactId={contactId} />
-        {visibleActivities.length === 0 ? (
-          <p className="py-4 text-center text-size-label text-texto2">
-            {filter === 'tasks'
-              ? 'Nenhuma tarefa ainda.'
-              : ptBR.contacts.noHistory}
-          </p>
-        ) : (
-          <ol className="space-y-4">
-            {visibleActivities.map((activity, index) => {
-              const Icon = iconForActivity(activity.type);
-              const description = describeActivity(activity, {
-                ...activityLookups,
-                ...(activity.id === latestLostActivityId && latestLostFallback
-                  ? { lostFallback: latestLostFallback }
-                  : {}),
-              });
-              const actor =
-                activity.actor_kind === 'system'
-                  ? null
-                  : actorLabel(activity, activityLookups);
-              const detail = [description.detail, actor ? `por ${actor}` : null]
-                .filter(Boolean)
-                .join(' · ');
+      </div>
+      {visibleActivities.length === 0 ? (
+        <p className="py-6 text-center text-size-label text-texto2">
+          {filter === 'tasks'
+            ? 'Nenhuma tarefa ainda.'
+            : ptBR.contacts.noHistory}
+        </p>
+      ) : (
+        <ol aria-label="Histórico" className="mt-4">
+          {visibleActivities.map((activity, index) => {
+            const Icon = iconForActivity(activity.type);
+            const description = describeActivity(activity, {
+              ...activityLookups,
+              ...(activity.id === latestLostActivityId && latestLostFallback
+                ? { lostFallback: latestLostFallback }
+                : {}),
+            });
+            const actor =
+              activity.actor_kind === 'system'
+                ? null
+                : actorLabel(activity, activityLookups);
+            const detail = [description.detail, actor ? `por ${actor}` : null]
+              .filter(Boolean)
+              .join(' · ');
+            const isLast = index === visibleActivities.length - 1;
 
-              return (
-                <li
-                  className="relative grid grid-cols-icon-label gap-x-3"
-                  key={activity.id}
-                >
-                  {index < visibleActivities.length - 1 ? (
+            return (
+              <li className="flex gap-x-3" key={activity.id}>
+                <div className="flex shrink-0 flex-col items-center">
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-fundo text-marinho">
+                    <Icon aria-hidden="true" size={16} strokeWidth={1.8} />
+                  </span>
+                  {isLast ? null : (
                     <span
                       aria-hidden="true"
-                      className="absolute -bottom-4 left-conversation-progress-left top-7 border-l border-fio"
+                      className="w-0.5 flex-1 rounded-full bg-fio"
                     />
-                  ) : null}
-                  <span className="z-10 inline-flex size-7 items-center justify-center rounded-full bg-fundo text-marinho">
-                    <Icon aria-hidden="true" size={14} strokeWidth={1.8} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <h3 className="text-size-label font-semibold text-marinho">
-                        {description.title}
-                      </h3>
-                      <time
-                        className="shrink-0 text-size-caption text-texto2"
-                        dateTime={activity.created_at}
-                      >
-                        {activityTimeLabel(activity.created_at)}
-                      </time>
-                    </div>
-                    {detail ? (
-                      <p className="mt-1 whitespace-pre-wrap text-size-caption text-texto2">
-                        {detail}
-                      </p>
-                    ) : null}
+                  )}
+                </div>
+                <div
+                  className={cn(
+                    'min-w-0 flex-1 pt-1.5',
+                    isLast ? '' : 'pb-5.5',
+                  )}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-size-label font-semibold text-marinho">
+                      {description.title}
+                    </h3>
+                    <time
+                      className="shrink-0 text-size-caption text-texto2"
+                      dateTime={activity.created_at}
+                    >
+                      {activityTimeLabel(activity.created_at)}
+                    </time>
                   </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
+                  {detail ? (
+                    <p className="mt-1 whitespace-pre-wrap text-size-label text-texto2">
+                      {detail}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </Card>
   );
 }
@@ -584,12 +639,12 @@ function ContactBusinessCard({
     contact.recovery_date !== null &&
     contact.recovery_date < saoPauloToday();
 
+  if (!isWon && !isLost) return null;
+
   return (
-    <Card className="border-fio bg-branco p-5">
-      <h2 className="text-size-card-subtitle font-semibold text-marinho">
-        Negócio
-      </h2>
-      <div className="mt-4 space-y-3">
+    <Card className="px-5 py-4.5">
+      <h2 className={cardTitleClass}>Negócio</h2>
+      <div className="mt-3 space-y-3">
         {isWon && sale ? (
           <>
             <RecordRow label="Modelo">{sale.productLabel ?? '—'}</RecordRow>
@@ -656,19 +711,6 @@ function ContactBusinessCard({
           </>
         ) : null}
       </div>
-      {!isWon ? (
-        <div className="mt-5 border-t border-fio pt-4">
-          <h3 className="mb-3 text-size-label font-medium text-marinho">
-            Etapa
-          </h3>
-          <ContactStageForm
-            compact
-            contactId={contact.id}
-            stageId={contact.stage_id}
-            stages={stages}
-          />
-        </div>
-      ) : null}
     </Card>
   );
 }
@@ -703,6 +745,8 @@ export function ContactRecord({
   const [editing, setEditing] = useState(false);
   const [lostOpen, setLostOpen] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
+  const [anonymizeOpen, setAnonymizeOpen] = useState(false);
+  const [stagePending, startStageTransition] = useTransition();
 
   if (contact.anonymized_at) {
     return (
@@ -717,9 +761,9 @@ export function ContactRecord({
           <span aria-hidden="true">/</span>
           <span>{ptBR.contacts.anonymize.label}</span>
         </nav>
-        <Card className="border-fio bg-branco p-5">
+        <Card className="px-6 py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-page-title text-marinho">
+            <h1 className="text-size-metric font-bold text-marinho">
               {ptBR.contacts.anonymize.label}
             </h1>
             <Badge className="border-fio bg-fundo text-texto2">
@@ -731,10 +775,8 @@ export function ContactRecord({
         </Card>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {ptBR.contacts.anonymize.emptyCards.map((title) => (
-            <Card className="border-fio bg-branco p-5" key={title}>
-              <h2 className="text-size-card-subtitle font-semibold text-marinho">
-                {title}
-              </h2>
+            <Card className="px-5 py-4.5" key={title}>
+              <h2 className={cardTitleClass}>{title}</h2>
               <p className="mt-3 text-size-label text-texto2">
                 {ptBR.contacts.anonymize.emptyState}
               </p>
@@ -858,6 +900,34 @@ export function ContactRecord({
     return result;
   };
 
+  // Same server action and payload as the former stage select: `stage_id`
+  // is a stage UUID, or `none` to take the contact out of the funnel.
+  function moveToStage(stageId: string | null) {
+    const formData = new FormData();
+    formData.set('stage_id', stageId ?? 'none');
+
+    startStageTransition(async () => {
+      try {
+        const state = await updateContactStageAction(
+          contact.id,
+          null,
+          formData,
+        );
+        if (state?.ok) {
+          notify.success(ptBR.contacts.fields.stageSaved);
+          router.refresh();
+          return;
+        }
+        notify.error(state?.error ?? ptBR.contacts.errors.stage);
+      } catch {
+        notify.error(ptBR.contacts.errors.stage);
+      }
+    });
+  }
+
+  const canRemoveFromPipeline = contact.stage_id !== null && !isWon;
+  const hasMoreActions = canRemoveFromPipeline || canAnonymize;
+
   return (
     <div className="mx-auto max-w-contact-record space-y-4">
       <nav
@@ -885,18 +955,18 @@ export function ContactRecord({
         </Card>
       ) : null}
 
-      <Card className="flex flex-wrap items-center justify-between gap-5 border-fio bg-branco p-5 xl:p-6">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <Avatar className="text-base" name={contactName} size={64} />
+      <Card className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-6 py-5">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <Avatar className="text-size-body" name={contactName} size={60} />
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 break-words text-page-title text-marinho">
+            <h1 className="flex flex-wrap items-center gap-2 break-words text-size-metric font-bold text-marinho">
               {contactName}
               {contact.is_demo ? <DemoBadge /> : null}
             </h1>
             <p className="mt-1 text-size-label text-texto2">
               {meta.join(' · ')}
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
               {currentStage ? <Tag>{currentStage.name}</Tag> : null}
               {product ? <Tag>{product.model}</Tag> : null}
               {sourceLabel !== '—' ? <Tag>{sourceLabel}</Tag> : null}
@@ -909,7 +979,7 @@ export function ContactRecord({
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-4">
           {salesConversationId ? (
             <Button asChild variant="secondary">
               <Link href={`/conversas?c=${salesConversationId}`}>
@@ -935,34 +1005,69 @@ export function ContactRecord({
               Marcar como ganho
             </Button>
           ) : null}
+          {hasMoreActions ? (
+            <DropdownMenu
+              label={ptBR.contacts.record.moreActions}
+              trigger={<MoreHorizontal aria-hidden="true" size={18} />}
+            >
+              {canRemoveFromPipeline ? (
+                <DropdownMenuItem
+                  disabled={stagePending}
+                  onClick={() => moveToStage(null)}
+                >
+                  {ptBR.contacts.record.removeFromPipeline}
+                </DropdownMenuItem>
+              ) : null}
+              {canAnonymize ? (
+                <DropdownMenuItem
+                  destructive
+                  onClick={() => setAnonymizeOpen(true)}
+                >
+                  {ptBR.contacts.anonymize.button}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenu>
+          ) : null}
         </div>
       </Card>
 
       <ContactStageStepper
+        currentStageId={contact.stage_id}
+        disabled={stagePending}
         handoffAt={contact.handoff_at}
         isLost={isLost}
         lostReasonLabel={lostReasonLabel}
+        onSelectStage={
+          isWon
+            ? undefined
+            : (stage) => {
+                if (stage.system_kind === 'won') {
+                  setWonOpen(true);
+                  return;
+                }
+                moveToStage(stage.id);
+              }
+        }
         selectedStageId={selectedStageId}
         stages={stages}
       />
 
       <div className="grid items-start gap-4 xl:grid-cols-contact-record">
         <div className="space-y-4">
-          <Card className="border-fio bg-branco p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-size-card-subtitle font-semibold text-marinho">
-                Dados
-              </h2>
+          <Card className="px-5 py-4.5">
+            <div className="flex h-5 items-center justify-between gap-2">
+              <h2 className={cardTitleClass}>Dados</h2>
               <Button
                 aria-label="Editar contato"
-                className="size-8"
-                onClick={() => setEditing(true)}
+                className="-mr-2"
                 iconOnly={Pencil}
+                onClick={() => setEditing(true)}
+                size="sm"
                 type="button"
                 variant="ghost"
               />
             </div>
-            <div className="space-y-3">
+            <div className="mt-3 space-y-3">
               <RecordRow label="Telefone">
                 {contact.phone_e164 ? formatPhoneBR(contact.phone_e164) : '—'}
               </RecordRow>
@@ -984,24 +1089,19 @@ export function ContactRecord({
               <RecordRow label="Pré-vendas">
                 {hadAI ? 'IA Z-Thor' : '—'}
               </RecordRow>
+            </div>
+            <div className="mt-4 border-t border-fio pt-3">
               <AutomationsPauseControl
                 contactId={contact.id}
                 onUpdated={() => router.refresh()}
                 paused={contact.automations_paused}
               />
-              {canAnonymize ? (
-                <div className="border-t border-fio pt-3">
-                  <AnonymizeContactDialog contactId={contact.id} />
-                </div>
-              ) : null}
             </div>
           </Card>
 
-          <Card className="border-fio bg-branco p-5">
-            <h2 className="text-size-card-subtitle font-semibold text-marinho">
-              Interesse
-            </h2>
-            <div className="mt-4 space-y-3">
+          <Card className="px-5 py-4.5">
+            <h2 className={cardTitleClass}>Interesse</h2>
+            <div className="mt-3 space-y-3">
               <RecordRow label="Modelo">
                 {product
                   ? [product.brand, product.model, product.version]
@@ -1010,7 +1110,7 @@ export function ContactRecord({
                   : '—'}
               </RecordRow>
               {contact.notes ? (
-                <p className="whitespace-pre-wrap text-size-label text-marinho">
+                <p className="whitespace-pre-wrap text-size-label text-texto2">
                   {contact.notes}
                 </p>
               ) : null}
@@ -1115,6 +1215,13 @@ export function ContactRecord({
           open
           products={products}
           reasons={lostReasons}
+        />
+      ) : null}
+      {canAnonymize ? (
+        <AnonymizeContactDialog
+          contactId={contact.id}
+          onOpenChange={setAnonymizeOpen}
+          open={anonymizeOpen}
         />
       ) : null}
       {wonOpen ? (

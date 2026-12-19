@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -233,7 +233,7 @@ export function ContactFilterToolbar({
         />
         <Input
           aria-label={ptBR.contacts.filters.search}
-          className="h-9 pl-9 text-body"
+          className="pl-9"
           name="q"
           onChange={(event) => setSearch(event.target.value)}
           placeholder={ptBR.contacts.filters.search}
@@ -253,7 +253,7 @@ export function ContactFilterToolbar({
       ))}
 
       {activeFilters.length >= 2 ? (
-        <Button asChild size="sm" variant="ghost">
+        <Button asChild variant="ghost">
           <Link href={clearFiltersHref()}>{ptBR.contacts.clearFilters}</Link>
         </Button>
       ) : null}
@@ -263,6 +263,8 @@ export function ContactFilterToolbar({
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           ref={addFilterButtonRef}
+          className="px-3"
+          iconLeft={Plus}
           onClick={() => {
             if (isOpen) {
               closePopover();
@@ -271,10 +273,9 @@ export function ContactFilterToolbar({
             setIsOpen(true);
             setSelectedFilter(null);
           }}
-          size="sm"
           variant="ghost"
         >
-          + {ptBR.contacts.filters.addFilter}
+          {ptBR.contacts.filters.addFilter}
         </Button>
         {isOpen ? (
           <>

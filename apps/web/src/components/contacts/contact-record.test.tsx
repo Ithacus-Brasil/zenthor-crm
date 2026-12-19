@@ -335,13 +335,54 @@ describe('ContactRecord header actions', () => {
     ).toBe('/conversas?c=conversation-1');
   });
 
-  it('keeps the Etapa control without a visits and tasks placeholder', () => {
+  it('keeps a single stage control in the stepper without a visits and tasks placeholder', () => {
     renderRecord();
 
     expect(screen.queryByText('Visitas e tarefas chegam em breve.')).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Etapa' })).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Mover para Novo lead' }),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mover para Em negociação' }),
+    ).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Etapa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar etapa' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Tarefas' })).not.toBeNull();
     expect(screen.getByText('Nenhuma tarefa aberta.')).not.toBeNull();
+  });
+
+  it('moves the contact to another stage from the stepper', async () => {
+    const user = userEvent.setup();
+    updateStage.mockResolvedValue({ ok: true });
+    renderRecord();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Mover para Novo lead' }),
+    );
+
+    await waitFor(() => expect(updateStage).toHaveBeenCalledTimes(1));
+    const [contactId, previousState, formData] = updateStage.mock.calls[0] as [
+      string,
+      unknown,
+      FormData,
+    ];
+    expect(contactId).toBe(contact.id);
+    expect(previousState).toBeNull();
+    expect(formData.get('stage_id')).toBe('stage-new');
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('takes the contact out of the funnel from the more actions menu', async () => {
+    const user = userEvent.setup();
+    updateStage.mockResolvedValue({ ok: true });
+    renderRecord();
+
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Tirar do funil' }));
+
+    await waitFor(() => expect(updateStage).toHaveBeenCalledTimes(1));
+    const formData = updateStage.mock.calls[0]?.[2] as FormData;
+    expect(formData.get('stage_id')).toBe('none');
   });
 
   it('shows the paused-automations switch and badge in Dados', () => {
@@ -442,6 +483,9 @@ describe('ContactRecord header actions', () => {
     const wonTag = screen.getByText('Ganho em 12/12/2026');
     expect(wonTag.getAttribute('data-slot')).toBe('tag');
     expect(screen.queryByRole('combobox', { name: 'Etapa' })).toBeNull();
+    expect(
+      screen.queryAllByRole('button', { name: /^Mover para / }),
+    ).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
   });
 
@@ -544,7 +588,8 @@ describe('ContactRecord header actions', () => {
       visitDialogData: { ...visitDialogData, m5At: '09:30' },
     });
 
-    expect(screen.getByText('Confirmação: agendada')).not.toBeNull();
+    expect(screen.getByText('Confirmação às 9h30 do dia')).not.toBeNull();
+    expect(screen.getByText('Agendada')).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Registrar visita' }));
 
@@ -555,18 +600,21 @@ describe('ContactRecord header actions', () => {
 });
 
 describe('ContactRecord anonymization', () => {
-  it('shows the LGPD action only when the user can anonymize contacts', () => {
+  it('shows the LGPD action only when the user can anonymize contacts', async () => {
+    const user = userEvent.setup();
     renderRecord();
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
     expect(
-      screen.queryByRole('button', {
+      screen.queryByRole('menuitem', {
         name: 'Anonimizar contato (LGPD)',
       }),
     ).toBeNull();
 
     cleanup();
     renderRecord({ canAnonymize: true });
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
     expect(
-      screen.getByRole('button', {
+      screen.getByRole('menuitem', {
         name: 'Anonimizar contato (LGPD)',
       }),
     ).not.toBeNull();
@@ -577,8 +625,9 @@ describe('ContactRecord anonymization', () => {
     anonymizeContact.mockResolvedValue({ ok: true });
     renderRecord({ canAnonymize: true });
 
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
     await user.click(
-      screen.getByRole('button', {
+      screen.getByRole('menuitem', {
         name: 'Anonimizar contato (LGPD)',
       }),
     );
@@ -738,7 +787,7 @@ describe('ContactRecord history', () => {
       ],
     });
 
-    const timeline = screen.getByRole('list');
+    const timeline = screen.getByRole('list', { name: 'Histórico' });
     expect(within(timeline).getAllByText(/Comentário atual/)).toHaveLength(1);
     expect(within(timeline).getAllByText(/esperava R\$/)).toHaveLength(1);
   });

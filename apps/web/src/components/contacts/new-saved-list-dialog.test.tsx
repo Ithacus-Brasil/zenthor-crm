@@ -68,7 +68,7 @@ describe('NewSavedListDialog', () => {
         currentUserId="660e8400-e29b-41d4-a716-446655440000"
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
 
     expect(
       screen.queryByRole('switch', { name: 'Compartilhar com a equipe' }),
@@ -85,7 +85,7 @@ describe('NewSavedListDialog', () => {
         currentUserId="660e8400-e29b-41d4-a716-446655440000"
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
 
     expect(
       screen.getByRole('switch', { name: 'Compartilhar com a equipe' }),
@@ -119,7 +119,7 @@ describe('NewSavedListDialog', () => {
         currentUserId="660e8400-e29b-41d4-a716-446655440000"
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
     fireEvent.change(screen.getByLabelText('Nome da lista'), {
       target: { value: 'Rascunho' },
     });
@@ -133,7 +133,7 @@ describe('NewSavedListDialog', () => {
       expect(mocks.notifyError).toHaveBeenCalledWith('Falha');
     });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('button', { name: '+ Nova lista' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
 
     expect(
       (screen.getByLabelText('Nome da lista') as HTMLInputElement).value,

@@ -116,9 +116,9 @@ export function ContactsListTable({
           className="table-fixed"
           containerClassName="rounded-none border-0 bg-branco"
         >
-          <TableHeader>
+          <TableHeader className="[&_tr]:h-9">
             <TableRow>
-              <TableHead className="w-10 px-1">
+              <TableHead className="h-9 w-11 pl-2 pr-1">
                 <Checkbox
                   aria-label={ptBR.contacts.assistedSend.selectPage}
                   checked={
@@ -131,28 +131,28 @@ export function ContactsListTable({
                   onCheckedChange={togglePageSelection}
                 />
               </TableHead>
-              <TableHead className="w-36 truncate">
+              <TableHead className="h-9 w-1/5 truncate">
                 {ptBR.contacts.fields.name}
               </TableHead>
-              <TableHead className="w-28 truncate">
+              <TableHead className="h-9 w-32 truncate">
                 {ptBR.contacts.fields.phone}
               </TableHead>
-              <TableHead className="w-20 truncate">
+              <TableHead className="h-9 truncate">
                 {ptBR.contacts.fields.city}
               </TableHead>
-              <TableHead className="w-24 truncate">
+              <TableHead className="h-9 truncate">
                 {ptBR.contacts.filters.model}
               </TableHead>
-              <TableHead className="w-24 truncate">
+              <TableHead className="h-9 w-31 truncate">
                 {ptBR.contacts.fields.stage}
               </TableHead>
-              <TableHead className="w-20 truncate narrow:hidden">
+              <TableHead className="h-9 w-21 truncate narrow:hidden">
                 {ptBR.contacts.fields.source}
               </TableHead>
-              <TableHead className="w-24 truncate">
+              <TableHead className="h-9 truncate">
                 {ptBR.contacts.fields.assignee}
               </TableHead>
-              <TableHead className="w-28 truncate">
+              <TableHead className="h-9 w-32 truncate">
                 {ptBR.contacts.fields.tableLastInteraction}
               </TableHead>
             </TableRow>
@@ -161,13 +161,14 @@ export function ContactsListTable({
             {rows.map((contact) => (
               <LinkRow
                 aria-selected={selectedIds.includes(contact.id)}
+                className="h-12"
                 data-state={
                   selectedIds.includes(contact.id) ? 'selected' : undefined
                 }
                 href={`/contatos/${contact.id}`}
                 key={contact.id}
               >
-                <TableCell className="w-10 px-1">
+                <TableCell className="py-2 pl-2 pr-1">
                   <Checkbox
                     aria-label={ptBR.contacts.assistedSend.selectContact(
                       contact.name,
@@ -178,7 +179,7 @@ export function ContactsListTable({
                     }
                   />
                 </TableCell>
-                <TableCell className="w-36 truncate">
+                <TableCell className="truncate">
                   <Link
                     className="flex min-w-0 items-center gap-2 font-semibold text-marinho hover:underline"
                     href={`/contatos/${contact.id}`}
@@ -188,16 +189,16 @@ export function ContactsListTable({
                     {contact.isDemo ? <DemoBadge /> : null}
                   </Link>
                 </TableCell>
-                <TableCell className="w-28 truncate" title={contact.phone}>
+                <TableCell className="truncate" title={contact.phone}>
                   {contact.phone}
                 </TableCell>
-                <TableCell className="w-20 truncate" title={contact.city}>
+                <TableCell className="truncate" title={contact.city}>
                   {contact.city}
                 </TableCell>
-                <TableCell className="w-24 truncate" title={contact.model}>
+                <TableCell className="truncate" title={contact.model}>
                   {contact.model}
                 </TableCell>
-                <TableCell className="w-24 truncate" title={contact.stage}>
+                <TableCell className="truncate" title={contact.stage}>
                   <Tag
                     className={`max-w-full truncate ${contact.stageClass}`}
                     title={contact.stage}
@@ -206,18 +207,15 @@ export function ContactsListTable({
                   </Tag>
                 </TableCell>
                 <TableCell
-                  className="w-20 truncate narrow:hidden"
+                  className="truncate narrow:hidden"
                   title={contact.sourceDetail ?? contact.source}
                 >
                   {contact.source}
                 </TableCell>
-                <TableCell className="w-24 truncate" title={contact.assignee}>
+                <TableCell className="truncate" title={contact.assignee}>
                   {contact.assignee}
                 </TableCell>
-                <TableCell
-                  className="w-28 truncate"
-                  title={contact.lastInteraction}
-                >
+                <TableCell className="truncate" title={contact.lastInteraction}>
                   {contact.lastInteraction}
                 </TableCell>
               </LinkRow>

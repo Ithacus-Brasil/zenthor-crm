@@ -104,9 +104,11 @@ describe('ContactNextVisitCard', () => {
       />,
     );
 
-    expect(screen.getByText(/Confirmação: enviada às 10:00/)).not.toBeNull();
+    expect(screen.getByText('Confirmação')).not.toBeNull();
+    expect(screen.getByText(/^Enviada às 10:00/)).not.toBeNull();
+    expect(screen.getByText('Lembrete 30 min antes (opcional)')).not.toBeNull();
     expect(
-      screen.getByText(/não enviada: contato não quer receber mensagens/),
+      screen.getByText(/^Não enviada: contato não quer receber mensagens/),
     ).not.toBeNull();
   });
 
