@@ -99,7 +99,7 @@ with faq (question, answer) as (
     ('Precisa de CNH ou placa?',
      'Não precisa. Nossos modelos são autopropelidos, conforme a Resolução 996/2023 do CONTRAN, e por isso dispensam CNH, placa, emplacamento e licenciamento.'),
     ('Quanto custa para carregar?',
-     'Uma carga completa custa cerca de R$ 2 a R$ 3 de energia e rende cerca de 80 km. Não tem IPVA, e a manutenção é bem mais barata que a de uma moto a gasolina.'),
+     'Uma carga completa custa cerca de R$ 2 a R$ 3 de energia e rende de 70 a 80 km, conforme o modelo. Não tem IPVA, e a manutenção é bem mais barata que a de uma moto a gasolina.'),
     ('Vocês aceitam moto usada na troca?',
      'Não trabalhamos com troca. Vendemos apenas modelos novos, da nossa própria marca.')
 ),
