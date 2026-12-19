@@ -1,14 +1,13 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, Box, Image as ImageIcon, SearchX } from 'lucide-react';
-import { PageHeader } from '@/components/app/page-header';
 import { BackInStockWaitingStrip } from '@/components/inventory/back-in-stock-waiting-strip';
+import { InventoryHeader } from '@/components/inventory/inventory-header';
 import { StockList } from '@/components/inventory/stock-list';
 import type { StockStatus } from '@/components/inventory/stock-list';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { NavTabs } from '@/components/ui/nav-tabs';
 import { Tag } from '@/components/ui/tag';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
@@ -233,7 +232,7 @@ export default async function StockPage({ searchParams }: StockPageProps) {
 
   return (
     <div className="w-full">
-      <PageHeader
+      <InventoryHeader
         actions={
           <>
             {canViewHistory ? (
@@ -250,205 +249,186 @@ export default async function StockPage({ searchParams }: StockPageProps) {
             ) : null}
           </>
         }
-        title={ptBR.inventory.title}
-      />
-      <NavTabs
-        aria-label={ptBR.inventory.modelsTab}
-        items={[
-          {
-            href: '/estoque',
-            label: ptBR.inventory.modelsTab,
-            active: true,
-          },
-          {
-            href: '/estoque/arquivos',
-            label: ptBR.inventory.savedFiles.tab,
-            active: false,
-          },
-        ]}
+        activeTab="models"
       />
 
-      <div className="mt-4">
-        <StockList
-          emptyState={
-            productsError ? null : (
-              <div className="rounded-card border border-fio bg-branco">
-                {stockStatus === 'inativos' ? (
-                  <EmptyState
-                    description={
-                      ptBR.inventory.emptyStates.noInactiveModelsDescription
-                    }
-                    icon={SearchX}
-                    title={ptBR.inventory.emptyStates.noInactiveModelsTitle}
-                  />
-                ) : (
-                  <EmptyState
-                    action={
-                      hasModels ? (
-                        <Button asChild variant="secondary">
-                          <Link href="/estoque?status=todos">
-                            {ptBR.inventory.emptyStates.clearFilters}
-                          </Link>
-                        </Button>
-                      ) : canManageInventory ? (
-                        <Button asChild>
-                          <Link href="/estoque/novo">
-                            {ptBR.inventory.newModel}
-                          </Link>
-                        </Button>
-                      ) : null
-                    }
-                    description={
-                      hasModels
-                        ? ptBR.inventory.emptyStates.noResultsDescription
-                        : ptBR.inventory.emptyStates.noModelsDescription
-                    }
-                    icon={hasModels ? SearchX : Box}
-                    title={
-                      hasModels
-                        ? ptBR.inventory.emptyStates.noResultsTitle
-                        : ptBR.inventory.emptyStates.noModelsTitle
-                    }
-                  />
-                )}
-              </div>
-            )
-          }
-          error={
-            productsError || variantsError || mediaError || backInStockError ? (
-              <Card className="border-alerta-borda bg-alerta-fundo p-4 text-body text-alerta">
-                {ptBR.inventory.loadError}
-              </Card>
-            ) : null
-          }
-          hasResults={products.length > 0}
-          status={stockStatus}
-          summary={
-            <p className="text-label text-texto2">
+      <StockList
+        emptyState={
+          productsError ? null : (
+            <div className="rounded-card border border-fio bg-branco">
+              {stockStatus === 'inativos' ? (
+                <EmptyState
+                  description={
+                    ptBR.inventory.emptyStates.noInactiveModelsDescription
+                  }
+                  icon={SearchX}
+                  title={ptBR.inventory.emptyStates.noInactiveModelsTitle}
+                />
+              ) : (
+                <EmptyState
+                  action={
+                    hasModels ? (
+                      <Button asChild variant="secondary">
+                        <Link href="/estoque?status=todos">
+                          {ptBR.inventory.emptyStates.clearFilters}
+                        </Link>
+                      </Button>
+                    ) : canManageInventory ? (
+                      <Button asChild>
+                        <Link href="/estoque/novo">
+                          {ptBR.inventory.newModel}
+                        </Link>
+                      </Button>
+                    ) : null
+                  }
+                  description={
+                    hasModels
+                      ? ptBR.inventory.emptyStates.noResultsDescription
+                      : ptBR.inventory.emptyStates.noModelsDescription
+                  }
+                  icon={hasModels ? SearchX : Box}
+                  title={
+                    hasModels
+                      ? ptBR.inventory.emptyStates.noResultsTitle
+                      : ptBR.inventory.emptyStates.noModelsTitle
+                  }
+                />
+              )}
+            </div>
+          )
+        }
+        error={
+          productsError || variantsError || mediaError || backInStockError ? (
+            <Card className="border-alerta-borda bg-alerta-fundo p-4 text-body text-alerta">
+              {ptBR.inventory.loadError}
+            </Card>
+          ) : null
+        }
+        hasResults={products.length > 0}
+        status={stockStatus}
+        summary={
+          <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-card-body text-texto2">
+            <span>
               <span className="font-semibold text-marinho">
                 {summary.models}
               </span>{' '}
               {ptBR.inventory.summary.models}
-              <span className="mx-2 text-fio">·</span>
+            </span>
+            <span>
               <span className="font-semibold text-marinho">
                 {summary.units}
               </span>{' '}
               {ptBR.inventory.summary.units}
-              <span className="mx-2 text-fio">·</span>
+            </span>
+            <span>
               <span className="font-semibold text-marinho">
                 {summary.emptyColors}
               </span>{' '}
               {ptBR.inventory.summary.emptyColors}
-            </p>
-          }
-        >
-          {products.map((product) => {
-            const variants = variantsByProduct.get(product.id) ?? [];
-            const metadata = buildInventoryCardMetadata(product);
+            </span>
+          </p>
+        }
+      >
+        {products.map((product) => {
+          const variants = variantsByProduct.get(product.id) ?? [];
+          const metadata = buildInventoryCardMetadata(product);
 
-            return (
-              <Card
-                key={product.id}
-                className={`overflow-hidden rounded-card border-fio bg-branco p-0 ${
-                  product.active ? '' : 'opacity-60'
-                }`}
+          return (
+            <Card
+              key={product.id}
+              className={`overflow-hidden rounded-card border-fio bg-branco p-0 ${
+                product.active ? '' : 'opacity-60'
+              }`}
+            >
+              <Link
+                aria-label={`${ptBR.inventory.openModel} ${product.model}`}
+                className="block bg-fundo outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                href={`/estoque/${product.id}`}
               >
-                <Link
-                  aria-label={`${ptBR.inventory.openModel} ${product.model}`}
-                  className="block bg-fundo outline-none focus-visible:ring-2 focus-visible:ring-marinho"
-                  href={`/estoque/${product.id}`}
-                >
-                  <div className="relative h-card-media w-full">
-                    {coverUrlByProduct.get(product.id) ? (
-                      <Image
-                        alt={product.model}
-                        className="h-full w-full object-cover"
-                        fill
-                        sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
-                        src={coverUrlByProduct.get(product.id) ?? ''}
-                        unoptimized
-                      />
-                    ) : (
-                      <ImageIcon
-                        aria-hidden="true"
-                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-texto2"
-                        size={32}
-                        strokeWidth={2}
-                      />
-                    )}
-                  </div>
-                </Link>
-                <div className="space-y-3 px-5 py-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h2 className="text-card-title text-marinho">
-                        {[product.model, product.version]
-                          .filter(Boolean)
-                          .join(' ')}
-                      </h2>
-                      {!product.active ? (
-                        <Tag>{ptBR.inventory.inactive}</Tag>
-                      ) : null}
-                    </div>
-                    <span className="shrink-0 text-card-label text-marinho">
-                      {totalUnits(variants)} {ptBR.inventory.summary.units}
-                    </span>
-                  </div>
-
-                  {metadata ? <p className="text-meta">{metadata}</p> : null}
-
-                  <div className="divide-y divide-fio border-y border-fio">
-                    {variants.length > 0 ? (
-                      variants.map((variant) => (
-                        <div
-                          key={variant.id}
-                          className="flex items-center justify-between gap-3 py-2"
-                        >
-                          <span className="text-card-body text-marinho">
-                            {variant.color}
-                          </span>
-                          {variant.quantity === 0 ? (
-                            <Tag className="bg-alerta-fundo text-alerta">
-                              {ptBR.inventory.media.outOfStock}
-                            </Tag>
-                          ) : (
-                            <span className="text-card-label text-marinho">
-                              {variant.quantity}
-                            </span>
-                          )}
-                        </div>
-                      ))
-                    ) : (
-                      <p className="py-2 text-meta">
-                        {ptBR.inventory.noColors}
-                      </p>
-                    )}
-                  </div>
-
-                  <footer className="flex items-center justify-between gap-3">
-                    <span className="text-meta">
-                      {formatInventoryPhotoCount(
-                        photoCounts.get(product.id) ?? 0,
-                      )}
-                    </span>
-                    <Link
-                      className="inline-flex items-center gap-1 text-card-label text-marinho hover:underline"
-                      href={`/estoque/${product.id}`}
-                    >
-                      {ptBR.inventory.openModel}
-                      <ArrowRight
-                        aria-hidden="true"
-                        size={14}
-                        strokeWidth={2}
-                      />
-                    </Link>
-                  </footer>
+                <div className="relative h-card-media w-full">
+                  {coverUrlByProduct.get(product.id) ? (
+                    <Image
+                      alt={product.model}
+                      className="h-full w-full object-cover"
+                      fill
+                      sizes="(min-width: 1280px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      src={coverUrlByProduct.get(product.id) ?? ''}
+                      unoptimized
+                    />
+                  ) : (
+                    <ImageIcon
+                      aria-hidden="true"
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-texto2"
+                      size={32}
+                      strokeWidth={2}
+                    />
+                  )}
                 </div>
-              </Card>
-            );
-          })}
-        </StockList>
-      </div>
+              </Link>
+              <div className="space-y-3 px-5 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <h2 className="text-card-title text-marinho">
+                      {[product.model, product.version]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </h2>
+                    {!product.active ? (
+                      <Tag>{ptBR.inventory.inactive}</Tag>
+                    ) : null}
+                  </div>
+                  <span className="shrink-0 text-card-label text-marinho">
+                    {totalUnits(variants)} {ptBR.inventory.summary.units}
+                  </span>
+                </div>
+
+                {metadata ? <p className="text-meta">{metadata}</p> : null}
+
+                <div className="divide-y divide-fio border-t border-fio">
+                  {variants.length > 0 ? (
+                    variants.map((variant) => (
+                      <div
+                        key={variant.id}
+                        className="flex items-center justify-between gap-3 py-2"
+                      >
+                        <span className="text-card-body text-marinho">
+                          {variant.color}
+                        </span>
+                        {variant.quantity === 0 ? (
+                          <Tag className="bg-alerta-fundo text-alerta">
+                            {ptBR.inventory.media.outOfStock}
+                          </Tag>
+                        ) : (
+                          <span className="text-card-label text-marinho">
+                            {variant.quantity}
+                          </span>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="py-2 text-meta">{ptBR.inventory.noColors}</p>
+                  )}
+                </div>
+
+                <footer className="flex items-center justify-between gap-3">
+                  <span className="text-meta">
+                    {formatInventoryPhotoCount(
+                      photoCounts.get(product.id) ?? 0,
+                    )}
+                  </span>
+                  <Link
+                    className="inline-flex items-center gap-1 text-card-label text-marinho hover:underline"
+                    href={`/estoque/${product.id}`}
+                  >
+                    {ptBR.inventory.openModel}
+                    <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
+                  </Link>
+                </footer>
+              </div>
+            </Card>
+          );
+        })}
+      </StockList>
       <div className="mt-4">
         <BackInStockWaitingStrip variants={backInStockWaiting} />
       </div>

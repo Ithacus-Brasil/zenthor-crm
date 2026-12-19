@@ -1,7 +1,8 @@
-import Link from 'next/link';
 import { formatDateTimeBR } from '@zenthor/core';
+import { History } from 'lucide-react';
 import { redirect } from 'next/navigation';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/app/page-header';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   Table,
   TableBody,
@@ -91,15 +92,14 @@ export default async function StockHistoryPage() {
   );
 
   return (
-    <div className="w-full space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-page-title text-marinho">
-          {ptBR.inventory.history.title}
-        </h1>
-        <Button asChild variant="secondary">
-          <Link href="/estoque">{ptBR.inventory.history.backToInventory}</Link>
-        </Button>
-      </header>
+    <div className="w-full">
+      <PageHeader
+        breadcrumbs={[
+          { href: '/estoque', label: ptBR.inventory.title },
+          { label: ptBR.inventory.history.title },
+        ]}
+        title={ptBR.inventory.history.title}
+      />
 
       {hasError ? (
         <p
@@ -109,9 +109,13 @@ export default async function StockHistoryPage() {
           {ptBR.inventory.history.loadError}
         </p>
       ) : movements.length === 0 ? (
-        <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
-          {ptBR.inventory.history.noMovements}
-        </p>
+        <div className="rounded-card border border-fio bg-branco">
+          <EmptyState
+            description={ptBR.inventory.history.emptyDescription}
+            icon={History}
+            title={ptBR.inventory.history.emptyTitle}
+          />
+        </div>
       ) : (
         <Table>
           <TableHeader>
