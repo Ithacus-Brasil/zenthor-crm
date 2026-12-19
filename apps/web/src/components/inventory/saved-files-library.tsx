@@ -2,9 +2,12 @@
 
 import {
   FileText,
+  FolderOpen,
   Image as ImageIcon,
+  Info,
   MapPin,
   MoreVertical,
+  SearchX,
   Upload,
   Video,
   X,
@@ -20,7 +23,9 @@ import {
   setSavedFileAiCanSendAction,
   updateSavedFileAction,
 } from '@/app/(app)/estoque/saved-files-actions';
+import { InventoryHeader } from '@/components/inventory/inventory-header';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
 import {
   Dialog,
   DialogContent,
@@ -29,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -47,7 +53,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Toggle } from '@/components/ui/toggle';
-import { NavTabs } from '@/components/ui/nav-tabs';
 import { uploadConversationMedia } from '@/lib/conversations/media-upload';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -131,12 +136,12 @@ function FileTypeIcon({
     mime: item.mime,
   });
   if (kind === 'location')
-    return <MapPin aria-hidden="true" className={className} size={18} />;
+    return <MapPin aria-hidden="true" className={className} size={16} />;
   if (kind === 'video')
-    return <Video aria-hidden="true" className={className} size={18} />;
+    return <Video aria-hidden="true" className={className} size={16} />;
   if (kind === 'image')
-    return <ImageIcon aria-hidden="true" className={className} size={18} />;
-  return <FileText aria-hidden="true" className={className} size={18} />;
+    return <ImageIcon aria-hidden="true" className={className} size={16} />;
+  return <FileText aria-hidden="true" className={className} size={16} />;
 }
 
 function mapLink(latitude: number, longitude: number) {
@@ -296,182 +301,233 @@ export function SavedFilesLibrary({
   }
 
   return (
-    <div className="w-full space-y-5">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-page-title text-marinho">{ptBR.inventory.title}</h1>
-        {canManage ? (
-          <Button onClick={() => setDialog('upload')} iconLeft={Upload}>
-            {ptBR.inventory.savedFiles.upload}
-          </Button>
-        ) : null}
-      </header>
-
-      <NavTabs
-        aria-label={ptBR.inventory.modelsTab}
-        items={[
-          {
-            href: '/estoque',
-            label: ptBR.inventory.modelsTab,
-            active: false,
-          },
-          {
-            href: '/estoque/arquivos',
-            label: ptBR.inventory.savedFiles.tab,
-            active: true,
-          },
-        ]}
+    <div className="w-full">
+      <InventoryHeader
+        actions={
+          canManage ? (
+            <Button onClick={() => setDialog('upload')}>
+              {ptBR.inventory.savedFiles.upload}
+            </Button>
+          ) : null
+        }
+        activeTab="files"
       />
 
-      <SegmentedControl
-        aria-label={ptBR.inventory.savedFiles.categoryFilter}
-        className="max-w-full overflow-x-auto"
-        onValueChange={chooseCategory}
-        options={categoryFilters.map(({ value, label }) => ({
-          value,
-          label: ptBR.inventory.savedFiles.categoryFilterOption(
-            label,
-            counts[value === 'all' ? 'all' : value],
-          ),
-        }))}
-        value={activeCategory}
-      />
+      <div className="space-y-4">
+        <div
+          aria-label={ptBR.inventory.savedFiles.categoryFilter}
+          className="flex flex-wrap gap-2"
+          role="group"
+        >
+          {categoryFilters.map(({ value, label }) => {
+            const selected = activeCategory === value;
 
-      {files.length === 0 ? (
-        <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
-          {ptBR.inventory.savedFiles.empty}
-        </p>
-      ) : visibleFiles.length === 0 ? (
-        <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
-          {ptBR.inventory.savedFiles.noFiles}
-        </p>
-      ) : (
-        <Table containerClassName="overflow-x-auto">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{ptBR.inventory.savedFiles.columnName}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnType}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnModel}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnSize}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnSender}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnAi}</TableHead>
-              <TableHead>{ptBR.inventory.savedFiles.columnSends}</TableHead>
-              <TableHead>
-                <span className="sr-only">Ações</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visibleFiles.map((file) => (
-              <TableRow key={file.id}>
-                <TableCell className="min-w-52">
-                  <div className="flex items-center gap-2">
-                    <FileTypeIcon
-                      item={file}
-                      className="shrink-0 text-texto2"
+            return (
+              <Chip
+                className="gap-1.5"
+                key={value}
+                onClick={() => chooseCategory(value)}
+                selected={selected}
+              >
+                {label}
+                <span
+                  className={
+                    selected
+                      ? 'font-normal text-faixa'
+                      : 'font-normal text-texto2'
+                  }
+                >
+                  {counts[value]}
+                </span>
+              </Chip>
+            );
+          })}
+        </div>
+
+        {files.length === 0 ? (
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                canManage ? (
+                  <Button onClick={() => setDialog('upload')}>
+                    {ptBR.inventory.savedFiles.upload}
+                  </Button>
+                ) : undefined
+              }
+              description={ptBR.inventory.savedFiles.emptyDescription}
+              icon={FolderOpen}
+              title={ptBR.inventory.savedFiles.emptyTitle}
+            />
+          </div>
+        ) : visibleFiles.length === 0 ? (
+          <div className="rounded-card border border-fio bg-branco">
+            <EmptyState
+              action={
+                <Button
+                  onClick={() => chooseCategory('all')}
+                  variant="secondary"
+                >
+                  {ptBR.inventory.savedFiles.showAll}
+                </Button>
+              }
+              description={ptBR.inventory.savedFiles.emptyCategoryDescription}
+              icon={SearchX}
+              title={ptBR.inventory.savedFiles.emptyCategoryTitle}
+            />
+          </div>
+        ) : (
+          <Table containerClassName="overflow-x-auto">
+            <TableHeader className="[&_tr]:h-9">
+              <TableRow>
+                <TableHead className="h-9 w-84 pl-4">
+                  {ptBR.inventory.savedFiles.columnName}
+                </TableHead>
+                <TableHead className="h-9 w-28">
+                  {ptBR.inventory.savedFiles.columnType}
+                </TableHead>
+                <TableHead className="h-9 w-28">
+                  {ptBR.inventory.savedFiles.columnModel}
+                </TableHead>
+                <TableHead className="h-9 w-24">
+                  {ptBR.inventory.savedFiles.columnSize}
+                </TableHead>
+                <TableHead className="h-9 w-30">
+                  {ptBR.inventory.savedFiles.columnSender}
+                </TableHead>
+                <TableHead className="h-9 w-28">
+                  {ptBR.inventory.savedFiles.columnAi}
+                </TableHead>
+                <TableHead className="h-9">
+                  {ptBR.inventory.savedFiles.columnSends}
+                </TableHead>
+                <TableHead className="h-9 w-14 pr-4">
+                  <span className="sr-only">
+                    {ptBR.inventory.savedFiles.actionsColumn}
+                  </span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visibleFiles.map((file) => (
+                <TableRow className="h-11" key={file.id}>
+                  <TableCell className="min-w-52 py-1.5 pl-4">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-tag bg-fundo text-marinho">
+                        <FileTypeIcon item={file} />
+                      </span>
+                      <span className="font-semibold">{file.title}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="py-1.5">
+                    {savedFileTypeLabel(file)}
+                  </TableCell>
+                  <TableCell className="py-1.5">
+                    {file.kind === 'location'
+                      ? ptBR.inventory.savedFiles.locationModel
+                      : (file.productLabel ??
+                        ptBR.inventory.savedFiles.allModels)}
+                  </TableCell>
+                  <TableCell className="py-1.5">
+                    {file.kind === 'file'
+                      ? formatSavedFileSize(file.sizeBytes)
+                      : '—'}
+                  </TableCell>
+                  <TableCell className="py-1.5">
+                    {file.creatorFirstName ?? '—'}
+                  </TableCell>
+                  <TableCell className="py-1.5">
+                    <Toggle
+                      aria-label={`${ptBR.inventory.savedFiles.aiCanSend}: ${file.title}`}
+                      checked={file.aiCanSend}
+                      disabled={!canManage || pendingFileId === file.id}
+                      onCheckedChange={(checked) => {
+                        void updateAiFlag(file, checked);
+                      }}
                     />
-                    <span className="font-medium">{file.title}</span>
-                  </div>
-                </TableCell>
-                <TableCell>{savedFileTypeLabel(file)}</TableCell>
-                <TableCell>
-                  {file.kind === 'location'
-                    ? ptBR.inventory.savedFiles.locationModel
-                    : (file.productLabel ??
-                      ptBR.inventory.savedFiles.allModels)}
-                </TableCell>
-                <TableCell>
-                  {file.kind === 'file'
-                    ? formatSavedFileSize(file.sizeBytes)
-                    : '—'}
-                </TableCell>
-                <TableCell>{file.creatorFirstName ?? '—'}</TableCell>
-                <TableCell>
-                  <Toggle
-                    aria-label={`${ptBR.inventory.savedFiles.aiCanSend}: ${file.title}`}
-                    checked={file.aiCanSend}
-                    disabled={!canManage || pendingFileId === file.id}
-                    onCheckedChange={(checked) => {
-                      void updateAiFlag(file, checked);
-                    }}
-                  />
-                </TableCell>
-                <TableCell>{file.monthlySends}</TableCell>
-                <TableCell>
-                  <div className="relative flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      iconOnly={MoreVertical}
-                      aria-label={`Ações para ${file.title}`}
-                      aria-expanded={menuFileId === file.id}
-                      onClick={() =>
-                        setMenuFileId((current) =>
-                          current === file.id ? null : file.id,
-                        )
-                      }
-                    />
-                    {menuFileId === file.id ? (
-                      <div
-                        role="menu"
-                        className="absolute right-0 top-10 z-20 min-w-40 rounded-control border border-fio bg-branco p-1 shadow-floating"
-                      >
-                        {file.kind === 'location' && file.location ? (
-                          <a
-                            role="menuitem"
-                            className="block rounded-control px-3 py-2 text-left text-sm hover:bg-fundo"
-                            href={mapLink(
-                              file.location.latitude,
-                              file.location.longitude,
-                            )}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={() => setMenuFileId(null)}
-                          >
-                            {ptBR.inventory.savedFiles.openMap}
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className="block w-full rounded-control px-3 py-2 text-left text-sm hover:bg-fundo"
-                            onClick={() => void downloadFile(file)}
-                          >
-                            {ptBR.inventory.savedFiles.download}
-                          </button>
+                  </TableCell>
+                  <TableCell className="py-1.5">{file.monthlySends}</TableCell>
+                  <TableCell className="py-1.5 pr-4">
+                    <div className="relative flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        iconOnly={MoreVertical}
+                        aria-label={ptBR.inventory.savedFiles.fileActions.replace(
+                          '{title}',
+                          file.title,
                         )}
-                        {canManage ? (
-                          <>
+                        aria-expanded={menuFileId === file.id}
+                        onClick={() =>
+                          setMenuFileId((current) =>
+                            current === file.id ? null : file.id,
+                          )
+                        }
+                      />
+                      {menuFileId === file.id ? (
+                        <div
+                          role="menu"
+                          className="absolute right-0 top-9 z-20 min-w-40 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                        >
+                          {file.kind === 'location' && file.location ? (
+                            <a
+                              role="menuitem"
+                              className="block rounded-control px-3 py-2 text-left text-sm hover:bg-fundo"
+                              href={mapLink(
+                                file.location.latitude,
+                                file.location.longitude,
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={() => setMenuFileId(null)}
+                            >
+                              {ptBR.inventory.savedFiles.openMap}
+                            </a>
+                          ) : (
                             <button
                               type="button"
                               role="menuitem"
                               className="block w-full rounded-control px-3 py-2 text-left text-sm hover:bg-fundo"
-                              onClick={() => openEdit(file)}
+                              onClick={() => void downloadFile(file)}
                             >
-                              {ptBR.inventory.savedFiles.edit}
+                              {ptBR.inventory.savedFiles.download}
                             </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="block w-full rounded-control px-3 py-2 text-left text-sm text-alerta hover:bg-alerta/8"
-                              onClick={() => openDelete(file)}
-                            >
-                              {ptBR.inventory.savedFiles.delete}
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+                          )}
+                          {canManage ? (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="block w-full rounded-control px-3 py-2 text-left text-sm hover:bg-fundo"
+                                onClick={() => openEdit(file)}
+                              >
+                                {ptBR.inventory.savedFiles.edit}
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="block w-full rounded-control px-3 py-2 text-left text-sm text-alerta hover:bg-alerta/8"
+                                onClick={() => openDelete(file)}
+                              >
+                                {ptBR.inventory.savedFiles.delete}
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
 
-      <p className="text-size-caption leading-5 text-texto2">
-        {ptBR.inventory.savedFiles.footer}
-      </p>
+        <p className="flex max-w-225 gap-2 text-meta">
+          <Info aria-hidden="true" className="mt-px shrink-0" size={14} />
+          <span>{ptBR.inventory.savedFiles.footer}</span>
+        </p>
+      </div>
 
       {canManage ? (
         <>
@@ -913,7 +969,7 @@ function SavedFileUploadDialog({
             />
             <Button
               type="button"
-              className="flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed border-fio bg-fundo px-4 py-3 text-left text-body font-normal text-texto2 transition-colors hover:bg-faixa"
+              className="flex min-h-16 w-full items-center justify-center gap-3 rounded-control border border-dashed border-texto2 bg-fundo px-4 py-3 text-left text-body font-normal text-marinho transition-colors hover:border-marinho hover:bg-faixa/45"
               onClick={() => fileInputRef.current?.click()}
               disabled={isSaving}
               onDragOver={(event) => event.preventDefault()}

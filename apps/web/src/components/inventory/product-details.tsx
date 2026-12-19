@@ -157,8 +157,9 @@ function AddVariantDialog({ productId }: { productId: string }) {
   return (
     <>
       <Button
-        className="px-0 py-0 text-size-label"
+        className="-my-1.5 px-2 text-size-label font-semibold"
         onClick={() => setOpen(true)}
+        size="sm"
         type="button"
         variant="ghost"
         iconLeft={Plus}
@@ -647,7 +648,7 @@ export function ProductDetails({
           { label: modelName },
         ]}
         title={
-          <span className="flex flex-wrap items-center gap-3">
+          <span className="flex min-h-10 flex-wrap items-center gap-3">
             <span>{modelName}</span>
             <Tag>
               {productVariantsTotal(variants)} {ptBR.inventory.summary.units}
@@ -660,7 +661,7 @@ export function ProductDetails({
       <div className="grid min-w-0 gap-4 xl:grid-cols-product-details">
         <div className="min-w-0 space-y-4">
           <Card className="rounded-card border-fio bg-branco p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-fio pb-3">
               <h2 className="text-section-title text-marinho">
                 {ptBR.inventory.colors.detailTitle}
               </h2>
@@ -701,12 +702,12 @@ export function ProductDetails({
         </div>
 
         <aside className="min-w-0 space-y-4">
-          <Card className="rounded-card border-fio bg-branco p-4">
+          <Card className="rounded-card border-fio bg-branco p-5">
             <h2 className="mb-4 text-section-title text-marinho">
               {ptBR.inventory.specificationSheet}
             </h2>
             {specificationItems.length > 0 ? (
-              <dl className="space-y-3">
+              <dl className="space-y-2.5">
                 {specificationItems.map((item) => (
                   <div
                     key={item.label}
@@ -724,7 +725,7 @@ export function ProductDetails({
             )}
           </Card>
 
-          <Card className="rounded-card border-fio bg-branco p-4">
+          <Card className="rounded-card border-fio bg-branco p-5">
             <h2 className="mb-4 text-section-title text-marinho">
               {ptBR.inventory.price.title}
             </h2>
@@ -777,7 +778,7 @@ export function ProductDetails({
           </Card>
 
           {editable ? (
-            <Card className="rounded-card border-fio bg-branco p-4">
+            <Card className="rounded-card border-fio bg-branco p-5">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 className="text-section-title text-marinho">
                   {ptBR.inventory.history.detailTitle}

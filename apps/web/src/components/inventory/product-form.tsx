@@ -48,6 +48,7 @@ function Field({
   max,
   inputMode,
   error,
+  unit,
 }: {
   label: string;
   name: string;
@@ -60,13 +61,15 @@ function Field({
   max?: number;
   inputMode?: 'decimal' | 'numeric';
   error?: string;
+  unit?: string;
 }) {
   const errorId = `${name}-error`;
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
+    <div className="space-y-1.5">
+      <Label className="block" htmlFor={name}>
         {label}
+        {unit ? <span className="sr-only"> ({unit})</span> : null}
         {required ? (
           <span aria-hidden="true" className="text-alerta">
             {' '}
@@ -86,6 +89,7 @@ function Field({
         name={name}
         required={required}
         step={step}
+        suffix={unit}
         type={type}
       />
       {error ? (
@@ -305,9 +309,11 @@ export function ProductForm({
   }
 
   const includedItemsField = (
-    <div className="space-y-2 sm:col-span-2">
-      <Label htmlFor="included_items">
-        {ptBR.inventory.fields.includedItems}
+    <div className="space-y-1.5 sm:col-span-2">
+      <Label className="block" htmlFor="included_items">
+        {createLayout
+          ? ptBR.inventory.groups.includedItems
+          : ptBR.inventory.fields.includedItems}
       </Label>
       <Textarea
         className="min-h-28"
@@ -316,13 +322,28 @@ export function ProductForm({
         id="included_items"
         name="included_items"
         {...fieldErrorProps('included_items', fieldErrors)}
+        aria-describedby={
+          [
+            createLayout ? 'included_items-helper' : null,
+            fieldErrors?.included_items?.[0] ? 'included_items-error' : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
       />
+      {createLayout ? (
+        <p className="text-meta" id="included_items-helper">
+          {ptBR.inventory.fields.includedItems}
+        </p>
+      ) : null}
       <FieldError fieldErrors={fieldErrors} fieldName="included_items" />
     </div>
   );
   const descriptionField = (
-    <div className="space-y-2 sm:col-span-2">
-      <Label htmlFor="description">{ptBR.inventory.fields.description}</Label>
+    <div className="space-y-1.5 sm:col-span-2">
+      <Label className="block" htmlFor="description">
+        {ptBR.inventory.fields.description}
+      </Label>
       <Textarea
         className="min-h-32"
         defaultValue={product?.description ?? ''}
@@ -401,6 +422,7 @@ export function ProductForm({
           label={ptBR.inventory.fields.power}
           min={1}
           name="power_w"
+          unit={ptBR.inventory.units.power}
           step={1}
           type="number"
         />
@@ -412,6 +434,7 @@ export function ProductForm({
           label={ptBR.inventory.fields.topSpeed}
           min={1}
           name="top_speed_kmh"
+          unit={ptBR.inventory.units.speed}
           step={1}
           type="number"
         />
@@ -423,6 +446,7 @@ export function ProductForm({
           label={ptBR.inventory.fields.range}
           min={1}
           name="range_km"
+          unit={ptBR.inventory.units.range}
           step={1}
           type="number"
         />
@@ -441,6 +465,7 @@ export function ProductForm({
           label={ptBR.inventory.fields.batteryVoltage}
           min={0.1}
           name="battery_voltage_v"
+          unit={ptBR.inventory.units.voltage}
           step={0.1}
           type="number"
         />
@@ -452,6 +477,7 @@ export function ProductForm({
           label={ptBR.inventory.fields.batteryCapacity}
           min={0.1}
           name="battery_capacity_ah"
+          unit={ptBR.inventory.units.capacity}
           step={0.1}
           type="number"
         />

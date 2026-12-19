@@ -64,32 +64,54 @@ function renderLibrary() {
   );
 }
 
+function headerUploadButton() {
+  const [button] = screen.getAllByRole('button', {
+    name: ptBR.inventory.savedFiles.upload,
+  });
+  if (!button) throw new Error('Upload button is missing.');
+  return button;
+}
+
 describe('SavedFilesLibrary layout', () => {
   it('places the upload action beside Estoque above the tabs', () => {
     renderLibrary();
 
     const title = screen.getByRole('heading', { name: ptBR.inventory.title });
-    const uploadButton = screen.getByRole('button', {
-      name: ptBR.inventory.savedFiles.upload,
-    });
+    const uploadButton = headerUploadButton();
 
     expect(title.parentElement?.contains(uploadButton)).toBe(true);
     expect(
       screen.getByRole('navigation', {
-        name: ptBR.inventory.modelsTab,
+        name: ptBR.inventory.sectionTabs,
       }).textContent,
     ).toContain(ptBR.inventory.savedFiles.tab);
+  });
+
+  it('shows the empty state with the category chips and an upload action', () => {
+    renderLibrary();
+
+    expect(
+      screen.getByRole('heading', {
+        name: ptBR.inventory.savedFiles.emptyTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', {
+        name: ptBR.inventory.savedFiles.upload,
+      }),
+    ).toHaveLength(2);
+    expect(
+      screen
+        .getByRole('button', { name: /Todos/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('uses one dashed upload drop zone that opens the file chooser by keyboard', async () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(
-      screen.getByRole('button', {
-        name: ptBR.inventory.savedFiles.upload,
-      }),
-    );
+    await user.click(headerUploadButton());
 
     const dropZone = screen.getByRole('button', {
       name: ptBR.inventory.savedFiles.dropFiles,
@@ -117,11 +139,7 @@ describe('SavedFilesLibrary layout', () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(
-      screen.getByRole('button', {
-        name: ptBR.inventory.savedFiles.upload,
-      }),
-    );
+    await user.click(headerUploadButton());
     const fileInput =
       document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(fileInput).not.toBeNull();
@@ -150,11 +168,7 @@ describe('SavedFilesLibrary layout', () => {
     createSavedLocation.mockResolvedValue({ ok: true });
     renderLibrary();
 
-    await user.click(
-      screen.getByRole('button', {
-        name: ptBR.inventory.savedFiles.upload,
-      }),
-    );
+    await user.click(headerUploadButton());
     await user.click(
       screen.getByRole('radio', {
         name: ptBR.inventory.savedFiles.addLocation,

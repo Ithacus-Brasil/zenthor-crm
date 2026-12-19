@@ -307,10 +307,10 @@ export function InventoryGallery({
             type="file"
           />
           <button
-            className={`flex min-h-16 w-full items-center justify-start gap-3 rounded-card border-2 border-dashed px-4 py-3 text-left transition-colors ${
+            className={`flex min-h-16 w-full items-center justify-center gap-3 rounded-control border border-dashed px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60 ${
               dragOver
                 ? 'border-marinho bg-faixa/45'
-                : 'border-fio bg-fundo hover:bg-faixa'
+                : 'border-texto2 bg-fundo hover:border-marinho hover:bg-faixa/45'
             }`}
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
@@ -333,10 +333,10 @@ export function InventoryGallery({
             <Upload
               aria-hidden="true"
               className="shrink-0 text-marinho"
-              size={22}
+              size={20}
               strokeWidth={2}
             />
-            <span className="min-w-0 space-y-1 text-left">
+            <span className="min-w-0 space-y-0.5 text-left">
               <span className="block text-size-label font-semibold text-marinho">
                 {selectedGroup.key === 'general'
                   ? ptBR.inventory.media.uploadGeneralDropzone.replace(
@@ -420,7 +420,7 @@ export function InventoryGallery({
                     aria-label={ptBR.inventory.media.dragPhoto
                       .replace('{position}', String(index + 1))
                       .replace('{total}', String(selectedGroup.items.length))}
-                    className="absolute right-1 top-1 size-8 cursor-grab bg-branco/90 p-0 active:cursor-grabbing"
+                    className="absolute right-1 top-1 size-8 cursor-grab bg-branco/70 p-0 text-texto2 hover:bg-branco hover:text-marinho active:cursor-grabbing"
                     draggable
                     onDragEnd={() => setDraggedPhotoId(null)}
                     onDragStart={(event) => {
@@ -442,7 +442,7 @@ export function InventoryGallery({
                     }}
                     iconOnly={GripVertical}
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                   />
                 ) : null}
                 {index === 0 ? (

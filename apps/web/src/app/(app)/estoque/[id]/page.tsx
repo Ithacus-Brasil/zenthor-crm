@@ -1,13 +1,14 @@
-import Link from 'next/link';
 import { formatDateTimeBR } from '@zenthor/core';
 import type { Tables } from '@zenthor/db';
+import { History } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import {
   ProductDetails,
   type InventoryMovementSummary,
 } from '@/components/inventory/product-details';
 import { FlashToast } from '@/components/app/flash-toast';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/app/page-header';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
   Table,
   TableBody,
@@ -60,44 +61,28 @@ function ProductHistoryView({
   productId: string;
 }) {
   return (
-    <div className="w-full space-y-6">
-      <nav
-        aria-label={ptBR.inventory.breadcrumb}
-        className="flex items-center gap-2 text-size-label text-texto2"
-      >
-        <Link className="hover:text-marinho hover:underline" href="/estoque">
-          {ptBR.inventory.title}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <Link
-          className="hover:text-marinho hover:underline"
-          href={`/estoque/${productId}`}
-        >
-          {modelName}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span>{ptBR.inventory.history.title}</span>
-      </nav>
-
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-page-title text-marinho">
-          {ptBR.inventory.history.title}
-        </h1>
-        <Button asChild variant="secondary">
-          <Link href={`/estoque/${productId}`}>
-            {ptBR.inventory.history.backToModel}
-          </Link>
-        </Button>
-      </header>
+    <div className="w-full">
+      <PageHeader
+        breadcrumbs={[
+          { href: '/estoque', label: ptBR.inventory.title },
+          { href: `/estoque/${productId}`, label: modelName },
+          { label: ptBR.inventory.history.title },
+        ]}
+        title={ptBR.inventory.history.title}
+      />
 
       {historyError ? (
         <p className="rounded-card border border-alerta/20 bg-alerta/8 p-4 text-sm text-alerta">
           {ptBR.inventory.history.loadError}
         </p>
       ) : movements.length === 0 ? (
-        <p className="rounded-card border border-fio bg-branco p-6 text-sm text-texto2">
-          {ptBR.inventory.history.noMovements}
-        </p>
+        <div className="rounded-card border border-fio bg-branco">
+          <EmptyState
+            description={ptBR.inventory.history.emptyDescription}
+            icon={History}
+            title={ptBR.inventory.history.emptyTitle}
+          />
+        </div>
       ) : (
         <Table>
           <TableHeader>
