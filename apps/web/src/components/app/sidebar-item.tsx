@@ -21,7 +21,7 @@ export function SidebarItem({
       <Link
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'relative flex w-18 min-h-14 shrink-0 flex-col items-center justify-center gap-1 rounded-sidebar-item px-1 py-2 text-center text-nav transition-sidebar-item focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco short:min-h-12 short:gap-0.5',
+          'relative flex w-18 min-h-14 shrink-0 flex-col items-center justify-center gap-1 rounded-sidebar-item px-1 py-2 text-center text-nav transition-sidebar-item focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco short:min-h-12 short:gap-0.5 short:py-1 compact:min-h-10 compact:py-0',
           active
             ? 'bg-branco/12 text-branco'
             : 'text-faixa/75 hover:bg-branco/6 hover:text-branco',
@@ -35,7 +35,12 @@ export function SidebarItem({
           />
         ) : null}
         <Icon aria-hidden="true" size={22} strokeWidth={1.75} />
-        <span className={cn('whitespace-nowrap', active && 'font-semibold')}>
+        <span
+          className={cn(
+            'whitespace-nowrap compact:sr-only',
+            active && 'font-semibold',
+          )}
+        >
           {label}
         </span>
       </Link>

@@ -5,6 +5,7 @@
 @custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
 @custom-variant short (@media (max-height: 759px));
+@custom-variant compact (@media (max-height: 619px));
 @custom-variant narrow (@media (max-width: 1439px));
 
 @theme static {
@@ -357,6 +358,12 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 
 @utility subnav-wide {
   width: var(--spacing-subnav-wide);
+}
+
+@utility sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-branco) 24%, transparent)
+    transparent;
 }
 
 @utility sidebar-logo-size {
