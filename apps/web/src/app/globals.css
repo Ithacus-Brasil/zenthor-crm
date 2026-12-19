@@ -501,6 +501,11 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+/* Agenda time grid: day-header row, then the hour rows fill the rest. */
+@utility grid-rows-agenda {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
 @utility grid-cols-dashboard-main {
   grid-template-columns:
     minmax(0, var(--layout-dashboard-summary))

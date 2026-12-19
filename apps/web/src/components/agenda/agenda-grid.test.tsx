@@ -224,3 +224,106 @@ describe('AgendaGrid time bounds', () => {
     expect(onSchedule).toHaveBeenCalledWith('2026-12-15', '10:00');
   });
 });
+
+describe('AgendaGrid week look', () => {
+  const awaitingVisit = {
+    ...earlyVisit,
+    id: 'visit-awaiting',
+    starts_at: '2026-12-15T12:00:00.000Z',
+    contact: { ...earlyVisit.contact, name: 'Awaiting' },
+  } satisfies AgendaVisit;
+  const statusVisits = [
+    {
+      ...earlyVisit,
+      id: 'visit-confirmed',
+      confirmed_at: '2026-12-10T10:00:00.000Z',
+      contact: { ...earlyVisit.contact, name: 'Confirmed' },
+    },
+    awaitingVisit,
+    {
+      ...earlyVisit,
+      id: 'visit-attended',
+      starts_at: '2026-12-16T12:00:00.000Z',
+      status: 'attended',
+      contact: { ...earlyVisit.contact, name: 'Attended' },
+    },
+    {
+      ...earlyVisit,
+      id: 'visit-no-show',
+      starts_at: '2026-12-17T12:00:00.000Z',
+      status: 'no_show',
+      contact: { ...earlyVisit.contact, name: 'No show' },
+    },
+  ] satisfies AgendaVisit[];
+
+  function renderWeek(visits: AgendaVisit[]) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T15:00:00.000Z'));
+    return render(
+      <AgendaGrid
+        availableHeight={646}
+        data={{ ...weekData(visits), hours }}
+        onJumpToDay={vi.fn()}
+        onOpenVisit={vi.fn()}
+        onSchedule={vi.fn()}
+      />,
+    );
+  }
+
+  function block(name: string) {
+    return screen.getByRole('button', { name: `${name}, 9h` })
+      .firstElementChild as HTMLElement;
+  }
+
+  it('colours visits by status without green text', () => {
+    renderWeek(statusVisits);
+
+    expect(block('Confirmed').className).toContain('bg-marinho');
+    expect(block('Awaiting').className).toContain('bg-faixa');
+    expect(block('Attended').className).toContain('bg-verde/12');
+    expect(block('No show').className).toContain('bg-alerta/8');
+    expect(block('No show').className).toContain('text-alerta');
+    expect(
+      block('Attended').querySelector('[aria-hidden="true"].bg-verde'),
+    ).not.toBeNull();
+    for (const name of ['Confirmed', 'Awaiting', 'Attended', 'No show']) {
+      expect(block(name).outerHTML).not.toMatch(/\btext-verde\b/);
+      expect(block(name).className).toContain('rounded-tag');
+      expect(block(name).className).not.toContain('shadow-sm');
+    }
+  });
+
+  it('uses one line for short visits and keeps text at 12px or more', () => {
+    renderWeek([{ ...awaitingVisit, duration_min: 30 }]);
+
+    const short = block('Awaiting');
+    expect(short.className).toContain('items-center');
+    expect(short.textContent).toBe('Awaiting9h');
+    expect(short.innerHTML).not.toMatch(/text-(xs|2xs)/);
+  });
+
+  it('draws one header border, solid closed shading and no doubled edge', () => {
+    const { container } = renderWeek([]);
+
+    const monday = container.querySelector(
+      '[data-agenda-day="2026-12-14"]',
+    ) as HTMLElement;
+    const lines = monday.querySelectorAll('.border-t');
+    expect(lines).toHaveLength(9);
+    expect((lines[0] as HTMLElement).style.top).toBe('60px');
+    expect(monday.className).toContain('border-r');
+
+    const saturday = container.querySelector(
+      '[data-agenda-day="2026-12-19"]',
+    ) as HTMLElement;
+    expect(saturday.className).not.toContain('border-r');
+    const closed = saturday.querySelector(
+      '[aria-label="Loja fechada"]',
+    ) as HTMLElement;
+    expect(closed.className).toContain('bg-fundo');
+    expect(closed.className).not.toContain('bg-fundo/');
+
+    const today = container.querySelector('[aria-current="date"]');
+    expect(today?.textContent).toBe('Sex 18Hoje');
+  });
+});
