@@ -153,7 +153,9 @@ export const ptBR = {
   },
   dashboard: {
     loadError: 'Não foi possível carregar os indicadores do painel.',
+    loading: 'Carregando painel',
     includeDemo: 'Incluir dados de demonstração',
+    demoTag: 'Dados de exemplo',
     comparison: {
       today: 'em relação a ontem',
       week: 'em relação à semana anterior',
@@ -230,7 +232,7 @@ export const ptBR = {
       title: 'Motivos de perda',
       empty: 'Nenhuma perda no período.',
       noReason: 'Sem motivo',
-      openRecovery: 'Abrir lista de retomada →',
+      openRecovery: 'Abrir lista de retomada',
     },
     sellers: {
       title: 'Vendedores',
