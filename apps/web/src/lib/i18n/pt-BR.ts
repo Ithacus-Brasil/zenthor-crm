@@ -1920,6 +1920,12 @@ export const ptBR = {
       stageSteps: 'Etapas do negócio',
       moveToStage: (stage: string) => `Mover para ${stage}`,
       removeFromPipeline: 'Tirar do funil',
+      reopenLost: {
+        title: 'Mover contato perdido?',
+        description:
+          'O motivo da perda, o comentário, o preço esperado e o alerta de volta ao estoque serão apagados. Isso não pode ser desfeito.',
+        cancel: 'Cancelar',
+      },
     },
     createDescription:
       'Cadastre os dados do contato e as informações de atendimento.',

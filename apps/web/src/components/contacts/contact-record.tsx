@@ -30,6 +30,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DemoBadge } from '@/components/ui/demo-badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Chip } from '@/components/ui/chip';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tag } from '@/components/ui/tag';
@@ -747,6 +755,12 @@ export function ContactRecord({
   const [wonOpen, setWonOpen] = useState(false);
   const [anonymizeOpen, setAnonymizeOpen] = useState(false);
   const [stagePending, startStageTransition] = useTransition();
+  // Leaving the lost stage clears the lost reason, comment, expected price and
+  // back-in-stock alert, so a lost contact is only moved after confirming.
+  const [pendingLostMove, setPendingLostMove] = useState<{
+    stageId: string | null;
+    stageName: string | null;
+  } | null>(null);
 
   if (contact.anonymized_at) {
     return (
@@ -925,6 +939,14 @@ export function ContactRecord({
     });
   }
 
+  function requestMove(stageId: string | null, stageName: string | null) {
+    if (isLost) {
+      setPendingLostMove({ stageId, stageName });
+      return;
+    }
+    moveToStage(stageId);
+  }
+
   const canRemoveFromPipeline = contact.stage_id !== null && !isWon;
   const hasMoreActions = canRemoveFromPipeline || canAnonymize;
 
@@ -1013,7 +1035,7 @@ export function ContactRecord({
               {canRemoveFromPipeline ? (
                 <DropdownMenuItem
                   disabled={stagePending}
-                  onClick={() => moveToStage(null)}
+                  onClick={() => requestMove(null, null)}
                 >
                   {ptBR.contacts.record.removeFromPipeline}
                 </DropdownMenuItem>
@@ -1045,12 +1067,51 @@ export function ContactRecord({
                   setWonOpen(true);
                   return;
                 }
-                moveToStage(stage.id);
+                requestMove(stage.id, stage.name);
               }
         }
         selectedStageId={selectedStageId}
         stages={stages}
       />
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) setPendingLostMove(null);
+        }}
+        open={pendingLostMove !== null}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{ptBR.contacts.record.reopenLost.title}</DialogTitle>
+            <DialogDescription>
+              {ptBR.contacts.record.reopenLost.description}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              onClick={() => setPendingLostMove(null)}
+              type="button"
+              variant="secondary"
+            >
+              {ptBR.contacts.record.reopenLost.cancel}
+            </Button>
+            <Button
+              disabled={stagePending}
+              onClick={() => {
+                if (!pendingLostMove) return;
+                moveToStage(pendingLostMove.stageId);
+                setPendingLostMove(null);
+              }}
+              type="button"
+              variant="primary"
+            >
+              {pendingLostMove?.stageName
+                ? ptBR.contacts.record.moveToStage(pendingLostMove.stageName)
+                : ptBR.contacts.record.removeFromPipeline}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid items-start gap-4 xl:grid-cols-contact-record">
         <div className="space-y-4">

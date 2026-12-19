@@ -385,6 +385,50 @@ describe('ContactRecord header actions', () => {
     expect(formData.get('stage_id')).toBe('none');
   });
 
+  it('asks before moving a lost contact, since that clears the loss details', async () => {
+    const user = userEvent.setup();
+    updateStage.mockResolvedValue({ ok: true });
+    renderRecord({
+      contact: {
+        ...contact,
+        stage_id: 'stage-lost',
+        lost_reason_id: 'reason-price',
+      },
+      activities: [
+        makeActivity(
+          'stage_changed',
+          { from_stage_id: 'stage-negotiation', to_stage_id: 'stage-lost' },
+          1,
+        ),
+      ],
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Mover para Novo lead' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Mover contato perdido?',
+    });
+    expect(updateStage).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateStage).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Mover para Novo lead' }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Mover contato perdido?' }),
+      ).getByRole('button', { name: 'Mover para Novo lead' }),
+    );
+
+    await waitFor(() => expect(updateStage).toHaveBeenCalledTimes(1));
+    const formData = updateStage.mock.calls[0]?.[2] as FormData;
+    expect(formData.get('stage_id')).toBe('stage-new');
+  });
+
   it('shows the paused-automations switch and badge in Dados', () => {
     renderRecord({
       contact: { ...contact, automations_paused: true },
