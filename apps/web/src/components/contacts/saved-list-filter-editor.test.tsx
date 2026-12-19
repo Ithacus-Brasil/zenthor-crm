@@ -59,7 +59,7 @@ describe('SavedListFilterEditor', () => {
 
     expect(screen.getByText('Perdido há: até 60 dias')).toBeTruthy();
     expect(screen.getByText('Cidade: Goiânia')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '+ Filtro' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Filtro' })).toBeNull();
     expect(
       screen.getByText(
         'Você pode visualizar esta lista, mas somente o dono pode editá-la.',
@@ -85,7 +85,7 @@ describe('SavedListFilterEditor', () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '+ Filtro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filtro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cidade' }));
     fireEvent.change(screen.getByLabelText('Cidade'), {
       target: { value: 'Goiânia' },
@@ -122,7 +122,7 @@ describe('SavedListFilterEditor', () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '+ Filtro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filtro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Etapa' }));
     fireEvent.click(
       screen.getByRole('button', {

@@ -320,7 +320,7 @@ function InlineAssigneeControl({
         <Select disabled={pending} onValueChange={updateAssignee} value={value}>
           <SelectTrigger
             aria-label={ptBR.contacts.fields.assignee}
-            className="ml-auto h-8 w-full justify-end border-transparent bg-transparent px-2 py-1 text-size-label hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
+            className="-my-1.5 -mr-2 ml-auto h-8 w-full justify-end gap-1 border-transparent bg-transparent px-2 py-1 text-size-label hover:border-fio hover:bg-branco focus-visible:border-fio focus-visible:ring-0"
           >
             <SelectValue />
           </SelectTrigger>
@@ -445,10 +445,7 @@ function AddTagForm({
           onValueChange={setSelectedTag}
           value={selectedTag}
         >
-          <SelectTrigger
-            className={compact ? 'h-8' : undefined}
-            id="contact-tag"
-          >
+          <SelectTrigger id="contact-tag">
             <SelectValue placeholder={ptBR.contacts.fields.addTag} />
           </SelectTrigger>
           <SelectContent>
@@ -463,7 +460,6 @@ function AddTagForm({
       </div>
       <Button
         disabled={pending || selectedTag === 'none'}
-        size={compact ? 'sm' : undefined}
         type="submit"
         variant="secondary"
       >
@@ -603,7 +599,7 @@ export function ContactNoteForm({
           {ptBR.contacts.fields.notePlaceholder}
         </Label>
         <Textarea
-          className="max-h-32 min-h-22 resize-none overflow-y-auto"
+          className="block h-10 max-h-32 min-h-10 resize-none overflow-y-auto py-2"
           id="contact-note"
           maxLength={4000}
           name="text"
@@ -611,7 +607,7 @@ export function ContactNoteForm({
           onInput={(event) => {
             const textarea = event.currentTarget;
             textarea.style.height = 'auto';
-            textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 56), 128)}px`;
+            textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 40), 128)}px`;
           }}
           onKeyDown={(event) => {
             if (
@@ -631,7 +627,7 @@ export function ContactNoteForm({
           rows={2}
         />
       </div>
-      <Button disabled={pending} size="sm" type="submit">
+      <Button disabled={pending} type="submit" variant="secondary">
         {pending ? ptBR.contacts.fields.savingNote : 'Adicionar'}
       </Button>
       <div className="w-full">

@@ -152,7 +152,7 @@ describe('saved list detail page', () => {
       expect(screen.getByRole('columnheader', { name: column })).toBeTruthy();
     }
     expect(screen.getByText('Atrasada', { exact: false })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '+ Filtro' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Filtro' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Exportar CSV' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Enviar mensagem assistida' }),

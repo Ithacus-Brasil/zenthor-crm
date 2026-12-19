@@ -150,6 +150,6 @@ describe('contacts saved-list navigation', () => {
     render(result);
 
     expect(screen.getByText('As listas salvas aparecem aqui.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ Nova lista' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Nova lista' })).toBeTruthy();
   });
 });

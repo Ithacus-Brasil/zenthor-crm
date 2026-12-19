@@ -18,20 +18,31 @@ import { notify } from '@/lib/notify';
 
 type AnonymizeContactDialogProps = {
   contactId: string;
+  /**
+   * When provided, the dialog is controlled by the caller (for example from a
+   * "Mais ações" menu) and the built-in trigger button is not rendered.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export function AnonymizeContactDialog({
   contactId,
+  open: controlledOpen,
+  onOpenChange,
 }: AnonymizeContactDialogProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
   const [confirmation, setConfirmation] = useState('');
   const [pending, setPending] = useState(false);
   const canConfirm =
     confirmation.trim().toUpperCase() === 'ANONIMIZAR' && !pending;
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
+    if (!isControlled) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
     if (!nextOpen) {
       setConfirmation('');
     }
@@ -58,14 +69,16 @@ export function AnonymizeContactDialog({
 
   return (
     <>
-      <Button
-        className="text-alerta hover:bg-alerta/8"
-        onClick={() => setOpen(true)}
-        type="button"
-        variant="ghost"
-      >
-        {ptBR.contacts.anonymize.button}
-      </Button>
+      {isControlled ? null : (
+        <Button
+          className="text-alerta hover:bg-alerta/8"
+          onClick={() => handleOpenChange(true)}
+          type="button"
+          variant="ghost"
+        >
+          {ptBR.contacts.anonymize.button}
+        </Button>
+      )}
       <Dialog onOpenChange={handleOpenChange} open={open}>
         <DialogContent>
           <DialogHeader>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
+import { ListFilter } from 'lucide-react';
 import { SavedListActionsMenu } from '@/components/contacts/saved-list-actions-menu';
 import { ExportCsvButton } from '@/components/contacts/export-csv-button';
 import { PageHeader } from '@/components/app/page-header';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DemoBadge } from '@/components/ui/demo-badge';
+import { EmptyState } from '@/components/ui/empty-state';
 import { LinkRow } from '@/components/ui/link-row';
 import { TablePagination } from '@/components/ui/table-pagination';
 import {
@@ -251,19 +253,19 @@ export function SavedListDetailClient({
 
       <div className="overflow-hidden rounded-card border border-fio bg-branco">
         {contacts.length === 0 ? (
-          <div className="flex min-h-40 items-center justify-center px-4 py-8 text-center">
-            <p className="text-size-label text-texto2">
-              {ptBR.contacts.savedListPage.empty}
-            </p>
-          </div>
+          <EmptyState
+            description={ptBR.contacts.savedListPage.empty}
+            icon={ListFilter}
+            title={ptBR.contacts.savedListPage.emptyTitle}
+          />
         ) : (
           <Table
             className="table-fixed"
             containerClassName="rounded-none border-0 bg-branco"
           >
-            <TableHeader>
+            <TableHeader className="[&_tr]:h-9">
               <TableRow>
-                <TableHead className="w-10 px-1">
+                <TableHead className="h-9 w-11 pl-2 pr-1">
                   <Checkbox
                     aria-label={ptBR.contacts.assistedSend.selectPage}
                     checked={
@@ -276,25 +278,25 @@ export function SavedListDetailClient({
                     onCheckedChange={togglePageSelection}
                   />
                 </TableHead>
-                <TableHead className="w-36 truncate">
+                <TableHead className="h-9 w-1/5 truncate">
                   {ptBR.contacts.savedListPage.name}
                 </TableHead>
-                <TableHead className="w-28 truncate">
+                <TableHead className="h-9 w-32 truncate">
                   {ptBR.contacts.savedListPage.phone}
                 </TableHead>
-                <TableHead className="w-20 truncate">
+                <TableHead className="h-9 truncate">
                   {ptBR.contacts.savedListPage.city}
                 </TableHead>
-                <TableHead className="w-24 truncate">
+                <TableHead className="h-9 truncate">
                   {ptBR.contacts.savedListPage.model}
                 </TableHead>
-                <TableHead className="w-20 truncate">
+                <TableHead className="h-9 w-24 truncate">
                   {ptBR.contacts.savedListPage.lostDate}
                 </TableHead>
-                <TableHead className="w-24 truncate">
+                <TableHead className="h-9 truncate">
                   {ptBR.contacts.savedListPage.assignee}
                 </TableHead>
-                <TableHead className="w-28 truncate">
+                <TableHead className="h-9 w-32 truncate">
                   {ptBR.contacts.savedListPage.recovery}
                 </TableHead>
               </TableRow>
@@ -322,10 +324,11 @@ export function SavedListDetailClient({
                     data-state={
                       selectedIds.includes(contact.id) ? 'selected' : undefined
                     }
+                    className="h-11"
                     href={`/contatos/${contact.id}`}
                     key={contact.id}
                   >
-                    <TableCell className="w-10 px-1">
+                    <TableCell className="py-1.5 pl-2 pr-1">
                       <Checkbox
                         aria-label={ptBR.contacts.assistedSend.selectContact(
                           name,
@@ -336,7 +339,7 @@ export function SavedListDetailClient({
                         }
                       />
                     </TableCell>
-                    <TableCell className="w-36 truncate">
+                    <TableCell className="truncate">
                       <Link
                         className="flex min-w-0 items-center gap-2 font-semibold text-marinho hover:underline"
                         href={`/contatos/${contact.id}`}
@@ -347,7 +350,7 @@ export function SavedListDetailClient({
                       </Link>
                     </TableCell>
                     <TableCell
-                      className="w-28 truncate"
+                      className="truncate"
                       title={
                         contact.phone_e164
                           ? formatPhoneBR(contact.phone_e164)
@@ -359,12 +362,12 @@ export function SavedListDetailClient({
                         : ptBR.contacts.unknown}
                     </TableCell>
                     <TableCell
-                      className="w-20 truncate"
+                      className="truncate"
                       title={contact.city ?? ptBR.contacts.unknown}
                     >
                       {contact.city ?? ptBR.contacts.unknown}
                     </TableCell>
-                    <TableCell className="w-24 truncate">
+                    <TableCell className="truncate">
                       <span
                         className="block truncate"
                         title={product ? productLabel(product) : undefined}
@@ -374,13 +377,13 @@ export function SavedListDetailClient({
                           : ptBR.contacts.unknown}
                       </span>
                     </TableCell>
-                    <TableCell className="w-20 truncate">
+                    <TableCell className="truncate">
                       {formatLostDate(contact.lost_at)}
                     </TableCell>
-                    <TableCell className="w-24 truncate" title={assignee}>
+                    <TableCell className="truncate" title={assignee}>
                       {assignee}
                     </TableCell>
-                    <TableCell className="w-28 truncate" title={recovery.label}>
+                    <TableCell className="truncate" title={recovery.label}>
                       {recovery.tag ? (
                         <Tag
                           className={`max-w-full truncate ${recovery.className}`}

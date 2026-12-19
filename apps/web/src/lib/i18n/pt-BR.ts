@@ -1745,7 +1745,7 @@ export const ptBR = {
     savedListsEmpty: 'Nenhuma lista salva.',
     savedListsAdd: '+ Nova lista',
     savedListDialog: {
-      trigger: '+ Nova lista',
+      trigger: 'Nova lista',
       title: 'Nova lista',
       description: 'Crie uma lista dinâmica de contatos.',
       name: 'Nome da lista',
@@ -1787,9 +1787,10 @@ export const ptBR = {
       filtersSaved: 'Filtros da lista salvos.',
       loadError: 'Não foi possível carregar esta lista.',
       empty: 'Nenhum contato corresponde aos filtros desta lista.',
+      emptyTitle: 'Nenhum contato nesta lista',
       filter: 'Filtro',
       apply: 'Aplicar',
-      addFilter: '+ Filtro',
+      addFilter: 'Filtro',
       removeFilter: 'Remover filtro',
       name: 'Nome',
       phone: 'Telefone',
@@ -1919,6 +1920,18 @@ export const ptBR = {
     },
     newContact: 'Novo contato',
     exportCsv: 'Exportar CSV',
+    record: {
+      moreActions: 'Mais ações',
+      stageSteps: 'Etapas do negócio',
+      moveToStage: (stage: string) => `Mover para ${stage}`,
+      removeFromPipeline: 'Tirar do funil',
+      reopenLost: {
+        title: 'Mover contato perdido?',
+        description:
+          'O motivo da perda, o comentário, o preço esperado e o alerta de volta ao estoque serão apagados. Isso não pode ser desfeito.',
+        cancel: 'Cancelar',
+      },
+    },
     createDescription:
       'Cadastre os dados do contato e as informações de atendimento.',
     anonymize: {
