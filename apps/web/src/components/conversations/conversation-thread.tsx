@@ -201,7 +201,7 @@ function senderLabel(
     case 'ai':
       return (
         <span className="inline-flex items-center gap-1">
-          <Bot aria-hidden="true" size={13} />
+          <Bot aria-hidden="true" size={12} />
           {ptBR.conversations.message.ai}
         </span>
       );
@@ -275,8 +275,8 @@ function MessageStatus({
 
 function DaySeparator({ label }: { label: string }) {
   return (
-    <div className="flex justify-center py-3">
-      <span className="rounded-full bg-faixa px-3 py-1 text-meta font-medium text-texto2">
+    <div className="flex justify-center pb-1 pt-2">
+      <span className="rounded-control bg-faixa/70 px-2.5 py-1 text-size-caption font-medium text-texto2">
         {label}
       </span>
     </div>
@@ -375,7 +375,7 @@ function AudioMessagePlayer({
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(message.media_duration_s ?? 0);
-  const bars = useMemo(() => createWaveformBars(message.id), [message.id]);
+  const bars = useMemo(() => createWaveformBars(message.id, 16), [message.id]);
   const totalDuration = duration || message.media_duration_s || 0;
   const playedBars =
     totalDuration > 0
@@ -401,36 +401,38 @@ function AudioMessagePlayer({
   }
 
   return (
-    <div className="flex w-message-bubble max-w-full items-center gap-3">
+    <div className="flex max-w-full items-center gap-2.5">
       <button
         aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'}
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marinho text-branco"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-marinho text-branco hover:bg-marinho-hover focus-visible:outline-none focus-visible:shadow-focus"
         onClick={() => void togglePlayback()}
         type="button"
       >
         {playing ? (
-          <Pause aria-hidden="true" size={16} fill="currentColor" />
+          <Pause aria-hidden="true" size={14} fill="currentColor" />
         ) : (
-          <Play aria-hidden="true" size={16} fill="currentColor" />
+          <Play aria-hidden="true" size={14} fill="currentColor" />
         )}
       </button>
-      <div className="min-w-0 flex-1">
-        <div aria-hidden="true" className="flex h-8 items-center gap-compact">
-          {bars.map((height, index) => (
-            <span
-              className={`w-message-progress shrink-0 rounded-full ${
-                index < playedBars ? 'bg-marinho' : 'bg-texto2'
-              }`}
-              key={`${message.id}-${index}`}
-              style={{ height: `${height}%` }}
-            />
-          ))}
-        </div>
-        <p className="text-right text-meta text-texto2">
-          {formatMediaDuration(currentTime)} /{' '}
-          {formatMediaDuration(totalDuration)}
-        </p>
+      <div
+        aria-hidden="true"
+        className="flex h-6 min-w-0 items-center gap-compact overflow-hidden"
+      >
+        {bars.map((height, index) => (
+          <span
+            className={`w-message-progress shrink-0 rounded-full ${
+              index < playedBars ? 'bg-marinho' : 'bg-texto2/60'
+            }`}
+            key={`${message.id}-${index}`}
+            style={{ height: `${height}%` }}
+          />
+        ))}
       </div>
+      <p className="shrink-0 text-meta tabular-nums text-texto2">
+        {playing || currentTime > 0
+          ? `${formatMediaDuration(currentTime)} / ${formatMediaDuration(totalDuration)}`
+          : formatMediaDuration(totalDuration)}
+      </p>
       <audio
         className="hidden"
         onDurationChange={(event) => {
@@ -609,7 +611,7 @@ function ConversationMediaContent({
           <div>
             <button
               aria-busy={transcribing}
-              className="inline-flex items-center gap-1.5 rounded-control px-1.5 py-1 text-size-body text-texto2 hover:bg-fundo hover:text-marinho disabled:cursor-not-allowed disabled:opacity-60"
+              className="-mx-1 inline-flex items-center gap-1 rounded-control px-1 py-0.5 text-size-caption font-semibold text-marinho hover:bg-fundo focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60"
               disabled={transcribing}
               onClick={() => void transcribeAudio()}
               type="button"
@@ -890,15 +892,15 @@ export function ConversationThread({
         composerRef.current?.addFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <header className="relative flex shrink-0 items-center gap-3 border-b border-fio bg-branco px-5 py-3">
-        <Avatar name={name} size={40} />
+      <header className="relative flex shrink-0 items-center gap-2.5 border-b border-fio bg-branco py-3 pl-5 pr-4">
+        <Avatar className="text-size-label" name={name} size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="flex min-w-0 items-center gap-2 text-size-card-subtitle font-semibold text-marinho">
             <span className="truncate">{name}</span>
             {contact?.is_demo ? <DemoBadge /> : null}
           </h2>
           <p
-            className={`truncate text-size-caption ${
+            className={`mt-0.5 truncate text-size-caption ${
               typing ? 'font-medium text-marinho' : 'text-texto2'
             }`}
           >
@@ -906,21 +908,20 @@ export function ConversationThread({
           </p>
         </div>
         {stage ? <Tag className="shrink-0">{stage}</Tag> : null}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           {conversation.inbox === 'other' ? (
             <Tag className="inline-flex items-center gap-1">
-              <TagIcon aria-hidden="true" size={13} />
+              <TagIcon aria-hidden="true" size={14} />
               {ptBR.conversations.inboxOther}
             </Tag>
           ) : null}
           {conversation.ai_paused ? (
             <>
-              <Tag className="inline-flex items-center gap-1 bg-faixa text-marinho">
-                <Bot aria-hidden="true" size={14} />
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fundo px-2.5 text-size-caption font-medium text-marinho">
+                <Pause aria-hidden="true" size={14} />
                 {ptBR.conversations.aiPaused}
-              </Tag>
-              <button
-                className="rounded-control px-2 py-1 text-size-caption font-medium text-marinho hover:bg-faixa"
+              </span>
+              <Button
                 onClick={() =>
                   void runHeaderAction(
                     () => onSetAiPaused(false),
@@ -928,9 +929,10 @@ export function ConversationThread({
                   )
                 }
                 type="button"
+                variant="secondary"
               >
                 {ptBR.conversations.resumeAi}
-              </button>
+              </Button>
             </>
           ) : null}
           <div className="relative">
@@ -938,11 +940,11 @@ export function ConversationThread({
               aria-expanded={headerMenuOpen}
               aria-haspopup="menu"
               aria-label="Mais ações da conversa"
-              className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-faixa"
+              className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-fundo hover:text-marinho focus-visible:outline-none focus-visible:shadow-focus"
               onClick={() => setHeaderMenuOpen((open) => !open)}
               type="button"
             >
-              <MoreVertical aria-hidden="true" size={17} />
+              <MoreVertical aria-hidden="true" size={20} />
             </button>
             {headerMenuOpen ? (
               <div
@@ -1006,8 +1008,13 @@ export function ConversationThread({
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
+          aria-hidden="true"
+          className="conversation-doodles pointer-events-none absolute inset-0 bg-marinho/7"
+          data-slot="conversation-pattern"
+        />
+        <div
           aria-label="Mensagens"
-          className="relative min-h-0 flex-1 overflow-y-auto px-5 py-3"
+          className="relative min-h-0 flex-1 overflow-y-auto px-10 py-3"
           data-layout-scroll
           onScroll={(event) => {
             const element = event.currentTarget;
@@ -1058,7 +1065,7 @@ export function ConversationThread({
                   <div key={message.id}>
                     {showDay ? <DaySeparator label={day} /> : null}
                     <div className="flex justify-center py-1">
-                      <p className="max-w-message-bubble rounded-full bg-faixa px-3 py-1.5 text-center text-size-caption text-texto2">
+                      <p className="max-w-full rounded-control bg-faixa/70 px-2.5 py-1 text-center text-size-caption font-medium text-texto2">
                         {message.body}
                       </p>
                     </div>
@@ -1092,27 +1099,31 @@ export function ConversationThread({
                       className={`group relative max-w-message-outgoing ${
                         sticker
                           ? 'bg-transparent p-0'
-                          : `rounded-xl px-3 py-2.5 ${
-                              outgoing
-                                ? 'bg-faixa text-marinho'
-                                : 'border border-fio bg-branco text-marinho'
+                          : `rounded-bubble px-3 py-2 text-marinho ${
+                              outgoing ? 'bg-faixa' : 'bg-branco'
                             }`
                       }`}
                     >
                       {label ? (
-                        <p className="mb-1 text-meta font-medium text-texto2">
+                        <p className="mb-1 text-size-caption font-semibold text-texto2">
                           {label}
                         </p>
                       ) : null}
                       {canEdit && editingMessageId !== message.id ? (
-                        <div className="relative mb-1 flex justify-end opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <div
+                          className={`absolute right-1 top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${
+                            messageMenuId === message.id ? 'opacity-100' : ''
+                          }`}
+                        >
                           <button
                             aria-expanded={messageMenuId === message.id}
                             aria-haspopup="menu"
                             aria-label={
                               ptBR.conversations.message.messageActions
                             }
-                            className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-branco/70"
+                            className={`inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:text-marinho ${
+                              outgoing ? 'bg-faixa' : 'bg-branco'
+                            }`}
                             onClick={() =>
                               setMessageMenuId((openId) =>
                                 openId === message.id ? null : message.id,
@@ -1252,7 +1263,7 @@ export function ConversationThread({
                           {message.caption}
                         </p>
                       ) : null}
-                      <div className="mt-1 flex items-center justify-end gap-1.5 text-meta text-texto2">
+                      <div className="mt-1 flex items-center gap-1 text-meta text-texto2">
                         {message.edited_at ? (
                           <span
                             title={new Intl.DateTimeFormat('pt-BR', {

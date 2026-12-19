@@ -122,7 +122,7 @@ export function ConversationList({
   }
 
   return (
-    <ul aria-label="Lista de conversas" className="divide-y divide-fio">
+    <ul aria-label="Lista de conversas">
       {rows.map((conversation) => {
         const name = contactName(conversation);
         const selected = conversation.id === selectedId;
@@ -139,19 +139,17 @@ export function ConversationList({
         const PreviewIcon = preview.icon ? previewIcons[preview.icon] : null;
 
         return (
-          <li key={conversation.id}>
+          <li className="border-b border-fio" key={conversation.id}>
             <Link
               aria-current={selected ? 'page' : undefined}
-              className={`flex min-w-0 gap-3 border-l-2 px-3 py-3 transition-colors ${
-                selected
-                  ? 'border-l-marinho bg-faixa'
-                  : 'border-l-transparent bg-branco hover:bg-fundo'
+              className={`flex min-w-0 items-start gap-3 px-4 py-3 transition-colors ${
+                selected ? 'bg-faixa' : 'bg-branco hover:bg-fundo'
               }`}
               href={conversationHref(conversation.id)}
             >
               <Avatar
                 aria-hidden="true"
-                className="mt-0.5 text-size-label"
+                className="text-size-label"
                 name={name}
                 size={40}
               />
@@ -194,14 +192,14 @@ export function ConversationList({
                   ) : null}
                 </div>
                 {conversation.contact?.stage?.name || aiAttending ? (
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     {conversation.contact?.stage?.name ? (
                       <Tag className="max-w-tag-max-width truncate">
                         {conversation.contact.stage.name}
                       </Tag>
                     ) : null}
                     {aiAttending ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-meta">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-size-caption font-medium text-texto2">
                         <Bot aria-hidden="true" size={14} strokeWidth={2} />
                         {ptBR.conversations.aiAttending}
                       </span>

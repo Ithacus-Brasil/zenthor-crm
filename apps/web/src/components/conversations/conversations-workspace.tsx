@@ -1680,14 +1680,12 @@ export function ConversationsWorkspace({
         aria-label={ptBR.conversations.title}
         className="flex h-full min-h-0 min-w-0 flex-col border-r border-fio bg-branco"
       >
-        <header className="shrink-0 px-4 pb-2 pt-5">
-          <h1 className="text-page-title">{ptBR.conversations.title}</h1>
-        </header>
         <ConversationFiltersToolbar
           filters={filters}
           otherUnreadCount={otherUnreadCount}
           profiles={profiles}
           stages={stages}
+          title={ptBR.conversations.title}
           unreadCount={unreadCount}
         />
         {loadError ? (
@@ -1774,12 +1772,19 @@ export function ConversationsWorkspace({
             taskDraft={assistedTask}
           />
         ) : (
-          <EmptyState
-            className="h-full bg-fundo"
-            description={ptBR.conversations.selectConversationDescription}
-            icon={MessageSquare}
-            title={ptBR.conversations.selectConversation}
-          />
+          <div className="relative h-full bg-fundo">
+            <div
+              aria-hidden="true"
+              className="conversation-doodles pointer-events-none absolute inset-0 bg-marinho/7"
+              data-slot="conversation-pattern"
+            />
+            <EmptyState
+              className="relative h-full"
+              description={ptBR.conversations.selectConversationDescription}
+              icon={MessageSquare}
+              title={ptBR.conversations.selectConversation}
+            />
+          </div>
         )}
         {messageLoadError ? (
           <p className="sr-only" role="alert">

@@ -1,12 +1,15 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { Search, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Tooltip } from '@/components/ui/tooltip';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { cn } from '@/lib/utils';
 import {
   conversationFilterHref,
   type ConversationFilters,
@@ -20,6 +23,7 @@ type AdditionalFilter = 'responsavel' | 'etapa' | 'origem';
 type FilterOption = { value: string; label: string };
 
 type ConversationFiltersProps = {
+  title?: ReactNode;
   filters: ConversationFilters;
   unreadCount: number;
   otherUnreadCount: number;
@@ -28,6 +32,7 @@ type ConversationFiltersProps = {
 };
 
 export function ConversationFiltersToolbar({
+  title,
   filters,
   unreadCount,
   otherUnreadCount,
@@ -191,18 +196,26 @@ export function ConversationFiltersToolbar({
 
   const filterMenu = (
     <div className="relative shrink-0">
-      <button
-        aria-expanded={isOpen}
-        aria-haspopup="dialog"
-        className="inline-flex h-8 items-center text-size-caption font-medium text-marinho hover:underline"
-        onClick={() => {
-          setIsOpen((open) => !open);
-          setSelectedFilter(null);
-        }}
-        type="button"
-      >
-        {ptBR.conversations.addFilter}
-      </button>
+      <Tooltip content={ptBR.conversations.moreFilters}>
+        <Button
+          aria-expanded={isOpen}
+          aria-haspopup="dialog"
+          aria-label={ptBR.conversations.moreFilters}
+          className={cn(
+            'size-10 p-0 text-texto2 hover:text-marinho',
+            (isOpen || activeFilters.length > 0) &&
+              'border-marinho text-marinho',
+          )}
+          onClick={() => {
+            setIsOpen((open) => !open);
+            setSelectedFilter(null);
+          }}
+          type="button"
+          variant="secondary"
+        >
+          <SlidersHorizontal aria-hidden="true" size={16} />
+        </Button>
+      </Tooltip>
       {isOpen ? (
         <>
           <button
@@ -213,7 +226,7 @@ export function ConversationFiltersToolbar({
           />
           <div
             aria-label={ptBR.conversations.addFilter}
-            className="absolute left-0 top-full z-50 mt-2 w-72 max-w-viewport-inset rounded-card border border-fio bg-branco p-2 shadow-floating"
+            className="absolute right-0 top-full z-50 mt-2 w-72 max-w-viewport-inset rounded-card border border-fio bg-branco p-2 shadow-floating"
             onKeyDown={(event) => {
               if (event.key === 'Escape') setIsOpen(false);
             }}
@@ -266,57 +279,69 @@ export function ConversationFiltersToolbar({
     </div>
   );
 
-  return (
-    <div className="space-y-2 border-b border-fio px-3 py-3">
-      <SegmentedControl
-        aria-label={ptBR.conversations.inboxFilterLabel}
-        className="w-full justify-center"
-        onValueChange={(value) => setInbox(value as 'sales' | 'other')}
-        options={[
-          { value: 'sales', label: ptBR.conversations.inboxSales },
-          {
-            value: 'other',
-            label:
-              otherUnreadCount > 0
-                ? `${ptBR.conversations.inboxOther} · ${otherUnreadCount}`
-                : ptBR.conversations.inboxOther,
-          },
-        ]}
-        value={filters.inbox ?? 'sales'}
-      />
-      <form className="relative" onSubmit={applySearch}>
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
-          size={16}
-        />
-        <Input
-          aria-label={ptBR.conversations.search}
-          className="h-9 bg-branco pl-9 text-size-label"
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={ptBR.conversations.search}
-          type="search"
-          value={search}
-        />
-      </form>
+  const chipClassName =
+    'h-7 min-h-7 shrink-0 px-2.5 py-0 text-size-caption font-medium';
 
-      <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 pb-0.5">
+  return (
+    <div className="shrink-0 border-b border-fio">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
+        {title ? (
+          <h1 className="text-page-title text-marinho">{title}</h1>
+        ) : null}
+        <SegmentedControl
+          aria-label={ptBR.conversations.inboxFilterLabel}
+          className="ml-auto"
+          onValueChange={(value) => setInbox(value as 'sales' | 'other')}
+          options={[
+            { value: 'sales', label: ptBR.conversations.inboxSales },
+            {
+              value: 'other',
+              label:
+                otherUnreadCount > 0
+                  ? `${ptBR.conversations.inboxOther} · ${otherUnreadCount}`
+                  : ptBR.conversations.inboxOther,
+            },
+          ]}
+          value={filters.inbox ?? 'sales'}
+        />
+      </div>
+
+      <div className="flex items-center gap-2 px-4">
+        <form className="relative min-w-0 flex-1" onSubmit={applySearch}>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto2"
+            size={16}
+          />
+          <Input
+            aria-label={ptBR.conversations.search}
+            className="pl-9 text-size-label"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={ptBR.conversations.search}
+            type="search"
+            value={search}
+          />
+        </form>
+        {filterMenu}
+      </div>
+
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-4 py-3">
         <Chip
-          className="h-8 shrink-0 px-2 text-size-caption"
+          className={chipClassName}
           onClick={() => setFocus('all')}
           selected={filters.f === 'all'}
         >
           {ptBR.conversations.all}
         </Chip>
         <Chip
-          className="h-8 shrink-0 px-2 text-size-caption"
+          className={chipClassName}
           onClick={() => setFocus('unread')}
           selected={filters.f === 'unread'}
         >
           {ptBR.conversations.unread} · {unreadCount}
         </Chip>
         <Chip
-          className="h-8 shrink-0 px-2 text-size-caption"
+          className={chipClassName}
           onClick={() => setFocus('mine')}
           selected={filters.f === 'mine'}
         >
@@ -324,30 +349,31 @@ export function ConversationFiltersToolbar({
         </Chip>
         {filters.inbox !== 'other' ? (
           <Chip
-            className="h-8 shrink-0 px-2 text-size-caption"
+            className={chipClassName}
             onClick={() => setFocus('ai')}
             selected={filters.f === 'ai'}
           >
             {ptBR.conversations.aiAttending}
           </Chip>
         ) : null}
-        {filterMenu}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {activeFilters.map(({ key, label }) => (
-          <button
-            aria-label={`${ptBR.conversations.removeFilter} ${label}`}
-            className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-fio bg-branco px-2 text-size-caption font-medium text-marinho hover:bg-faixa"
-            key={key}
-            onClick={() => removeFilter(key)}
-            type="button"
-          >
-            <span className="truncate">{label}</span>
-            <X aria-hidden="true" className="shrink-0" size={13} />
-          </button>
-        ))}
-      </div>
+      {activeFilters.length > 0 ? (
+        <div className="-mt-1 flex min-w-0 flex-wrap items-center gap-1.5 px-4 pb-3">
+          {activeFilters.map(({ key, label }) => (
+            <button
+              aria-label={`${ptBR.conversations.removeFilter} ${label}`}
+              className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-fio bg-fundo px-2.5 text-size-caption font-medium text-marinho hover:bg-faixa"
+              key={key}
+              onClick={() => removeFilter(key)}
+              type="button"
+            >
+              <span className="truncate">{label}</span>
+              <X aria-hidden="true" className="shrink-0" size={14} />
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

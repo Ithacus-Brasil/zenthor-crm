@@ -27,6 +27,8 @@ import NextImage from 'next/image';
 import { Button } from '@/components/ui/button';
 import { InfoStrip } from '@/components/ui/modal';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip } from '@/components/ui/tooltip';
+import { ComposerIconButton } from '@/components/conversations/composer-icon-button';
 import { InventoryGalleryPicker } from '@/components/conversations/inventory-gallery-picker';
 import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import {
@@ -461,6 +463,10 @@ export const MessageComposer = forwardRef<
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!value.trim()) {
+      textareaRef.current?.focus();
+      return;
+    }
     void submitMessage();
   }
 
@@ -642,7 +648,7 @@ export const MessageComposer = forwardRef<
   }
 
   return (
-    <div className="relative shrink-0 border-t border-fio bg-branco">
+    <div className="relative shrink-0 bg-branco">
       {taskTitle && !taskOptedOut ? (
         <div className="px-4 pt-3">
           <InfoStrip>
@@ -884,7 +890,7 @@ export const MessageComposer = forwardRef<
         </div>
       ) : (
         <form
-          className="flex items-end gap-2 px-4 py-3"
+          className="flex items-end gap-2 py-3 pl-3.5 pr-5"
           onSubmit={handleSubmit}
         >
           <input
@@ -899,40 +905,36 @@ export const MessageComposer = forwardRef<
             ref={fileInputRef}
             type="file"
           />
-          <Button
-            aria-expanded={quickReplyPopover.open}
-            aria-label={ptBR.conversations.quickReplies.open}
-            className={`size-10 shrink-0 rounded-full p-0 ${
-              quickReplyPopover.open ? 'bg-faixa' : ''
-            }`}
-            disabled={disabled}
-            onClick={openQuickReplies}
-            iconOnly={Zap}
-            type="button"
-            variant="ghost"
-          />
-          <Button
-            aria-label={ptBR.conversations.message.attach}
-            className="size-10 shrink-0 rounded-full p-0"
-            disabled={disabled || sendingMedia}
-            onClick={() => fileInputRef.current?.click()}
-            iconOnly={Paperclip}
-            type="button"
-            variant="ghost"
-          />
-          <InventoryGalleryPicker
-            disabled={disabled}
-            onSend={onSendGallery}
-            onOpenChange={(open) => {
-              setGalleryOpen(open);
-              if (open) closeQuickReplies();
-            }}
-            onToast={showToast}
-            open={galleryOpen}
-          />
-          <Textarea
+          <div className="flex h-10 shrink-0 items-center gap-0.5">
+            <ComposerIconButton
+              active={quickReplyPopover.open}
+              aria-expanded={quickReplyPopover.open}
+              disabled={disabled}
+              icon={Zap}
+              label={ptBR.conversations.quickReplies.open}
+              onClick={openQuickReplies}
+            />
+            <ComposerIconButton
+              disabled={disabled || sendingMedia}
+              icon={Paperclip}
+              label={ptBR.conversations.message.attach}
+              onClick={() => fileInputRef.current?.click()}
+            />
+            <InventoryGalleryPicker
+              disabled={disabled}
+              onSend={onSendGallery}
+              onOpenChange={(open) => {
+                setGalleryOpen(open);
+                if (open) closeQuickReplies();
+              }}
+              onToast={showToast}
+              open={galleryOpen}
+            />
+          </div>
+          <textarea
             aria-label={ptBR.conversations.message.placeholder}
-            className="max-h-32 min-h-10 resize-none rounded-2xl bg-branco px-4 py-2.5 text-size-body"
+            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-3xl border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
+            data-slot="textarea"
             disabled={disabled || sendingText}
             onChange={(event) => {
               const nextValue = event.target.value;
@@ -1022,25 +1024,24 @@ export const MessageComposer = forwardRef<
             rows={1}
             value={value}
           />
-          {value.trim() ? (
+          <div className="flex h-10 shrink-0 items-center">
+            <ComposerIconButton
+              disabled={disabled || sendingVoice}
+              icon={Mic}
+              label={ptBR.conversations.message.recordAudio}
+              onClick={() => void startRecording()}
+            />
+          </div>
+          <Tooltip content={ptBR.conversations.message.send}>
             <Button
               aria-label={ptBR.conversations.message.send}
               className="size-10 shrink-0 rounded-full p-0"
               disabled={disabled || sendingText}
-              iconOnly={Send}
               type="submit"
-            />
-          ) : (
-            <Button
-              aria-label={ptBR.conversations.message.recordAudio}
-              className="size-10 shrink-0 rounded-full p-0"
-              disabled={disabled || sendingVoice}
-              onClick={() => void startRecording()}
-              iconOnly={Mic}
-              type="button"
-              variant="ghost"
-            />
-          )}
+            >
+              <Send aria-hidden="true" size={18} />
+            </Button>
+          </Tooltip>
         </form>
       )}
     </div>

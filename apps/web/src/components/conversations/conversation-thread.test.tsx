@@ -786,7 +786,7 @@ describe('ConversationThread media', () => {
     ).not.toBeNull();
     expect(
       container.querySelectorAll('[aria-hidden="true"] span'),
-    ).toHaveLength(28);
+    ).toHaveLength(16);
     expect(container.querySelector('audio')?.getAttribute('src')).toBe(
       'https://storage.local/signed-audio',
     );
