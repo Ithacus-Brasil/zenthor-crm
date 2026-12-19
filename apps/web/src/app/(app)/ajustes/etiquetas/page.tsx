@@ -20,8 +20,9 @@ export default async function TagsPage() {
     .order('name');
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.tags.description}
         title={ptBR.settings.tags.title}
       />

@@ -83,6 +83,10 @@ function StageRow({
     id: stage.id,
   });
 
+  const canToggleActive = !stage.system_kind || !stage.active;
+  const canDelete = !stage.system_kind;
+  const hasActions = canToggleActive || canDelete;
+
   function saveName(value: string) {
     const formData = new FormData();
     formData.set('name', value);
@@ -177,27 +181,31 @@ function StageRow({
         </div>
         {editable ? (
           <div className="flex w-8 shrink-0 justify-end">
-            <DropdownMenu
-              label={ptBR.settings.listActions.actionsFor(stage.name)}
-              trigger={<MoreHorizontal aria-hidden="true" size={16} />}
-              triggerRef={triggerRef}
-            >
-              {(!stage.system_kind || !stage.active) && (
-                <DropdownMenuItem onClick={updateActive}>
-                  {stage.active
-                    ? ptBR.settings.listActions.deactivate
-                    : ptBR.settings.listActions.activate}
-                </DropdownMenuItem>
-              )}
-              {!stage.system_kind ? (
-                <DropdownMenuItem
-                  destructive
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  {ptBR.settings.listActions.delete}
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenu>
+            {/* Active system stages have no available action, so they get
+                no menu instead of an empty one. */}
+            {hasActions ? (
+              <DropdownMenu
+                label={ptBR.settings.listActions.actionsFor(stage.name)}
+                trigger={<MoreHorizontal aria-hidden="true" size={16} />}
+                triggerRef={triggerRef}
+              >
+                {canToggleActive ? (
+                  <DropdownMenuItem onClick={updateActive}>
+                    {stage.active
+                      ? ptBR.settings.listActions.deactivate
+                      : ptBR.settings.listActions.activate}
+                  </DropdownMenuItem>
+                ) : null}
+                {canDelete ? (
+                  <DropdownMenuItem
+                    destructive
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    {ptBR.settings.listActions.delete}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenu>
+            ) : null}
           </div>
         ) : null}
       </li>
@@ -213,7 +221,7 @@ function StageRow({
           subtitle={`${stage.name} será excluída.`}
           title={ptBR.settings.pipeline.deleteTitle}
         >
-          <p className="text-body text-texto">
+          <p className="text-body text-marinho">
             {ptBR.settings.pipeline.deleteConfirm}
           </p>
         </Modal>
@@ -425,7 +433,7 @@ export function PipelineSettings({
   const salesStages = stages.filter((stage) => stage.phase === 'sales');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <AutoLostDaysCard
         autoLostDays={autoLostDays}
         editable={canEditSettings}

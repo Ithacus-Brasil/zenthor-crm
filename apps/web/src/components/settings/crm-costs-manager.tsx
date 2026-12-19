@@ -1,6 +1,6 @@
 'use client';
 
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { formatCurrencyBRL, parseBRL } from '@zenthor/core';
@@ -19,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import {
@@ -244,8 +245,8 @@ export function CrmCostsManager({
   }
 
   return (
-    <div className="space-y-6">
-      <Card className="rounded-card border-fio bg-branco">
+    <div className="space-y-4">
+      <Card>
         <CardHeader>
           <CardTitle>{ptBR.settings.costs.quoteAndLimit}</CardTitle>
           <CardDescription>
@@ -301,28 +302,37 @@ export function CrmCostsManager({
         </CardContent>
       </Card>
 
-      <Card className="rounded-card border-fio bg-branco">
+      <Card>
         <CardHeader className="flex-row items-center justify-between gap-3">
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <CardTitle>{ptBR.settings.costs.fixedTitle}</CardTitle>
             <CardDescription>
               {ptBR.settings.costs.fixedDescription}
             </CardDescription>
           </div>
-          <Button onClick={openCreateDialog} type="button" iconLeft={Plus}>
+          <Button
+            iconLeft={Plus}
+            onClick={openCreateDialog}
+            type="button"
+            variant="secondary"
+          >
             {ptBR.settings.costs.addFixedCost}
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
           {fixedCosts.length === 0 ? (
-            <p className="text-size-label text-texto2">
-              {ptBR.settings.costs.noFixedCosts}
-            </p>
+            <EmptyState
+              className="rounded-card border border-fio"
+              description={ptBR.settings.costs.noFixedCostsDescription}
+              icon={ReceiptText}
+              size="compact"
+              title={ptBR.settings.costs.noFixedCosts}
+            />
           ) : (
             <ul className="divide-y divide-fio rounded-card border border-fio">
               {fixedCosts.map((cost) => (
                 <li
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  className="flex min-h-13 flex-wrap items-center justify-between gap-3 px-4 py-2"
                   key={cost.id}
                 >
                   <div className="min-w-0">
@@ -344,7 +354,7 @@ export function CrmCostsManager({
                     />
                     <Button
                       aria-label={`${ptBR.settings.costs.delete} ${cost.name}`}
-                      className="size-8 p-0 text-alerta"
+                      className="size-8 p-0 text-alerta hover:bg-alerta-fundo active:bg-alerta-fundo-active"
                       onClick={() => {
                         setDeletingCost(cost);
                       }}
@@ -376,6 +386,7 @@ export function CrmCostsManager({
         cancelLabel={ptBR.settings.costs.cancel}
         confirmDisabled={deletePending}
         confirmLabel={ptBR.settings.costs.confirmDelete}
+        confirmVariant="destructive-solid"
         onConfirm={deleteCost}
         onOpenChange={(open) => {
           if (!open) {

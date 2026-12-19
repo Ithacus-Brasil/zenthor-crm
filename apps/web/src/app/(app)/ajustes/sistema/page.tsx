@@ -32,8 +32,9 @@ export default async function SystemSettingsPage() {
       : null;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.system.description}
         title={ptBR.settings.system.title}
       />

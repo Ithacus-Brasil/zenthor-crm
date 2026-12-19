@@ -514,7 +514,8 @@ export const ptBR = {
     },
     whatsapp: {
       title: 'WhatsApp',
-      description: 'Gerencie a conexão do WhatsApp com o CRM.',
+      description:
+        'O número da loja conectado ao CRM pelo QR code, como o WhatsApp Web.',
       phone: 'Telefone conectado',
       noPhone: 'Nenhum telefone conectado.',
       lastConnected: 'Última conexão',
@@ -750,7 +751,9 @@ export const ptBR = {
       fixedTitle: 'Custos fixos mensais',
       fixedDescription:
         'Cadastre despesas recorrentes incluídas no total mensal do CRM.',
-      noFixedCosts: 'Nenhum custo fixo cadastrado.',
+      noFixedCosts: 'Nenhum custo fixo cadastrado',
+      noFixedCostsDescription:
+        'Use “Adicionar custo” para cadastrar o primeiro.',
       addFixedCost: 'Adicionar custo',
       fixedCostDescription:
         'Informe o nome, o valor mensal e a moeda do custo.',
@@ -800,7 +803,8 @@ export const ptBR = {
       deleteError: 'Não foi possível excluir a etiqueta.',
       duplicate: 'Já existe uma etiqueta com este nome.',
       noPermission: 'Você não tem permissão para alterar as etiquetas.',
-      noTags: 'Nenhuma etiqueta cadastrada.',
+      noTags: 'Nenhuma etiqueta ainda',
+      noTagsDescription: 'Crie a primeira para começar a marcar os contatos.',
     },
     quickReplies: {
       title: 'Respostas rápidas',
@@ -814,7 +818,9 @@ export const ptBR = {
       actions: 'Ações',
       edit: 'Editar',
       delete: 'Excluir',
-      noReplies: 'Nenhuma resposta rápida ainda.',
+      noReplies: 'Nenhuma resposta rápida ainda',
+      noRepliesDescription:
+        'Crie atalhos para a equipe inserir mensagens prontas digitando / na conversa.',
       loadError: 'Não foi possível carregar as respostas rápidas.',
       noPermission: 'Você não tem permissão para alterar as respostas rápidas.',
       duplicateShortcut: 'Já existe uma resposta com esse atalho',
@@ -985,7 +991,8 @@ export const ptBR = {
       holidayDescription: 'Descrição',
       addHoliday: 'Adicionar feriado',
       removeHoliday: 'Remover feriado',
-      noHolidays: 'Nenhum feriado cadastrado.',
+      noHolidays: 'Nenhum feriado cadastrado',
+      noHolidaysDescription: 'Os feriados cadastrados aparecem aqui.',
       holidayAdded: 'Feriado adicionado.',
       holidayRemoved: 'Feriado removido.',
       holidayError: 'Não foi possível atualizar os feriados.',

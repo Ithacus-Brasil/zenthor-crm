@@ -55,7 +55,7 @@ export default async function AutomatedMessagesPage() {
     settingsResult.error || automationResult.error || storeResult.error;
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {hasError ? (
         <p
           className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-size-label text-alerta"

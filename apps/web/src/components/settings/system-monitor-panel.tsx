@@ -142,7 +142,7 @@ export function SystemMonitorPanel({ status }: { status: SystemStatus }) {
   const numberFormatter = new Intl.NumberFormat('pt-BR');
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {activeAlerts.length > 0 ? (
         <section
           aria-label={ptBR.settings.system.activeAlerts}

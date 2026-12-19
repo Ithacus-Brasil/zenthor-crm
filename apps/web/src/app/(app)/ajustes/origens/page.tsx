@@ -21,8 +21,9 @@ export default async function SourcesPage() {
     .order('label');
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        className="mb-4"
         subtitle={ptBR.settings.sources.description}
         title={ptBR.settings.sources.title}
       />

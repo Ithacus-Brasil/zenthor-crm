@@ -3,13 +3,7 @@
 import { useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontal } from 'lucide-react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { InlineAddRow } from '@/components/settings/inline-add-row';
 import { InlineEditInput } from '@/components/settings/inline-edit-input';
@@ -115,11 +109,11 @@ function SourceGroup({
   sources: SourceDetail[];
 }) {
   return (
-    <section>
-      <div className="px-6 pb-2 pt-4">
+    <section className="border-t border-fio first:border-t-0">
+      <div className="px-6 pb-3 pt-4">
         <Tag>{label}</Tag>
       </div>
-      <ul className="divide-y divide-fio border-y border-fio">
+      <ul className="divide-y divide-fio border-t border-fio">
         {sources.map((source) => (
           <SourceDetailRow
             editable={editable}
@@ -134,7 +128,7 @@ function SourceGroup({
         ) : null}
       </ul>
       {editable ? (
-        <div className="px-6 py-2">
+        <div className="border-t border-fio px-6 py-2">
           <InlineAddRow
             addLabel={ptBR.settings.sources.add}
             errorMessage={ptBR.settings.sources.addError}
@@ -167,23 +161,17 @@ export function SourcesForm({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{ptBR.settings.sources.title}</CardTitle>
-        <CardDescription>{ptBR.settings.sources.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        {groups.map((group) => (
-          <SourceGroup
-            editable={editable}
-            key={group.sourceType}
-            label={group.label}
-            sourceType={group.sourceType}
-            sources={sources.filter(
-              (source) => source.source_type === group.sourceType,
-            )}
-          />
-        ))}
-      </CardContent>
+      {groups.map((group) => (
+        <SourceGroup
+          editable={editable}
+          key={group.sourceType}
+          label={group.label}
+          sourceType={group.sourceType}
+          sources={sources.filter(
+            (source) => source.source_type === group.sourceType,
+          )}
+        />
+      ))}
     </Card>
   );
 }

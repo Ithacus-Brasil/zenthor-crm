@@ -84,7 +84,7 @@ function DemoDataCard({ counts, loadError }: DemoDataCardProps) {
                   {numberFormatter.format(counts.total)}
                 </span>
               </div>
-              <dl className="grid gap-2 sm:grid-cols-2">
+              <dl className="grid gap-x-10 gap-y-2 sm:grid-cols-2">
                 {demoDataTableKeys.map((table) => (
                   <div
                     className="flex items-center justify-between gap-3 text-body"

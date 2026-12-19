@@ -380,24 +380,26 @@ export function WhatsappConnection({
     (!qrIsCurrent || !qrDataUrl);
 
   return (
-    <section className="rounded-card border border-fio bg-branco px-5 py-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-fundo text-marinho">
-          <Smartphone aria-hidden="true" size={20} />
+    <section className="rounded-card border border-fio bg-branco px-6 py-5">
+      <div className="flex flex-wrap items-center gap-3.5">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-fundo text-marinho">
+          <Smartphone aria-hidden="true" size={22} />
         </span>
         <div className="min-w-0 space-y-1">
-          <p className="flex items-center gap-2 text-section-title text-marinho">
+          <p className="flex items-center gap-2 text-size-emphasis font-semibold text-marinho">
             <span
               aria-hidden="true"
-              className={`size-2 rounded-full ${toneDotClasses[statusTone]}`}
+              className={`size-2 shrink-0 rounded-full ${toneDotClasses[statusTone]}`}
             />
             {statusText}
           </p>
-          <p className="text-meta">
-            {channelLabel} · {phone ? formatPhoneBR(phone) : '—'} · WhatsApp
+          <p className="text-section-subtitle">
+            {[channelLabel, phone ? formatPhoneBR(phone) : null, 'WhatsApp']
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
           {status === 'connected' && (canManage || preview) ? (
             <>
               <Button
@@ -428,7 +430,7 @@ export function WhatsappConnection({
       </div>
 
       {lastError ? (
-        <p className="mt-4 rounded-control border border-alerta-borda bg-alerta-fundo p-3 text-label text-alerta">
+        <p className="mt-4 rounded-control border border-alerta-borda bg-alerta-fundo px-3 py-2 text-card-body text-alerta">
           <span className="font-medium">
             {ptBR.settings.whatsapp.lastError}:{' '}
           </span>
@@ -437,8 +439,8 @@ export function WhatsappConnection({
       ) : null}
 
       {showQrPanel ? (
-        <div className="mt-4 grid gap-5 border-t border-fio pt-4 sm:grid-cols-2">
-          <div className="flex flex-col items-center gap-2">
+        <div className="mt-5 flex flex-wrap items-start gap-8 border-t border-fio pt-5">
+          <div className="flex shrink-0 flex-col items-center gap-2">
             <div className="flex size-60 items-center justify-center overflow-hidden rounded-control border border-fio bg-branco">
               {qrIsCurrent && qrDataUrl ? (
                 <Image
@@ -463,8 +465,8 @@ export function WhatsappConnection({
               </p>
             ) : null}
           </div>
-          <div className="flex flex-col items-start">
-            <ol className="list-decimal space-y-2 pl-5 text-label text-marinho">
+          <div className="flex min-w-0 flex-1 flex-col items-start pt-1">
+            <ol className="list-decimal space-y-2 pl-5 text-card-body text-marinho">
               {ptBR.settings.whatsapp.qrSteps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -510,6 +512,7 @@ export function WhatsappConnection({
               </div>
             ) : !qrIsCurrent && requestStartedAt === null ? (
               <Button
+                className="mt-4"
                 disabled={!canManage || preview}
                 onClick={() => void requestQr()}
                 type="button"

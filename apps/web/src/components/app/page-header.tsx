@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 type Crumb = {
   label: string;
@@ -9,6 +10,7 @@ type Crumb = {
 type PageHeaderProps = {
   actions?: ReactNode;
   breadcrumbs?: Crumb[];
+  className?: string;
   subtitle?: string;
   title: ReactNode;
 };
@@ -16,11 +18,12 @@ type PageHeaderProps = {
 export function PageHeader({
   actions,
   breadcrumbs,
+  className,
   subtitle,
   title,
 }: PageHeaderProps) {
   return (
-    <header className="mb-6">
+    <header className={cn('mb-6', className)}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label="Trilha" className="mb-2">
           <ol className="flex flex-wrap items-center gap-2 text-section-subtitle">

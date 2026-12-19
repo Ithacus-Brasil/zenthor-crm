@@ -88,8 +88,7 @@ afterEach(() => {
 });
 
 describe('PipelineSettings sortable stages', () => {
-  it('does not offer deactivation or deletion for an active system stage', async () => {
-    const user = userEvent.setup();
+  it('does not offer deactivation or deletion for an active system stage', () => {
     render(
       <PipelineSettings
         autoLostDays={7}
@@ -99,10 +98,9 @@ describe('PipelineSettings sortable stages', () => {
       />,
     );
 
-    await user.click(
-      screen.getByRole('button', { name: 'Ações para Novo lead' }),
-    );
-
+    expect(
+      screen.queryByRole('button', { name: 'Ações para Novo lead' }),
+    ).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Desativar' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
   });
