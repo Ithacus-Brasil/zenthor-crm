@@ -282,6 +282,52 @@ describe('DashboardPanel', () => {
     );
   });
 
+  it('tags the header only while demo data is included', () => {
+    const { rerender } = render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData()}
+      />,
+    );
+
+    expect(screen.queryByText(ptBR.dashboard.demoTag)).toBeNull();
+
+    rerender(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({}, { hasDemoData: true })}
+      />,
+    );
+    expect(screen.getByText(ptBR.dashboard.demoTag)).toBeTruthy();
+
+    rerender(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({}, { hasDemoData: true, includeDemo: false })}
+      />,
+    );
+    expect(screen.queryByText(ptBR.dashboard.demoTag)).toBeNull();
+  });
+
+  it('links the loss reasons card to the recovery list', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData()}
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole('link', { name: ptBR.dashboard.losses.openRecovery })
+        .getAttribute('href'),
+    ).toBe('/contatos?etapa=00000000-0000-4000-8000-000000000401');
+  });
+
   it('renders the admin CRM costs card with design-case values', () => {
     const data = {
       ...dashboardData(),
@@ -301,7 +347,7 @@ describe('DashboardPanel', () => {
     expect(costTitle.className).toContain('text-size-card-subtitle');
     expect(screen.getByText('Só admin')).toBeTruthy();
     const costValue = screen.getByText(/≈ R\$\s*294/);
-    expect(costValue.className).toContain('text-kpi');
+    expect(costValue.className).toContain('text-size-cost-total');
     const periodLine = screen.getByText(
       /Previsto para dezembro\. Até agora: ≈ R\$\s*246/,
     );
@@ -316,7 +362,7 @@ describe('DashboardPanel', () => {
     expect(aiHeading.className).toContain('uppercase');
     const replyRow = screen.getByText('Respostas da IA · 143 conversas')
       .parentElement as HTMLElement;
-    expect(replyRow.className).toContain('text-size-caption');
+    expect(replyRow.className).toContain('text-size-label');
     expect(screen.getByText('Respostas da IA · 143 conversas')).toBeTruthy();
     expect(screen.getByText('Transcrição de áudios · 290 min')).toBeTruthy();
     expect(within(replyRow).getByText(/US\$\s*4,82/).className).toContain(

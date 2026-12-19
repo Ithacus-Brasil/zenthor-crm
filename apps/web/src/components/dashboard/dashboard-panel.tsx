@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   crmCostSummary,
@@ -95,6 +97,29 @@ function sourceTypeLabel(sourceType: string | null) {
   return null;
 }
 
+function CardTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-size-card-subtitle font-semibold text-marinho">
+      {children}
+    </h2>
+  );
+}
+
+function CardEmptyState({
+  children,
+  message,
+}: {
+  children?: ReactNode;
+  message: string;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
+      <p className="max-w-xs text-size-label text-texto2">{message}</p>
+      {children}
+    </div>
+  );
+}
+
 function ForecastCard({
   canEditTarget,
   data,
@@ -144,13 +169,11 @@ function ForecastCard({
                 ].join(' ');
 
   return (
-    <Card className="min-h-dashboard-card-tall border-fio bg-branco p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          {ptBR.dashboard.forecast.title}
-        </h2>
-        <div className="flex items-center gap-2">
-          {target === null ? null : (
+    <Card className="flex min-h-dashboard-card-tall flex-col gap-3.5 px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <CardTitle>{ptBR.dashboard.forecast.title}</CardTitle>
+        {target === null ? null : (
+          <div className="flex items-center gap-2">
             <p className="text-meta">
               {isPastMonth
                 ? ptBR.dashboard.forecast.targetOnly(target)
@@ -159,36 +182,39 @@ function ForecastCard({
                     forecast.remainingDays,
                   )}
             </p>
-          )}
-          {target !== null && canEditTarget ? (
+            {canEditTarget ? (
+              <Button
+                className="-my-1.5"
+                onClick={onEditTarget}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                {ptBR.dashboard.forecast.editTarget}
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </div>
+      <p className="max-w-140 text-size-label text-texto2">
+        {ptBR.dashboard.forecast.description}
+      </p>
+      {target === null ? (
+        <CardEmptyState message={ptBR.dashboard.forecast.noTarget}>
+          {canEditTarget ? (
             <Button
               onClick={onEditTarget}
               size="sm"
               type="button"
-              variant="ghost"
+              variant="secondary"
             >
-              {ptBR.dashboard.forecast.editTarget}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      {target === null ? (
-        <div className="flex min-h-dashboard-chart-short flex-col items-center justify-center gap-3 text-center">
-          <p className="max-w-md text-size-label text-texto2">
-            {ptBR.dashboard.forecast.noTarget}
-          </p>
-          {canEditTarget ? (
-            <Button onClick={onEditTarget} type="button" variant="secondary">
               {ptBR.dashboard.forecast.defineTarget}
             </Button>
           ) : null}
-        </div>
+        </CardEmptyState>
       ) : (
-        <div className="mt-3 space-y-3">
-          <p className="max-w-2xl text-meta">
-            {ptBR.dashboard.forecast.description}
-          </p>
-          <div className="space-y-3">
+        <>
+          <div className="space-y-3.5">
             {forecast.steps.map((step) => {
               const required = step.required;
               const barValue =
@@ -200,10 +226,16 @@ function ForecastCard({
                       : 0
                     : (step.current / required) * 100;
               const stepLabel = ptBR.dashboard.forecast.steps[step.key];
+              const rate =
+                step.rateToSale === null || step.key === 'sales'
+                  ? null
+                  : ptBR.dashboard.forecast.rateToSale(
+                      Math.round(step.rateToSale * 100),
+                    );
 
               return (
                 <div
-                  className="grid grid-cols-dashboard-sales-row items-center gap-x-2 gap-y-1 sm:grid-cols-dashboard-sales-row-wide sm:gap-3 xl:grid-cols-dashboard-sales-row-large"
+                  className="grid grid-cols-dashboard-funnel-row-compact items-center gap-x-3.5 gap-y-1 sm:grid-cols-dashboard-funnel-row"
                   key={step.key}
                 >
                   <span className="text-size-label font-medium text-marinho">
@@ -211,12 +243,12 @@ function ForecastCard({
                   </span>
                   <ProgressBar
                     aria-label={stepLabel}
-                    className="h-2 min-w-0"
+                    className="min-w-0"
                     label={stepLabel}
                     tone={step.key === 'sales' ? 'sales' : 'default'}
                     value={barValue}
                   />
-                  <span className="text-right text-size-caption font-semibold tabular-nums text-marinho">
+                  <span className="whitespace-nowrap text-size-label font-semibold tabular-nums text-marinho">
                     {ptBR.dashboard.forecast.progressCount(
                       formatCount(step.current),
                       required === null
@@ -224,23 +256,23 @@ function ForecastCard({
                         : formatCount(required),
                     )}
                   </span>
-                  <span className="col-start-2 col-span-2 text-right text-meta sm:col-start-4 sm:col-span-1">
-                    {step.rateToSale === null || step.key === 'sales'
-                      ? ''
-                      : ptBR.dashboard.forecast.rateToSale(
-                          Math.round(step.rateToSale * 100),
-                        )}
-                  </span>
+                  {rate ? (
+                    <span className="col-span-2 col-start-2 whitespace-nowrap text-right text-meta sm:col-span-1 sm:col-start-4">
+                      {rate}
+                    </span>
+                  ) : null}
                 </div>
               );
             })}
           </div>
           {summary ? (
-            <p className="rounded-control bg-faixa px-3 py-2.5 text-size-label text-marinho">
-              {summary}
-            </p>
+            <div className="rounded-control bg-faixa px-3.5 py-2.5">
+              <p className="max-w-150 text-size-label font-medium text-marinho">
+                {summary}
+              </p>
+            </div>
           ) : null}
-        </div>
+        </>
       )}
     </Card>
   );
@@ -251,16 +283,12 @@ function OriginsCard({ data }: { data: DashboardPageData }) {
   const largestCount = Math.max(0, ...rows.map(({ count }) => count));
 
   return (
-    <Card className="min-h-dashboard-card-tall border-fio bg-branco p-5">
-      <h2 className="text-size-card-subtitle font-semibold text-marinho">
-        {ptBR.dashboard.origins.title}
-      </h2>
+    <Card className="flex min-h-dashboard-card-tall flex-col gap-3 px-6 py-5">
+      <CardTitle>{ptBR.dashboard.origins.title}</CardTitle>
       {rows.length === 0 ? (
-        <p className="mt-4 text-size-label text-texto2">
-          {ptBR.dashboard.origins.empty}
-        </p>
+        <CardEmptyState message={ptBR.dashboard.origins.empty} />
       ) : (
-        <div className="mt-3 space-y-3">
+        <div className="space-y-3">
           {rows.map((row) => {
             const label =
               row.source_type !== null && row.source_detail_id === null
@@ -275,18 +303,19 @@ function OriginsCard({ data }: { data: DashboardPageData }) {
                 className="space-y-1.5"
                 key={`${row.source_type}:${row.source_detail_id}:${label}`}
               >
-                <div className="flex min-w-0 items-center gap-2 text-size-label">
-                  <span className="min-w-0 flex-1 truncate text-marinho">
+                <div className="flex min-w-0 items-center gap-1.5 text-size-label">
+                  <span className="min-w-0 truncate font-medium text-marinho">
                     {label}
                   </span>
-                  {typeLabel ? <Tag>{typeLabel}</Tag> : null}
-                  <span className="font-semibold tabular-nums text-marinho">
+                  {typeLabel ? (
+                    <Tag className="shrink-0">{typeLabel}</Tag>
+                  ) : null}
+                  <span className="ml-auto shrink-0 pl-2 font-semibold tabular-nums text-marinho">
                     {formatCount(row.count)}
                   </span>
                 </div>
                 <ProgressBar
                   aria-label={label}
-                  className="h-dashboard-chart-bar"
                   label={label}
                   value={
                     largestCount > 0 ? (row.count / largestCount) * 100 : 0
@@ -306,16 +335,12 @@ function LossesCard({ data }: { data: DashboardPageData }) {
   const largestCount = Math.max(0, ...rows.map(({ count }) => count));
 
   return (
-    <Card className="min-h-dashboard-card-short border-fio bg-branco p-5">
-      <h2 className="text-size-card-subtitle font-semibold text-marinho">
-        {ptBR.dashboard.losses.title}
-      </h2>
+    <Card className="flex min-h-dashboard-card-short flex-col gap-2.5 px-6 py-5">
+      <CardTitle>{ptBR.dashboard.losses.title}</CardTitle>
       {rows.length === 0 ? (
-        <p className="mt-4 text-size-label text-texto2">
-          {ptBR.dashboard.losses.empty}
-        </p>
+        <CardEmptyState message={ptBR.dashboard.losses.empty} />
       ) : (
-        <div className="mt-3 space-y-2.5">
+        <div className="space-y-2.5">
           {rows.map((row) => {
             const label = row.label ?? ptBR.dashboard.losses.noReason;
 
@@ -327,7 +352,7 @@ function LossesCard({ data }: { data: DashboardPageData }) {
                 <span className="min-w-0 text-marinho">{label}</span>
                 <ProgressBar
                   aria-label={label}
-                  className="h-dashboard-chart-bar bg-faixa [&>div]:bg-texto2"
+                  className="[&>div]:bg-texto2"
                   label={label}
                   value={
                     largestCount > 0 ? (row.count / largestCount) * 100 : 0
@@ -343,10 +368,11 @@ function LossesCard({ data }: { data: DashboardPageData }) {
       )}
       {data.lostStageId ? (
         <Link
-          className="mt-4 inline-flex text-size-label font-medium text-marinho hover:underline"
+          className="inline-flex items-center gap-1 self-start rounded-control text-size-label font-semibold text-marinho underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
         >
           {ptBR.dashboard.losses.openRecovery}
+          <ArrowRight aria-hidden="true" size={14} strokeWidth={2} />
         </Link>
       ) : null}
     </Card>
@@ -365,79 +391,89 @@ function SellersCard({
     : data.metrics.sellers;
   const showAi = !data.metrics.scoped && data.metrics.ai !== null;
 
+  const rows = [
+    ...sellers.map((seller) => ({
+      conversion: percent(seller.sales, seller.leads),
+      key: seller.user_id,
+      leads: formatCount(seller.leads),
+      name: seller.name,
+      sales: formatCount(seller.sales),
+      visits: formatCount(seller.visits),
+    })),
+    ...(showAi && data.metrics.ai
+      ? [
+          {
+            conversion: ptBR.dashboard.notAvailable,
+            key: 'ai',
+            leads: formatCount(data.metrics.ai.handled),
+            name: ptBR.dashboard.sellers.ai,
+            sales: ptBR.dashboard.notAvailable,
+            visits: formatCount(data.metrics.ai.visits),
+          },
+        ]
+      : []),
+  ];
+  const numberCellClassName = 'py-2.5 pl-2 text-right tabular-nums';
+
   return (
-    <Card className="min-h-dashboard-card-short border-fio bg-branco p-5">
-      <h2 className="text-size-card-subtitle font-semibold text-marinho">
-        {ptBR.dashboard.sellers.title}
-      </h2>
-      {sellers.length === 0 && !showAi ? (
-        <p className="mt-4 text-size-label text-texto2">
-          {ptBR.dashboard.sellers.empty}
-        </p>
+    <Card className="flex min-h-dashboard-card-short flex-col px-6 py-5">
+      <CardTitle>{ptBR.dashboard.sellers.title}</CardTitle>
+      {rows.length === 0 ? (
+        <CardEmptyState message={ptBR.dashboard.sellers.empty} />
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-dashboard-table border-collapse text-left text-size-caption">
+        <div className="mt-2.5 overflow-x-auto">
+          <table className="w-full min-w-dashboard-table table-fixed border-collapse text-left text-size-label text-marinho">
+            <colgroup>
+              <col className="w-3/10" />
+              <col className="w-1/9" />
+              <col className="w-1/9" />
+              <col className="w-1/9" />
+              <col className="w-1/6" />
+              <col />
+            </colgroup>
             <thead>
-              <tr className="border-b border-fio text-texto2">
-                <th className="pb-2 pr-3 font-medium">
+              <tr className="text-caption">
+                <th className="py-2.5 pr-3 font-medium" scope="col">
                   {ptBR.dashboard.sellers.columns.seller}
                 </th>
-                <th className="pb-2 px-2 text-right font-medium">
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
                   {ptBR.dashboard.sellers.columns.leads}
                 </th>
-                <th className="pb-2 px-2 text-right font-medium">
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
                   {ptBR.dashboard.sellers.columns.visits}
                 </th>
-                <th className="pb-2 px-2 text-right font-medium">
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
                   {ptBR.dashboard.sellers.columns.sales}
                 </th>
-                <th className="pb-2 pl-2 text-right font-medium">
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
                   {ptBR.dashboard.sellers.columns.conversion}
                 </th>
+                <td aria-hidden="true" />
               </tr>
             </thead>
             <tbody>
-              {sellers.map((seller) => (
-                <tr
-                  className="border-b border-fio last:border-0"
-                  key={seller.user_id}
-                >
-                  <td className="py-2.5 pr-3 font-medium text-marinho">
-                    {seller.name}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
-                    {formatCount(seller.leads)}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
-                    {formatCount(seller.visits)}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
-                    {formatCount(seller.sales)}
-                  </td>
-                  <td className="pl-2 py-2.5 text-right tabular-nums text-marinho">
-                    {percent(seller.sales, seller.leads)}
-                  </td>
+              {rows.map((row) => (
+                <tr className="border-t border-fio" key={row.key}>
+                  <td className="py-2.5 pr-3 font-medium">{row.name}</td>
+                  <td className={numberCellClassName}>{row.leads}</td>
+                  <td className={numberCellClassName}>{row.visits}</td>
+                  <td className={numberCellClassName}>{row.sales}</td>
+                  <td className={numberCellClassName}>{row.conversion}</td>
+                  <td aria-hidden="true" />
                 </tr>
               ))}
-              {showAi && data.metrics.ai ? (
-                <tr className="border-b border-fio last:border-0">
-                  <td className="py-2.5 pr-3 font-medium text-marinho">
-                    {ptBR.dashboard.sellers.ai}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
-                    {formatCount(data.metrics.ai.handled)}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums text-marinho">
-                    {formatCount(data.metrics.ai.visits)}
-                  </td>
-                  <td className="px-2 py-2.5 text-right text-marinho">
-                    {ptBR.dashboard.notAvailable}
-                  </td>
-                  <td className="pl-2 py-2.5 text-right text-marinho">
-                    {ptBR.dashboard.notAvailable}
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>
@@ -446,20 +482,33 @@ function SellersCard({
   );
 }
 
+function CostsHeader() {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <CardTitle>{ptBR.dashboard.costs.title}</CardTitle>
+      <Tag className="shrink-0">{ptBR.dashboard.costs.adminOnly}</Tag>
+    </div>
+  );
+}
+
+function CostRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid grid-cols-label-value gap-2 text-size-label">
+      <span className="min-w-0 truncate text-texto2">{label}</span>
+      <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
+        {value}
+      </span>
+    </div>
+  );
+}
+
 function CostsCard({ data }: { data: DashboardPageData }) {
   const costs = data.costs;
   if (!costs) {
     return (
-      <Card className="min-h-dashboard-card-short border-fio bg-branco p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-size-card-subtitle font-semibold text-marinho">
-            {ptBR.dashboard.costs.title}
-          </h2>
-          <Tag>{ptBR.dashboard.costs.adminOnly}</Tag>
-        </div>
-        <p className="mt-4 text-size-caption text-texto2">
-          {ptBR.dashboard.costs.loadError}
-        </p>
+      <Card className="flex min-h-dashboard-card-short flex-col gap-2 px-6 py-5">
+        <CostsHeader />
+        <CardEmptyState message={ptBR.dashboard.costs.loadError} />
       </Card>
     );
   }
@@ -499,68 +548,50 @@ function CostsCard({ data }: { data: DashboardPageData }) {
       : ptBR.dashboard.notAvailable;
 
   return (
-    <Card className="min-h-dashboard-card-short border-fio bg-branco p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          {ptBR.dashboard.costs.title}
-        </h2>
-        <Tag className="shrink-0">{ptBR.dashboard.costs.adminOnly}</Tag>
+    <Card className="flex min-h-dashboard-card-short flex-col gap-2 px-6 py-5">
+      <CostsHeader />
+      <div className="space-y-0.5">
+        <p className="text-size-cost-total font-bold tabular-nums text-marinho">
+          ≈ {formatCurrencyBRLWhole(total)}
+        </p>
+        <p className="text-meta">{periodLine}</p>
       </div>
-      <p className="mt-1.5 text-kpi text-marinho">
-        ≈ {formatCurrencyBRLWhole(total)}
-      </p>
-      <p className="text-meta">{periodLine}</p>
 
-      <section aria-label={ptBR.dashboard.costs.aiSection} className="mt-3">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-texto2">
+      <section
+        aria-label={ptBR.dashboard.costs.aiSection}
+        className="space-y-2"
+      >
+        <h3 className="pt-1 text-meta font-semibold uppercase">
           {ptBR.dashboard.costs.aiSection}
         </h3>
-        <div className="mt-1.5 space-y-1">
-          <div className="grid grid-cols-label-value gap-2 text-size-caption">
-            <span className="min-w-0 text-texto2">
-              {ptBR.dashboard.costs.replies(costs.ai.reply.conversations)}
-            </span>
-            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
-              {formatCurrencyUSD(costs.ai.reply.cost_usd)}
-            </span>
-          </div>
-          <div className="grid grid-cols-label-value gap-2 text-size-caption">
-            <span className="min-w-0 text-texto2">
-              {ptBR.dashboard.costs.transcription(
-                formatNumber(costs.ai.transcription.minutes),
-              )}
-            </span>
-            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
-              {formatCurrencyUSD(costs.ai.transcription.cost_usd)}
-            </span>
-          </div>
-          {costs.ai.test.cost_usd > 0 ? (
-            <div className="grid grid-cols-label-value gap-2 text-size-caption">
-              <span className="min-w-0 text-texto2">
-                {ptBR.dashboard.costs.tests}
-              </span>
-              <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
-                {formatCurrencyUSD(costs.ai.test.cost_usd)}
-              </span>
-            </div>
-          ) : null}
-          <div className="grid grid-cols-label-value gap-2 text-size-caption">
-            <span className="min-w-0 text-texto2">
-              {ptBR.dashboard.costs.averagePerConversation}
-            </span>
-            <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
-              {averageReplyCost}
-            </span>
-          </div>
-        </div>
+        <CostRow
+          label={ptBR.dashboard.costs.replies(costs.ai.reply.conversations)}
+          value={formatCurrencyUSD(costs.ai.reply.cost_usd)}
+        />
+        <CostRow
+          label={ptBR.dashboard.costs.transcription(
+            formatNumber(costs.ai.transcription.minutes),
+          )}
+          value={formatCurrencyUSD(costs.ai.transcription.cost_usd)}
+        />
+        {costs.ai.test.cost_usd > 0 ? (
+          <CostRow
+            label={ptBR.dashboard.costs.tests}
+            value={formatCurrencyUSD(costs.ai.test.cost_usd)}
+          />
+        ) : null}
+        <CostRow
+          label={ptBR.dashboard.costs.averagePerConversation}
+          value={averageReplyCost}
+        />
       </section>
 
-      <section className="mt-2.5">
+      <section className="space-y-1">
         <div className="flex items-center justify-between gap-2 text-size-caption">
           <h3 className="font-medium text-marinho">
             {ptBR.dashboard.costs.monthlyLimit}
           </h3>
-          <span className="whitespace-nowrap text-texto2">
+          <span className="whitespace-nowrap tabular-nums text-texto2">
             {ptBR.dashboard.costs.limitValue(
               formatCurrencyUSD(costs.ai.total_usd),
               formatNumber(costs.ai_budget_usd),
@@ -570,49 +601,43 @@ function CostsCard({ data }: { data: DashboardPageData }) {
         </div>
         <ProgressBar
           aria-label={ptBR.dashboard.costs.monthlyLimit}
-          className={`mt-1 h-dashboard-chart-bar ${budgetBarClass}`}
+          className={budgetBarClass}
           label={ptBR.dashboard.costs.monthlyLimit}
           value={totals.budgetShare * 100}
         />
       </section>
 
-      <section className="mt-2.5">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-texto2">
+      <section className="space-y-2">
+        <h3 className="pt-1 text-meta font-semibold uppercase">
           {ptBR.dashboard.costs.fixed}
         </h3>
         {costs.fixed.length === 0 ? (
-          <p className="mt-1 text-size-caption text-texto2">
+          <p className="text-size-caption text-texto2">
             {ptBR.dashboard.costs.emptyFixed} —{' '}
             <Link
-              className="underline underline-offset-2"
+              className="underline underline-offset-2 hover:text-marinho"
               href="/ajustes/custos"
             >
               {ptBR.dashboard.costs.manageFixed}
             </Link>
           </p>
         ) : (
-          <div className="mt-1 space-y-1">
-            {costs.fixed.map((cost) => (
-              <div
-                className="grid grid-cols-label-value gap-2 text-size-caption"
-                key={cost.id}
-              >
-                <span className="min-w-0 truncate text-texto2">
-                  {cost.name}
-                </span>
-                <span className="whitespace-nowrap font-semibold tabular-nums text-marinho">
-                  {cost.currency === 'BRL'
-                    ? formatCurrencyBRL(cost.amount)
-                    : formatCurrencyUSD(cost.amount)}
-                </span>
-              </div>
-            ))}
-          </div>
+          costs.fixed.map((cost) => (
+            <CostRow
+              key={cost.id}
+              label={cost.name}
+              value={
+                cost.currency === 'BRL'
+                  ? formatCurrencyBRL(cost.amount)
+                  : formatCurrencyUSD(cost.amount)
+              }
+            />
+          ))
         )}
       </section>
 
       {costs.ai.unpriced_calls > 0 ? (
-        <p className="mt-2 text-size-caption text-texto2">
+        <p className="text-size-caption text-texto2">
           {ptBR.dashboard.costs.unpricedCalls(
             formatCount(costs.ai.unpriced_calls),
           )}
@@ -728,11 +753,31 @@ export function DashboardPanel({
 
   return (
     <div className="w-full space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <h1 className="text-page-title text-marinho">{ptBR.dashboard.title}</h1>
-        <div className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="text-page-title text-marinho">
+            {ptBR.dashboard.title}
+          </h1>
+          {data.hasDemoData && data.includeDemo ? (
+            <Tag className="shrink-0">{ptBR.dashboard.demoTag}</Tag>
+          ) : null}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          {data.hasDemoData ? (
+            <label className="flex items-center gap-1 text-meta">
+              <span id="dashboard-include-demo-label">
+                {ptBR.dashboard.includeDemo}
+              </span>
+              <Toggle
+                aria-labelledby="dashboard-include-demo-label"
+                checked={data.includeDemo}
+                onCheckedChange={updateDemo}
+              />
+            </label>
+          ) : null}
           <SegmentedControl
             aria-label={ptBR.dashboard.periods.ariaLabel}
+            className="h-10 *:h-8"
             onValueChange={updatePeriod}
             options={[
               { value: 'hoje', label: ptBR.dashboard.periods.today },
@@ -744,7 +789,7 @@ export function DashboardPanel({
           <Select onValueChange={updateMonth} value={data.month}>
             <SelectTrigger
               aria-label={ptBR.dashboard.monthSelect}
-              className="!w-dashboard-month-select shrink-0 bg-branco"
+              className="!w-dashboard-month-select shrink-0"
             >
               <SelectValue />
             </SelectTrigger>
@@ -756,18 +801,6 @@ export function DashboardPanel({
               ))}
             </SelectContent>
           </Select>
-          {data.hasDemoData ? (
-            <label className="flex items-center gap-2 text-meta text-texto2">
-              <span id="dashboard-include-demo-label">
-                {ptBR.dashboard.includeDemo}
-              </span>
-              <Toggle
-                aria-labelledby="dashboard-include-demo-label"
-                checked={data.includeDemo}
-                onCheckedChange={updateDemo}
-              />
-            </label>
-          ) : null}
         </div>
       </header>
 
@@ -844,9 +877,7 @@ export function DashboardPanel({
       </section>
 
       {extras.length > 0 ? (
-        <p className="text-meta leading-relaxed text-texto2">
-          {extras.join(' · ')}
-        </p>
+        <p className="text-meta">{extras.join(' · ')}</p>
       ) : null}
 
       <MonthlyTargetDialog
