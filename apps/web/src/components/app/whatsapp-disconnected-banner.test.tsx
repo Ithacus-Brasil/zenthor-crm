@@ -64,7 +64,7 @@ describe('WhatsappDisconnectedBanner', () => {
     expect(container.querySelector('[data-slot]')).toBeNull();
   });
 
-  it('reserves an empty, hidden slot on WhatsApp settings', () => {
+  it('renders nothing on WhatsApp settings, which shows its own status', () => {
     pathname.value = '/ajustes/whatsapp';
     vi.stubGlobal(
       'fetch',
@@ -78,12 +78,7 @@ describe('WhatsappDisconnectedBanner', () => {
       />,
     );
 
-    const slot = container.querySelector(
-      '[data-slot="whatsapp-banner-spacer"]',
-    );
-    expect(slot?.getAttribute('aria-hidden')).toBe('true');
-    expect(slot?.textContent).toBe('');
-    expect(slot?.className).toContain('h-10');
+    expect(container.querySelector('[data-slot]')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });
 

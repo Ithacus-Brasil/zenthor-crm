@@ -5,6 +5,7 @@
 @custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
 @custom-variant short (@media (max-height: 759px));
+@custom-variant compact (@media (max-height: 619px));
 @custom-variant narrow (@media (max-width: 1439px));
 
 @theme static {
@@ -228,14 +229,22 @@
   --form-footer-toast-clearance: calc(4rem + 1rem);
 }
 
+/*
+ * Keep the root (html) at the browser default of 16px so every rem-based
+ * utility matches the spec (h-10 = 40px, text-sm = 14px, px-8 = 32px).
+ * Body copy is 14px via the body rule only.
+ */
 html,
 body {
   margin: 0;
   background-color: var(--color-fundo);
   color: var(--color-marinho);
   font-family: var(--font-sans);
-  font-size: var(--text-size-body);
   font-weight: 400;
+}
+
+body {
+  font-size: var(--text-size-body);
   line-height: var(--text-size-body--line-height);
 }
 
@@ -349,6 +358,12 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
 
 @utility subnav-wide {
   width: var(--spacing-subnav-wide);
+}
+
+@utility sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-branco) 24%, transparent)
+    transparent;
 }
 
 @utility sidebar-logo-size {

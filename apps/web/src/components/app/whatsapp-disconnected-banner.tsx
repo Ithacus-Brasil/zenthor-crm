@@ -59,13 +59,8 @@ export function WhatsappDisconnectedBanner({
     pathname === '/ajustes/whatsapp' ||
     pathname.startsWith('/ajustes/whatsapp/')
   ) {
-    return (
-      <div
-        aria-hidden="true"
-        className="h-10 w-full shrink-0 bg-fundo"
-        data-slot="whatsapp-banner-spacer"
-      />
-    );
+    // The WhatsApp settings page already shows the connection status.
+    return null;
   }
 
   return (
