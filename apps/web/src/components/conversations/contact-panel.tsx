@@ -1,14 +1,21 @@
 'use client';
 
-import { useEffect, useState, useTransition, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { CalendarPlus, Trophy, X, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Trophy, X, XCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { WonDialog } from '@/components/pipeline/won-dialog';
 import { VisitDetails } from '@/components/visits/visit-details';
 import { VisitDialog } from '@/components/visits/visit-dialog';
+import { automationMessageStatusLabel } from '@/lib/visits/automation-status';
 import { Avatar } from '@/components/ui/avatar';
 import { DemoBadge } from '@/components/ui/demo-badge';
 import { Button } from '@/components/ui/button';
@@ -106,14 +113,97 @@ function conversationVisitLabel(value: string) {
   return `Visita: ${weekday?.charAt(0).toLocaleUpperCase('pt-BR')}${weekday?.slice(1)} ${day}/${month}, ${formatAgendaTime(value)}`;
 }
 
-function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+function InfoRow({
+  label,
+  children,
+  control = false,
+}: {
+  label: string;
+  children: ReactNode;
+  control?: boolean;
+}) {
   return (
-    <div className="grid grid-cols-contact-summary items-center gap-2 py-1 text-size-label">
+    <div className="grid min-h-5 grid-cols-contact-summary items-center gap-2 text-size-label">
       <span className="text-texto2">{label}</span>
-      <div className="min-w-0 text-right font-medium text-marinho">
+      <div
+        className={`min-w-0 text-right font-medium text-marinho ${
+          control ? '-my-1.5 -mr-2' : ''
+        }`}
+      >
         {children}
       </div>
     </div>
+  );
+}
+
+function PanelSection({
+  title,
+  children,
+}: {
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="border-t border-fio py-4">
+      {title ? (
+        <h3 className="mb-2 text-size-caption font-semibold text-texto2">
+          {title}
+        </h3>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+function NextVisitCard({
+  visit,
+  onOpen,
+}: {
+  visit: AgendaVisit;
+  onOpen: () => void;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const confirmation = visit.scheduledMessages.find(
+    ({ code }) => code === 'M5',
+  );
+  const confirmationLabel = confirmation
+    ? automationMessageStatusLabel(
+        confirmation.status,
+        confirmation.skip_reason,
+        confirmation.scheduled_for,
+        confirmation.updated_at,
+      )
+    : ptBR.conversations.contactPanel.confirmationNotScheduled;
+
+  return (
+    <button
+      aria-describedby={descriptionId}
+      aria-labelledby={titleId}
+      className="flex w-full items-start gap-2.5 rounded-control bg-faixa px-3 py-2.5 text-left transition-colors hover:bg-faixa/70 focus-visible:outline-none focus-visible:shadow-focus"
+      onClick={onOpen}
+      type="button"
+    >
+      <CalendarDays
+        aria-hidden="true"
+        className="shrink-0 text-marinho"
+        size={18}
+      />
+      <span className="min-w-0">
+        <span
+          className="block text-size-label font-semibold text-marinho"
+          id={titleId}
+        >
+          {conversationVisitLabel(visit.starts_at)}
+        </span>
+        <span
+          className="mt-0.5 block text-size-caption text-texto2"
+          id={descriptionId}
+        >
+          {ptBR.conversations.contactPanel.confirmation}: {confirmationLabel}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -303,11 +393,8 @@ function ContactTags({
   }
 
   return (
-    <section className="mt-5 border-t border-fio pt-4">
-      <h3 className="text-size-label font-medium text-texto2">
-        {ptBR.contacts.fields.tags}
-      </h3>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+    <PanelSection title={ptBR.contacts.fields.tags}>
+      <div className="flex flex-wrap items-center gap-1.5">
         {currentTags.map((tag) => (
           <span
             className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-size-caption"
@@ -359,7 +446,7 @@ function ContactTags({
           </div>
         ) : null}
       </div>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -454,18 +541,15 @@ export function ContactPanel({
       aria-label="Dados do contato"
       className="flex h-full min-h-0 flex-col border-l border-fio bg-branco"
     >
-      <div
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-6"
-        data-layout-scroll
-      >
-        <div className="flex items-center gap-3">
-          <Avatar className="text-size-card-subtitle" name={name} size={48} />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5" data-layout-scroll>
+        <div className="flex items-center gap-3 pb-4 pt-5">
+          <Avatar className="text-size-label" name={name} size={52} />
           <div className="min-w-0 flex-1">
-            <h2 className="flex flex-wrap items-center gap-2 break-words text-size-title-small font-semibold text-marinho">
+            <h2 className="flex flex-wrap items-center gap-2 break-words text-size-emphasis font-bold text-marinho">
               {name}
               {contact.is_demo ? <DemoBadge /> : null}
             </h2>
-            <p className="mt-1 text-size-caption text-texto2">
+            <p className="mt-0.5 text-size-caption text-texto2">
               {[
                 contact.city,
                 sinceDate
@@ -478,15 +562,12 @@ export function ContactPanel({
           </div>
         </div>
 
-        <section className="mt-7 border-t border-fio pt-4">
-          <h3 className="text-size-label font-medium text-texto2">
-            {ptBR.conversations.contactPanel.business}
-          </h3>
-          <div className="mt-2">
+        <PanelSection title={ptBR.conversations.contactPanel.business}>
+          <div className="space-y-2">
             <InfoRow label={ptBR.conversations.contactPanel.funnel}>
               {funnel}
             </InfoRow>
-            <InfoRow label={ptBR.conversations.contactPanel.stage}>
+            <InfoRow control label={ptBR.conversations.contactPanel.stage}>
               <StageControl
                 contactId={contact.id}
                 onUpdated={onContactUpdated}
@@ -494,7 +575,7 @@ export function ContactPanel({
                 stages={stages}
               />
             </InfoRow>
-            <InfoRow label={ptBR.conversations.contactPanel.assignee}>
+            <InfoRow control label={ptBR.conversations.contactPanel.assignee}>
               <ContactAssigneeControl
                 assigneeLabel={assigneeLabel}
                 assigneeUserId={contact.assignee_user_id}
@@ -513,14 +594,11 @@ export function ContactPanel({
               {originLabel(contact.source_type)}
             </InfoRow>
           </div>
-        </section>
+        </PanelSection>
 
-        <section className="mt-5 border-t border-fio pt-4">
-          <h3 className="text-size-label font-medium text-texto2">
-            {ptBR.conversations.contactPanel.interest}
-          </h3>
-          <div className="mt-2">
-            <InfoRow label={ptBR.conversations.contactPanel.model}>
+        <PanelSection title={ptBR.conversations.contactPanel.interest}>
+          <div className="space-y-2">
+            <InfoRow control label={ptBR.conversations.contactPanel.model}>
               <ModelControl
                 contactId={contact.id}
                 modelId={contact.model_interest_id}
@@ -529,14 +607,39 @@ export function ContactPanel({
               />
             </InfoRow>
           </div>
-          <div className="mt-3 border-t border-fio pt-3">
-            <AutomationsPauseControl
-              contactId={contact.id}
-              onUpdated={onContactUpdated}
-              paused={contact.automations_paused}
-            />
-          </div>
-        </section>
+        </PanelSection>
+
+        {selectedVisit || !isWon ? (
+          <PanelSection title={ptBR.conversations.contactPanel.nextAction}>
+            {selectedVisit ? (
+              <NextVisitCard
+                onOpen={() => setVisitDetailsOpen(true)}
+                visit={selectedVisit}
+              />
+            ) : (
+              <Button
+                className="w-full"
+                iconLeft={CalendarPlus}
+                onClick={() => {
+                  setRescheduleVisit(null);
+                  setVisitDialogOpen(true);
+                }}
+                type="button"
+                variant="secondary"
+              >
+                {ptBR.conversations.contactPanel.scheduleVisit}
+              </Button>
+            )}
+          </PanelSection>
+        ) : null}
+
+        <PanelSection>
+          <AutomationsPauseControl
+            contactId={contact.id}
+            onUpdated={onContactUpdated}
+            paused={contact.automations_paused}
+          />
+        </PanelSection>
 
         <ContactTags
           contactId={contact.id}
@@ -546,61 +649,33 @@ export function ContactPanel({
         />
       </div>
 
-      <div className="shrink-0 border-t border-fio p-4">
-        {selectedVisit ? (
-          <button
-            className="mb-3 w-full rounded-control border border-fio px-3 py-2 text-left text-size-label font-medium text-marinho hover:bg-faixa"
-            onClick={() => setVisitDetailsOpen(true)}
-            type="button"
-          >
-            {conversationVisitLabel(selectedVisit.starts_at)}
-          </button>
-        ) : !isWon ? (
-          <Button
-            className="mb-3 w-full gap-2"
-            onClick={() => {
-              setRescheduleVisit(null);
-              setVisitDialogOpen(true);
-            }}
-            size="sm"
-            type="button"
-            variant="secondary"
-            iconLeft={CalendarPlus}
-          >
-            Agendar visita
-          </Button>
-        ) : null}
+      <div className="shrink-0 space-y-2 p-5">
         {!isWon && !isLost ? (
-          <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Button
-              className="gap-1 px-2 text-size-caption"
+              iconLeft={XCircle}
               onClick={() => setLostOpen(true)}
-              size="sm"
               type="button"
               variant="secondary"
-              iconLeft={XCircle}
             >
               Perdido
             </Button>
             <Button
-              className="gap-1 px-2 text-size-caption"
+              iconLeft={Trophy}
               onClick={() => setWonOpen(true)}
-              size="sm"
               type="button"
               variant="primary"
-              iconLeft={Trophy}
             >
               Ganho
             </Button>
           </div>
         ) : isLost ? (
           <Button
-            className="mb-3 w-full gap-1"
+            className="w-full"
+            iconLeft={Trophy}
             onClick={() => setWonOpen(true)}
-            size="sm"
             type="button"
             variant="primary"
-            iconLeft={Trophy}
           >
             Ganho
           </Button>

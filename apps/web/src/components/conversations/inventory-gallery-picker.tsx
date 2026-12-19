@@ -15,6 +15,7 @@ import {
 import NextImage from 'next/image';
 import { loadConversationGalleryAction } from '@/app/(app)/conversas/gallery-actions';
 import { loadConversationSavedFilesAction } from '@/app/(app)/estoque/saved-files-actions';
+import { ComposerIconButton } from '@/components/conversations/composer-icon-button';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -320,15 +321,13 @@ export function InventoryGalleryPicker({
 
   return (
     <>
-      <Button
+      <ComposerIconButton
+        active={open}
         aria-expanded={open}
-        aria-label={ptBR.conversations.gallery.open}
-        className={`size-10 shrink-0 rounded-full p-0 ${open ? 'bg-faixa' : ''}`}
         disabled={disabled}
+        icon={Folder}
+        label={ptBR.conversations.gallery.open}
         onClick={open ? closePicker : openPicker}
-        iconOnly={Folder}
-        type="button"
-        variant="ghost"
       />
 
       {open ? (
