@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowRight,
   Inbox,
   Plus,
   Search,
@@ -63,6 +64,43 @@ const filterKeys: FilterKey[] = [
   'modelo',
   'etiqueta',
 ];
+
+const stageColumnClassName =
+  'flex min-w-pipeline-column flex-1 flex-col gap-2 rounded-card bg-faixa/45 px-2 py-2.5';
+const stageHeaderClassName = 'flex h-6 shrink-0 items-center gap-2 px-1.5';
+const showMoreClassName =
+  'self-start rounded-control px-1.5 py-1 text-caption hover:bg-faixa hover:text-marinho focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho';
+
+function StageCount({
+  className,
+  count,
+}: {
+  className: string;
+  count: number;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-full px-1.75 py-px text-size-caption font-medium text-texto2',
+        className,
+      )}
+    >
+      {count}
+    </span>
+  );
+}
+
+function ColumnEmptyState() {
+  return (
+    <EmptyState
+      className="py-6"
+      description={ptBR.pipeline.emptyState.description}
+      icon={Inbox}
+      size="compact"
+      title={ptBR.pipeline.emptyState.title}
+    />
+  );
+}
 
 export function PipelineBoard({
   data,
@@ -413,6 +451,11 @@ export function PipelineBoard({
   const lostDialog = dialog?.type === 'lost' ? dialog : null;
 
   function renderFilterSelects(stacked: boolean) {
+    const filterTriggerClassName = cn(
+      'gap-1.5 text-size-label font-medium',
+      stacked ? 'w-full' : 'w-auto shrink-0',
+    );
+
     return (
       <>
         {data.canViewAll ? (
@@ -422,11 +465,7 @@ export function PipelineBoard({
           >
             <SelectTrigger
               aria-label="Responsável"
-              className={
-                stacked
-                  ? 'h-9 w-full px-2.5'
-                  : 'h-9 w-auto min-w-45 shrink-0 px-2.5'
-              }
+              className={filterTriggerClassName}
             >
               <SelectValue />
             </SelectTrigger>
@@ -447,14 +486,7 @@ export function PipelineBoard({
           onValueChange={(value) => updateFilter('origem', value)}
           value={currentFilters.origem || 'all'}
         >
-          <SelectTrigger
-            aria-label="Origem"
-            className={
-              stacked
-                ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
-            }
-          >
+          <SelectTrigger aria-label="Origem" className={filterTriggerClassName}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -470,14 +502,7 @@ export function PipelineBoard({
           onValueChange={(value) => updateFilter('modelo', value)}
           value={currentFilters.modelo || 'all'}
         >
-          <SelectTrigger
-            aria-label="Modelo"
-            className={
-              stacked
-                ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
-            }
-          >
+          <SelectTrigger aria-label="Modelo" className={filterTriggerClassName}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -495,11 +520,7 @@ export function PipelineBoard({
         >
           <SelectTrigger
             aria-label="Etiqueta"
-            className={
-              stacked
-                ? 'h-9 w-full px-2.5'
-                : 'h-9 w-auto min-w-filter-control shrink-0 px-2.5'
-            }
+            className={filterTriggerClassName}
           >
             <SelectValue />
           </SelectTrigger>
@@ -517,9 +538,9 @@ export function PipelineBoard({
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-3">
-        <div className="flex items-center gap-5">
+    <div className="flex min-h-full flex-col gap-4">
+      <header className="flex min-w-0 items-center gap-4">
+        <div className="flex shrink-0 items-center gap-4">
           <h1 className="text-page-title text-marinho">Pipeline</h1>
           <SegmentedControl
             aria-label={ptBR.pipeline.boardPhases.ariaLabel}
@@ -539,12 +560,12 @@ export function PipelineBoard({
           />
         </div>
         <div
-          className="flex min-w-0 items-center justify-between gap-3"
+          className="flex min-w-0 flex-1 items-center justify-end gap-4"
           data-testid="pipeline-filter-row"
           ref={filterRowRef}
         >
           <form
-            className="relative w-pipeline-dialog shrink-0"
+            className="relative w-50 shrink-0"
             data-testid="pipeline-search"
             onSubmit={submitSearch}
             ref={searchFormRef}
@@ -556,83 +577,83 @@ export function PipelineBoard({
             />
             <Input
               aria-label="Buscar lead"
-              className="pl-9"
+              className="pl-9 text-size-label"
               onChange={(event) => setSearchValue(event.target.value)}
               placeholder="Buscar lead"
               value={searchValue}
             />
           </form>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {filtersCollapsed ? (
-              <div className="relative">
-                <Button
-                  aria-controls="pipeline-filters-popover"
-                  aria-expanded={filtersOpen}
-                  aria-haspopup="dialog"
-                  iconLeft={SlidersHorizontal}
-                  onClick={() => setFiltersOpen((open) => !open)}
-                  size="md"
-                  variant="secondary"
-                >
-                  {ptBR.pipeline.filtersButton}
-                  {activeFilterCount > 0 ? (
-                    <span
-                      aria-label={ptBR.pipeline.activeFiltersCount}
-                      className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
-                      data-testid="pipeline-active-filter-count"
-                    >
-                      {activeFilterCount}
-                    </span>
-                  ) : null}
-                </Button>
-                {filtersOpen ? (
-                  <div
-                    aria-label={ptBR.pipeline.filtersPopoverTitle}
-                    className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
-                    id="pipeline-filters-popover"
-                    role="dialog"
-                  >
-                    <h2 className="text-label font-semibold text-marinho">
-                      {ptBR.pipeline.filtersPopoverTitle}
-                    </h2>
-                    <div className="flex flex-col gap-2">
-                      {renderFilterSelects(true)}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div
-                className="flex shrink-0 items-center gap-2"
-                data-testid="pipeline-inline-filters"
-                ref={inlineFiltersRef}
+          {filtersCollapsed ? (
+            <div className="relative shrink-0">
+              <Button
+                aria-controls="pipeline-filters-popover"
+                aria-expanded={filtersOpen}
+                aria-haspopup="dialog"
+                iconLeft={SlidersHorizontal}
+                onClick={() => setFiltersOpen((open) => !open)}
+                size="md"
+                variant="secondary"
               >
-                {renderFilterSelects(false)}
-                <Button asChild className="shrink-0">
-                  <Link href="/contatos/novo">Novo lead</Link>
-                </Button>
-              </div>
-            )}
-            {filtersCollapsed ? (
+                {ptBR.pipeline.filtersButton}
+                {activeFilterCount > 0 ? (
+                  <span
+                    aria-label={ptBR.pipeline.activeFiltersCount}
+                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
+                    data-testid="pipeline-active-filter-count"
+                  >
+                    {activeFilterCount}
+                  </span>
+                ) : null}
+              </Button>
+              {filtersOpen ? (
+                <div
+                  aria-label={ptBR.pipeline.filtersPopoverTitle}
+                  className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
+                  id="pipeline-filters-popover"
+                  role="dialog"
+                >
+                  <h2 className="text-label font-semibold text-marinho">
+                    {ptBR.pipeline.filtersPopoverTitle}
+                  </h2>
+                  <div className="flex flex-col gap-2">
+                    {renderFilterSelects(true)}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div
+              className="flex shrink-0 items-center gap-4"
+              data-testid="pipeline-inline-filters"
+              ref={inlineFiltersRef}
+            >
+              {renderFilterSelects(false)}
               <Button asChild className="shrink-0">
                 <Link href="/contatos/novo">Novo lead</Link>
               </Button>
-            ) : null}
-          </div>
+            </div>
+          )}
+          {filtersCollapsed ? (
+            <Button asChild className="shrink-0">
+              <Link href="/contatos/novo">Novo lead</Link>
+            </Button>
+          ) : null}
         </div>
       </header>
 
       <section aria-label="Resumo do pipeline" className="space-y-1">
-        <p className="flex flex-wrap items-center gap-x-6 gap-y-1 text-size-label leading-5">
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-size-label">
           <span>
-            <strong className="font-bold text-marinho">{openCount}</strong>{' '}
+            <strong className="font-semibold text-marinho">{openCount}</strong>{' '}
             <span className="text-texto2">
               {openCount === 1 ? 'negócio aberto' : 'negócios abertos'}
             </span>
           </span>
           {data.phase === 'vendas' ? (
             <span>
-              <strong className="font-bold text-marinho">{salesCount}</strong>{' '}
+              <strong className="font-semibold text-marinho">
+                {salesCount}
+              </strong>{' '}
               <span className="text-texto2">
                 {salesCount === 1 ? 'venda no mês' : 'vendas no mês'}
               </span>
@@ -665,7 +686,7 @@ export function PipelineBoard({
 
       <div
         aria-label="Colunas do pipeline"
-        className="flex min-h-pipeline-board-min items-start gap-3 overflow-x-auto pb-3"
+        className="flex min-h-pipeline-board-min min-w-0 flex-1 gap-3.5 overflow-x-auto"
       >
         {columns.map((stage) => {
           const stageCards = cardsByStage.get(stage.id) ?? [];
@@ -680,24 +701,25 @@ export function PipelineBoard({
             <section
               aria-label={stage.name}
               className={cn(
-                'flex min-h-pipeline-stage-height min-w-pipeline-lost-column flex-1 flex-col rounded-card bg-faixa/60 p-3',
+                stageColumnClassName,
                 dropTarget === stage.id && 'ring-2 ring-marinho',
               )}
               key={stage.id}
               {...dropTargetProps(stage.id)}
             >
-              <header className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="flex min-w-0 items-center gap-2 truncate text-label">
+              <header className={stageHeaderClassName}>
+                <h2 className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
                   <span className="truncate">{stage.name}</span>
-                  <span className="text-meta font-normal text-texto2">
-                    {stageCounts.get(stage.id) ?? 0}
-                  </span>
+                  <StageCount
+                    className="bg-branco"
+                    count={stageCounts.get(stage.id) ?? 0}
+                  />
                 </h2>
                 <Tooltip content={`Novo lead em ${stage.name}`}>
                   <Button
                     aria-label={`Novo lead em ${stage.name}`}
                     asChild
-                    className="size-8 shrink-0 p-0"
+                    className="-my-1 -mr-2 ml-auto size-8 shrink-0 p-0 text-texto2 hover:text-marinho"
                     variant="ghost"
                   >
                     <Link
@@ -708,7 +730,7 @@ export function PipelineBoard({
                   </Button>
                 </Tooltip>
               </header>
-              <div className="flex flex-1 flex-col gap-2">
+              <div className="flex flex-col gap-2">
                 {visibleCards.map((card) => (
                   <LeadCard
                     assigneeKind={
@@ -749,18 +771,10 @@ export function PipelineBoard({
                     unreadCount={card.conversation?.unreadCount ?? 0}
                   />
                 ))}
-                {stageCards.length === 0 ? (
-                  <EmptyState
-                    className="rounded-control border border-dashed border-fio bg-branco"
-                    description={ptBR.pipeline.emptyState.description}
-                    icon={Inbox}
-                    size="compact"
-                    title={ptBR.pipeline.emptyState.title}
-                  />
-                ) : null}
+                {stageCards.length === 0 ? <ColumnEmptyState /> : null}
                 {remaining > 0 ? (
                   <button
-                    className="rounded-control px-2 py-2 text-left text-meta font-medium text-marinho hover:bg-faixa"
+                    className={showMoreClassName}
                     onClick={() =>
                       setExpandedStages((current) => {
                         const next = new Set(current);
@@ -774,7 +788,7 @@ export function PipelineBoard({
                   </button>
                 ) : expanded && stageCards.length > 20 ? (
                   <button
-                    className="rounded-control px-2 py-2 text-left text-meta font-medium text-marinho hover:bg-faixa"
+                    className={showMoreClassName}
                     onClick={() =>
                       setExpandedStages((current) => {
                         const next = new Set(current);
@@ -796,20 +810,22 @@ export function PipelineBoard({
           <section
             aria-label="Ganho"
             className={cn(
-              'flex min-h-pipeline-stage-height min-w-pipeline-lost-column flex-1 flex-col rounded-card bg-faixa/60 p-3',
+              stageColumnClassName,
               dropTarget === 'won' && 'ring-2 ring-verde',
             )}
             {...dropTargetProps('won')}
           >
-            <header className="mb-3 flex items-center gap-2">
+            <header className={stageHeaderClassName}>
               <span
                 aria-hidden="true"
-                className="size-2 rounded-full bg-verde"
+                className="size-2 shrink-0 rounded-full bg-verde"
               />
-              <h2 className="text-label">Ganho</h2>
-              <span className="text-meta text-texto2">{wonCards.length}</span>
+              <h2 className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
+                <span className="truncate">Ganho</span>
+                <StageCount className="bg-branco" count={wonCards.length} />
+              </h2>
             </header>
-            <div className="flex flex-1 flex-col gap-2">
+            <div className="flex flex-col gap-2">
               {wonCards.length > 0 ? (
                 wonCards.map((card) => (
                   <LeadCard
@@ -832,13 +848,7 @@ export function PipelineBoard({
                   />
                 ))
               ) : (
-                <EmptyState
-                  className="rounded-control border border-dashed border-fio bg-branco"
-                  description={ptBR.pipeline.emptyState.description}
-                  icon={Inbox}
-                  size="compact"
-                  title={ptBR.pipeline.emptyState.title}
-                />
+                <ColumnEmptyState />
               )}
             </div>
           </section>
@@ -848,48 +858,53 @@ export function PipelineBoard({
           <section
             aria-label="Perdido"
             className={cn(
-              'flex min-h-pipeline-stage-height w-pipeline-lost-column shrink-0 flex-col rounded-card border border-fio bg-branco p-3',
+              'flex w-pipeline-lost-column shrink-0 flex-col gap-2.5 rounded-card border border-fio bg-branco px-3.5 py-2.5',
               dropTarget === 'lost' && 'ring-2 ring-alerta',
             )}
             {...dropTargetProps('lost')}
           >
-            <header className="mb-3 flex items-center gap-2">
+            <header className="flex h-6 shrink-0 items-center gap-2">
               <XCircle
                 aria-hidden="true"
                 className="shrink-0 text-alerta"
                 size={16}
               />
-              <h2 className="text-label">Perdido</h2>
-              <span className="text-meta text-texto2">{lostTotal}</span>
+              <h2 className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
+                <span className="truncate">Perdido</span>
+                <StageCount className="bg-fundo" count={lostTotal} />
+              </h2>
             </header>
-            <p className="mb-3 text-meta text-texto2">
-              Motivo é obrigatório ao marcar perdido.
-            </p>
-            <ul className="space-y-2">
-              {reasonCounts.map((reason) => (
-                <li
-                  className="flex items-center justify-between gap-2 border-b border-fio py-2 text-meta last:border-b-0"
-                  key={reason.id}
-                >
-                  <span className="min-w-0 truncate text-texto2">
-                    {reason.label}
-                  </span>
-                  <span className="font-semibold text-marinho">
-                    {reason.count}
-                  </span>
-                </li>
-              ))}
-              {reasonCounts.length === 0 ? (
-                <li className="text-meta text-texto2">
-                  Nenhuma perda neste mês
-                </li>
-              ) : null}
-            </ul>
+            <p className="text-meta">Motivo é obrigatório ao marcar perdido.</p>
+            {reasonCounts.length > 0 ? (
+              <ul
+                aria-label="Perdas no mês por motivo"
+                className="flex flex-col gap-2.5"
+              >
+                {reasonCounts.map((reason) => (
+                  <li
+                    className="flex items-center gap-1.5 border-t border-fio py-1.5 text-size-label text-marinho"
+                    key={reason.id}
+                  >
+                    <span className="min-w-0 flex-1 break-words">
+                      {reason.label}
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {reason.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="border-t border-fio py-1.5 text-meta">
+                Nenhuma perda neste mês
+              </p>
+            )}
             <Link
-              className="mt-auto pt-6 text-meta font-semibold text-marinho hover:underline"
+              className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
               href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
             >
-              Lista de retomada →
+              Lista de retomada
+              <ArrowRight aria-hidden="true" size={14} />
             </Link>
           </section>
         ) : null}

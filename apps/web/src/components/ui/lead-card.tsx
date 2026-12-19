@@ -84,44 +84,49 @@ function LeadCard({
     <>
       <header
         className={cn(
-          'flex min-w-0 items-center gap-2',
+          'flex h-avatar-xs min-w-0 items-center gap-2',
           hasAvatar && 'pr-lead-card-avatar-clearance',
         )}
       >
-        <h3 className="flex min-w-0 items-center gap-2 text-label">
+        <h3 className="flex min-w-0 items-center gap-2 text-size-body font-semibold leading-tight text-marinho">
           <span className="truncate">{name}</span>
         </h3>
       </header>
       {isDemo || model || source ? (
-        <div className="mt-2 flex min-w-0 items-center gap-2">
+        <div className="mt-2.5 flex min-w-0 items-center gap-2">
           {isDemo ? <DemoBadge /> : null}
-          {model ? <Tag>{model}</Tag> : null}
+          {model ? <Tag className="shrink-0">{model}</Tag> : null}
           {source ? <span className="truncate text-meta">{source}</span> : null}
         </div>
       ) : null}
       {wonDateLabel ? (
-        <p className="mt-3 flex items-center gap-2 text-size-label text-marinho">
-          <Clock3 aria-hidden="true" size={14} strokeWidth={2} />
+        <p className="mt-2.5 flex items-center gap-1.5 text-size-caption font-medium text-marinho">
+          <Clock3
+            aria-hidden="true"
+            className="shrink-0"
+            size={14}
+            strokeWidth={2}
+          />
           <span>{wonDateLabel}</span>
         </p>
       ) : nextAction ? (
-        <div className="mt-3 flex min-w-0 items-start gap-2 text-size-label text-marinho">
+        <div className="mt-2.5 flex min-w-0 items-start gap-1.5 text-size-caption font-medium text-marinho">
           <Clock3
             aria-hidden="true"
-            className="mt-0.5 shrink-0"
+            className="mt-px shrink-0"
             size={14}
             strokeWidth={2}
           />
           <span className="line-clamp-2 min-w-0 flex-1">{nextAction}</span>
           {unreadCount > 0 ? (
-            <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-0.5 text-size-caption font-semibold text-branco">
+            <span className="ml-auto shrink-0 rounded-full bg-verde px-2 py-px text-size-caption font-semibold text-branco">
               {unreadCount}
             </span>
           ) : null}
         </div>
       ) : null}
       {stagnantDays !== undefined && !wonDateLabel ? (
-        <p className="mt-2 inline-flex rounded-tag bg-alerta/8 px-2 py-1 text-size-caption font-medium text-alerta">
+        <p className="mt-2.5 inline-flex rounded-tag bg-alerta/8 px-2 py-compact text-size-caption font-medium leading-tight text-alerta">
           {stagnantDays} dias parado
         </p>
       ) : null}
@@ -131,7 +136,7 @@ function LeadCard({
   return (
     <article
       className={cn(
-        'group relative rounded-leadcard border border-fio bg-branco p-lead-card-inset transition-colors',
+        'group relative rounded-card border border-fio bg-branco p-lead-card-inset transition-colors',
         className,
       )}
       data-slot="lead-card"

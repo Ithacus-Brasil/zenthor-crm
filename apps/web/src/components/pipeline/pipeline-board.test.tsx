@@ -220,8 +220,10 @@ describe('PipelineBoard', () => {
 
     expect(emptyState.dataset.size).toBe('compact');
     expect(emptyState.className).not.toContain('flex-1');
-    expect(emptyStage.className).toContain('min-h-pipeline-stage-height');
+    expect(emptyState.className).not.toContain('border');
+    expect(emptyStage.className).toContain('flex-1');
     expect(wonEmptyState.className).not.toContain('flex-1');
+    expect(wonEmptyState.className).not.toContain('border');
     expect(
       screen.getAllByRole('heading', { name: 'Nenhum lead' }).length,
     ).toBeGreaterThan(0);
@@ -254,16 +256,74 @@ describe('PipelineBoard', () => {
     expect(summary.textContent).not.toContain('·');
 
     const regularStage = screen.getByRole('region', { name: 'Novo lead' });
-    expect(regularStage.className).toContain('min-w-pipeline-lost-column');
+    expect(regularStage.className).toContain('min-w-pipeline-column');
+    expect(regularStage.className).toContain('bg-faixa/45');
     expect(regularStage.querySelector('h2 .size-2')).toBeNull();
 
     const wonStage = screen.getByRole('region', { name: 'Ganho' });
-    expect(wonStage.className).toContain('min-w-pipeline-lost-column');
-    expect(wonStage.className).toContain('bg-faixa/60');
+    expect(wonStage.className).toContain('min-w-pipeline-column');
+    expect(wonStage.className).toContain('bg-faixa/45');
     expect(wonStage.querySelector('header .bg-verde')).not.toBeNull();
+    // Ganho has no "+" button, but its header keeps the same fixed height.
+    expect(wonStage.querySelector('a[aria-label^="Novo lead em"]')).toBeNull();
+    expect(wonStage.querySelector('header')?.className).toBe(
+      regularStage.querySelector('header')?.className,
+    );
+    expect(regularStage.querySelector('header')?.className).toContain('h-6');
 
     const lostStage = screen.getByRole('region', { name: 'Perdido' });
     expect(lostStage.className).toContain('w-pipeline-lost-column');
+    expect(lostStage.textContent).toContain(
+      'Motivo é obrigatório ao marcar perdido.',
+    );
+    expect(
+      screen
+        .getByRole('link', { name: /Lista de retomada/ })
+        .getAttribute('href'),
+    ).toBe('/contatos?etapa=stage-lost');
+  });
+
+  it('puts the title, phase switch, search, filters and Novo lead on one row', () => {
+    renderBoard();
+
+    const header = screen
+      .getByRole('heading', { name: 'Pipeline' })
+      .closest('header');
+    const filterRow = screen.getByTestId('pipeline-filter-row');
+    expect(filterRow.parentElement).toBe(header);
+    expect(header?.className).toContain('items-center');
+    expect(
+      header?.querySelector('[data-slot="segmented-control"]'),
+    ).not.toBeNull();
+    for (const name of ['Origem', 'Modelo', 'Etiqueta']) {
+      const trigger = screen.getByRole('combobox', { name });
+      expect(trigger.className).toContain('h-10');
+      expect(trigger.className).toContain('bg-branco');
+      expect(trigger.className).not.toContain('h-9');
+    }
+  });
+
+  it('lists lost reasons with their monthly counts', () => {
+    renderBoard({
+      ...data,
+      lostReasonCounts: [
+        { id: 'reason-price', label: 'Preço', position: 1, count: 4 },
+        {
+          id: 'reason-silent',
+          label: 'Parou de responder',
+          position: 2,
+          count: 3,
+        },
+      ],
+    });
+
+    const lostStage = screen.getByRole('region', { name: 'Perdido' });
+    const reasons = screen.getAllByRole('listitem');
+    expect(lostStage.querySelector('h2')?.textContent).toBe('Perdido7');
+    expect(reasons.map((item) => item.textContent)).toEqual([
+      'Preço4',
+      'Parou de responder3',
+    ]);
   });
 
   it('collapses overflowing filters and re-expands when the remembered width fits', async () => {

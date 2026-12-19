@@ -64,6 +64,32 @@ describe('LeadCard', () => {
     expect(screen.getByText('3 dias parado')).not.toBeNull();
   });
 
+  it('uses the Figma card typography and 12px card radius', () => {
+    render(
+      <LeadCard
+        model="ZTX"
+        name="Carlos Mendes"
+        nextAction="Aguardando resposta"
+        source="Instagram"
+        stagnantDays={5}
+      />,
+    );
+
+    const card = screen
+      .getByRole('heading', { name: 'Carlos Mendes' })
+      .closest('[data-slot="lead-card"]');
+    expect(card?.className).toContain('rounded-card');
+    expect(
+      screen.getByRole('heading', { name: 'Carlos Mendes' }).className,
+    ).toContain('font-semibold');
+    expect(
+      screen.getByText('Aguardando resposta').parentElement?.className,
+    ).toContain('text-size-caption');
+    expect(screen.getByText('5 dias parado').className).toContain(
+      'text-alerta',
+    );
+  });
+
   it('overlays revealed actions without reserving their width and clamps next action', async () => {
     const user = userEvent.setup();
     const nextAction =
