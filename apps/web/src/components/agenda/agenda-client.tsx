@@ -1,5 +1,6 @@
 'use client';
 
+import { TIMEZONE, zonedLocalDayKey } from '@zenthor/core';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -15,14 +16,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  agendaRange,
   agendaViewQueryValue,
   buildWeekDays,
   formatAgendaRange,
   getAdjacentAgendaDate,
 } from '@/lib/agenda/calendar';
+import type { AgendaView } from '@/lib/agenda/calendar';
 import type { AgendaVisit, AgendaPageData } from '@/lib/agenda/page-data';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { cn } from '@/lib/utils';
 import { AgendaGrid } from './agenda-grid';
 
 type VisitDialogState =
@@ -48,6 +52,25 @@ const viewOptions = [
   { value: 'week', label: ptBR.agenda.view.week },
   { value: 'month', label: ptBR.agenda.view.month },
 ];
+
+const statusLegend = [
+  { label: 'Confirmada', swatch: 'bg-marinho' },
+  { label: 'Aguardando confirmação', swatch: 'bg-faixa' },
+  { label: 'Compareceu', swatch: 'bg-verde' },
+  { label: 'Não veio', swatch: 'bg-alerta' },
+];
+
+const emptyPeriodLabel: Record<AgendaView, string> = {
+  day: 'Nenhuma visita neste dia',
+  week: 'Nenhuma visita nesta semana',
+  month: 'Nenhuma visita neste mês',
+};
+
+function periodIncludes(view: AgendaView, dayKey: string, today: string) {
+  if (view === 'month') return dayKey.slice(0, 7) === today.slice(0, 7);
+  const { start, end } = agendaRange(view, dayKey);
+  return today >= start && today < end;
+}
 
 export function AgendaClient({ data }: { data: AgendaPageData }) {
   const router = useRouter();
@@ -144,42 +167,47 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
     if (!open) setVisitDialog(null);
   }
 
+  const today = zonedLocalDayKey(new Date(), TIMEZONE);
+  const showToday = !periodIncludes(data.state.view, data.state.date, today);
+
   return (
     <section className="flex h-full min-h-0 flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="mr-2 text-page-title text-marinho">Agenda</h1>
-          <Button
-            aria-label="Período anterior"
-            className="size-8"
-            onClick={() =>
-              navigate({
-                date: getAdjacentAgendaDate(
-                  data.state.view,
-                  data.state.date,
-                  -1,
-                ),
-              })
-            }
-            iconOnly={ChevronLeft}
-            variant="secondary"
-          />
-          <Button
-            aria-label="Próximo período"
-            className="size-8"
-            onClick={() =>
-              navigate({
-                date: getAdjacentAgendaDate(
-                  data.state.view,
-                  data.state.date,
-                  1,
-                ),
-              })
-            }
-            iconOnly={ChevronRight}
-            variant="secondary"
-          />
-          <p className="ml-1 text-size-body font-semibold text-marinho">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="text-page-title text-marinho">Agenda</h1>
+          <div className="flex items-center gap-1.5">
+            <Button
+              aria-label="Período anterior"
+              onClick={() =>
+                navigate({
+                  date: getAdjacentAgendaDate(
+                    data.state.view,
+                    data.state.date,
+                    -1,
+                  ),
+                })
+              }
+              iconOnly={ChevronLeft}
+              size="sm"
+              variant="secondary"
+            />
+            <Button
+              aria-label="Próximo período"
+              onClick={() =>
+                navigate({
+                  date: getAdjacentAgendaDate(
+                    data.state.view,
+                    data.state.date,
+                    1,
+                  ),
+                })
+              }
+              iconOnly={ChevronRight}
+              size="sm"
+              variant="secondary"
+            />
+          </div>
+          <p aria-live="polite" className="text-section-title text-marinho">
             {formatAgendaRange(
               data.state.view,
               data.state.date,
@@ -188,15 +216,25 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
                 : undefined,
             )}
           </p>
+          {showToday ? (
+            <Button
+              onClick={() => navigate({ date: today })}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              Hoje
+            </Button>
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <Select
             onValueChange={(seller) => navigate({ seller })}
             value={data.state.seller}
           >
             <SelectTrigger
               aria-label="Vendedor"
-              className="h-9 w-45 bg-branco text-size-label"
+              className="w-auto min-w-36 text-size-label"
             >
               <SelectValue />
             </SelectTrigger>
@@ -217,37 +255,36 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
             options={viewOptions}
             value={data.state.view}
           />
-          <Button
-            onClick={() => openCreate()}
-            type="button"
-            variant="primary"
-            iconLeft={CalendarDays}
-          >
+          <Button onClick={() => openCreate()} type="button" variant="primary">
             Agendar visita
           </Button>
         </div>
       </header>
 
-      <div
-        aria-label="Legenda de status"
-        className="flex flex-wrap items-center gap-x-5 gap-y-2 text-size-caption text-texto2"
-      >
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-full bg-marinho" />
-          Confirmada
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-full bg-faixa" />
-          Aguardando confirmação
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-full bg-verde" />
-          Compareceu
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="size-2 rounded-full bg-alerta" />
-          Não veio
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <ul
+          aria-label="Legenda de status"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta"
+        >
+          {statusLegend.map((item) => (
+            <li className="inline-flex items-center gap-1.5" key={item.label}>
+              <span
+                aria-hidden="true"
+                className={cn('size-2.5 shrink-0 rounded-xs', item.swatch)}
+              />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+        {data.visits.length === 0 ? (
+          <p
+            className="inline-flex items-center gap-1.5 text-meta"
+            role="status"
+          >
+            <CalendarDays aria-hidden="true" size={14} />
+            {emptyPeriodLabel[data.state.view]}
+          </p>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1" ref={gridAreaRef}>
