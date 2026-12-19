@@ -61,6 +61,7 @@ _Last updated: 19/12/2026_
 - T1.8 — Design tokens, Archivo typography, palette guard, and the admin-only `/dev/ui` gallery are in progress; `/dev/design` redirects there.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
 - T4.4–T4.11 — Local implementation and automated acceptance are complete; real-phone checks remain pending the owner-provided test number.
+- AI rework PR 1 — structured product specifications, AI inventory formatting, and the staging-only initial catalog seed.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.
