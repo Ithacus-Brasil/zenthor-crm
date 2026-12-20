@@ -25,6 +25,7 @@ import {
   createProductAction,
   updateProductAction,
 } from '@/app/(app)/estoque/actions';
+import { PRODUCT_SPEC_FIELDS_MARKER } from '@/lib/inventory/schemas';
 import { notify } from '@/lib/notify';
 import type { FormActionState } from '@/lib/forms';
 import { ptBR } from '@/lib/i18n/pt-BR';
@@ -240,6 +241,10 @@ export function ProductForm({
     product?.battery_removable === undefined
       ? ''
       : String(product.battery_removable);
+  const bluetoothValue =
+    product?.has_bluetooth === null || product?.has_bluetooth === undefined
+      ? ''
+      : String(product.has_bluetooth);
 
   useEffect(() => {
     onPendingChange?.(pending);
@@ -337,6 +342,33 @@ export function ProductForm({
         </p>
       ) : null}
       <FieldError fieldErrors={fieldErrors} fieldName="included_items" />
+    </div>
+  );
+  const featuresField = (
+    <div className="space-y-1.5 sm:col-span-2">
+      <Label className="block" htmlFor="features">
+        {ptBR.inventory.fields.features}
+      </Label>
+      <Textarea
+        className="min-h-28"
+        defaultValue={product?.features?.join('\n') ?? ''}
+        disabled={fieldsDisabled}
+        id="features"
+        name="features"
+        {...fieldErrorProps('features', fieldErrors)}
+        aria-describedby={
+          [
+            'features-helper',
+            fieldErrors?.features?.[0] ? 'features-error' : null,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+      />
+      <p className="text-meta" id="features-helper">
+        {ptBR.inventory.fields.featuresHelper}
+      </p>
+      <FieldError fieldErrors={fieldErrors} fieldName="features" />
     </div>
   );
   const descriptionField = (
@@ -450,6 +482,18 @@ export function ProductForm({
           step={1}
           type="number"
         />
+        <Field
+          defaultValue={product?.max_load_kg}
+          disabled={fieldsDisabled}
+          error={fieldErrors?.max_load_kg?.[0]}
+          inputMode="numeric"
+          label={ptBR.inventory.fields.maxLoad}
+          min={1}
+          name="max_load_kg"
+          unit={ptBR.inventory.units.load}
+          step={1}
+          type="number"
+        />
       </Group>
 
       <Group
@@ -557,11 +601,42 @@ export function ProductForm({
           label={ptBR.inventory.fields.dashboard}
           name="dashboard"
         />
+        <Field
+          defaultValue={product?.ip_rating}
+          disabled={fieldsDisabled}
+          error={fieldErrors?.ip_rating?.[0]}
+          label={ptBR.inventory.fields.ipRating}
+          name="ip_rating"
+        />
+        <Select
+          defaultValue={bluetoothValue || 'none'}
+          disabled={fieldsDisabled}
+          name="has_bluetooth"
+        >
+          <FormField
+            error={fieldErrors?.has_bluetooth?.[0]}
+            label={ptBR.inventory.fields.hasBluetooth}
+          >
+            <SelectTrigger>
+              <SelectValue
+                placeholder={ptBR.inventory.fields.batteryNotInformed}
+              />
+            </SelectTrigger>
+          </FormField>
+          <SelectContent>
+            <SelectItem value="none">
+              {ptBR.inventory.fields.batteryNotInformed}
+            </SelectItem>
+            <SelectItem value="true">{ptBR.inventory.fields.yes}</SelectItem>
+            <SelectItem value="false">{ptBR.inventory.fields.no}</SelectItem>
+          </SelectContent>
+        </Select>
       </Group>
 
       {createLayout ? (
         <Group compact createLayout title={ptBR.inventory.groups.description}>
           {includedItemsField}
+          {featuresField}
           {descriptionField}
           {videoField}
         </Group>
@@ -572,6 +647,7 @@ export function ProductForm({
             title={ptBR.inventory.groups.includedItems}
           >
             {includedItemsField}
+            {featuresField}
           </Group>
           <Group
             compact={compactSections}
@@ -613,6 +689,18 @@ export function ProductForm({
         label={ptBR.inventory.fields.defaultPaymentCondition}
         name="default_payment_condition"
       />
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <Checkbox
+          defaultChecked={product?.accepts_financing ?? false}
+          disabled={fieldsDisabled}
+          id="accepts_financing"
+          name="accepts_financing"
+          value="true"
+        />
+        <Label htmlFor="accepts_financing">
+          {ptBR.inventory.fields.acceptsFinancing}
+        </Label>
+      </div>
       {activeControl === 'inline' ? (
         <div className="flex items-center gap-2 sm:col-span-2">
           <Checkbox
@@ -640,6 +728,7 @@ export function ProductForm({
       noValidate
       onSubmit={handleSubmit}
     >
+      <input name={PRODUCT_SPEC_FIELDS_MARKER} type="hidden" value="1" />
       {createLayout ? (
         <Card>
           <CardHeader>

@@ -223,4 +223,45 @@ describe('ProductForm action feedback', () => {
     });
     expect(screen.queryByText('Número inválido.')).toBeNull();
   });
+
+  it('shows the spec fields and posts the spec marker', async () => {
+    const product = {
+      id: '11111111-1111-4111-8111-111111111111',
+      brand: 'Zenthor',
+      model: 'ZTX Pro',
+      included_items: [],
+      max_load_kg: 150,
+      ip_rating: 'IPX5',
+      has_bluetooth: true,
+      accepts_financing: true,
+      features: ['Alarme', 'Ré'],
+    } as unknown as NonNullable<ComponentProps<typeof ProductForm>['product']>;
+    mocks.updateProduct.mockResolvedValue({ ok: true });
+    const { form } = renderProductForm(product);
+
+    expect(
+      form.querySelector<HTMLInputElement>('input[name="max_load_kg"]')?.value,
+    ).toBe('150');
+    expect(
+      form.querySelector<HTMLInputElement>('input[name="ip_rating"]')?.value,
+    ).toBe('IPX5');
+    expect(
+      screen.getByRole('textbox', { name: 'Equipamentos' }),
+    ).toHaveProperty('value', 'Alarme\nRé');
+    expect(
+      screen.getByRole('checkbox', { name: 'Aceita financiamento' }),
+    ).toHaveProperty('ariaChecked', 'true');
+
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(mocks.updateProduct).toHaveBeenCalledOnce();
+    });
+    const formData = mocks.updateProduct.mock.calls[0]?.find(
+      (arg: unknown): arg is FormData => arg instanceof FormData,
+    );
+    expect(formData?.get('spec_fields')).toBe('1');
+    expect(formData?.get('has_bluetooth')).toBe('true');
+    expect(formData?.get('accepts_financing')).toBe('true');
+  });
 });
