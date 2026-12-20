@@ -134,12 +134,12 @@ describe('AI tools', () => {
     expect(result.refreshInventory).toBe(true);
     expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(1, {
       productId: PRODUCT.productId,
-      variantId: null,
+      variantId: 'variant-red',
       max: 1,
     });
     expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(2, {
       productId: secondProduct.productId,
-      variantId: null,
+      variantId: 'variant-red',
       max: 1,
     });
     expect(environment.recordLineup).toHaveBeenCalledWith(2);

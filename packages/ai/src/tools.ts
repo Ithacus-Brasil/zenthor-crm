@@ -378,14 +378,17 @@ export async function executeToolCall(
       const models: string[] = [];
       let sent = 0;
       for (const item of offerable) {
-        const result = await environment.sendProductPhotos({
-          productId: item.productId,
-          variantId: null,
-          max: 1,
-        });
-        if (isToolError(result) || result.sent === 0) continue;
-        sent += result.sent;
-        models.push(item.label);
+        for (const color of item.colors.filter(({ quantity }) => quantity > 0)) {
+          const result = await environment.sendProductPhotos({
+            productId: item.productId,
+            variantId: color.variantId,
+            max: 1,
+          });
+          if (isToolError(result) || result.sent === 0) continue;
+          sent += result.sent;
+          models.push(item.label);
+          break;
+        }
       }
       if (sent > 0) environment.recordLineup?.(sent);
       return {
