@@ -18,7 +18,8 @@ export const PRODUCT: InventoryItem = {
   productId: 'product-ztx',
   label: 'Zenthor ZTX Pro',
   price: 12500,
-  specs: '1000 W · 45 km/h · 60 km',
+  acceptsFinancing: false,
+  specs: 'autonomia ~60 km · 1000 W · 45 km/h',
   colors: [
     { variantId: 'variant-red', color: 'Vermelha', quantity: 2 },
     { variantId: 'variant-blue', color: 'Azul', quantity: 0 },

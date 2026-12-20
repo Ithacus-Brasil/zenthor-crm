@@ -12,6 +12,7 @@ const inventory: InventoryItem[] = [
     productId,
     label: 'Zenthor ZTX',
     price: 12500,
+    acceptsFinancing: false,
     specs: '',
     colors: [{ variantId, color: 'Branca', quantity: 1 }],
   },

@@ -1612,6 +1612,7 @@ export type Database = {
       };
       products: {
         Row: {
+          accepts_financing: boolean;
           active: boolean;
           battery_capacity_ah: number | null;
           battery_removable: boolean | null;
@@ -1624,8 +1625,12 @@ export type Database = {
           dashboard: string | null;
           default_payment_condition: string | null;
           description: string | null;
+          features: string[];
+          has_bluetooth: boolean | null;
           id: string;
           included_items: string[];
+          ip_rating: string | null;
+          max_load_kg: number | null;
           model: string;
           position: number;
           power_w: number | null;
@@ -1641,6 +1646,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          accepts_financing?: boolean;
           active?: boolean;
           battery_capacity_ah?: number | null;
           battery_removable?: boolean | null;
@@ -1653,8 +1659,12 @@ export type Database = {
           dashboard?: string | null;
           default_payment_condition?: string | null;
           description?: string | null;
+          features?: string[];
+          has_bluetooth?: boolean | null;
           id?: string;
           included_items?: string[];
+          ip_rating?: string | null;
+          max_load_kg?: number | null;
           model: string;
           position?: number;
           power_w?: number | null;
@@ -1669,6 +1679,7 @@ export type Database = {
           year?: number | null;
         };
         Update: {
+          accepts_financing?: boolean;
           active?: boolean;
           battery_capacity_ah?: number | null;
           battery_removable?: boolean | null;
@@ -1681,8 +1692,12 @@ export type Database = {
           dashboard?: string | null;
           default_payment_condition?: string | null;
           description?: string | null;
+          features?: string[];
+          has_bluetooth?: boolean | null;
           id?: string;
           included_items?: string[];
+          ip_rating?: string | null;
+          max_load_kg?: number | null;
           model?: string;
           position?: number;
           power_w?: number | null;
