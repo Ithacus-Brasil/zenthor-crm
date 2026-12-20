@@ -1152,6 +1152,7 @@ export const ptBR = {
       knowledge: 'CONHECIMENTO',
       messages: 'MENSAGENS',
       followUp: 'ACOMPANHAMENTO',
+      overview: 'Geral',
       handoff: 'Passagem para vendedor',
       payment: 'Pagamento',
       faqs: 'Perguntas frequentes',
@@ -1179,6 +1180,26 @@ export const ptBR = {
       enableError: 'Não foi possível atualizar o status da IA.',
     },
     pages: {
+      overview: {
+        title: 'Geral',
+        description: 'Status da IA Z-Thor e atalhos para as configurações.',
+        monthTitle: 'Este mês',
+        monthDescription: 'Respostas da IA aos clientes e testes feitos aqui.',
+        responses: 'Respostas',
+        tests: 'Testes',
+        cost: 'Custo',
+        summaryError: 'Não foi possível carregar o resumo do mês.',
+        viewLogs: 'Ver registros',
+        sectionsTitle: 'Configurações',
+        sectionsDescription: 'O que a IA usa para atender.',
+        sections: {
+          handoff: 'Quando e para quem a IA passa a conversa.',
+          payment: 'Formas de pagamento e se a IA informa preços.',
+          faqs: 'Respostas prontas para perguntas comuns.',
+          automations:
+            'Confirmações e lembretes de visita enviados pelo sistema.',
+        },
+      },
       handoff: {
         title: 'Passagem para vendedor',
         description: 'Quando e para quem a IA passa a conversa.',
