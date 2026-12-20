@@ -429,6 +429,37 @@ describe('WhatsApp channel integration', () => {
     }
   });
 
+  it('counts the first pairing after a QR timeout as connected', async () => {
+    const service = createTestService(100);
+    await service.start();
+
+    try {
+      const timedOutConnectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+
+      const provider = service.getProvider();
+      if (!(provider instanceof FakeChannelProvider)) {
+        throw new Error('The fake channel provider was not created.');
+      }
+      await provider.disconnect();
+      await waitFor(async () => (await readChannel())?.status === 'disconnected');
+
+      expect((await readCommand(timedOutConnectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual(['disconnected']);
+
+      const connectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+      await waitFor(async () => (await readChannel())?.status === 'connecting');
+      expect(await readConnectionEvents()).toEqual(['disconnected']);
+
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      expect((await readCommand(connectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual(['disconnected', 'connected']);
+    } finally {
+      await service.stop();
+    }
+  });
+
   it('persists history progress monotonically and completes at 100 percent', async () => {
     const service = createTestService();
     await service.start();

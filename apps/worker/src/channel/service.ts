@@ -519,6 +519,11 @@ export class ChannelService {
              select connection_event.kind
              from public.channel_connection_events as connection_event
              where connection_event.channel_id = channel.id
+               and connection_event.kind in (
+                 'connected',
+                 'reconnected',
+                 'logged_out'
+               )
              order by
                connection_event.created_at desc,
                connection_event.id desc
@@ -579,8 +584,7 @@ export class ChannelService {
          updated.id,
          case
            when $2::text = 'connected'
-             and updated.previous_event_kind is not null
-             and updated.previous_event_kind <> 'logged_out'
+             and updated.previous_event_kind in ('connected', 'reconnected')
              and updated.previous_status <> 'qr_pending'
              then 'reconnected'
            when $2::text = 'connected' then 'connected'
