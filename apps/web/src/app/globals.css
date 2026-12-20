@@ -38,7 +38,7 @@
   --spacing-sidebar-logo-width: 40px;
   --spacing-sidebar-logo-height: 38px;
   --spacing-subnav-default: 240px;
-  --spacing-subnav-ai: 248px;
+  --spacing-subnav-ai: 220px;
   --spacing-subnav-wide: 272px;
   --spacing-panel-wide: 360px;
   --spacing-conversation-panel: 320px;
@@ -176,6 +176,8 @@
   --radius-leadcard: 10px;
   --radius-control: 8px;
   --radius-bubble: 10px;
+  /* Sorts after rounded-control, so it wins when both are on a field. */
+  --radius-pill-field: 20px;
   --radius-tag: 6px;
   --radius-modal: 16px;
   --shadow-floating: 0 10px 28px rgb(0 29 61 / 0.18);

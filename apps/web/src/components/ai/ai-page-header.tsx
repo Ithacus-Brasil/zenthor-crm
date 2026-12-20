@@ -71,7 +71,7 @@ export function AiPageHeader({
 
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-page-title">{title}</h1>
           <p className="mt-1 text-size-label text-texto2">{description}</p>
@@ -85,7 +85,7 @@ export function AiPageHeader({
                   ? 'fill-verde stroke-verde'
                   : 'fill-texto2 stroke-texto2'
               }
-              size={9}
+              size={8}
             />
             <span className="whitespace-nowrap text-size-label font-medium text-marinho">
               {currentEnabled

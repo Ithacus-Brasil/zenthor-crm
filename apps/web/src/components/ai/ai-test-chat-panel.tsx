@@ -99,33 +99,33 @@ function PanelContents({
       className="flex h-full min-h-0 flex-col bg-branco text-marinho"
       data-testid="ai-test-chat-panel"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-fio px-4 py-4">
+      <header className="flex items-center justify-between gap-2 border-b border-fio px-5 py-4">
         <div className="min-w-0">
           <h2 className="text-size-card-subtitle font-semibold">
             {copy.title}
           </h2>
-          <p className="mt-1 text-size-caption text-texto2">{copy.subtitle}</p>
+          <p className="mt-0.5 text-size-caption text-texto2">
+            {copy.subtitle}
+          </p>
         </div>
-        <Button
-          aria-label={copy.clear}
-          className="shrink-0"
+        <button
+          className="flex shrink-0 items-center gap-1 rounded-control px-1.5 py-1 text-size-caption font-medium text-texto2 transition-colors hover:bg-fundo hover:text-marinho focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
           disabled={waiting}
           onClick={onClear}
-          size="sm"
-          variant="ghost"
-          iconLeft={RotateCcw}
+          type="button"
         >
+          <RotateCcw aria-hidden="true" size={14} />
           {copy.clear}
-        </Button>
+        </button>
       </header>
       {!enabled ? (
-        <p className="border-b border-fio bg-faixa px-4 py-2 text-size-caption text-texto2">
+        <p className="border-b border-fio bg-faixa px-5 py-2 text-size-caption text-marinho">
           {copy.disabledNotice}
         </p>
       ) : null}
       <div
         aria-live="polite"
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-fundo p-4"
         data-testid="ai-test-chat-thread"
         ref={scrollRef}
       >
@@ -151,11 +151,10 @@ function PanelContents({
                 key={`message-${index}`}
               >
                 <div
-                  className={`max-w-chat-response rounded-2xl px-3 py-2 text-size-body ${
-                    item.role === 'customer'
-                      ? 'border border-fio bg-branco'
-                      : 'bg-faixa'
+                  className={`max-w-chat-response rounded-bubble px-3 py-2 text-size-label text-marinho ${
+                    item.role === 'customer' ? 'bg-branco' : 'bg-faixa'
                   }`}
+                  data-role={item.role}
                 >
                   {item.text ? (
                     <p className="whitespace-pre-wrap break-words">
@@ -163,10 +162,12 @@ function PanelContents({
                     </p>
                   ) : null}
                   {item.annotations.length > 0 ? (
-                    <div className="mt-2 space-y-1">
+                    <div
+                      className={item.text ? 'mt-1 space-y-0.5' : 'space-y-0.5'}
+                    >
                       {item.annotations.map((annotation, annotationIndex) => (
                         <p
-                          className="flex items-start gap-1.5 text-size-caption text-texto2"
+                          className="flex items-start gap-1 text-size-caption font-medium text-texto2"
                           key={`${annotationIndex}-${annotation}`}
                         >
                           <Search
@@ -201,22 +202,23 @@ function PanelContents({
         ) : null}
       </div>
       <form
-        className="flex items-end gap-2 border-t border-fio p-3"
+        className="flex items-end gap-2.5 bg-branco px-4 py-3"
         onSubmit={(event) => onSend(event)}
       >
         <Textarea
           aria-label={copy.composerPlaceholder}
-          className="max-h-32 min-h-10 resize-none bg-branco py-2 text-size-label"
+          className="max-h-32 min-h-9 resize-none rounded-pill-field border-transparent bg-fundo px-3.5 py-2 text-size-label enabled:hover:border-fio disabled:bg-fundo"
           disabled={composerDisabled}
           maxLength={2000}
           onChange={(event) => onComposerChange(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder={copy.composerPlaceholder}
+          rows={1}
           value={composer}
         />
         <Button
           aria-label={copy.send}
-          className="size-10 shrink-0 rounded-full"
+          className="size-9 shrink-0 rounded-full"
           disabled={composerDisabled || composer.length === 0}
           iconOnly={Send}
           type="submit"
