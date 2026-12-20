@@ -27,7 +27,6 @@ const visitFields = {
   notes: z.string().max(2000, 'As observações devem ter até 2.000 caracteres.'),
   productId: z.string().uuid().nullable(),
   sellerId: z.string().uuid('Selecione um vendedor válido.'),
-  sendReminderM6: z.boolean(),
   time: timeSchema,
 };
 
@@ -39,7 +38,6 @@ export const scheduleVisitSchema = z.object({
 export const rescheduleVisitSchema = z.object({
   date: dayKeySchema,
   sellerId: z.string().uuid('Selecione um vendedor válido.'),
-  sendReminderM6: z.boolean(),
   time: timeSchema,
   visitId: uuidSchema,
 });

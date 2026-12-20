@@ -39,7 +39,6 @@ describe('loadNextScheduledVisit', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: true,
       cancel_reason: null,
     };
     const query = (result: { data: unknown; error: null }) => {

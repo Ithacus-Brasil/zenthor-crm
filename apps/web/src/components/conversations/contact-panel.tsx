@@ -716,12 +716,10 @@ export function ContactPanel({
           canReassign={visitDialogData.canReassign}
           contact={visitContact}
           currentUserId={currentUserId}
-          defaultM6Enabled={visitDialogData.defaultM6Enabled}
           holidays={visitDialogData.holidays}
           hours={visitDialogData.hours}
           m5At={visitDialogData.m5At}
           m5Enabled={visitDialogData.m5Enabled}
-          m6MinutesBefore={visitDialogData.m6MinutesBefore}
           mode={rescheduleVisit ? 'reschedule' : 'create'}
           onOpenChange={(open) => {
             setVisitDialogOpen(open);

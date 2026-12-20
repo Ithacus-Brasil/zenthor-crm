@@ -85,7 +85,6 @@ export function ContactNextVisitCard({
   const confirmation = visit?.scheduledMessages.find(
     ({ code }) => code === 'M5',
   );
-  const reminder = visit?.scheduledMessages.find(({ code }) => code === 'M6');
   const date = visit ? dateBlock(visit.starts_at) : null;
 
   function openCreateDialog() {
@@ -146,21 +145,6 @@ export function ContactNextVisitCard({
                 )}
               />
               <VisitInfoRow
-                label={`Lembrete ${data.m6MinutesBefore} min antes (opcional)`}
-                value={capitalize(
-                  reminder
-                    ? automationMessageStatusLabel(
-                        reminder.status,
-                        reminder.skip_reason,
-                        reminder.scheduled_for,
-                        reminder.updated_at,
-                      )
-                    : visit.send_reminder_m6
-                      ? 'agendada'
-                      : 'desligado',
-                )}
-              />
-              <VisitInfoRow
                 label="Se não vier"
                 value="Tarefa de reagendamento"
               />
@@ -210,12 +194,10 @@ export function ContactNextVisitCard({
           canReassign={data.canReassign}
           contact={contact}
           currentUserId={data.currentUserId}
-          defaultM6Enabled={data.defaultM6Enabled}
           holidays={data.holidays}
           hours={data.hours}
           m5At={data.m5At}
           m5Enabled={data.m5Enabled}
-          m6MinutesBefore={data.m6MinutesBefore}
           mode={rescheduleVisit ? 'reschedule' : 'create'}
           onOpenChange={(open) => {
             setDialogOpen(open);

@@ -89,14 +89,12 @@ function renderDialog(
       canReassign
       contact={contact}
       currentUserId="user-1"
-      defaultM6Enabled
       holidays={[]}
       hours={hours}
       initialDate="2026-12-14"
       initialTime="10:00"
       m5At="08:00"
       m5Enabled
-      m6MinutesBefore={30}
       mode="create"
       onOpenChange={vi.fn()}
       onSuccess={vi.fn()}
@@ -109,7 +107,7 @@ function renderDialog(
 }
 
 describe('VisitDialog', () => {
-  it('previews same-day confirmation and the under-two-hours reminder', () => {
+  it('previews same-day confirmation', () => {
     renderDialog();
 
     expect(screen.getByText('Mariana Costa · (11) 99900-1008')).not.toBeNull();
@@ -121,11 +119,6 @@ describe('VisitDialog', () => {
     expect(
       screen.getByText(
         'Confirmação das 08:00: não será enviada (visita no mesmo dia)',
-      ),
-    ).not.toBeNull();
-    expect(
-      screen.getByText(
-        'Lembrete 30 min antes: não será enviado (menos de 2 h de antecedência)',
       ),
     ).not.toBeNull();
     expect(screen.getByText('O lead vai para Visita agendada.')).not.toBeNull();
@@ -149,7 +142,7 @@ describe('VisitDialog', () => {
     },
   );
 
-  it('previews automatic next-day confirmation and an enabled reminder', () => {
+  it('previews automatic next-day confirmation', () => {
     renderDialog({
       initialDate: '2026-12-15',
     });
@@ -157,7 +150,6 @@ describe('VisitDialog', () => {
     expect(
       screen.getByText('Confirmação às 08:00 do dia: automática'),
     ).not.toBeNull();
-    expect(screen.getByText('Lembrete 30 min antes: ligado')).not.toBeNull();
   });
 
   it('keeps the selected time when a longer duration still fits', () => {
@@ -189,16 +181,6 @@ describe('VisitDialog', () => {
     expect(
       screen.getByRole('button', { name: 'Agendar visita' }),
     ).toHaveProperty('disabled', true);
-  });
-
-  it('shows the no-send preview when less than two hours remain', () => {
-    renderDialog({ initialTime: '10:30' });
-
-    expect(
-      screen.getByText(
-        'Lembrete 30 min antes: não será enviado (menos de 2 h de antecedência)',
-      ),
-    ).not.toBeNull();
   });
 
   it('keeps the seller fixed to the current user when reassignment is unavailable', () => {
@@ -237,7 +219,6 @@ describe('VisitDialog', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: null,
       productModel: null,
@@ -271,7 +252,6 @@ describe('VisitDialog', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: {
         assigneeUserId: 'user-2',
@@ -311,7 +291,6 @@ describe('VisitDialog', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: {
         assigneeUserId: 'inactive-owner',
@@ -348,7 +327,6 @@ describe('VisitDialog', () => {
       seller_id: 'user-2',
       product_id: 'product-1',
       productModel: 'ZTX Premium',
-      send_reminder_m6: true,
       notes: 'Confirmar entrada lateral',
       contact: null,
     } as unknown as AgendaVisit;
