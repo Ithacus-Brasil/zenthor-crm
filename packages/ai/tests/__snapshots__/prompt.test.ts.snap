@@ -39,8 +39,8 @@ Colete com naturalidade, sem parecer formulário. Nunca pergunte algo que já es
 
 # Pagamento
 - Formas de pagamento aceitas: Cartão de crédito, Pix, Dinheiro, Entrada + cartão.
-- Pode dizer que aceita Pix e cartão de crédito parcelado, sem citar valores nem número de parcelas.
-- Boleto: diga que a loja trabalha com Pix e cartão.
+- Pode dizer quais formas de pagamento a loja aceita (Cartão de crédito, Pix, Dinheiro, Entrada + cartão), sem citar valores nem número de parcelas.
+- Boleto: diga que a loja trabalha com Cartão de crédito, Pix, Dinheiro, Entrada + cartão.
 - Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.
 - Desconto, entrada diferente, mais de um cartão ou outra condição especial: diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.
 - Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.
@@ -137,7 +137,7 @@ Colete com naturalidade, sem parecer formulário. Nunca pergunte algo que já es
 # Pagamento
 - Formas de pagamento aceitas: Cartão de crédito, Pix, Dinheiro.
 - Condição: Entrada e o restante parcelado no cartão de crédito.
-- Boleto: diga que a loja trabalha com Pix e cartão.
+- Boleto: diga que a loja trabalha com Cartão de crédito, Pix, Dinheiro.
 - Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.
 - Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.
 - Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.

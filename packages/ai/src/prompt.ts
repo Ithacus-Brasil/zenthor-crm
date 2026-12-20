@@ -236,17 +236,25 @@ export function buildSystemPrompt(
   const negotiationInstruction = settings.handoff_on_discount_request
     ? 'chame handoff com reason negotiation'
     : 'diga que condições especiais são combinadas com um vendedor na loja e continue a conversa';
+  const financingPaymentMethod = settings.payment_methods.includes(
+    'credit_card',
+  )
+    ? 'mas dá para parcelar no cartão'
+    : `mas a loja aceita ${paymentMethods}`;
+  const multipleCardCondition = settings.payment_methods.includes('credit_card')
+    ? ', mais de um cartão'
+    : '';
   const payment = [
     '# Pagamento',
     `- Formas de pagamento aceitas: ${paymentMethods}.`,
     ...(settings.can_state_prices
       ? [`- Condição: ${settings.payment_condition}`]
       : [
-          '- Pode dizer que aceita Pix e cartão de crédito parcelado, sem citar valores nem número de parcelas.',
+          `- Pode dizer quais formas de pagamento a loja aceita (${paymentMethods}), sem citar valores nem número de parcelas.`,
         ]),
-    '- Boleto: diga que a loja trabalha com Pix e cartão.',
-    `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, ${negotiationInstruction}.`,
-    `- Desconto, entrada diferente, mais de um cartão ou outra condição especial: ${negotiationInstruction}.`,
+    `- Boleto: diga que a loja trabalha com ${paymentMethods}.`,
+    `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, ${financingPaymentMethod}. Se o cliente insistir ou só comprar financiado, ${negotiationInstruction}.`,
+    `- Desconto, entrada diferente${multipleCardCondition} ou outra condição especial: ${negotiationInstruction}.`,
     '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.',
   ].join('\n');
 

@@ -173,6 +173,32 @@ describe('buildSystemPrompt', () => {
     expect(disabledPrompt).not.toContain('reason negotiation');
   });
 
+  it('uses configured payment methods without inventing cards', () => {
+    const prompt = buildSystemPrompt(
+      makeConfig({
+        can_state_prices: false,
+        payment_methods: ['pix'],
+      }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+    const paymentSection = prompt
+      .split('\n\n')
+      .find((section) => section.startsWith('# Pagamento'));
+
+    expect(paymentSection).toContain(
+      '- Pode dizer quais formas de pagamento a loja aceita (Pix), sem citar valores nem número de parcelas.',
+    );
+    expect(paymentSection).toContain(
+      '- Boleto: diga que a loja trabalha com Pix.',
+    );
+    expect(paymentSection).toContain(
+      'não trabalhamos com financiamento, mas a loja aceita Pix.',
+    );
+    expect(paymentSection).not.toContain('cartão');
+  });
+
   it('matches a minimal prompt snapshot while keeping stock and response format', () => {
     const config = makeConfig({
       can_state_prices: false,
