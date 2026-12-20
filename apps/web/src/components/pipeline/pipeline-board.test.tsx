@@ -111,6 +111,10 @@ const stages = [
 ] as const;
 
 const data: PipelineData = {
+  header: {
+    visitsThisWeek: 0,
+    salesTarget: null,
+  },
   phase: 'vendas',
   canViewAll: false,
   filters: {},
@@ -118,6 +122,7 @@ const data: PipelineData = {
   openCards: [
     {
       id: contactId,
+      nextAction: null,
       name: 'Ana Costa',
       phone: '+5511999999999',
       stageId: 'stage-new',
@@ -154,12 +159,10 @@ const openingHours: OpeningHours = [
 const visitDialogData: VisitDialogData = {
   canReassign: false,
   currentUserId: 'user-1',
-  defaultM6Enabled: false,
   holidays: [],
   hours: openingHours,
   m5At: '08:00',
   m5Enabled: true,
-  m6MinutesBefore: 30,
   profiles: [{ id: 'user-1', fullName: 'Ana Costa' }],
   products: [],
 };

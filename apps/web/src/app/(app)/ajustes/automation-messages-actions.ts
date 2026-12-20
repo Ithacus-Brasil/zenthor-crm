@@ -19,9 +19,6 @@ const templateSchema = z.string().max(1000).refine(hasTemplateContent, {
   message: ptBR.settings.automations.templateRequired,
 });
 const m5TimingSchema = z.string().regex(/^((0[6-9]|1[01]):(00|30)|12:00)$/);
-const m6TimingSchema = z.coerce
-  .number()
-  .refine((value) => [15, 30, 45, 60, 90, 120].includes(value));
 const m7TimingSchema = z.string().regex(/^((08|09|1[0-7]):(00|30)|18:00)$/);
 const cadenceDaySchema = z.coerce.number().int().min(1).max(30);
 
@@ -31,12 +28,6 @@ const automationMessageSchema = z.discriminatedUnion('code', [
     enabled: z.enum(['true', 'false']).transform((value) => value === 'true'),
     template: templateSchema,
     at: m5TimingSchema,
-  }),
-  z.object({
-    code: z.literal('M6'),
-    enabled: z.enum(['true', 'false']).transform((value) => value === 'true'),
-    template: templateSchema,
-    minutesBefore: m6TimingSchema,
   }),
   z.object({
     code: z.literal('M7'),
@@ -94,15 +85,13 @@ export async function updateAutomationMessageAction(
     template: getFormString(formData, 'template'),
     ...(code === 'M5' || code === 'M7' || code === 'M10'
       ? { at: getFormString(formData, 'at') }
-      : code === 'M6'
-        ? { minutesBefore: getFormString(formData, 'minutesBefore') }
-        : code === 'M9'
-          ? {
-              day1: getFormString(formData, 'day1'),
-              day2: getFormString(formData, 'day2'),
-              day3: getFormString(formData, 'day3'),
-            }
-          : {}),
+      : code === 'M9'
+        ? {
+            day1: getFormString(formData, 'day1'),
+            day2: getFormString(formData, 'day2'),
+            day3: getFormString(formData, 'day3'),
+          }
+        : {}),
   };
   const parsed = automationMessageSchema.safeParse(input);
   if (!parsed.success) {
@@ -125,9 +114,7 @@ export async function updateAutomationMessageAction(
           ? ptBR.settings.automations.invalidM7Time
           : code === 'M5'
             ? ptBR.settings.automations.invalidTime
-            : code === 'M6'
-              ? ptBR.settings.automations.invalidLeadTime
-              : ptBR.settings.automations.saveError,
+            : ptBR.settings.automations.saveError,
     };
   }
 
@@ -148,13 +135,11 @@ export async function updateAutomationMessageAction(
         ? { at: parsed.data.at }
         : parsed.data.code === 'M5'
           ? { at: parsed.data.at }
-          : parsed.data.code === 'M6'
-            ? { minutes_before: parsed.data.minutesBefore }
-            : parsed.data.code === 'M9'
-              ? {
-                  days: [parsed.data.day1, parsed.data.day2, parsed.data.day3],
-                }
-              : {};
+          : parsed.data.code === 'M9'
+            ? {
+                days: [parsed.data.day1, parsed.data.day2, parsed.data.day3],
+              }
+            : {};
   const supabase = await createClient();
   const { error } = await supabase.rpc('update_automation_message', {
     p_code: parsed.data.code,

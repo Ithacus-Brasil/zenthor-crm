@@ -51,7 +51,6 @@ const visit = {
   status: 'scheduled',
   confirmed_at: null,
   notes: null,
-  send_reminder_m6: false,
   cancel_reason: null,
   contact: {
     assigneeUserId: 'seller-1',
@@ -73,12 +72,10 @@ function pageData(
   return {
     canReassign: true,
     currentUserId: 'seller-1',
-    defaultM6Enabled: false,
     holidays: [],
     hours,
     m5At: '08:00',
     m5Enabled: true,
-    m6MinutesBefore: 30,
     profiles: [{ id: 'seller-1', fullName: 'Eduardo' }],
     products: [],
     state: { date: '2026-12-16', seller: 'todos', view: 'week', ...state },

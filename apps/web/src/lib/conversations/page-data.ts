@@ -17,6 +17,8 @@ import type {
 type StageRow = Database['public']['Tables']['pipeline_stages']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type TagRow = Database['public']['Tables']['tags']['Row'];
+type TaskType = Database['public']['Enums']['task_type'];
+type TaskPriority = Database['public']['Enums']['task_priority'];
 
 export type ConversationStageOption = Pick<
   StageRow,
@@ -38,6 +40,15 @@ export type ConversationWorkspaceData = {
   lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   selected: ConversationListRow | null;
+  selectedOpenTasks: {
+    id: string;
+    title: string;
+    type: TaskType;
+    dueAt: string;
+    priority: TaskPriority;
+    assigneeId: string;
+    overdue: boolean;
+  }[];
   loadError: boolean;
 };
 
@@ -225,6 +236,41 @@ export async function loadConversationWorkspaceData(
     }
   }
 
+  let selectedOpenTasks: ConversationWorkspaceData['selectedOpenTasks'] = [];
+  if (selected?.contact) {
+    try {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('id, title, type, due_at, priority, assignee_id')
+        .eq('contact_id', selected.contact.id)
+        .eq('status', 'open')
+        .order('due_at', { ascending: true })
+        .limit(20);
+      if (error) {
+        console.error(
+          '[conversations] Failed to load selected open tasks:',
+          error.message,
+        );
+      } else {
+        const now = Date.now();
+        selectedOpenTasks = (data ?? []).map((task) => ({
+          id: task.id,
+          title: task.title,
+          type: task.type,
+          dueAt: task.due_at,
+          priority: task.priority,
+          assigneeId: task.assignee_id,
+          overdue: new Date(task.due_at).getTime() < now,
+        }));
+      }
+    } catch (error) {
+      console.error(
+        '[conversations] Failed to load selected open tasks:',
+        error,
+      );
+    }
+  }
+
   return {
     rows,
     hasMore: pageResult?.hasMore ?? false,
@@ -237,6 +283,7 @@ export async function loadConversationWorkspaceData(
     lostReasons: lostReasonsResult.data ?? [],
     tags: tagsResult.data ?? [],
     selected,
+    selectedOpenTasks,
     loadError:
       !pageResult ||
       unreadResult === null ||

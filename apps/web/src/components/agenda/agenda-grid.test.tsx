@@ -42,7 +42,6 @@ const earlyVisit = {
   status: 'scheduled',
   confirmed_at: null,
   notes: null,
-  send_reminder_m6: false,
   cancel_reason: null,
   contact: {
     assigneeUserId: 'seller-1',

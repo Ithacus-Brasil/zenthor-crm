@@ -3129,6 +3129,10 @@ export type Database = {
         Args: { p_user_ids: string[] };
         Returns: undefined;
       };
+      start_conversation: {
+        Args: { p_contact_id?: string; p_name?: string; p_phone?: string };
+        Returns: string;
+      };
       system_status: { Args: Record<PropertyKey, never>; Returns: Json };
       update_automation_message: {
         Args: {

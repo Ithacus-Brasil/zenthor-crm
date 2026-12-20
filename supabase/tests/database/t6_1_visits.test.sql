@@ -271,9 +271,39 @@ update public.automation_messages
 set enabled = true
 where code = 'M5'::public.automation_code;
 
-update public.automation_messages
-set enabled = false
-where code = 'M6'::public.automation_code;
+insert into public.scheduled_messages (id, contact_id, code, scheduled_for)
+values (
+  '00000000-0000-0000-0000-000000006190',
+  '00000000-0000-0000-0000-000000006101',
+  'M6',
+  pg_catalog.now()
+);
+
+update public.scheduled_messages
+set status = 'cancelled'::public.scheduled_message_status,
+    skip_reason = 'm6_removed'
+where code = 'M6'::public.automation_code
+  and status = 'scheduled'::public.scheduled_message_status;
+
+select is(
+  (
+    select status::text
+    from public.scheduled_messages
+    where id = '00000000-0000-0000-0000-000000006190'
+  ),
+  'cancelled',
+  'M6 removal cancels pending reminder rows'
+);
+
+select is(
+  (
+    select skip_reason
+    from public.scheduled_messages
+    where id = '00000000-0000-0000-0000-000000006190'
+  ),
+  'm6_removed',
+  'M6 removal records its skip reason'
+);
 
 select is(
   (
@@ -343,67 +373,12 @@ select is(
           + time '10:00'
         ) at time zone 'America/Sao_Paulo'
       ),
-      false
-    )
-    where code = 'M6'::public.automation_code
-  ),
-  0,
-  'planner skips M6 when the visit toggle is off'
-);
-
-select is(
-  (
-    select scheduled_for
-    from public.plan_visit_confirmations(
-      (
-        (
-          current_setting('test.t6_1.today')::date::timestamp
-          + time '15:00'
-        ) at time zone 'America/Sao_Paulo'
-      ),
-      (
-        (
-          current_setting('test.t6_1.today')::date::timestamp
-          + time '10:00'
-        ) at time zone 'America/Sao_Paulo'
-      ),
-      true
-    )
-    where code = 'M6'::public.automation_code
-  ),
-  (
-    (
-      (
-        current_setting('test.t6_1.today')::date::timestamp
-        + time '15:00'
-      ) at time zone 'America/Sao_Paulo'
-    ) - interval '30 minutes'
-  ),
-  'planner schedules M6 30 minutes before a visit at least two hours away'
-);
-
-select is(
-  (
-    select count(*)::integer
-    from public.plan_visit_confirmations(
-      (
-        (
-          current_setting('test.t6_1.today')::date::timestamp
-          + time '11:30'
-        ) at time zone 'America/Sao_Paulo'
-      ),
-      (
-        (
-          current_setting('test.t6_1.today')::date::timestamp
-          + time '10:00'
-        ) at time zone 'America/Sao_Paulo'
-      ),
       true
     )
     where code = 'M6'::public.automation_code
   ),
   0,
-  'planner skips M6 when the visit is less than two hours away'
+  'planner ignores the deprecated M6 parameter'
 );
 
 update public.automation_messages
@@ -809,7 +784,7 @@ select is(
       and status = 'scheduled'::public.visit_status
   ),
   false,
-  'new visits default the M6 toggle to M6.enabled'
+  'new visits keep the deprecated reminder field false'
 );
 
 select is(
@@ -830,9 +805,10 @@ select is(
     from public.scheduled_messages
     where contact_id = '00000000-0000-0000-0000-000000006101'
       and code = 'M6'::public.automation_code
+      and status = 'scheduled'::public.scheduled_message_status
   ),
   0,
-  'default-off M6 creates no reminder row'
+  'visit planner creates no M6 row'
 );
 
 select lives_ok(
@@ -849,9 +825,20 @@ select lives_ok(
       null,
       60::smallint,
       true
-    )
+  )
   $$,
-  'seller can explicitly enable the M6 reminder'
+  'seller can schedule with the deprecated M6 parameter'
+);
+
+select is(
+  (
+    select send_reminder_m6
+    from public.visits
+    where contact_id = '00000000-0000-0000-0000-000000006102'
+      and status = 'scheduled'::public.visit_status
+  ),
+  false,
+  'schedule_visit ignores the deprecated M6 parameter'
 );
 
 select is(
@@ -860,10 +847,9 @@ select is(
     from public.scheduled_messages
     where contact_id = '00000000-0000-0000-0000-000000006102'
       and code = 'M6'::public.automation_code
-      and status = 'scheduled'::public.scheduled_message_status
   ),
-  1,
-  'explicit M6 toggle creates a reminder even when the global default is off'
+  0,
+  'schedule_visit with M6 enabled plans no M6'
 );
 
 select lives_ok(
@@ -1336,8 +1322,8 @@ select is(
       and status = 'cancelled'::public.scheduled_message_status
       and skip_reason = 'rescheduled'
   ),
-  2,
-  'rescheduling cancels both old scheduled messages'
+  1,
+  'rescheduling cancels the old scheduled message'
 );
 
 select is(
@@ -1352,8 +1338,8 @@ select is(
     )
       and status = 'scheduled'::public.scheduled_message_status
   ),
-  2,
-  'rescheduled visit gets newly planned messages'
+  1,
+  'rescheduled visit gets the M5 confirmation'
 );
 
 select is(
@@ -1435,8 +1421,8 @@ select is(
       and status = 'cancelled'::public.scheduled_message_status
       and skip_reason = 'visit_cancelled'
   ),
-  2,
-  'cancel_visit cancels planned messages with the visit_cancelled reason'
+  1,
+  'cancel_visit cancels the M5 confirmation with the visit_cancelled reason'
 );
 
 select is(

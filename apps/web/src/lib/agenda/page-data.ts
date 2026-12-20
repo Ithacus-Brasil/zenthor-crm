@@ -40,7 +40,6 @@ export type AgendaVisit = Pick<
   | 'status'
   | 'confirmed_at'
   | 'notes'
-  | 'send_reminder_m6'
   | 'cancel_reason'
 > & {
   contact: AgendaContact | null;
@@ -64,12 +63,10 @@ export type AgendaProfileOption = {
 export type AgendaPageData = {
   canReassign: boolean;
   currentUserId: string;
-  defaultM6Enabled: boolean;
   holidays: AgendaHoliday[];
   hours: OpeningHours;
   m5At: `${number}${number}:${number}${number}`;
   m5Enabled: boolean;
-  m6MinutesBefore: number;
   profiles: AgendaProfileOption[];
   products: AgendaProductOption[];
   state: AgendaUrlState;
@@ -122,7 +119,7 @@ export async function loadVisitDialogData(
     supabase
       .from('automation_messages')
       .select('code, enabled, timing')
-      .in('code', ['M5', 'M6']),
+      .eq('code', 'M5'),
   ]);
 
   throwIfError(hoursResult.error);
@@ -148,20 +145,14 @@ export async function loadVisitDialogData(
   );
   const products: AgendaProductOption[] = productsResult.data ?? [];
   const m5 = automationResult.data?.find(({ code }) => code === 'M5');
-  const m6 = automationResult.data?.find(({ code }) => code === 'M6');
   const m5Timing =
     typeof m5?.timing === 'object' && m5.timing !== null
       ? (m5.timing as Record<string, unknown>)
-      : {};
-  const m6Timing =
-    typeof m6?.timing === 'object' && m6.timing !== null
-      ? (m6.timing as Record<string, unknown>)
       : {};
 
   return {
     canReassign: permissions.includes('contacts.reassign'),
     currentUserId,
-    defaultM6Enabled: m6?.enabled ?? false,
     holidays,
     hours,
     m5At:
@@ -169,10 +160,6 @@ export async function loadVisitDialogData(
         ? (m5Timing.at as VisitDialogData['m5At'])
         : '08:00',
     m5Enabled: m5?.enabled ?? false,
-    m6MinutesBefore:
-      typeof m6Timing.minutes_before === 'number'
-        ? m6Timing.minutes_before
-        : 30,
     profiles,
     products,
   };
@@ -211,7 +198,7 @@ export async function loadAgendaPageData(
     supabase
       .from('automation_messages')
       .select('code, enabled, timing')
-      .in('code', ['M5', 'M6']),
+      .eq('code', 'M5'),
   ]);
 
   throwIfError(hoursResult.error);
@@ -237,14 +224,9 @@ export async function loadAgendaPageData(
   );
   const products: AgendaProductOption[] = productsResult.data ?? [];
   const m5 = automationResult.data?.find(({ code }) => code === 'M5');
-  const m6 = automationResult.data?.find(({ code }) => code === 'M6');
   const m5Timing =
     typeof m5?.timing === 'object' && m5.timing !== null
       ? (m5.timing as Record<string, unknown>)
-      : {};
-  const m6Timing =
-    typeof m6?.timing === 'object' && m6.timing !== null
-      ? (m6.timing as Record<string, unknown>)
       : {};
   const range = agendaRange(state.view, state.date);
   const rangeStart = zonedLocalTimeToDate(
@@ -260,7 +242,7 @@ export async function loadAgendaPageData(
   let visitsQuery = supabase
     .from('visits')
     .select(
-      'id, contact_id, seller_id, product_id, starts_at, duration_min, status, confirmed_at, notes, send_reminder_m6, cancel_reason',
+      'id, contact_id, seller_id, product_id, starts_at, duration_min, status, confirmed_at, notes, cancel_reason',
     )
     .in('status', ['scheduled', 'attended', 'no_show'])
     .gte('starts_at', rangeStart)
@@ -284,7 +266,6 @@ export async function loadAgendaPageData(
     | 'status'
     | 'confirmed_at'
     | 'notes'
-    | 'send_reminder_m6'
     | 'cancel_reason'
   >[];
   const visitIds = visits.map(({ id }) => id);
@@ -330,6 +311,7 @@ export async function loadAgendaPageData(
             'id, visit_id, code, scheduled_for, status, skip_reason, updated_at',
           )
           .in('visit_id', ids)
+          .eq('code', 'M5')
           .order('scheduled_for'),
       ),
     ]);
@@ -371,7 +353,6 @@ export async function loadAgendaPageData(
   return {
     canReassign: permissions.includes('contacts.reassign'),
     currentUserId,
-    defaultM6Enabled: m6?.enabled ?? false,
     holidays,
     hours,
     m5At:
@@ -379,10 +360,6 @@ export async function loadAgendaPageData(
         ? (m5Timing.at as AgendaPageData['m5At'])
         : '08:00',
     m5Enabled: m5?.enabled ?? false,
-    m6MinutesBefore:
-      typeof m6Timing.minutes_before === 'number'
-        ? m6Timing.minutes_before
-        : 30,
     profiles,
     products,
     state,
@@ -405,7 +382,7 @@ export async function loadNextScheduledVisit(
   const { data: visit, error: visitError } = await supabase
     .from('visits')
     .select(
-      'id, contact_id, seller_id, product_id, starts_at, duration_min, status, confirmed_at, notes, send_reminder_m6, cancel_reason',
+      'id, contact_id, seller_id, product_id, starts_at, duration_min, status, confirmed_at, notes, cancel_reason',
     )
     .eq('contact_id', contactId)
     .eq('status', 'scheduled')
@@ -454,6 +431,7 @@ export async function loadNextScheduledVisit(
       .from('scheduled_messages')
       .select('id, code, scheduled_for, status, skip_reason, updated_at')
       .eq('visit_id', visit.id)
+      .eq('code', 'M5')
       .order('scheduled_for'),
   ]);
   throwIfError(contactResult.error);
