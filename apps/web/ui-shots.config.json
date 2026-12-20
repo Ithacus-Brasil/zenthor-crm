@@ -154,18 +154,6 @@
       "route": "/ajustes/sistema"
     },
     {
-      "name": "ia-cidades",
-      "route": "/ia/cidades"
-    },
-    {
-      "name": "ia-instrucoes",
-      "route": "/ia/instrucoes"
-    },
-    {
-      "name": "ia-loja",
-      "route": "/ia/loja"
-    },
-    {
       "name": "ia-pagamento",
       "route": "/ia/pagamento"
     },
@@ -178,20 +166,8 @@
       "route": "/ia/perguntas-frequentes"
     },
     {
-      "name": "ia-qualificacao",
-      "route": "/ia/qualificacao"
-    },
-    {
       "name": "ia-registros",
       "route": "/ia/registros"
-    },
-    {
-      "name": "ia-regras",
-      "route": "/ia/regras"
-    },
-    {
-      "name": "ia-tom-de-voz",
-      "route": "/ia/tom-de-voz"
     }
   ]
 }

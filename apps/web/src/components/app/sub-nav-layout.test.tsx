@@ -6,7 +6,7 @@ import { Bot, List, User } from 'lucide-react';
 import { SubNavLayout } from './sub-nav-layout';
 
 const { pathname, searchParams } = vi.hoisted(() => ({
-  pathname: { value: '/ia/regras' },
+  pathname: { value: '/ia/passagem' },
   searchParams: { value: '' },
 }));
 
@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 beforeEach(() => {
-  pathname.value = '/ia/regras';
+  pathname.value = '/ia/passagem';
   searchParams.value = '';
 });
 

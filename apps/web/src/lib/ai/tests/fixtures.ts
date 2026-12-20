@@ -11,7 +11,6 @@ export function makeAgentConfig(
 ): AgentConfig {
   const settings = {
     can_state_prices: false,
-    emojis_enabled: false,
     enabled: false,
     handoff_notes: '',
     handoff_alert_minutes: 10,
@@ -19,16 +18,9 @@ export function makeAgentConfig(
     handoff_on_visit_scheduled: true,
     workshop_user_id: null,
     id: 1,
-    instructions: '',
     max_installments: null,
-    max_message_chars: 160,
-    other_city_instructions: '',
     payment_condition: '',
     payment_methods: [],
-    qualification_fields: {},
-    qualification_notes: '',
-    tone_formality: 'informal',
-    tone_notes: '',
     updated_at: '2026-12-14T12:00:00.000Z',
     updated_by: null,
     visit_cities: ['Goiânia'],
@@ -37,7 +29,6 @@ export function makeAgentConfig(
 
   return {
     settings,
-    rules: [],
     faqs: [],
     store: {
       name: 'Zenthor EV',

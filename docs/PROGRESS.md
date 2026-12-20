@@ -121,3 +121,5 @@ UI-0 screenshots use the local seed and remain local evidence until staging is u
 | Initial users (names, emails, roles) | T1.7 | Asked |
 
 Work continues locally (local Supabase + fake WhatsApp/LLM providers) while these are pending.
+
+AI settings cleanup: obsolete /ia routes and editable rules are removed, prompt rules and the 300-character limit are fixed in code, and visit cities remain available for SQL flows.

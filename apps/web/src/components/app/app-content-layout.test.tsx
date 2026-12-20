@@ -81,7 +81,7 @@ describe('AppContentLayout standard routes', () => {
 });
 
 describe('AppContentLayout IA routes', () => {
-  it.each(['/ia', '/ia/regras'])(
+  it.each(['/ia', '/ia/passagem'])(
     'keeps the sub-navigation layout for %s',
     (route) => {
       pathname.value = route;

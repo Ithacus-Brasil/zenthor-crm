@@ -6,22 +6,6 @@ export const aiNavGroups: SubNavGroup[] = [
     label: ptBR.aiSettings.navigation.behavior,
     items: [
       {
-        href: '/ia/instrucoes',
-        label: ptBR.aiSettings.navigation.instructions,
-      },
-      {
-        href: '/ia/tom-de-voz',
-        label: ptBR.aiSettings.navigation.tone,
-      },
-      {
-        href: '/ia/regras',
-        label: ptBR.aiSettings.navigation.rules,
-      },
-      {
-        href: '/ia/qualificacao',
-        label: ptBR.aiSettings.navigation.qualification,
-      },
-      {
         href: '/ia/passagem',
         label: ptBR.aiSettings.navigation.handoff,
       },
@@ -31,20 +15,12 @@ export const aiNavGroups: SubNavGroup[] = [
     label: ptBR.aiSettings.navigation.knowledge,
     items: [
       {
-        href: '/ia/loja',
-        label: ptBR.aiSettings.navigation.store,
-      },
-      {
         href: '/ia/pagamento',
         label: ptBR.aiSettings.navigation.payment,
       },
       {
         href: '/ia/perguntas-frequentes',
         label: ptBR.aiSettings.navigation.faqs,
-      },
-      {
-        href: '/ia/cidades',
-        label: ptBR.aiSettings.navigation.cities,
       },
     ],
   },

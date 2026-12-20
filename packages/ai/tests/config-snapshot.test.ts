@@ -8,22 +8,6 @@ import {
 } from '../src/config-snapshot.js';
 import { makeConfig } from './fixtures.js';
 
-function makeRule(
-  overrides: Partial<Tables<'ai_rules'>> = {},
-): Tables<'ai_rules'> {
-  return {
-    id: 'rule-1',
-    kind: 'never',
-    text: 'Não fale em financiamento.',
-    enabled: true,
-    position: 1,
-    system_key: null,
-    created_at: '2026-12-14T12:00:00.000Z',
-    updated_at: '2026-12-14T12:00:00.000Z',
-    ...overrides,
-  };
-}
-
 function makeProduct(
   overrides: Partial<Tables<'products'>> = {},
 ): Tables<'products'> {
@@ -82,7 +66,6 @@ describe('toAgentConfig', () => {
   it('maps generated rows and keeps holidays from today through 60 days in São Paulo', () => {
     const rows: AgentConfigRows = {
       settings: makeConfig().settings,
-      rules: [makeRule({ system_key: 'stock_only' })],
       faqs: [
         {
           id: 'faq-1',
@@ -144,14 +127,6 @@ describe('toAgentConfig', () => {
 
     const config = toAgentConfig(rows, new Date('2026-12-15T02:00:00.000Z'));
 
-    expect(config.rules).toEqual([
-      {
-        kind: 'never',
-        text: 'Não fale em financiamento.',
-        enabled: true,
-        systemKey: 'stock_only',
-      },
-    ]);
     expect(config.faqs).toEqual([
       { question: 'Tem garantia?', answer: 'Sim.', enabled: true },
     ]);

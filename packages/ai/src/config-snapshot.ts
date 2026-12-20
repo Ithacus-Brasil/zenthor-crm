@@ -5,7 +5,6 @@ export type AiSettingsRow = Tables<'ai_settings'>;
 export type OpeningHoursRow = Tables<'opening_hours'>;
 export type AgentConfigRows = {
   settings: Tables<'ai_settings'>;
-  rules: Tables<'ai_rules'>[];
   faqs: Tables<'ai_faqs'>[];
   store: Tables<'store_settings'>;
   openingHours: Tables<'opening_hours'>[];
@@ -46,12 +45,6 @@ export type ContactUpdate = {
 
 export type AgentConfig = {
   settings: AiSettingsRow;
-  rules: {
-    kind: 'never' | 'conduct';
-    text: string;
-    enabled: boolean;
-    systemKey: string | null;
-  }[];
   faqs: { question: string; answer: string; enabled: boolean }[];
   store: {
     name: string;
@@ -130,12 +123,6 @@ export function toAgentConfig(
 
   return {
     settings: rows.settings,
-    rules: rows.rules.map(({ kind, text, enabled, system_key }) => ({
-      kind,
-      text,
-      enabled,
-      systemKey: system_key,
-    })),
     faqs: rows.faqs.map(({ question, answer, enabled }) => ({
       question,
       answer,

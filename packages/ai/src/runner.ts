@@ -16,6 +16,7 @@ import {
   TOOL_DEFINITIONS,
 } from './tools.js';
 import type { AgentEnvironment, HandoffRequest } from './tools.js';
+import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage } from './handoff.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
@@ -361,7 +362,7 @@ export async function runAgentTurn({
     const slotName = decoded.slots.name;
     const checked = checkReply(decoded.messages, {
       can_state_prices: config.settings.can_state_prices,
-      max_message_chars: config.settings.max_message_chars,
+      maxMessageChars: MAX_MESSAGE_CHARS,
       sellerFirstNames: config.sellerFirstNames,
       contactNames: [
         contact.name,
