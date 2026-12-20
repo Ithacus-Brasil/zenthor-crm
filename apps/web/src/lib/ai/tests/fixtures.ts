@@ -66,7 +66,8 @@ export function makeInventory(): InventoryItem[] {
       productId: PRODUCT_ID,
       label: 'Zenthor ZTX',
       price: 12500,
-      specs: '500 W · 45 km/h · 60 km',
+      acceptsFinancing: false,
+      specs: 'autonomia ~60 km · 500 W · 45 km/h',
       colors: [
         { variantId: VARIANT_RED_ID, color: 'Vermelha', quantity: 2 },
         { variantId: VARIANT_BLUE_ID, color: 'Azul', quantity: 0 },
