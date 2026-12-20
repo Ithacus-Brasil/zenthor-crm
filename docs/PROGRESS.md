@@ -127,3 +127,5 @@ AI settings cleanup: obsolete /ia routes and editable rules are removed, prompt 
 Product specifications can now be written through inventory actions when the spec-fields marker is present; submissions without it preserve existing values.
 
 The deploy workflow retries its initial VPS SSH connection up to five times before copying a release; deployment itself remains single-shot.
+
+AI replies no longer introduce Z-Thor unless the customer asks who is speaking; first replies greet customers without self-introduction.
