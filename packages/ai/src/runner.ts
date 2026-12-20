@@ -428,13 +428,13 @@ export async function runAgentTurn({
     recordedToolCalls.push({ name: 'slots', arguments: slots, result });
   }
 
-  const qualificationComplete =
-    error === null && isQualificationComplete(contact);
+  const contactQualified = isQualificationComplete(contact);
+  const qualificationComplete = error === null && contactQualified;
 
   if (invalidReplyFallback) {
     handoff = {
       reason: 'cannot_answer',
-      qualificationComplete,
+      qualificationComplete: contactQualified,
       question: null,
       source: 'forced_invalid_reply',
     };
@@ -442,7 +442,7 @@ export async function runAgentTurn({
     if (!handoff) {
       handoff = {
         reason: 'other',
-        qualificationComplete,
+        qualificationComplete: contactQualified,
         question: null,
         source: 'forced_transfer_text',
       };
@@ -451,7 +451,7 @@ export async function runAgentTurn({
     if (!handoff) {
       handoff = {
         reason: 'price_question',
-        qualificationComplete,
+        qualificationComplete: contactQualified,
         question: null,
         source: 'forced_price',
       };

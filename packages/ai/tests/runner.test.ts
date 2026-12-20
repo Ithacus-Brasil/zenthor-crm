@@ -249,6 +249,40 @@ describe('runAgentTurn', () => {
     expect(result.qualificationComplete).toBe(false);
   });
 
+  it('keeps a cannot-answer handoff qualified when a later provider call fails', async () => {
+    const contact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: true,
+          question: 'REVISAO   da bateria?',
+        }),
+      ]),
+      new Error('provider failed'),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      history: [inbound('Qual é a revisão da bateria?')],
+    });
+
+    const result = await run;
+
+    expect(result.error).toBe('provider_error');
+    expect(result.handoff).toMatchObject({
+      reason: 'cannot_answer',
+      qualificationComplete: true,
+    });
+    expect(result.qualificationComplete).toBe(false);
+  });
+
   it('allows a seller first name that the customer gives in the same turn', async () => {
     const provider = new ScriptedLlmProvider([
       finalResponse(['Prazer, Carlos!'], { name: 'Carlos' }),
@@ -374,6 +408,31 @@ describe('runAgentTurn', () => {
     expect(env.updateContact).toHaveBeenCalledWith({ name: 'Marina' });
     expect(result.contact).toEqual(updatedContact);
     expect(result.slots).toMatchObject({ name: 'Marina' });
+  });
+
+  it('keeps qualification complete on a forced cannot-answer handoff', async () => {
+    const contact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Temos financiamento.']),
+      finalResponse(['Oferecemos crédito pessoal.']),
+    ]);
+    const { run } = turn(provider, { contact });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'cannot_answer',
+      qualificationComplete: true,
+      source: 'forced_invalid_reply',
+    });
+    expect(result.qualificationComplete).toBe(true);
   });
 
   it('falls back safely when a reply violation occurs on the last allowed round', async () => {
