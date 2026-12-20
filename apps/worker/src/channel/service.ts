@@ -515,7 +515,15 @@ export class ChannelService {
       `with previous as materialized (
          select
            channel.status::text as previous_status,
-           channel.last_connected_at as previous_last_connected_at
+           (
+             select connection_event.kind
+             from public.channel_connection_events as connection_event
+             where connection_event.channel_id = channel.id
+             order by
+               connection_event.created_at desc,
+               connection_event.id desc
+             limit 1
+           ) as previous_event_kind
          from public.channels as channel
          where channel.id = $1
          for update
@@ -564,14 +572,15 @@ export class ChannelService {
          returning
            channel.id,
            previous.previous_status,
-           previous.previous_last_connected_at
+           previous.previous_event_kind
        )
        insert into public.channel_connection_events (channel_id, kind)
        select
          updated.id,
          case
            when $2::text = 'connected'
-             and updated.previous_last_connected_at is not null
+             and updated.previous_event_kind is not null
+             and updated.previous_event_kind <> 'logged_out'
              and updated.previous_status <> 'qr_pending'
              then 'reconnected'
            when $2::text = 'connected' then 'connected'

@@ -73,16 +73,26 @@ export class FakeChannelProvider implements ChannelProvider {
   async connect() {
     if (this.connectionState === 'qr_pending') return;
 
-    if (this.registered) {
+    const alreadyRegistered = this.registered;
+    if (alreadyRegistered) {
       this.setConnectionState('connecting');
     } else {
       this.events.emit('qr', 'zenthor-fake-qr');
       this.setConnectionState('qr_pending');
     }
     this.connectTimer = setTimeout(() => {
+      const setConnected = () => {
+        this.connectTimer = null;
+        this.registered = true;
+        this.setConnectionState('connected');
+      };
+      if (alreadyRegistered) {
+        setConnected();
+        return;
+      }
       this.connectTimer = null;
-      this.registered = true;
-      this.setConnectionState('connected');
+      this.setConnectionState('connecting');
+      this.connectTimer = setTimeout(setConnected, this.connectDelayMs);
     }, this.connectDelayMs);
   }
 

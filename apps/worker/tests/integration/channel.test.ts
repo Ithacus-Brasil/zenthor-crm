@@ -286,12 +286,12 @@ describe('WhatsApp channel integration', () => {
   });
 
   it('processes connect through QR to connected and then logs out', async () => {
-    const createService = () =>
+    const createService = (fakeConnectDelayMs = 40) =>
       new ChannelService({
         pool,
         providerType: 'fake',
         channelId,
-        fakeConnectDelayMs: 40,
+        fakeConnectDelayMs,
         pollIntervalMs: 20,
         logger: pino({ enabled: false }),
         onFatal: async () => undefined,
@@ -376,6 +376,34 @@ describe('WhatsApp channel integration', () => {
         'logged_out',
       ]);
       expect((await readCommand(logoutId))?.status).toBe('done');
+
+      await service.stop();
+      service = createService(100);
+      await service.start();
+      const freshConnectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+      ]);
+      await waitFor(async () => (await readChannel())?.status === 'connecting');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+      ]);
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      expect((await readCommand(freshConnectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+        'connected',
+      ]);
     } finally {
       await service.stop();
     }
