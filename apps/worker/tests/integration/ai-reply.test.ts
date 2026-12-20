@@ -925,6 +925,79 @@ describe('ai.reply worker integration', () => {
     );
   });
 
+  it('marks a complete no-message turn qualified without inserting messages', async () => {
+    const product = await createProductWithPhoto({
+      model: 'Silent Qualification',
+    });
+    const conversation = await createConversation();
+    await pool.query(
+      `update public.contacts
+       set name = $2, city = $3
+       where id = $1`,
+      [conversation.contactId, 'Ana', 'Goiânia'],
+    );
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Tenho interesse na T84 Silent Qualification.',
+    });
+    const { rows: settings } = await pool.query<{
+      handoff_on_qualified: boolean;
+    }>(
+      `select handoff_on_qualified
+       from public.ai_settings
+       where id = 1`,
+    );
+    const originalHandoffOnQualified = settings[0]!.handoff_on_qualified;
+    await pool.query(
+      `update public.ai_settings
+       set handoff_on_qualified = false
+       where id = 1`,
+    );
+
+    try {
+      const provider = scriptedProvider(
+        finalResult([], { model_interest: 'T84 Silent Qualification' }),
+      );
+      await invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(conversation.conversationId, messageId),
+      );
+
+      expect(provider.requests).toHaveLength(1);
+      const { rows: contacts } = await pool.query<{
+        model_interest_id: string;
+        system_kind: string | null;
+      }>(
+        `select contact.model_interest_id, stage.system_kind
+         from public.contacts as contact
+         left join public.pipeline_stages as stage
+           on stage.id = contact.stage_id
+         where contact.id = $1`,
+        [conversation.contactId],
+      );
+      expect(contacts[0]).toEqual({
+        model_interest_id: product.productId,
+        system_kind: 'qualified',
+      });
+
+      const { rows: messages } = await pool.query<{ count: number }>(
+        `select count(*)::integer as count
+         from public.messages
+         where conversation_id = $1
+           and direction = 'out'
+           and sender_kind = 'ai'`,
+        [conversation.conversationId],
+      );
+      expect(messages[0]?.count).toBe(0);
+    } finally {
+      await pool.query(
+        `update public.ai_settings
+         set handoff_on_qualified = $1
+         where id = 1`,
+        [originalHandoffOnQualified],
+      );
+    }
+  });
+
   it('retries recent pending media, then transcribes audio and sends ready images as data URLs', async () => {
     const conversation = await createConversation();
     const pendingId = await createInboundMessage(conversation.conversationId, {

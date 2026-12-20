@@ -884,7 +884,11 @@ export function createAiReplyHandler({
         return;
       }
 
-      if (turnResult.messages.length === 0 && !turnResult.handoff) {
+      if (
+        turnResult.messages.length === 0 &&
+        !turnResult.handoff &&
+        !turnResult.qualificationComplete
+      ) {
         await recordTurn(
           new PgTurnRecorder(pool),
           turnResult,
