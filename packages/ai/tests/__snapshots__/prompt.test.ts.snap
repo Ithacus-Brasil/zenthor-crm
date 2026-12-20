@@ -1,8 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[
-  `buildSystemPrompt > matches a minimal prompt snapshot while keeping stock and response format 1`
-] = `
+exports[`buildSystemPrompt > matches a minimal prompt snapshot while keeping stock and response format 1`] = `
 "Você é o Z-Thor, assistente virtual da Loja, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.
 
 # Identidade e tom
@@ -94,9 +92,7 @@ Responda em JSON com "messages", "notes" e "slots".
   - usage: work, leisure ou both. daily_distance_km: número inteiro de km por dia."
 `;
 
-exports[
-  `buildSystemPrompt > matches the fixed prompt snapshot with dynamic settings and customer slots 1`
-] = `
+exports[`buildSystemPrompt > matches the fixed prompt snapshot with dynamic settings and customer slots 1`] = `
 "Você é o Z-Thor, assistente virtual da Zenthor EV, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.
 
 # Identidade e tom
