@@ -18,6 +18,7 @@ import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
 import {
   checkReply,
+  customerMentionedFirstName,
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
@@ -271,11 +272,17 @@ export async function runAgentTurn({
       .filter(Boolean);
     slots = decoded.slots;
 
+    const slotName = decoded.slots.name;
     const checked = checkReply(decoded.messages, {
       can_state_prices: config.settings.can_state_prices,
       max_message_chars: config.settings.max_message_chars,
       sellerFirstNames: config.sellerFirstNames,
-      contactNames: [contact.name, decoded.slots.name],
+      contactNames: [
+        contact.name,
+        ...(customerMentionedFirstName(slotName, customerTexts)
+          ? [slotName]
+          : []),
+      ],
     });
     finalCheck = checked;
     if (checked.violations.length === 0) {

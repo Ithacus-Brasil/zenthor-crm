@@ -177,19 +177,40 @@ describe('runAgentTurn', () => {
 
   it('allows a seller first name that the customer gives in the same turn', async () => {
     const provider = new ScriptedLlmProvider([
-      finalResponse(['Prazer, Carlos!'], { name: 'Carlos Souza' }),
+      finalResponse(['Prazer, Carlos!'], { name: 'Carlos' }),
     ]);
     const config = makeConfig();
     config.sellerFirstNames = ['Carlos'];
     const { run } = turn(provider, {
       config,
-      history: [inbound('Meu nome é Carlos Souza.')],
+      history: [inbound('sou o Carlos')],
     });
 
     const result = await run;
 
     expect(result.messages).toEqual(['Prazer, Carlos!']);
     expect(result.violations).toEqual([]);
+  });
+
+  it('does not exempt a seller name from an ungrounded name slot', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Prazer, Carlos!'], { name: 'Carlos' }),
+      finalResponse(['Olá!']),
+    ]);
+    const config = makeConfig();
+    config.sellerFirstNames = ['Carlos'];
+    const { run } = turn(provider, {
+      config,
+      history: [inbound('Quero conhecer as opções disponíveis.')],
+    });
+
+    const result = await run;
+
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['seller_name'],
+    });
+    expect(provider.requests).toHaveLength(2);
   });
 
   it('does not call updateContact when the extracted slots are unchanged', async () => {

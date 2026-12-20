@@ -52,6 +52,24 @@ function normalizeText(value: string): string {
     .toLocaleLowerCase('pt-BR');
 }
 
+function containsWholeWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\d])${escaped}(?![\\p{L}\\d])`, 'u').test(
+    text,
+  );
+}
+
+export function customerMentionedFirstName(
+  name: string | null,
+  customerTexts: string[],
+): boolean {
+  const firstName = normalizeText(name?.trim().split(/\s+/u)[0] ?? '');
+  if (!firstName) return false;
+  return customerTexts.some((text) =>
+    containsWholeWord(normalizeText(text), firstName),
+  );
+}
+
 export function mentionsTransferText(text: string): boolean {
   return transferPatterns.some((pattern) => pattern.test(text));
 }
@@ -123,10 +141,7 @@ function mentionsSellerName(
   return sellerFirstNames.some((sellerName) => {
     const name = normalizeText(sellerName.trim().split(/\s+/u)[0] ?? '');
     if (name.length < 3 || ownFirstNames.includes(name)) return false;
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?<![\\p{L}\\d])${escaped}(?![\\p{L}\\d])`, 'u').test(
-      normalized,
-    );
+    return containsWholeWord(normalized, name);
   });
 }
 
