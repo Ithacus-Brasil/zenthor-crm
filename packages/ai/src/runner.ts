@@ -1,3 +1,5 @@
+import { isWithinOpeningHours } from '@zenthor/core';
+import type { Holiday, OpeningHours } from '@zenthor/core';
 import type {
   ContactSnapshot,
   AgentConfig,
@@ -14,6 +16,7 @@ import {
   TOOL_DEFINITIONS,
 } from './tools.js';
 import type { AgentEnvironment, HandoffRequest } from './tools.js';
+import { handoffClosingMessage } from './handoff.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
 import {
@@ -37,6 +40,7 @@ export type TurnResult = {
   notes: string[];
   toolCalls: RecordedToolCall[];
   handoff: HandoffRequest | null;
+  handoffClosingMessageIndex: number | null;
   dropped: ReplyCheckResult['dropped'];
   slots: ReplySlots | null;
   contact: ContactSnapshot;
@@ -98,6 +102,7 @@ function buildTurnResult(
   notes: string[],
   toolCalls: RecordedToolCall[],
   handoff: TurnResult['handoff'],
+  handoffClosingMessageIndex: number | null,
   rounds: number,
   usage: TokenUsage,
   model: string,
@@ -115,6 +120,7 @@ function buildTurnResult(
     notes,
     toolCalls,
     handoff,
+    handoffClosingMessageIndex,
     dropped,
     slots,
     contact,
@@ -127,6 +133,85 @@ function buildTurnResult(
     systemPrompt,
     inputMessages,
   };
+}
+
+function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
+  let lastOutgoingIndex = -1;
+  for (const [index, message] of history.entries()) {
+    if (message.direction === 'out') lastOutgoingIndex = index;
+  }
+
+  return history
+    .slice(lastOutgoingIndex + 1)
+    .flatMap((message) =>
+      message.direction === 'in'
+        ? [message.body, message.caption, message.transcript].filter(
+            (text): text is string => text !== null,
+          )
+        : [],
+    );
+}
+
+function normalizeQuestion(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
+function handoffQuestionForTurn(
+  handoff: HandoffRequest,
+  customerTexts: string[],
+): HandoffRequest {
+  if (handoff.reason !== 'cannot_answer') {
+    return { ...handoff, question: null };
+  }
+
+  const suppliedQuestion = handoff.question;
+  const normalizedQuestion =
+    suppliedQuestion === null ? '' : normalizeQuestion(suppliedQuestion);
+  const isGrounded =
+    normalizedQuestion !== '' &&
+    customerTexts.some((text) =>
+      normalizeQuestion(text).includes(normalizedQuestion),
+    );
+  const question = isGrounded
+    ? suppliedQuestion
+    : (customerTexts.at(-1) ?? null);
+
+  return {
+    ...handoff,
+    question: question === null ? null : [...question].slice(0, 500).join(''),
+  };
+}
+
+function storeIsOpen(config: AgentConfig, now: Date): boolean {
+  const openingHours: OpeningHours = config.openingHours.map((entry) => ({
+    weekday: entry.weekday as OpeningHours[number]['weekday'],
+    opensAt: entry.opens_at
+      ? (entry.opens_at.slice(0, 5) as NonNullable<
+          OpeningHours[number]['opensAt']
+        >)
+      : null,
+    closesAt: entry.closes_at
+      ? (entry.closes_at.slice(0, 5) as NonNullable<
+          OpeningHours[number]['closesAt']
+        >)
+      : null,
+    closed: entry.closed,
+  }));
+  const holidays: Holiday[] = config.upcomingHolidays.map(({ date }) => ({
+    date: date as Holiday['date'],
+  }));
+
+  return isWithinOpeningHours(
+    now,
+    new Date(now.getTime() + 1),
+    openingHours,
+    holidays,
+  );
 }
 
 export async function runAgentTurn({
@@ -178,6 +263,7 @@ export async function runAgentTurn({
         )
       : [],
   );
+  const turnCustomerTexts = currentTurnCustomerTexts(history);
 
   while (rounds < MAX_ROUNDS) {
     rounds += 1;
@@ -352,6 +438,7 @@ export async function runAgentTurn({
         contact.name !== null &&
         contact.city !== null &&
         contact.modelInterest !== null,
+      question: null,
       source: 'forced_invalid_reply',
     };
   } else if (finalCheck?.mentionsTransfer) {
@@ -362,10 +449,11 @@ export async function runAgentTurn({
           contact.name !== null &&
           contact.city !== null &&
           contact.modelInterest !== null,
+        question: null,
         source: 'forced_transfer_text',
       };
     }
-  } else if (priceFallback && config.settings.handoff_on_price_question) {
+  } else if (priceFallback) {
     if (!handoff) {
       handoff = {
         reason: 'price_question',
@@ -373,6 +461,7 @@ export async function runAgentTurn({
           contact.name !== null &&
           contact.city !== null &&
           contact.modelInterest !== null,
+        question: null,
         source: 'forced_price',
       };
     }
@@ -388,8 +477,24 @@ export async function runAgentTurn({
     handoff = {
       reason: 'qualified',
       qualificationComplete: true,
+      question: null,
       source: 'forced_qualified',
     };
+  }
+
+  let handoffClosingMessageIndex: number | null = null;
+  if (handoff) {
+    handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
+    const closingMessage = handoffClosingMessage(
+      handoff.reason,
+      storeIsOpen(config, now),
+    );
+    if (closingMessage !== null) {
+      handoffClosingMessageIndex = finalMessages.at(-1)?.trim().endsWith('?')
+        ? finalMessages.length - 1
+        : finalMessages.length;
+      finalMessages.splice(handoffClosingMessageIndex, 0, closingMessage);
+    }
   }
 
   return buildTurnResult(
@@ -397,6 +502,7 @@ export async function runAgentTurn({
     finalNotes,
     recordedToolCalls,
     handoff,
+    handoffClosingMessageIndex,
     rounds,
     usage,
     model,

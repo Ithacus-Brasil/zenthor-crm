@@ -1,19 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { renderHandoffMessage } from '../src/handoff.js';
+import { handoffClosingMessage } from '../src/handoff.js';
 
-describe('renderHandoffMessage', () => {
-  it('renders the seller name with the existing template variables', () => {
-    expect(
-      renderHandoffMessage(
-        'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
-        {
-          name: 'Mariana de Souza',
-          sellerName: 'Eduardo',
-          storeName: 'Zenthor EV',
-        },
-      ),
-    ).toBe(
-      'Vou te passar para Eduardo, da nossa equipe de vendas. Já já falam com você por aqui!',
+describe('handoffClosingMessage', () => {
+  it.each(['price_question', 'human_request'] as const)(
+    'uses an announced closing for %s',
+    (reason) => {
+      expect(handoffClosingMessage(reason, true)).toBe(
+        'Um dos nossos vendedores já te chama aqui.',
+      );
+      expect(handoffClosingMessage(reason, false)).toBe(
+        'Um dos nossos vendedores te chama assim que a loja abrir.',
+      );
+    },
+  );
+
+  it('keeps silent handoffs quiet while the store is open', () => {
+    expect(handoffClosingMessage('negotiation', true)).toBeNull();
+  });
+
+  it('adds one silent closing when the store is closed', () => {
+    expect(handoffClosingMessage('cannot_answer', false)).toBe(
+      'Nosso time te chama assim que a loja abrir.',
     );
+  });
+
+  it('uses the fixed workshop closing in either store state', () => {
+    const closing =
+      'Vou te passar para o nosso time da oficina, que vai te ajudar a resolver.';
+    expect(handoffClosingMessage('workshop', true)).toBe(closing);
+    expect(handoffClosingMessage('workshop', false)).toBe(closing);
   });
 });

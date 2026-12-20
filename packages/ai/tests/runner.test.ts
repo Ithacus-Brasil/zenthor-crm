@@ -171,6 +171,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toEqual({
       reason: 'qualified',
       qualificationComplete: true,
+      question: null,
       source: 'forced_qualified',
     });
   });
@@ -290,6 +291,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toEqual({
       reason: 'cannot_answer',
       qualificationComplete: false,
+      question: 'Meu nome é Marina.',
       source: 'forced_invalid_reply',
     });
     expect(result.violations).toEqual([
@@ -317,6 +319,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toEqual({
       reason: 'cannot_answer',
       qualificationComplete: false,
+      question: null,
       source: 'forced_invalid_reply',
     });
     expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
@@ -331,16 +334,162 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual(['Posso mostrar as cores.']);
+    expect(result.messages).toEqual([
+      'Posso mostrar as cores.',
+      'Um dos nossos vendedores já te chama aqui.',
+    ]);
     expect(result.handoff).toEqual({
       reason: 'price_question',
       qualificationComplete: false,
+      question: null,
       source: 'forced_price',
     });
     expect(result.violations).toEqual([
       { attempt: 1, codes: ['price'] },
       { attempt: 2, codes: ['price'] },
     ]);
+  });
+
+  it('always uses the price handoff when price disclosure is disabled', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['A scooter custa R$ 12.500.']),
+      finalResponse(['O valor fica em 10x.']),
+    ]);
+    const { run } = turn(provider, {
+      config: makeConfig({ can_state_prices: false }),
+      history: [inbound('Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('price_question');
+    expect(result.messages).toContain(
+      'Um dos nossos vendedores já te chama aqui.',
+    );
+  });
+
+  it('keeps a cannot-answer question grounded in this turn', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: false,
+          question: 'REVISAO   da bateria?',
+        }),
+      ]),
+      finalResponse(['Vou confirmar essa informação.']),
+    ]);
+    const { run } = turn(provider, {
+      history: [inbound('Qual é a revisão da bateria?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'cannot_answer',
+      question: 'REVISAO   da bateria?',
+    });
+  });
+
+  it('falls back to the last current-turn customer text and truncates it', async () => {
+    const currentText = 'x'.repeat(550);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: false,
+          question: 'pergunta de outra conversa',
+        }),
+      ]),
+      finalResponse(['Vou verificar.']),
+    ]);
+    const { run } = turn(provider, {
+      history: [
+        inbound('A pergunta antiga é diferente.'),
+        makeHistoryMessage({
+          direction: 'out',
+          senderKind: 'ai',
+          body: 'Resposta anterior.',
+        }),
+        inbound(currentText),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.question).toBe('x'.repeat(500));
+  });
+
+  it.each(['workshop', 'resale', 'financing'] as const)(
+    'passes the %s handoff reason through and drops unrelated questions',
+    async (reason) => {
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [
+          toolCall('handoff', {
+            reason,
+            qualification_complete: false,
+            question: 'Pergunta que não deve ser salva',
+          }),
+        ]),
+        finalResponse(['Entendi.']),
+      ]);
+      const { run } = turn(provider, {
+        config: makeConfig(),
+        contact: makeContact({ status: 'customer' }),
+        history: [inbound('Preciso de ajuda.')],
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toMatchObject({ reason, question: null });
+    },
+  );
+
+  it('inserts an announced closing before a final question', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      finalResponse(['Posso ajudar com mais alguma coisa?']),
+    ]);
+    const { run } = turn(provider, {
+      history: [inbound('Quero falar com uma pessoa.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Um dos nossos vendedores já te chama aqui.',
+      'Posso ajudar com mais alguma coisa?',
+    ]);
+    expect(result.handoffClosingMessageIndex).toBe(0);
+  });
+
+  it('uses the opening schedule to select the closed-store message', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      finalResponse(['Vou encaminhar seu pedido.']),
+    ]);
+    const { run } = turn(provider, {
+      now: new Date('2026-12-20T15:30:00.000Z'),
+      history: [inbound('Quero falar com uma pessoa.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toContain(
+      'Um dos nossos vendedores te chama assim que a loja abrir.',
+    );
   });
 
   it('allows price and installment messages when price disclosure is enabled', async () => {
@@ -381,6 +530,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toEqual({
       reason: 'other',
       qualificationComplete: false,
+      question: null,
       source: 'forced_transfer_text',
     });
   });
@@ -455,6 +605,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toEqual({
       reason: 'visit_scheduled',
       qualificationComplete: false,
+      question: null,
       source: 'visit_scheduled',
     });
   });

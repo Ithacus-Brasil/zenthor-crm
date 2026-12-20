@@ -8,6 +8,8 @@ import type {
 import { offerableInventory } from './inventory.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
 import { contactField, resolveModel } from './slots.js';
+import { HANDOFF_REASONS } from './handoff.js';
+import type { HandoffReason } from './handoff.js';
 
 export interface AgentEnvironment {
   getInventory(): Promise<InventoryItem[]>;
@@ -27,16 +29,9 @@ export interface AgentEnvironment {
 }
 
 export type HandoffRequest = {
-  reason:
-    | 'qualified'
-    | 'human_request'
-    | 'visit_scheduled'
-    | 'negotiation'
-    | 'cannot_answer'
-    | 'price_question'
-    | 'other_city'
-    | 'other';
+  reason: HandoffReason;
   qualificationComplete: boolean;
+  question: string | null;
   source:
     | 'tool'
     | 'forced_transfer_text'
@@ -75,17 +70,9 @@ const schemas = {
     .strict(),
   handoff: z
     .object({
-      reason: z.enum([
-        'qualified',
-        'human_request',
-        'visit_scheduled',
-        'negotiation',
-        'cannot_answer',
-        'price_question',
-        'other_city',
-        'other',
-      ]),
+      reason: z.enum(HANDOFF_REASONS),
       qualification_complete: z.boolean(),
+      question: nullableString,
     })
     .strict(),
 } as const;
@@ -100,6 +87,8 @@ const visitCityDescription =
   'Cidade que o cliente disse nesta conversa; null se não disse.';
 const visitGoianiaDescription =
   'Se o cliente disse nesta conversa que pode vir a Goiânia; null se não disse.';
+const handoffQuestionDescription =
+  'Pergunta do cliente que você não soube responder, copiada palavra por palavra; null quando não houver.';
 const objectSchema = (
   properties: Record<string, unknown>,
   required: string[],
@@ -158,25 +147,21 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: 'handoff',
-    description: 'Passa a conversa para um vendedor.',
+    description:
+      'Passa a conversa ao responsável. Use workshop para problemas ou serviços de clientes existentes.',
     parameters: objectSchema(
       {
         reason: {
           type: 'string',
-          enum: [
-            'qualified',
-            'human_request',
-            'visit_scheduled',
-            'negotiation',
-            'cannot_answer',
-            'price_question',
-            'other_city',
-            'other',
-          ],
+          enum: [...HANDOFF_REASONS],
         },
         qualification_complete: { type: 'boolean' },
+        question: {
+          ...stringOrNull,
+          description: handoffQuestionDescription,
+        },
       },
-      ['reason', 'qualification_complete'],
+      ['reason', 'qualification_complete', 'question'],
     ),
   },
 ];
@@ -297,6 +282,7 @@ export async function executeToolCall(
   config: AgentConfig,
   inventory: InventoryItem[],
   contact: ContactSnapshot = {
+    status: 'lead',
     name: null,
     city: null,
     modelInterest: null,
@@ -456,6 +442,7 @@ export async function executeToolCall(
                   visitContact.name !== null &&
                   visitContact.city !== null &&
                   visitContact.modelInterest !== null,
+                question: null,
                 source: 'visit_scheduled' as const,
               },
             }
@@ -469,6 +456,7 @@ export async function executeToolCall(
         handoff: {
           reason: args.reason,
           qualificationComplete: args.qualification_complete,
+          question: args.question,
           source: 'tool',
         },
       };

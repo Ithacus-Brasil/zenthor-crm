@@ -28,6 +28,7 @@ export const PRODUCT: InventoryItem = {
 };
 
 export const EMPTY_CONTACT: ContactSnapshot = {
+  status: 'lead',
   name: null,
   city: null,
   modelInterest: null,
@@ -64,12 +65,8 @@ const defaultSettings: AiSettingsRow = {
   can_state_prices: false,
   emojis_enabled: false,
   enabled: true,
-  handoff_message:
-    'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
   handoff_notes: '',
-  handoff_on_discount_request: true,
-  handoff_on_human_request: true,
-  handoff_on_price_question: true,
+  handoff_alert_minutes: 10,
   handoff_on_qualified: true,
   handoff_on_visit_scheduled: true,
   id: 1,
@@ -94,6 +91,7 @@ const defaultSettings: AiSettingsRow = {
   updated_at: '2026-12-14T12:00:00.000Z',
   updated_by: null,
   visit_cities: ['Goiânia'],
+  workshop_user_id: null,
 };
 
 function openingHours(): AgentConfig['openingHours'] {

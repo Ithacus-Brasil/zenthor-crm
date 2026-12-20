@@ -228,6 +228,7 @@ describe('AI tools', () => {
     expect(result.handoff).toEqual({
       reason: 'visit_scheduled',
       qualificationComplete: false,
+      question: null,
       source: 'visit_scheduled',
     });
   });
@@ -451,6 +452,28 @@ describe('AI tools', () => {
       properties: {
         city: { type: ['string', 'null'] },
         in_goiania: { type: ['boolean', 'null'] },
+      },
+    });
+    const handoff = TOOL_DEFINITIONS.find((tool) => tool.name === 'handoff');
+    expect(handoff?.parameters).toMatchObject({
+      required: ['reason', 'qualification_complete', 'question'],
+      properties: {
+        question: { type: ['string', 'null'] },
+        reason: {
+          enum: [
+            'price_question',
+            'human_request',
+            'negotiation',
+            'financing',
+            'resale',
+            'cannot_answer',
+            'other_city',
+            'qualified',
+            'visit_scheduled',
+            'other',
+            'workshop',
+          ],
+        },
       },
     });
   });
