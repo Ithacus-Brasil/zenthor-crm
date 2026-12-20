@@ -4,6 +4,7 @@ import type {
   ChatRequest,
   ChatResult,
   LlmProvider,
+  ReplySlots,
   TranscriptionRequest,
 } from '@zenthor/ai';
 import {
@@ -41,11 +42,11 @@ const config = parseConfig({
 const conversationIds: string[] = [];
 const contactIds: string[] = [];
 const productIds: string[] = [];
-const savedFileIds: string[] = [];
 const userIds: string[] = [];
 
 type ConversationOptions = {
   city?: string | null;
+  inGoiania?: boolean | null;
   inbox?: 'sales' | 'other';
   paused?: boolean;
   optOut?: boolean;
@@ -68,9 +69,27 @@ let originalHandoffOnVisitScheduled = false;
 let originalRoundRobin:
   { last_user_id: string | null; updated_at: Date } | undefined;
 
-function finalResult(messages: string[]): ChatResult {
+function finalResult(
+  messages: string[],
+  slots: Partial<ReplySlots> = {},
+): ChatResult {
   return {
-    content: JSON.stringify({ messages, notes: [] }),
+    content: JSON.stringify({
+      messages,
+      notes: [],
+      slots: {
+        name: null,
+        city: null,
+        model_interest: null,
+        color: null,
+        in_goiania: null,
+        purchase_type: null,
+        payment_interest: [],
+        usage: null,
+        daily_distance_km: null,
+        ...slots,
+      },
+    }),
     toolCalls: [],
     usage: { inputTokens: 25, cachedInputTokens: 0, outputTokens: 8 },
     model: config.AI_CHAT_MODEL!,
@@ -129,18 +148,19 @@ async function createConversation(options: ConversationOptions = {}): Promise<{
   const assigneeKind = assigneeUserId ? 'user' : 'none';
   await pool.query(
     `insert into public.contacts (
-       id, phone_e164, wa_jid, city, stage_id, assignee_kind,
+       id, phone_e164, wa_jid, city, in_goiania, stage_id, assignee_kind,
        assignee_user_id, opt_out
      ) values (
-       $1, $2, $3, $4,
+       $1, $2, $3, $4, $5,
        (select id from public.pipeline_stages where system_kind = 'new_lead'),
-       $5::public.assignee_kind, $6, $7
+       $6::public.assignee_kind, $7, $8
      )`,
     [
       contactId,
       phone,
       jid,
       options.city ?? null,
+      options.inGoiania ?? null,
       assigneeKind,
       assigneeUserId,
       options.optOut ?? false,
@@ -200,7 +220,13 @@ async function createInboundMessage(
   return id;
 }
 
-async function createProductWithPhoto(): Promise<{
+async function createProductWithPhoto(
+  options: {
+    model?: string;
+    quantity?: number;
+    active?: boolean;
+  } = {},
+): Promise<{
   productId: string;
   variantId: string;
   mediaId: string;
@@ -211,13 +237,13 @@ async function createProductWithPhoto(): Promise<{
   await pool.query(
     `insert into public.products (
        id, brand, model, price, active, power_w, top_speed_kmh, range_km
-     ) values ($1, 'T84', 'ZTX', 12000, true, 500, 45, 60)`,
-    [productId],
+     ) values ($1, 'T84', $2, 12000, $3, 500, 45, 60)`,
+    [productId, options.model ?? 'ZTX', options.active ?? true],
   );
   await pool.query(
     `insert into public.product_variants (id, product_id, color, quantity)
-     values ($1, $2, 'Branca', 2)`,
-    [variantId, productId],
+     values ($1, $2, 'Branca', $3)`,
+    [variantId, productId, options.quantity ?? 2],
   );
   await pool.query(
     `insert into public.product_media (
@@ -227,20 +253,6 @@ async function createProductWithPhoto(): Promise<{
   );
   productIds.push(productId);
   return { productId, variantId, mediaId };
-}
-
-async function createCatalog(): Promise<string> {
-  const id = randomUUID();
-  await pool.query(
-    `insert into public.saved_files (
-       id, title, category, kind, storage_path, mime, size_bytes,
-       file_name, ai_can_send
-     ) values ($1, 'T8.4 test catalog', 'catalog', 'file', $2,
-       'application/pdf', 100, 'catalog.pdf', true)`,
-    [id, `${id}.pdf`],
-  );
-  savedFileIds.push(id);
-  return id;
 }
 
 function inboundEvent(
@@ -410,12 +422,6 @@ afterAll(async () => {
       await pool.query(
         'delete from public.products where id = any($1::uuid[])',
         [productIds],
-      );
-    }
-    if (savedFileIds.length > 0) {
-      await pool.query(
-        'delete from public.saved_files where id = any($1::uuid[])',
-        [savedFileIds],
       );
     }
     if (userIds.length > 0) {
@@ -774,14 +780,14 @@ describe('ai.reply worker integration', () => {
   });
 
   it('sends selected product photos and avoids duplicate sends after provider errors', async () => {
-    const product = await createProductWithPhoto();
+    const product = await createProductWithPhoto({ model: 'Photo' });
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId, {
-      body: 'quero T84 ZTX',
+      body: 'quero T84 Photo',
     });
     const provider = scriptedProvider(
       toolResult('send_product_photos', {
-        model: 'T84 ZTX',
+        model: 'T84 Photo',
         color: 'Branca',
         max: 1,
       }),
@@ -813,55 +819,24 @@ describe('ai.reply worker integration', () => {
     expect(duplicateCheck[0]?.count).toBe(1);
   });
 
-  it('queues a sendable catalog file', async () => {
-    const savedFileId = await createCatalog();
+  it('persists reply slots on the contact and in ai_turns.output', async () => {
+    const product = await createProductWithPhoto();
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId, {
-      body: 'quero ver o catálogo',
+      body: 'Meu nome é Ana e sou de Goiânia. Quero o T84 ZTX azul para uso próprio.',
     });
     const provider = scriptedProvider(
-      toolResult('send_catalog', {}),
-      finalResult(['Aqui está o catálogo.']),
-    );
-    await invokeReply(
-      createAiReplyHandler({ createProvider: () => provider }),
-      makeJob(conversation.conversationId, messageId),
-    );
-
-    const { rows } = await pool.query<{
-      saved_file_id: string;
-      type: string;
-      body: string | null;
-    }>(
-      `select saved_file_id, type::text, body
-       from public.messages
-       where conversation_id = $1
-         and direction = 'out'
-         and sender_kind = 'ai'
-         and saved_file_id is not null`,
-      [conversation.conversationId],
-    );
-    expect(rows).toEqual([
-      {
-        saved_file_id: savedFileId,
-        type: 'document',
-        body: null,
-      },
-    ]);
-  });
-
-  it('updates contact fields with AI activity attribution', async () => {
-    const conversation = await createConversation();
-    const messageId = await createInboundMessage(conversation.conversationId, {
-      body: 'Meu nome é Ana e sou de Goiânia.',
-    });
-    const provider = scriptedProvider(
-      toolResult('update_contact', {
+      finalResult(['Obrigada, Ana.'], {
         name: 'Ana',
         city: 'Goiânia',
-        model_interest: null,
+        model_interest: 'T84 ZTX',
+        color: 'azul',
+        in_goiania: true,
+        purchase_type: 'own_use',
+        payment_interest: ['pix', 'credit_card'],
+        usage: 'work',
+        daily_distance_km: 24,
       }),
-      finalResult(['Obrigada, Ana.']),
     );
     await invokeReply(
       createAiReplyHandler({ createProvider: () => provider }),
@@ -871,10 +846,60 @@ describe('ai.reply worker integration', () => {
     const { rows: contact } = await pool.query<{
       name: string;
       city: string;
-    }>('select name, city from public.contacts where id = $1', [
-      conversation.contactId,
-    ]);
-    expect(contact[0]).toEqual({ name: 'Ana', city: 'Goiânia' });
+      model_interest_id: string;
+      in_goiania: boolean;
+      purchase_type: string;
+      payment_interest: string[];
+      color_interest: string;
+      usage: string;
+      daily_distance_km: number;
+    }>(
+      `select name, city, model_interest_id, in_goiania, purchase_type,
+              payment_interest, color_interest, usage, daily_distance_km
+       from public.contacts
+       where id = $1`,
+      [conversation.contactId],
+    );
+    expect(contact[0]).toEqual({
+      name: 'Ana',
+      city: 'Goiânia',
+      model_interest_id: product.productId,
+      in_goiania: true,
+      purchase_type: 'own_use',
+      payment_interest: ['pix', 'credit_card'],
+      color_interest: 'azul',
+      usage: 'work',
+      daily_distance_km: 24,
+    });
+
+    const { rows: turns } = await pool.query<{
+      output: {
+        slots: Record<string, unknown>;
+        violations: unknown[];
+        messages: string[];
+      };
+    }>(
+      `select output
+       from public.ai_turns
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.output).toMatchObject({
+      slots: {
+        name: 'Ana',
+        city: 'Goiânia',
+        model_interest: 'T84 ZTX',
+        color: 'azul',
+        in_goiania: true,
+        purchase_type: 'own_use',
+        payment_interest: ['pix', 'credit_card'],
+        usage: 'work',
+        daily_distance_km: 24,
+      },
+      violations: [],
+      messages: ['Obrigada, Ana.'],
+    });
 
     const { rows: activities } = await pool.query<{
       type: string;
@@ -1155,10 +1180,9 @@ describe('ai.reply worker integration', () => {
     expect(replies[0]?.count).toBe(0);
   });
 
-  it('blocks a catalog tool when the conversation is paused during generation', async () => {
+  it('blocks a lineup tool when the conversation is paused during generation', async () => {
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId);
-    const catalogId = await createCatalog();
     const provider: LlmProvider = {
       async chat(request: ChatRequest) {
         void request;
@@ -1166,7 +1190,7 @@ describe('ai.reply worker integration', () => {
           'update public.conversations set ai_paused = true where id = $1',
           [conversation.conversationId],
         );
-        return toolResult('send_catalog', {});
+        return toolResult('send_lineup', {});
       },
       async transcribe(request: TranscriptionRequest) {
         return fakeTranscription(request);
@@ -1185,13 +1209,16 @@ describe('ai.reply worker integration', () => {
       [conversation.conversationId],
     );
     expect(turns).toEqual([{ error: 'ai_not_allowed' }]);
-    const { rows: catalogMessages } = await pool.query<{ count: number }>(
+    const { rows: photoMessages } = await pool.query<{ count: number }>(
       `select count(*)::integer as count
        from public.messages
-       where conversation_id = $1 and saved_file_id = $2`,
-      [conversation.conversationId, catalogId],
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+         and type = 'image'`,
+      [conversation.conversationId],
     );
-    expect(catalogMessages[0]?.count).toBe(0);
+    expect(photoMessages[0]?.count).toBe(0);
   });
 
   it('records other-city visit errors and hands off after successful visits', async () => {
@@ -1208,6 +1235,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: new Date(Date.now() + 86_400_000).toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       finalResult([]),
     );
@@ -1225,6 +1254,35 @@ describe('ai.reply worker integration', () => {
     );
 
     const visitTime = await createVisitTime();
+    const canComeToGoiania = await createConversation({
+      city: outsideCity,
+      inGoiania: true,
+    });
+    const canComeMessage = await createInboundMessage(
+      canComeToGoiania.conversationId,
+      { body: 'Posso ir até Goiânia e quero marcar uma visita.' },
+    );
+    const canComeProvider = scriptedProvider(
+      toolResult('schedule_visit', {
+        starts_at: visitTime.toISOString(),
+        model: null,
+        city: null,
+        in_goiania: true,
+      }),
+      finalResult([]),
+    );
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => canComeProvider }),
+      makeJob(canComeToGoiania.conversationId, canComeMessage),
+    );
+    const { rows: canComeVisit } = await pool.query<{ status: string }>(
+      `select status::text
+       from public.visits
+       where contact_id = $1`,
+      [canComeToGoiania.contactId],
+    );
+    expect(canComeVisit).toEqual([{ status: 'scheduled' }]);
+
     const eligible = await createConversation({ city: visitCity });
     const visitMessage = await createInboundMessage(eligible.conversationId, {
       body: 'Quero marcar uma visita.',
@@ -1233,6 +1291,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: visitTime.toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       finalResult([]),
     );
@@ -1282,6 +1342,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: visitTime.toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       new Error('provider failed after scheduling'),
     );

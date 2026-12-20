@@ -1,31 +1,86 @@
+export type ReplyViolation =
+  | 'too_many_messages'
+  | 'too_many_questions'
+  | 'waiting_phrase'
+  | 'price'
+  | 'financing'
+  | 'loan'
+  | 'seller_name'
+  | 'empty';
+export type ReplyViolationCode = ReplyViolation;
+
 export type DroppedMessage = {
   text: string;
-  reason: 'financing' | 'filler' | 'price' | 'transfer' | 'empty';
+  reason:
+    | 'waiting_phrase'
+    | 'price'
+    | 'financing'
+    | 'loan'
+    | 'seller_name'
+    | 'transfer'
+    | 'empty';
 };
 
-export type PostProcessConfig = {
+export type ReplyCheckOptions = {
   can_state_prices: boolean;
-  emojis_enabled: boolean;
   max_message_chars: number;
+  sellerFirstNames: string[];
+  contactNames: (string | null)[];
 };
 
-export type PostProcessResult = {
+export type ReplyCheckResult = {
   messages: string[];
+  violations: ReplyViolationCode[];
   dropped: DroppedMessage[];
   mentionsTransfer: boolean;
-  priceBlocked: boolean;
 };
 
-const financingPattern = /financ/i;
-const fillerPattern =
-  /^(um|só um) (momento|instante|minutinho)|já (te )?(retorno|volto)|aguarde( um)?( momento)?|vou verificar e (já )?te (retorno|falo)/i;
-const pricePattern =
-  /R\$\s?\d|(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])|(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])/iu;
+const comparativeWordGroup = String.raw`barat|car[oa]s?\b|econ|rap|lent|fort|potent|leve|pesad|autonom|alcance|dur|rend|eficien`;
+const pricePattern = new RegExp(
+  [
+    String.raw`R\$\s?\d`,
+    String.raw`(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])`,
+    String.raw`(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])`,
+    String.raw`\b\d{1,2}\s?x\b(?!\s*(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
+    String.raw`\b\d{1,2}\s+vezes\s+no\s+cart[aã]o\b`,
+    String.raw`\b\d{1,2}\s+vezes\b(?!\s+(?:por|ao|na|no)\b|\s+(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
+    String.raw`\b\d{1,2}\s+parcelas\b`,
+    String.raw`\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))`,
+  ].join('|'),
+  'iu',
+);
+const waitingPhrasePattern =
+  /\b(?:um|so um)\s+(?:momento|instante|minutinho)\b|\bja\s+(?:te\s+)?(?:retorno|volto|respondo|falo|chamo de volta)\b|\baguarde\b|\bvou verificar(?: e ja te (?:retorno|falo))?\b/i;
 const transferPatterns = [
   /\b(vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?(passar|transferir|encaminhar)\s+(você\s+|voce\s+|o senhor\s+|a senhora\s+|a conversa\s+|seu contato\s+|seu atendimento\s+|o seu contato\s+|o seu atendimento\s+)?(para|pro|pra)\s+(o\s+|a\s+|um\s+|uma\s+|nosso\s+|nossa\s+)?(vendedor|vendedora|consultor|consultora|atendente|equipe|time|especialista|setor de vendas|vendas)\b/i,
   /\b(um|uma|o|a|nosso|nossa)\s+(vendedor|vendedora|consultor|consultora|atendente|especialista)\s+(já\s+|ja\s+)?(vai|irá|ira)\s+(te\s+|lhe\s+)?(chamar|atender|falar|entrar em contato|continuar|assumir)\b/i,
   /\b(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
 ];
+
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR');
+}
+
+function containsWholeWord(text: string, word: string): boolean {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\d])${escaped}(?![\\p{L}\\d])`, 'u').test(
+    text,
+  );
+}
+
+export function customerMentionedFirstName(
+  name: string | null,
+  customerTexts: string[],
+): boolean {
+  const firstName = normalizeText(name?.trim().split(/\s+/u)[0] ?? '');
+  if (!firstName) return false;
+  return customerTexts.some((text) =>
+    containsWholeWord(normalizeText(text), firstName),
+  );
+}
 
 export function mentionsTransferText(text: string): boolean {
   return transferPatterns.some((pattern) => pattern.test(text));
@@ -37,6 +92,15 @@ function stripMarkdown(message: string): string {
     .replace(/^\s*#+\s*/gm, '')
     .replace(/^\s*[-*]\s+/gm, '')
     .trim();
+}
+
+function stripEmojis(message: string): string {
+  return message
+    .replace(/[#*0-9]\uFE0F?\u20E3/gu, '')
+    .replace(
+      /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0F\u200D]/gu,
+      '',
+    );
 }
 
 function splitMessage(message: string, limit: number): string[] {
@@ -65,41 +129,90 @@ function splitMessage(message: string, limit: number): string[] {
   return [left, ...splitMessage(right, limit)];
 }
 
-function splitAndCap(messages: string[], limit: number): string[] {
-  const split = messages.flatMap((message) => splitMessage(message, limit));
-  if (split.length <= 4) return split;
+function sentenceHasUnnegatedFinancing(text: string): boolean {
+  return normalizeText(text)
+    .split(/[.!?;]+|\bmas\b|\bporem\b/u)
+    .some((clause) => {
+      const financingMentions = [...clause.matchAll(/\bfinanc\w*/gu)];
+      return financingMentions.some((mention) => {
+        const mentionIndex = mention.index ?? 0;
+        const negations = [
+          ...clause.slice(0, mentionIndex).matchAll(/\bnao\b/gu),
+        ];
+        const lastNegation = negations.at(-1);
+        if (!lastNegation) return true;
 
-  const overflow = split.slice(3).join(' ');
-  return [...split.slice(0, 3), ...splitMessage(overflow, limit).slice(0, 1)];
+        const negationEnd = (lastNegation.index ?? 0) + lastNegation[0].length;
+        const interveningVerbs =
+          clause
+            .slice(negationEnd, mentionIndex)
+            .match(/\b\p{L}+(?:amos|emos|imos)\b/gu) ?? [];
+        return interveningVerbs.length > 1;
+      });
+    });
 }
 
-export function postProcess(
+function mentionsSellerName(
+  text: string,
+  sellerFirstNames: string[],
+  contactNames: (string | null)[],
+): boolean {
+  const normalized = normalizeText(text);
+  const ownFirstNames = contactNames.map((contactName) =>
+    normalizeText(contactName?.trim().split(/\s+/u)[0] ?? ''),
+  );
+
+  return sellerFirstNames.some((sellerName) => {
+    const name = normalizeText(sellerName.trim().split(/\s+/u)[0] ?? '');
+    if (name.length < 3 || ownFirstNames.includes(name)) return false;
+    return containsWholeWord(normalized, name);
+  });
+}
+
+function contentViolation(
+  text: string,
+  options: ReplyCheckOptions,
+): Exclude<DroppedMessage['reason'], 'transfer'> | null {
+  if (!text) return 'empty';
+  const normalized = normalizeText(text);
+  if (waitingPhrasePattern.test(normalized)) return 'waiting_phrase';
+  if (!options.can_state_prices && pricePattern.test(text)) return 'price';
+  if (sentenceHasUnnegatedFinancing(text)) return 'financing';
+  if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
+    return 'loan';
+  }
+  if (
+    mentionsSellerName(text, options.sellerFirstNames, options.contactNames)
+  ) {
+    return 'seller_name';
+  }
+  return null;
+}
+
+function appendViolation(
+  violations: ReplyViolationCode[],
+  code: ReplyViolationCode,
+) {
+  if (!violations.includes(code)) violations.push(code);
+}
+
+export function checkReply(
   messages: string[],
-  config: PostProcessConfig,
-): PostProcessResult {
+  options: ReplyCheckOptions,
+): ReplyCheckResult {
   const dropped: DroppedMessage[] = [];
   const kept: string[] = [];
+  const violations: ReplyViolationCode[] = [];
+  let mentionsTransfer = false;
 
   for (const rawMessage of messages) {
-    let text = stripMarkdown(rawMessage);
-    if (!config.emojis_enabled) {
-      text = text.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim();
-    }
+    const text = stripEmojis(stripMarkdown(rawMessage)).trim();
+    const violation = contentViolation(text, options);
+    if (mentionsTransferText(text)) mentionsTransfer = true;
 
-    if (!text) {
-      dropped.push({ text, reason: 'empty' });
-      continue;
-    }
-    if (financingPattern.test(text)) {
-      dropped.push({ text, reason: 'financing' });
-      continue;
-    }
-    if (text.length <= 80 && fillerPattern.test(text)) {
-      dropped.push({ text, reason: 'filler' });
-      continue;
-    }
-    if (!config.can_state_prices && pricePattern.test(text)) {
-      dropped.push({ text, reason: 'price' });
+    if (violation) {
+      appendViolation(violations, violation);
+      dropped.push({ text, reason: violation });
       continue;
     }
     if (mentionsTransferText(text)) {
@@ -109,12 +222,15 @@ export function postProcess(
     kept.push(text);
   }
 
-  const processed = splitAndCap(kept, config.max_message_chars);
+  const processed = kept.flatMap((message) =>
+    splitMessage(message, options.max_message_chars),
+  );
+  if (processed.length > 3) {
+    appendViolation(violations, 'too_many_messages');
+  }
+  if (processed.filter((message) => message.includes('?')).length > 1) {
+    appendViolation(violations, 'too_many_questions');
+  }
 
-  return {
-    messages: processed,
-    dropped,
-    mentionsTransfer: dropped.some((item) => mentionsTransferText(item.text)),
-    priceBlocked: dropped.some((item) => item.reason === 'price'),
-  };
+  return { messages: processed, violations, dropped, mentionsTransfer };
 }

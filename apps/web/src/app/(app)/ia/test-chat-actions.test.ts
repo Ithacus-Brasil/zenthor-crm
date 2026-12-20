@@ -61,6 +61,34 @@ function response(
   content: string | null,
   toolCalls: ToolCall[] = [],
 ): ChatResult {
+  if (content !== null) {
+    try {
+      const value: unknown = JSON.parse(content);
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'messages' in value &&
+        'notes' in value &&
+        !('slots' in value)
+      ) {
+        content = JSON.stringify({
+          ...value,
+          slots: {
+            name: null,
+            city: null,
+            model_interest: null,
+            color: null,
+            in_goiania: null,
+            purchase_type: null,
+            payment_interest: [],
+            usage: null,
+            daily_distance_km: null,
+          },
+        });
+      }
+    } catch {}
+  }
+
   return {
     content,
     toolCalls,
@@ -113,7 +141,6 @@ describe('runAiTestTurnAction', () => {
       config: makeAgentConfig(),
       inventory: makeInventory(),
       photoCounts: new Map(),
-      catalogFileIds: [],
     });
     vi.mocked(nextRoundRobinSeller).mockResolvedValue(null);
     vi.mocked(createTestChatProvider).mockReturnValue(null);
@@ -189,6 +216,87 @@ describe('runAiTestTurnAction', () => {
       test_session_id: input.sessionId,
       mode: 'test',
       conversation_id: null,
+    });
+    expect(insertedTurns[0]?.output).toMatchObject({
+      messages: ['Oi! Como posso ajudar?'],
+      slots: {
+        name: null,
+        city: null,
+        model_interest: null,
+        color: null,
+        in_goiania: null,
+        purchase_type: null,
+        payment_interest: [],
+        usage: null,
+        daily_distance_km: null,
+      },
+      violations: [],
+    });
+  });
+
+  it('applies and records structured contact slots in the simulation', async () => {
+    vi.mocked(loadAgentInputs).mockResolvedValue({
+      config: makeAgentConfig({ handoff_on_qualified: false }),
+      inventory: makeInventory(),
+      photoCounts: new Map(),
+    });
+    setProvider(
+      response(
+        JSON.stringify({
+          messages: ['Entendi, Ana.'],
+          notes: [],
+          slots: {
+            name: 'Ana',
+            city: 'Goiânia',
+            model_interest: 'Zenthor ZTX',
+            color: 'Azul petróleo',
+            in_goiania: true,
+            purchase_type: 'rental',
+            payment_interest: ['pix'],
+            usage: 'work',
+            daily_distance_km: 22,
+          },
+        }),
+      ),
+    );
+
+    const result = await runAiTestTurnAction({
+      ...input,
+      transcript: [
+        {
+          role: 'customer',
+          text: 'Meu nome é Ana, moro em Goiânia, quero uma Zenthor ZTX azul petróleo para aluguel e uso no trabalho. Posso ir até a loja e rodo 22 km por dia.',
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      annotations: [
+        'Nome salvo: Ana',
+        'Cidade salva: Goiânia',
+        'Modelo de interesse: Zenthor ZTX',
+        'Está em Goiânia: sim',
+        'Tipo de compra: aluguel',
+        'Pagamento: Pix',
+        'Cor: Azul petróleo',
+        'Uso: trabalho',
+        'Km por dia: 22 km',
+      ],
+    });
+    expect(insertedTurns[0]?.output).toMatchObject({
+      slots: {
+        name: 'Ana',
+        city: 'Goiânia',
+        model_interest: 'Zenthor ZTX',
+        color: 'Azul petróleo',
+        in_goiania: true,
+        purchase_type: 'rental',
+        payment_interest: ['pix'],
+        usage: 'work',
+        daily_distance_km: 22,
+      },
+      violations: [],
     });
   });
 

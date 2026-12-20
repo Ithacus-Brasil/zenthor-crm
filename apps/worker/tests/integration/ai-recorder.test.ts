@@ -42,6 +42,19 @@ const turn: TurnResult = {
   ],
   handoff: null,
   dropped: [],
+  slots: null,
+  contact: {
+    name: null,
+    city: null,
+    modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  },
+  violations: [],
   usage: {
     inputTokens: 100,
     cachedInputTokens: 40,
@@ -187,6 +200,8 @@ describe('AI PostgreSQL recorders', () => {
       output: {
         messages: turn.messages,
         dropped: turn.dropped,
+        slots: turn.slots,
+        violations: turn.violations,
       },
       tool_calls: turn.toolCalls,
       handoff: null,

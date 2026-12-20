@@ -27,6 +27,12 @@ const options = {
     name: null,
     city: null,
     modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
   },
   nextToolClientId: (() => {
     let sequence = 0;
@@ -101,38 +107,7 @@ describe('createLiveEnvironment', () => {
     expect(events).toEqual(['commit', 'visible']);
   });
 
-  it('uses the newest sendable catalog and maps video MIME to a video message', async () => {
-    const { pool, poolQuery } = fakePool({
-      poolQuery: vi
-        .fn()
-        .mockResolvedValueOnce({
-          rows: [{ id: 'catalog-1', mime: 'video/mp4' }],
-        })
-        .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] }),
-    });
-    const onCustomerVisibleSend = vi.fn();
-    const environment = createLiveEnvironment({
-      ...options,
-      pool,
-      onCustomerVisibleSend,
-    });
-
-    await expect(environment.sendCatalog()).resolves.toEqual({ sent: 1 });
-    expect(poolQuery).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('insert into public.messages'),
-      [
-        options.conversationId,
-        options.channelId,
-        'video',
-        'catalog-1',
-        expect.stringMatching(/^[0-9a-f-]{36}$/),
-      ],
-    );
-    expect(onCustomerVisibleSend).toHaveBeenCalledOnce();
-  });
-
-  it('updates the contact in an AI-attributed transaction', async () => {
+  it('updates every slot in an AI-attributed transaction', async () => {
     const { pool, clientQuery } = fakePool({
       clientQuery: vi.fn(async (text: string) =>
         text.includes('update public.contacts')
@@ -142,6 +117,12 @@ describe('createLiveEnvironment', () => {
                   name: 'Ana',
                   city: 'Goiânia',
                   model_interest_id: productId,
+                  in_goiania: true,
+                  purchase_type: 'resale',
+                  payment_interest: ['pix', 'credit_card'],
+                  color_interest: 'Azul petróleo',
+                  usage: 'work',
+                  daily_distance_km: 24,
                 },
               ],
             }
@@ -155,11 +136,23 @@ describe('createLiveEnvironment', () => {
         name: 'Ana',
         city: 'Goiânia',
         modelInterestProductId: productId,
+        inGoiania: true,
+        purchaseType: 'resale',
+        paymentInterest: ['pix', 'credit_card'],
+        colorInterest: 'Azul petróleo',
+        usage: 'work',
+        dailyDistanceKm: 24,
       }),
     ).resolves.toEqual({
       name: 'Ana',
       city: 'Goiânia',
       modelInterest: { productId, label: 'Zenthor ZTX' },
+      inGoiania: true,
+      purchaseType: 'resale',
+      paymentInterest: ['pix', 'credit_card'],
+      colorInterest: 'Azul petróleo',
+      usage: 'work',
+      dailyDistanceKm: 24,
     });
     expect(clientQuery).toHaveBeenCalledWith(
       "select pg_catalog.set_config('app.actor_kind', 'ai', true)",
@@ -170,6 +163,43 @@ describe('createLiveEnvironment', () => {
       expect.stringContaining('update public.contacts'),
       'commit',
     ]);
+    expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
+      'payment_interest = coalesce($7, payment_interest)',
+    );
+    expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
+      'and anonymized_at is null',
+    );
+    expect(clientQuery.mock.calls[2]?.[1]).toEqual([
+      options.contactId,
+      'Ana',
+      'Goiânia',
+      productId,
+      true,
+      'resale',
+      ['pix', 'credit_card'],
+      'Azul petróleo',
+      'work',
+      24,
+    ]);
+  });
+
+  it('returns contact_unavailable and rolls back when no contact is updated', async () => {
+    const events: string[] = [];
+    const { pool, client } = fakePool({
+      clientQuery: vi.fn(async (text: string) => {
+        events.push(text);
+        return { rows: [] };
+      }),
+    });
+    const environment = createLiveEnvironment({ ...options, pool });
+
+    await expect(environment.updateContact({ name: 'Ana' })).resolves.toEqual({
+      error: 'contact_unavailable',
+    });
+
+    expect(events).toContain('rollback');
+    expect(events).not.toContain('commit');
+    expect(client.release).toHaveBeenCalledOnce();
   });
 
   it('maps SQLSTATE 22023 visit errors to tool errors', async () => {

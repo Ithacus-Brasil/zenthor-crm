@@ -1,19 +1,34 @@
-import { describe, expect, it, vi } from 'vitest';
-import { GuardedLlm, AiNotAllowedError } from '../src/guarded-llm.js';
+import { describe, expect, it } from 'vitest';
+import { AiNotAllowedError, GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
 import { runAgentTurn } from '../src/runner.js';
+import type { HistoryMessage, ReplySlots } from '../src/config-snapshot.js';
 import type { ToolCall } from '../src/provider.js';
-import type { HistoryMessage } from '../src/config-snapshot.js';
 import {
   ACTIVE_GUARD_STATE,
   chatResult,
+  EMPTY_SLOTS,
   makeConfig,
   makeContact,
   makeContext,
   makeEnvironment,
+  makeHistoryMessage,
   PRODUCT,
   TEST_NOW,
 } from './fixtures.js';
+
+function finalResponse(messages: string[], slots: Partial<ReplySlots> = {}) {
+  return chatResult(
+    JSON.stringify({
+      messages,
+      notes: [],
+      slots: { ...EMPTY_SLOTS, ...slots },
+    }),
+    [],
+    'gpt-4.1-mini',
+    false,
+  );
+}
 
 function getInventoryCall(id = 'call-inventory'): ToolCall {
   return {
@@ -23,11 +38,15 @@ function getInventoryCall(id = 'call-inventory'): ToolCall {
   };
 }
 
+function toolCall(name: string, args: unknown, id = 'call-1'): ToolCall {
+  return { id, name, arguments: JSON.stringify(args) };
+}
+
 function turn(
   provider: ScriptedLlmProvider,
   overrides: Partial<Parameters<typeof runAgentTurn>[0]> = {},
 ) {
-  const env = makeEnvironment();
+  const env = overrides.env ?? makeEnvironment();
   const llm = new GuardedLlm(provider, { record: async () => {} });
   return {
     env,
@@ -45,52 +64,14 @@ function turn(
   };
 }
 
-function historyMessage(
-  direction: HistoryMessage['direction'],
-  field: 'body' | 'caption' | 'transcript',
-  value: string,
-): HistoryMessage {
-  return {
-    direction,
-    senderKind: direction === 'in' ? 'contact' : 'ai',
-    type: 'text',
-    body: field === 'body' ? value : null,
-    caption: field === 'caption' ? value : null,
-    transcript: field === 'transcript' ? value : null,
-    imageUrl: null,
-    createdAt: TEST_NOW.toISOString(),
-  };
+function inbound(body: string): HistoryMessage {
+  return makeHistoryMessage({ body });
 }
 
 describe('runAgentTurn', () => {
-  it('drops financiamento from a scripted reply while keeping other messages', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(
-        JSON.stringify({
-          messages: [
-            'Não trabalhamos com financiamento.',
-            'A ZTX está disponível na cor vermelha.',
-          ],
-          notes: [],
-        }),
-      ),
-    ]);
-
-    const { run } = turn(provider);
-    const result = await run;
-
-    expect(result.messages).toEqual(['A ZTX está disponível na cor vermelha.']);
-    expect(result.dropped).toContainEqual({
-      text: 'Não trabalhamos com financiamento.',
-      reason: 'financing',
-    });
-  });
-
   it('does not call the LLM after takeover and stops if takeover happens between rounds', async () => {
     const deniedProvider = new ScriptedLlmProvider([
-      chatResult(
-        JSON.stringify({ messages: ['Não deve responder.'], notes: [] }),
-      ),
+      finalResponse(['Não deve responder.']),
     ]);
     const denied = turn(deniedProvider, {
       ctx: makeContext({
@@ -113,9 +94,7 @@ describe('runAgentTurn', () => {
     ];
     const takeoverProvider = new ScriptedLlmProvider([
       chatResult(null, [getInventoryCall()]),
-      chatResult(
-        JSON.stringify({ messages: ['Não deve responder.'], notes: [] }),
-      ),
+      finalResponse(['Não deve responder.']),
     ]);
     const takeover = turn(takeoverProvider, {
       ctx: makeContext({
@@ -127,7 +106,7 @@ describe('runAgentTurn', () => {
     expect(takeoverProvider.requests).toHaveLength(1);
   });
 
-  it('refreshes the contact snapshot after update_contact before the next round', async () => {
+  it('applies structured slots and uses the updated contact for handoff', async () => {
     const updatedContact = makeContact({
       name: 'Marina',
       city: 'Goiânia',
@@ -135,443 +114,446 @@ describe('runAgentTurn', () => {
         productId: PRODUCT.productId,
         label: PRODUCT.label,
       },
+      inGoiania: true,
+      purchaseType: 'own_use',
+      paymentInterest: ['pix'],
+      colorInterest: 'Azul petróleo',
+      usage: 'both',
+      dailyDistanceKm: 24,
     });
     const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        {
-          id: 'call-update',
-          name: 'update_contact',
-          arguments: JSON.stringify({
-            name: 'Marina',
-            city: 'Goiânia',
-            model_interest: PRODUCT.label,
-          }),
-        },
-      ]),
-      chatResult(JSON.stringify({ messages: ['Olá, Marina!'], notes: [] })),
-    ]);
-    const env = makeEnvironment([PRODUCT], updatedContact);
-    const llm = new GuardedLlm(provider, { record: async () => {} });
-
-    const result = await runAgentTurn({
-      llm,
-      ctx: makeContext(),
-      model: 'gpt-4.1-mini',
-      config: makeConfig(),
-      contact: makeContact(),
-      history: [historyMessage('in', 'body', 'Quero a ZTX Pro')],
-      env,
-      now: TEST_NOW,
-    });
-
-    expect(provider.requests).toHaveLength(2);
-    expect(provider.requests[0]!.messages[0]!.content).toContain(
-      '- Nome: não informado',
-    );
-    expect(provider.requests[1]!.messages[0]!.content).toContain(
-      '- Nome: Marina',
-    );
-    expect(provider.requests[1]!.messages[0]!.content).toContain(
-      '- Cidade: Goiânia',
-    );
-    expect(provider.requests[1]!.messages[0]!.content).toContain(
-      `- Modelo de interesse: ${PRODUCT.label}`,
-    );
-    expect(result.messages).toEqual(['Olá, Marina!']);
-  });
-
-  it('passes the updated contact snapshot to visit scheduling and hands off', async () => {
-    const updatedContact = makeContact({
-      name: 'Marina',
-      city: 'Goiânia',
-      modelInterest: {
-        productId: PRODUCT.productId,
-        label: PRODUCT.label,
-      },
-    });
-    const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        {
-          id: 'call-update',
-          name: 'update_contact',
-          arguments: JSON.stringify({
-            name: 'Marina',
-            city: 'Goiânia',
-            model_interest: PRODUCT.label,
-          }),
-        },
-        {
-          id: 'call-visit',
-          name: 'schedule_visit',
-          arguments: JSON.stringify({
-            starts_at: '2026-12-18T10:00:00-03:00',
-            model: PRODUCT.label,
-          }),
-        },
-      ]),
-      chatResult(JSON.stringify({ messages: ['Visita marcada.'], notes: [] })),
-    ]);
-    const env = makeEnvironment([PRODUCT], updatedContact);
-    const { run } = turn(provider, {
-      env,
-      history: [historyMessage('in', 'body', 'Quero a ZTX Pro')],
-    });
-
-    const result = await run;
-
-    expect(env.scheduleVisit).toHaveBeenCalledWith({
-      startsAt: '2026-12-18T10:00:00-03:00',
-      productId: PRODUCT.productId,
-    });
-    expect(result.handoff).toEqual({
-      reason: 'visit_scheduled',
-      qualificationComplete: true,
-      source: 'visit_scheduled',
-    });
-  });
-
-  it.each(['body', 'caption', 'transcript'] as const)(
-    'uses inbound %s text as customer model evidence',
-    async (field) => {
-      const updatedContact = makeContact({
-        modelInterest: {
-          productId: PRODUCT.productId,
-          label: PRODUCT.label,
-        },
-      });
-      const provider = new ScriptedLlmProvider([
-        chatResult(null, [
-          {
-            id: 'call-update',
-            name: 'update_contact',
-            arguments: JSON.stringify({
-              name: null,
-              city: null,
-              model_interest: PRODUCT.label,
-            }),
-          },
-        ]),
-        chatResult(JSON.stringify({ messages: ['Entendi.'], notes: [] })),
-      ]);
-      const env = makeEnvironment([PRODUCT], updatedContact);
-      const { run } = turn(provider, {
-        env,
-        history: [historyMessage('in', field, 'Quero ZTX Pro')],
-      });
-
-      const result = await run;
-
-      expect(result.toolCalls[0]?.result).toEqual(updatedContact);
-      expect(env.updateContact).toHaveBeenCalledWith({
-        modelInterestProductId: PRODUCT.productId,
-      });
-    },
-  );
-
-  it('does not count outbound text as customer model evidence', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        {
-          id: 'call-update',
-          name: 'update_contact',
-          arguments: JSON.stringify({
-            name: null,
-            city: null,
-            model_interest: PRODUCT.label,
-          }),
-        },
-      ]),
-      chatResult(JSON.stringify({ messages: ['Entendi.'], notes: [] })),
-    ]);
-    const env = makeEnvironment([PRODUCT]);
-    const { run } = turn(provider, {
-      env,
-      history: [historyMessage('out', 'body', 'Quero ZTX Pro')],
-    });
-
-    const result = await run;
-
-    expect(result.toolCalls[0]?.result).toEqual({
-      error: 'not_said_by_customer',
-    });
-    expect(env.updateContact).toHaveBeenCalledWith({});
-  });
-
-  it('refreshes inventory after product photos are sent', async () => {
-    const emptyProduct = {
-      ...PRODUCT,
-      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-    };
-    const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        {
-          id: 'call-photo',
-          name: 'send_product_photos',
-          arguments: JSON.stringify({
-            model: PRODUCT.label,
-            color: 'Vermelha',
-            max: 2,
-          }),
-        },
-      ]),
-      chatResult(JSON.stringify({ messages: ['Enviei as fotos.'], notes: [] })),
-    ]);
-    const env = makeEnvironment([PRODUCT]);
-    vi.mocked(env.getInventory)
-      .mockResolvedValueOnce([PRODUCT])
-      .mockResolvedValueOnce([emptyProduct]);
-    const llm = new GuardedLlm(provider, { record: async () => {} });
-
-    await runAgentTurn({
-      llm,
-      ctx: makeContext(),
-      model: 'gpt-4.1-mini',
-      config: makeConfig(),
-      contact: makeContact(),
-      history: [],
-      env,
-      now: TEST_NOW,
-    });
-
-    expect(env.getInventory).toHaveBeenCalledTimes(2);
-    expect(provider.requests[1]!.messages[0]!.content).toContain(
-      '- Nenhum modelo com estoque no momento.',
-    );
-  });
-
-  it('forces handoff for transfer text and removes the transfer sentence', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(
-        JSON.stringify({
-          messages: [
-            'Vou te passar para um vendedor.',
-            'Posso ajudar com as cores disponíveis.',
-          ],
-          notes: [],
-        }),
-      ),
-    ]);
-    const { run } = turn(provider);
-    const result = await run;
-
-    expect(result.handoff).toEqual({
-      reason: 'other',
-      qualificationComplete: false,
-      source: 'forced_transfer_text',
-    });
-    expect(result.messages).toEqual(['Posso ajudar com as cores disponíveis.']);
-  });
-
-  it('drops transfer text before splitting and forces handoff', async () => {
-    const transferMessage =
-      'Já posso explicar as diferenças entre os modelos e as cores disponíveis. Vou te passar para um vendedor.';
-    const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: [transferMessage], notes: [] })),
-    ]);
-    const { run } = turn(provider, {
-      config: makeConfig({ max_message_chars: 100 }),
-    });
-    const result = await run;
-
-    expect(result.handoff).toEqual({
-      reason: 'other',
-      qualificationComplete: false,
-      source: 'forced_transfer_text',
-    });
-    expect(result.messages).toEqual([]);
-    expect(result.dropped).toContainEqual({
-      text: transferMessage,
-      reason: 'transfer',
-    });
-  });
-
-  it('blocks prices and forces handoff only when price disclosure is disabled', async () => {
-    const priceReply = JSON.stringify({
-      messages: ['A scooter custa R$ 12.500.', 'Posso mostrar as cores.'],
-      notes: [],
-    });
-    const blockedProvider = new ScriptedLlmProvider([chatResult(priceReply)]);
-    const blocked = turn(blockedProvider);
-    const blockedResult = await blocked.run;
-
-    expect(blockedResult.handoff).toEqual({
-      reason: 'price_question',
-      qualificationComplete: false,
-      source: 'forced_price',
-    });
-    expect(blockedResult.messages).toEqual(['Posso mostrar as cores.']);
-    expect(blockedResult.dropped).toContainEqual({
-      text: 'A scooter custa R$ 12.500.',
-      reason: 'price',
-    });
-
-    const allowedProvider = new ScriptedLlmProvider([chatResult(priceReply)]);
-    const allowed = turn(allowedProvider, {
-      config: makeConfig({ can_state_prices: true }),
-    });
-    const allowedResult = await allowed.run;
-    expect(allowedResult.handoff).toBeNull();
-    expect(allowedResult.messages).toContain('A scooter custa R$ 12.500.');
-  });
-
-  it('forces handoff after core qualification while keeping this turn messages', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
-    ]);
-    const { run } = turn(provider, {
-      config: makeConfig({ handoff_on_qualified: true }),
-      contact: makeContact({
-        name: 'Paulo',
-        city: 'Anápolis',
-        modelInterest: {
-          productId: PRODUCT.productId,
-          label: PRODUCT.label,
-        },
+      finalResponse(['Entendi, Marina.'], {
+        name: '  Marina  ',
+        city: ' Goiânia ',
+        model_interest: PRODUCT.label,
+        color: ' Azul petróleo ',
+        in_goiania: true,
+        purchase_type: 'own_use',
+        payment_interest: ['pix'],
+        usage: 'both',
+        daily_distance_km: 24,
       }),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      env,
+      history: [
+        inbound(
+          'Meu nome é Marina, moro em Goiânia e quero a ZTX Pro azul petróleo para uso próprio. Posso ir à loja e rodo 24 km por dia.',
+        ),
+      ],
     });
+
     const result = await run;
 
+    expect(env.updateContact).toHaveBeenCalledWith({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterestProductId: PRODUCT.productId,
+      inGoiania: true,
+      purchaseType: 'own_use',
+      paymentInterest: ['pix'],
+      colorInterest: 'Azul petróleo',
+      usage: 'both',
+      dailyDistanceKm: 24,
+    });
+    expect(result.contact).toEqual(updatedContact);
+    expect(result.slots).toMatchObject({
+      name: '  Marina  ',
+      model_interest: PRODUCT.label,
+      daily_distance_km: 24,
+    });
+    expect(result.toolCalls.at(-1)).toEqual({
+      name: 'slots',
+      arguments: result.slots,
+      result: updatedContact,
+    });
     expect(result.handoff).toEqual({
       reason: 'qualified',
       qualificationComplete: true,
       source: 'forced_qualified',
     });
-    expect(result.messages).toEqual(['Olá, Paulo.']);
   });
 
-  it('does not force a qualified handoff when it is disabled', async () => {
+  it('allows a seller first name that the customer gives in the same turn', async () => {
     const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
+      finalResponse(['Prazer, Carlos!'], { name: 'Carlos' }),
     ]);
+    const config = makeConfig();
+    config.sellerFirstNames = ['Carlos'];
     const { run } = turn(provider, {
-      config: makeConfig({ handoff_on_qualified: false }),
-      contact: makeContact({
-        name: 'Paulo',
-        city: 'Anápolis',
-        modelInterest: {
-          productId: PRODUCT.productId,
-          label: PRODUCT.label,
-        },
-      }),
+      config,
+      history: [inbound('sou o Carlos')],
     });
 
-    expect((await run).handoff).toBeNull();
+    const result = await run;
+
+    expect(result.messages).toEqual(['Prazer, Carlos!']);
+    expect(result.violations).toEqual([]);
   });
 
-  it('does not force a qualified handoff when a core field is missing', async () => {
+  it('does not exempt a seller name from an ungrounded name slot', async () => {
     const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá, Paulo.'], notes: [] })),
+      finalResponse(['Prazer, Carlos!'], { name: 'Carlos' }),
+      finalResponse(['Olá!']),
     ]);
+    const config = makeConfig();
+    config.sellerFirstNames = ['Carlos'];
     const { run } = turn(provider, {
-      contact: makeContact({ name: 'Paulo', city: 'Anápolis' }),
+      config,
+      history: [inbound('Quero conhecer as opções disponíveis.')],
     });
 
-    expect((await run).handoff).toBeNull();
+    const result = await run;
+
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['seller_name'],
+    });
+    expect(provider.requests).toHaveLength(2);
   });
 
-  it('preserves a tool handoff instead of replacing it with a qualified handoff', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        {
-          id: 'call-handoff',
-          name: 'handoff',
-          arguments: JSON.stringify({
-            reason: 'human_request',
-            qualification_complete: false,
-          }),
-        },
-      ]),
-      chatResult(
-        JSON.stringify({ messages: ['Vou continuar por aqui.'], notes: [] }),
-      ),
-    ]);
-    const { run } = turn(provider, {
+  it('does not call updateContact when the extracted slots are unchanged', async () => {
+    const provider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
+    const { env, run } = turn(provider, {
       contact: makeContact({
-        name: 'Paulo',
-        city: 'Anápolis',
-        modelInterest: {
-          productId: PRODUCT.productId,
-          label: PRODUCT.label,
-        },
+        name: 'Ana',
+        city: 'Goiânia',
+        inGoiania: true,
       }),
     });
 
     const result = await run;
 
-    expect(result.handoff).toEqual({
-      reason: 'human_request',
-      qualificationComplete: false,
-      source: 'tool',
+    expect(env.updateContact).not.toHaveBeenCalled();
+    expect(result.toolCalls.at(-1)).toEqual({
+      name: 'slots',
+      arguments: EMPTY_SLOTS,
+      result: { skipped: 'no_changes' },
     });
-    expect(result.messages).toEqual(['Vou continuar por aqui.']);
   });
 
-  it('retries invalid JSON once and reports invalid_output after the retry', async () => {
+  it('does not save a model that the customer did not mention', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Posso ajudar a escolher.'], {
+        model_interest: PRODUCT.label,
+      }),
+    ]);
+    const { env, run } = turn(provider, {
+      history: [inbound('Quero conhecer as opções disponíveis.')],
+    });
+
+    const result = await run;
+
+    expect(env.updateContact).not.toHaveBeenCalled();
+    expect(result.toolCalls.at(-1)?.result).toEqual({ skipped: 'no_changes' });
+  });
+
+  it('retries a content violation with the exact correction and sends a valid reply', async () => {
+    const first = finalResponse(['Temos financiamento para esse modelo.']);
+    const provider = new ScriptedLlmProvider([
+      first,
+      finalResponse(['Posso mostrar as cores disponíveis.']),
+    ]);
+    const { run } = turn(provider);
+
+    const result = await run;
+
+    expect(provider.requests).toHaveLength(2);
+    expect(provider.requests[1]?.messages.slice(-2)).toEqual([
+      { role: 'assistant', content: first.content },
+      {
+        role: 'user',
+        content:
+          'Reescreva a resposta corrigindo: não ofereça financiamento. Responda no mesmo formato JSON.',
+      },
+    ]);
+    expect(result.messages).toEqual(['Posso mostrar as cores disponíveis.']);
+    expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
+  });
+
+  it('uses a safe cannot-answer handoff after a second non-price violation', async () => {
+    const updatedContact = makeContact({ name: 'Marina' });
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Temos financiamento.']),
+      finalResponse(['Oferecemos crédito pessoal.'], { name: 'Marina' }),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      env,
+      history: [inbound('Meu nome é Marina.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([]);
+    expect(result.handoff).toEqual({
+      reason: 'cannot_answer',
+      qualificationComplete: false,
+      source: 'forced_invalid_reply',
+    });
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['financing'] },
+      { attempt: 2, codes: ['loan'] },
+    ]);
+    expect(env.updateContact).toHaveBeenCalledWith({ name: 'Marina' });
+    expect(result.contact).toEqual(updatedContact);
+    expect(result.slots).toMatchObject({ name: 'Marina' });
+  });
+
+  it('falls back safely when a reply violation occurs on the last allowed round', async () => {
+    const provider = new ScriptedLlmProvider([
+      ...Array.from({ length: 4 }, (_, index) =>
+        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
+      ),
+      finalResponse(['Temos financiamento.']),
+    ]);
+    const { run } = turn(provider);
+
+    const result = await run;
+
+    expect(result.rounds).toBe(5);
+    expect(result.messages).toEqual([]);
+    expect(result.handoff).toEqual({
+      reason: 'cannot_answer',
+      qualificationComplete: false,
+      source: 'forced_invalid_reply',
+    });
+    expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
+  });
+
+  it('uses the price handoff path when the retry still violates only price rules', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['A scooter custa R$ 12.500.']),
+      finalResponse(['A parcela fica em 10x.', 'Posso mostrar as cores.']),
+    ]);
+    const { run } = turn(provider);
+
+    const result = await run;
+
+    expect(result.messages).toEqual(['Posso mostrar as cores.']);
+    expect(result.handoff).toEqual({
+      reason: 'price_question',
+      qualificationComplete: false,
+      source: 'forced_price',
+    });
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['price'] },
+      { attempt: 2, codes: ['price'] },
+    ]);
+  });
+
+  it('allows price and installment messages when price disclosure is enabled', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['A scooter custa R$ 12.500 e pode ser parcelada em 10x.']),
+    ]);
+    const { run } = turn(provider, {
+      config: makeConfig({ can_state_prices: true }),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'A scooter custa R$ 12.500 e pode ser parcelada em 10x.',
+    ]);
+    expect(result.violations).toEqual([]);
+    expect(result.handoff).toBeNull();
+  });
+
+  it('drops transfer text and forces a handoff without a retry violation', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse([
+        'Vou te passar para um vendedor.',
+        'Posso ajudar com as cores disponíveis.',
+      ]),
+    ]);
+    const { run } = turn(provider);
+
+    const result = await run;
+
+    expect(provider.requests).toHaveLength(1);
+    expect(result.messages).toEqual(['Posso ajudar com as cores disponíveis.']);
+    expect(result.violations).toEqual([]);
+    expect(result.dropped).toContainEqual({
+      text: 'Vou te passar para um vendedor.',
+      reason: 'transfer',
+    });
+    expect(result.handoff).toEqual({
+      reason: 'other',
+      qualificationComplete: false,
+      source: 'forced_transfer_text',
+    });
+  });
+
+  it('passes the lineup tool through the runner and refreshes inventory', async () => {
+    const secondProduct = {
+      ...PRODUCT,
+      productId: 'product-ztx-lite',
+      label: 'Zenthor ZTX Lite',
+    };
+    const outOfStock = {
+      ...PRODUCT,
+      productId: 'product-no-stock',
+      label: 'Zenthor ZTX No Stock',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inventory = [PRODUCT, secondProduct, outOfStock];
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      finalResponse(['Enviei as opções disponíveis.']),
+    ]);
+    const env = makeEnvironment(inventory);
+    const { run } = turn(provider, { env });
+
+    const result = await run;
+
+    expect(env.sendProductPhotos).toHaveBeenCalledTimes(2);
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(1, {
+      productId: PRODUCT.productId,
+      variantId: 'variant-red',
+      max: 1,
+    });
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(2, {
+      productId: secondProduct.productId,
+      variantId: 'variant-red',
+      max: 1,
+    });
+    expect(env.recordLineup).toHaveBeenCalledWith(2);
+    expect(env.getInventory).toHaveBeenCalledTimes(2);
+    expect(result.toolCalls[0]?.result).toEqual({
+      sent: 2,
+      models: [PRODUCT.label, secondProduct.label],
+    });
+  });
+
+  it('allows visit scheduling when the customer can come to Goiânia', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall(
+          'schedule_visit',
+          {
+            starts_at: '2026-12-18T10:00:00-03:00',
+            model: null,
+            city: null,
+            in_goiania: null,
+          },
+          'call-visit',
+        ),
+      ]),
+      finalResponse(['Visita marcada.']),
+    ]);
+    const env = makeEnvironment();
+    const { run } = turn(provider, {
+      env,
+      contact: makeContact({ city: 'Anápolis', inGoiania: true }),
+      config: makeConfig({ visit_cities: ['Goiânia'] }),
+    });
+
+    const result = await run;
+
+    expect(env.scheduleVisit).toHaveBeenCalledOnce();
+    expect(result.handoff).toEqual({
+      reason: 'visit_scheduled',
+      qualificationComplete: false,
+      source: 'visit_scheduled',
+    });
+  });
+
+  it('uses the updated contact after scheduling with same-turn city details', async () => {
+    const updatedContact = makeContact({ city: 'Goiânia' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall(
+          'schedule_visit',
+          {
+            starts_at: '2026-12-18T10:00:00-03:00',
+            model: null,
+            city: 'Goiânia',
+            in_goiania: null,
+          },
+          'call-visit',
+        ),
+      ]),
+      finalResponse(['Visita marcada.']),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, { env, contact: makeContact() });
+
+    const result = await run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({ city: 'Goiânia' });
+    expect(result.contact).toEqual(updatedContact);
+    expect(provider.requests[1]?.messages[0]?.content).toContain(
+      '- Cidade: Goiânia',
+    );
+  });
+
+  it('sets the introduction prompt only before the first AI message', async () => {
+    const introducedProvider = new ScriptedLlmProvider([
+      finalResponse(['Olá novamente.']),
+    ]);
+    const introduced = turn(introducedProvider, {
+      history: [
+        makeHistoryMessage({
+          direction: 'out',
+          senderKind: 'ai',
+          body: 'Aqui é o Z-Thor.',
+        }),
+      ],
+    });
+    await introduced.run;
+
+    const firstProvider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
+    const first = turn(firstProvider, {
+      history: [
+        makeHistoryMessage({
+          direction: 'out',
+          senderKind: 'automation',
+          body: 'Mensagem automática.',
+        }),
+      ],
+    });
+    await first.run;
+
+    expect(introducedProvider.requests[0]?.messages[0]?.content).toContain(
+      'Você já se apresentou nesta conversa',
+    );
+    expect(firstProvider.requests[0]?.messages[0]?.content).toContain(
+      'Esta é sua primeira resposta',
+    );
+  });
+
+  it('retries invalid JSON once and requires the complete strict schema', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult('não é JSON'),
-      chatResult('ainda não é JSON'),
+      finalResponse(['Resposta válida.']),
     ]);
     const { run } = turn(provider);
     const result = await run;
 
     expect(result.rounds).toBe(2);
-    expect(result.error).toBe('invalid_output');
-    expect(result.messages).toEqual([]);
-    expect(provider.requests[1]!.messages.at(-1)).toEqual({
+    expect(result.error).toBeNull();
+    expect(result.messages).toEqual(['Resposta válida.']);
+    expect(provider.requests[1]?.messages.at(-1)).toEqual({
       role: 'user',
       content: 'Responda apenas no formato JSON pedido.',
     });
-  });
 
-  it('requires notes and rejects a missing notes field', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá.'] })),
-      chatResult(JSON.stringify({ messages: ['Olá.'] })),
+    const invalid = JSON.stringify({
+      messages: ['Olá.'],
+      notes: [],
+      slots: EMPTY_SLOTS,
+      unexpected: true,
+    });
+    const invalidProvider = new ScriptedLlmProvider([
+      chatResult(invalid, [], 'gpt-4.1-mini', false),
+      chatResult(invalid, [], 'gpt-4.1-mini', false),
     ]);
-    const { run } = turn(provider);
-    const result = await run;
+    const invalidResult = await turn(invalidProvider).run;
 
-    expect(result.error).toBe('invalid_output');
-    expect(result.notes).toEqual([]);
-    expect(result.messages).toEqual([]);
-  });
-
-  it('rejects notes that are not an array of strings', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(JSON.stringify({ messages: ['Olá.'], notes: [1] })),
-      chatResult(JSON.stringify({ messages: ['Olá.'], notes: [1] })),
-    ]);
-    const { run } = turn(provider);
-    const result = await run;
-
-    expect(result.error).toBe('invalid_output');
-    expect(result.notes).toEqual([]);
-    expect(result.messages).toEqual([]);
-  });
-
-  it('trims, caps and keeps notes separate from customer messages', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(
-        JSON.stringify({
-          messages: ['Olá.'],
-          notes: [
-            '  Regra: nunca falar em financiamento  ',
-            '  ',
-            `  ${'x'.repeat(125)}  `,
-            'Nota após as três primeiras.',
-          ],
-        }),
-      ),
-    ]);
-    const { run } = turn(provider);
-    const result = await run;
-
-    expect(result.messages).toEqual(['Olá.']);
-    expect(result.notes).toEqual([
-      'Regra: nunca falar em financiamento',
-      'x'.repeat(120),
-    ]);
-    expect(result.dropped).toEqual([]);
+    expect(invalidResult.error).toBe('invalid_output');
+    expect(invalidResult.messages).toEqual([]);
+    expect(invalidResult.slots).toBeNull();
   });
 
   it('forces a JSON answer after four tool-call rounds', async () => {
@@ -579,7 +561,7 @@ describe('runAgentTurn', () => {
       ...Array.from({ length: 4 }, (_, index) =>
         chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
       ),
-      chatResult(JSON.stringify({ messages: ['Já posso ajudar.'], notes: [] })),
+      finalResponse(['Já posso ajudar.']),
     ]);
     const { run } = turn(provider);
     const result = await run;
@@ -587,8 +569,14 @@ describe('runAgentTurn', () => {
     expect(result.rounds).toBe(5);
     expect(result.error).toBeNull();
     expect(result.messages).toEqual(['Já posso ajudar.']);
-    expect(result.toolCalls).toHaveLength(4);
-    expect(provider.requests).toHaveLength(5);
+    expect(result.toolCalls).toHaveLength(5);
+    expect(result.toolCalls.map(({ name }) => name)).toEqual([
+      'get_inventory',
+      'get_inventory',
+      'get_inventory',
+      'get_inventory',
+      'slots',
+    ]);
     expect(provider.requests.map((request) => request.toolChoice)).toEqual([
       'auto',
       'auto',
@@ -604,15 +592,11 @@ describe('runAgentTurn', () => {
         chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
       ),
       chatResult(null, [
-        {
-          id: 'call-final-photo',
-          name: 'send_product_photos',
-          arguments: JSON.stringify({
-            model: PRODUCT.label,
-            color: 'Vermelha',
-            max: 2,
-          }),
-        },
+        toolCall(
+          'send_product_photos',
+          { model: PRODUCT.label, color: 'Vermelha', max: 2 },
+          'call-final-photo',
+        ),
       ]),
     ]);
     const { env, run } = turn(provider);
@@ -621,26 +605,6 @@ describe('runAgentTurn', () => {
     expect(result.rounds).toBe(5);
     expect(result.error).toBe('too_many_rounds');
     expect(result.toolCalls).toHaveLength(4);
-    expect(provider.requests).toHaveLength(5);
-    expect(provider.requests[4]?.toolChoice).toBe('none');
     expect(env.sendProductPhotos).not.toHaveBeenCalled();
-  });
-
-  it('forces the invalid-JSON retry when it is the last round', async () => {
-    const provider = new ScriptedLlmProvider([
-      ...Array.from({ length: 3 }, (_, index) =>
-        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
-      ),
-      chatResult('not JSON'),
-      chatResult(JSON.stringify({ messages: ['Resposta final.'], notes: [] })),
-    ]);
-    const { run } = turn(provider);
-    const result = await run;
-
-    expect(result.rounds).toBe(5);
-    expect(result.error).toBeNull();
-    expect(result.messages).toEqual(['Resposta final.']);
-    expect(provider.requests).toHaveLength(5);
-    expect(provider.requests[4]?.toolChoice).toBe('none');
   });
 });

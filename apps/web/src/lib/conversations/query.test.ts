@@ -57,6 +57,11 @@ describe('fetchConversationById', () => {
     ).resolves.toBe(null);
 
     expect(query.is).toHaveBeenCalledWith('contact.anonymized_at', null);
+    expect(select).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'in_goiania,\n    purchase_type,\n    payment_interest,\n    color_interest,\n    usage,\n    daily_distance_km',
+      ),
+    );
   });
 });
 

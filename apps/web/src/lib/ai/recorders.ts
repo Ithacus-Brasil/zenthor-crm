@@ -69,6 +69,8 @@ export class SupabaseTurnRecorder {
         messages: turn.messages,
         notes: turn.notes,
         dropped: turn.dropped,
+        slots: turn.slots,
+        violations: turn.violations,
       } as NonNullable<Json>,
       tool_calls: turn.toolCalls as unknown as NonNullable<Json>,
       handoff: turn.handoff as Json,

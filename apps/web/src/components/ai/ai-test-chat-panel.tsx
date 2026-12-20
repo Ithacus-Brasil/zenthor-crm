@@ -33,10 +33,26 @@ type SimulatedContact = {
   name: string | null;
   city: string | null;
   modelInterestProductId: string | null;
+  inGoiania: boolean | null;
+  purchaseType: 'own_use' | 'resale' | 'wholesale' | 'rental' | null;
+  paymentInterest: ('pix' | 'credit_card' | 'financing' | 'other')[];
+  colorInterest: string | null;
+  usage: 'work' | 'leisure' | 'both' | null;
+  dailyDistanceKm: number | null;
 };
 
 function emptyContact(): SimulatedContact {
-  return { name: null, city: null, modelInterestProductId: null };
+  return {
+    name: null,
+    city: null,
+    modelInterestProductId: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  };
 }
 
 function actionErrorMessage(error: string): string {
@@ -290,6 +306,12 @@ export function AiTestChatPanel({
         name: result.contact.name,
         city: result.contact.city,
         modelInterestProductId: result.contact.modelInterest?.productId ?? null,
+        inGoiania: result.contact.inGoiania,
+        purchaseType: result.contact.purchaseType,
+        paymentInterest: result.contact.paymentInterest,
+        colorInterest: result.contact.colorInterest,
+        usage: result.contact.usage,
+        dailyDistanceKm: result.contact.dailyDistanceKm,
       });
       setTranscript((items) => [
         ...items,

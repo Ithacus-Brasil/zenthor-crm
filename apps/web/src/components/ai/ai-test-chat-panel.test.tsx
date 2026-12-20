@@ -17,6 +17,12 @@ const contact = {
     productId: '00000000-0000-4000-8000-000000000001',
     label: 'Zenthor ZTX',
   },
+  inGoiania: null,
+  purchaseType: null,
+  paymentInterest: [],
+  colorInterest: null,
+  usage: null,
+  dailyDistanceKm: null,
 };
 
 const reply = {
@@ -80,8 +86,65 @@ describe('AiTestChatPanel', () => {
     expect(runAiTestTurnAction).toHaveBeenCalledWith({
       sessionId: '00000000-0000-4000-8000-000000000021',
       transcript: [{ role: 'customer', text: 'Oi' }],
-      contact: { name: null, city: null, modelInterestProductId: null },
+      contact: {
+        name: null,
+        city: null,
+        modelInterestProductId: null,
+        inGoiania: null,
+        purchaseType: null,
+        paymentInterest: [],
+        colorInterest: null,
+        usage: null,
+        dailyDistanceKm: null,
+      },
     });
+  });
+
+  it('sends saved qualification slots with the next turn', async () => {
+    vi.mocked(runAiTestTurnAction)
+      .mockResolvedValueOnce({
+        ...reply,
+        contact: {
+          ...contact,
+          inGoiania: true,
+          purchaseType: 'own_use' as const,
+          paymentInterest: ['pix', 'credit_card'] as (
+            'pix' | 'credit_card' | 'financing' | 'other'
+          )[],
+          colorInterest: 'Azul',
+          usage: 'work' as const,
+          dailyDistanceKm: 25,
+        },
+      })
+      .mockResolvedValueOnce(reply);
+    const user = userEvent.setup();
+    render(<AiTestChatPanel enabled visible />);
+    const composer = screen.getByRole('textbox', {
+      name: 'Escreva como se fosse o cliente',
+    });
+
+    await user.type(composer, 'Oi');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    await screen.findByText('Olá, Paulo!');
+    await user.type(composer, 'Posso ir amanhã?');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(runAiTestTurnAction).toHaveBeenCalledTimes(2));
+
+    expect(runAiTestTurnAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        contact: {
+          name: 'Paulo',
+          city: 'Anápolis',
+          modelInterestProductId: '00000000-0000-4000-8000-000000000001',
+          inGoiania: true,
+          purchaseType: 'own_use',
+          paymentInterest: ['pix', 'credit_card'],
+          colorInterest: 'Azul',
+          usage: 'work',
+          dailyDistanceKm: 25,
+        },
+      }),
+    );
   });
 
   it('clears transcript, annotations, contact and starts a new session', async () => {
@@ -110,7 +173,17 @@ describe('AiTestChatPanel', () => {
     expect(runAiTestTurnAction).toHaveBeenLastCalledWith({
       sessionId: '00000000-0000-4000-8000-000000000022',
       transcript: [{ role: 'customer', text: 'Outra conversa' }],
-      contact: { name: null, city: null, modelInterestProductId: null },
+      contact: {
+        name: null,
+        city: null,
+        modelInterestProductId: null,
+        inGoiania: null,
+        purchaseType: null,
+        paymentInterest: [],
+        colorInterest: null,
+        usage: null,
+        dailyDistanceKm: null,
+      },
     });
   });
 

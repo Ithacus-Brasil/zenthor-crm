@@ -61,4 +61,19 @@ describe('buildContactsQuery', () => {
 
     expect(query.is).toHaveBeenCalledWith('anonymized_at', null);
   });
+
+  it('selects all structured qualification slots', () => {
+    const { select, supabase } = makeQuery();
+
+    buildContactsQuery(supabase, {
+      currentUserId: '11111111-1111-4111-8111-111111111111',
+    });
+
+    expect(select).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'in_goiania,purchase_type,payment_interest,color_interest,usage,daily_distance_km',
+      ),
+      { count: 'exact' },
+    );
+  });
 });

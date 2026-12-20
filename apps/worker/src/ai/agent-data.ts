@@ -20,7 +20,6 @@ export type AgentInputs = {
   config: AgentConfig;
   inventory: ReturnType<typeof toInventoryItems>;
   photoCounts: Map<string, number>;
-  catalogFileIds: string[];
 };
 
 export type ConversationInputs = {
@@ -52,6 +51,12 @@ type ContactRow = {
   name: string | null;
   city: string | null;
   model_interest_id: string | null;
+  in_goiania: boolean | null;
+  purchase_type: ContactSnapshot['purchaseType'];
+  payment_interest: ContactSnapshot['paymentInterest'];
+  color_interest: string | null;
+  usage: ContactSnapshot['usage'];
+  daily_distance_km: number | null;
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -67,10 +72,10 @@ export async function loadAgentInputs(
     storeResult,
     hoursResult,
     holidaysResult,
+    sellerNamesResult,
     productsResult,
     variantsResult,
     photosResult,
-    catalogsResult,
   ] = await Promise.all([
     pool.query<AgentConfigRows['settings']>(
       `select settings.*,
@@ -96,6 +101,12 @@ export async function loadAgentInputs(
        from public.holidays
        order by date`,
     ),
+    pool.query<{ full_name: string }>(
+      `select full_name
+       from public.profiles
+       where active
+       order by full_name`,
+    ),
     pool.query<ProductRow>(
       `select * from public.products
        where active
@@ -114,13 +125,6 @@ export async function loadAgentInputs(
        where kind = 'image'
        group by product_id, variant_id`,
     ),
-    pool.query<{ id: string }>(
-      `select id
-       from public.saved_files
-       where category = 'catalog'
-         and kind = 'file'
-         and ai_can_send`,
-    ),
   ]);
 
   const settings = settingsResult.rows[0];
@@ -136,6 +140,7 @@ export async function loadAgentInputs(
     store,
     openingHours: hoursResult.rows,
     holidays: holidaysResult.rows,
+    sellerFirstNames: sellerNamesResult.rows.map(({ full_name }) => full_name),
   };
   const products = productsResult.rows.map((product) => ({
     ...product,
@@ -146,7 +151,6 @@ export async function loadAgentInputs(
     config: toAgentConfig(rows, now),
     inventory: toInventoryItems(products, variantsResult.rows),
     photoCounts: buildPhotoCounts(photosResult.rows),
-    catalogFileIds: catalogsResult.rows.map(({ id }) => id),
   };
 }
 
@@ -158,7 +162,10 @@ export async function loadConversationInputs(
 ): Promise<ConversationInputs> {
   const contactResult = await pool.query<ContactRow>(
     `select conversation.channel_id, conversation.contact_id,
-            contact.name, contact.city, contact.model_interest_id
+            contact.name, contact.city, contact.model_interest_id,
+            contact.in_goiania, contact.purchase_type,
+            contact.payment_interest, contact.color_interest,
+            contact.usage, contact.daily_distance_km
      from public.conversations as conversation
      join public.contacts as contact on contact.id = conversation.contact_id
      where conversation.id = $1`,
@@ -217,6 +224,12 @@ export async function loadConversationInputs(
       modelInterest: interest
         ? { productId: interest.productId, label: interest.label }
         : null,
+      inGoiania: contactRow.in_goiania,
+      purchaseType: contactRow.purchase_type,
+      paymentInterest: contactRow.payment_interest,
+      colorInterest: contactRow.color_interest,
+      usage: contactRow.usage,
+      dailyDistanceKm: contactRow.daily_distance_km,
     },
     history: historyRows.map((message, index) => ({
       messageId: message.id,

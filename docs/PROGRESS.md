@@ -66,6 +66,7 @@ _Last updated: 20/12/2026_
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
 - T4.4–T4.11 — Local implementation and automated acceptance are complete; real-phone checks remain pending the owner-provided test number.
 - AI rework PR 1 — structured product specifications, AI inventory formatting, and the staging-only initial catalog seed.
+- AI rework PR 2 — Structured qualification slots, validated one-retry replies, lineup photos, and turn-level reply diagnostics.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.

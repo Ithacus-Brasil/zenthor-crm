@@ -75,7 +75,13 @@ insert into public.contacts (
   lost_comment,
   opt_out,
   notes,
-  ad_referral
+  ad_referral,
+  in_goiania,
+  purchase_type,
+  payment_interest,
+  color_interest,
+  usage,
+  daily_distance_km
 )
 values (
   '00000000-0000-0000-0000-000000013021',
@@ -91,7 +97,13 @@ values (
   'Comentário de perda privado',
   false,
   'Observação privada do contato',
-  '{"utm_source":"private"}'::jsonb
+  '{"utm_source":"private"}'::jsonb,
+  true,
+  'own_use',
+  array['pix', 'credit_card'],
+  'Azul',
+  'work',
+  25
 );
 
 insert into public.contacts (
@@ -661,6 +673,19 @@ select ok(
     where id = '00000000-0000-0000-0000-000000013021'
   ),
   'contact identifiers and free-text PII are cleared'
+);
+select ok(
+  (
+    select in_goiania is null
+      and purchase_type is null
+      and payment_interest = '{}'::text[]
+      and color_interest is null
+      and usage is null
+      and daily_distance_km is null
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000013021'
+  ),
+  'qualification slots are cleared when a contact is anonymized'
 );
 select ok(
   (

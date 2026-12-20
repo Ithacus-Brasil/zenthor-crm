@@ -9,7 +9,7 @@ function databasePool(
 }
 
 describe('loadAgentInputs', () => {
-  it('loads shared config, inventory, photo counts and sendable catalog IDs', async () => {
+  it('loads shared config, active seller names, inventory and photo counts', async () => {
     const pool = databasePool(async (text) => {
       if (text.includes('public.ai_settings')) {
         return {
@@ -72,6 +72,15 @@ describe('loadAgentInputs', () => {
           ],
         };
       }
+      if (text.includes('public.profiles')) {
+        return {
+          rows: [
+            { full_name: 'Marina Costa' },
+            { full_name: 'Marina Alves' },
+            { full_name: 'João Souza' },
+          ],
+        };
+      }
       if (text.includes('public.products')) {
         return {
           rows: [
@@ -120,9 +129,6 @@ describe('loadAgentInputs', () => {
           ],
         };
       }
-      if (text.includes('public.saved_files')) {
-        return { rows: [{ id: 'catalog-1' }] };
-      }
       throw new Error(`Unexpected query: ${text}`);
     });
 
@@ -142,7 +148,7 @@ describe('loadAgentInputs', () => {
       },
     ]);
     expect(inputs.photoCounts.get('product-1:variant-1')).toBe(3);
-    expect(inputs.catalogFileIds).toEqual(['catalog-1']);
+    expect(inputs.config.sellerFirstNames).toEqual(['Marina', 'João']);
     expect(inputs.config.settings.enabled).toBe(false);
     expect(inputs.config.upcomingHolidays).toEqual([
       { date: '2026-12-25', label: 'Natal' },
@@ -177,6 +183,12 @@ describe('loadConversationInputs', () => {
               name: 'Ana',
               city: 'Goiânia',
               model_interest_id: 'product-1',
+              in_goiania: true,
+              purchase_type: 'rental',
+              payment_interest: ['pix', 'credit_card'],
+              color_interest: 'Azul petróleo',
+              usage: 'both',
+              daily_distance_km: 20,
             },
           ],
         };
@@ -218,6 +230,12 @@ describe('loadConversationInputs', () => {
         name: 'Ana',
         city: 'Goiânia',
         modelInterest: null,
+        inGoiania: true,
+        purchaseType: 'rental',
+        paymentInterest: ['pix', 'credit_card'],
+        colorInterest: 'Azul petróleo',
+        usage: 'both',
+        dailyDistanceKm: 20,
       });
       expect(inputs.channelId).toBe('channel-1');
       expect(inputs.contactId).toBe('contact-1');

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildTestAnnotations } from './test-chat-annotations';
-import { makeAgentConfig, makeTurnResult } from './tests/fixtures';
+import type { SimulationEvent } from './simulation-env';
+import { makeAgentConfig, makeContact, makeTurnResult } from './tests/fixtures';
 
 describe('buildTestAnnotations', () => {
-  it('orders notes, simulated events, tool errors, dropped messages, and handoff', () => {
+  it('labels slot updates, lineups, tool errors, dropped messages, and handoff', () => {
     const config = makeAgentConfig({
       visit_cities: ['Goiânia', 'Anápolis'],
     });
     const result = makeTurnResult({
-      notes: ['Regra: não falar em financiamento'],
+      notes: ['Regra: atender com gentileza'],
       toolCalls: [
         {
           name: 'send_product_photos',
@@ -16,27 +17,9 @@ describe('buildTestAnnotations', () => {
           result: { error: 'no_photos' },
         },
         {
-          name: 'send_catalog',
+          name: 'send_lineup',
           arguments: {},
-          result: { error: 'no_catalog' },
-        },
-        {
-          name: 'update_contact',
-          arguments: {
-            name: null,
-            city: null,
-            model_interest: 'Zenthor ZTX',
-          },
-          result: { error: 'unknown_product' },
-        },
-        {
-          name: 'update_contact',
-          arguments: {
-            name: 'Paulo',
-            city: 'Anápolis',
-            model_interest: 'Zenthor ZTX',
-          },
-          result: { error: 'not_said_by_customer' },
+          result: { error: 'no_models' },
         },
         {
           name: 'send_product_photos',
@@ -64,42 +47,45 @@ describe('buildTestAnnotations', () => {
           result: { error: 'other_city' },
         },
         {
-          name: 'update_contact',
-          arguments: { name: null, city: null, model_interest: null },
+          name: 'get_inventory',
+          arguments: { model: 'inexistente' },
           result: { error: 'invalid_arguments' },
         },
       ],
       dropped: [
-        { text: 'Não fale em financiamento.', reason: 'financing' },
-        { text: 'Só um momento.', reason: 'filler' },
+        { text: 'Temos financiamento.', reason: 'financing' },
+        { text: 'Só um momento.', reason: 'waiting_phrase' },
         { text: 'Custa R$ 12.500.', reason: 'price' },
         { text: 'Vou te passar para um vendedor.', reason: 'transfer' },
+        { text: 'Temos crédito pessoal.', reason: 'loan' },
+        { text: 'A Marina vai ajudar.', reason: 'seller_name' },
         { text: '', reason: 'empty' },
       ],
+      contact: makeContact(),
       handoff: {
         reason: 'human_request',
         qualificationComplete: false,
         source: 'tool',
       },
     });
-    const events = [
+    const events: SimulationEvent[] = [
       { kind: 'contact', field: 'name', value: 'Paulo' },
       { kind: 'contact', field: 'city', value: 'Brasília' },
+      { kind: 'contact', field: 'modelInterest', value: 'Zenthor ZTX' },
+      { kind: 'contact', field: 'inGoiania', value: true },
+      { kind: 'contact', field: 'purchaseType', value: 'resale' },
       {
         kind: 'contact',
-        field: 'modelInterest',
-        value: 'Zenthor ZTX',
+        field: 'paymentInterest',
+        value: ['pix', 'credit_card'],
       },
-      {
-        kind: 'photos',
-        label: 'Zenthor ZTX',
-        color: 'Vermelha',
-        sent: 2,
-      },
-      { kind: 'photos', label: 'Zenthor ZTX', color: null, sent: 1 },
-      { kind: 'catalog' },
+      { kind: 'contact', field: 'colorInterest', value: 'Azul' },
+      { kind: 'contact', field: 'usage', value: 'work' },
+      { kind: 'contact', field: 'dailyDistanceKm', value: 24 },
+      { kind: 'photos', label: 'Zenthor ZTX', color: 'Vermelha', sent: 2 },
+      { kind: 'lineup', sent: 2 },
       { kind: 'visit', startsAt: '2026-12-14T13:00:00.000Z' },
-    ] as const;
+    ];
 
     expect(
       buildTestAnnotations(result, [...events], config, {
@@ -107,42 +93,49 @@ describe('buildTestAnnotations', () => {
         name: 'Marina',
       }),
     ).toEqual([
-      'Regra: não falar em financiamento',
+      'Regra: atender com gentileza',
       'Nome salvo: Paulo',
       'Cidade salva: Brasília · fora de Goiânia e Anápolis, não insistir em visita',
       'Modelo de interesse: Zenthor ZTX',
-      'Fotos enviadas (simulado): Zenthor ZTX · Vermelha (2)',
-      'Fotos enviadas (simulado): Zenthor ZTX (1)',
-      'Catálogo enviado (simulado)',
+      'Está em Goiânia: sim',
+      'Tipo de compra: revenda',
+      'Pagamento: Pix, cartão de crédito',
+      'Cor: Azul',
+      'Uso: trabalho',
+      'Km por dia: 24 km',
+      'Vitrine enviada (simulado): 2 fotos',
       'Visita agendada (simulado): seg 14/12 às 10:00',
       'Ferramenta send_product_photos: sem fotos cadastradas',
-      'Ferramenta send_catalog: nenhum catálogo liberado para a IA',
-      'Ferramenta update_contact: modelo não encontrado',
-      'Ferramenta update_contact: o cliente ainda não escolheu esse modelo',
+      'Ferramenta send_lineup: nenhum modelo disponível',
       'Ferramenta send_product_photos: sem estoque',
       'Ferramenta schedule_visit: horário já passou',
       'Ferramenta schedule_visit: fora do horário da loja',
       'Visita não agendada · cidade não informada',
       'Visita não agendada · cliente de outra cidade',
-      'Ferramenta update_contact: dados inválidos',
-      'Mensagem removida: falava em financiamento',
+      'Ferramenta get_inventory: dados inválidos',
+      'Mensagem removida: oferecia financiamento',
       'Mensagem removida: frase de espera',
       'Mensagem removida: informava preço',
       'Mensagem removida: prometia passar para vendedor',
+      'Mensagem removida: falava de empréstimo ou crédito pessoal',
+      'Mensagem removida: dizia o nome de um vendedor',
+      'Mensagem removida: estava vazia',
       'Passaria para Marina · cliente pediu uma pessoa',
     ]);
   });
 
-  it('skips the outside-city note for a configured visit city', () => {
-    const result = makeTurnResult();
+  it('does not add the outside-city note when the contact can be in Goiânia', () => {
+    const result = makeTurnResult({
+      contact: makeContact({ inGoiania: true }),
+    });
     expect(
       buildTestAnnotations(
         result,
-        [{ kind: 'contact', field: 'city', value: 'Goiânia' }],
+        [{ kind: 'contact', field: 'city', value: 'Brasília' }],
         makeAgentConfig(),
         null,
       ),
-    ).toEqual(['Cidade salva: Goiânia']);
+    ).toEqual(['Cidade salva: Brasília']);
   });
 
   it('uses the empty-pool handoff label and all handoff reasons', () => {

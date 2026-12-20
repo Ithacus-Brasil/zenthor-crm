@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import type {
   AgentConfig,
   AiSettingsRow,
+  ReplySlots,
   ContactSnapshot,
   HistoryMessage,
   InventoryItem,
@@ -30,6 +31,24 @@ export const EMPTY_CONTACT: ContactSnapshot = {
   name: null,
   city: null,
   modelInterest: null,
+  inGoiania: null,
+  purchaseType: null,
+  paymentInterest: [],
+  colorInterest: null,
+  usage: null,
+  dailyDistanceKm: null,
+};
+
+export const EMPTY_SLOTS: ReplySlots = {
+  name: null,
+  city: null,
+  model_interest: null,
+  color: null,
+  in_goiania: null,
+  purchase_type: null,
+  payment_interest: [],
+  usage: null,
+  daily_distance_km: null,
 };
 
 export const ACTIVE_GUARD_STATE: AiGuardState = {
@@ -138,6 +157,7 @@ export function makeConfig(
       { date: '2026-12-25', label: 'Natal' },
       { date: '2027-04-21', label: 'Tiradentes' },
     ],
+    sellerFirstNames: [],
   };
 }
 
@@ -171,7 +191,7 @@ export function makeEnvironment(
   return {
     getInventory: vi.fn(async () => structuredClone(inventory)),
     sendProductPhotos: vi.fn(async () => ({ sent: 1 })),
-    sendCatalog: vi.fn(async () => ({ sent: 1 })),
+    recordLineup: vi.fn(),
     updateContact: vi.fn(async () => updatedContact),
     scheduleVisit: vi.fn(async ({ startsAt }) => ({
       visitId: 'visit-1',
@@ -200,7 +220,23 @@ export function chatResult(
   content: string | null,
   toolCalls: ChatResult['toolCalls'] = [],
   model = 'gpt-4.1-mini',
+  addDefaultSlots = true,
 ): ChatResult {
+  if (addDefaultSlots && content !== null) {
+    try {
+      const value: unknown = JSON.parse(content);
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'messages' in value &&
+        'notes' in value &&
+        !('slots' in value)
+      ) {
+        content = JSON.stringify({ ...value, slots: EMPTY_SLOTS });
+      }
+    } catch {}
+  }
+
   return {
     content,
     toolCalls,

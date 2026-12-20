@@ -16,7 +16,6 @@ function environment(
   return createSimulationEnvironment({
     inventory: makeInventory(),
     photoCounts: new Map(),
-    catalogFileIds: [],
     contact: makeContact(),
     config: makeAgentConfig(),
     products: makeInventory(),
@@ -90,24 +89,14 @@ describe('createSimulationEnvironment', () => {
     ]);
   });
 
-  it('requires a catalog before sending it', async () => {
+  it('records a successful lineup event', async () => {
     const simulation = environment();
-    await expect(simulation.sendCatalog()).resolves.toEqual({
-      error: 'no_catalog',
-    });
-    expect(simulation.events).toEqual([]);
-
-    const withCatalog = environment({ catalogFileIds: ['catalog-1'] });
-    await expect(withCatalog.sendCatalog()).resolves.toEqual({ sent: 1 });
-    expect(withCatalog.events).toEqual([{ kind: 'catalog' }]);
+    simulation.recordLineup(2);
+    expect(simulation.events).toEqual([{ kind: 'lineup', sent: 2 }]);
   });
 
-  it('updates only changed contact fields and rejects unknown products', async () => {
-    const initialContact = {
-      name: 'Ana',
-      city: null,
-      modelInterest: null,
-    };
+  it('updates only changed contact slots and rejects unknown products', async () => {
+    const initialContact = makeContact({ name: 'Ana' });
     const simulation = environment({ contact: initialContact });
 
     await expect(
@@ -122,11 +111,23 @@ describe('createSimulationEnvironment', () => {
         name: 'Ana',
         city: 'Anápolis',
         modelInterestProductId: PRODUCT_ID,
+        inGoiania: true,
+        purchaseType: 'resale',
+        paymentInterest: ['pix', 'credit_card'],
+        colorInterest: 'Azul petróleo',
+        usage: 'work',
+        dailyDistanceKm: 24,
       }),
     ).resolves.toEqual({
       name: 'Ana',
       city: 'Anápolis',
       modelInterest: { productId: PRODUCT_ID, label: 'Zenthor ZTX' },
+      inGoiania: true,
+      purchaseType: 'resale',
+      paymentInterest: ['pix', 'credit_card'],
+      colorInterest: 'Azul petróleo',
+      usage: 'work',
+      dailyDistanceKm: 24,
     });
     await simulation.updateContact({
       name: 'Ana',
@@ -136,6 +137,16 @@ describe('createSimulationEnvironment', () => {
     expect(simulation.events).toEqual([
       { kind: 'contact', field: 'city', value: 'Anápolis' },
       { kind: 'contact', field: 'modelInterest', value: 'Zenthor ZTX' },
+      { kind: 'contact', field: 'inGoiania', value: true },
+      { kind: 'contact', field: 'purchaseType', value: 'resale' },
+      {
+        kind: 'contact',
+        field: 'paymentInterest',
+        value: ['pix', 'credit_card'],
+      },
+      { kind: 'contact', field: 'colorInterest', value: 'Azul petróleo' },
+      { kind: 'contact', field: 'usage', value: 'work' },
+      { kind: 'contact', field: 'dailyDistanceKm', value: 24 },
     ]);
   });
 

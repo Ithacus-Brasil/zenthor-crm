@@ -29,6 +29,12 @@ export type ConversationContact = Pick<
   | 'assignee_user_id'
   | 'source_type'
   | 'model_interest_id'
+  | 'in_goiania'
+  | 'purchase_type'
+  | 'payment_interest'
+  | 'color_interest'
+  | 'usage'
+  | 'daily_distance_km'
   | 'is_demo'
   | 'opt_out'
   | 'automations_paused'
@@ -139,6 +145,12 @@ const conversationFields = `
     assignee_user_id,
     source_type,
     model_interest_id,
+    in_goiania,
+    purchase_type,
+    payment_interest,
+    color_interest,
+    usage,
+    daily_distance_km,
     is_demo,
     opt_out,
     automations_paused,

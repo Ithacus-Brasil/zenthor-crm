@@ -41,6 +41,30 @@ const testTurnInputSchema = z
         name: z.string().max(80).nullable(),
         city: z.string().max(60).nullable(),
         modelInterestProductId: z.string().uuid().nullable(),
+        inGoiania: z.boolean().nullable().optional().default(null),
+        purchaseType: z
+          .enum(['own_use', 'resale', 'wholesale', 'rental'])
+          .nullable()
+          .optional()
+          .default(null),
+        paymentInterest: z
+          .array(z.enum(['pix', 'credit_card', 'financing', 'other']))
+          .optional()
+          .default([]),
+        colorInterest: z.string().max(60).nullable().optional().default(null),
+        usage: z
+          .enum(['work', 'leisure', 'both'])
+          .nullable()
+          .optional()
+          .default(null),
+        dailyDistanceKm: z
+          .number()
+          .int()
+          .min(0)
+          .max(1000)
+          .nullable()
+          .optional()
+          .default(null),
       })
       .strict(),
   })
@@ -96,11 +120,16 @@ export async function runAiTestTurnAction(input: unknown) {
           label: contactProduct.label,
         }
       : null,
+    inGoiania: parsed.data.contact.inGoiania,
+    purchaseType: parsed.data.contact.purchaseType,
+    paymentInterest: parsed.data.contact.paymentInterest,
+    colorInterest: parsed.data.contact.colorInterest,
+    usage: parsed.data.contact.usage,
+    dailyDistanceKm: parsed.data.contact.dailyDistanceKm,
   };
   const simulation = createSimulationEnvironment({
     inventory: inputs.inventory,
     photoCounts: inputs.photoCounts,
-    catalogFileIds: inputs.catalogFileIds,
     contact,
     config: inputs.config,
     products: inputs.inventory,

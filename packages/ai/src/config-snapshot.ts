@@ -10,10 +10,39 @@ export type AgentConfigRows = {
   store: Tables<'store_settings'>;
   openingHours: Tables<'opening_hours'>[];
   holidays: Tables<'holidays'>[];
+  sellerFirstNames?: string[];
 };
 
 export type ProductRow = Tables<'products'>;
 export type ProductVariantRow = Tables<'product_variants'>;
+
+export type PurchaseType = 'own_use' | 'resale' | 'wholesale' | 'rental';
+export type PaymentInterest = 'pix' | 'credit_card' | 'financing' | 'other';
+export type ContactUsage = 'work' | 'leisure' | 'both';
+
+export type ReplySlots = {
+  name: string | null;
+  city: string | null;
+  model_interest: string | null;
+  color: string | null;
+  in_goiania: boolean | null;
+  purchase_type: PurchaseType | null;
+  payment_interest: PaymentInterest[];
+  usage: ContactUsage | null;
+  daily_distance_km: number | null;
+};
+
+export type ContactUpdate = {
+  name?: string;
+  city?: string;
+  modelInterestProductId?: string;
+  inGoiania?: boolean;
+  purchaseType?: PurchaseType;
+  paymentInterest?: PaymentInterest[];
+  colorInterest?: string;
+  usage?: ContactUsage;
+  dailyDistanceKm?: number;
+};
 
 export type AgentConfig = {
   settings: AiSettingsRow;
@@ -32,6 +61,7 @@ export type AgentConfig = {
   };
   openingHours: OpeningHoursRow[];
   upcomingHolidays: { date: string; label: string }[];
+  sellerFirstNames: string[];
 };
 
 export type InventoryItem = {
@@ -48,6 +78,12 @@ export type ContactSnapshot = {
   name: string | null;
   city: string | null;
   modelInterest: { productId: string; label: string } | null;
+  inGoiania: boolean | null;
+  purchaseType: PurchaseType | null;
+  paymentInterest: PaymentInterest[];
+  colorInterest: string | null;
+  usage: ContactUsage | null;
+  dailyDistanceKm: number | null;
 };
 
 export type HistoryMessage = {
@@ -65,6 +101,23 @@ function addDays(dayKey: string, days: number): string {
   const date = new Date(`${dayKey}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+export function toSellerFirstNames(names: string[]): string[] {
+  const firstNames = new Map<string, string>();
+
+  for (const name of names) {
+    const firstName = name.trim().split(/\s+/u, 1)[0] ?? '';
+    if ([...firstName].length < 3) continue;
+
+    const key = firstName
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLocaleLowerCase('pt-BR');
+    if (!firstNames.has(key)) firstNames.set(key, firstName);
+  }
+
+  return [...firstNames.values()];
 }
 
 export function toAgentConfig(
@@ -94,6 +147,7 @@ export function toAgentConfig(
       phone: rows.store.phone,
     },
     openingHours: rows.openingHours,
+    sellerFirstNames: toSellerFirstNames(rows.sellerFirstNames ?? []),
     upcomingHolidays: rows.holidays
       .filter(({ date }) => date >= today && date <= lastDay)
       .sort((left, right) => left.date.localeCompare(right.date))

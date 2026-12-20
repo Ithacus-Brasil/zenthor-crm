@@ -3,24 +3,41 @@ import { buildSystemPrompt } from '../src/prompt.js';
 import { makeConfig, makeContact, PRODUCT, TEST_NOW } from './fixtures.js';
 
 describe('buildSystemPrompt', () => {
-  it('matches the full prompt snapshot', () => {
+  it('matches the fixed prompt snapshot with dynamic settings and customer slots', () => {
     const config = makeConfig({
       can_state_prices: true,
-      emojis_enabled: true,
       handoff_notes: 'Atenda com atenção.',
       instructions: 'Priorize scooters urbanas.',
-      qualification_notes: 'Pergunte o que é mais importante para o cliente.',
+      max_installments: 12,
+      other_city_instructions: 'Atenda apenas por mensagem.',
+      payment_condition: 'Entrada e o restante parcelado no cartão de crédito.',
+      payment_methods: ['credit_card', 'pix', 'cash'],
+      visit_cities: ['Goiânia', 'Anápolis'],
       tone_formality: 'formal',
       tone_notes: 'Use frases simples.',
-      qualification_fields: [
-        { key: 'name', enabled: true, required: true },
-        { key: 'city', enabled: true, required: true },
-        { key: 'model_interest', enabled: true, required: true },
-        { key: 'payment_method', enabled: true, required: false },
-        { key: 'purchase_timeframe', enabled: true, required: false },
-        { key: 'usage', enabled: true, required: false },
-      ],
+      qualification_notes: 'Pergunte o que é mais importante.',
     });
+    config.rules = [
+      {
+        kind: 'never',
+        text: 'Não invente condições comerciais.',
+        enabled: true,
+        systemKey: null,
+      },
+      {
+        kind: 'conduct',
+        text: 'Pergunte uma coisa de cada vez.',
+        enabled: true,
+        systemKey: null,
+      },
+    ];
+    config.faqs = [
+      {
+        question: 'Tem garantia?',
+        answer: 'A garantia é de 12 meses.',
+        enabled: true,
+      },
+    ];
     const prompt = buildSystemPrompt(
       config,
       [PRODUCT],
@@ -31,21 +48,30 @@ describe('buildSystemPrompt', () => {
           productId: PRODUCT.productId,
           label: PRODUCT.label,
         },
+        inGoiania: true,
+        purchaseType: 'own_use',
+        paymentInterest: ['pix', 'credit_card'],
+        colorInterest: 'Azul',
+        usage: 'both',
+        dailyDistanceKm: 24,
       }),
       TEST_NOW,
     );
 
+    expect(prompt).toContain('Não invente condições comerciais.');
+    expect(prompt).not.toContain('Nunca fale em financiamento.');
     expect(
       prompt.split('\n\n').map((section) => section.split('\n')[0]),
     ).toEqual([
-      'Você é o assistente virtual da Zenthor EV, loja de scooters e motos elétricas. Você atende clientes pelo WhatsApp em nome da loja.',
-      '# Como conduzir a conversa',
+      'Você é o Z-Thor, assistente virtual da Zenthor EV, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.',
+      '# Identidade e tom',
       '# Instruções da loja',
-      '# Tom de voz',
       '# Regras que você nunca quebra',
-      '# Como conversar',
-      '# Pagamento e preços',
-      '# Cidades',
+      '# Regras de conduta',
+      '# Qualificação',
+      '# Regras da conversa',
+      '# Preço',
+      '# Pagamento',
       '# Visitas',
       '# Loja',
       '# Perguntas frequentes',
@@ -54,29 +80,126 @@ describe('buildSystemPrompt', () => {
       '# Passagem para um vendedor',
       '# Formato da resposta',
     ]);
+    expect(prompt).toContain('Pergunte uma coisa de cada vez.');
+    expect(prompt).toContain('Cartão de crédito, Pix, Dinheiro');
+    expect(prompt).toContain('até 12x');
+    expect(prompt).toContain('- Está ou pode vir a Goiânia: sim');
+    expect(prompt).toContain('- Tipo de compra: uso próprio');
     expect(prompt).toContain(
-      'Pergunte o que é mais importante para o cliente.',
+      '- Pagamento de interesse: Pix, cartão de crédito',
     );
-    expect(prompt).toContain(
-      'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
-    );
-    expect(prompt).toContain(
-      '# Visitas\n- Endereço da loja: Rua das Scooters, 10\n- Mapa da loja: https://maps.example.test/loja\n- Agende visitas somente para clientes que moram em: Goiânia.',
-    );
-    expect(prompt).toContain(
-      '3. Pergunte qual modelo interessou, citando os modelos de "Estoque disponível". Não escolha o modelo pelo cliente.\n4. Quando o cliente escolher um modelo ou pedir fotos, mande fotos e informações aos poucos, em mensagens curtas.\n5. Pergunte também, com naturalidade, uma coisa por vez: forma de pagamento, quando pretende comprar, uso (trabalho ou lazer).',
-    );
-    expect(prompt).toContain(
-      'Quando o cliente informar nome, cidade ou modelo de interesse, chame update_contact. Só salve o que o próprio cliente disse. Não guarde esses dados em outro lugar.',
-    );
-    expect(prompt).toContain(
-      'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].\nEm "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes".',
-    );
-    expect(prompt).not.toContain('ESTOQUE SYSTEM RULE');
+    expect(prompt).toContain('- Km por dia: 24');
+    expect(prompt).not.toContain('formal');
+    expect(prompt).not.toContain('Use frases simples.');
+    expect(prompt).not.toContain('Pergunte o que é mais importante.');
+    expect(prompt).not.toContain('Atenda apenas por mensagem.');
     expect(prompt).toMatchSnapshot();
   });
 
-  it('matches the minimal prompt snapshot while keeping inventory present', () => {
+  it('uses the introduction only before the first AI message', () => {
+    const config = makeConfig();
+    const firstPrompt = buildSystemPrompt(
+      config,
+      [],
+      makeContact(),
+      TEST_NOW,
+      false,
+    );
+    const introducedPrompt = buildSystemPrompt(
+      config,
+      [],
+      makeContact(),
+      TEST_NOW,
+      true,
+    );
+
+    expect(firstPrompt).toContain('Esta é sua primeira resposta');
+    expect(introducedPrompt).toContain('Você já se apresentou nesta conversa');
+    expect(introducedPrompt).not.toContain('Esta é sua primeira resposta');
+  });
+
+  it('omits enabled system-keyed rules from the prompt', () => {
+    const config = makeConfig();
+    const neverRule = 'Never system-keyed behavior text';
+    const conductRule =
+      'Esperar alguns segundos e mostrar "digitando..." antes de responder';
+    config.rules = [
+      {
+        kind: 'never',
+        text: neverRule,
+        enabled: true,
+        systemKey: 'stock_only',
+      },
+      {
+        kind: 'conduct',
+        text: conductRule,
+        enabled: true,
+        systemKey: 'typing_delay',
+      },
+    ];
+
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
+
+    expect(prompt).not.toContain(neverRule);
+    expect(prompt).not.toContain(conductRule);
+  });
+
+  it('gates financing and discount handoffs on the discount setting', () => {
+    const enabledPrompt = buildSystemPrompt(
+      makeConfig({ handoff_on_discount_request: true }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+    const disabledPrompt = buildSystemPrompt(
+      makeConfig({ handoff_on_discount_request: false }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(enabledPrompt).toContain(
+      'Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.',
+    );
+    expect(enabledPrompt).toContain(
+      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.',
+    );
+    expect(disabledPrompt).toContain(
+      'Se o cliente insistir ou só comprar financiado, diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
+    );
+    expect(disabledPrompt).toContain(
+      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
+    );
+    expect(disabledPrompt).not.toContain('reason negotiation');
+  });
+
+  it('uses configured payment methods without inventing cards', () => {
+    const prompt = buildSystemPrompt(
+      makeConfig({
+        can_state_prices: false,
+        payment_methods: ['pix'],
+      }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+    const paymentSection = prompt
+      .split('\n\n')
+      .find((section) => section.startsWith('# Pagamento'));
+
+    expect(paymentSection).toContain(
+      '- Pode dizer quais formas de pagamento a loja aceita (Pix), sem citar valores nem número de parcelas.',
+    );
+    expect(paymentSection).toContain(
+      '- Boleto: diga que a loja trabalha com Pix.',
+    );
+    expect(paymentSection).toContain(
+      'não trabalhamos com financiamento, mas a loja aceita Pix.',
+    );
+    expect(paymentSection).not.toContain('cartão');
+  });
+
+  it('matches a minimal prompt snapshot while keeping stock and response format', () => {
     const config = makeConfig({
       can_state_prices: false,
       handoff_notes: '',
@@ -87,15 +210,6 @@ describe('buildSystemPrompt', () => {
       handoff_on_visit_scheduled: false,
       instructions: '',
       max_installments: null,
-      tone_notes: '',
-      qualification_fields: [
-        { key: 'name', enabled: true, required: true },
-        { key: 'city', enabled: true, required: true },
-        { key: 'model_interest', enabled: true, required: true },
-        { key: 'payment_method', enabled: false, required: false },
-        { key: 'purchase_timeframe', enabled: false, required: false },
-        { key: 'usage', enabled: false, required: false },
-      ],
     });
     config.rules = [];
     config.faqs = [];
@@ -113,12 +227,13 @@ describe('buildSystemPrompt', () => {
     expect(
       prompt.split('\n\n').map((section) => section.split('\n')[0]),
     ).toEqual([
-      'Você é o assistente virtual da Loja, loja de scooters e motos elétricas. Você atende clientes pelo WhatsApp em nome da loja.',
-      '# Como conduzir a conversa',
-      '# Tom de voz',
+      'Você é o Z-Thor, assistente virtual da Loja, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.',
+      '# Identidade e tom',
       '# Regras que você nunca quebra',
-      '# Pagamento e preços',
-      '# Cidades',
+      '# Qualificação',
+      '# Regras da conversa',
+      '# Preço',
+      '# Pagamento',
       '# Visitas',
       '# Loja',
       '# Estoque disponível',
@@ -126,9 +241,9 @@ describe('buildSystemPrompt', () => {
       '# Passagem para um vendedor',
       '# Formato da resposta',
     ]);
-    expect(prompt).toMatchSnapshot();
     expect(prompt).toContain(
       '- Nenhum modelo com estoque no momento. Se o cliente perguntar, chame a ferramenta handoff.',
     );
+    expect(prompt).toMatchSnapshot();
   });
 });

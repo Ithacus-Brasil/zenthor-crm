@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   toAgentConfig,
   toInventoryItems,
+  toSellerFirstNames,
   type AgentConfigRows,
 } from '../src/config-snapshot.js';
 import { makeConfig } from './fixtures.js';
@@ -293,5 +294,21 @@ describe('toInventoryItems', () => {
     );
 
     expect(product?.specs).toBe('72.5V · LED · itens: Alarme');
+  });
+});
+
+describe('toSellerFirstNames', () => {
+  it('uses first words of at least three characters and deduplicates names', () => {
+    expect(
+      toSellerFirstNames([
+        'Ana Silva',
+        'ANA Pereira',
+        'João Souza',
+        'Érica Ramos',
+        'Erica Costa',
+        'Li Wang',
+        '  Marina Costa  ',
+      ]),
+    ).toEqual(['Ana', 'João', 'Érica', 'Marina']);
   });
 });
