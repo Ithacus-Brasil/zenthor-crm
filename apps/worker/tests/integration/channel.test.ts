@@ -442,7 +442,9 @@ describe('WhatsApp channel integration', () => {
         throw new Error('The fake channel provider was not created.');
       }
       await provider.disconnect();
-      await waitFor(async () => (await readChannel())?.status === 'disconnected');
+      await waitFor(
+        async () => (await readChannel())?.status === 'disconnected',
+      );
 
       expect((await readCommand(timedOutConnectId))?.status).toBe('done');
       expect(await readConnectionEvents()).toEqual(['disconnected']);
@@ -454,7 +456,10 @@ describe('WhatsApp channel integration', () => {
 
       await waitFor(async () => (await readChannel())?.status === 'connected');
       expect((await readCommand(connectId))?.status).toBe('done');
-      expect(await readConnectionEvents()).toEqual(['disconnected', 'connected']);
+      expect(await readConnectionEvents()).toEqual([
+        'disconnected',
+        'connected',
+      ]);
     } finally {
       await service.stop();
     }
