@@ -126,6 +126,8 @@ Lists are evaluated live by SQL function `list_contacts(p_filters jsonb)` (`secu
 
 `ai_log_summary(p_since)` returns monthly turn and usage totals through a security-invoker RPC; RLS applies, so users without `ai.configure` see zero totals.
 
+`ai_mark_qualified(p_conversation_id uuid)` is a service-role-only RPC that moves its contact to the active `qualified` stage only from outside the pipeline or an earlier presales stage. `private.move_contact_to_qualified(p_contact_id uuid)` records the stage change as an AI actor. `handoff_contact(...)` uses that helper for `qualified` handoffs while preserving seller assignment and notifications; other reasons keep their existing sales-stage transition.
+
 ## 9. Infrastructure tables
 
 | Table | Columns |

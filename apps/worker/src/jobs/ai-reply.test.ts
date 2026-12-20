@@ -4,8 +4,12 @@ import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../config.js';
-import { createAiReplyHandler, handoffNotificationTimes } from './ai-reply.js';
-import type { AgentConfig } from '@zenthor/ai';
+import {
+  createAiReplyHandler,
+  handoffNotificationTimes,
+  markQualifiedContact,
+} from './ai-reply.js';
+import type { AgentConfig, TurnResult } from '@zenthor/ai';
 
 const databaseUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
@@ -105,6 +109,39 @@ describe('handoff notification timing', () => {
       notifyAt: now,
       alertAt: null,
     });
+  });
+});
+
+describe('qualification stage marking', () => {
+  it('marks a complete qualification when there is no handoff', async () => {
+    const client = { query: vi.fn() } as unknown as PoolClient;
+
+    await markQualifiedContact(client, 'conversation-1', {
+      handoff: null,
+      qualificationComplete: true,
+    });
+
+    expect(client.query).toHaveBeenCalledWith(
+      'select public.ai_mark_qualified($1)',
+      ['conversation-1'],
+    );
+  });
+
+  it('does not mark a contact when the turn includes a handoff', async () => {
+    const client = { query: vi.fn() } as unknown as PoolClient;
+    const handoff: TurnResult['handoff'] = {
+      reason: 'qualified',
+      qualificationComplete: true,
+      question: null,
+      source: 'forced_qualified',
+    };
+
+    await markQualifiedContact(client, 'conversation-1', {
+      handoff,
+      qualificationComplete: true,
+    });
+
+    expect(client.query).not.toHaveBeenCalled();
   });
 });
 

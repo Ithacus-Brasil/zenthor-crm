@@ -41,6 +41,7 @@ export type TurnResult = {
   notes: string[];
   toolCalls: RecordedToolCall[];
   handoff: HandoffRequest | null;
+  qualificationComplete: boolean;
   handoffClosingMessageIndex: number | null;
   dropped: ReplyCheckResult['dropped'];
   slots: ReplySlots | null;
@@ -114,6 +115,7 @@ function buildTurnResult(
   dropped: ReplyCheckResult['dropped'],
   slots: ReplySlots | null,
   contact: ContactSnapshot,
+  qualificationComplete: boolean,
   violations: TurnResult['violations'],
 ): TurnResult {
   return {
@@ -121,6 +123,7 @@ function buildTurnResult(
     notes,
     toolCalls,
     handoff,
+    qualificationComplete,
     handoffClosingMessageIndex,
     dropped,
     slots,
@@ -134,6 +137,14 @@ function buildTurnResult(
     systemPrompt,
     inputMessages,
   };
+}
+
+function isQualificationComplete(contact: ContactSnapshot): boolean {
+  return (
+    contact.name !== null &&
+    contact.city !== null &&
+    contact.modelInterest !== null
+  );
 }
 
 function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
@@ -417,13 +428,13 @@ export async function runAgentTurn({
     recordedToolCalls.push({ name: 'slots', arguments: slots, result });
   }
 
+  const contactQualified = isQualificationComplete(contact);
+  const qualificationComplete = error === null && contactQualified;
+
   if (invalidReplyFallback) {
     handoff = {
       reason: 'cannot_answer',
-      qualificationComplete:
-        contact.name !== null &&
-        contact.city !== null &&
-        contact.modelInterest !== null,
+      qualificationComplete: contactQualified,
       question: null,
       source: 'forced_invalid_reply',
     };
@@ -431,10 +442,7 @@ export async function runAgentTurn({
     if (!handoff) {
       handoff = {
         reason: 'other',
-        qualificationComplete:
-          contact.name !== null &&
-          contact.city !== null &&
-          contact.modelInterest !== null,
+        qualificationComplete: contactQualified,
         question: null,
         source: 'forced_transfer_text',
       };
@@ -443,10 +451,7 @@ export async function runAgentTurn({
     if (!handoff) {
       handoff = {
         reason: 'price_question',
-        qualificationComplete:
-          contact.name !== null &&
-          contact.city !== null &&
-          contact.modelInterest !== null,
+        qualificationComplete: contactQualified,
         question: null,
         source: 'forced_price',
       };
@@ -456,16 +461,18 @@ export async function runAgentTurn({
   if (
     !handoff &&
     config.settings.handoff_on_qualified &&
-    contact.name !== null &&
-    contact.city !== null &&
-    contact.modelInterest !== null
+    qualificationComplete
   ) {
     handoff = {
       reason: 'qualified',
-      qualificationComplete: true,
+      qualificationComplete,
       question: null,
       source: 'forced_qualified',
     };
+  }
+
+  if (handoff?.reason === 'qualified') {
+    handoff = { ...handoff, qualificationComplete: contactQualified };
   }
 
   let handoffClosingMessageIndex: number | null = null;
@@ -499,6 +506,7 @@ export async function runAgentTurn({
     finalCheck?.dropped ?? [],
     slots,
     contact,
+    qualificationComplete,
     violations,
   );
 }

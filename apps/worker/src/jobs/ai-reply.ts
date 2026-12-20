@@ -421,6 +421,7 @@ function emptyTurn(
     notes: [],
     toolCalls: [],
     handoff: null,
+    qualificationComplete: false,
     handoffClosingMessageIndex: null,
     dropped: [],
     slots: null,
@@ -434,6 +435,16 @@ function emptyTurn(
     systemPrompt: '',
     inputMessages: [],
   };
+}
+
+export async function markQualifiedContact(
+  client: PoolClient,
+  conversationId: string,
+  result: Pick<TurnResult, 'handoff' | 'qualificationComplete'>,
+): Promise<void> {
+  if (!result.handoff && result.qualificationComplete) {
+    await client.query('select public.ai_mark_qualified($1)', [conversationId]);
+  }
 }
 
 async function recordTurn(
@@ -594,6 +605,7 @@ async function insertTurnMessages({
         ],
       );
     }
+    await markQualifiedContact(client, conversationId, result);
     await client.query('commit');
     visible = result.messages.length > 0;
   } catch (error) {
@@ -872,7 +884,11 @@ export function createAiReplyHandler({
         return;
       }
 
-      if (turnResult.messages.length === 0 && !turnResult.handoff) {
+      if (
+        turnResult.messages.length === 0 &&
+        !turnResult.handoff &&
+        !turnResult.qualificationComplete
+      ) {
         await recordTurn(
           new PgTurnRecorder(pool),
           turnResult,
