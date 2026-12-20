@@ -41,13 +41,13 @@ _Last updated: 19/12/2026_
 - T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring was completed in T8.4.
 - T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring was completed in T8.4.
 - T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
-- AI rework PR 2 — Structured qualification slots, validated one-retry replies, lineup photos, and turn-level reply diagnostics.
 - T9.1 — Live saved lists with owner/share permissions, filter editing, exact contact counts, pagination, CSV export, and pgTAP coverage complete.
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.
 - T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.
 - Phase 9 — Saved lists and assisted sending complete.
 - T10.1 — Dashboard metrics SQL, monthly targets, pgTAP coverage, generated types, and documentation complete.
 - T10.2 — Dashboard page, reverse-funnel forecast, monthly target editor, screenshot seed, and design comparisons complete.
+- Dashboard seller conversion — sales divided by complete AI-handoff leads in the selected range; leads created by hand without an AI handoff are not qualified.
 - T10.3 — Admin CRM cost summary and budget alert, Painel card, Ajustes › Custos management, notifications, and documentation complete.
 - T11.1 — Postgres/pg_cron health monitoring, admin-only Sistema page, in-app outage and recovery notifications, tests, and runbook complete; email delivery is deferred under D-74.
 - T11.2 — Compose hardening, staging promotion guard, UTC deploy history, history-based rollback, release retention, deployment CI checks, Baileys pin test, and documentation complete. Worker redeploys without a new QR scan are covered by DB-backed auth state (`channel_auth_state`, `auth-state.test.ts`) and graceful lock release; a live check remains once the test number is connected on staging.
@@ -62,6 +62,8 @@ _Last updated: 19/12/2026_
 - T1.8 — Design tokens, Archivo typography, palette guard, and the admin-only `/dev/ui` gallery are in progress; `/dev/design` redirects there.
 - T1.10 — Route renames follow the design's navigation labels; legacy paths redirect permanently.
 - T4.4–T4.11 — Local implementation and automated acceptance are complete; real-phone checks remain pending the owner-provided test number.
+- AI rework PR 1 — structured product specifications, AI inventory formatting, and the staging-only initial catalog seed.
+- AI rework PR 2 — Structured qualification slots, validated one-retry replies, lineup photos, and turn-level reply diagnostics.
 
 ## Next
 - T1.9 — Shared design-system components for Phase 1B.

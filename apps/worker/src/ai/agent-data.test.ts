@@ -92,9 +92,20 @@ describe('loadAgentInputs', () => {
               active: true,
               position: 1,
               price: '12500',
+              battery_voltage_v: '72.0',
+              battery_capacity_ah: '40.0',
+              battery_type: 'Lítio',
+              range_km: 60,
+              max_load_kg: 200,
+              ip_rating: 'IP67',
+              charge_time: 'Cerca de 6 h',
+              has_bluetooth: false,
+              accepts_financing: true,
+              wheel_size: '12" liga leve',
+              dashboard: 'LED',
+              features: ['Alarme', 'Marcha à ré'],
               power_w: 500,
               top_speed_kmh: 45,
-              range_km: 60,
             },
           ],
         };
@@ -127,7 +138,14 @@ describe('loadAgentInputs', () => {
     );
 
     expect(inputs.inventory).toMatchObject([
-      { productId: 'product-1', price: 12500, label: 'Zenthor ZTX' },
+      {
+        productId: 'product-1',
+        price: 12500,
+        label: 'Zenthor ZTX',
+        acceptsFinancing: true,
+        specs:
+          '72V 40Ah Lítio · autonomia ~60 km · carga máx. 200 kg · IP67 · recarga Cerca de 6 h · Bluetooth: não · 12" liga leve · LED · 500 W · 45 km/h · itens: Alarme, Marcha à ré',
+      },
     ]);
     expect(inputs.photoCounts.get('product-1:variant-1')).toBe(3);
     expect(inputs.config.sellerFirstNames).toEqual(['Marina', 'João']);
@@ -197,6 +215,7 @@ describe('loadConversationInputs', () => {
             productId: 'product-1',
             label: 'Zenthor ZTX',
             price: null,
+            acceptsFinancing: false,
             specs: '',
             colors: [{ variantId: 'variant-1', color: 'Branca', quantity: 0 }],
           },

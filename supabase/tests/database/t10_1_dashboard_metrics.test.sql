@@ -1438,6 +1438,98 @@ reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
 
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  qualification_incomplete,
+  handoff_at,
+  created_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000010901',
+    'T10.1 Qualified seller lead',
+    '+1555010901',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    false,
+    timestamp '2040-06-11 12:00:00' at time zone 'America/Sao_Paulo',
+    timestamp '2040-06-05 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010902',
+    'T10.1 Incomplete seller lead',
+    '+1555010902',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    true,
+    timestamp '2040-06-12 12:00:00' at time zone 'America/Sao_Paulo',
+    timestamp '2040-06-06 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010903',
+    'T10.1 Not handed off seller lead',
+    '+1555010903',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    false,
+    null,
+    timestamp '2040-06-07 12:00:00' at time zone 'America/Sao_Paulo'
+  );
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000010103","role":"authenticated"}',
+  true
+);
+select is(
+  (
+    public.dashboard_metrics(date '2040-06-01', date '2040-06-30')
+      -> 'sellers' -> 0 ->> 'leads'
+  )::integer,
+  3,
+  'seller metric cohort includes the three fixture leads'
+);
+select is(
+  (
+    public.dashboard_metrics(date '2040-06-01', date '2040-06-30')
+      -> 'sellers' -> 0 ->> 'qualified'
+  )::integer,
+  1,
+  'unscoped seller qualified count requires a complete AI handoff'
+);
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000010101","role":"authenticated"}',
+  true
+);
+select is(
+  public.dashboard_metrics(date '2040-06-01', date '2040-06-30')->>'scoped',
+  'true',
+  'seller dashboard remains scoped'
+);
+select is(
+  (
+    public.dashboard_metrics(date '2040-06-01', date '2040-06-30')
+      -> 'sellers' -> 0 ->> 'qualified'
+  )::integer,
+  1,
+  'scoped seller qualified count matches the unscoped seller row'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+
 select is(
   (
     select pg_catalog.count(*)

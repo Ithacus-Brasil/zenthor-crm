@@ -69,6 +69,7 @@ export type InventoryItem = {
   productId: string;
   label: string;
   price: number | null;
+  acceptsFinancing: boolean;
   specs: string;
   colors: { variantId: string; color: string; quantity: number }[];
 };
@@ -175,10 +176,36 @@ export function toInventoryItems(
       const label = [product.brand, product.model, product.version]
         .filter(Boolean)
         .join(' ');
+      const battery = [
+        product.battery_voltage_v === null
+          ? null
+          : `${Number(product.battery_voltage_v)}V`,
+        product.battery_capacity_ah === null
+          ? null
+          : `${Number(product.battery_capacity_ah)}Ah`,
+        product.battery_type?.trim() || null,
+      ].filter((value): value is string => value !== null);
+      const features = product.features
+        .map((feature) => feature.trim())
+        .filter(Boolean);
       const specs = [
+        battery.length === 0 ? null : battery.join(' '),
+        product.range_km === null ? null : `autonomia ~${product.range_km} km`,
+        product.max_load_kg === null
+          ? null
+          : `carga máx. ${product.max_load_kg} kg`,
+        product.ip_rating?.trim() || null,
+        product.charge_time?.trim()
+          ? `recarga ${product.charge_time.trim()}`
+          : null,
+        product.has_bluetooth === null
+          ? null
+          : `Bluetooth: ${product.has_bluetooth ? 'sim' : 'não'}`,
+        product.wheel_size?.trim() || null,
+        product.dashboard?.trim() || null,
         product.power_w === null ? null : `${product.power_w} W`,
         product.top_speed_kmh === null ? null : `${product.top_speed_kmh} km/h`,
-        product.range_km === null ? null : `${product.range_km} km`,
+        features.length === 0 ? null : `itens: ${features.join(', ')}`,
       ]
         .filter((value): value is string => value !== null)
         .join(' · ');
@@ -188,6 +215,7 @@ export function toInventoryItems(
         productId: product.id,
         label,
         price: product.price,
+        acceptsFinancing: product.accepts_financing,
         specs,
         colors: variants
           .filter((variant) => variant.product_id === product.id)
