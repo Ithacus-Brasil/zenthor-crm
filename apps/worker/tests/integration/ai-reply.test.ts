@@ -1235,6 +1235,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: new Date(Date.now() + 86_400_000).toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       finalResult([]),
     );
@@ -1264,6 +1266,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: visitTime.toISOString(),
         model: null,
+        city: null,
+        in_goiania: true,
       }),
       finalResult([]),
     );
@@ -1287,6 +1291,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: visitTime.toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       finalResult([]),
     );
@@ -1336,6 +1342,8 @@ describe('ai.reply worker integration', () => {
       toolResult('schedule_visit', {
         starts_at: visitTime.toISOString(),
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       new Error('provider failed after scheduling'),
     );
