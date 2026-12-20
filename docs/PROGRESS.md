@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 19/12/2026_
+_Last updated: 20/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -55,6 +55,7 @@ _Last updated: 19/12/2026_
 - T11.3 — All substeps complete.
 - DEMO-1 — Deployment marker, production demo-data safeguards, staging-only seed/removal functions, runbook, and worker/web outbound, automation, and AI protections complete.
 - Frontend handoff — Windows staging setup and ownership boundaries: [LOCAL_DEV.md](LOCAL_DEV.md) and [FRONTEND_OWNERSHIP.md](FRONTEND_OWNERSHIP.md).
+- Pipeline — São Paulo weekly visit count, monthly sales target, and open-card next actions complete.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.
