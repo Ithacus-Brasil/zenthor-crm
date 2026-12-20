@@ -111,6 +111,10 @@ const stages = [
 ] as const;
 
 const data: PipelineData = {
+  header: {
+    visitsThisWeek: 0,
+    salesTarget: null,
+  },
   phase: 'vendas',
   canViewAll: false,
   filters: {},
@@ -118,6 +122,7 @@ const data: PipelineData = {
   openCards: [
     {
       id: contactId,
+      nextAction: null,
       name: 'Ana Costa',
       phone: '+5511999999999',
       stageId: 'stage-new',
