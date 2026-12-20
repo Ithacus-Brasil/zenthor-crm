@@ -35,6 +35,11 @@ function makeProduct(
     power_w: null,
     top_speed_kmh: null,
     range_km: null,
+    max_load_kg: null,
+    ip_rating: null,
+    has_bluetooth: null,
+    accepts_financing: false,
+    features: [],
     battery_voltage_v: null,
     battery_capacity_ah: null,
     battery_type: null,
@@ -226,11 +231,67 @@ describe('toInventoryItems', () => {
     expect(inventory[2]).toMatchObject({
       brand: 'Zenthor',
       price: 12500,
-      specs: '500 W · 40 km',
+      acceptsFinancing: false,
+      specs: 'autonomia ~40 km · 500 W',
       colors: [
         { variantId: 'variant-blue', color: 'Azul', quantity: 0 },
         { variantId: 'variant-red', color: 'Vermelha', quantity: 2 },
       ],
     });
+  });
+
+  it('formats the structured specifications and financing flag', () => {
+    const [product] = toInventoryItems(
+      [
+        makeProduct({
+          battery_voltage_v: 72,
+          battery_capacity_ah: 40,
+          battery_type: 'Lítio',
+          range_km: 80,
+          max_load_kg: 200,
+          ip_rating: 'IP67',
+          charge_time: 'Cerca de 6 h',
+          has_bluetooth: true,
+          wheel_size: '12" liga leve',
+          dashboard: 'LED',
+          power_w: 1500,
+          top_speed_kmh: 60,
+          features: ['Alarme', 'Marcha à ré'],
+          accepts_financing: true,
+        }),
+      ],
+      [],
+    );
+
+    expect(product).toMatchObject({
+      acceptsFinancing: true,
+      specs:
+        '72V 40Ah Lítio · autonomia ~80 km · carga máx. 200 kg · IP67 · recarga Cerca de 6 h · Bluetooth: sim · 12" liga leve · LED · 1500 W · 60 km/h · itens: Alarme, Marcha à ré',
+    });
+  });
+
+  it('omits null and empty specification fields', () => {
+    const [product] = toInventoryItems(
+      [
+        makeProduct({
+          battery_voltage_v: 72.5,
+          battery_capacity_ah: null,
+          battery_type: ' ',
+          range_km: null,
+          max_load_kg: null,
+          ip_rating: '  ',
+          charge_time: '',
+          has_bluetooth: null,
+          wheel_size: null,
+          dashboard: 'LED',
+          power_w: null,
+          top_speed_kmh: null,
+          features: [' ', 'Alarme'],
+        }),
+      ],
+      [],
+    );
+
+    expect(product?.specs).toBe('72.5V · LED · itens: Alarme');
   });
 });

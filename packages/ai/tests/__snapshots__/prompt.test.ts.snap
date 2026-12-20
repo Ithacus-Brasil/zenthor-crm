@@ -68,7 +68,7 @@ Priorize scooters urbanas.
   Resposta: A garantia é de 12 meses.
 
 # Estoque disponível
-- Zenthor ZTX Pro (1000 W · 45 km/h · 60 km) — R$ 12.500. Cores: Vermelha (2)
+- Zenthor ZTX Pro (autonomia ~60 km · 1000 W · 45 km/h) — R$ 12.500. Cores: Vermelha (2)
 Use get_inventory para detalhes. Use send_product_photos para mandar fotos e send_catalog quando o cliente pedir o catálogo.
 Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.
 
