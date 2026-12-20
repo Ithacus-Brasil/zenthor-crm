@@ -423,6 +423,86 @@ export function ContactStageStepper({
   );
 }
 
+const slotLabels = ptBR.aiSettings.testChat.annotations;
+const qualificationCopy = ptBR.contacts.record.qualification;
+const distanceFormatter = new Intl.NumberFormat('pt-BR');
+
+function capitalizeFirst(value: string) {
+  return value
+    ? `${value.charAt(0).toLocaleUpperCase('pt-BR')}${value.slice(1)}`
+    : value;
+}
+
+function labelFrom<T extends string>(
+  labels: Record<T, string>,
+  value: string | null | undefined,
+) {
+  if (!value || !Object.hasOwn(labels, value)) return null;
+  return capitalizeFirst(labels[value as T]);
+}
+
+export function contactQualificationRows(
+  contact: Pick<
+    ContactRow,
+    | 'color_interest'
+    | 'daily_distance_km'
+    | 'payment_interest'
+    | 'purchase_type'
+    | 'usage'
+  >,
+) {
+  const payment = (contact.payment_interest ?? [])
+    .flatMap((value) =>
+      Object.hasOwn(slotLabels.paymentInterestLabels, value)
+        ? [
+            slotLabels.paymentInterestLabels[
+              value as keyof typeof slotLabels.paymentInterestLabels
+            ],
+          ]
+        : [],
+    )
+    .join(', ');
+  const distance = contact.daily_distance_km;
+  const rows: { label: string; value: string | null }[] = [
+    {
+      label: qualificationCopy.color,
+      value: contact.color_interest?.trim() || null,
+    },
+    {
+      label: qualificationCopy.usage,
+      value: labelFrom(slotLabels.usageLabels, contact.usage),
+    },
+    {
+      label: qualificationCopy.dailyDistance,
+      value:
+        typeof distance === 'number' && Number.isFinite(distance)
+          ? qualificationCopy.dailyDistanceValue.replace(
+              '{value}',
+              distanceFormatter.format(distance),
+            )
+          : null,
+    },
+    {
+      label: qualificationCopy.payment,
+      value: payment ? capitalizeFirst(payment) : null,
+    },
+    {
+      label: qualificationCopy.purchaseType,
+      value: labelFrom(slotLabels.purchaseTypeLabels, contact.purchase_type),
+    },
+  ];
+
+  return rows.filter((row): row is { label: string; value: string } =>
+    Boolean(row.value),
+  );
+}
+
+export function inGoianiaLabel(value: boolean | null | undefined) {
+  if (value === true) return capitalizeFirst(slotLabels.inGoianiaValues.yes);
+  if (value === false) return capitalizeFirst(slotLabels.inGoianiaValues.no);
+  return null;
+}
+
 function RecordRow({
   label,
   children,
@@ -833,6 +913,8 @@ export function ContactRecord({
     formProducts.find(({ id }) => id === contact.model_interest_id) ?? null;
   const sourceDetail =
     sourceDetails.find(({ id }) => id === contact.source_detail_id) ?? null;
+  const qualificationRows = contactQualificationRows(contact);
+  const inGoiania = inGoianiaLabel(contact.in_goiania);
   const sourceLabel =
     sourceDetail?.label ?? sourceTypeLabel(contact.source_type);
   const sourceType = sourceTypeLabel(contact.source_type);
@@ -1133,6 +1215,11 @@ export function ContactRecord({
                 {contact.phone_e164 ? formatPhoneBR(contact.phone_e164) : '—'}
               </RecordRow>
               <RecordRow label="Cidade">{contact.city ?? '—'}</RecordRow>
+              {inGoiania ? (
+                <RecordRow label={qualificationCopy.inGoiania}>
+                  {inGoiania}
+                </RecordRow>
+              ) : null}
               <RecordRow label="Origem">{sourceDetail?.label ?? '—'}</RecordRow>
               <RecordRow label="Tipo de origem">{sourceType}</RecordRow>
               <RecordRow label="Responsável">
@@ -1170,6 +1257,11 @@ export function ContactRecord({
                       .join(' ')
                   : '—'}
               </RecordRow>
+              {qualificationRows.map((row) => (
+                <RecordRow key={row.label} label={row.label}>
+                  {row.value}
+                </RecordRow>
+              ))}
               {contact.notes ? (
                 <p className="whitespace-pre-wrap text-size-label text-texto2">
                   {contact.notes}

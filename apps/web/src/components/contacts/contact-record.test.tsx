@@ -880,3 +880,77 @@ describe('ContactRecord history', () => {
     expect(screen.getByText('Eduardo Ferreira')).not.toBeNull();
   });
 });
+
+describe('ContactRecord qualification slots', () => {
+  function cardRows(title: string) {
+    const card = screen
+      .getByRole('heading', { name: title })
+      .closest('[data-slot="card"]');
+    if (!(card instanceof HTMLElement)) throw new Error(`No ${title} card`);
+
+    return Array.from(card.querySelectorAll('span.text-texto2')).map(
+      (label) => [label.textContent, label.nextElementSibling?.textContent],
+    );
+  }
+
+  it('shows the AI-collected slots in Dados and Interesse with pt-BR labels', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        in_goiania: true,
+        purchase_type: 'own_use',
+        payment_interest: ['credit_card', 'pix'],
+        color_interest: 'Preta',
+        usage: 'work',
+        daily_distance_km: 15,
+      },
+    });
+
+    expect(cardRows('Dados')).toContainEqual(['Em Goiânia', 'Sim']);
+    expect(cardRows('Interesse')).toEqual([
+      ['Modelo', expect.any(String)],
+      ['Cor', 'Preta'],
+      ['Uso', 'Trabalho'],
+      ['Distância', '15 km por dia'],
+      ['Pagamento', 'Cartão de crédito, Pix'],
+      ['Tipo de compra', 'Uso próprio'],
+    ]);
+  });
+
+  it('shows a known "not in Goiânia" answer', () => {
+    renderRecord({ contact: { ...contact, in_goiania: false } });
+
+    expect(cardRows('Dados')).toContainEqual(['Em Goiânia', 'Não']);
+  });
+
+  it('hides empty and unknown slot values', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        in_goiania: null,
+        purchase_type: null,
+        payment_interest: [],
+        color_interest: '  ',
+        usage: null,
+        daily_distance_km: null,
+      },
+    });
+
+    expect(cardRows('Dados').some(([label]) => label === 'Em Goiânia')).toBe(
+      false,
+    );
+    expect(cardRows('Interesse')).toEqual([['Modelo', expect.any(String)]]);
+  });
+
+  it('keeps the cards unchanged when the loader omits the slots', () => {
+    renderRecord();
+
+    expect(cardRows('Interesse')).toEqual([['Modelo', expect.any(String)]]);
+  });
+
+  it('shows a zero daily distance', () => {
+    renderRecord({ contact: { ...contact, daily_distance_km: 0 } });
+
+    expect(cardRows('Interesse')).toContainEqual(['Distância', '0 km por dia']);
+  });
+});
