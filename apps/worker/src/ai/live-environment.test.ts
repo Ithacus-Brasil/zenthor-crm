@@ -185,7 +185,7 @@ describe('createLiveEnvironment', () => {
 
   it('returns contact_unavailable and rolls back when no contact is updated', async () => {
     const events: string[] = [];
-    const { pool, client, clientQuery } = fakePool({
+    const { pool, client } = fakePool({
       clientQuery: vi.fn(async (text: string) => {
         events.push(text);
         return { rows: [] };
@@ -193,9 +193,9 @@ describe('createLiveEnvironment', () => {
     });
     const environment = createLiveEnvironment({ ...options, pool });
 
-    await expect(
-      environment.updateContact({ name: 'Ana' }),
-    ).resolves.toEqual({ error: 'contact_unavailable' });
+    await expect(environment.updateContact({ name: 'Ana' })).resolves.toEqual({
+      error: 'contact_unavailable',
+    });
 
     expect(events).toContain('rollback');
     expect(events).not.toContain('commit');
