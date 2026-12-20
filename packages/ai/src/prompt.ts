@@ -233,6 +233,9 @@ export function buildSystemPrompt(
   const paymentMethods = settings.payment_methods
     .map((method) => paymentMethodLabels[method] ?? method)
     .join(', ');
+  const negotiationInstruction = settings.handoff_on_discount_request
+    ? 'chame handoff com reason negotiation'
+    : 'diga que condições especiais são combinadas com um vendedor na loja e continue a conversa';
   const payment = [
     '# Pagamento',
     `- Formas de pagamento aceitas: ${paymentMethods}.`,
@@ -242,8 +245,8 @@ export function buildSystemPrompt(
           '- Pode dizer que aceita Pix e cartão de crédito parcelado, sem citar valores nem número de parcelas.',
         ]),
     '- Boleto: diga que a loja trabalha com Pix e cartão.',
-    '- Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.',
-    '- Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.',
+    `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, ${negotiationInstruction}.`,
+    `- Desconto, entrada diferente, mais de um cartão ou outra condição especial: ${negotiationInstruction}.`,
     '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.',
   ].join('\n');
 

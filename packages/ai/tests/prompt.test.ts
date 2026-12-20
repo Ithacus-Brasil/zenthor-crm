@@ -144,6 +144,35 @@ describe('buildSystemPrompt', () => {
     expect(prompt).not.toContain(conductRule);
   });
 
+  it('gates financing and discount handoffs on the discount setting', () => {
+    const enabledPrompt = buildSystemPrompt(
+      makeConfig({ handoff_on_discount_request: true }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+    const disabledPrompt = buildSystemPrompt(
+      makeConfig({ handoff_on_discount_request: false }),
+      [],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(enabledPrompt).toContain(
+      'Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.',
+    );
+    expect(enabledPrompt).toContain(
+      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.',
+    );
+    expect(disabledPrompt).toContain(
+      'Se o cliente insistir ou só comprar financiado, diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
+    );
+    expect(disabledPrompt).toContain(
+      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
+    );
+    expect(disabledPrompt).not.toContain('reason negotiation');
+  });
+
   it('matches a minimal prompt snapshot while keeping stock and response format', () => {
     const config = makeConfig({
       can_state_prices: false,
