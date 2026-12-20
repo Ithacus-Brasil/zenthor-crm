@@ -171,7 +171,26 @@ jobs:
           trap 'ssh-agent -k >/dev/null' EXIT
           printf '%s\n' "$VPS_SSH_KEY" | ssh-add -
 
-          ssh_args=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$HOME/.ssh/known_hosts")
+          ssh_args=(
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$HOME/.ssh/known_hosts"
+            -o ConnectTimeout=20
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=4
+          )
+          for attempt in 1 2 3 4 5; do
+            if ssh "${ssh_args[@]}" "deploy@$VPS_HOST" true; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "::error::Could not reach the VPS over SSH after 5 attempts."
+              exit 1
+            fi
+            echo "SSH attempt $attempt/5 failed; retrying"
+            sleep 15
+          done
+
           release="/opt/zenthor/releases/$DEPLOY_SHA"
           # shellcheck disable=SC2029
           tar -cf - deploy supabase/config.toml supabase/migrations \
