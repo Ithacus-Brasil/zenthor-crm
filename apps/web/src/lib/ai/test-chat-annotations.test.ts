@@ -65,6 +65,7 @@ describe('buildTestAnnotations', () => {
       handoff: {
         reason: 'human_request',
         qualificationComplete: false,
+        question: null,
         source: 'tool',
       },
     });
@@ -144,10 +145,13 @@ describe('buildTestAnnotations', () => {
       ['human_request', 'cliente pediu uma pessoa'],
       ['visit_scheduled', 'visita agendada'],
       ['negotiation', 'negociação'],
+      ['financing', 'insistiu em financiamento'],
+      ['resale', 'revenda, atacado ou aluguel'],
       ['cannot_answer', 'não soube responder'],
       ['price_question', 'pergunta de preço'],
       ['other_city', 'outra cidade'],
       ['other', 'outro motivo'],
+      ['workshop', 'oficina'],
     ] as const;
 
     for (const [reason, label] of reasons) {
@@ -155,6 +159,7 @@ describe('buildTestAnnotations', () => {
         handoff: {
           reason,
           qualificationComplete: false,
+          question: null,
           source: 'tool',
         },
       });
@@ -169,6 +174,7 @@ describe('buildTestAnnotations', () => {
       handoff: {
         reason: 'qualified',
         qualificationComplete: true,
+        question: null,
         source: 'visit_scheduled',
       },
     });

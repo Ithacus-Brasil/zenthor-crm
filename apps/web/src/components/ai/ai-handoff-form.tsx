@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
@@ -8,53 +8,51 @@ import {
   updateAiSettingsAction,
 } from '@/app/(app)/ia/actions';
 import { AiPageFooter, AiPageHeader } from '@/components/ai/ai-page-header';
-import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
-import type { AiProfileRow, AiSettingsRow } from '@/lib/ai/data';
+import type {
+  AiProfileRow,
+  AiSettingsRow,
+  AiWorkshopProfileRow,
+} from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 
 type AiHandoffFormProps = {
   settings: AiSettingsRow;
   profiles: AiProfileRow[];
+  workshopProfiles: AiWorkshopProfileRow[];
   updatedLabel: string;
 };
 
 const handoffTriggers = [
   ['handoff_on_qualified', ptBR.aiSettings.pages.handoff.qualified],
-  ['handoff_on_human_request', ptBR.aiSettings.pages.handoff.humanRequest],
   ['handoff_on_visit_scheduled', ptBR.aiSettings.pages.handoff.visitScheduled],
-  [
-    'handoff_on_discount_request',
-    ptBR.aiSettings.pages.handoff.discountRequest,
-  ],
-  ['handoff_on_price_question', ptBR.aiSettings.pages.handoff.priceQuestion],
-] as const;
-
-const messageVariables = [
-  ['{name}', 'Paulo'],
-  ['{seller_name}', 'Eduardo'],
-  ['{store_name}', 'Z-Thor'],
 ] as const;
 
 export function AiHandoffForm({
   settings,
   profiles,
+  workshopProfiles,
   updatedLabel,
 }: AiHandoffFormProps) {
   const router = useRouter();
-  const messageRef = useRef<HTMLTextAreaElement>(null);
   const initialSettings = {
     handoff_on_qualified: settings.handoff_on_qualified,
-    handoff_on_human_request: settings.handoff_on_human_request,
     handoff_on_visit_scheduled: settings.handoff_on_visit_scheduled,
-    handoff_on_discount_request: settings.handoff_on_discount_request,
-    handoff_on_price_question: settings.handoff_on_price_question,
-    handoff_message: settings.handoff_message,
+    workshop_user_id: settings.workshop_user_id,
+    handoff_alert_minutes: settings.handoff_alert_minutes,
     handoff_notes: settings.handoff_notes,
   };
   const initialPool = profiles
@@ -71,18 +69,6 @@ export function AiHandoffForm({
     JSON.stringify(savedSettings) !== JSON.stringify(values);
   const rotationDirty = JSON.stringify(savedPool) !== JSON.stringify(pool);
   const dirty = settingsDirty || rotationDirty;
-
-  function changeMessageVariable(token: string) {
-    const textarea = messageRef.current;
-    const start = textarea?.selectionStart ?? values.handoff_message.length;
-    const end = textarea?.selectionEnd ?? values.handoff_message.length;
-    const next = `${values.handoff_message.slice(0, start)}${token}${values.handoff_message.slice(end)}`;
-    setValues((current) => ({ ...current, handoff_message: next }));
-    requestAnimationFrame(() => {
-      textarea?.focus();
-      textarea?.setSelectionRange(start + token.length, start + token.length);
-    });
-  }
 
   function movePoolUser(id: string, direction: -1 | 1) {
     setPool((current) => {
@@ -153,8 +139,6 @@ export function AiHandoffForm({
       .filter((profile): profile is AiProfileRow => profile !== undefined),
     ...profiles.filter((profile) => !pool.includes(profile.id)),
   ];
-  const preview = values.handoff_message.replaceAll('{seller_name}', 'Eduardo');
-
   return (
     <div className="w-full max-w-form-ai space-y-6">
       <AiPageHeader
@@ -196,54 +180,52 @@ export function AiHandoffForm({
         </div>
       </Card>
       <Card className="space-y-4 border-fio bg-branco p-5">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          {ptBR.aiSettings.pages.handoff.messageTitle}
-        </h2>
         <div className="space-y-2">
-          <Label htmlFor="ai-handoff-message">
-            {ptBR.aiSettings.pages.handoff.messageLabel}
+          <Label htmlFor="ai-workshop-user">
+            {ptBR.aiSettings.pages.handoff.workshopUser}
           </Label>
-          <Textarea
-            id="ai-handoff-message"
-            maxLength={500}
+          <Select
+            disabled={pending}
+            onValueChange={(value) =>
+              setValues((current) => ({
+                ...current,
+                workshop_user_id: value === 'none' ? null : value,
+              }))
+            }
+            value={values.workshop_user_id ?? 'none'}
+          >
+            <SelectTrigger
+              aria-label={ptBR.aiSettings.pages.handoff.workshopUser}
+              id="ai-workshop-user"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Nenhum</SelectItem>
+              {workshopProfiles.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {profile.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ai-handoff-alert-minutes">
+            {ptBR.aiSettings.pages.handoff.alertMinutes}
+          </Label>
+          <Input
+            id="ai-handoff-alert-minutes"
+            max={240}
+            min={1}
             onChange={(event) =>
               setValues((current) => ({
                 ...current,
-                handoff_message: event.target.value,
+                handoff_alert_minutes: Number(event.target.value),
               }))
             }
-            ref={messageRef}
-            value={values.handoff_message}
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="text-meta font-medium text-texto2">
-            {ptBR.aiSettings.pages.handoff.variables}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {messageVariables.map(([token]) => (
-              <Button
-                key={token}
-                onClick={() => changeMessageVariable(token)}
-                size="sm"
-                type="button"
-                variant="secondary"
-              >
-                {token}
-              </Button>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-control bg-fundo p-4">
-          <p className="mb-2 text-meta font-medium text-texto2">
-            {ptBR.aiSettings.pages.handoff.preview}
-          </p>
-          <QuickReplyPreview
-            body={preview}
-            context={{
-              contactName: 'Paulo',
-              storeName: 'Z-Thor',
-            }}
+            type="number"
+            value={values.handoff_alert_minutes}
           />
         </div>
       </Card>

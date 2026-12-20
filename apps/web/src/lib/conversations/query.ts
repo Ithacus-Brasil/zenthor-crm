@@ -35,6 +35,9 @@ export type ConversationContact = Pick<
   | 'color_interest'
   | 'usage'
   | 'daily_distance_km'
+  | 'handoff_reason'
+  | 'handoff_question'
+  | 'handoff_at'
   | 'is_demo'
   | 'opt_out'
   | 'automations_paused'
@@ -151,6 +154,9 @@ const conversationFields = `
     color_interest,
     usage,
     daily_distance_km,
+    handoff_reason,
+    handoff_question,
+    handoff_at,
     is_demo,
     opt_out,
     automations_paused,

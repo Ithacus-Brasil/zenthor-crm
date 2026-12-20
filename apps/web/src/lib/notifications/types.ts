@@ -4,6 +4,8 @@ import type { Tables } from '@zenthor/db';
 export const notificationTypeSchema = z.enum([
   'handoff',
   'handoff_unassigned',
+  'handoff_no_reply',
+  'workshop',
   'back_in_stock',
   'whatsapp_down',
   'worker_down',

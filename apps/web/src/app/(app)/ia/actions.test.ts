@@ -94,6 +94,36 @@ describe('AI settings actions', () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/ia', 'layout');
   });
 
+  it('validates and saves workshop and response-alert settings', async () => {
+    const settings = {
+      handoff_on_qualified: true,
+      handoff_on_visit_scheduled: false,
+      workshop_user_id: null,
+      handoff_alert_minutes: 10,
+      handoff_notes: 'Passar para a equipe.',
+    };
+
+    await expect(updateAiSettingsAction('handoff', settings)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.update).toHaveBeenCalledWith(settings);
+  });
+
+  it('rejects handoff alert minutes outside the allowed range', async () => {
+    await expect(
+      updateAiSettingsAction('handoff', {
+        handoff_on_qualified: true,
+        handoff_on_visit_scheduled: true,
+        workshop_user_id: null,
+        handoff_alert_minutes: 241,
+        handoff_notes: '',
+      }),
+    ).resolves.toEqual({ error: ptBR.aiSettings.common.validationError });
+
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
   it('saves the global switch immediately', async () => {
     await expect(setAiEnabledAction(false)).resolves.toEqual({ ok: true });
 

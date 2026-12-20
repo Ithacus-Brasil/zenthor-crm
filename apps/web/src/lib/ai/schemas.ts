@@ -93,15 +93,9 @@ export const aiSettingsSectionSchemas = {
   }),
   handoff: z.object({
     handoff_on_qualified: z.boolean(),
-    handoff_on_human_request: z.boolean(),
     handoff_on_visit_scheduled: z.boolean(),
-    handoff_on_discount_request: z.boolean(),
-    handoff_on_price_question: z.boolean(),
-    handoff_message: z
-      .string()
-      .trim()
-      .min(1, ptBR.aiSettings.common.validationError)
-      .max(500, ptBR.aiSettings.common.validationError),
+    workshop_user_id: z.string().uuid().nullable(),
+    handoff_alert_minutes: z.number().int().min(1).max(240),
     handoff_notes: z.string().max(1000, ptBR.aiSettings.common.validationError),
   }),
   payment: z.object({

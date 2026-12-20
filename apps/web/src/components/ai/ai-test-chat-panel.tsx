@@ -294,14 +294,7 @@ export function AiTestChatPanel({
         return;
       }
 
-      if (result.transitionMessage) {
-        setHandoffNotice(
-          copy.handoffComplete.replace(
-            '{seller}',
-            result.sellerName || 'um vendedor',
-          ),
-        );
-      }
+      if (result.handoff) setHandoffNotice(copy.handoffComplete);
       setContact({
         name: result.contact.name,
         city: result.contact.city,
@@ -328,20 +321,7 @@ export function AiTestChatPanel({
           annotations:
             index === result.messages.length - 1 ? result.annotations : [],
         }));
-        if (result.transitionMessage) {
-          replies.push({
-            kind: 'message',
-            role: 'ai',
-            text: result.transitionMessage,
-            annotations:
-              result.messages.length === 0
-                ? [...result.annotations, copy.transition]
-                : [copy.transition],
-          });
-        } else if (
-          result.messages.length === 0 &&
-          result.annotations.length > 0
-        ) {
+        if (result.messages.length === 0 && result.annotations.length > 0) {
           replies.push({
             kind: 'message',
             role: 'ai',

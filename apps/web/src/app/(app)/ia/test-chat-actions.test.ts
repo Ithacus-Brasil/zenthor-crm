@@ -307,6 +307,7 @@ describe('runAiTestTurnAction', () => {
       arguments: JSON.stringify({
         reason: 'human_request',
         qualification_complete: false,
+        question: null,
       }),
     };
     setProvider(
@@ -322,21 +323,26 @@ describe('runAiTestTurnAction', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      transitionMessage:
-        'Vou te passar para Marina, da nossa equipe de vendas. Já já falam com você por aqui!',
-      sellerName: 'Marina',
+      handoff: true,
+      messages: expect.arrayContaining([
+        expect.stringMatching(
+          /^Um dos nossos vendedores (já te chama aqui\.|te chama assim que a loja abrir\.)$/,
+        ),
+      ]),
       annotations: ['Passaria para Marina · cliente pediu uma pessoa'],
     });
+    expect(result).not.toHaveProperty('transitionMessage');
     expect(nextRoundRobinSeller).toHaveBeenCalledWith(admin);
   });
 
-  it('uses a generic seller name when the rotation is empty', async () => {
+  it('uses the fixed closing when the rotation is empty', async () => {
     const handoffCall: ToolCall = {
       id: 'call-handoff',
       name: 'handoff',
       arguments: JSON.stringify({
         reason: 'human_request',
         qualification_complete: false,
+        question: null,
       }),
     };
     setProvider(
@@ -349,9 +355,14 @@ describe('runAiTestTurnAction', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      transitionMessage:
-        'Vou te passar para um vendedor, da nossa equipe de vendas. Já já falam com você por aqui!',
+      handoff: true,
+      messages: expect.arrayContaining([
+        expect.stringMatching(
+          /^Um dos nossos vendedores (já te chama aqui\.|te chama assim que a loja abrir\.)$/,
+        ),
+      ]),
     });
+    expect(result).not.toHaveProperty('transitionMessage');
     expect(nextRoundRobinSeller).toHaveBeenCalledWith(admin);
   });
 });
