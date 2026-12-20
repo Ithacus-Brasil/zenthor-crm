@@ -181,6 +181,26 @@ describe('AiLogsClient', () => {
     });
   });
 
+  it('tags test turns and errors and groups the source filters', () => {
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[makeRow('turn-1', { error: 'provider_error' })]}
+        summary={summary}
+      />,
+    );
+
+    expect(
+      screen.getByRole('group', { name: 'Origem' }).querySelectorAll('button'),
+    ).toHaveLength(3);
+    expect(screen.getByText('provider_error').getAttribute('data-slot')).toBe(
+      'tag',
+    );
+    const row = screen.getByText('Oi, tudo bem?').closest('tr');
+    expect(row?.querySelector('[data-slot="tag"]')?.textContent).toBe('Teste');
+  });
+
   it('shows the exact empty state', () => {
     render(
       <AiLogsClient

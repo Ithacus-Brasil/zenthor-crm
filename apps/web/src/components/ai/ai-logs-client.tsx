@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Chip } from '@/components/ui/chip';
 import { Button } from '@/components/ui/button';
+import { Tag } from '@/components/ui/tag';
 import {
   Sheet,
   SheetContent,
@@ -107,22 +109,17 @@ export function AiLogsClient({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="w-full space-y-4">
       <header>
-        <h1 className="text-page-title">{copy.title}</h1>
+        <h1 className="text-page-title text-marinho">{copy.title}</h1>
         <p className="mt-1 text-size-label text-texto2">{copy.description}</p>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-size-label font-medium text-marinho">
-          {monthlySummary}
-          {summary.unpricedCalls > 0
-            ? copy.unpricedCalls.replace(
-                '{count}',
-                String(summary.unpricedCalls),
-              )
-            : ''}
-        </p>
-        <div aria-label={copy.origin} className="flex flex-wrap gap-2">
+        <div
+          aria-label={copy.origin}
+          className="flex flex-wrap gap-2"
+          role="group"
+        >
           {(
             [
               ['todos', copy.all],
@@ -139,16 +136,23 @@ export function AiLogsClient({
             </Chip>
           ))}
         </div>
+        <p className="text-size-label text-texto2">
+          {monthlySummary}
+          {summary.unpricedCalls > 0
+            ? copy.unpricedCalls.replace(
+                '{count}',
+                String(summary.unpricedCalls),
+              )
+            : ''}
+        </p>
       </div>
       {rows.length === 0 ? (
-        <div className="rounded-card border border-fio bg-branco p-8 text-center">
-          <p className="text-size-label text-texto2">
-            {ptBR.aiSettings.testChat.logs.empty}
-          </p>
+        <div className="rounded-card border border-fio bg-branco px-5 py-10 text-center">
+          <p className="text-size-label text-texto2">{copy.empty}</p>
         </div>
       ) : (
         <Table containerClassName="max-h-log-viewport">
-          <TableHeader>
+          <TableHeader className="sticky top-0 z-base">
             <TableRow>
               <TableHead>{copy.when}</TableHead>
               <TableHead>{copy.origin}</TableHead>
@@ -156,14 +160,14 @@ export function AiLogsClient({
               <TableHead>{copy.aiReplied}</TableHead>
               <TableHead>{copy.tools}</TableHead>
               <TableHead>{copy.handoff}</TableHead>
-              <TableHead>{copy.cost}</TableHead>
+              <TableHead className="text-right">{copy.cost}</TableHead>
               <TableHead>{copy.error}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
               <TableRow
-                className="cursor-pointer"
+                className="cursor-pointer focus-visible:bg-linha-hover focus-visible:outline-none"
                 key={row.id}
                 onClick={() => setSelected(row)}
                 onKeyDown={(event) => {
@@ -176,14 +180,12 @@ export function AiLogsClient({
                 role="button"
                 tabIndex={0}
               >
-                <TableCell className="whitespace-nowrap">
+                <TableCell className="whitespace-nowrap text-texto2">
                   {dateLabel(row.createdAt)}
                 </TableCell>
-                <TableCell>
+                <TableCell className="whitespace-nowrap">
                   {row.mode === 'test' ? (
-                    <span className="rounded-full border border-fio bg-faixa px-2 py-1 text-size-caption">
-                      {copy.test}
-                    </span>
+                    <Tag>{copy.test}</Tag>
                   ) : row.conversationId ? (
                     <Link
                       className="font-medium text-marinho underline-offset-2 hover:underline"
@@ -202,18 +204,22 @@ export function AiLogsClient({
                 <TableCell className="max-w-48 truncate">
                   {row.aiReplied}
                 </TableCell>
-                <TableCell>{row.tools.join(', ') || copy.noValue}</TableCell>
-                <TableCell>{handoffReason(row.handoffReason)}</TableCell>
-                <TableCell className="whitespace-nowrap">
+                <TableCell className="text-texto2">
+                  {row.tools.join(', ') || copy.noValue}
+                </TableCell>
+                <TableCell className="text-texto2">
+                  {handoffReason(row.handoffReason)}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">
                   {row.costUsd === null ? copy.noValue : money(row.costUsd)}
                 </TableCell>
                 <TableCell>
                   {row.error ? (
-                    <span className="rounded-full bg-alerta/10 px-2 py-1 text-size-caption font-medium text-alerta">
+                    <Tag className="bg-alerta-fundo text-alerta">
                       {row.error}
-                    </span>
+                    </Tag>
                   ) : (
-                    copy.noValue
+                    <span className="text-texto2">{copy.noValue}</span>
                   )}
                 </TableCell>
               </TableRow>
@@ -235,70 +241,84 @@ export function AiLogsClient({
         open={selected !== null}
       >
         <SheetContent
-          className="w-log-dialog max-w-full overflow-y-auto p-5"
+          className="w-log-dialog max-w-full overflow-y-auto p-6"
           closeLabel={copy.close}
           side="right"
         >
           {selected ? (
             <>
-              <SheetTitle>
-                {selected.mode === 'test'
-                  ? copy.test
-                  : (selected.contactName ?? copy.unnamed)}
-              </SheetTitle>
-              <SheetDescription>
+              <div className="flex flex-wrap items-center gap-2 pr-8">
+                <SheetTitle className="text-size-title-small font-bold text-marinho">
+                  {selected.mode === 'test'
+                    ? copy.test
+                    : (selected.contactName ?? copy.unnamed)}
+                </SheetTitle>
+                {selected.error ? (
+                  <Tag className="bg-alerta-fundo text-alerta">
+                    {copy.error}
+                  </Tag>
+                ) : null}
+              </div>
+              <SheetDescription className="mt-1 text-size-label text-texto2">
                 {dateLabel(selected.createdAt)}
               </SheetDescription>
               <div className="mt-5 space-y-5">
-                <section className="space-y-2">
-                  <h3 className="text-size-label font-semibold">
-                    {copy.messages}
-                  </h3>
-                  {selected.history.map((message, index) => {
-                    const item = record(message);
-                    return (
-                      <p className="text-size-label text-texto2" key={index}>
-                        <span className="font-medium text-marinho">
-                          {item.role === 'user'
-                            ? copy.customerSaid
-                            : item.role === 'assistant'
-                              ? copy.aiReplied
-                              : String(item.role ?? '')}
-                          :
-                        </span>{' '}
-                        {typeof item.content === 'string'
-                          ? item.content
-                          : pretty(item.content)}
-                      </p>
-                    );
-                  })}
-                  {selected.messages.map((message, index) => (
-                    <p
-                      className="text-size-label text-marinho"
-                      key={`out-${index}`}
-                    >
-                      {copy.aiReplied}: {message}
-                    </p>
-                  ))}
-                </section>
+                <LogSection title={copy.messages}>
+                  <div className="space-y-2 rounded-card bg-fundo p-3">
+                    {selected.history.map((message, index) => {
+                      const item = record(message);
+                      const fromCustomer = item.role === 'user';
+                      return (
+                        <div
+                          className={`flex flex-col ${fromCustomer ? 'items-start' : 'items-end'}`}
+                          key={index}
+                        >
+                          <span className="mb-0.5 text-size-caption font-medium text-texto2">
+                            {fromCustomer
+                              ? copy.customerSaid
+                              : item.role === 'assistant'
+                                ? copy.aiReplied
+                                : String(item.role ?? '')}
+                          </span>
+                          <p
+                            className={`max-w-chat-response whitespace-pre-wrap break-words rounded-bubble px-3 py-2 text-size-label text-marinho ${
+                              fromCustomer ? 'bg-branco' : 'bg-faixa'
+                            }`}
+                          >
+                            {typeof item.content === 'string'
+                              ? item.content
+                              : pretty(item.content)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                    {selected.messages.map((message, index) => (
+                      <div
+                        className="flex flex-col items-end"
+                        key={`out-${index}`}
+                      >
+                        <span className="mb-0.5 text-size-caption font-medium text-texto2">
+                          {copy.aiReplied}
+                        </span>
+                        <p className="max-w-chat-response whitespace-pre-wrap break-words rounded-bubble border border-marinho bg-faixa px-3 py-2 text-size-label text-marinho">
+                          {message}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </LogSection>
                 {selected.notes.length ? (
-                  <section className="space-y-2">
-                    <h3 className="text-size-label font-semibold">
-                      {copy.notes}
-                    </h3>
+                  <LogSection title={copy.notes}>
                     <ul className="list-disc space-y-1 pl-5 text-size-label text-texto2">
                       {selected.notes.map((note, index) => (
                         <li key={index}>{note}</li>
                       ))}
                     </ul>
-                  </section>
+                  </LogSection>
                 ) : null}
                 {selected.dropped.length ? (
-                  <section className="space-y-2">
-                    <h3 className="text-size-label font-semibold">
-                      {copy.droppedMessages}
-                    </h3>
-                    <ul className="space-y-1 text-size-caption text-texto2">
+                  <LogSection title={copy.droppedMessages}>
+                    <ul className="space-y-1 text-size-label text-texto2">
                       {selected.dropped.map((dropped, index) => {
                         const item = record(dropped);
                         const reasons =
@@ -316,79 +336,83 @@ export function AiLogsClient({
                         );
                       })}
                     </ul>
-                  </section>
+                  </LogSection>
                 ) : null}
-                <section className="space-y-2">
-                  <h3 className="text-size-label font-semibold">
-                    {copy.toolCalls}
-                  </h3>
+                <LogSection title={copy.toolCalls}>
                   {selected.toolCalls.length ? (
-                    selected.toolCalls.map((call, index) => {
-                      const item = record(call);
-                      return (
-                        <div
-                          className="space-y-1 rounded-control border border-fio p-3"
-                          key={index}
-                        >
-                          <p className="text-size-caption font-semibold">
-                            {String(item.name ?? '')}
-                          </p>
-                          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-size-caption">
-                            {pretty({
-                              args: item.arguments,
-                              result: item.result,
-                            })}
-                          </pre>
-                        </div>
-                      );
-                    })
+                    <div className="space-y-2">
+                      {selected.toolCalls.map((call, index) => {
+                        const item = record(call);
+                        return (
+                          <div
+                            className="space-y-1 rounded-control border border-fio p-3"
+                            key={index}
+                          >
+                            <p className="text-size-label font-semibold text-marinho">
+                              {String(item.name ?? '')}
+                            </p>
+                            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-size-caption text-texto2">
+                              {pretty({
+                                args: item.arguments,
+                                result: item.result,
+                              })}
+                            </pre>
+                          </div>
+                        );
+                      })}
+                    </div>
                   ) : (
-                    <p className="text-size-caption text-texto2">
+                    <p className="text-size-label text-texto2">
                       {copy.noValue}
                     </p>
                   )}
-                </section>
+                </LogSection>
                 {selected.handoff ? (
-                  <section className="space-y-2">
-                    <h3 className="text-size-label font-semibold">
-                      {copy.transition}
-                    </h3>
-                    <p className="text-size-label text-texto2">
+                  <LogSection title={copy.transition}>
+                    <p className="text-size-label text-marinho">
                       {handoffReason(selected.handoffReason)}
                     </p>
-                  </section>
+                  </LogSection>
                 ) : null}
-                <section className="grid grid-cols-2 gap-3 rounded-control border border-fio p-3 text-size-caption">
-                  <span>{copy.inputTokens}</span>
-                  <span className="text-right">{selected.inputTokens}</span>
-                  <span>{copy.cachedTokens}</span>
-                  <span className="text-right">
-                    {selected.cachedInputTokens}
-                  </span>
-                  <span>{copy.outputTokens}</span>
-                  <span className="text-right">{selected.outputTokens}</span>
-                  <span>{copy.latency}</span>
-                  <span className="text-right">
-                    {selected.latencyMs === null
-                      ? copy.noValue
-                      : `${selected.latencyMs} ms`}
-                  </span>
-                  <span>{copy.rounds}</span>
-                  <span className="text-right">{selected.rounds}</span>
-                </section>
+                <LogSection title={copy.tokens}>
+                  <dl className="divide-y divide-fio rounded-control border border-fio text-size-label">
+                    {(
+                      [
+                        [copy.inputTokens, selected.inputTokens],
+                        [copy.cachedTokens, selected.cachedInputTokens],
+                        [copy.outputTokens, selected.outputTokens],
+                        [
+                          copy.latency,
+                          selected.latencyMs === null
+                            ? copy.noValue
+                            : `${selected.latencyMs} ms`,
+                        ],
+                        [copy.rounds, selected.rounds],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div
+                        className="flex items-center justify-between gap-3 px-3 py-2"
+                        key={label}
+                      >
+                        <dt className="text-texto2">{label}</dt>
+                        <dd className="tabular-nums text-marinho">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </LogSection>
                 <details className="rounded-control border border-fio p-3">
-                  <summary className="cursor-pointer text-size-label font-medium">
+                  <summary className="cursor-pointer text-size-label font-medium text-marinho">
                     {copy.systemPrompt}
                   </summary>
-                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption">
+                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption text-texto2">
                     {selected.systemPrompt}
                   </pre>
                 </details>
                 <details className="rounded-control border border-fio p-3">
-                  <summary className="cursor-pointer text-size-label font-medium">
+                  <summary className="cursor-pointer text-size-label font-medium text-marinho">
                     {copy.sentHistory}
                   </summary>
-                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption">
+                  <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words text-size-caption text-texto2">
                     {pretty(selected.history)}
                   </pre>
                 </details>
@@ -398,5 +422,20 @@ export function AiLogsClient({
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+function LogSection({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-size-label font-semibold text-marinho">{title}</h3>
+      {children}
+    </section>
   );
 }
