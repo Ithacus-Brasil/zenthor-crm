@@ -129,6 +129,14 @@ describe('checkReply', () => {
     expect(result.violations).toEqual(['financing']);
   });
 
+  it('keeps financing negation across commas in the same clause', () => {
+    const text = 'Não oferecemos, no momento, financiamento.';
+    const result = check([text]);
+
+    expect(result.messages).toEqual([text]);
+    expect(result.violations).toEqual([]);
+  });
+
   it('drops an unnegated financing sentence', () => {
     const text = 'Temos financiamento para esse modelo.';
     const result = check([text]);
