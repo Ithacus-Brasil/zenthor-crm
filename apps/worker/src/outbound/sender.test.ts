@@ -128,3 +128,91 @@ describe('OutboundSender demo protection', () => {
     ).toBe(true);
   });
 });
+
+describe('OutboundSender scheduled visit protection', () => {
+  it('fails queued M6 messages without calling the provider', async () => {
+    const now = Date.UTC(2026, 11, 19, 12);
+    const message = {
+      id: 'f7300000-0000-4000-8000-000000000301',
+      conversation_id: 'f7320000-0000-4000-8000-000000000301',
+      sender_kind: 'automation',
+      type: 'text',
+      body: 'Visit reminder',
+      caption: null,
+      location: null,
+      media_path: null,
+      source_media_id: null,
+      saved_file_id: null,
+      media_file_name: null,
+      media_mime: null,
+      media_size: null,
+      media_duration_s: null,
+      quoted_message_id: null,
+      attempts: 1,
+      provider_message_id: '3EB0M6',
+    };
+    const listener = Object.assign(new EventEmitter(), {
+      query: vi.fn(async () => ({ rows: [] })),
+      release: vi.fn(),
+    });
+    let claimed = false;
+    const queries: Array<{ query: string; values?: unknown[] }> = [];
+    const pool = {
+      connect: vi.fn(async () => listener as unknown as PoolClient),
+      query: vi.fn(async (query: string, values?: unknown[]) => {
+        queries.push({ query, values });
+        if (query.includes('requeue_stale_sending')) {
+          return { rows: [{ requeued: 0 }] };
+        }
+        if (query.includes('claim_outbound_messages')) {
+          if (claimed) return { rows: [] };
+          claimed = true;
+          return { rows: [message] };
+        }
+        if (query.includes('from public.scheduled_messages as scheduled')) {
+          return {
+            rows: [
+              {
+                scheduled_message_id: 'f7310000-0000-4000-8000-000000000301',
+                code: 'M6',
+                visit_status: 'scheduled',
+                starts_at: new Date(now + 60 * 60 * 1000).toISOString(),
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+    const provider = new FakeChannelProvider();
+    const sender = new OutboundSender({
+      pool,
+      channelId: 'f7300000-0000-4000-8000-000000000001',
+      provider,
+      logger: pino({ enabled: false }),
+      isConnected: () => true,
+      onFatal: async () => undefined,
+      now: () => now,
+      pollIntervalMs: 60_000,
+      staleSweepIntervalMs: 60_000,
+    });
+
+    await sender.start();
+    await sender.stop();
+
+    expect(provider.sentMessages).toHaveLength(0);
+    expect(
+      queries.some(
+        ({ query, values }) =>
+          query.includes('public.fail_outbound') &&
+          values?.[1] === 'm6_removed' &&
+          values?.[2] === null,
+      ),
+    ).toBe(true);
+    expect(
+      queries.some(({ query }) =>
+        query.includes('update public.scheduled_messages'),
+      ),
+    ).toBe(false);
+  });
+});

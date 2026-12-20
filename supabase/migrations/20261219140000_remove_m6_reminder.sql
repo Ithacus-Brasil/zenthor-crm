@@ -67,6 +67,18 @@ set status = 'cancelled'::public.scheduled_message_status,
 where code = 'M6'::public.automation_code
   and status = 'scheduled'::public.scheduled_message_status;
 
+update public.messages as message
+set status = 'failed'::public.message_status,
+    error = 'm6_removed',
+    next_attempt_at = null,
+    updated_at = pg_catalog.now()
+from public.scheduled_messages as scheduled
+where scheduled.message_id = message.id
+  and scheduled.code = 'M6'::public.automation_code
+  and message.status = 'queued'::public.message_status
+  and message.direction = 'out'::public.message_direction
+  and message.sender_kind = 'automation'::public.sender_kind;
+
 update public.visits
 set send_reminder_m6 = false
 where send_reminder_m6;
