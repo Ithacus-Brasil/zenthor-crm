@@ -75,6 +75,7 @@ export type InventoryItem = {
 };
 
 export type ContactSnapshot = {
+  status: 'lead' | 'customer';
   name: string | null;
   city: string | null;
   modelInterest: { productId: string; label: string } | null;

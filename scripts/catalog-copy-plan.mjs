@@ -86,10 +86,7 @@ export const COPY_TABLE_SPECS = [
     switchColumns: [
       'enabled',
       'handoff_on_qualified',
-      'handoff_on_human_request',
       'handoff_on_visit_scheduled',
-      'handoff_on_discount_request',
-      'handoff_on_price_question',
     ],
   },
   {

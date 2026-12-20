@@ -41,9 +41,11 @@ const turn: TurnResult = {
     },
   ],
   handoff: null,
+  handoffClosingMessageIndex: null,
   dropped: [],
   slots: null,
   contact: {
+    status: 'lead',
     name: null,
     city: null,
     modelInterest: null,

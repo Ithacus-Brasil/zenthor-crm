@@ -469,11 +469,20 @@ describe('automation scheduler integration', () => {
     const followUpIndex = queries.findIndex((query) =>
       query.startsWith('select public.process_follow_ups($1)'),
     );
+    const handoffAlertIndex = queries.findIndex((query) =>
+      query.startsWith('select public.process_handoff_alerts($1)'),
+    );
     expect(scheduledBatchIndex).toBeGreaterThanOrEqual(0);
     expect(followUpIndex).toBeGreaterThan(scheduledBatchIndex);
+    expect(handoffAlertIndex).toBeGreaterThan(followUpIndex);
     expect(
       queries.filter((query) =>
         query.startsWith('select public.process_follow_ups($1)'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      queries.filter((query) =>
+        query.startsWith('select public.process_handoff_alerts($1)'),
       ),
     ).toHaveLength(1);
   });

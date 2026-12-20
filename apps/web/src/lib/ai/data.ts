@@ -9,6 +9,10 @@ export type AiProfileRow = Pick<
   Database['public']['Tables']['profiles']['Row'],
   'active' | 'full_name' | 'id' | 'role_key' | 'rr_enabled' | 'rr_order'
 >;
+export type AiWorkshopProfileRow = Pick<
+  Database['public']['Tables']['profiles']['Row'],
+  'id' | 'full_name'
+>;
 
 const timezone = 'America/Sao_Paulo';
 
@@ -133,4 +137,34 @@ export async function loadAiRoundRobinProfiles() {
     if (right.rr_order !== null) return 1;
     return left.full_name.localeCompare(right.full_name, 'pt-BR');
   });
+}
+
+export async function loadAiWorkshopProfiles(): Promise<
+  AiWorkshopProfileRow[]
+> {
+  const supabase = await createClient();
+  const { data: permissionRows, error: permissionError } = await supabase
+    .from('role_permissions')
+    .select('role_key')
+    .eq('permission_key', 'contacts.view_all');
+
+  if (permissionError) {
+    throw new Error('Could not load workshop responsibility permissions');
+  }
+
+  const roles = [
+    ...new Set((permissionRows ?? []).map(({ role_key }) => role_key)),
+  ];
+  if (roles.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name')
+    .eq('active', true)
+    .in('role_key', roles)
+    .order('full_name');
+
+  if (error) throw new Error('Could not load workshop responsibility profiles');
+
+  return data ?? [];
 }

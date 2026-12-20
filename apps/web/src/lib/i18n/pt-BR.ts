@@ -1183,15 +1183,9 @@ export const ptBR = {
         description: 'Quando e para quem a IA passa a conversa.',
         whenTitle: 'Quando passar',
         qualified: 'Quando a qualificação estiver completa',
-        humanRequest: 'Quando o cliente pedir para falar com uma pessoa',
         visitScheduled: 'Depois de agendar uma visita',
-        discountRequest: 'Quando o cliente pedir desconto ou condição especial',
-        priceQuestion:
-          'Quando o cliente perguntar preço e a IA não puder informar',
-        messageTitle: 'Mensagem de transição',
-        messageLabel: 'Mensagem',
-        variables: 'Variáveis disponíveis',
-        preview: 'Prévia da mensagem',
+        workshopUser: 'Responsável pela oficina',
+        alertMinutes: 'Minutos até alertar por falta de resposta',
         roundRobinTitle: 'Rodízio de vendedores',
         receivesLeads: 'Recebe leads',
         moveUp: 'Mover vendedor para cima',
@@ -1265,9 +1259,8 @@ export const ptBR = {
       typing: 'digitando…',
       disabledNotice:
         'A IA está desligada para clientes. O teste funciona mesmo assim.',
-      transition: 'Mensagem de transição (enviada pelo sistema)',
       handoffComplete:
-        'Conversa passada para {seller}. A IA não responde mais. Clique em Limpar para testar de novo.',
+        'Conversa passada para um vendedor. A IA não responde mais. Clique em Limpar para testar de novo.',
       errors: {
         forbidden: 'Você não tem permissão para configurar a IA.',
         invalid_input: 'Confira os dados informados.',
@@ -1345,10 +1338,13 @@ export const ptBR = {
           human_request: 'cliente pediu uma pessoa',
           visit_scheduled: 'visita agendada',
           negotiation: 'negociação',
+          financing: 'insistiu em financiamento',
+          resale: 'revenda, atacado ou aluguel',
           cannot_answer: 'não soube responder',
           price_question: 'pergunta de preço',
           other_city: 'outra cidade',
           other: 'outro motivo',
+          workshop: 'oficina',
         },
       },
       logs: {

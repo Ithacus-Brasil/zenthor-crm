@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 20/12/2026_
+_Last updated: 21/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -40,6 +40,7 @@ _Last updated: 20/12/2026_
 - T8.2 — Pure AI engine library, OpenAI provider, guarded usage recorder, prompt/tools/history, turn and usage logs, worker PostgreSQL recorders, and scripted tests complete; the web test chat was delivered in T8.3 and live worker wiring in T8.4.
 - T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring was completed in T8.4.
 - T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring was completed in T8.4.
+- AI rework PR 3 — Fixed reason-coded handoffs and store-hour closings, workshop routing, handoff details, available notifications, and seller response alerts.
 - T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
 - T9.1 — Live saved lists with owner/share permissions, filter editing, exact contact counts, pagination, CSV export, and pgTAP coverage complete.
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.

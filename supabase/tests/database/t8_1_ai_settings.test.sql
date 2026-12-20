@@ -96,13 +96,15 @@ select is(
 );
 
 select is(
-  (
-    select handoff_message
-    from public.ai_settings
-    where id = 1
-  ),
-  'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
-  'the handoff message uses the specified seed'
+  (select handoff_alert_minutes from public.ai_settings where id = 1),
+  10,
+  'handoff response alerts default to ten minutes'
+);
+
+select is(
+  (select workshop_user_id from public.ai_settings where id = 1),
+  null::uuid,
+  'workshop responsibility is unassigned by default'
 );
 
 select is(
@@ -793,5 +795,33 @@ select ok(
 );
 
 reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+update public.ai_settings
+set workshop_user_id = '00000000-0000-0000-0000-000000008001'
+where id = 1;
+
+update public.profiles
+set active = false
+where id = '00000000-0000-0000-0000-000000008001';
+
+select lives_ok(
+  $$update public.ai_settings
+    set workshop_user_id = '00000000-0000-0000-0000-000000008001',
+        handoff_alert_minutes = handoff_alert_minutes + 1
+    where id = 1$$,
+  'saving alert minutes succeeds when the unchanged workshop user is inactive'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$update public.ai_settings
+      set workshop_user_id = '00000000-0000-0000-0000-000000008004'
+      where id = 1$$,
+    '23514'
+  ),
+  'a different inactive workshop user is rejected'
+);
+
 select * from finish();
 rollback;

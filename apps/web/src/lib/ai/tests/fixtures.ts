@@ -13,14 +13,11 @@ export function makeAgentConfig(
     can_state_prices: false,
     emojis_enabled: false,
     enabled: false,
-    handoff_message:
-      'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
     handoff_notes: '',
-    handoff_on_discount_request: true,
-    handoff_on_human_request: true,
-    handoff_on_price_question: true,
+    handoff_alert_minutes: 10,
     handoff_on_qualified: true,
     handoff_on_visit_scheduled: true,
+    workshop_user_id: null,
     id: 1,
     instructions: '',
     max_installments: null,
@@ -85,6 +82,7 @@ export function makeTurnResult(
     notes: [],
     toolCalls: [],
     handoff: null,
+    handoffClosingMessageIndex: null,
     dropped: [],
     slots: null,
     contact: makeContact(),
@@ -104,6 +102,7 @@ export function makeContact(
   overrides: Partial<TurnResult['contact']> = {},
 ): TurnResult['contact'] {
   return {
+    status: 'lead',
     name: null,
     city: null,
     modelInterest: null,

@@ -7,18 +7,20 @@ export async function loadNotifications(userId: string): Promise<{
   unreadCount: number;
 }> {
   const supabase = await createClient();
+  const now = new Date().toISOString();
   const [notificationResult, unreadResult] = await Promise.all([
     supabase
       .from('notifications')
       .select('id, type, title, body, link, created_at, read_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
+      .order('available_at', { ascending: false })
       .limit(8),
     supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
-      .is('read_at', null),
+      .is('read_at', null)
+      .lte('available_at', now),
   ]);
 
   return {

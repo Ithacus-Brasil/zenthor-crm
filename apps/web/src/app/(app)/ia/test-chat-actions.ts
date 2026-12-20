@@ -1,11 +1,6 @@
 'use server';
 
-import {
-  getAiModels,
-  GuardedLlm,
-  renderHandoffMessage,
-  runAgentTurn,
-} from '@zenthor/ai';
+import { getAiModels, GuardedLlm, runAgentTurn } from '@zenthor/ai';
 import { captureMessage } from '@sentry/nextjs';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -112,6 +107,7 @@ export async function runAiTestTurnAction(input: unknown) {
     ({ productId }) => productId === parsed.data.contact.modelInterestProductId,
   );
   const contact = {
+    status: 'lead' as const,
     name: parsed.data.contact.name,
     city: parsed.data.contact.city,
     modelInterest: contactProduct
@@ -181,25 +177,15 @@ export async function runAiTestTurnAction(input: unknown) {
   }
 
   let seller: { id: string; name: string } | null = null;
-  let transitionMessage: string | null = null;
   if (result.handoff) {
     seller = await nextRoundRobinSeller(admin);
-    transitionMessage = renderHandoffMessage(
-      inputs.config.settings.handoff_message,
-      {
-        name: contact.name ?? '',
-        sellerName: seller?.name ?? 'um vendedor',
-        storeName: inputs.config.store.name,
-      },
-    );
   }
 
   return {
     ok: true as const,
     turnId,
     messages: result.messages,
-    transitionMessage,
-    sellerName: seller?.name ?? null,
+    handoff: result.handoff !== null,
     annotations: buildTestAnnotations(
       result,
       simulation.events,

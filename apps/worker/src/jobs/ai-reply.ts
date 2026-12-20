@@ -7,7 +7,19 @@ import {
   getAiModels,
   runAgentTurn,
 } from '@zenthor/ai';
-import type { AiGuardState, LlmProvider, TurnResult } from '@zenthor/ai';
+import type {
+  AgentConfig,
+  AiGuardState,
+  LlmProvider,
+  TurnResult,
+} from '@zenthor/ai';
+import {
+  isWithinOpeningHours,
+  nextOpeningTime,
+  TIMEZONE,
+  type Holiday,
+  type OpeningHours,
+} from '@zenthor/core';
 import type { Logger } from 'pino';
 import type { Pool, PoolClient } from 'pg';
 import type { WorkerConfig } from '../config.js';
@@ -51,6 +63,69 @@ type AiReplyHandlerOptions = {
 const MAX_LOCK_ATTEMPTS = 6;
 const MAX_MEDIA_ATTEMPTS = 18;
 const RETRY_DELAY_MS = 5000;
+
+function configuredOpeningHours(config: AgentConfig): OpeningHours {
+  return config.openingHours.map((hours) => ({
+    weekday: hours.weekday as OpeningHours[number]['weekday'],
+    opensAt: hours.opens_at
+      ? (hours.opens_at.slice(0, 5) as NonNullable<
+          OpeningHours[number]['opensAt']
+        >)
+      : null,
+    closesAt: hours.closes_at
+      ? (hours.closes_at.slice(0, 5) as NonNullable<
+          OpeningHours[number]['closesAt']
+        >)
+      : null,
+    closed: hours.closed,
+  }));
+}
+
+export function handoffNotificationTimes(
+  now: Date,
+  config: AgentConfig,
+  workshop: boolean,
+): { notifyAt: Date; alertAt: Date | null } {
+  let hours: OpeningHours;
+  let holidays: Holiday[];
+  let notifyAt: Date;
+  try {
+    hours = configuredOpeningHours(config);
+    holidays = config.upcomingHolidays.map(({ date }) => ({
+      date: date as Holiday['date'],
+    }));
+    const isOpen = isWithinOpeningHours(
+      now,
+      new Date(now.getTime() + 1),
+      hours,
+      holidays,
+      TIMEZONE,
+    );
+    notifyAt = isOpen ? now : nextOpeningTime(now, hours, holidays, TIMEZONE);
+  } catch {
+    return { notifyAt: now, alertAt: null };
+  }
+  if (workshop) return { notifyAt, alertAt: null };
+
+  try {
+    const alertCandidate = new Date(
+      notifyAt.getTime() + config.settings.handoff_alert_minutes * 60_000,
+    );
+    const alertAt = isWithinOpeningHours(
+      alertCandidate,
+      new Date(alertCandidate.getTime() + 1),
+      hours,
+      holidays,
+      TIMEZONE,
+    )
+      ? alertCandidate
+      : nextOpeningTime(alertCandidate, hours, holidays, TIMEZONE);
+
+    return { notifyAt, alertAt };
+  } catch {
+    return { notifyAt, alertAt: null };
+  }
+}
 
 export function replyClientId(messageId: string, label: string): string {
   const bytes = createHash('sha256')
@@ -134,13 +209,14 @@ async function hasReplyForMessage(
     `select exists (
        select 1
        from public.messages
-       where conversation_id = $1
-         and client_id in ($2::uuid, $3::uuid)
+     where conversation_id = $1
+         and client_id in ($2::uuid, $3::uuid, $4::uuid)
      ) as already_sent`,
     [
       conversationId,
       replyClientId(messageId, 'reply:0'),
       replyClientId(messageId, 'tool:0'),
+      replyClientId(messageId, 'handoff'),
     ],
   );
   return rows[0]?.already_sent === true;
@@ -329,6 +405,7 @@ function emptyTurn(
   error: string,
   contact: TurnResult['contact'] = {
     name: null,
+    status: 'lead',
     city: null,
     modelInterest: null,
     inGoiania: null,
@@ -344,6 +421,7 @@ function emptyTurn(
     notes: [],
     toolCalls: [],
     handoff: null,
+    handoffClosingMessageIndex: null,
     dropped: [],
     slots: null,
     contact,
@@ -436,6 +514,8 @@ async function insertTurnMessages({
   contactId,
   channelId,
   result,
+  config,
+  now,
 }: {
   pool: Pool;
   messageId: string;
@@ -443,6 +523,8 @@ async function insertTurnMessages({
   contactId: string;
   channelId: string;
   result: TurnResult;
+  config: AgentConfig;
+  now: Date;
 }): Promise<{ visible: boolean; superseded: boolean }> {
   const client = await pool.connect();
   let visible = false;
@@ -483,29 +565,37 @@ async function insertTurnMessages({
           conversationId,
           channelId,
           body,
-          replyClientId(messageId, `reply:${index}`),
+          replyClientId(
+            messageId,
+            index === result.handoffClosingMessageIndex
+              ? 'handoff'
+              : `reply:${index}`,
+          ),
         ],
       );
     }
 
-    let transitionMessageId: string | null = null;
     if (result.handoff) {
-      const { rows } = await client.query<{
-        transition_message_id: string | null;
-      }>(
-        `select transition_message_id
-         from public.handoff_contact($1, $2, $3, $4)`,
+      const { notifyAt, alertAt } = handoffNotificationTimes(
+        now,
+        config,
+        result.handoff.reason === 'workshop',
+      );
+      await client.query(
+        `select *
+         from public.handoff_contact($1, $2, $3, $4, $5, $6)`,
         [
           conversationId,
           result.handoff.reason,
           result.handoff.qualificationComplete,
-          replyClientId(messageId, 'handoff'),
+          result.handoff.question,
+          notifyAt,
+          alertAt,
         ],
       );
-      transitionMessageId = rows[0]?.transition_message_id ?? null;
     }
     await client.query('commit');
-    visible = result.messages.length > 0 || transitionMessageId !== null;
+    visible = result.messages.length > 0;
   } catch (error) {
     try {
       await client.query('rollback');
@@ -757,7 +847,15 @@ export function createAiReplyHandler({
           turnRecorded = true;
           throw new Error(`AI agent turn failed: ${turnResult.error}`);
         }
-        turnResult = { ...turnResult, messages: [] };
+        const closingMessage =
+          turnResult.handoffClosingMessageIndex === null
+            ? null
+            : turnResult.messages[turnResult.handoffClosingMessageIndex];
+        turnResult = {
+          ...turnResult,
+          messages: closingMessage ? [closingMessage] : [],
+          handoffClosingMessageIndex: closingMessage ? 0 : null,
+        };
       }
 
       const latestGuard = await loadGuardState(pool, conversationId);
@@ -801,6 +899,8 @@ export function createAiReplyHandler({
           contactId: fullConversationInputs.contactId,
           channelId: fullConversationInputs.channelId,
           result: turnResult,
+          config: agentInputs.config,
+          now: runAt,
         });
         if (insertion.superseded) {
           await updateTurnError(pool, aiTurnId, 'superseded');

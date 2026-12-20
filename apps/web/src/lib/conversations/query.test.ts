@@ -62,6 +62,11 @@ describe('fetchConversationById', () => {
         'in_goiania,\n    purchase_type,\n    payment_interest,\n    color_interest,\n    usage,\n    daily_distance_km',
       ),
     );
+    expect(select).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'daily_distance_km,\n    handoff_reason,\n    handoff_question,\n    handoff_at',
+      ),
+    );
   });
 });
 

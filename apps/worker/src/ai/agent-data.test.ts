@@ -17,14 +17,12 @@ describe('loadAgentInputs', () => {
             {
               id: 1,
               enabled: false,
-              handoff_message: 'handoff',
               can_state_prices: true,
               emojis_enabled: false,
-              handoff_on_discount_request: true,
-              handoff_on_human_request: true,
-              handoff_on_price_question: true,
               handoff_on_qualified: true,
               handoff_on_visit_scheduled: true,
+              handoff_alert_minutes: 10,
+              workshop_user_id: null,
               instructions: '',
               max_installments: null,
               max_message_chars: 160,
@@ -180,6 +178,7 @@ describe('loadConversationInputs', () => {
             {
               channel_id: 'channel-1',
               contact_id: 'contact-1',
+              status: 'customer',
               name: 'Ana',
               city: 'Goiânia',
               model_interest_id: 'product-1',
@@ -227,6 +226,7 @@ describe('loadConversationInputs', () => {
       );
 
       expect(inputs.contact).toEqual({
+        status: 'customer',
         name: 'Ana',
         city: 'Goiânia',
         modelInterest: null,

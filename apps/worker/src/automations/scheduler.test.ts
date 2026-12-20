@@ -14,6 +14,9 @@ function createPool() {
       if (query === 'select public.process_follow_ups($1) as counts') {
         return { rows: [{ counts: { follow_ups_created: 1 } }] };
       }
+      if (query === 'select public.process_handoff_alerts($1) as processed') {
+        return { rows: [{ processed: 1 }] };
+      }
       if (query === 'select public.process_recovery($1) as counts') {
         return { rows: [{ counts: { recovery_created: 2 } }] };
       }
@@ -63,11 +66,19 @@ describe('AutomationScheduler recovery processing', () => {
     const followUpIndex = queries.findIndex(({ query }) =>
       query.startsWith('select public.process_follow_ups'),
     );
+    const handoffAlertIndex = queries.findIndex(({ query }) =>
+      query.startsWith('select public.process_handoff_alerts'),
+    );
     const recoveryIndex = queries.findIndex(({ query }) =>
       query.startsWith('select public.process_recovery'),
     );
     expect(followUpIndex).toBeGreaterThanOrEqual(0);
-    expect(recoveryIndex).toBeGreaterThan(followUpIndex);
+    expect(handoffAlertIndex).toBeGreaterThan(followUpIndex);
+    expect(recoveryIndex).toBeGreaterThan(handoffAlertIndex);
+    expect(queries[handoffAlertIndex]).toEqual({
+      query: 'select public.process_handoff_alerts($1) as processed',
+      values: [now],
+    });
     expect(queries[recoveryIndex]).toEqual({
       query: 'select public.process_recovery($1) as counts',
       values: [now],
@@ -79,6 +90,15 @@ describe('AutomationScheduler recovery processing', () => {
     ).toEqual([
       'begin',
       'select public.process_follow_ups($1) as counts',
+      'commit',
+    ]);
+    expect(
+      queries
+        .slice(handoffAlertIndex - 1, handoffAlertIndex + 2)
+        .map(({ query }) => query),
+    ).toEqual([
+      'begin',
+      'select public.process_handoff_alerts($1) as processed',
       'commit',
     ]);
     expect(
@@ -97,6 +117,6 @@ describe('AutomationScheduler recovery processing', () => {
       },
       'Recovery work created',
     );
-    expect(client.release).toHaveBeenCalledTimes(3);
+    expect(client.release).toHaveBeenCalledTimes(4);
   });
 });

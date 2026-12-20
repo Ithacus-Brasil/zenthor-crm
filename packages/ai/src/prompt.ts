@@ -223,19 +223,13 @@ export function buildSystemPrompt(
         '# Preço',
         '- Nunca informe preço, valor de parcela, número de parcelas nem faixa de valor, mesmo que o cliente insista, como em "só me fala o valor" ou "é mais de 10 mil?".',
         '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
-        `- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. ${
-          settings.handoff_on_price_question
-            ? 'Chame handoff com reason price_question.'
-            : 'Diga que os valores são passados por um vendedor e continue a conversa.'
-        }`,
+        '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
       ].join('\n');
 
   const paymentMethods = settings.payment_methods
     .map((method) => paymentMethodLabels[method] ?? method)
     .join(', ');
-  const negotiationInstruction = settings.handoff_on_discount_request
-    ? 'chame handoff com reason negotiation'
-    : 'diga que condições especiais são combinadas com um vendedor na loja e continue a conversa';
+  const negotiationInstruction = 'chame handoff com reason negotiation';
   const financingPaymentMethod = settings.payment_methods.includes(
     'credit_card',
   )
@@ -253,9 +247,9 @@ export function buildSystemPrompt(
           `- Pode dizer quais formas de pagamento a loja aceita (${paymentMethods}), sem citar valores nem número de parcelas.`,
         ]),
     `- Boleto: diga que a loja trabalha com ${paymentMethods}.`,
-    `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, ${financingPaymentMethod}. Se o cliente insistir ou só comprar financiado, ${negotiationInstruction}.`,
-    `- Desconto, entrada diferente${multipleCardCondition} ou outra condição especial: ${negotiationInstruction}.`,
-    '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.',
+    `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, ${financingPaymentMethod}. Se o cliente insistir ou só comprar financiado, chame handoff com reason financing.`,
+    `- Desconto, entrada diferente${multipleCardCondition} ou outra forma de pagamento: ${negotiationInstruction}.`,
+    '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason resale.',
   ].join('\n');
 
   const visits = [
@@ -312,6 +306,7 @@ export function buildSystemPrompt(
           : 'não'
     }`,
     `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
+    `- Cliente existente: ${contact.status === 'customer' ? 'sim' : 'não'}`,
     `- Cor: ${contact.colorInterest ?? 'não informada'}`,
     `- Tipo de compra: ${slotValue(contact.purchaseType, purchaseTypeLabels, 'não informado')}`,
     `- Pagamento de interesse: ${
@@ -326,26 +321,24 @@ export function buildSystemPrompt(
   ].join('\n');
 
   const handoff = [
-    '# Passagem para um vendedor',
+    '# Passagem para a equipe',
     'Chame a ferramenta handoff quando:',
     ...(settings.handoff_on_qualified
       ? [
           '- a qualificação estiver completa (nome, cidade e modelo de interesse informados);',
         ]
       : []),
-    ...(settings.handoff_on_human_request
-      ? ['- o cliente pedir para falar com uma pessoa;']
-      : []),
+    '- o cliente pedir para falar com uma pessoa;',
     ...(settings.handoff_on_visit_scheduled
       ? ['- uma visita for agendada;']
       : []),
-    ...(settings.handoff_on_discount_request
-      ? [
-          '- o cliente quiser negociar: desconto, entrada diferente, mais de um cartão ou condição especial;',
-        ]
-      : []),
+    '- o cliente quiser negociar desconto, entrada diferente, mais de um cartão ou outra forma de pagamento (reason negotiation);',
+    '- o cliente insistir em financiamento (reason financing);',
+    '- o cliente mencionar revenda, atacado ou aluguel (reason resale);',
+    '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
     '- você não souber responder.',
-    'Quando chamar handoff, não escreva mensagem de despedida nem de transferência: o sistema envia a mensagem de transição.',
+    'Ao chamar handoff, copie a pergunta sem resposta para o argumento question; use null quando não houver pergunta.',
+    'Quando chamar handoff, não escreva mensagem de despedida nem de transferência: o sistema adiciona a mensagem de encerramento. Para reason workshop, escreva somente a empatia e a pergunta sobre o modelo e desde quando.',
     ...(settings.handoff_notes.trim() ? [settings.handoff_notes.trim()] : []),
   ].join('\n');
 

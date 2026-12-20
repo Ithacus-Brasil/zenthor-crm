@@ -119,6 +119,7 @@ describe('createSimulationEnvironment', () => {
         dailyDistanceKm: 24,
       }),
     ).resolves.toEqual({
+      status: 'lead',
       name: 'Ana',
       city: 'Anápolis',
       modelInterest: { productId: PRODUCT_ID, label: 'Zenthor ZTX' },

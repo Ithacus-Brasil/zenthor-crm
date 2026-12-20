@@ -37,12 +37,9 @@ vi.mock('@/app/(app)/ia/actions', () => ({
 const settings = {
   enabled: false,
   handoff_on_qualified: true,
-  handoff_on_human_request: true,
   handoff_on_visit_scheduled: true,
-  handoff_on_discount_request: true,
-  handoff_on_price_question: true,
-  handoff_message:
-    'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
+  workshop_user_id: null,
+  handoff_alert_minutes: 10,
   handoff_notes: '',
   qualification_fields: [
     { key: 'name', enabled: true, required: true },
@@ -324,20 +321,39 @@ describe('AI cities settings', () => {
 });
 
 describe('AI handoff settings', () => {
-  it('uses Eduardo as the sample seller in the preview', () => {
+  it('saves workshop responsibility and response alert settings', async () => {
+    const ana = profile('55555555-5555-4555-8555-555555555555', 'Ana', 1);
     render(
       <AiHandoffForm
         profiles={[]}
+        workshopProfiles={[ana]}
         settings={settings}
         updatedLabel="Última alteração: Ana, hoje às 08:20"
       />,
     );
 
-    expect(
-      screen.getByText(
-        'Vou te passar para Eduardo, da nossa equipe de vendas. Já já falam com você por aqui!',
-      ),
-    ).not.toBeNull();
+    fireEvent.click(
+      screen.getByRole('combobox', { name: 'Responsável pela oficina' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Ana' }));
+    fireEvent.change(
+      screen.getByLabelText('Minutos até alertar por falta de resposta'),
+      { target: { value: '20' } },
+    );
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salvar alterações' }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateAiSettings).toHaveBeenCalledWith(
+      'handoff',
+      expect.objectContaining({
+        workshop_user_id: ana.id,
+        handoff_alert_minutes: 20,
+      }),
+    );
   });
 
   it('reorders round-robin users and saves the new pool', async () => {
@@ -346,6 +362,7 @@ describe('AI handoff settings', () => {
     render(
       <AiHandoffForm
         profiles={[ana, bia]}
+        workshopProfiles={[]}
         settings={settings}
         updatedLabel="Última alteração: Ana, hoje às 08:20"
       />,
@@ -372,6 +389,7 @@ describe('AI handoff settings', () => {
     render(
       <AiHandoffForm
         profiles={[ana]}
+        workshopProfiles={[]}
         settings={settings}
         updatedLabel="Última alteração: Ana, hoje às 08:20"
       />,
@@ -391,6 +409,7 @@ describe('AI handoff settings', () => {
     render(
       <AiHandoffForm
         profiles={[]}
+        workshopProfiles={[]}
         settings={settings}
         updatedLabel="Última alteração: Ana, hoje às 08:20"
       />,

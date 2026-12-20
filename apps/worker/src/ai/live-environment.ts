@@ -11,6 +11,7 @@ type ProductMediaRow = {
 };
 
 type UpdatedContactRow = {
+  status: ContactSnapshot['status'];
   name: string | null;
   city: string | null;
   model_interest_id: string | null;
@@ -47,6 +48,7 @@ function snapshotFromRow(
     (item) => item.productId === row.model_interest_id,
   );
   return {
+    status: row.status,
     name: row.name,
     city: row.city,
     modelInterest: model
@@ -170,9 +172,9 @@ export function createLiveEnvironment({
                daily_distance_km = coalesce($10, daily_distance_km)
            where id = $1
              and anonymized_at is null
-           returning name, city, model_interest_id, in_goiania,
-                     purchase_type, payment_interest, color_interest,
-                     usage, daily_distance_km`,
+         returning name, city, model_interest_id, in_goiania,
+                   purchase_type, payment_interest, color_interest,
+                   usage, daily_distance_km, status`,
           [
             contactId,
             update.name ?? null,

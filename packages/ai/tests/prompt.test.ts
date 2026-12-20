@@ -77,7 +77,7 @@ describe('buildSystemPrompt', () => {
       '# Perguntas frequentes',
       '# Estoque disponível',
       '# Dados do cliente',
-      '# Passagem para um vendedor',
+      '# Passagem para a equipe',
       '# Formato da resposta',
     ]);
     expect(prompt).toContain('Pergunte uma coisa de cada vez.');
@@ -144,33 +144,54 @@ describe('buildSystemPrompt', () => {
     expect(prompt).not.toContain(conductRule);
   });
 
-  it('gates financing and discount handoffs on the discount setting', () => {
-    const enabledPrompt = buildSystemPrompt(
-      makeConfig({ handoff_on_discount_request: true }),
+  it('uses the fixed handoff reasons for sales and workshop requests', () => {
+    const leadPrompt = buildSystemPrompt(
+      makeConfig(),
       [],
       makeContact(),
       TEST_NOW,
     );
-    const disabledPrompt = buildSystemPrompt(
-      makeConfig({ handoff_on_discount_request: false }),
+    const customerPrompt = buildSystemPrompt(
+      makeConfig(),
+      [],
+      makeContact({ status: 'customer' }),
+      TEST_NOW,
+    );
+
+    expect(leadPrompt).toContain(
+      'Se o cliente insistir ou só comprar financiado, chame handoff com reason financing.',
+    );
+    expect(leadPrompt).toContain('chame handoff com reason negotiation.');
+    expect(leadPrompt).toContain('chame handoff com reason resale.');
+    expect(leadPrompt).toContain('o cliente pedir para falar com uma pessoa;');
+    expect(leadPrompt).toContain(
+      '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
+    );
+    expect(leadPrompt).toContain('- Cliente existente: não');
+    expect(customerPrompt).toContain('- Cliente existente: sim');
+    expect(customerPrompt).toContain(
+      '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
+    );
+    expect(customerPrompt).toContain('chame handoff com reason workshop');
+    expect(customerPrompt).toContain(
+      'Para reason workshop, escreva somente a empatia e a pergunta sobre o modelo e desde quando.',
+    );
+  });
+
+  it('asks for the model before handing off a price question', () => {
+    const prompt = buildSystemPrompt(
+      makeConfig({ can_state_prices: false }),
       [],
       makeContact(),
       TEST_NOW,
     );
 
-    expect(enabledPrompt).toContain(
-      'Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.',
+    expect(prompt).toContain(
+      '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
     );
-    expect(enabledPrompt).toContain(
-      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.',
+    expect(prompt).toContain(
+      '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
     );
-    expect(disabledPrompt).toContain(
-      'Se o cliente insistir ou só comprar financiado, diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
-    );
-    expect(disabledPrompt).toContain(
-      'Desconto, entrada diferente, mais de um cartão ou outra condição especial: diga que condições especiais são combinadas com um vendedor na loja e continue a conversa.',
-    );
-    expect(disabledPrompt).not.toContain('reason negotiation');
   });
 
   it('uses configured payment methods without inventing cards', () => {
@@ -203,9 +224,6 @@ describe('buildSystemPrompt', () => {
     const config = makeConfig({
       can_state_prices: false,
       handoff_notes: '',
-      handoff_on_discount_request: false,
-      handoff_on_human_request: false,
-      handoff_on_price_question: false,
       handoff_on_qualified: false,
       handoff_on_visit_scheduled: false,
       instructions: '',
@@ -238,7 +256,7 @@ describe('buildSystemPrompt', () => {
       '# Loja',
       '# Estoque disponível',
       '# Dados do cliente',
-      '# Passagem para um vendedor',
+      '# Passagem para a equipe',
       '# Formato da resposta',
     ]);
     expect(prompt).toContain(

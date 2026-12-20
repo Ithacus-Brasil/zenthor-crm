@@ -13,6 +13,7 @@ import {
 import { Pool } from 'pg';
 import pino from 'pino';
 import { FakeChannelProvider } from '../../src/channel/fake-provider.js';
+import { replyClientId } from '../../src/jobs/ai-reply.js';
 import {
   OutboundSender,
   providerMessageIdFor,
@@ -1206,7 +1207,7 @@ describe('outbound sender integration', () => {
     ]);
   });
 
-  it('sends the AI transition message from a handoff while AI is paused', async () => {
+  it('sends the queued handoff closing while AI is paused', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
     const contact = await createContact(channelId);
@@ -1219,15 +1220,11 @@ describe('outbound sender integration', () => {
     );
     const originalRoundRobin = roundRobinRows[0];
     try {
-      const { rows } = await pool.query<{
-        transition_message_id: string | null;
-      }>(
-        `select transition_message_id
-         from public.handoff_contact($1, 'other', false, $2)`,
-        [conversationId, randomUUID()],
+      await pool.query(
+        `select *
+         from public.handoff_contact($1, 'other', false, null, null, null)`,
+        [conversationId],
       );
-      const transitionId = rows[0]?.transition_message_id;
-      expect(transitionId).not.toBeNull();
       const { rows: pauseActivities } = await pool.query<{ count: number }>(
         `select count(*)::integer as count
          from public.activities
@@ -1237,12 +1234,27 @@ describe('outbound sender integration', () => {
         [contact.id, conversationId],
       );
       expect(pauseActivities[0]?.count).toBe(0);
+      const clientId = replyClientId(randomUUID(), 'handoff');
+      const { rows: closingMessages } = await pool.query<{ id: string }>(
+        `insert into public.messages (
+           conversation_id, channel_id, direction, sender_kind, type,
+           body, status, client_id
+         ) values ($1, $2, 'out', 'ai', 'text', $3, 'queued', $4)
+         returning id`,
+        [
+          conversationId,
+          channelId,
+          'Nosso time te chama assim que a loja abrir.',
+          clientId,
+        ],
+      );
+      const closingMessageId = closingMessages[0]!.id;
       const sender = createSender(channelId, provider, {
         sleep: async () => undefined,
       });
       await sender.start();
 
-      await waitForMessage(transitionId!, (row) => row.status === 'sent');
+      await waitForMessage(closingMessageId, (row) => row.status === 'sent');
 
       expect(provider.sentMessages).toHaveLength(1);
     } finally {
