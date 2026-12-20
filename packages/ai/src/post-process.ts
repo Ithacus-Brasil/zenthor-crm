@@ -25,7 +25,7 @@ export type ReplyCheckOptions = {
   can_state_prices: boolean;
   max_message_chars: number;
   sellerFirstNames: string[];
-  contactName: string | null;
+  contactNames: (string | null)[];
 };
 
 export type ReplyCheckResult = {
@@ -113,16 +113,16 @@ function sentenceHasUnnegatedFinancing(text: string): boolean {
 function mentionsSellerName(
   text: string,
   sellerFirstNames: string[],
-  contactName: string | null,
+  contactNames: (string | null)[],
 ): boolean {
   const normalized = normalizeText(text);
-  const ownFirstName = normalizeText(
-    contactName?.trim().split(/\s+/u)[0] ?? '',
+  const ownFirstNames = contactNames.map((contactName) =>
+    normalizeText(contactName?.trim().split(/\s+/u)[0] ?? ''),
   );
 
   return sellerFirstNames.some((sellerName) => {
     const name = normalizeText(sellerName.trim().split(/\s+/u)[0] ?? '');
-    if (name.length < 3 || name === ownFirstName) return false;
+    if (name.length < 3 || ownFirstNames.includes(name)) return false;
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`(?<![\\p{L}\\d])${escaped}(?![\\p{L}\\d])`, 'u').test(
       normalized,
@@ -142,7 +142,9 @@ function contentViolation(
   if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
     return 'loan';
   }
-  if (mentionsSellerName(text, options.sellerFirstNames, options.contactName)) {
+  if (
+    mentionsSellerName(text, options.sellerFirstNames, options.contactNames)
+  ) {
     return 'seller_name';
   }
   return null;

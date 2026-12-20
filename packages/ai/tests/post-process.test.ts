@@ -9,7 +9,7 @@ function check(
     can_state_prices: false,
     max_message_chars: 300,
     sellerFirstNames: [],
-    contactName: null,
+    contactNames: [],
     ...overrides,
   });
 }
@@ -169,7 +169,7 @@ describe('checkReply', () => {
   it('allows the contact to share a seller first name', () => {
     const result = check(['Marina, posso te ajudar?'], {
       sellerFirstNames: ['Marina'],
-      contactName: 'Marina Souza',
+      contactNames: ['Marina Souza'],
     });
 
     expect(result.messages).toEqual(['Marina, posso te ajudar?']);

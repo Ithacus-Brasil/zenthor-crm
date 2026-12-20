@@ -275,7 +275,7 @@ export async function runAgentTurn({
       can_state_prices: config.settings.can_state_prices,
       max_message_chars: config.settings.max_message_chars,
       sellerFirstNames: config.sellerFirstNames,
-      contactName: contact.name,
+      contactNames: [contact.name, decoded.slots.name],
     });
     finalCheck = checked;
     if (checked.violations.length === 0) {

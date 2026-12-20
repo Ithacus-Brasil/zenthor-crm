@@ -175,6 +175,23 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('allows a seller first name that the customer gives in the same turn', async () => {
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Prazer, Carlos!'], { name: 'Carlos Souza' }),
+    ]);
+    const config = makeConfig();
+    config.sellerFirstNames = ['Carlos'];
+    const { run } = turn(provider, {
+      config,
+      history: [inbound('Meu nome é Carlos Souza.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(['Prazer, Carlos!']);
+    expect(result.violations).toEqual([]);
+  });
+
   it('does not call updateContact when the extracted slots are unchanged', async () => {
     const provider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
     const { env, run } = turn(provider, {
