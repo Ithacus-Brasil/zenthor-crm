@@ -139,6 +139,16 @@ function createTestService(fakeConnectDelayMs = 40) {
   });
 }
 
+async function connectTestService(service: ChannelService) {
+  const connectId = await enqueueCommand('connect');
+  await waitFor(
+    async () =>
+      service.getStatus() === 'connected' &&
+      (await readChannel())?.status === 'connected',
+  );
+  expect((await readCommand(connectId))?.status).toBe('done');
+}
+
 function emptyHistoryBatch(
   metadata: Pick<HistoryBatch, 'progress'>,
 ): HistoryBatch {
@@ -377,9 +387,9 @@ describe('WhatsApp channel integration', () => {
       ]);
       expect((await readCommand(logoutId))?.status).toBe('done');
 
-      expect(
-        service.simulateHistory(emptyHistoryBatch({ progress: 20 })),
-      ).toBe(true);
+      expect(service.simulateHistory(emptyHistoryBatch({ progress: 20 }))).toBe(
+        true,
+      );
       await service.stop();
       expect(await readChannel()).toMatchObject({
         status: 'logged_out',
@@ -424,11 +434,10 @@ describe('WhatsApp channel integration', () => {
     await service.start();
 
     try {
-      expect(
-        service.simulateHistory(
-          emptyHistoryBatch({ progress: 47 }),
-        ),
-      ).toBe(true);
+      await connectTestService(service);
+      expect(service.simulateHistory(emptyHistoryBatch({ progress: 47 }))).toBe(
+        true,
+      );
       service.simulateHistory(emptyHistoryBatch({ progress: 19 }));
       await service.stop();
 
@@ -442,22 +451,25 @@ describe('WhatsApp channel integration', () => {
   });
 
   it('completes history sync only when progress reaches 100', async () => {
-    let service = createTestService();
+    const service = createTestService();
     await service.start();
 
     try {
+      await connectTestService(service);
       service.simulateHistory(emptyHistoryBatch({ progress: 20 }));
-      await service.stop();
+      await waitFor(
+        async () => (await readChannel())?.history_sync_progress === 20,
+      );
 
       let channel = await readChannel();
       expect(channel?.history_sync_progress).toBe(20);
       expect(channel?.history_sync_started_at).toBeInstanceOf(Date);
       expect(channel?.history_sync_completed_at).toBeNull();
 
-      service = createTestService();
-      await service.start();
       service.simulateHistory(emptyHistoryBatch({ progress: 100 }));
-      await service.stop();
+      await waitFor(
+        async () => (await readChannel())?.history_sync_completed_at !== null,
+      );
 
       channel = await readChannel();
       expect(channel?.history_sync_progress).toBe(100);

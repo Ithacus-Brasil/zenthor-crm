@@ -22,7 +22,12 @@ describe('FakeChannelProvider', () => {
 
     await vi.advanceTimersByTimeAsync(5000);
 
-    expect(events).toEqual(['qr', 'qr_pending', 'connected']);
+    expect(events).toEqual(['qr', 'qr_pending', 'connecting']);
+    expect(provider.getStatus()).toBe('connecting');
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(events).toEqual(['qr', 'qr_pending', 'connecting', 'connected']);
     expect(provider.getStatus()).toBe('connected');
     expect(await provider.isRegistered()).toBe(true);
     vi.useRealTimers();
