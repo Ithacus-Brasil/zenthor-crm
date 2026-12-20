@@ -138,15 +138,12 @@ function sentenceHasUnnegatedFinancing(text: string): boolean {
       return financingMentions.some((mention) => {
         const mentionIndex = mention.index ?? 0;
         const negations = [
-          ...clause
-            .slice(0, mentionIndex)
-            .matchAll(/\bnao\b/gu),
+          ...clause.slice(0, mentionIndex).matchAll(/\bnao\b/gu),
         ];
         const lastNegation = negations.at(-1);
         if (!lastNegation) return true;
 
-        const negationEnd =
-          (lastNegation.index ?? 0) + lastNegation[0].length;
+        const negationEnd = (lastNegation.index ?? 0) + lastNegation[0].length;
         const interveningVerbs =
           clause
             .slice(negationEnd, mentionIndex)
