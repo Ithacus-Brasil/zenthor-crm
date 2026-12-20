@@ -107,10 +107,12 @@ describe('AiTestChatPanel', () => {
         contact: {
           ...contact,
           inGoiania: true,
-          purchaseType: 'own_use',
-          paymentInterest: ['pix', 'credit_card'],
+          purchaseType: 'own_use' as const,
+          paymentInterest: ['pix', 'credit_card'] as (
+            'pix' | 'credit_card' | 'financing' | 'other'
+          )[],
           colorInterest: 'Azul',
-          usage: 'work',
+          usage: 'work' as const,
           dailyDistanceKm: 25,
         },
       })
