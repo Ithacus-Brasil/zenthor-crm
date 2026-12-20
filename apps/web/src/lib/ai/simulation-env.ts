@@ -4,30 +4,41 @@ import {
   type AgentConfig,
   type AgentEnvironment,
   type ContactSnapshot,
+  type ContactUsage,
   type InventoryItem,
+  type PaymentInterest,
+  type PurchaseType,
 } from '@zenthor/ai';
 
 export type SimulationEvent =
-  | { kind: 'contact'; field: 'name' | 'city'; value: string }
-  | { kind: 'contact'; field: 'modelInterest'; value: string }
+  | {
+      kind: 'contact';
+      field: 'name' | 'city' | 'modelInterest' | 'colorInterest';
+      value: string;
+    }
+  | { kind: 'contact'; field: 'inGoiania'; value: boolean }
+  | { kind: 'contact'; field: 'purchaseType'; value: PurchaseType }
+  | { kind: 'contact'; field: 'paymentInterest'; value: PaymentInterest[] }
+  | { kind: 'contact'; field: 'usage'; value: ContactUsage }
+  | { kind: 'contact'; field: 'dailyDistanceKm'; value: number }
   | {
       kind: 'photos';
       label: string;
       color: string | null;
       sent: number;
     }
-  | { kind: 'catalog' }
+  | { kind: 'lineup'; sent: number }
   | { kind: 'visit'; startsAt: string };
 
 export type SimulationEnvironment = AgentEnvironment & {
   events: SimulationEvent[];
   getContact(): ContactSnapshot;
+  recordLineup(sent: number): void;
 };
 
 export type CreateSimulationEnvironmentInput = {
   inventory: InventoryItem[];
   photoCounts: ReadonlyMap<string, number>;
-  catalogFileIds: string[];
   contact: ContactSnapshot;
   config: AgentConfig;
   products: InventoryItem[];
@@ -37,7 +48,6 @@ export type CreateSimulationEnvironmentInput = {
 export function createSimulationEnvironment({
   inventory,
   photoCounts,
-  catalogFileIds,
   contact: initialContact,
   config,
   products,
@@ -96,10 +106,8 @@ export function createSimulationEnvironment({
       });
       return { sent };
     },
-    async sendCatalog() {
-      if (catalogFileIds.length === 0) return { error: 'no_catalog' };
-      events.push({ kind: 'catalog' });
-      return { sent: 1 };
+    recordLineup(sent) {
+      events.push({ kind: 'lineup', sent });
     },
     async updateContact(update) {
       const modelInterestProduct =
@@ -138,6 +146,67 @@ export function createSimulationEnvironment({
           kind: 'contact',
           field: 'modelInterest',
           value: modelInterestProduct.label,
+        });
+      }
+      if (
+        update.inGoiania !== undefined &&
+        update.inGoiania !== contact.inGoiania
+      ) {
+        contact = { ...contact, inGoiania: update.inGoiania };
+        events.push({
+          kind: 'contact',
+          field: 'inGoiania',
+          value: update.inGoiania,
+        });
+      }
+      if (
+        update.purchaseType !== undefined &&
+        update.purchaseType !== contact.purchaseType
+      ) {
+        contact = { ...contact, purchaseType: update.purchaseType };
+        events.push({
+          kind: 'contact',
+          field: 'purchaseType',
+          value: update.purchaseType,
+        });
+      }
+      if (update.paymentInterest !== undefined) {
+        const paymentInterest = [...update.paymentInterest];
+        if (
+          paymentInterest.join(',') !== contact.paymentInterest.join(',')
+        ) {
+          contact = { ...contact, paymentInterest };
+          events.push({
+            kind: 'contact',
+            field: 'paymentInterest',
+            value: paymentInterest,
+          });
+        }
+      }
+      if (
+        update.colorInterest !== undefined &&
+        update.colorInterest !== contact.colorInterest
+      ) {
+        contact = { ...contact, colorInterest: update.colorInterest };
+        events.push({
+          kind: 'contact',
+          field: 'colorInterest',
+          value: update.colorInterest,
+        });
+      }
+      if (update.usage !== undefined && update.usage !== contact.usage) {
+        contact = { ...contact, usage: update.usage };
+        events.push({ kind: 'contact', field: 'usage', value: update.usage });
+      }
+      if (
+        update.dailyDistanceKm !== undefined &&
+        update.dailyDistanceKm !== contact.dailyDistanceKm
+      ) {
+        contact = { ...contact, dailyDistanceKm: update.dailyDistanceKm };
+        events.push({
+          kind: 'contact',
+          field: 'dailyDistanceKm',
+          value: update.dailyDistanceKm,
         });
       }
 

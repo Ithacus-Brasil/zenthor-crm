@@ -10,15 +10,16 @@ type ProductMediaRow = {
   id: string;
 };
 
-type CatalogRow = {
-  id: string;
-  mime: string;
-};
-
 type UpdatedContactRow = {
   name: string | null;
   city: string | null;
   model_interest_id: string | null;
+  in_goiania: boolean | null;
+  purchase_type: ContactSnapshot['purchaseType'];
+  payment_interest: ContactSnapshot['paymentInterest'];
+  color_interest: string | null;
+  usage: ContactSnapshot['usage'];
+  daily_distance_km: number | null;
 };
 
 type VisitRow = {
@@ -51,6 +52,12 @@ function snapshotFromRow(
     modelInterest: model
       ? { productId: model.productId, label: model.label }
       : null,
+    inGoiania: row.in_goiania,
+    purchaseType: row.purchase_type,
+    paymentInterest: row.payment_interest,
+    colorInterest: row.color_interest,
+    usage: row.usage,
+    dailyDistanceKm: row.daily_distance_km,
   };
 }
 
@@ -141,36 +148,6 @@ export function createLiveEnvironment({
       onCustomerVisibleSend?.();
       return { sent: media.length };
     },
-    async sendCatalog() {
-      await assertGuard();
-      const { rows } = await pool.query<CatalogRow>(
-        `select id, mime
-         from public.saved_files
-         where category = 'catalog'
-           and kind = 'file'
-           and ai_can_send
-         order by created_at desc, id desc
-         limit 1`,
-      );
-      const catalog = rows[0];
-      if (!catalog) return { error: 'no_catalog' };
-
-      const type = catalog.mime.toLowerCase().startsWith('video/')
-        ? 'video'
-        : catalog.mime.toLowerCase().startsWith('image/')
-          ? 'image'
-          : 'document';
-      await pool.query(
-        `insert into public.messages (
-           conversation_id, channel_id, direction, sender_kind, type,
-           status, saved_file_id, client_id
-         ) values ($1, $2, 'out', 'ai', $3, 'queued', $4, $5)
-         on conflict (client_id) do nothing`,
-        [conversationId, channelId, type, catalog.id, nextToolClientId()],
-      );
-      onCustomerVisibleSend?.();
-      return { sent: 1 };
-    },
     async updateContact(update) {
       await assertGuard();
       const client = await pool.connect();
@@ -184,14 +161,28 @@ export function createLiveEnvironment({
           `update public.contacts
            set name = coalesce($2, name),
                city = coalesce($3, city),
-               model_interest_id = coalesce($4, model_interest_id)
+               model_interest_id = coalesce($4, model_interest_id),
+               in_goiania = coalesce($5, in_goiania),
+               purchase_type = coalesce($6, purchase_type),
+               payment_interest = coalesce($7, payment_interest),
+               color_interest = coalesce($8, color_interest),
+               usage = coalesce($9, usage),
+               daily_distance_km = coalesce($10, daily_distance_km)
            where id = $1
-           returning name, city, model_interest_id`,
+           returning name, city, model_interest_id, in_goiania,
+                     purchase_type, payment_interest, color_interest,
+                     usage, daily_distance_km`,
           [
             contactId,
             update.name ?? null,
             update.city ?? null,
             update.modelInterestProductId ?? null,
+            update.inGoiania ?? null,
+            update.purchaseType ?? null,
+            update.paymentInterest ?? null,
+            update.colorInterest ?? null,
+            update.usage ?? null,
+            update.dailyDistanceKm ?? null,
           ],
         );
         updatedContact = rows[0]!;

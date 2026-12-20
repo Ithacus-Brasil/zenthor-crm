@@ -7,22 +7,39 @@ import {
 import type {
   AgentConfig,
   ContactSnapshot,
+  ContactUsage,
   InventoryItem,
+  PaymentInterest,
+  PurchaseType,
 } from './config-snapshot.js';
 import { offerableInventory } from './inventory.js';
 
-const paymentMethodLabels = {
+const paymentMethodLabels: Record<string, string> = {
   credit_card: 'Cartão de crédito',
   pix: 'Pix',
   cash: 'Dinheiro',
   down_payment_card: 'Entrada + cartão',
-} as const;
+};
 
-const qualificationLabels = {
-  payment_method: 'forma de pagamento',
-  purchase_timeframe: 'quando pretende comprar',
-  usage: 'uso (trabalho ou lazer)',
-} as const;
+const paymentInterestLabels: Record<PaymentInterest, string> = {
+  pix: 'Pix',
+  credit_card: 'cartão de crédito',
+  financing: 'financiamento',
+  other: 'outro',
+};
+
+const purchaseTypeLabels: Record<PurchaseType, string> = {
+  own_use: 'uso próprio',
+  resale: 'revenda',
+  wholesale: 'atacado',
+  rental: 'aluguel',
+};
+
+const usageLabels: Record<ContactUsage, string> = {
+  work: 'trabalho',
+  leisure: 'lazer',
+  both: 'trabalho e lazer',
+};
 
 const weekdayNames = [
   'domingo',
@@ -67,26 +84,6 @@ function formatPrice(price: number): string {
   return `R$ ${formatted}`;
 }
 
-function enabledQualificationLabels(config: AgentConfig): string[] {
-  const fields = config.settings.qualification_fields;
-  if (!Array.isArray(fields)) return [];
-
-  return fields.flatMap((field) => {
-    if (
-      typeof field !== 'object' ||
-      field === null ||
-      !('key' in field) ||
-      !('enabled' in field) ||
-      field.enabled !== true ||
-      typeof field.key !== 'string' ||
-      !(field.key in qualificationLabels)
-    ) {
-      return [];
-    }
-    return [qualificationLabels[field.key as keyof typeof qualificationLabels]];
-  });
-}
-
 function openingHoursLines(config: AgentConfig): string[] {
   const weekdays = [1, 2, 3, 4, 5, 6, 0];
   return weekdays.map((weekday) => {
@@ -126,12 +123,23 @@ function inventoryLines(
 
   return offerable.map((item) => {
     const price =
-      canStatePrices && item.price ? ` — ${formatPrice(item.price)}` : '';
+      canStatePrices && item.price !== null
+        ? ` — ${formatPrice(item.price)}`
+        : '';
     const colors = item.colors
+      .filter((color) => color.quantity > 0)
       .map((color) => `${color.color} (${color.quantity})`)
       .join(', ');
     return `- ${item.label} (${item.specs})${price}. Cores: ${colors}`;
   });
+}
+
+function slotValue<T extends string>(
+  value: T | null,
+  labels: Record<T, string>,
+  empty: string,
+): string {
+  return value === null ? empty : labels[value];
 }
 
 export function buildSystemPrompt(
@@ -139,92 +147,98 @@ export function buildSystemPrompt(
   inventory: InventoryItem[],
   contact: ContactSnapshot,
   now: Date,
+  introduced = false,
 ): string {
   const settings = config.settings;
-  const optionalFields = enabledQualificationLabels(config);
-  const qualification = [
-    `Você é o assistente virtual da ${config.store.name}, loja de scooters e motos elétricas. Você atende clientes pelo WhatsApp em nome da loja.`,
+  const visitCities = settings.visit_cities.join(', ');
+  const identity = [
+    `Você é o Z-Thor, assistente virtual da ${config.store.name}, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.`,
     '',
-    '# Como conduzir a conversa',
-    'Siga esta ordem e pule o que já estiver em "Dados do cliente":',
-    '1. Cumprimente e pergunte o nome.',
-    '2. Pergunte a cidade.',
-    '3. Pergunte qual modelo interessou, citando os modelos de "Estoque disponível". Não escolha o modelo pelo cliente.',
-    '4. Quando o cliente escolher um modelo ou pedir fotos, mande fotos e informações aos poucos, em mensagens curtas.',
-    ...(optionalFields.length > 0
-      ? [
-          `5. Pergunte também, com naturalidade, uma coisa por vez: ${optionalFields.join(', ')}.`,
-        ]
-      : []),
-    'Nunca pergunte de novo algo que o cliente já respondeu nesta conversa.',
-    ...(settings.qualification_notes.trim()
-      ? [settings.qualification_notes.trim()]
-      : []),
+    '# Identidade e tom',
+    `- ${
+      introduced
+        ? 'Você já se apresentou nesta conversa: não se apresente de novo.'
+        : `Esta é sua primeira resposta: apresente-se uma vez com "Aqui é o Z-Thor, assistente virtual da ${config.store.name}."`
+    }`,
+    `- Se a primeira mensagem do cliente for só um cumprimento, responda "Olá, tudo bem? Seja bem-vindo à ${config.store.name}!" e pergunte como pode ajudar. Se o cliente já perguntou algo, cumprimente rápido e responda.`,
+    '- Nunca finja ser humano. Se perguntarem se é robô, diga que é o assistente virtual e ofereça falar com alguém do time.',
+    '- Escreva em português do Brasil, de forma simpática e direta. Não use emojis nem markdown.',
+    '- Nunca cite nem critique concorrentes ou outras marcas. Para posicionar a loja, pode dizer "qualidade muito superior à média do mercado" e comparar com fatos: capacidade de carga, resistência à chuva, sem IPVA, custo de energia.',
   ].join('\n');
 
   const instructions = settings.instructions.trim()
     ? `# Instruções da loja\n${settings.instructions.trim()}`
     : null;
-  const tone = [
-    '# Tom de voz',
-    `- Escreva em português do Brasil, ${
-      settings.tone_formality === 'formal'
-        ? 'de forma educada e formal, tratando o cliente por senhor ou senhora.'
-        : 'de forma simpática e informal, como um vendedor atencioso.'
-    }`,
-    `- ${
-      settings.emojis_enabled
-        ? 'Pode usar no máximo 1 emoji por mensagem, só quando combinar.'
-        : 'Não use emojis.'
-    }`,
-    `- Cada mensagem tem no máximo ${settings.max_message_chars} caracteres. Responda com 1 a 3 mensagens curtas.`,
-    '- Não use markdown: nada de **, #, listas ou links formatados.',
-    ...(settings.tone_notes.trim() ? [`- ${settings.tone_notes.trim()}`] : []),
-  ].join('\n');
-
   const neverRules = config.rules
-    .filter(
-      (rule) =>
-        rule.enabled && rule.kind === 'never' && rule.systemKey === null,
-    )
+    .filter((rule) => rule.enabled && rule.kind === 'never')
     .map((rule) => `- ${rule.text}`);
   const rules = [
     '# Regras que você nunca quebra',
     ...neverRules,
-    '- Nunca fale em financiamento. A loja não trabalha com financiamento.',
     '- Nunca ofereça modelo ou cor que não esteja em "Estoque disponível".',
     '- Nunca diga que vai passar a conversa para um vendedor sem chamar a ferramenta handoff na mesma resposta.',
     '- Nunca anuncie o que vai fazer, como "vou enviar fotos": use a ferramenta e responda.',
-    '- Nunca invente informações sobre produtos, prazos, garantia ou loja. Se não souber, chame a ferramenta handoff.',
+    '- Nunca invente informações sobre produtos, prazos, garantia ou loja. Se não souber, chame a ferramenta handoff com reason cannot_answer.',
   ].join('\n');
-
   const conductRules = config.rules
-    .filter(
-      (rule) =>
-        rule.enabled && rule.kind === 'conduct' && rule.systemKey === null,
-    )
+    .filter((rule) => rule.enabled && rule.kind === 'conduct')
     .map((rule) => `- ${rule.text}`);
   const conduct =
     conductRules.length > 0
-      ? ['# Como conversar', ...conductRules].join('\n')
+      ? ['# Regras de conduta', ...conductRules].join('\n')
       : null;
 
+  const qualification = [
+    '# Qualificação',
+    'Colete com naturalidade, sem parecer formulário. Nunca pergunte algo que já está em "Dados do cliente" ou que o cliente já disse.',
+    '- Principais (pergunte quando fizer sentido): nome, modelo de interesse e cidade.',
+    `- Se a cidade não for ${visitCities}: pergunte se o cliente está ou vai estar em Goiânia, ou se pode vir até a loja.`,
+    '- Só registre se o cliente mencionar, sem perguntar um por um: tipo de compra (uso próprio, revenda, atacado ou aluguel), forma de pagamento de interesse, cor, uso (trabalho, lazer ou os dois) e quantos km roda por dia.',
+  ].join('\n');
+
+  const conversation = [
+    '# Regras da conversa',
+    '- Responda primeiro a pergunta do cliente (ou diga que já responde depois de uma qualificação rápida). Depois, faça no máximo uma pergunta.',
+    `- Divida a resposta em 2 ou 3 mensagens curtas, de até ${settings.max_message_chars} caracteres cada. Use uma única mensagem só para respostas bem curtas. Nunca mande um bloco longo.`,
+    '- Só uma das mensagens pode ter pergunta.',
+    '- Nunca use frases de espera, como "só um instante", "um momento", "já te retorno" ou "aguarde".',
+    '- Nunca diga o nome de um vendedor.',
+    '- Nunca prometa valor de entrega e nunca fale de consignado, empréstimo ou crédito pessoal.',
+    '- Quando o cliente pedir "catálogo", "quais modelos" ou "fotos", ou mandar a foto de uma moto perguntando se vocês têm, chame send_lineup. Nunca diga que não há catálogo.',
+    '- Para comparar modelos, use só as especificações de "Estoque disponível". Fale de velocidade máxima e potência só se o cliente perguntar.',
+  ].join('\n');
+
+  const price = settings.can_state_prices
+    ? [
+        '# Preço',
+        `- Informe o preço de tabela do "Estoque disponível" junto com as formas de pagamento${settings.max_installments !== null ? ` e o parcelamento no cartão em até ${settings.max_installments}x` : ''}.`,
+      ].join('\n')
+    : [
+        '# Preço',
+        '- Nunca informe preço, valor de parcela, número de parcelas nem faixa de valor, mesmo que o cliente insista, como em "só me fala o valor" ou "é mais de 10 mil?".',
+        '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
+        `- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. ${
+          settings.handoff_on_price_question
+            ? 'Chame handoff com reason price_question.'
+            : 'Diga que os valores são passados por um vendedor e continue a conversa.'
+        }`,
+      ].join('\n');
+
   const paymentMethods = settings.payment_methods
-    .map((method) => paymentMethodLabels[method])
+    .map((method) => paymentMethodLabels[method] ?? method)
     .join(', ');
-  const priceInstruction = settings.can_state_prices
-    ? 'Você pode informar o preço dos modelos em "Estoque disponível", sempre junto com a condição de pagamento.'
-    : settings.handoff_on_price_question
-      ? 'Não informe preços nem valores. Se o cliente perguntar o preço, diga que um vendedor vai passar os valores e chame a ferramenta handoff.'
-      : 'Não informe preços nem valores. Se o cliente perguntar o preço, diga que os valores são passados por um vendedor e continue a conversa.';
   const payment = [
-    '# Pagamento e preços',
+    '# Pagamento',
     `- Formas de pagamento aceitas: ${paymentMethods}.`,
-    `- Condição: ${settings.payment_condition}`,
-    ...(settings.max_installments !== null
-      ? [`- Parcelamento no cartão em até ${settings.max_installments}x.`]
-      : []),
-    `- ${priceInstruction}`,
+    ...(settings.can_state_prices
+      ? [`- Condição: ${settings.payment_condition}`]
+      : [
+          '- Pode dizer que aceita Pix e cartão de crédito parcelado, sem citar valores nem número de parcelas.',
+        ]),
+    '- Boleto: diga que a loja trabalha com Pix e cartão.',
+    '- Financiamento: diga que para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão. Se o cliente insistir ou só comprar financiado, chame handoff com reason negotiation.',
+    '- Desconto, entrada diferente, mais de um cartão ou outra condição especial: chame handoff com reason negotiation.',
+    '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason other.',
   ].join('\n');
 
   const visits = [
@@ -235,18 +249,19 @@ export function buildSystemPrompt(
     ...(config.store.mapLink
       ? [`- Mapa da loja: ${config.store.mapLink}`]
       : []),
-    `- Agende visitas somente para clientes que moram em: ${settings.visit_cities.join(', ')}.`,
-    '- Só agende visitas dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit.',
-  ];
+    `- Agende visitas só para quem mora em ${visitCities} ou disse que está, vai estar ou pode vir a Goiânia. Para os outros, termine a qualificação e chame handoff com reason other_city.`,
+    '- Vendemos para todo o estado de Goiás, com entrega a combinar. Nunca informe valor de entrega.',
+    '- Só agende dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit. Diga também que ele pode vir em qualquer horário de funcionamento.',
+  ].join('\n');
 
-  const storeLines = [
+  const store = [
     '# Loja',
     ...(config.store.phone ? [`- Telefone: ${config.store.phone}`] : []),
     '- Horário de atendimento:',
     ...openingHoursLines(config),
     ...(nextHolidayLine(config, now) ? [nextHolidayLine(config, now)!] : []),
     `- Agora são ${localTime(now)} de ${localWeekday(now)}, ${formatDateBR(now)} (horário de Brasília).`,
-  ];
+  ].join('\n');
 
   const faqs = config.faqs.filter(
     (faq) => faq.enabled && faq.answer.trim() !== '',
@@ -265,8 +280,28 @@ export function buildSystemPrompt(
   const stock = [
     '# Estoque disponível',
     ...inventoryLines(inventory, settings.can_state_prices),
-    'Use get_inventory para detalhes. Use send_product_photos para mandar fotos e send_catalog quando o cliente pedir o catálogo.',
-    'Nas ferramentas, escreva o modelo e a cor exatamente como aparecem aqui.',
+    'Use get_inventory para detalhes, send_product_photos para fotos de um modelo e send_lineup para mostrar todos os modelos.',
+  ].join('\n');
+
+  const customerData = [
+    '# Dados do cliente',
+    `- Nome: ${contact.name ?? 'não informado'}`,
+    `- Cidade: ${contact.city ?? 'não informada'}`,
+    `- Está ou pode vir a Goiânia: ${
+      contact.inGoiania === null ? 'não informado' : contact.inGoiania ? 'sim' : 'não'
+    }`,
+    `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
+    `- Cor: ${contact.colorInterest ?? 'não informada'}`,
+    `- Tipo de compra: ${slotValue(contact.purchaseType, purchaseTypeLabels, 'não informado')}`,
+    `- Pagamento de interesse: ${
+      contact.paymentInterest.length > 0
+        ? contact.paymentInterest
+            .map((value) => paymentInterestLabels[value])
+            .join(', ')
+        : 'não informado'
+    }`,
+    `- Uso: ${slotValue(contact.usage, usageLabels, 'não informado')}`,
+    `- Km por dia: ${contact.dailyDistanceKm ?? 'não informado'}`,
   ].join('\n');
 
   const handoff = [
@@ -293,33 +328,29 @@ export function buildSystemPrompt(
     ...(settings.handoff_notes.trim() ? [settings.handoff_notes.trim()] : []),
   ].join('\n');
 
-  const customerData = [
-    '# Dados do cliente',
-    `- Nome: ${contact.name ?? 'não informado'}`,
-    `- Cidade: ${contact.city ?? 'não informada'}`,
-    `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
-    'Quando o cliente informar nome, cidade ou modelo de interesse, chame update_contact. Só salve o que o próprio cliente disse. Não guarde esses dados em outro lugar.',
-  ].join('\n');
   const responseFormat = [
     '# Formato da resposta',
-    'Responda em JSON: {"messages": ["primeira mensagem", "segunda mensagem"], "notes": ["Regra: nunca falar em financiamento"]}. Cada item de "messages" vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use "messages": [].',
-    'Em "notes", liste em poucas palavras (no máximo 3) as regras, perguntas frequentes ou dados que guiaram esta resposta. O cliente nunca vê "notes".',
+    'Responda em JSON com "messages", "notes" e "slots".',
+    '- "messages": 1 a 3 mensagens curtas. Cada item vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use [].',
+    '- "notes": até 3 itens curtos com as regras, perguntas frequentes ou dados que guiaram a resposta. O cliente nunca vê "notes".',
+    '- "slots": o que o cliente informou nesta conversa, por texto, áudio ou foto. Use null (ou [] em payment_interest) para o que ele não disse; nunca deduza.',
+    '  - model_interest: exatamente como em "Estoque disponível". color: a cor que o cliente quer, como ele disse.',
+    '  - in_goiania: true se está, vai estar ou pode vir a Goiânia; false se não pode.',
+    '  - purchase_type: own_use, resale, wholesale ou rental. payment_interest: lista com pix, credit_card, financing ou other.',
+    '  - usage: work, leisure ou both. daily_distance_km: número inteiro de km por dia.',
   ].join('\n');
 
   return [
-    qualification,
+    identity,
     instructions,
-    tone,
     rules,
     conduct,
+    qualification,
+    conversation,
+    price,
     payment,
-    [
-      '# Cidades',
-      `- Visitas à loja fazem sentido para quem mora em: ${settings.visit_cities.join(', ')}.`,
-      `- Para quem mora em outra cidade: ${settings.other_city_instructions}`,
-    ].join('\n'),
-    visits.join('\n'),
-    storeLines.join('\n'),
+    visits,
+    store,
     faqSection,
     stock,
     customerData,

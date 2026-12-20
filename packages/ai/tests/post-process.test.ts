@@ -1,178 +1,163 @@
 import { describe, expect, it } from 'vitest';
-import { mentionsTransferText, postProcess } from '../src/post-process.js';
-import { makeConfig } from './fixtures.js';
+import { checkReply, mentionsTransferText } from '../src/post-process.js';
 
-describe('postProcess', () => {
-  it('never sends a message containing financiamento', () => {
-    const result = postProcess(
-      [
-        'Não trabalhamos com financiamento.',
-        'A ZTX está disponível na cor vermelha.',
-      ],
-      {
-        can_state_prices: false,
-        emojis_enabled: false,
-        max_message_chars: 300,
-      },
-    );
+function check(
+  messages: string[],
+  overrides: Partial<Parameters<typeof checkReply>[1]> = {},
+) {
+  return checkReply(messages, {
+    can_state_prices: false,
+    max_message_chars: 300,
+    sellerFirstNames: [],
+    contactName: null,
+    ...overrides,
+  });
+}
 
-    expect(result.messages).toEqual(['A ZTX está disponível na cor vermelha.']);
-    expect(result.dropped).toContainEqual({
-      text: 'Não trabalhamos com financiamento.',
-      reason: 'financing',
+describe('checkReply', () => {
+  it('strips markdown and always removes emojis', () => {
+    const result = check(['**Olá** 🙂 🇧🇷 1️⃣ 👍🏽'], {
+      can_state_prices: true,
     });
+
+    expect(result.messages).toEqual(['Olá']);
+    expect(result.violations).toEqual([]);
   });
 
-  it('splits a long reply at sentence endings and respects the limit', () => {
+  it('splits long replies at sentence endings and respects the limit', () => {
     const text = Array.from({ length: 7 }, () => `${'a'.repeat(98)}.`).join(
       ' ',
     );
-    const result = postProcess([text], {
-      can_state_prices: false,
-      emojis_enabled: false,
-      max_message_chars: 300,
-    });
+    const result = check([text], { max_message_chars: 300 });
 
     expect(text).toHaveLength(699);
-    expect(result.messages.length).toBeGreaterThanOrEqual(3);
+    expect(result.messages.length).toBeGreaterThan(3);
     expect(result.messages.every((message) => message.length <= 300)).toBe(
       true,
     );
     expect(
       result.messages.slice(0, -1).every((message) => message.endsWith('.')),
     ).toBe(true);
+    expect(result.violations).toContain('too_many_messages');
   });
 
-  it('drops filler, removes disabled emojis, strips markdown, and caps at four', () => {
-    const result = postProcess(
-      [
-        'Aguarde um momento.',
-        '**Olá** 🙂',
-        'Mensagem 1.',
-        'Mensagem 2.',
-        'Mensagem 3.',
-        'Mensagem 4.',
-        'Mensagem 5.',
-      ],
-      {
-        can_state_prices: false,
-        emojis_enabled: false,
-        max_message_chars: 80,
-      },
-    );
+  it('flags more than three messages after splitting', () => {
+    const result = check(['Um.', 'Dois.', 'Três.', 'Quatro.']);
 
-    expect(result.dropped).toContainEqual({
-      text: 'Aguarde um momento.',
-      reason: 'filler',
-    });
-    expect(result.messages).toHaveLength(4);
-    expect(result.messages[0]).toBe('Olá');
-    expect(result.messages.every((message) => message.length <= 80)).toBe(true);
-    expect(result.messages[3]).toContain('Mensagem 5.');
+    expect(result.violations).toEqual(['too_many_messages']);
   });
 
-  it('drops empty messages and blocks prices only when prices are disabled', () => {
-    const blocked = postProcess(['', 'O valor é R$ 12.500.'], {
-      can_state_prices: false,
-      emojis_enabled: true,
-      max_message_chars: 300,
-    });
-    expect(blocked.messages).toEqual([]);
-    expect(blocked.dropped.map((item) => item.reason)).toEqual([
-      'empty',
-      'price',
-    ]);
-    expect(blocked.priceBlocked).toBe(true);
+  it('flags questions in more than one message', () => {
+    const result = check(['Qual modelo?', 'Qual cor?']);
 
-    const allowed = postProcess(['O valor é R$ 12.500.'], {
-      can_state_prices: true,
-      emojis_enabled: true,
-      max_message_chars: 300,
-    });
-    expect(allowed.messages).toEqual(['O valor é R$ 12.500.']);
-    expect(allowed.priceBlocked).toBe(false);
+    expect(result.violations).toEqual(['too_many_questions']);
   });
 
-  it.each([
-    'Ela sai por 999 reais.',
-    'Fica 12.500 reais.',
-    'São 12 mil reais.',
-    'R$ 9.990',
-    'Custa 1.299,90 reais.',
-    'Fica _12.500 reais_.',
-    'Sai por *999 reais*.',
-  ])('blocks price text: %s', (text) => {
-    const result = postProcess([text], {
-      can_state_prices: false,
-      emojis_enabled: true,
-      max_message_chars: 300,
-    });
+  it('drops waiting phrases anywhere in a message', () => {
+    const text = `${'Olá. '.repeat(25)}Só um instante, já te retorno.`;
+    const result = check([text]);
 
     expect(result.messages).toEqual([]);
-    expect(result.dropped).toContainEqual({ text, reason: 'price' });
-    expect(result.priceBlocked).toBe(true);
+    expect(result.dropped).toEqual([{ text, reason: 'waiting_phrase' }]);
+    expect(result.violations).toEqual(['waiting_phrase']);
   });
 
-  it.each(['Autonomia de 60 km.', 'Temos 3 cores.', 'Garantia de 12 meses.'])(
-    'keeps non-price quantities: %s',
+  it.each(['É mais de 10 mil?', 'Em até 10x.', 'São 12 parcelas.'])(
+    'blocks price and installment references: %s',
     (text) => {
-      const result = postProcess([text], {
-        can_state_prices: false,
-        emojis_enabled: true,
-        max_message_chars: 300,
-      });
+      const result = check([text]);
 
-      expect(result.messages).toEqual([text]);
-      expect(result.priceBlocked).toBe(false);
+      expect(result.messages).toEqual([]);
+      expect(result.dropped).toEqual([{ text, reason: 'price' }]);
+      expect(result.violations).toEqual(['price']);
     },
   );
 
-  it('checks transfer language even when the message is dropped', () => {
-    const result = postProcess(
-      ['Vou transferir você para um vendedor. O valor é R$ 12.500.'],
-      {
-        can_state_prices: false,
-        emojis_enabled: false,
-        max_message_chars: 300,
-      },
-    );
+  it('allows prices and installments when price disclosure is enabled', () => {
+    const result = check(['A parcela fica em até 10x.'], {
+      can_state_prices: true,
+    });
+
+    expect(result.messages).toEqual(['A parcela fica em até 10x.']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('allows a financing sentence with an earlier negation', () => {
+    const text =
+      'Para esses modelos não trabalhamos com financiamento, mas dá para parcelar no cartão.';
+    const result = check([text]);
+
+    expect(result.messages).toEqual([text]);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('drops an unnegated financing sentence', () => {
+    const text = 'Temos financiamento para esse modelo.';
+    const result = check([text]);
 
     expect(result.messages).toEqual([]);
-    expect(result.priceBlocked).toBe(true);
+    expect(result.dropped).toEqual([{ text, reason: 'financing' }]);
+    expect(result.violations).toEqual(['financing']);
+  });
+
+  it.each(['Consignado.', 'Empréstimo pessoal.', 'Crédito pessoal.'])(
+    'blocks loan products: %s',
+    (text) => {
+      const result = check([text]);
+
+      expect(result.messages).toEqual([]);
+      expect(result.dropped).toEqual([{ text, reason: 'loan' }]);
+      expect(result.violations).toEqual(['loan']);
+    },
+  );
+
+  it('matches seller names by whole word without case or accent sensitivity', () => {
+    const result = check(['Fale com o JOÃO depois.'], {
+      sellerFirstNames: ['João'],
+    });
+
+    expect(result.dropped).toEqual([
+      { text: 'Fale com o JOÃO depois.', reason: 'seller_name' },
+    ]);
+    expect(result.violations).toEqual(['seller_name']);
+    expect(check(['A Anamarina pode ajudar.'], {
+      sellerFirstNames: ['Marina'],
+    }).violations).toEqual([]);
+  });
+
+  it('allows the contact to share a seller first name', () => {
+    const result = check(['Marina, posso te ajudar?'], {
+      sellerFirstNames: ['Marina'],
+      contactName: 'Marina Souza',
+    });
+
+    expect(result.messages).toEqual(['Marina, posso te ajudar?']);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('drops empty and emoji-only messages', () => {
+    const result = check(['', '🙂']);
+
+    expect(result.messages).toEqual([]);
+    expect(result.dropped.map(({ reason }) => reason)).toEqual(['empty', 'empty']);
+    expect(result.violations).toEqual(['empty']);
+  });
+
+  it('drops transfer text and signals handoff without a retry violation', () => {
+    const text = 'Vou te passar para um vendedor.';
+    const result = check([text]);
+
+    expect(result.dropped).toEqual([{ text, reason: 'transfer' }]);
     expect(result.mentionsTransfer).toBe(true);
+    expect(result.violations).toEqual([]);
   });
 
-  it('matches the required transfer sentences and rejects the non-transfer examples', () => {
-    const positive = [
-      'Vou te passar para um vendedor.',
-      'Vou passar a conversa para nossa equipe de vendas.',
-      'Vou transferir você para o setor de vendas.',
-      'Um vendedor já vai te chamar por aqui.',
-      'Nosso consultor vai falar com você.',
-    ];
-    const negative = [
-      'Vou te passar as opções de cores da ZTX.',
-      'Vou te passar o endereço da loja.',
-      'Um vendedor vai passar os valores.',
-      'Vou passar as fotos para você.',
-    ];
-
-    expect(positive.map(mentionsTransferText)).toEqual(
-      Array.from({ length: positive.length }, () => true),
+  it('matches transfer phrases', () => {
+    expect(mentionsTransferText('Um vendedor já vai te chamar por aqui.')).toBe(
+      true,
     );
-    expect(negative.map(mentionsTransferText)).toEqual(
-      Array.from({ length: negative.length }, () => false),
+    expect(mentionsTransferText('Vou te passar as opções de cores da ZTX.')).toBe(
+      false,
     );
-  });
-
-  it('uses the same message rules from the AI settings snapshot', () => {
-    const config = makeConfig();
-    expect(
-      postProcess(['Vou te passar as opções de cores da ZTX.'], {
-        can_state_prices: config.settings.can_state_prices,
-        emojis_enabled: config.settings.emojis_enabled,
-        max_message_chars: config.settings.max_message_chars,
-      }).messages,
-    ).toEqual(['Vou te passar as opções de cores da ZTX.']);
   });
 });

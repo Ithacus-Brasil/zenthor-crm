@@ -13,4 +13,5 @@ export * from './pricing.js';
 export * from './prompt.js';
 export * from './provider.js';
 export * from './runner.js';
+export * from './slots.js';
 export * from './tools.js';

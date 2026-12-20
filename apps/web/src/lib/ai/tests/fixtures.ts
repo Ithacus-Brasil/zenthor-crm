@@ -56,6 +56,7 @@ export function makeAgentConfig(
       updated_at: '2026-12-14T12:00:00.000Z',
     })),
     upcomingHolidays: [],
+    sellerFirstNames: [],
   };
 }
 
@@ -84,6 +85,9 @@ export function makeTurnResult(
     toolCalls: [],
     handoff: null,
     dropped: [],
+    slots: null,
+    contact: makeContact(),
+    violations: [],
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
     model: 'gpt-4.1-mini',
     latencyMs: 0,
@@ -96,5 +100,15 @@ export function makeTurnResult(
 }
 
 export function makeContact() {
-  return { name: null, city: null, modelInterest: null };
+  return {
+    name: null,
+    city: null,
+    modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  };
 }

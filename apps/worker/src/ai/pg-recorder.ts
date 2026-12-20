@@ -90,6 +90,8 @@ export class PgTurnRecorder {
       {
         messages: turn.messages,
         dropped: turn.dropped,
+        slots: turn.slots,
+        violations: turn.violations,
       },
       JSON.stringify(turn.toolCalls),
       turn.handoff,

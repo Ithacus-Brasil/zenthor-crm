@@ -13,8 +13,8 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     storeResult,
     openingHoursResult,
     holidaysResult,
+    profilesResult,
     productsResult,
-    savedFilesResult,
   ] = await Promise.all([
     supabase.from('ai_settings').select('*').eq('id', 1).single(),
     supabase.from('ai_rules').select('*').order('position'),
@@ -22,6 +22,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     supabase.from('store_settings').select('*').single(),
     supabase.from('opening_hours').select('*').order('weekday'),
     supabase.from('holidays').select('*').order('date'),
+    supabase.from('profiles').select('full_name').eq('active', true),
     supabase
       .from('products')
       .select('*')
@@ -30,11 +31,6 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
       .order('brand')
       .order('model')
       .order('version'),
-    supabase
-      .from('saved_files')
-      .select('id')
-      .eq('category', 'catalog')
-      .eq('ai_can_send', true),
   ]);
 
   if (
@@ -46,8 +42,8 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     !storeResult.data ||
     openingHoursResult.error ||
     holidaysResult.error ||
+    profilesResult.error ||
     productsResult.error ||
-    savedFilesResult.error
   ) {
     throw new Error('Could not load AI test chat data.');
   }
@@ -96,6 +92,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     store: storeResult.data,
     openingHours: openingHoursResult.data,
     holidays: holidaysResult.data,
+    sellerFirstNames: profilesResult.data.map(({ full_name }) => full_name),
   });
   const photoCounts = buildPhotoCounts(media);
 
@@ -103,6 +100,5 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     config,
     inventory: toInventoryItems(products, variants),
     photoCounts,
-    catalogFileIds: savedFilesResult.data.map(({ id }) => id),
   };
 }

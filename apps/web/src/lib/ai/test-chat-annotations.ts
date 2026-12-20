@@ -54,20 +54,56 @@ export function buildTestAnnotations(
       const isVisitCity = config.settings.visit_cities.some(
         (city) => city.trim().toLocaleLowerCase('pt-BR') === normalizedCity,
       );
-      if (!isVisitCity) {
+      if (!isVisitCity && result.contact.inGoiania !== true) {
         annotation += copy.outsideCitySuffix.replace(
           '{cities}',
           config.settings.visit_cities.join(' e '),
         );
       }
       annotations.push(annotation);
-    } else {
+    } else if (event.field === 'modelInterest') {
       annotations.push(copy.modelInterest.replace('{label}', event.value));
+    } else if (event.field === 'inGoiania') {
+      annotations.push(
+        copy.inGoiania.replace(
+          '{value}',
+          event.value ? copy.inGoianiaValues.yes : copy.inGoianiaValues.no,
+        ),
+      );
+    } else if (event.field === 'purchaseType') {
+      annotations.push(
+        copy.purchaseType.replace(
+          '{value}',
+          copy.purchaseTypeLabels[event.value],
+        ),
+      );
+    } else if (event.field === 'paymentInterest') {
+      annotations.push(
+        copy.paymentInterest.replace(
+          '{value}',
+          event.value
+            .map((value) => copy.paymentInterestLabels[value])
+            .join(', '),
+        ),
+      );
+    } else if (event.field === 'colorInterest') {
+      annotations.push(
+        copy.colorInterest.replace('{value}', event.value),
+      );
+    } else if (event.field === 'usage') {
+      annotations.push(
+        copy.usage.replace('{value}', copy.usageLabels[event.value]),
+      );
+    } else if (event.field === 'dailyDistanceKm') {
+      annotations.push(
+        copy.dailyDistanceKm.replace('{value}', String(event.value)),
+      );
     }
   }
 
+  const hasLineup = events.some((event) => event.kind === 'lineup');
   for (const event of events) {
-    if (event.kind !== 'photos') continue;
+    if (event.kind !== 'photos' || hasLineup) continue;
     annotations.push(
       copy.photos
         .replace('{label}', event.label)
@@ -77,7 +113,8 @@ export function buildTestAnnotations(
   }
 
   for (const event of events) {
-    if (event.kind === 'catalog') annotations.push(copy.catalog);
+    if (event.kind !== 'lineup') continue;
+    annotations.push(copy.lineup.replace('{sent}', String(event.sent)));
   }
 
   for (const event of events) {

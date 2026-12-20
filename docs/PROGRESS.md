@@ -41,6 +41,7 @@ _Last updated: 19/12/2026_
 - T8.3 — Admin-only simulated AI test chat, simulation annotations, and paginated AI turn/usage logs complete; live worker wiring was completed in T8.4.
 - T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring was completed in T8.4.
 - T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
+- AI rework PR 2 — Structured qualification slots, validated one-retry replies, lineup photos, and turn-level reply diagnostics.
 - T9.1 — Live saved lists with owner/share permissions, filter editing, exact contact counts, pagination, CSV export, and pgTAP coverage complete.
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.
 - T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.

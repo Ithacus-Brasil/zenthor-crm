@@ -13,7 +13,7 @@ export type ContactQueryFilters = ContactFilters & {
 };
 
 const contactFields =
-  'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,is_demo,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,contact_tags(tag_id)';
+  'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,is_demo,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,in_goiania,purchase_type,payment_interest,color_interest,usage,daily_distance_km,contact_tags(tag_id)';
 
 export function buildContactsQuery(
   supabase: SupabaseClient<Database>,
@@ -23,7 +23,7 @@ export function buildContactsQuery(
     ? supabase
         .from('contacts')
         .select(
-          'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,is_demo,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,contact_tags_filter:contact_tags!inner(tag_id),contact_tags(tag_id)',
+          'id,name,phone_e164,city,stage_id,stage_entered_at,assignee_kind,assignee_user_id,source_type,source_detail_id,model_interest_id,lost_reason_id,lost_at,opt_out,status,is_demo,notes,last_inbound_at,last_outbound_at,created_at,updated_at,anonymized_at,in_goiania,purchase_type,payment_interest,color_interest,usage,daily_distance_km,contact_tags_filter:contact_tags!inner(tag_id),contact_tags(tag_id)',
           { count: 'exact' },
         )
         .eq('contact_tags_filter.tag_id', filters.etiqueta)

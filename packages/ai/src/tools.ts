@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import type {
+  ContactUpdate,
   AgentConfig,
   ContactSnapshot,
   InventoryItem,
 } from './config-snapshot.js';
 import { offerableInventory } from './inventory.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
+import { resolveModel } from './slots.js';
 
 export interface AgentEnvironment {
   getInventory(): Promise<InventoryItem[]>;
@@ -14,12 +16,10 @@ export interface AgentEnvironment {
     variantId: string | null;
     max: number;
   }): Promise<{ sent: number } | { error: string }>;
-  sendCatalog(): Promise<{ sent: number } | { error: string }>;
-  updateContact(p: {
-    name?: string;
-    city?: string;
-    modelInterestProductId?: string;
-  }): Promise<ContactSnapshot | { error: string }>;
+  recordLineup?(sent: number): void;
+  updateContact(
+    update: ContactUpdate,
+  ): Promise<ContactSnapshot | { error: string }>;
   scheduleVisit(p: {
     startsAt: string;
     productId: string | null;
@@ -41,6 +41,7 @@ export type HandoffRequest = {
     | 'tool'
     | 'forced_transfer_text'
     | 'forced_price'
+    | 'forced_invalid_reply'
     | 'forced_qualified'
     | 'visit_scheduled';
 };
@@ -48,7 +49,6 @@ export type HandoffRequest = {
 export type ToolExecution = {
   result: unknown;
   handoff?: HandoffRequest;
-  contact?: ContactSnapshot;
   refreshInventory?: boolean;
 };
 
@@ -62,14 +62,7 @@ const schemas = {
       max: z.number().int().min(1).max(5),
     })
     .strict(),
-  send_catalog: z.object({}).strict(),
-  update_contact: z
-    .object({
-      name: nullableString,
-      city: nullableString,
-      model_interest: nullableString,
-    })
-    .strict(),
+  send_lineup: z.object({}).strict(),
   schedule_visit: z
     .object({
       starts_at: z.string().datetime({ offset: true }),
@@ -98,12 +91,6 @@ const modelDescription =
   'Nome do modelo exatamente como aparece em "Estoque disponível".';
 const colorDescription =
   'Cor exatamente como aparece em "Estoque disponível", ou null para todas.';
-const unchangedContactValues = new Set([
-  '',
-  'nao informado',
-  'nao informada',
-  'desconhecido',
-]);
 const objectSchema = (
   properties: Record<string, unknown>,
   required: string[],
@@ -138,22 +125,10 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     ),
   },
   {
-    name: 'send_catalog',
-    description: 'Envia o catálogo da loja quando o cliente pedir o catálogo.',
-    parameters: objectSchema({}, []),
-  },
-  {
-    name: 'update_contact',
+    name: 'send_lineup',
     description:
-      'Salva nome, cidade ou modelo de interesse informados pelo cliente.',
-    parameters: objectSchema(
-      {
-        name: stringOrNull,
-        city: stringOrNull,
-        model_interest: { ...stringOrNull, description: modelDescription },
-      },
-      ['name', 'city', 'model_interest'],
-    ),
+      'Envia uma foto de cada modelo disponível. Use quando o cliente pedir catálogo, quais modelos, fotos, ou mandar foto de uma moto perguntando se vocês têm.',
+    parameters: objectSchema({}, []),
   },
   {
     name: 'schedule_visit',
@@ -203,10 +178,70 @@ export const AGENT_RESPONSE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
     },
+    slots: {
+      type: 'object',
+      properties: {
+        name: stringOrNull,
+        city: stringOrNull,
+        model_interest: stringOrNull,
+        color: stringOrNull,
+        in_goiania: { type: ['boolean', 'null'] },
+        purchase_type: {
+          type: ['string', 'null'],
+          enum: ['own_use', 'resale', 'wholesale', 'rental', null],
+        },
+        payment_interest: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['pix', 'credit_card', 'financing', 'other'],
+          },
+        },
+        usage: {
+          type: ['string', 'null'],
+          enum: ['work', 'leisure', 'both', null],
+        },
+        daily_distance_km: { type: ['integer', 'null'] },
+      },
+      required: [
+        'name',
+        'city',
+        'model_interest',
+        'color',
+        'in_goiania',
+        'purchase_type',
+        'payment_interest',
+        'usage',
+        'daily_distance_km',
+      ],
+      additionalProperties: false,
+    },
   },
-  required: ['messages', 'notes'],
+  required: ['messages', 'notes', 'slots'],
   additionalProperties: false,
 };
+
+export const AGENT_RESPONSE_ZOD_SCHEMA = z
+  .object({
+    messages: z.array(z.string()),
+    notes: z.array(z.string()),
+    slots: z
+      .object({
+        name: z.string().nullable(),
+        city: z.string().nullable(),
+        model_interest: z.string().nullable(),
+        color: z.string().nullable(),
+        in_goiania: z.boolean().nullable(),
+        purchase_type: z.enum(['own_use', 'resale', 'wholesale', 'rental']).nullable(),
+        payment_interest: z.array(
+          z.enum(['pix', 'credit_card', 'financing', 'other']),
+        ),
+        usage: z.enum(['work', 'leisure', 'both']).nullable(),
+        daily_distance_km: z.number().int().nullable(),
+      })
+      .strict(),
+  })
+  .strict();
 
 function parseArguments(
   call: ToolCall,
@@ -234,97 +269,6 @@ function normalizeSearchText(value: string): string {
     .trim();
 }
 
-function modelName(product: InventoryItem): string {
-  const brand = normalizeSearchText(product.brand);
-  const label = normalizeSearchText(product.label);
-  return brand && label.startsWith(`${brand} `)
-    ? label.slice(brand.length + 1)
-    : label;
-}
-
-function customerMentionedModel(
-  product: InventoryItem,
-  customerTexts: string[],
-  inventory: InventoryItem[],
-): boolean {
-  const name = modelName(product);
-  const firstToken = name.split(' ')[0];
-  if (!name || !firstToken) return false;
-
-  const escape = (value: string) =>
-    value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const phrasePattern = new RegExp(
-    `(?<![\\p{L}\\d])${escape(name)}(?![\\p{L}\\d])`,
-    'u',
-  );
-  const tokenPattern = new RegExp(
-    `(?<![\\p{L}\\d])${escape(firstToken)}(?![\\p{L}\\d])`,
-    'u',
-  );
-  const firstTokenIsUnique = inventory.every(
-    (item) =>
-      item.productId === product.productId ||
-      modelName(item).split(' ')[0] !== firstToken,
-  );
-
-  return customerTexts.some((text) => {
-    const normalized = normalizeSearchText(text);
-    return (
-      phrasePattern.test(normalized) ||
-      (firstTokenIsUnique && tokenPattern.test(normalized))
-    );
-  });
-}
-
-function contactField(
-  value: string | null,
-  maxLength: number,
-): string | undefined {
-  if (value === null) return undefined;
-  const trimmed = value.trim();
-  if (unchangedContactValues.has(normalizeSearchText(trimmed))) {
-    return undefined;
-  }
-  return trimmed.slice(0, maxLength) || undefined;
-}
-
-function resolveModel(
-  value: string,
-  inventory: InventoryItem[],
-): InventoryItem | { error: 'out_of_stock' } | null {
-  const search = normalizeSearchText(value);
-  if (!search) return null;
-
-  const exact = inventory.filter(
-    (item) => normalizeSearchText(item.label) === search,
-  );
-  if (exact.length === 1) {
-    const product = exact[0]!;
-    return offerableInventory([product]).length > 0
-      ? product
-      : { error: 'out_of_stock' };
-  }
-  if (exact.length > 1) return null;
-
-  const offerable = offerableInventory(inventory);
-  const withoutBrand = offerable.filter((item) => {
-    const brand = normalizeSearchText(item.brand);
-    const label = normalizeSearchText(item.label);
-    return (
-      brand !== '' &&
-      label.startsWith(`${brand} `) &&
-      label.slice(brand.length + 1) === search
-    );
-  });
-  if (withoutBrand.length === 1) return withoutBrand[0]!;
-  if (withoutBrand.length > 1) return null;
-
-  const containing = offerable.filter((item) =>
-    normalizeSearchText(item.label).includes(search),
-  );
-  return containing.length === 1 ? containing[0]! : null;
-}
-
 function isToolError(
   value: { sent: number } | { error: string },
 ): value is { error: string } {
@@ -336,8 +280,17 @@ export async function executeToolCall(
   environment: AgentEnvironment,
   config: AgentConfig,
   inventory: InventoryItem[],
-  customerTexts: string[] = [],
-  contact: ContactSnapshot = { name: null, city: null, modelInterest: null },
+  contact: ContactSnapshot = {
+    name: null,
+    city: null,
+    modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  },
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
   if (!parsed.success) return { result: { error: 'invalid_arguments' } };
@@ -401,53 +354,43 @@ export async function executeToolCall(
         refreshInventory: !isToolError(result),
       };
     }
-    case 'send_catalog': {
-      return { result: await environment.sendCatalog() };
-    }
-    case 'update_contact': {
-      const args = parsed.data as z.infer<typeof schemas.update_contact>;
-      let modelInterest: InventoryItem | null = null;
-      if (args.model_interest !== null) {
-        const resolution = resolveModel(args.model_interest, inventory);
-        if (!resolution) return { result: { error: 'unknown_product' } };
-        if ('error' in resolution) return { result: resolution };
-        modelInterest = resolution;
+    case 'send_lineup': {
+      const offerable = offerableInventory(inventory);
+      if (offerable.length === 0) {
+        return { result: { error: 'no_models' } };
       }
-      const modelNotSaid =
-        modelInterest !== null &&
-        !customerMentionedModel(modelInterest, customerTexts, inventory);
-      const update: {
-        name?: string;
-        city?: string;
-        modelInterestProductId?: string;
-      } = {};
-      const name = contactField(args.name, 80);
-      const city = contactField(args.city, 60);
-      if (name !== undefined) update.name = name;
-      if (city !== undefined) update.city = city;
-      if (modelInterest && !modelNotSaid) {
-        update.modelInterestProductId = modelInterest.productId;
+      const models: string[] = [];
+      let sent = 0;
+      for (const item of offerable) {
+        const result = await environment.sendProductPhotos({
+          productId: item.productId,
+          variantId: null,
+          max: 1,
+        });
+        if (isToolError(result) || result.sent === 0) continue;
+        sent += result.sent;
+        models.push(item.label);
       }
-      const result = await environment.updateContact(update);
-      if (modelNotSaid) {
-        return 'error' in result
-          ? { result: { error: 'not_said_by_customer' } }
-          : { result: { error: 'not_said_by_customer' }, contact: result };
-      }
-      return 'error' in result ? { result } : { result, contact: result };
+      if (sent > 0) environment.recordLineup?.(sent);
+      return {
+        result: { sent, models },
+        ...(sent > 0 ? { refreshInventory: true } : {}),
+      };
     }
     case 'schedule_visit': {
       const args = parsed.data as z.infer<typeof schemas.schedule_visit>;
-      if (!contact.city?.trim()) {
-        return { result: { error: 'city_unknown' } };
-      }
-      const city = normalizeSearchText(contact.city);
-      if (
-        !config.settings.visit_cities.some(
-          (visitCity) => normalizeSearchText(visitCity) === city,
-        )
-      ) {
-        return { result: { error: 'other_city' } };
+      if (contact.inGoiania !== true) {
+        if (!contact.city?.trim()) {
+          return { result: { error: 'city_unknown' } };
+        }
+        const city = normalizeSearchText(contact.city);
+        if (
+          !config.settings.visit_cities.some(
+            (visitCity) => normalizeSearchText(visitCity) === city,
+          )
+        ) {
+          return { result: { error: 'other_city' } };
+        }
       }
       let product: InventoryItem | null = null;
       if (args.model !== null) {

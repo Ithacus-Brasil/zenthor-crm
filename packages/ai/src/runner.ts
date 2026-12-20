@@ -2,19 +2,26 @@ import type {
   ContactSnapshot,
   AgentConfig,
   HistoryMessage,
+  ReplySlots,
 } from './config-snapshot.js';
 import { AiNotAllowedError } from './guarded-llm.js';
 import type { CallContext, GuardedLlm } from './guarded-llm.js';
 import type { ChatMessage, ChatResult, TokenUsage } from './provider.js';
 import {
   AGENT_RESPONSE_SCHEMA,
+  AGENT_RESPONSE_ZOD_SCHEMA,
   executeToolCall,
   TOOL_DEFINITIONS,
 } from './tools.js';
 import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
-import { postProcess, type PostProcessResult } from './post-process.js';
+import {
+  checkReply,
+  type ReplyCheckResult,
+  type ReplyViolationCode,
+} from './post-process.js';
+import { applySlots } from './slots.js';
 
 const MAX_ROUNDS = 5;
 
@@ -29,7 +36,10 @@ export type TurnResult = {
   notes: string[];
   toolCalls: RecordedToolCall[];
   handoff: HandoffRequest | null;
-  dropped: PostProcessResult['dropped'];
+  dropped: ReplyCheckResult['dropped'];
+  slots: ReplySlots | null;
+  contact: ContactSnapshot;
+  violations: { attempt: 1 | 2; codes: ReplyViolationCode[] }[];
   usage: TokenUsage;
   model: string;
   latencyMs: number;
@@ -70,9 +80,7 @@ function addUsage(target: TokenUsage, source: TokenUsage): void {
   target.outputTokens += source.outputTokens;
 }
 
-function responseMessages(
-  content: string | null,
-): { messages: string[]; notes: string[] } | null {
+function responseData(content: string | null) {
   if (content === null) return null;
   let value: unknown;
   try {
@@ -80,19 +88,8 @@ function responseMessages(
   } catch {
     return null;
   }
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('messages' in value) ||
-    !Array.isArray(value.messages) ||
-    !value.messages.every((message) => typeof message === 'string') ||
-    !('notes' in value) ||
-    !Array.isArray(value.notes) ||
-    !value.notes.every((note) => typeof note === 'string')
-  ) {
-    return null;
-  }
-  return { messages: value.messages, notes: value.notes };
+  const parsed = AGENT_RESPONSE_ZOD_SCHEMA.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function buildTurnResult(
@@ -107,7 +104,10 @@ function buildTurnResult(
   error: string | null,
   systemPrompt: string,
   inputMessages: ChatMessage[],
-  dropped: PostProcessResult['dropped'],
+  dropped: ReplyCheckResult['dropped'],
+  slots: ReplySlots | null,
+  contact: ContactSnapshot,
+  violations: TurnResult['violations'],
 ): TurnResult {
   return {
     messages,
@@ -115,6 +115,9 @@ function buildTurnResult(
     toolCalls,
     handoff,
     dropped,
+    slots,
+    contact,
+    violations,
     usage,
     model,
     latencyMs,
@@ -137,7 +140,16 @@ export async function runAgentTurn({
 }: RunAgentTurnInput): Promise<TurnResult> {
   let inventory = await env.getInventory();
   let contact = initialContact;
-  let systemPrompt = buildSystemPrompt(config, inventory, contact, now);
+  const introduced = history.some(
+    (message) => message.direction === 'out' && message.senderKind === 'ai',
+  );
+  let systemPrompt = buildSystemPrompt(
+    config,
+    inventory,
+    contact,
+    now,
+    introduced,
+  );
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
     ...buildConversationMessages(history),
@@ -150,8 +162,14 @@ export async function runAgentTurn({
   let latencyMs = 0;
   let error: string | null = null;
   let invalidOutputRetried = false;
+  let replyAttempt = 0;
   let finalMessages: string[] = [];
   let finalNotes: string[] = [];
+  let finalCheck: ReplyCheckResult | null = null;
+  let slots: ReplySlots | null = null;
+  let invalidReplyFallback = false;
+  let priceFallback = false;
+  const violations: TurnResult['violations'] = [];
   const customerTexts = history.flatMap((message) =>
     message.direction === 'in'
       ? [message.body, message.caption, message.transcript].filter(
@@ -200,7 +218,6 @@ export async function runAgentTurn({
           env,
           config,
           inventory,
-          customerTexts,
           contact,
         );
         recordedToolCalls.push({
@@ -209,7 +226,6 @@ export async function runAgentTurn({
           result: execution.result,
         });
         if (execution.handoff) handoff = execution.handoff;
-        if (execution.contact) contact = execution.contact;
         if (execution.refreshInventory) {
           inventory = await env.getInventory();
         }
@@ -219,12 +235,18 @@ export async function runAgentTurn({
           content: JSON.stringify(execution.result),
         });
       }
-      systemPrompt = buildSystemPrompt(config, inventory, contact, now);
+      systemPrompt = buildSystemPrompt(
+        config,
+        inventory,
+        contact,
+        now,
+        introduced,
+      );
       messages[0] = { role: 'system', content: systemPrompt };
       continue;
     }
 
-    const decoded = responseMessages(result.content);
+    const decoded = responseData(result.content);
     if (decoded === null) {
       if (!invalidOutputRetried) {
         if (isLastRound) {
@@ -246,16 +268,85 @@ export async function runAgentTurn({
       .slice(0, 3)
       .map((note) => note.trim().slice(0, 120).trim())
       .filter(Boolean);
+    slots = decoded.slots;
+
+    const checked = checkReply(decoded.messages, {
+      can_state_prices: config.settings.can_state_prices,
+      max_message_chars: config.settings.max_message_chars,
+      sellerFirstNames: config.sellerFirstNames,
+      contactName: contact.name,
+    });
+    finalCheck = checked;
+    if (checked.violations.length === 0) {
+      finalMessages = checked.messages;
+      break;
+    }
+
+    replyAttempt += 1;
+    violations.push({
+      attempt: Math.min(replyAttempt, 2) as 1 | 2,
+      codes: checked.violations,
+    });
+    if (replyAttempt === 1 && !isLastRound) {
+      messages.push({
+        role: 'assistant',
+        content: result.content,
+      });
+      const corrections: Record<ReplyViolationCode, string> = {
+        too_many_messages: 'use no máximo 3 mensagens curtas',
+        too_many_questions: 'só uma mensagem pode ter pergunta',
+        waiting_phrase: 'não use frases de espera',
+        price:
+          'não informe preço, valor de parcela, número de parcelas nem faixa de valor',
+        financing: 'não ofereça financiamento',
+        loan: 'não fale de consignado, empréstimo ou crédito',
+        seller_name: 'não diga o nome de vendedores',
+        empty: 'não envie mensagens vazias',
+      };
+      messages.push({
+        role: 'user',
+        content: `Reescreva a resposta corrigindo: ${checked.violations
+          .map((code) => corrections[code])
+          .join('; ')}. Responda no mesmo formato JSON.`,
+      });
+      continue;
+    }
+
+    if (checked.violations.every((code) => code === 'price')) {
+      finalMessages = checked.messages.slice(0, 3);
+      priceFallback = true;
+    } else {
+      finalMessages = [];
+      invalidReplyFallback = true;
+    }
     break;
   }
 
-  const processed = postProcess(finalMessages, {
-    can_state_prices: config.settings.can_state_prices,
-    emojis_enabled: config.settings.emojis_enabled,
-    max_message_chars: config.settings.max_message_chars,
-  });
+  if (slots !== null) {
+    const update = applySlots(slots, {
+      contact,
+      inventory,
+      customerTexts,
+    });
+    let result: unknown = { skipped: 'no_changes' };
+    if (Object.keys(update).length > 0) {
+      const updatedContact = await env.updateContact(update);
+      result = updatedContact;
+      if (!('error' in updatedContact)) contact = updatedContact;
+    }
+    recordedToolCalls.push({ name: 'slots', arguments: slots, result });
+  }
 
-  if (processed.mentionsTransfer) {
+  if (invalidReplyFallback) {
+    handoff = {
+      reason: 'cannot_answer',
+      qualificationComplete:
+        contact.name !== null &&
+        contact.city !== null &&
+        contact.modelInterest !== null,
+      source: 'forced_invalid_reply',
+    };
+  } else if (finalCheck?.mentionsTransfer) {
     if (!handoff) {
       handoff = {
         reason: 'other',
@@ -267,7 +358,7 @@ export async function runAgentTurn({
       };
     }
   } else if (
-    processed.priceBlocked &&
+    priceFallback &&
     config.settings.handoff_on_price_question
   ) {
     if (!handoff) {
@@ -297,7 +388,7 @@ export async function runAgentTurn({
   }
 
   return buildTurnResult(
-    processed.messages,
+    finalMessages,
     finalNotes,
     recordedToolCalls,
     handoff,
@@ -308,6 +399,9 @@ export async function runAgentTurn({
     error,
     systemPrompt,
     inputMessages,
-    processed.dropped,
+    finalCheck?.dropped ?? [],
+    slots,
+    contact,
+    violations,
   );
 }
