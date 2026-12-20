@@ -24,6 +24,7 @@ const options = {
   contactId: '00000000-0000-4000-8000-000000000005',
   inventory,
   contact: {
+    status: 'lead' as const,
     name: null,
     city: null,
     modelInterest: null,
@@ -114,6 +115,7 @@ describe('createLiveEnvironment', () => {
           ? {
               rows: [
                 {
+                  status: 'lead',
                   name: 'Ana',
                   city: 'Goiânia',
                   model_interest_id: productId,
@@ -144,6 +146,7 @@ describe('createLiveEnvironment', () => {
         dailyDistanceKm: 24,
       }),
     ).resolves.toEqual({
+      status: 'lead',
       name: 'Ana',
       city: 'Goiânia',
       modelInterest: { productId, label: 'Zenthor ZTX' },

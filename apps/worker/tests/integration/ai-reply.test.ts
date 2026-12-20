@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { ScriptedLlmProvider, fakeTranscription } from '@zenthor/ai';
+import {
+  ScriptedLlmProvider,
+  fakeTranscription,
+  handoffClosingMessage,
+} from '@zenthor/ai';
 import type {
   ChatRequest,
   ChatResult,
@@ -17,8 +21,10 @@ import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InboundProcessor } from '../../src/inbound/processor.js';
 import { parseConfig } from '../../src/config.js';
+import { loadAgentInputs } from '../../src/ai/agent-data.js';
 import {
   createAiReplyHandler,
+  handoffNotificationTimes,
   replyClientId,
 } from '../../src/jobs/ai-reply.js';
 import type { InboundMessage } from '../../src/channel/types.js';
@@ -898,7 +904,10 @@ describe('ai.reply worker integration', () => {
         daily_distance_km: 24,
       },
       violations: [],
-      messages: ['Obrigada, Ana.'],
+      messages: [
+        'Obrigada, Ana.',
+        'Nosso time te chama assim que a loja abrir.',
+      ],
     });
 
     const { rows: activities } = await pool.query<{
@@ -1337,6 +1346,17 @@ describe('ai.reply worker integration', () => {
     const messageId = await createInboundMessage(conversation.conversationId, {
       body: 'Quero marcar uma visita.',
     });
+    const runAt = new Date('2026-12-14T13:00:00.000Z');
+    const agentInputs = await loadAgentInputs(pool, runAt);
+    const handoffTimes = handoffNotificationTimes(
+      runAt,
+      agentInputs.config,
+      false,
+    );
+    const closingMessage = handoffClosingMessage(
+      'visit_scheduled',
+      handoffTimes.notifyAt.getTime() === runAt.getTime(),
+    );
     const visitTime = await createVisitTime();
     const provider = scriptedProvider(
       toolResult('schedule_visit', {
@@ -1350,7 +1370,10 @@ describe('ai.reply worker integration', () => {
 
     await expect(
       invokeReply(
-        createAiReplyHandler({ createProvider: () => provider }),
+        createAiReplyHandler({
+          createProvider: () => provider,
+          now: () => runAt,
+        }),
         makeJob(conversation.conversationId, messageId),
       ),
     ).resolves.toBeUndefined();
@@ -1381,15 +1404,27 @@ describe('ai.reply worker integration', () => {
     );
     expect(handoff[0]?.ai_paused).toBe(true);
     expect(handoff[0]?.handoff_at).not.toBeNull();
-    const { rows: aiMessages } = await pool.query<{ body: string }>(
-      `select body
+    const { rows: aiMessages } = await pool.query<{
+      body: string;
+      client_id: string;
+    }>(
+      `select body, client_id
        from public.messages
        where conversation_id = $1
          and direction = 'out'
          and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(aiMessages).toHaveLength(1);
+    expect(aiMessages).toEqual(
+      closingMessage
+        ? [
+            {
+              body: closingMessage,
+              client_id: replyClientId(messageId, 'handoff'),
+            },
+          ]
+        : [],
+    );
   });
 
   it('processes an explicit handoff without moving the contact to ai_handling', async () => {
@@ -1397,24 +1432,40 @@ describe('ai.reply worker integration', () => {
     const messageId = await createInboundMessage(conversation.conversationId, {
       body: 'Quero falar com uma pessoa.',
     });
+    const runAt = new Date('2026-12-14T13:00:00.000Z');
+    const agentInputs = await loadAgentInputs(pool, runAt);
+    const handoffTimes = handoffNotificationTimes(
+      runAt,
+      agentInputs.config,
+      false,
+    );
     const provider = scriptedProvider(
       toolResult('handoff', {
         reason: 'human_request',
         qualification_complete: false,
+        question: null,
       }),
       finalResult([]),
     );
     await invokeReply(
-      createAiReplyHandler({ createProvider: () => provider }),
+      createAiReplyHandler({
+        createProvider: () => provider,
+        now: () => runAt,
+      }),
       makeJob(conversation.conversationId, messageId),
     );
 
     const { rows } = await pool.query<{
       ai_paused: boolean;
       handoff_at: Date | null;
+      handoff_alert_at: Date | null;
+      handoff_question: string | null;
+      handoff_reason: string | null;
       system_kind: string | null;
     }>(
-      `select conversation.ai_paused, contact.handoff_at, stage.system_kind
+      `select conversation.ai_paused, contact.handoff_at,
+              contact.handoff_alert_at, contact.handoff_question,
+              contact.handoff_reason, stage.system_kind
        from public.conversations as conversation
        join public.contacts as contact on contact.id = conversation.contact_id
        left join public.pipeline_stages as stage on stage.id = contact.stage_id
@@ -1423,6 +1474,42 @@ describe('ai.reply worker integration', () => {
     );
     expect(rows[0]?.ai_paused).toBe(true);
     expect(rows[0]?.handoff_at).not.toBeNull();
+    expect(rows[0]?.handoff_alert_at).toEqual(handoffTimes.alertAt);
+    expect(rows[0]?.handoff_question).toBeNull();
+    expect(rows[0]?.handoff_reason).toBe('human_request');
     expect(rows[0]?.system_kind).not.toBe('ai_handling');
+
+    const { rows: closingMessages } = await pool.query<{
+      body: string;
+      client_id: string;
+      status: string;
+    }>(
+      `select body, client_id, status::text
+       from public.messages
+       where conversation_id = $1
+         and sender_kind = 'ai'
+         and direction = 'out'`,
+      [conversation.conversationId],
+    );
+    expect(closingMessages).toHaveLength(1);
+    expect(closingMessages[0]).toEqual(
+      expect.objectContaining({
+        body: expect.stringMatching(
+          /^Um dos nossos vendedores (já te chama aqui\.|te chama assim que a loja abrir\.)$/,
+        ),
+        client_id: replyClientId(messageId, 'handoff'),
+        status: 'queued',
+      }),
+    );
+    const { rows: notifications } = await pool.query<{
+      available_at: Date;
+    }>(
+      `select available_at
+       from public.notifications
+       where contact_id = $1
+         and type = 'handoff'`,
+      [conversation.contactId],
+    );
+    expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
   });
 });

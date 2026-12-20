@@ -4,7 +4,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../config.js';
-import { createAiReplyHandler } from './ai-reply.js';
+import { createAiReplyHandler, handoffNotificationTimes } from './ai-reply.js';
+import type { AgentConfig } from '@zenthor/ai';
 
 const databaseUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
@@ -38,6 +39,56 @@ const job = {
   attempts: 1,
   max_attempts: 5,
 };
+
+const handoffConfig = (handoff_alert_minutes = 10) =>
+  ({
+    openingHours: [1, 2, 3, 4, 5].map((weekday) => ({
+      weekday,
+      opens_at: '09:00',
+      closes_at: '18:00',
+      closed: false,
+    })),
+    upcomingHolidays: [],
+    settings: { handoff_alert_minutes },
+  }) as unknown as AgentConfig;
+
+describe('handoff notification timing', () => {
+  it('notifies immediately during opening hours', () => {
+    const now = new Date('2026-12-14T13:00:00.000Z');
+
+    expect(handoffNotificationTimes(now, handoffConfig(), false)).toEqual({
+      notifyAt: now,
+      alertAt: new Date('2026-12-14T13:10:00.000Z'),
+    });
+  });
+
+  it('defers notification and alert until opening after hours', () => {
+    const now = new Date('2026-12-14T21:00:00.000Z');
+
+    expect(handoffNotificationTimes(now, handoffConfig(), false)).toEqual({
+      notifyAt: new Date('2026-12-15T12:00:00.000Z'),
+      alertAt: new Date('2026-12-15T12:10:00.000Z'),
+    });
+  });
+
+  it('moves an alert that crosses closing to the next opening', () => {
+    const now = new Date('2026-12-14T20:50:00.000Z');
+
+    expect(handoffNotificationTimes(now, handoffConfig(20), false)).toEqual({
+      notifyAt: now,
+      alertAt: new Date('2026-12-15T12:00:00.000Z'),
+    });
+  });
+
+  it('does not schedule a response alert for workshop handoffs', () => {
+    const now = new Date('2026-12-14T13:00:00.000Z');
+
+    expect(handoffNotificationTimes(now, handoffConfig(), true)).toEqual({
+      notifyAt: now,
+      alertAt: null,
+    });
+  });
+});
 
 describe('ai.reply job handler', () => {
   it('warns once and does no database or provider work without an API key', async () => {

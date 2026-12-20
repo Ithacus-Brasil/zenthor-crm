@@ -195,6 +195,7 @@ export class AutomationScheduler {
     }
 
     if (!this.aborted) await this.processFollowUps();
+    if (!this.aborted) await this.processHandoffAlerts();
     if (!this.aborted) await this.processRecovery();
   }
 
@@ -243,6 +244,60 @@ export class AutomationScheduler {
           ? error
           : new Error('Follow-up processing failed'),
         'automation_follow_ups',
+      );
+    } finally {
+      if (client && this.activeClient === client) {
+        this.activeClient = null;
+        client.release();
+      }
+    }
+  }
+
+  private async processHandoffAlerts(): Promise<void> {
+    let client: PoolClient | null = null;
+
+    try {
+      client = await this.options.pool.connect();
+      if (this.aborted) {
+        client.release(new Error('Automation scheduler aborted'));
+        return;
+      }
+      this.activeClient = client;
+
+      await client.query('begin');
+      const result = await client.query<{ processed: number }>(
+        'select public.process_handoff_alerts($1) as processed',
+        [this.now()],
+      );
+      await client.query('commit');
+
+      const processed = Number(result.rows[0]?.processed ?? 0);
+      const fields = {
+        component: 'automation_scheduler',
+        handoffAlertsProcessed: processed,
+      };
+      this.options.logger.debug(fields, 'Handoff alert processing completed');
+      if (processed > 0) {
+        this.options.logger.info(fields, 'Handoff response alerts sent');
+      }
+    } catch (error) {
+      if (client && !this.aborted) {
+        await client.query('rollback').catch(() => undefined);
+      }
+      if (this.aborted) return;
+
+      this.options.logger.error(
+        {
+          component: 'automation_scheduler',
+          errorName: errorName(error),
+        },
+        'Handoff alert processing failed',
+      );
+      captureFinalJobFailure(
+        error instanceof Error
+          ? error
+          : new Error('Handoff alert processing failed'),
+        'automation_handoff_alerts',
       );
     } finally {
       if (client && this.activeClient === client) {

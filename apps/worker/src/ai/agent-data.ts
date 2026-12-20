@@ -48,6 +48,7 @@ type HistoryRow = {
 type ContactRow = {
   channel_id: string;
   contact_id: string;
+  status: ContactSnapshot['status'];
   name: string | null;
   city: string | null;
   model_interest_id: string | null;
@@ -161,7 +162,7 @@ export async function loadConversationInputs(
   config: Pick<WorkerConfig, 'SUPABASE_URL' | 'SUPABASE_SERVICE_ROLE_KEY'>,
 ): Promise<ConversationInputs> {
   const contactResult = await pool.query<ContactRow>(
-    `select conversation.channel_id, conversation.contact_id,
+    `select conversation.channel_id, conversation.contact_id, contact.status,
             contact.name, contact.city, contact.model_interest_id,
             contact.in_goiania, contact.purchase_type,
             contact.payment_interest, contact.color_interest,
@@ -219,6 +220,7 @@ export async function loadConversationInputs(
     channelId: contactRow.channel_id,
     contactId: contactRow.contact_id,
     contact: {
+      status: contactRow.status,
       name: contactRow.name,
       city: contactRow.city,
       modelInterest: interest
