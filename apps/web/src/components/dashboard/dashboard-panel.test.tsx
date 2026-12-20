@@ -95,6 +95,7 @@ const metrics: DashboardMetrics = {
       user_id: '00000000-0000-4000-8000-000000000301',
       name: 'Eduardo Ferreira',
       leads: 64,
+      qualified: 32,
       active_conversations: 16,
       visits: 18,
       sales: 5,
@@ -103,6 +104,7 @@ const metrics: DashboardMetrics = {
       user_id: '00000000-0000-4000-8000-000000000302',
       name: 'Luís Maurício',
       leads: 52,
+      qualified: 24,
       active_conversations: 12,
       visits: 15,
       sales: 4,
@@ -191,6 +193,30 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('DashboardPanel', () => {
+  it('uses qualified leads as the seller conversion denominator', () => {
+    const data = dashboardData({
+      sellers: [
+        {
+          ...metrics.sellers[0]!,
+          leads: 10,
+          qualified: 2,
+          sales: 1,
+        },
+      ],
+    });
+
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={data}
+      />,
+    );
+
+    const sellerRow = screen.getByRole('row', { name: /Eduardo Ferreira/ });
+    expect(within(sellerRow).getByText('50%')).toBeTruthy();
+  });
+
   it('renders KPI values, the forecast, and source and seller summaries', () => {
     render(
       <DashboardPanel
