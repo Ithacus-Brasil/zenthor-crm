@@ -96,13 +96,15 @@ select is(
 );
 
 select is(
-  (
-    select handoff_message
-    from public.ai_settings
-    where id = 1
-  ),
-  'Vou te passar para {seller_name}, da nossa equipe de vendas. Já já falam com você por aqui!',
-  'the handoff message uses the specified seed'
+  (select handoff_alert_minutes from public.ai_settings where id = 1),
+  10,
+  'handoff response alerts default to ten minutes'
+);
+
+select is(
+  (select workshop_user_id from public.ai_settings where id = 1),
+  null::uuid,
+  'workshop responsibility is unassigned by default'
 );
 
 select is(

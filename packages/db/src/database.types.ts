@@ -153,11 +153,8 @@ export type Database = {
           can_state_prices: boolean;
           emojis_enabled: boolean;
           enabled: boolean;
-          handoff_message: string;
+          handoff_alert_minutes: number;
           handoff_notes: string;
-          handoff_on_discount_request: boolean;
-          handoff_on_human_request: boolean;
-          handoff_on_price_question: boolean;
           handoff_on_qualified: boolean;
           handoff_on_visit_scheduled: boolean;
           id: number;
@@ -174,17 +171,15 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
           visit_cities: string[];
+          workshop_user_id: string | null;
         };
         ComputedFields: never;
         Insert: {
           can_state_prices?: boolean;
           emojis_enabled?: boolean;
           enabled?: boolean;
-          handoff_message?: string;
+          handoff_alert_minutes?: number;
           handoff_notes?: string;
-          handoff_on_discount_request?: boolean;
-          handoff_on_human_request?: boolean;
-          handoff_on_price_question?: boolean;
           handoff_on_qualified?: boolean;
           handoff_on_visit_scheduled?: boolean;
           id?: number;
@@ -201,16 +196,14 @@ export type Database = {
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];
+          workshop_user_id?: string | null;
         };
         Update: {
           can_state_prices?: boolean;
           emojis_enabled?: boolean;
           enabled?: boolean;
-          handoff_message?: string;
+          handoff_alert_minutes?: number;
           handoff_notes?: string;
-          handoff_on_discount_request?: boolean;
-          handoff_on_human_request?: boolean;
-          handoff_on_price_question?: boolean;
           handoff_on_qualified?: boolean;
           handoff_on_visit_scheduled?: boolean;
           id?: number;
@@ -227,11 +220,19 @@ export type Database = {
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];
+          workshop_user_id?: string | null;
         };
         Relationships: [
           {
             foreignKeyName: 'ai_settings_updated_by_fkey';
             columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ai_settings_workshop_user_id_fkey';
+            columns: ['workshop_user_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
@@ -790,7 +791,10 @@ export type Database = {
           daily_distance_km: number | null;
           first_inbound_at: string | null;
           first_response_at: string | null;
+          handoff_alert_at: string | null;
           handoff_at: string | null;
+          handoff_question: string | null;
+          handoff_reason: string | null;
           id: string;
           in_goiania: boolean | null;
           is_demo: boolean;
@@ -835,7 +839,10 @@ export type Database = {
           daily_distance_km?: number | null;
           first_inbound_at?: string | null;
           first_response_at?: string | null;
+          handoff_alert_at?: string | null;
           handoff_at?: string | null;
+          handoff_question?: string | null;
+          handoff_reason?: string | null;
           id?: string;
           in_goiania?: boolean | null;
           is_demo?: boolean;
@@ -879,7 +886,10 @@ export type Database = {
           daily_distance_km?: number | null;
           first_inbound_at?: string | null;
           first_response_at?: string | null;
+          handoff_alert_at?: string | null;
           handoff_at?: string | null;
+          handoff_question?: string | null;
+          handoff_reason?: string | null;
           id?: string;
           in_goiania?: boolean | null;
           is_demo?: boolean;
@@ -1461,6 +1471,7 @@ export type Database = {
       };
       notifications: {
         Row: {
+          available_at: string;
           body: string;
           contact_id: string | null;
           created_at: string;
@@ -1474,6 +1485,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          available_at?: string;
           body?: string;
           contact_id?: string | null;
           created_at?: string;
@@ -1486,6 +1498,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          available_at?: string;
           body?: string;
           contact_id?: string | null;
           created_at?: string;
@@ -2711,6 +2724,10 @@ export type Database = {
       };
       ai_visit_cities_valid: { Args: { p_cities: string[] }; Returns: boolean };
       anonymize_contact: { Args: { p_contact_id: string }; Returns: Json };
+      anonymize_contact_before_handoff_question: {
+        Args: { p_contact_id: string };
+        Returns: Json;
+      };
       apply_history_contacts: {
         Args: { p_channel_id: string; p_contacts: Json };
         Returns: number;
@@ -2918,16 +2935,17 @@ export type Database = {
       };
       handoff_contact: {
         Args: {
+          p_alert_at: string;
           p_conversation_id: string;
+          p_notify_at: string;
           p_qualification_complete: boolean;
+          p_question: string;
           p_reason: string;
-          p_transition_client_id: string;
         };
         Returns: {
           already_handed_off: boolean;
           seller_id: string;
           seller_name: string;
-          transition_message_id: string;
         }[];
       };
       has_demo_data: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -2959,7 +2977,10 @@ export type Database = {
           daily_distance_km: number | null;
           first_inbound_at: string | null;
           first_response_at: string | null;
+          handoff_alert_at: string | null;
           handoff_at: string | null;
+          handoff_question: string | null;
+          handoff_reason: string | null;
           id: string;
           in_goiania: boolean | null;
           is_demo: boolean;
@@ -3078,6 +3099,7 @@ export type Database = {
         Returns: Json;
       };
       process_follow_ups: { Args: { p_now?: string }; Returns: Json };
+      process_handoff_alerts: { Args: { p_now: string }; Returns: number };
       process_recovery: { Args: { p_now?: string }; Returns: Json };
       release_job: { Args: { p_id: string }; Returns: undefined };
       remove_demo_data: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -3263,7 +3285,9 @@ export type Database = {
         | 'task_due'
         | 'visit_today'
         | 'ai_budget'
-        | 'worker_down';
+        | 'worker_down'
+        | 'workshop'
+        | 'handoff_no_reply';
       pipeline_phase: 'presales' | 'sales';
       quick_reply_kind: 'quick_reply' | 'follow_up';
       sale_delivery_type: 'store_pickup' | 'home_delivery';
@@ -3522,6 +3546,8 @@ export const Constants = {
         'visit_today',
         'ai_budget',
         'worker_down',
+        'workshop',
+        'handoff_no_reply',
       ],
       pipeline_phase: ['presales', 'sales'],
       quick_reply_kind: ['quick_reply', 'follow_up'],

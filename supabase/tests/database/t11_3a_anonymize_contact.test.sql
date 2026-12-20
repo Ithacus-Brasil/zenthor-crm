@@ -635,6 +635,11 @@ select set_config(
   true
 );
 
+update public.contacts
+set handoff_reason = 'cannot_answer',
+    handoff_question = 'Qual é a cobertura?'
+where id = '00000000-0000-0000-0000-000000013021';
+
 select set_config(
   'test.t11_3a.result',
   public.anonymize_contact('00000000-0000-0000-0000-000000013021')::text,
@@ -653,6 +658,15 @@ select ok(
     '23514'
   ),
   'anonymized contact identity cannot be edited'
+);
+select ok(
+  pg_temp.t11_3a_sqlstate_is(
+    $$update public.contacts
+      set handoff_question = 'Qual é o preço?'
+      where id = '00000000-0000-0000-0000-000000013021'$$,
+    '23514'
+  ),
+  'anonymized handoff question cannot be restored'
 );
 select is(
   (current_setting('test.t11_3a.result')::jsonb ->> 'media_paths')::integer,
@@ -682,6 +696,7 @@ select ok(
       and color_interest is null
       and usage is null
       and daily_distance_km is null
+      and handoff_question is null
     from public.contacts
     where id = '00000000-0000-0000-0000-000000013021'
   ),

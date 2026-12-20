@@ -108,10 +108,8 @@ to stock columns in the allowlist. `stock_movements` is never copied.
 On/off columns protected from the staging value are
 `app_settings.automations_enabled`, `automation_messages.enabled`,
 `ai_settings.enabled`, `ai_settings.handoff_on_qualified`,
-`ai_settings.handoff_on_human_request`,
 `ai_settings.handoff_on_visit_scheduled`,
-`ai_settings.handoff_on_discount_request`,
-`ai_settings.handoff_on_price_question`, and `saved_files.ai_can_send`.
+and `saved_files.ai_can_send`.
 Existing target values are retained; newly inserted rows get `false`.
 `ai_settings.can_state_prices` (“IA informa preços”) is copied from staging
 as-is; it is currently off. FAQ and editable AI-rule `enabled` values are copied

@@ -310,8 +310,7 @@ where contact.id between
   and '00000000-0000-0000-0000-000000008524'::uuid;
 
 update public.ai_settings
-set visit_cities = array['Goiânia']::text[],
-    handoff_message = 'Oi, {name}. {seller_name} da {store_name}.'
+set visit_cities = array['Goiânia']::text[]
 where id = 1;
 
 update public.round_robin_state
@@ -677,7 +676,9 @@ select is(
       ),
       'human_request',
       false,
-      '00000000-0000-0000-0000-000000008701'
+      null,
+      null,
+      null
     ) as result
   ),
   '00000000-0000-0000-0000-000000008504'::uuid,
@@ -695,7 +696,9 @@ select is(
       ),
       'human_request',
       false,
-      '00000000-0000-0000-0000-000000008702'
+      null,
+      null,
+      null
     ) as result
   ),
   'Eduardo',
@@ -750,32 +753,15 @@ select is(
 
 select is(
   (
-    select message.body
+    select pg_catalog.count(*)::integer
     from public.messages as message
     join public.conversations as conversation
       on conversation.id = message.conversation_id
     where conversation.contact_id = '00000000-0000-0000-0000-000000008520'
       and message.sender_kind = 'ai'
-    order by message.created_at desc
-    limit 1
   ),
-  'Oi, Ana. Eduardo da Zenthor EV.',
-  'handoff renders the queued transition with test-chat placeholders'
-);
-
-select is(
-  (
-    select message.status
-    from public.messages as message
-    join public.conversations as conversation
-      on conversation.id = message.conversation_id
-    where conversation.contact_id = '00000000-0000-0000-0000-000000008520'
-      and message.sender_kind = 'ai'
-    order by message.created_at desc
-    limit 1
-  ),
-  'queued'::public.message_status,
-  'handoff queues the transition message'
+  0,
+  'handoff_contact does not insert an AI transition message'
 );
 
 select is(
@@ -838,7 +824,9 @@ select is(
       ),
       'other',
       true,
-      '00000000-0000-0000-0000-000000008703'
+      null,
+      null,
+      null
     ) as result
   ),
   true,
@@ -853,7 +841,7 @@ select is(
       on conversation.id = message.conversation_id
     where conversation.contact_id = '00000000-0000-0000-0000-000000008520'
   ),
-  2,
+  1,
   'idempotent handoff does not add messages'
 );
 
@@ -905,7 +893,9 @@ select is(
       ),
       'visit_scheduled',
       true,
-      '00000000-0000-0000-0000-000000008704'
+      null,
+      null,
+      null
     ) as result
   ),
   '00000000-0000-0000-0000-000000008504'::uuid,
@@ -964,7 +954,9 @@ select is(
       ),
       'other_city',
       false,
-      '00000000-0000-0000-0000-000000008705'
+      null,
+      null,
+      null
     ) as result
   ),
   null::uuid,
@@ -1034,7 +1026,9 @@ select is(
       ),
       'other_city',
       false,
-      '00000000-0000-0000-0000-000000008708'
+      null,
+      null,
+      null
     ) as result
   ),
   null::uuid,
@@ -1052,7 +1046,9 @@ select is(
       ),
       'other_city',
       false,
-      '00000000-0000-0000-0000-000000008709'
+      null,
+      null,
+      null
     ) as result
   ),
   'um vendedor',
@@ -1070,7 +1066,9 @@ select is(
       ),
       'other_city',
       false,
-      '00000000-0000-0000-0000-000000008710'
+      null,
+      null,
+      null
     ) as result
   ),
   true,
@@ -1085,7 +1083,7 @@ select is(
       on conversation.id = message.conversation_id
     where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
   ),
-  2,
+  1,
   'repeated unassigned handoff adds no messages'
 );
 
@@ -1125,7 +1123,9 @@ select is(
       ),
       'other_city',
       false,
-      '00000000-0000-0000-0000-000000008713'
+      null,
+      null,
+      null
     ) as result
   ),
   false,
@@ -1140,7 +1140,7 @@ select is(
       on conversation.id = message.conversation_id
     where conversation.contact_id = '00000000-0000-0000-0000-000000008519'
   ),
-  4,
+  2,
   'resumed unassigned handoff creates new messages'
 );
 
@@ -1172,9 +1172,9 @@ where id in (
   '00000000-0000-0000-0000-000000008504'
 );
 
-select is(
-  (
-    select result.transition_message_id
+select lives_ok(
+  $$
+    select *
     from public.handoff_contact(
       (
         select conversation.id
@@ -1183,11 +1183,12 @@ select is(
       ),
       'qualified',
       true,
-      '00000000-0000-0000-0000-000000008706'
-    ) as result
-  ),
-  null::uuid,
-  'opted-out contact does not receive a transition message'
+      null,
+      null,
+      null
+    )
+  $$,
+  'opted-out contact handoff is recorded without a transition message'
 );
 
 select is(
@@ -1203,9 +1204,9 @@ select is(
   'opted-out contact has no queued AI transition'
 );
 
-select is(
-  (
-    select result.transition_message_id
+select lives_ok(
+  $$
+    select *
     from public.handoff_contact(
       (
         select conversation.id
@@ -1214,35 +1215,574 @@ select is(
       ),
       'qualified',
       true,
-      '00000000-0000-0000-0000-000000008707'
-    ) as result
-  ),
-  null::uuid,
-  'non-sales inbox does not receive a transition message'
+      null,
+      null,
+      null
+    )
+  $$,
+  'non-sales handoff is recorded without a transition message'
 );
 
-insert into public.notifications (id, user_id, type, title, body)
+create temporary table handoff_reason_fixtures (
+  ordinal integer primary key,
+  contact_id uuid not null,
+  conversation_id uuid not null,
+  reason text not null,
+  question text
+) on commit drop;
+
+insert into handoff_reason_fixtures (
+  ordinal,
+  contact_id,
+  conversation_id,
+  reason,
+  question
+)
+select
+  reason.ordinality::integer,
+  (
+    '00000000-0000-4000-8000-'
+    || pg_catalog.lpad((8534 + reason.ordinality)::text, 12, '0')
+  )::uuid,
+  (
+    '00000000-0000-4000-8000-'
+    || pg_catalog.lpad((8634 + reason.ordinality)::text, 12, '0')
+  )::uuid,
+  reason.value,
+  case when reason.value = 'cannot_answer' then 'Qual é o prazo?' else null end
+from pg_catalog.unnest(array[
+  'price_question',
+  'human_request',
+  'negotiation',
+  'financing',
+  'resale',
+  'cannot_answer',
+  'other_city',
+  'qualified',
+  'visit_scheduled',
+  'other'
+]) with ordinality as reason(value, ordinality);
+
+insert into public.contacts (id, name, phone_e164, stage_id)
+select
+  fixture.contact_id,
+  'Handoff reason ' || fixture.reason,
+  '+551199000' || pg_catalog.lpad(fixture.ordinal::text, 4, '0'),
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+from handoff_reason_fixtures as fixture;
+
+insert into public.conversations (id, channel_id, contact_id)
+select
+  fixture.conversation_id,
+  (select id from public.channels order by created_at limit 1),
+  fixture.contact_id
+from handoff_reason_fixtures as fixture;
+
+do $$
+declare
+  fixture record;
+begin
+  for fixture in
+    select *
+    from handoff_reason_fixtures
+    order by ordinal
+  loop
+    perform public.handoff_contact(
+      fixture.conversation_id,
+      fixture.reason,
+      true,
+      fixture.question,
+      pg_catalog.now(),
+      null
+    );
+  end loop;
+end;
+$$;
+
+select results_eq(
+  $$
+    select contact.handoff_reason, contact.handoff_question
+    from public.contacts as contact
+    join handoff_reason_fixtures as fixture
+      on fixture.contact_id = contact.id
+    order by fixture.ordinal
+  $$,
+  $$
+    values
+      ('price_question'::text, null::text),
+      ('human_request'::text, null::text),
+      ('negotiation'::text, null::text),
+      ('financing'::text, null::text),
+      ('resale'::text, null::text),
+      ('cannot_answer'::text, 'Qual é o prazo?'::text),
+      ('other_city'::text, null::text),
+      ('qualified'::text, null::text),
+      ('visit_scheduled'::text, null::text),
+      ('other'::text, null::text)
+  $$,
+  'all sales handoff reasons persist and only cannot_answer stores a question'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$
+      select *
+      from public.handoff_contact(
+        '00000000-0000-4000-8000-000000008520',
+        'unknown_reason',
+        false,
+        null,
+        null,
+        null
+      )
+    $$,
+    '22023'
+  ),
+  'handoff_contact rejects reasons outside the fixed list'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$
+      select *
+      from public.handoff_contact(
+        '00000000-0000-4000-8000-000000008520',
+        'human_request',
+        false,
+        'unexpected question',
+        null,
+        null
+      )
+    $$,
+    '22023'
+  ),
+  'handoff_contact rejects questions for reasons other than cannot_answer'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$
+      update public.ai_settings
+      set workshop_user_id = '00000000-0000-0000-0000-000000008503'
+      where id = 1
+    $$,
+    '23514'
+  ),
+  'workshop responsibility rejects profiles without contacts.view_all'
+);
+
+update public.profiles
+set active = false
+where id = '00000000-0000-0000-0000-000000008502';
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$
+      update public.ai_settings
+      set workshop_user_id = '00000000-0000-0000-0000-000000008502'
+      where id = 1
+    $$,
+    '23514'
+  ),
+  'workshop responsibility rejects inactive profiles'
+);
+
+update public.profiles
+set active = true
+where id = '00000000-0000-0000-0000-000000008502';
+
+select set_config(
+  'test.t8_5.notify_at',
+  (pg_catalog.now() + interval '1 hour')::text,
+  true
+);
+
+update public.ai_settings
+set workshop_user_id = '00000000-0000-0000-0000-000000008502'
+where id = 1;
+
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  status,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  qualification_incomplete,
+  in_goiania,
+  purchase_type,
+  payment_interest,
+  color_interest,
+  usage,
+  daily_distance_km
+)
+values (
+  '00000000-0000-4000-8000-000000008525',
+  'Workshop Customer',
+  '+15550108525',
+  'customer',
+  (select id from public.pipeline_stages where system_kind = 'new_lead'),
+  'user',
+  '00000000-0000-0000-0000-000000008503',
+  true,
+  true,
+  'own_use',
+  array['pix'],
+  'Azul',
+  'work',
+  25
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000008625',
+  (select id from public.channels order by created_at limit 1),
+  '00000000-0000-4000-8000-000000008525'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000008625',
+      'workshop',
+      false,
+      null,
+      current_setting('test.t8_5.notify_at')::timestamptz,
+      current_setting('test.t8_5.notify_at')::timestamptz
+    )
+  $$,
+  'workshop handoff completes without assigning sales rotation'
+);
+
+select ok(
+  (
+    select contact.stage_id = (
+        select stage.id
+        from public.pipeline_stages as stage
+        where stage.system_kind = 'new_lead'
+      )
+      and contact.assignee_kind = 'user'::public.assignee_kind
+      and contact.assignee_user_id = '00000000-0000-0000-0000-000000008503'
+      and contact.qualification_incomplete
+      and contact.in_goiania
+      and contact.purchase_type = 'own_use'
+      and contact.payment_interest = array['pix']::text[]
+      and contact.color_interest = 'Azul'
+      and contact.usage = 'work'
+      and contact.daily_distance_km = 25
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000008525'
+  ),
+  'workshop handoff preserves sales assignment, stage, and qualification'
+);
+
+select ok(
+  (
+    select contact.handoff_reason = 'workshop'
+      and contact.handoff_at is not null
+      and contact.handoff_alert_at is null
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000008525'
+  )
+  and (
+    select conversation.ai_paused
+      and conversation.inbox = 'other'::public.inbox_kind
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000008625'
+  ),
+  'workshop handoff records its reason, pauses AI, routes to other, and has no alert'
+);
+
+select is(
+  (
+    select activity.payload ->> 'reason'
+    from public.activities as activity
+    where activity.contact_id = '00000000-0000-4000-8000-000000008525'
+      and activity.type = 'ai_handoff'
+  ),
+  'workshop',
+  'workshop activity records the workshop reason'
+);
+
+select ok(
+  (
+    select notification.type = 'workshop'
+      and notification.title = 'Oficina: Workshop Customer'
+      and notification.available_at =
+        current_setting('test.t8_5.notify_at')::timestamptz
+      and notification.link = '/conversas?c=00000000-0000-4000-8000-000000008625'
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-4000-8000-000000008525'
+  ),
+  'workshop notifies the configured user at its availability time'
+);
+
+update public.ai_settings
+set workshop_user_id = null
+where id = 1;
+
+insert into public.contacts (id, name, phone_e164, status, stage_id)
+values (
+  '00000000-0000-4000-8000-000000008526',
+  'Workshop Fallback',
+  '+15550108526',
+  'customer',
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000008626',
+  (select id from public.channels order by created_at limit 1),
+  '00000000-0000-4000-8000-000000008526'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000008626',
+      'workshop',
+      true,
+      null,
+      pg_catalog.now(),
+      null
+    )
+  $$,
+  'workshop handoff without a configured user falls back to managers'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-4000-8000-000000008526'
+      and notification.type = 'handoff_unassigned'
+      and notification.user_id in (
+        '00000000-0000-0000-0000-000000008501',
+        '00000000-0000-0000-0000-000000008502'
+      )
+  ),
+  2,
+  'unconfigured workshop fallback notifies active managers and admins'
+);
+
+update public.ai_settings
+set workshop_user_id = '00000000-0000-0000-0000-000000008502'
+where id = 1;
+
+update public.profiles
+set active = false
+where id = '00000000-0000-0000-0000-000000008502';
+
+insert into public.contacts (id, name, phone_e164, status, stage_id)
+values (
+  '00000000-0000-4000-8000-000000008527',
+  'Inactive Workshop Fallback',
+  '+15550108527',
+  'customer',
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000008627',
+  (select id from public.channels order by created_at limit 1),
+  '00000000-0000-4000-8000-000000008527'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000008627',
+      'workshop',
+      true,
+      null,
+      pg_catalog.now(),
+      null
+    )
+  $$,
+  'inactive workshop user falls back to active managers'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-4000-8000-000000008527'
+      and notification.type = 'handoff_unassigned'
+      and notification.user_id = '00000000-0000-0000-0000-000000008501'
+  ),
+  1,
+  'inactive workshop user is excluded from manager fallback'
+);
+
+update public.profiles
+set active = true
+where id = '00000000-0000-0000-0000-000000008502';
+
+insert into public.contacts (id, name, phone_e164, stage_id)
+values (
+  '00000000-0000-4000-8000-000000008528',
+  'Alert Without Reply',
+  '+15550108528',
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000008628',
+  (select id from public.channels order by created_at limit 1),
+  '00000000-0000-4000-8000-000000008528'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000008628',
+      'negotiation',
+      true,
+      null,
+      pg_catalog.now(),
+      pg_catalog.now() - interval '1 minute'
+    )
+  $$,
+  'sales handoff stores its response alert time'
+);
+
+select is(
+  public.process_handoff_alerts(pg_catalog.now()),
+  1,
+  'due response alert is processed'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-4000-8000-000000008528'
+      and notification.type = 'handoff_no_reply'
+      and notification.body = 'Lead da IA sem resposta há 10 min'
+  ),
+  3,
+  'no-reply alert notifies the seller and active managers/admins once each'
+);
+
+select is(
+  public.process_handoff_alerts(pg_catalog.now()),
+  0,
+  'processed response alert cannot fire twice'
+);
+
+insert into public.contacts (id, name, phone_e164, stage_id)
+values (
+  '00000000-0000-4000-8000-000000008529',
+  'Alert Replied',
+  '+15550108529',
+  (select id from public.pipeline_stages where system_kind = 'new_lead')
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000008629',
+  (select id from public.channels order by created_at limit 1),
+  '00000000-0000-4000-8000-000000008529'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000008629',
+      'negotiation',
+      true,
+      null,
+      pg_catalog.now(),
+      pg_catalog.now() - interval '1 minute'
+    )
+  $$,
+  'second sales handoff sets an alert that can be cleared by a reply'
+);
+
+insert into public.messages (
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status
+)
+values (
+  '00000000-0000-4000-8000-000000008629',
+  'out',
+  'user',
+  '00000000-0000-0000-0000-000000008503',
+  'text',
+  'Olá, estou cuidando deste contato.',
+  'sent'
+);
+
+select is(
+  (
+    select contact.handoff_alert_at
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000008529'
+  ),
+  null::timestamptz,
+  'a user message clears the pending handoff alert'
+);
+
+select is(
+  public.process_handoff_alerts(pg_catalog.now()),
+  0,
+  'cleared response alert does not notify'
+);
+
+insert into public.notifications (
+  id,
+  user_id,
+  type,
+  title,
+  body,
+  available_at
+)
 values
   (
     '00000000-0000-0000-0000-000000008801',
     '00000000-0000-0000-0000-000000008503',
     'task_due',
     'T8.5 own unread one',
-    ''
+    '',
+    default
   ),
   (
     '00000000-0000-0000-0000-000000008802',
     '00000000-0000-0000-0000-000000008503',
     'task_due',
     'T8.5 own unread two',
-    ''
+    '',
+    default
   ),
   (
     '00000000-0000-0000-0000-000000008803',
     '00000000-0000-0000-0000-000000008504',
     'task_due',
     'T8.5 another user',
-    ''
+    '',
+    default
+  ),
+  (
+    '00000000-0000-0000-0000-000000008804',
+    '00000000-0000-0000-0000-000000008503',
+    'task_due',
+    'T8.5 delayed notification',
+    '',
+    pg_catalog.now() + interval '1 hour'
   );
 
 select ok(
@@ -1277,7 +1817,17 @@ select ok(
   )
   and not pg_catalog.has_function_privilege(
     'authenticated',
-    'public.handoff_contact(uuid,text,boolean,uuid)',
+    'public.handoff_contact(uuid,text,boolean,text,timestamptz,timestamptz)',
+    'EXECUTE'
+  )
+  and not pg_catalog.has_function_privilege(
+    'authenticated',
+    'public.process_handoff_alerts(timestamptz)',
+    'EXECUTE'
+  )
+  and pg_catalog.has_function_privilege(
+    'service_role',
+    'public.process_handoff_alerts(timestamptz)',
     'EXECUTE'
   )
   and not pg_catalog.has_function_privilege(
@@ -1345,11 +1895,22 @@ select is(
     where id in (
       '00000000-0000-0000-0000-000000008801',
       '00000000-0000-0000-0000-000000008802',
-      '00000000-0000-0000-0000-000000008803'
+      '00000000-0000-0000-0000-000000008803',
+      '00000000-0000-0000-0000-000000008804'
     )
   ),
   2,
   'notification select RLS only returns the current user rows'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.notifications
+    where id = '00000000-0000-0000-0000-000000008804'
+  ),
+  0,
+  'notification select RLS hides rows until available_at'
 );
 
 select is(
@@ -1403,6 +1964,15 @@ select lives_ok(
   'mark_notifications_read with null marks all own unread rows'
 );
 
+select lives_ok(
+  $$
+    update public.notifications
+    set read_at = pg_catalog.now()
+    where id = '00000000-0000-0000-0000-000000008804'
+  $$,
+  'notification update RLS hides rows until available_at'
+);
+
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
@@ -1421,6 +1991,11 @@ select ok(
     select notification.read_at is null
     from public.notifications as notification
     where notification.id = '00000000-0000-0000-0000-000000008803'
+  )
+  and (
+    select notification.read_at is null
+    from public.notifications as notification
+    where notification.id = '00000000-0000-0000-0000-000000008804'
   ),
   'mark_notifications_read only changes current-user notifications'
 );
