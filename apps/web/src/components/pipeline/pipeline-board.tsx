@@ -47,6 +47,7 @@ import {
 } from '@/lib/pipeline/board';
 import type { PipelineCardData, PipelineData } from '@/lib/pipeline/page-data';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
+import { cardNextActionView } from '@/components/pipeline/next-action';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -100,6 +101,24 @@ function ColumnEmptyState() {
       title={ptBR.pipeline.emptyState.title}
     />
   );
+}
+
+function leadCardNextAction(card: PipelineCardData): {
+  nextAction: string;
+  nextActionTone: 'default' | 'alert';
+} {
+  if (card.nextAction) {
+    const view = cardNextActionView(card.nextAction);
+    return { nextAction: view.label, nextActionTone: view.tone };
+  }
+
+  return {
+    nextAction: nextActionLabel(
+      card.conversation?.lastMessageDirection ?? null,
+      card.conversation?.lastMessageAt ?? null,
+    ),
+    nextActionTone: 'default',
+  };
 }
 
 export function PipelineBoard({
@@ -641,23 +660,55 @@ export function PipelineBoard({
         </div>
       </header>
 
-      <section aria-label="Resumo do pipeline" className="space-y-1">
+      <section
+        aria-label={ptBR.pipeline.summary.ariaLabel}
+        className="space-y-1"
+      >
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-size-label">
           <span>
             <strong className="font-semibold text-marinho">{openCount}</strong>{' '}
             <span className="text-texto2">
-              {openCount === 1 ? 'negócio aberto' : 'negócios abertos'}
+              {ptBR.pipeline.summary.openDeals(openCount)}
             </span>
           </span>
           {data.phase === 'vendas' ? (
-            <span>
-              <strong className="font-semibold text-marinho">
-                {salesCount}
-              </strong>{' '}
-              <span className="text-texto2">
-                {salesCount === 1 ? 'venda no mês' : 'vendas no mês'}
+            <>
+              <span data-testid="pipeline-visits-this-week">
+                <strong className="font-semibold text-marinho">
+                  {data.header.visitsThisWeek}
+                </strong>{' '}
+                <span className="text-texto2">
+                  {ptBR.pipeline.summary.visitsThisWeek(
+                    data.header.visitsThisWeek,
+                  )}
+                </span>
               </span>
-            </span>
+              <span data-testid="pipeline-sales-this-month">
+                {data.header.salesTarget !== null &&
+                data.header.salesTarget > 0 ? (
+                  <>
+                    <strong className="font-semibold text-marinho">
+                      {ptBR.pipeline.summary.salesTarget(
+                        salesCount,
+                        data.header.salesTarget,
+                      )}
+                    </strong>{' '}
+                    <span className="text-texto2">
+                      {ptBR.pipeline.summary.salesTargetSuffix}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-semibold text-marinho">
+                      {salesCount}
+                    </strong>{' '}
+                    <span className="text-texto2">
+                      {ptBR.pipeline.summary.salesThisMonth(salesCount)}
+                    </span>
+                  </>
+                )}
+              </span>
+            </>
           ) : null}
         </p>
         {data.reachedOpenLimit ? (
@@ -750,10 +801,7 @@ export function PipelineBoard({
                     key={card.id}
                     model={card.model}
                     name={card.name}
-                    nextAction={nextActionLabel(
-                      card.conversation?.lastMessageDirection ?? null,
-                      card.conversation?.lastMessageAt ?? null,
-                    )}
+                    {...leadCardNextAction(card)}
                     onDragEnd={handleDragEnd}
                     onDragStart={(event) => handleDragStart(card.id, event)}
                     onMarkLost={() => openDialog('lost', card)}

@@ -33,6 +33,7 @@ type LeadCardProps = {
   model?: string | null;
   name: string;
   nextAction?: string;
+  nextActionTone?: 'default' | 'alert';
   onDragEnd?: () => void;
   onDragStart?: (event: DragEvent<HTMLElement>) => void;
   onMarkLost?: () => void;
@@ -58,6 +59,7 @@ function LeadCard({
   model,
   name,
   nextAction,
+  nextActionTone = 'default',
   source,
   stagnantDays,
   onDragEnd,
@@ -110,7 +112,13 @@ function LeadCard({
           <span>{wonDateLabel}</span>
         </p>
       ) : nextAction ? (
-        <div className="mt-2.5 flex min-w-0 items-start gap-1.5 text-size-caption font-medium text-marinho">
+        <div
+          className={cn(
+            'mt-2.5 flex min-w-0 items-start gap-1.5 text-size-caption font-medium',
+            nextActionTone === 'alert' ? 'text-alerta' : 'text-marinho',
+          )}
+          data-tone={nextActionTone}
+        >
           <Clock3
             aria-hidden="true"
             className="mt-px shrink-0"
