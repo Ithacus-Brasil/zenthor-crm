@@ -9,7 +9,14 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { formatPhoneBR } from '@zenthor/core';
-import { CalendarDays, CalendarPlus, Trophy, X, XCircle } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarPlus,
+  Check,
+  Trophy,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
 import { WonDialog } from '@/components/pipeline/won-dialog';
@@ -26,7 +33,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ContactAssigneeControl } from '@/components/contacts/contact-controls';
+import { completeTaskFromConversationAction } from '@/app/(app)/tarefas/actions';
 import { AutomationsPauseControl } from '@/components/contacts/automations-pause-control';
 import {
   addContactTagAction,
@@ -43,6 +52,7 @@ import type {
   ConversationProfileOption,
   ConversationStageOption,
   ConversationTagOption,
+  ConversationWorkspaceData,
 } from '@/lib/conversations/page-data';
 import { isTerminalPipelineStage } from '@/lib/contacts/stages';
 import type {
@@ -66,9 +76,25 @@ type ContactPanelProps = {
   currentUserRoleKey: string;
   currentUserId: string;
   scheduledVisit: AgendaVisit | null;
+  openTasks?: ContactOpenTask[] | null;
   visitDialogData: VisitDialogData;
   onContactUpdated: () => void;
 };
+
+type ContactOpenTask = ConversationWorkspaceData['selectedOpenTasks'][number];
+
+function formatTaskDue(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  }).format(date);
+}
 
 function formatCreatedDate(value: string) {
   const date = new Date(value);
@@ -152,6 +178,102 @@ function PanelSection({
       ) : null}
       {children}
     </section>
+  );
+}
+
+function ContactOpenTasks({
+  conversationId,
+  tasks,
+  onCompleted,
+}: {
+  conversationId: string;
+  tasks: ContactOpenTask[];
+  onCompleted: () => void;
+}) {
+  const [completed, setCompleted] = useState<ContactOpenTask[]>([]);
+  const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  const completedIds = new Set(completed.map(({ id }) => id));
+  const open = tasks.filter(({ id }) => !completedIds.has(id));
+
+  async function completeTask(task: ContactOpenTask) {
+    if (pendingTaskId) return;
+    setPendingTaskId(task.id);
+    try {
+      const result = await completeTaskFromConversationAction(
+        task.id,
+        conversationId,
+      );
+      if ('error' in result) {
+        notify.error(result.error);
+        return;
+      }
+      setCompleted((current) => [...current, task]);
+      notify.success(ptBR.tasks.completed);
+      onCompleted();
+    } catch {
+      notify.error(ptBR.tasks.completeError);
+    } finally {
+      setPendingTaskId(null);
+    }
+  }
+
+  return (
+    <PanelSection title={ptBR.conversations.contactPanel.tasks}>
+      {open.length === 0 && completed.length === 0 ? (
+        <p className="text-size-label text-texto2">
+          {ptBR.conversations.contactPanel.noOpenTasks}
+        </p>
+      ) : (
+        <ul className="-ml-2 space-y-0.5" data-slot="contact-open-tasks">
+          {open.map((task) => {
+            const due = formatTaskDue(task.dueAt);
+            return (
+              <li className="flex items-start gap-1" key={task.id}>
+                <Checkbox
+                  aria-label={`${ptBR.conversations.contactPanel.completeTask}: ${task.title}`}
+                  checked={false}
+                  className="-my-1.5"
+                  disabled={pendingTaskId !== null}
+                  onCheckedChange={() => void completeTask(task)}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-size-label text-marinho">
+                    {task.title}
+                  </p>
+                  {due ? (
+                    <p
+                      className={`text-size-caption ${
+                        task.overdue ? 'font-medium text-alerta' : 'text-texto2'
+                      }`}
+                    >
+                      {task.overdue
+                        ? `${ptBR.conversations.contactPanel.overdueTask} · ${due}`
+                        : due}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+          {completed.map((task) => (
+            <li className="flex items-start gap-1" key={task.id}>
+              <span
+                aria-hidden="true"
+                className="-my-1.5 flex size-8 shrink-0 items-center justify-center"
+              >
+                <span className="flex size-4 items-center justify-center rounded-sm bg-marinho text-branco">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              </span>
+              <p className="min-w-0 flex-1 break-words text-size-label text-texto2 line-through">
+                <span className="sr-only">{ptBR.tasks.completed} </span>
+                {task.title}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelSection>
   );
 }
 
@@ -461,6 +583,7 @@ export function ContactPanel({
   currentUserRoleKey,
   currentUserId,
   scheduledVisit,
+  openTasks = null,
   visitDialogData,
   onContactUpdated,
 }: ContactPanelProps) {
@@ -631,6 +754,15 @@ export function ContactPanel({
               </Button>
             )}
           </PanelSection>
+        ) : null}
+
+        {openTasks ? (
+          <ContactOpenTasks
+            conversationId={conversation.id}
+            key={contact.id}
+            onCompleted={() => router.refresh()}
+            tasks={openTasks}
+          />
         ) : null}
 
         <PanelSection>

@@ -24,6 +24,7 @@ type FilterOption = { value: string; label: string };
 
 type ConversationFiltersProps = {
   title?: ReactNode;
+  action?: ReactNode;
   filters: ConversationFilters;
   unreadCount: number;
   otherUnreadCount: number;
@@ -33,6 +34,7 @@ type ConversationFiltersProps = {
 
 export function ConversationFiltersToolbar({
   title,
+  action,
   filters,
   unreadCount,
   otherUnreadCount,
@@ -284,13 +286,18 @@ export function ConversationFiltersToolbar({
 
   return (
     <div className="shrink-0 border-b border-fio">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
-        {title ? (
-          <h1 className="text-page-title text-marinho">{title}</h1>
-        ) : null}
+      {title || action ? (
+        <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
+          {title ? (
+            <h1 className="text-page-title text-marinho">{title}</h1>
+          ) : null}
+          {action ? <div className="ml-auto shrink-0">{action}</div> : null}
+        </div>
+      ) : null}
+      <div className={cn('px-4 pb-3', !title && !action && 'pt-4')}>
         <SegmentedControl
           aria-label={ptBR.conversations.inboxFilterLabel}
-          className="ml-auto"
+          className="grid w-full grid-cols-2"
           onValueChange={(value) => setInbox(value as 'sales' | 'other')}
           options={[
             { value: 'sales', label: ptBR.conversations.inboxSales },

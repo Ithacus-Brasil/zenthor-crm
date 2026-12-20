@@ -7,6 +7,8 @@ import { completeTaskFromConversationAction } from '@/app/(app)/tarefas/actions'
 import { ConversationFiltersToolbar } from '@/components/conversations/conversation-filters';
 import { ConversationList } from '@/components/conversations/conversation-list';
 import { ContactPanel } from '@/components/conversations/contact-panel';
+import { NewConversationDialog } from '@/components/conversations/new-conversation-dialog';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
   ConversationThread,
@@ -37,6 +39,7 @@ import type {
   ConversationProductOption,
   ConversationStageOption,
   ConversationTagOption,
+  ConversationWorkspaceData,
 } from '@/lib/conversations/page-data';
 import type { PipelineLostReasonOption } from '@/lib/pipeline/page-data';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
@@ -97,6 +100,7 @@ type ConversationsWorkspaceProps = {
   tags: ConversationTagOption[];
   selectedConversation: ConversationListRow | null;
   selectedVisit: AgendaVisit | null;
+  selectedOpenTasks?: ConversationWorkspaceData['selectedOpenTasks'];
   taskDraft?: TaskSendDraft | null;
   visitDialogData: VisitDialogData;
   initialMessages: ConversationMessageRow[];
@@ -368,6 +372,7 @@ export function ConversationsWorkspace({
   tags,
   selectedConversation,
   selectedVisit,
+  selectedOpenTasks = [],
   taskDraft = null,
   visitDialogData,
   initialMessages,
@@ -413,6 +418,7 @@ export function ConversationsWorkspace({
     useState<AssistedSendCompletion | null>(null);
   const [assistedSendPending, setAssistedSendPending] = useState(false);
   const [taskActionPending, setTaskActionPending] = useState(false);
+  const [newConversationOpen, setNewConversationOpen] = useState(false);
   const scrollDistanceFromBottomRef = useRef(0);
   const mediaRefreshAttemptsRef = useRef(new Set<string>());
   const pendingMediaCleanupByPathRef = useRef(new Map<string, Promise<void>>());
@@ -1681,6 +1687,11 @@ export function ConversationsWorkspace({
         className="flex h-full min-h-0 min-w-0 flex-col border-r border-fio bg-branco"
       >
         <ConversationFiltersToolbar
+          action={
+            <Button onClick={() => setNewConversationOpen(true)} type="button">
+              {ptBR.conversations.newConversation.open}
+            </Button>
+          }
           filters={filters}
           otherUnreadCount={otherUnreadCount}
           profiles={profiles}
@@ -1799,6 +1810,12 @@ export function ConversationsWorkspace({
           conversation={activeConversation}
           currentUserRoleKey={currentUserRoleKey}
           currentUserId={visitDialogData.currentUserId}
+          openTasks={
+            activeConversation.contact &&
+            selectedConversation?.contact?.id === activeConversation.contact.id
+              ? selectedOpenTasks
+              : null
+          }
           scheduledVisit={selectedVisit}
           visitDialogData={visitDialogData}
           onContactUpdated={() =>
@@ -1812,6 +1829,9 @@ export function ConversationsWorkspace({
           stages={stages}
           tags={tags}
         />
+      ) : null}
+      {newConversationOpen ? (
+        <NewConversationDialog onOpenChange={setNewConversationOpen} open />
       ) : null}
     </div>
   );

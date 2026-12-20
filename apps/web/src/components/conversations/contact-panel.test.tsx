@@ -9,6 +9,7 @@ import type { ConversationListRow } from '@/lib/conversations/query';
 import type {
   ConversationProductOption,
   ConversationStageOption,
+  ConversationWorkspaceData,
 } from '@/lib/conversations/page-data';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 
@@ -22,8 +23,10 @@ const {
   scheduleVisit,
   rescheduleVisit,
   searchVisitContacts,
+  completeTaskFromConversation,
   refresh,
 } = vi.hoisted(() => ({
+  completeTaskFromConversation: vi.fn(),
   addContactTag: vi.fn(),
   removeContactTag: vi.fn(),
   updateAssignee: vi.fn(),
@@ -48,6 +51,12 @@ vi.mock('@/app/(app)/contatos/actions', () => ({
   updateContactModelInterestAction: updateModel,
   updateContactAutomationsPausedAction: updatePaused,
   updateContactStageAction: updateStage,
+}));
+
+vi.mock('@/app/(app)/tarefas/actions', () => ({
+  completeTaskFromConversationAction: completeTaskFromConversation,
+  searchTaskContactsAction: vi.fn(),
+  saveTaskAction: vi.fn(),
 }));
 
 vi.mock('@/app/(app)/agenda/actions', () => ({
@@ -215,6 +224,7 @@ const visitDialogData: VisitDialogData = {
 
 type PanelRenderOptions = {
   conversation?: ConversationListRow;
+  openTasks?: ConversationWorkspaceData['selectedOpenTasks'] | null;
   scheduledVisit?: AgendaVisit | null;
   currentUserRoleKey?: string;
   canReassign?: boolean;
@@ -226,6 +236,7 @@ type PanelRenderOptions = {
 
 function panelElement({
   conversation = row,
+  openTasks = null,
   currentUserRoleKey = 'manager',
   scheduledVisit = null,
   canReassign = true,
@@ -240,6 +251,7 @@ function panelElement({
       conversation={conversation}
       currentUserId={data.currentUserId}
       currentUserRoleKey={currentUserRoleKey}
+      openTasks={openTasks}
       scheduledVisit={scheduledVisit}
       visitDialogData={data}
       onContactUpdated={onContactUpdated}
@@ -741,5 +753,101 @@ describe('ContactPanel', () => {
       screen.queryByRole('button', { name: 'Assumir contato' }),
     ).toBeNull();
     expect(screen.getByText('Ana')).not.toBeNull();
+  });
+
+  describe('open tasks', () => {
+    const openTasks: ConversationWorkspaceData['selectedOpenTasks'] = [
+      {
+        id: 'task-1',
+        title: 'Separar a moto para o test ride',
+        type: 'other',
+        dueAt: '2026-12-14T13:00:00.000Z',
+        priority: 'normal',
+        assigneeId: 'user-1',
+        overdue: true,
+      },
+      {
+        id: 'task-2',
+        title: 'Enviar localização da loja',
+        type: 'whatsapp',
+        dueAt: '2026-12-30T13:00:00.000Z',
+        priority: 'normal',
+        assigneeId: 'user-1',
+        overdue: false,
+      },
+    ];
+
+    it('hides the tasks section when no task data belongs to the contact', () => {
+      renderPanel({ openTasks: null });
+
+      expect(screen.queryByRole('heading', { name: 'Tarefas' })).toBeNull();
+    });
+
+    it('shows an empty message when the contact has no open tasks', () => {
+      renderPanel({ openTasks: [] });
+
+      expect(screen.getByRole('heading', { name: 'Tarefas' })).not.toBeNull();
+      expect(screen.getByText('Nenhuma tarefa aberta.')).not.toBeNull();
+    });
+
+    it('lists open tasks with their due date and flags overdue ones', () => {
+      renderPanel({ openTasks });
+
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Concluir tarefa: Separar a moto para o test ride',
+        }),
+      ).not.toBeNull();
+      expect(screen.getByText('Atrasada · 14/12, 10:00')).not.toBeNull();
+      expect(screen.getByText('30/12, 10:00')).not.toBeNull();
+    });
+
+    it('completes a task from the conversation and refreshes the page', async () => {
+      completeTaskFromConversation.mockResolvedValue({ ok: true });
+      renderPanel({ openTasks });
+
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Concluir tarefa: Enviar localização da loja',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(completeTaskFromConversation).toHaveBeenCalledWith(
+          'task-2',
+          'conversation-1',
+        ),
+      );
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(
+        screen.queryByRole('checkbox', {
+          name: 'Concluir tarefa: Enviar localização da loja',
+        }),
+      ).toBeNull();
+      expect(screen.getByText('Enviar localização da loja')).not.toBeNull();
+    });
+
+    it('keeps the task open when completing fails', async () => {
+      completeTaskFromConversation.mockResolvedValue({
+        error: 'A tarefa não corresponde a esta conversa.',
+      });
+      renderPanel({ openTasks });
+
+      await userEvent.click(
+        screen.getByRole('checkbox', {
+          name: 'Concluir tarefa: Enviar localização da loja',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(completeTaskFromConversation).toHaveBeenCalled(),
+      );
+      expect(refresh).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('checkbox', {
+          name: 'Concluir tarefa: Enviar localização da loja',
+        }),
+      ).not.toBeNull();
+    });
   });
 });

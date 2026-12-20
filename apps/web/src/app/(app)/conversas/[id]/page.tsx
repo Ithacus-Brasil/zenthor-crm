@@ -126,6 +126,7 @@ export default async function ConversationPage({
       rowCursor={data.cursor}
       rows={data.rows}
       selectedConversation={data.selected}
+      selectedOpenTasks={data.selectedOpenTasks}
       selectedVisit={selectedVisit}
       taskDraft={taskDraft}
       stages={data.stages}
