@@ -50,8 +50,19 @@ begin
     'zenthor-channel-connection-events-retention',
     '0 3 * * *',
     $command$
-      delete from public.channel_connection_events
-      where created_at < pg_catalog.now() - interval '30 days'
+      delete from public.channel_connection_events as event
+      where event.created_at < pg_catalog.now() - interval '30 days'
+        and not (
+          event.kind in ('connected', 'reconnected', 'logged_out')
+          and event.id = (
+            select latest.id
+            from public.channel_connection_events as latest
+            where latest.channel_id = event.channel_id
+              and latest.kind in ('connected', 'reconnected', 'logged_out')
+            order by latest.created_at desc, latest.id desc
+            limit 1
+          )
+        )
     $command$
   );
 end;

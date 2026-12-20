@@ -164,9 +164,88 @@ select is(
     where jobname = 'zenthor-channel-connection-events-retention'
       and schedule = '0 3 * * *'
       and command like '%interval ''30 days''%'
+      and command like '%event.kind in (''connected'', ''reconnected'', ''logged_out'')%'
+      and command like '%latest.kind in (''connected'', ''reconnected'', ''logged_out'')%'
+      and command like '%latest.created_at desc%'
+      and command like '%latest.id desc%'
   ),
   1,
-  'daily 30-day connection-event retention is scheduled exactly once'
+  'daily retention preserves the latest connection event and is scheduled once'
+);
+
+delete from public.channel_connection_events
+where channel_id = (
+  select id
+  from public.channels
+  order by created_at, id
+  limit 1
+);
+
+insert into public.channel_connection_events (channel_id, kind, created_at)
+select channel.id, fixture.kind, pg_catalog.transaction_timestamp() - fixture.age
+from (
+  select id
+  from public.channels
+  order by created_at, id
+  limit 1
+) as channel
+cross join (
+  values
+    ('connected'::text, interval '60 days'),
+    ('connected'::text, interval '45 days'),
+    ('disconnected'::text, interval '90 days')
+) as fixture(kind, age);
+
+delete from public.channel_connection_events as event
+where event.created_at < pg_catalog.now() - interval '30 days'
+  and not (
+    event.kind in ('connected', 'reconnected', 'logged_out')
+    and event.id = (
+      select latest.id
+      from public.channel_connection_events as latest
+      where latest.channel_id = event.channel_id
+        and latest.kind in ('connected', 'reconnected', 'logged_out')
+      order by latest.created_at desc, latest.id desc
+      limit 1
+    )
+  );
+
+select is(
+  (
+    select count(*)::integer
+    from public.channel_connection_events
+    where channel_id = (
+      select id from public.channels order by created_at, id limit 1
+    )
+      and created_at < pg_catalog.transaction_timestamp() - interval '30 days'
+  ),
+  1,
+  'retention keeps one latest event older than 30 days'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.channel_connection_events
+    where channel_id = (
+      select id from public.channels order by created_at, id limit 1
+    )
+      and kind = 'connected'
+      and created_at = pg_catalog.transaction_timestamp() - interval '45 days'
+  ),
+  1,
+  'retention preserves the latest old connected event'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.channel_connection_events
+    where channel_id = (
+      select id from public.channels order by created_at, id limit 1
+    )
+      and created_at < pg_catalog.transaction_timestamp() - interval '50 days'
+  ),
+  0,
+  'retention removes older connected and disconnected events'
 );
 
 select ok(
