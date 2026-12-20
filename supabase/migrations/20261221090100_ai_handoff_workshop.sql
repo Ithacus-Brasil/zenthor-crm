@@ -52,6 +52,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'UPDATE'
+    and new.workshop_user_id is not distinct from old.workshop_user_id
+  then
+    return new;
+  end if;
+
   if new.workshop_user_id is not null
     and not exists (
       select 1
