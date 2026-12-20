@@ -4,12 +4,30 @@ import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { PageHeader } from '@/components/app/page-header';
+import {
+  WhatsappHistoryImportStatus,
+  formatReconnectsLast24h,
+} from '@/components/settings/whatsapp-channel-stats';
 import { WhatsappConnection } from '@/components/settings/whatsapp-connection';
 import { requireAccess } from '@/lib/auth/require-access';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import {
+  loadWhatsappChannelStats,
+  type WhatsappChannelStats,
+} from '@/lib/settings/whatsapp-stats';
 import { createClient } from '@/lib/supabase/server';
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+async function loadChannelStats(
+  supabase: SupabaseServerClient,
+): Promise<WhatsappChannelStats | null> {
+  try {
+    return await loadWhatsappChannelStats(supabase);
+  } catch {
+    return null;
+  }
+}
 
 async function countImportedConversations(supabase: SupabaseServerClient) {
   const conversationIds = new Set<string>();
@@ -99,6 +117,7 @@ export default async function WhatsappSettingsPage() {
     importedMessagesResult,
     lastImportedResult,
     importedConversationsResult,
+    channelStats,
   ] = await Promise.all([
     supabase
       .from('channels')
@@ -131,6 +150,7 @@ export default async function WhatsappSettingsPage() {
       .limit(1)
       .maybeSingle(),
     countImportedConversations(supabase),
+    loadChannelStats(supabase),
   ]);
 
   const numberFormatter = new Intl.NumberFormat('pt-BR');
@@ -154,6 +174,7 @@ export default async function WhatsappSettingsPage() {
     importedMessagesResult.error,
     lastImportedResult.error,
     importedConversationsResult.error,
+    channelStats === null,
   ].some(Boolean);
 
   return (
@@ -169,6 +190,7 @@ export default async function WhatsappSettingsPage() {
         </Card>
       ) : (
         <WhatsappConnection
+          accountType={channelStats?.accountType ?? null}
           canManage={user.permissions.includes('whatsapp.manage')}
           channelId={channel.id}
           channelLabel={channel.label}
@@ -206,6 +228,10 @@ export default async function WhatsappSettingsPage() {
               }
             />
             <MetricRow
+              label={ptBR.settings.whatsapp.reconnectsLast24h}
+              value={formatReconnectsLast24h(channelStats?.reconnectsLast24h)}
+            />
+            <MetricRow
               label={ptBR.settings.whatsapp.connectedSince}
               value={
                 channel?.last_connected_at
@@ -237,7 +263,10 @@ export default async function WhatsappSettingsPage() {
               }
             />
           </dl>
-          <p className="mt-3 text-meta">{importedMeta}</p>
+          <WhatsappHistoryImportStatus
+            fallbackMeta={importedMeta}
+            historySync={channelStats?.historySync ?? null}
+          />
         </SettingsCard>
       </div>
 
