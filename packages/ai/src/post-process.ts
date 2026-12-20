@@ -35,8 +35,7 @@ export type ReplyCheckResult = {
   mentionsTransfer: boolean;
 };
 
-const comparativeWordGroup =
-  'barat|car|econ|rap|lent|fort|potent|leve|pesad|autonom|alcance|dur|rend|eficien';
+const comparativeWordGroup = String.raw`barat|car[oa]s?\b|econ|rap|lent|fort|potent|leve|pesad|autonom|alcance|dur|rend|eficien`;
 const pricePattern = new RegExp(
   [
     String.raw`R\$\s?\d`,

@@ -78,6 +78,7 @@ describe('checkReply', () => {
     'Em até 10 vezes.',
     'Parcelamos 10 vezes no cartão',
     '10 vezes no cartão',
+    'Parcelamos em 10 vezes mais carregador grátis',
     '12x sem juros.',
     '12x mais entrada',
     '10 parcelas.',
@@ -97,6 +98,7 @@ describe('checkReply', () => {
     '3 mil km',
     '2x mais econômica',
     '2x mais autonomia',
+    '2x mais cara',
     '2 vezes mais autonomia',
   ])('allows non-price quantities: %s', (text) => {
     const result = check([text]);
