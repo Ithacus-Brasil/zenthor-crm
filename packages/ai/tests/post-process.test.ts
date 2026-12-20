@@ -137,6 +137,15 @@ describe('checkReply', () => {
     expect(result.violations).toEqual([]);
   });
 
+  it('does not apply a negation across multiple first-person plural verbs', () => {
+    const text = 'Não exigimos entrada, oferecemos financiamento.';
+    const result = check([text]);
+
+    expect(result.messages).toEqual([]);
+    expect(result.dropped).toEqual([{ text, reason: 'financing' }]);
+    expect(result.violations).toEqual(['financing']);
+  });
+
   it('drops an unnegated financing sentence', () => {
     const text = 'Temos financiamento para esse modelo.';
     const result = check([text]);
