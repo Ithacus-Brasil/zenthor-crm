@@ -41,6 +41,7 @@ const turn: TurnResult = {
     },
   ],
   handoff: null,
+  qualificationComplete: false,
   handoffClosingMessageIndex: null,
   dropped: [],
   slots: null,

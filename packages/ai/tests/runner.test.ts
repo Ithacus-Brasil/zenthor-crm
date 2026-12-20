@@ -158,6 +158,7 @@ describe('runAgentTurn', () => {
       dailyDistanceKm: 24,
     });
     expect(result.contact).toEqual(updatedContact);
+    expect(result.qualificationComplete).toBe(true);
     expect(result.slots).toMatchObject({
       name: '  Marina  ',
       model_interest: PRODUCT.label,
@@ -174,6 +175,78 @@ describe('runAgentTurn', () => {
       question: null,
       source: 'forced_qualified',
     });
+  });
+
+  it('marks completed slots without handing off when qualified handoffs are disabled', async () => {
+    const updatedContact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Perfeito, Marina.'], {
+        name: 'Marina',
+        city: 'Goiânia',
+        model_interest: PRODUCT.label,
+      }),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      env,
+      config: makeConfig({ handoff_on_qualified: false }),
+      history: [inbound('Meu nome é Marina e moro em Goiânia.')],
+    });
+
+    const result = await run;
+
+    expect(result.qualificationComplete).toBe(true);
+    expect(result.handoff).toBeNull();
+  });
+
+  it('does not mark a qualification complete while a slot is missing', async () => {
+    const updatedContact = makeContact({
+      name: 'Marina',
+      city: 'Goiânia',
+    });
+    const provider = new ScriptedLlmProvider([
+      finalResponse(['Perfeito, Marina.'], {
+        name: 'Marina',
+        city: 'Goiânia',
+      }),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      env,
+      config: makeConfig({ handoff_on_qualified: false }),
+      history: [inbound('Meu nome é Marina e moro em Goiânia.')],
+    });
+
+    const result = await run;
+
+    expect(result.qualificationComplete).toBe(false);
+    expect(result.handoff).toBeNull();
+  });
+
+  it('does not mark a qualification complete on a provider error', async () => {
+    const provider = new ScriptedLlmProvider([new Error('provider failed')]);
+    const { run } = turn(provider, {
+      contact: makeContact({
+        name: 'Marina',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+
+    const result = await run;
+
+    expect(result.error).toBe('provider_error');
+    expect(result.qualificationComplete).toBe(false);
   });
 
   it('allows a seller first name that the customer gives in the same turn', async () => {

@@ -2648,6 +2648,10 @@ export type Database = {
           unpriced_calls: number;
         }[];
       };
+      ai_mark_qualified: {
+        Args: { p_conversation_id: string };
+        Returns: boolean;
+      };
       ai_schedule_visit: {
         Args: {
           p_contact_id: string;

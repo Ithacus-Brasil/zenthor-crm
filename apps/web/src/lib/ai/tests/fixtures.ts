@@ -73,6 +73,7 @@ export function makeTurnResult(
     notes: [],
     toolCalls: [],
     handoff: null,
+    qualificationComplete: false,
     handoffClosingMessageIndex: null,
     dropped: [],
     slots: null,
