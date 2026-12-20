@@ -619,7 +619,8 @@ export class ChannelService {
              else history_sync_completed_at
            end,
            updated_at = pg_catalog.now()
-         where id = $1`,
+         where id = $1
+           and status = 'connected'::public.channel_status`,
         [this.channelId, batch.progress ?? null],
       );
     });

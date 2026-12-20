@@ -377,7 +377,17 @@ describe('WhatsApp channel integration', () => {
       ]);
       expect((await readCommand(logoutId))?.status).toBe('done');
 
+      expect(
+        service.simulateHistory(emptyHistoryBatch({ progress: 20 })),
+      ).toBe(true);
       await service.stop();
+      expect(await readChannel()).toMatchObject({
+        status: 'logged_out',
+        history_sync_progress: null,
+        history_sync_started_at: null,
+        history_sync_completed_at: null,
+      });
+
       service = createService(100);
       await service.start();
       const freshConnectId = await enqueueCommand('connect');
