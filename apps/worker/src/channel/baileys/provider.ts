@@ -142,7 +142,7 @@ export function attachBaileysInboundEvents(
   });
   socketEvents.on(
     'messaging-history.set',
-    ({ chats, contacts, messages, progress, isLatest }) => {
+    ({ chats, contacts, messages, progress }) => {
       events.emit(
         'history',
         normalizeBaileysHistory({
@@ -150,7 +150,6 @@ export function attachBaileysInboundEvents(
           contacts,
           messages,
           progress,
-          isLatest,
         }),
       );
     },

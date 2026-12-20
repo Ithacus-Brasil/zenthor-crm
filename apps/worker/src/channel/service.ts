@@ -603,7 +603,7 @@ export class ChannelService {
              else history_sync_progress
            end,
            history_sync_completed_at = case
-             when $2::numeric >= 100 or $3::boolean then coalesce(
+             when $2::numeric >= 100 then coalesce(
                history_sync_completed_at,
                pg_catalog.now()
              )
@@ -611,7 +611,7 @@ export class ChannelService {
            end,
            updated_at = pg_catalog.now()
          where id = $1`,
-        [this.channelId, batch.progress ?? null, batch.isLatest ?? false],
+        [this.channelId, batch.progress ?? null],
       );
     });
   }

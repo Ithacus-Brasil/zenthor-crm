@@ -132,7 +132,6 @@ describe('FakeChannelProvider', () => {
       contacts: [{ jid: '55119999@s.whatsapp.net', name: 'Contato' }],
       chats: [{ jid: '55119999@s.whatsapp.net', unreadCount: 2 }],
       progress: 38,
-      isLatest: false,
     };
     const onHistory = vi.fn();
 

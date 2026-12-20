@@ -126,7 +126,6 @@ export type HistoryBatch = {
   contacts: { jid: string; name: string }[];
   chats: { jid: string; unreadCount: number | null }[];
   progress?: number | null;
-  isLatest?: boolean;
 };
 
 export type ChannelEvents = {

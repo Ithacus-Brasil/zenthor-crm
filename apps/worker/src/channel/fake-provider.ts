@@ -203,7 +203,6 @@ export class FakeChannelProvider implements ChannelProvider {
       ),
       chats: batch.chats.filter((chat) => isIndividualChatJid(chat.jid)),
       ...(batch.progress !== undefined ? { progress: batch.progress } : {}),
-      ...(batch.isLatest !== undefined ? { isLatest: batch.isLatest } : {}),
     });
   }
 
