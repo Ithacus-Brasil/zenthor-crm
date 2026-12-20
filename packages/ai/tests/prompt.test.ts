@@ -118,6 +118,32 @@ describe('buildSystemPrompt', () => {
     expect(introducedPrompt).not.toContain('Esta é sua primeira resposta');
   });
 
+  it('omits enabled system-keyed rules from the prompt', () => {
+    const config = makeConfig();
+    const neverRule = 'Never system-keyed behavior text';
+    const conductRule =
+      'Esperar alguns segundos e mostrar "digitando..." antes de responder';
+    config.rules = [
+      {
+        kind: 'never',
+        text: neverRule,
+        enabled: true,
+        systemKey: 'stock_only',
+      },
+      {
+        kind: 'conduct',
+        text: conductRule,
+        enabled: true,
+        systemKey: 'typing_delay',
+      },
+    ];
+
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
+
+    expect(prompt).not.toContain(neverRule);
+    expect(prompt).not.toContain(conductRule);
+  });
+
   it('matches a minimal prompt snapshot while keeping stock and response format', () => {
     const config = makeConfig({
       can_state_prices: false,

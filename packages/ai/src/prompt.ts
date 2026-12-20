@@ -170,7 +170,10 @@ export function buildSystemPrompt(
     ? `# Instruções da loja\n${settings.instructions.trim()}`
     : null;
   const neverRules = config.rules
-    .filter((rule) => rule.enabled && rule.kind === 'never')
+    .filter(
+      (rule) =>
+        rule.enabled && rule.kind === 'never' && rule.systemKey === null,
+    )
     .map((rule) => `- ${rule.text}`);
   const rules = [
     '# Regras que você nunca quebra',
@@ -181,7 +184,10 @@ export function buildSystemPrompt(
     '- Nunca invente informações sobre produtos, prazos, garantia ou loja. Se não souber, chame a ferramenta handoff com reason cannot_answer.',
   ].join('\n');
   const conductRules = config.rules
-    .filter((rule) => rule.enabled && rule.kind === 'conduct')
+    .filter(
+      (rule) =>
+        rule.enabled && rule.kind === 'conduct' && rule.systemKey === null,
+    )
     .map((rule) => `- ${rule.text}`);
   const conduct =
     conductRules.length > 0
