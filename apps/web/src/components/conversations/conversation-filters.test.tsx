@@ -76,4 +76,26 @@ describe('ConversationFiltersToolbar inbox control', () => {
     expect(screen.getByRole('radio', { name: 'Outros' })).not.toBeNull();
     expect(screen.queryByRole('radio', { name: 'Outros · 0' })).toBeNull();
   });
+
+  it('renders the header action next to the title', () => {
+    render(
+      <ConversationFiltersToolbar
+        action={<button type="button">Nova conversa</button>}
+        filters={{ f: 'all', inbox: 'sales' }}
+        otherUnreadCount={0}
+        profiles={[]}
+        stages={[]}
+        title="Conversas"
+        unreadCount={0}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Conversas' })).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Nova conversa' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('radiogroup', { name: 'Caixa de entrada' }),
+    ).not.toBeNull();
+  });
 });
