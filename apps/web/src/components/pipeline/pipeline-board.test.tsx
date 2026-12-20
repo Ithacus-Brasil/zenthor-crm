@@ -154,12 +154,10 @@ const openingHours: OpeningHours = [
 const visitDialogData: VisitDialogData = {
   canReassign: false,
   currentUserId: 'user-1',
-  defaultM6Enabled: false,
   holidays: [],
   hours: openingHours,
   m5At: '08:00',
   m5Enabled: true,
-  m6MinutesBefore: 30,
   profiles: [{ id: 'user-1', fullName: 'Ana Costa' }],
   products: [],
 };

@@ -30,7 +30,6 @@ export type AutomationDecision =
   | { action: 'skip'; reason: AutomationSkipReason };
 
 export type AutomatedSendContext = {
-  code: 'M5' | 'M6';
   now: Date;
   timezone: string;
   visit: { status: string; startsAt: Date };
@@ -80,7 +79,6 @@ function openingTimeAfter(
 
 function deferOutsideOpeningHours(
   context: AutomatedSendContext,
-  startThresholdMs: number,
 ): AutomationDecision {
   const next = openingTimeAfter(
     context.now,
@@ -89,10 +87,7 @@ function deferOutsideOpeningHours(
     context.timezone,
   );
 
-  if (
-    next &&
-    next.getTime() < context.visit.startsAt.getTime() - startThresholdMs
-  ) {
+  if (next && next.getTime() < context.visit.startsAt.getTime()) {
     return { action: 'defer', until: next, reason: 'outside_opening_hours' };
   }
 
@@ -129,7 +124,7 @@ function decideMinimumGap(
 export function decideAutomatedSend(
   context: AutomatedSendContext,
 ): AutomationDecision {
-  const { code, now, visit } = context;
+  const { now, visit } = context;
 
   if (visit.status !== 'scheduled') {
     return { action: 'skip', reason: 'visit_not_scheduled' };
@@ -140,7 +135,7 @@ export function decideAutomatedSend(
   if (!context.globalEnabled) {
     return { action: 'skip', reason: 'automations_disabled' };
   }
-  if (code === 'M5' && !context.templateEnabled) {
+  if (!context.templateEnabled) {
     return { action: 'skip', reason: 'template_disabled' };
   }
   if (context.contact.optOut) {
@@ -153,7 +148,6 @@ export function decideAutomatedSend(
     return { action: 'skip', reason: 'other_inbox' };
   }
   if (
-    code === 'M5' &&
     context.lastInboundAt &&
     zonedLocalDayKey(context.lastInboundAt, context.timezone) ===
       zonedLocalDayKey(visit.startsAt, context.timezone)
@@ -163,16 +157,12 @@ export function decideAutomatedSend(
   if (
     !withinOpeningHours(now, context.hours, context.holidays, context.timezone)
   ) {
-    return deferOutsideOpeningHours(
-      context,
-      code === 'M6' ? 15 * MINUTE_MS : 0,
-    );
+    return deferOutsideOpeningHours(context);
   }
-  if (code === 'M5' && context.automatedSentToday >= 1) {
+  if (context.automatedSentToday >= 1) {
     return { action: 'skip', reason: 'daily_cap' };
   }
   if (
-    code === 'M5' &&
     context.lastAutomatedAt &&
     now.getTime() - context.lastAutomatedAt.getTime() < FOUR_HOURS_MS
   ) {

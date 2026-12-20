@@ -41,7 +41,6 @@ export type AutomationMessageSettingsData = {
   canEditTemplates: boolean;
   storeName: string;
   m5: { enabled: boolean; template: string; at: string };
-  m6: { enabled: boolean; template: string; minutesBefore: number };
   m7: { enabled: boolean; template: string; at: string };
   m8: { enabled: boolean; template: string };
   m9: { enabled: boolean; template: string; days: number[] };
@@ -51,11 +50,11 @@ export type AutomationMessageSettingsData = {
 };
 
 type MessageCardProps = {
-  code: 'M5' | 'M6';
+  code: 'M5';
   canEdit: boolean;
   enabled: boolean;
   template: string;
-  timing: string | number;
+  timing: string;
   storeName: string;
 };
 
@@ -73,7 +72,6 @@ const m5Times = Array.from({ length: 13 }, (_, index) => {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 });
 
-const m6Times = [15, 30, 45, 60, 90, 120];
 const m7Times = Array.from({ length: 21 }, (_, index) => {
   const minutes = 8 * 60 + index * 30;
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -102,7 +100,6 @@ function MessageCard({
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const unknownVariables = unknownQuickReplyVariables(template);
-  const isM5 = code === 'M5';
   const dirty =
     enabled !== initialEnabled ||
     template !== initialTemplate ||
@@ -111,12 +108,7 @@ function MessageCard({
     () => (saved ? { ok: true } : error ? { error } : null),
     [error, saved],
   );
-  const title = isM5
-    ? ptBR.settings.automations.m5Title
-    : ptBR.settings.automations.m6Title;
-  const toggleLabel = isM5
-    ? ptBR.settings.automations.activated
-    : ptBR.settings.automations.m6Default;
+  const title = ptBR.settings.automations.m5Title;
 
   useEffect(() => {
     setEnabled(initialEnabled);
@@ -144,7 +136,7 @@ function MessageCard({
     formData.set('code', code);
     formData.set('enabled', String(enabled));
     formData.set('template', template);
-    formData.set(isM5 ? 'at' : 'minutesBefore', timing);
+    formData.set('at', timing);
     setError(null);
     setSaved(false);
     startTransition(() => {
@@ -162,9 +154,7 @@ function MessageCard({
     });
   }
 
-  const timingLabel = isM5
-    ? ptBR.settings.automations.time
-    : ptBR.settings.automations.leadTime;
+  const timingLabel = ptBR.settings.automations.time;
   const validTemplate =
     hasTemplateContent(template) &&
     template.length <= 1000 &&
@@ -178,10 +168,10 @@ function MessageCard({
         </h2>
         <div className="flex items-center gap-2">
           <span className="text-size-label font-medium text-marinho">
-            {toggleLabel}
+            {ptBR.settings.automations.activated}
           </span>
           <Toggle
-            aria-label={toggleLabel}
+            aria-label={ptBR.settings.automations.activated}
             checked={enabled}
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
@@ -213,9 +203,9 @@ function MessageCard({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(isM5 ? m5Times : m6Times.map(String)).map((value) => (
+            {m5Times.map((value) => (
               <SelectItem key={value} value={value}>
-                {isM5 ? value : `${value} min`}
+                {value}
               </SelectItem>
             ))}
           </SelectContent>
@@ -301,11 +291,7 @@ function MessageCard({
         </div>
       </div>
 
-      <InfoStrip>
-        {isM5
-          ? ptBR.settings.automations.m5Info
-          : ptBR.settings.automations.m6Info}
-      </InfoStrip>
+      <InfoStrip>{ptBR.settings.automations.m5Info}</InfoStrip>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -902,7 +888,6 @@ export function AutomationMessagesSettings({
   canEditTemplates,
   storeName,
   m5,
-  m6,
   m7,
   m8,
   m9,
@@ -1014,14 +999,6 @@ export function AutomationMessagesSettings({
         storeName={storeName}
         template={m5.template}
         timing={m5.at}
-      />
-      <MessageCard
-        code="M6"
-        canEdit={canEditTemplates}
-        enabled={m6.enabled}
-        storeName={storeName}
-        template={m6.template}
-        timing={m6.minutesBefore}
       />
       <section aria-labelledby="suggested-automation-messages">
         <h2

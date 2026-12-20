@@ -26,7 +26,6 @@ function context(
 ): AutomatedSendContext {
   const now = new Date('2026-12-16T12:00:00.000Z');
   const base: AutomatedSendContext = {
-    code: 'M5',
     now,
     timezone: TIMEZONE,
     visit: {
@@ -182,21 +181,6 @@ describe('decideAutomatedSend', () => {
     ).toEqual({ action: 'skip', reason: 'outside_opening_hours' });
   });
 
-  it('applies M6’s fifteen-minute start buffer to opening-hour deferrals', () => {
-    expect(
-      decideAutomatedSend(
-        context({
-          code: 'M6',
-          now: new Date('2026-12-15T21:30:00.000Z'),
-          visit: {
-            status: 'scheduled',
-            startsAt: new Date('2026-12-16T11:10:00.000Z'),
-          },
-        }),
-      ),
-    ).toEqual({ action: 'skip', reason: 'outside_opening_hours' });
-  });
-
   it('skips on a holiday and resumes on the next open day', () => {
     expect(
       decideAutomatedSend(
@@ -304,19 +288,6 @@ describe('decideAutomatedSend', () => {
         }),
       ),
     ).toEqual({ action: 'skip', reason: 'min_gap' });
-  });
-
-  it('exempts M6 from M5’s template, daily-cap, and minimum-gap checks', () => {
-    expect(
-      decideAutomatedSend(
-        context({
-          code: 'M6',
-          templateEnabled: false,
-          automatedSentToday: 10,
-          lastAutomatedAt: new Date('2026-12-16T11:30:00.000Z'),
-        }),
-      ),
-    ).toEqual({ action: 'send' });
   });
 
   it('skips a missing channel and defers an offline channel', () => {

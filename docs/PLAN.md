@@ -70,14 +70,14 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 ## Phase 6 — Visits, calendar, tasks
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
-| T6.1 | `packages/core`: opening-hours utilities and visit-confirmation planner (MSG-01, MSG-02, MSG-04); M6 off by default with per-visit toggle and global default in Settings (D-37); DB functions `schedule_visit`, `reschedule_visit`, `cancel_visit`, `mark_visit_attended`, `mark_visit_no_show` (atomic) + tests | VIS-01, VIS-02, VIS-03, MSG-01, MSG-02, MSG-04 | Tests: same-day visit → no M5; M6 follows per-visit/global defaults; reschedule cancels old messages and creates new; no-show creates reschedule task and cancels confirmations. |
+| T6.1 | `packages/core`: opening-hours utilities and M5 visit-confirmation planner (MSG-01, MSG-02, MSG-04); DB functions `schedule_visit`, `reschedule_visit`, `cancel_visit`, `mark_visit_attended`, `mark_visit_no_show` (atomic) + tests. D-93 removes M6; its legacy column and RPC parameters remain deprecated and ignored. | VIS-01, VIS-02, VIS-03, MSG-01, MSG-02, MSG-04 | Tests: same-day visit → no M5; reschedule cancels old messages and creates new; no-show creates reschedule task and cancels confirmations. |
 | T6.2 | Agenda: day/week/month views, filter by seller, visit dialog (from chat panel, pipeline card, calendar), status colors, attended/no-show buttons; Saturday closes after 12:00 per store hours — screen 07 | VIS-04, VIS-01, VIS-02, VIS-03, CHAT-11 | Scheduling from chat moves card to "Visita agendada" and shows on calendar; status colors and Saturday hours match the store settings. |
 | T6.3 | Tasks CRUD (all TASK-02 fields), "Meu dia" (today's visits, follow-ups, recovery, other; overdue highlighted), "open with suggested message" → chat composer pre-filled; suggested messages are fixed templates with variables (MSG-18) — screen 08 | TASK-01, TASK-02, TASK-03, MSG-18 | Clicking a task with suggested text opens chat with it pre-filled and not sent. |
 
 ## Phase 7 — Automated messages and cadences
 | Task | Scope | Req IDs | AC |
 |---|---|---|---|
-| T7.1 | Scheduler loop sending M5/M6 from `scheduled_messages`, re-checking at send time: opt-out, paused, lead messaged on visit day (MSG-03), opening hours (MSG-11), daily cap / 4 h gap except M6 (MSG-12); M6 off by default with per-visit toggle and global default in Settings (D-37); `packages/core` rule engine + exhaustive unit tests; Settings › Mensagens automáticas (text, timing, on/off) | M5, M6, MSG-03, MSG-11, MSG-12, MSG-14, MSG-15, MSG-17, SET-05 | Each rule has a unit test; disabling M5 in Settings prevents sending; M6 obeys both defaults and per-visit choice. |
+| T7.1 | Scheduler loop sending M5 from `scheduled_messages`, re-checking at send time: opt-out, paused, lead messaged on visit day (MSG-03), opening hours (MSG-11), daily cap / 4 h gap (MSG-12); `packages/core` rule engine + exhaustive unit tests; Settings › Mensagens automáticas (text, timing, on/off). D-93 removes M6 and its UI. | M5, MSG-03, MSG-11, MSG-12, MSG-14, MSG-15, MSG-17, SET-05 | Each rule has a unit test; disabling M5 in Settings prevents sending. |
 | T7.2 | Assisted-send tasks: M7 post-visit (next day if not won), M8 no-show, M9 negotiation cadence 1/3/7 days (`cadence_runs`), stop on reply (MSG-10), auto-lost after the configured delay from the later of the final-step due time and task creation (MSG-13); stale cadence anchors go to recovery lists; pause automations per contact (MSG-15); suggested messages are fixed templates with variables, never AI-generated (MSG-18); cadence settings UI | M7, M8, M9, MSG-10, MSG-13, MSG-15, MSG-18, SET-05, SET-06 | Tests: reply stops cadence; no reply → lost after configured delay; tasks are not duplicated by repeated ticks; suggested messages never use AI generation. |
 
 ## Phase 8 — AI agent
@@ -171,7 +171,7 @@ From here on every screen is built against `docs/UI_GUIDELINES.md` and its image
 | SET-09 | T10.3 |
 | M1, M2 | T8.4 |
 | M3, M4 | T8.5 (M3 human path T6.2) |
-| M5, M6 | T7.1 |
+| M5 | T7.1 |
 | M7, M8, M9 | T7.2 |
 | M10, M11 | T9.2 |
 | MSG-01, MSG-02, MSG-04 | T6.1 |

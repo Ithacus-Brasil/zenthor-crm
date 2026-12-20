@@ -108,6 +108,16 @@ values
     pg_catalog.now() + interval '60 minutes'
   );
 
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.automation_messages
+    where code = 'M6'::public.automation_code
+  ),
+  0,
+  'M6 automation row is removed'
+);
+
 set local role authenticated;
 
 select set_config(
@@ -197,13 +207,13 @@ select throws_ok(
     select public.update_automation_message(
       'M6',
       false,
-      'Oi, {name}',
-      '{"minutes_before":20}'
+      'Oi, {name}! Lembrete às {time}.',
+      '{"minutes_before":30}'
     )
   $$,
   '22023',
-  'Invalid M6 timing',
-  'M6 accepts only the supported lead times'
+  'M6 automation has been removed',
+  'automation settings RPC rejects M6'
 );
 
 select throws_ok(
@@ -248,38 +258,6 @@ select is(
     ) at time zone 'America/Sao_Paulo'
   ),
   'M5 timing change re-plans a future scheduled row'
-);
-
-select lives_ok(
-  $$
-    select public.update_automation_message(
-      'M6',
-      false,
-      'Oi, {name}! Lembrete às {time}.',
-      '{"minutes_before":45}'
-    )
-  $$,
-  'manager can change M6 timing'
-);
-
-select is(
-  (
-    select status::text
-    from public.scheduled_messages
-    where id = '00000000-0000-0000-0000-000000007032'
-  ),
-  'cancelled',
-  'M6 timing change cancels a visit booked less than two hours ahead'
-);
-
-select is(
-  (
-    select skip_reason
-    from public.scheduled_messages
-    where id = '00000000-0000-0000-0000-000000007032'
-  ),
-  'replanned',
-  'cancelled M6 row records the replanned reason'
 );
 
 select throws_ok(

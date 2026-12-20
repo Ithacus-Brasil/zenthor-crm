@@ -17,7 +17,7 @@ type ScheduledMessageRow = {
   id: string;
   contact_id: string;
   visit_id: string | null;
-  code: 'M5' | 'M6';
+  code: 'M5';
 };
 
 type ScheduledCandidate = {
@@ -328,10 +328,7 @@ export class AutomationScheduler {
            on contact.id = scheduled.contact_id
          where contact.is_demo = false
            and scheduled.status = 'scheduled'::public.scheduled_message_status
-           and scheduled.code in (
-             'M5'::public.automation_code,
-             'M6'::public.automation_code
-           )
+           and scheduled.code = 'M5'::public.automation_code
            and scheduled.scheduled_for <= $1
            and not (scheduled.id = any($2::uuid[]))
          order by scheduled.scheduled_for, scheduled.id
@@ -610,7 +607,6 @@ export class AutomationScheduler {
     const lastAutomated = automatedResult.rows[0];
 
     const decision = decideAutomatedSend({
-      code: scheduled.code,
       now,
       timezone,
       visit: {

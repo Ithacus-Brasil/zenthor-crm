@@ -144,7 +144,6 @@ export function VisitDetails({
     (visit.contact?.phone ? formatPhoneBR(visit.contact.phone) : 'Contato');
   const messages = visit.scheduledMessages;
   const confirmation = messages.find(({ code }) => code === 'M5');
-  const reminder = messages.find(({ code }) => code === 'M6');
 
   async function runAction(
     action: () => Promise<{ error?: string; ok?: boolean }>,
@@ -260,19 +259,6 @@ export function VisitDetails({
             ) : (
               <p className="text-size-label text-texto2">
                 Confirmação: não agendada
-              </p>
-            )}
-            {reminder ? (
-              <MessageRow
-                code={reminder.code}
-                scheduledFor={reminder.scheduled_for}
-                status={reminder.status}
-                skipReason={reminder.skip_reason}
-                updatedAt={reminder.updated_at}
-              />
-            ) : (
-              <p className="text-size-label text-texto2">
-                Lembrete 30 min antes: desligado
               </p>
             )}
           </div>
