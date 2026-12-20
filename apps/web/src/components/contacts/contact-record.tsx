@@ -497,6 +497,10 @@ export function contactQualificationRows(
   );
 }
 
+export function handoffReasonLabel(value: string | null | undefined) {
+  return labelFrom(slotLabels.handoffReasons, value);
+}
+
 export function inGoianiaLabel(value: boolean | null | undefined) {
   if (value === true) return capitalizeFirst(slotLabels.inGoianiaValues.yes);
   if (value === false) return capitalizeFirst(slotLabels.inGoianiaValues.no);
@@ -915,6 +919,11 @@ export function ContactRecord({
     sourceDetails.find(({ id }) => id === contact.source_detail_id) ?? null;
   const qualificationRows = contactQualificationRows(contact);
   const inGoiania = inGoianiaLabel(contact.in_goiania);
+  const handoffReason = handoffReasonLabel(contact.handoff_reason);
+  const handoffQuestion =
+    contact.handoff_reason === 'cannot_answer'
+      ? contact.handoff_question?.trim() || null
+      : null;
   const sourceLabel =
     sourceDetail?.label ?? sourceTypeLabel(contact.source_type);
   const sourceType = sourceTypeLabel(contact.source_type);
@@ -1237,6 +1246,24 @@ export function ContactRecord({
               <RecordRow label="Pré-vendas">
                 {hadAI ? 'IA Z-Thor' : '—'}
               </RecordRow>
+              {handoffReason ? (
+                <RecordRow label={qualificationCopy.handoffReason}>
+                  {handoffReason}
+                </RecordRow>
+              ) : null}
+              {handoffQuestion ? (
+                <div
+                  className="space-y-1 text-size-label"
+                  data-slot="handoff-question"
+                >
+                  <p className="text-texto2">
+                    {qualificationCopy.handoffQuestion}
+                  </p>
+                  <p className="whitespace-pre-wrap break-words text-marinho">
+                    {handoffQuestion}
+                  </p>
+                </div>
+              ) : null}
             </div>
             <div className="mt-4 border-t border-fio pt-3">
               <AutomationsPauseControl

@@ -948,6 +948,47 @@ describe('ContactRecord qualification slots', () => {
     expect(cardRows('Interesse')).toEqual([['Modelo', expect.any(String)]]);
   });
 
+  it('shows the AI handoff reason in Dados', () => {
+    renderRecord({ contact: { ...contact, handoff_reason: 'human_request' } });
+
+    expect(cardRows('Dados')).toContainEqual([
+      'Motivo da passagem',
+      'Cliente pediu uma pessoa',
+    ]);
+    expect(document.querySelector('[data-slot="handoff-question"]')).toBeNull();
+  });
+
+  it('shows the unanswered question when the AI could not answer', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        handoff_reason: 'cannot_answer',
+        handoff_question: 'A bateria aguenta chuva forte?',
+      },
+    });
+
+    expect(cardRows('Dados')).toContainEqual([
+      'Motivo da passagem',
+      'Não soube responder',
+    ]);
+    const question = document.querySelector('[data-slot="handoff-question"]');
+    expect(question?.textContent).toContain(
+      'Pergunta que a IA não soube responder',
+    );
+    expect(question?.textContent).toContain('A bateria aguenta chuva forte?');
+  });
+
+  it('hides the handoff rows without a known reason', () => {
+    renderRecord({
+      contact: { ...contact, handoff_reason: 'unknown', handoff_question: 'x' },
+    });
+
+    expect(
+      cardRows('Dados').some(([label]) => label === 'Motivo da passagem'),
+    ).toBe(false);
+    expect(document.querySelector('[data-slot="handoff-question"]')).toBeNull();
+  });
+
   it('shows a zero daily distance', () => {
     renderRecord({ contact: { ...contact, daily_distance_km: 0 } });
 

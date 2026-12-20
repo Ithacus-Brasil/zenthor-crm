@@ -1990,6 +1990,8 @@ export const ptBR = {
         dailyDistanceValue: '{value} km por dia',
         payment: 'Pagamento',
         purchaseType: 'Tipo de compra',
+        handoffReason: 'Motivo da passagem',
+        handoffQuestion: 'Pergunta que a IA não soube responder',
       },
       reopenLost: {
         title: 'Mover contato perdido?',
