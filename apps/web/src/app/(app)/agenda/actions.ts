@@ -144,7 +144,6 @@ export async function scheduleVisitAction(
     p_seller_id: parsed.data.sellerId,
     p_product_id: parsed.data.productId ?? undefined,
     p_duration_min: parsed.data.durationMin,
-    p_send_reminder_m6: parsed.data.sendReminderM6,
     p_notes: parsed.data.notes || undefined,
   });
   if (error || !data) {
@@ -189,7 +188,6 @@ export async function rescheduleVisitAction(
     p_visit_id: parsed.data.visitId,
     p_starts_at: startsAt,
     p_seller_id: parsed.data.sellerId,
-    p_send_reminder_m6: parsed.data.sendReminderM6,
   });
   if (error || !data) {
     return {

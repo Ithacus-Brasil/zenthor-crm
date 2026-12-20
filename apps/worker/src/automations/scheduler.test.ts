@@ -55,6 +55,10 @@ describe('AutomationScheduler recovery processing', () => {
       query.includes('from public.scheduled_messages as scheduled'),
     );
     expect(scheduledClaim?.query).toContain('contact.is_demo = false');
+    expect(scheduledClaim?.query).toContain(
+      "scheduled.code = 'M5'::public.automation_code",
+    );
+    expect(scheduledClaim?.query).not.toContain("'M6'::public.automation_code");
 
     const followUpIndex = queries.findIndex(({ query }) =>
       query.startsWith('select public.process_follow_ups'),

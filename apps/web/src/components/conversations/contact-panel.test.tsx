@@ -200,12 +200,10 @@ const visitHours: OpeningHours = [
 const visitDialogData: VisitDialogData = {
   canReassign: true,
   currentUserId: 'user-1',
-  defaultM6Enabled: false,
   holidays: [],
   hours: visitHours,
   m5At: '08:00',
   m5Enabled: true,
-  m6MinutesBefore: 30,
   profiles: [{ id: 'user-1', fullName: 'Ana' }],
   products: panelProducts.map(({ id, brand, model, version }) => ({
     id,
@@ -329,7 +327,6 @@ describe('ContactPanel', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: {
         id: 'contact-1',
@@ -366,7 +363,6 @@ describe('ContactPanel', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: null,
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: {
         id: 'contact-1',

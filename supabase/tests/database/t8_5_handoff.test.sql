@@ -561,7 +561,7 @@ select is(
       and message.code = 'M6'
   ),
   0,
-  'AI visit does not enable the default-off M6 reminder'
+  'AI visit plans no M6 confirmation'
 );
 
 select throws_ok(
@@ -595,10 +595,6 @@ select throws_ok(
   'AI visit rejects an inactive product'
 );
 
-update public.automation_messages
-set enabled = true
-where code = 'M6'::public.automation_code;
-
 select lives_ok(
   $$
     select *
@@ -609,7 +605,7 @@ select lives_ok(
       ) at time zone 'America/Sao_Paulo'
     )
   $$,
-  'AI visit can schedule with M6 enabled'
+  'AI visit schedules with M6 removed'
 );
 
 select is(
@@ -619,8 +615,8 @@ select is(
     where visit.contact_id = '00000000-0000-0000-0000-000000008516'
       and visit.status = 'scheduled'
   ),
-  true,
-  'AI visit uses the enabled M6 default'
+  false,
+  'AI visit keeps the deprecated reminder field false'
 );
 
 select is(
@@ -631,8 +627,8 @@ select is(
       and message.code = 'M6'
       and message.status = 'scheduled'
   ),
-  1,
-  'AI visit plans M6 only when enabled'
+  0,
+  'AI visit plans no M6 when the legacy parameter is absent'
 );
 
 update public.profiles
