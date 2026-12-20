@@ -1,5 +1,3 @@
-begin;
-
 drop function public.save_ai_rules(jsonb);
 drop table public.ai_rules;
 drop function public.guard_ai_system_rule();
@@ -24,4 +22,3 @@ set visit_cities = array['Goiânia']::text[];
 drop function public.ai_qualification_fields_valid(jsonb);
 drop type public.ai_tone;
 
-commit;
