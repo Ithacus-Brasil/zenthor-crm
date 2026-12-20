@@ -65,6 +65,8 @@ The worker is not needed to run or style the web UI. Background jobs, including 
 
 ## Checks before a PR
 
+CI skips draft PRs and docs-only changes, a newer push cancels the older run, and you mark the PR "Ready for review" to run it.
+
 Run the focused web checks from the repository root:
 
 ```powershell
