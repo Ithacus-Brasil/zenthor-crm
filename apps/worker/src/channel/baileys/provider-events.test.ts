@@ -155,6 +155,7 @@ describe('Baileys inbound provider events', () => {
       messages: [fixture('history-1', { conversation: 'Antiga' })],
       syncType: 0,
       isLatest: true,
+      progress: 20,
     });
 
     expect(histories).toEqual([
@@ -172,6 +173,7 @@ describe('Baileys inbound provider events', () => {
           },
         ],
         chats: [{ jid: '5511991234567@s.whatsapp.net', unreadCount: 2 }],
+        progress: 20,
       },
     ]);
   });

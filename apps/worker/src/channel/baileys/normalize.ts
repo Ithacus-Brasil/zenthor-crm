@@ -239,6 +239,7 @@ export function normalizeBaileysHistory(history: {
   chats: Chat[];
   contacts: Contact[];
   messages: WAMessage[];
+  progress?: number | null;
 }): HistoryBatch {
   const phonesByLid = phoneAlternatives(history.chats, history.contacts);
   return {
@@ -266,6 +267,7 @@ export function normalizeBaileysHistory(history: {
           ]
         : [],
     ),
+    ...(history.progress !== undefined ? { progress: history.progress } : {}),
   };
 }
 

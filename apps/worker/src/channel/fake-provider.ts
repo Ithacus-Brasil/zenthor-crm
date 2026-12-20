@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import type {
+  ChannelAccountType,
   ChannelEvents,
   ChannelProvider,
   ConnectionState,
@@ -53,6 +54,7 @@ export class FakeChannelProvider implements ChannelProvider {
   private readonly downloadBuffers = new Map<string, Buffer>();
   private defaultDownloadBuffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
   private connectionState: ConnectionState = 'disconnected';
+  private accountType: ChannelAccountType | null = null;
   private connectTimer: NodeJS.Timeout | null = null;
   private registered: boolean;
   private sendsToFail = 0;
@@ -71,16 +73,26 @@ export class FakeChannelProvider implements ChannelProvider {
   async connect() {
     if (this.connectionState === 'qr_pending') return;
 
-    if (this.registered) {
+    const alreadyRegistered = this.registered;
+    if (alreadyRegistered) {
       this.setConnectionState('connecting');
     } else {
       this.events.emit('qr', 'zenthor-fake-qr');
       this.setConnectionState('qr_pending');
     }
     this.connectTimer = setTimeout(() => {
+      const setConnected = () => {
+        this.connectTimer = null;
+        this.registered = true;
+        this.setConnectionState('connected');
+      };
+      if (alreadyRegistered) {
+        setConnected();
+        return;
+      }
       this.connectTimer = null;
-      this.registered = true;
-      this.setConnectionState('connected');
+      this.setConnectionState('connecting');
+      this.connectTimer = setTimeout(setConnected, this.connectDelayMs);
     }, this.connectDelayMs);
   }
 
@@ -164,6 +176,14 @@ export class FakeChannelProvider implements ChannelProvider {
     return null;
   }
 
+  getAccountType() {
+    return this.accountType;
+  }
+
+  setAccountType(accountType: ChannelAccountType | null) {
+    this.accountType = accountType;
+  }
+
   on<K extends keyof ChannelEvents>(
     event: K,
     callback: (payload: ChannelEvents[K]) => void,
@@ -192,6 +212,7 @@ export class FakeChannelProvider implements ChannelProvider {
         isIndividualChatJid(contact.jid),
       ),
       chats: batch.chats.filter((chat) => isIndividualChatJid(chat.jid)),
+      ...(batch.progress !== undefined ? { progress: batch.progress } : {}),
     });
   }
 

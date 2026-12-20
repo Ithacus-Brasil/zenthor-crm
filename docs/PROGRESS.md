@@ -58,6 +58,7 @@ _Last updated: 20/12/2026_
 - Conversas backend data — authenticated conversation-start RPC/action and selected-contact open-task data are implemented; UI wiring remains with the frontend owner.
 - Frontend handoff — Windows staging setup and ownership boundaries: [LOCAL_DEV.md](LOCAL_DEV.md) and [FRONTEND_OWNERSHIP.md](FRONTEND_OWNERSHIP.md).
 - Pipeline — São Paulo weekly visit count, monthly sales target, and open-card next actions complete.
+- WhatsApp channel stats data layer — connection events, account type, history-sync progress, and the settings loader are complete; UI wiring remains with the frontend owner.
 
 ## In progress
 - T1.7 — Staging stack is live on the VPS; web and Caddy are healthy. Waiting for DNS A records and GitHub Actions.

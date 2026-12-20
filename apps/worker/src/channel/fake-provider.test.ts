@@ -22,7 +22,12 @@ describe('FakeChannelProvider', () => {
 
     await vi.advanceTimersByTimeAsync(5000);
 
-    expect(events).toEqual(['qr', 'qr_pending', 'connected']);
+    expect(events).toEqual(['qr', 'qr_pending', 'connecting']);
+    expect(provider.getStatus()).toBe('connecting');
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(events).toEqual(['qr', 'qr_pending', 'connecting', 'connected']);
     expect(provider.getStatus()).toBe('connected');
     expect(await provider.isRegistered()).toBe(true);
     vi.useRealTimers();
@@ -131,6 +136,7 @@ describe('FakeChannelProvider', () => {
       messages: [],
       contacts: [{ jid: '55119999@s.whatsapp.net', name: 'Contato' }],
       chats: [{ jid: '55119999@s.whatsapp.net', unreadCount: 2 }],
+      progress: 38,
     };
     const onHistory = vi.fn();
 
@@ -138,6 +144,14 @@ describe('FakeChannelProvider', () => {
     provider.simulateHistory(batch);
 
     expect(onHistory).toHaveBeenCalledWith(batch);
+  });
+
+  it('reports its configured account type', () => {
+    const provider = new FakeChannelProvider();
+
+    expect(provider.getAccountType()).toBeNull();
+    provider.setAccountType('business');
+    expect(provider.getAccountType()).toBe('business');
   });
 
   it('filters group chats from simulated history batches', () => {
