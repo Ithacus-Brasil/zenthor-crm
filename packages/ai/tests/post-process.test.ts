@@ -80,16 +80,13 @@ describe('checkReply', () => {
     '10 parcelas.',
     'uns 15 mil.',
     'São 12 parcelas.',
-  ])(
-    'blocks price and installment references: %s',
-    (text) => {
-      const result = check([text]);
+  ])('blocks price and installment references: %s', (text) => {
+    const result = check([text]);
 
-      expect(result.messages).toEqual([]);
-      expect(result.dropped).toEqual([{ text, reason: 'price' }]);
-      expect(result.violations).toEqual(['price']);
-    },
-  );
+    expect(result.messages).toEqual([]);
+    expect(result.dropped).toEqual([{ text, reason: 'price' }]);
+    expect(result.violations).toEqual(['price']);
+  });
 
   it.each([
     '2 mil watts',
