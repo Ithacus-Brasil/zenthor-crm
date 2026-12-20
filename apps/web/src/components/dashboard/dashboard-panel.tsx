@@ -393,7 +393,7 @@ function SellersCard({
 
   const rows = [
     ...sellers.map((seller) => ({
-      conversion: percent(seller.sales, seller.leads),
+      conversion: percent(seller.sales, seller.qualified),
       key: seller.user_id,
       leads: formatCount(seller.leads),
       name: seller.name,
