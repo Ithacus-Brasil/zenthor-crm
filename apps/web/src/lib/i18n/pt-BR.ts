@@ -864,8 +864,7 @@ export const ptBR = {
     },
     automations: {
       title: 'Mensagens automáticas',
-      description:
-        'Configure as confirmações e os lembretes automáticos das visitas.',
+      description: 'Configure as confirmações automáticas das visitas.',
       globalTitle: 'Envio automático',
       globalSwitch: 'Mensagens automáticas ligadas',
       globalDescription:
@@ -873,7 +872,6 @@ export const ptBR = {
       enabled: 'Ligado',
       disabled: 'Desligado',
       m5Title: 'Bom dia do dia da visita',
-      m6Title: 'Lembrete antes da visita',
       suggestedTitle: 'Mensagens sugeridas (o vendedor revisa e envia)',
       m7Title: 'Pós-visita',
       m8Title: 'Não compareceu',
@@ -890,9 +888,7 @@ export const ptBR = {
       m11Info:
         '{model} é substituído pelo modelo e pela cor que voltaram ao estoque.',
       activated: 'Ativada',
-      m6Default: 'Ligado por padrão em novas visitas',
       time: 'Horário',
-      leadTime: 'Antecedência',
       template: 'Mensagem',
       insertVariable: 'Inserir variável:',
       name: 'Nome',
@@ -903,8 +899,6 @@ export const ptBR = {
       preview: 'Pré-visualização',
       m5Info:
         'Não é enviada se a visita foi marcada no mesmo dia, se o cliente já mandou mensagem no dia, fora do horário da loja (vai no primeiro horário aberto) ou se o contato pediu para não receber mensagens.',
-      m6Info:
-        'Cada visita pode ligar ou desligar o lembrete. Não é enviado se a visita foi marcada com menos de 2 horas de antecedência.',
       m7Info:
         'Cria a tarefa "Retornar para quem visitou ontem" no dia seguinte à visita, se o cliente não comprou.',
       m8Info:
@@ -924,7 +918,6 @@ export const ptBR = {
         'Escolha um horário entre 06:00 e 12:00, de 30 em 30 minutos.',
       invalidM7Time:
         'Escolha um horário entre 08:00 e 18:00, de 30 em 30 minutos.',
-      invalidLeadTime: 'Escolha uma antecedência válida.',
       save: 'Salvar',
       saved: 'Alterações salvas.',
       saveError: 'Não foi possível salvar as mensagens automáticas.',

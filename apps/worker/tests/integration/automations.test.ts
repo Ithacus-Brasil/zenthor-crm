@@ -148,7 +148,7 @@ async function createVisit(
 async function createScheduledMessage(
   contactId: string,
   visitId: string,
-  code: 'M5' | 'M6',
+  code: 'M5',
   scheduledFor: Date,
 ): Promise<string> {
   const id = randomUUID();
@@ -162,6 +162,27 @@ async function createScheduledMessage(
      )
      values ($1, $2, $3, $4::public.automation_code, $5)`,
     [id, contactId, visitId, code, scheduledFor],
+  );
+  createdSchedules.push(id);
+  return id;
+}
+
+async function createLegacyM6Schedule(
+  contactId: string,
+  visitId: string,
+  scheduledFor: Date,
+): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into public.scheduled_messages (
+       id,
+       contact_id,
+       visit_id,
+       code,
+       scheduled_for
+     )
+     values ($1, $2, $3, 'M6'::public.automation_code, $4)`,
+    [id, contactId, visitId, scheduledFor],
   );
   createdSchedules.push(id);
   return id;
@@ -561,6 +582,22 @@ describe('automation scheduler integration', () => {
     );
     expect(message?.body).toContain(store.rows[0]?.store_name);
     expect(provider.sentMessages).toHaveLength(1);
+  });
+
+  it('does not claim legacy M6 scheduled messages', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createLegacyM6Schedule(contactId, visitId, now);
+    const scheduler = await createScheduler(now);
+
+    await scheduler.runOnce();
+
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'scheduled',
+    });
+    expect(await readAutomationMessage(scheduledId)).toBeNull();
   });
 
   it('skips when a user message already uses the scheduled client id', async () => {

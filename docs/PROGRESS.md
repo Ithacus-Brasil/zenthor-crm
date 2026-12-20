@@ -29,7 +29,7 @@ _Last updated: 19/12/2026_
 - T5.1 — Pipeline stage, lost, and won RPCs; guarded direct writes; sales creation through `mark_won`; stage action integration and pgTAP coverage. Moving a won contact out requires sale reversion; T6/T7 hooks remain deferred.
 - T5.2 — Pipeline Kanban with filters, live updates, stage movement, and reusable Won/Lost dialogs.
 - T5.3 — Contact record, business-stage stepper, outcome actions, filtered activity history, and sales/loss summaries.
-- T6.1 — Visit and task schema, atomic visit lifecycle RPCs, M5/M6 planning, opening-hours validation, RLS, and pgTAP coverage.
+- T6.1 — Visit and task schema, atomic visit lifecycle RPCs, M5 planning, opening-hours validation, RLS, and pgTAP coverage. M6 was removed by the owner on 2026-12-19; its column, RPC parameters, and enum value remain deprecated and ignored.
 - Phase 5 — Pipeline and contact workflows complete.
 - T6.2 — Agenda calendar, visit scheduling/details, confirmation, and contact/pipeline/conversation entry points; local acceptance and screenshots complete.
 - T6.3 — Meu dia tasks, task CRUD and assisted send, contact-record task card, task activities, and pgTAP coverage.
@@ -55,6 +55,7 @@ _Last updated: 19/12/2026_
 - T11.3b — Weekly encrypted backups, successful local restore drill, seeded performance measurements, 100-ID batched loaders, and runbooks complete. The slower search RPC rewrite was removed.
 - T11.3 — All substeps complete.
 - DEMO-1 — Deployment marker, production demo-data safeguards, staging-only seed/removal functions, runbook, and worker/web outbound, automation, and AI protections complete.
+- Conversas backend data — authenticated conversation-start RPC/action and selected-contact open-task data are implemented; UI wiring remains with the frontend owner.
 - Frontend handoff — Windows staging setup and ownership boundaries: [LOCAL_DEV.md](LOCAL_DEV.md) and [FRONTEND_OWNERSHIP.md](FRONTEND_OWNERSHIP.md).
 
 ## In progress

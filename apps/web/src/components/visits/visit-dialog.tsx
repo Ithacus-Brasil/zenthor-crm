@@ -25,7 +25,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Toggle } from '@/components/ui/toggle';
 import {
   formatAgendaTime,
   generateVisitSlots,
@@ -49,14 +48,12 @@ type VisitDialogProps = {
   canReassign: boolean;
   contact?: VisitContactOption;
   currentUserId: string;
-  defaultM6Enabled: boolean;
   holidays: AgendaHoliday[];
   hours: OpeningHours;
   initialDate?: string;
   initialTime?: string;
   m5At: `${number}${number}:${number}${number}`;
   m5Enabled: boolean;
-  m6MinutesBefore: number;
   mode: VisitDialogMode;
   onOpenChange: (open: boolean) => void;
   onSuccess: (visitId?: string) => void;
@@ -132,14 +129,12 @@ export function VisitDialog({
   canReassign,
   contact,
   currentUserId,
-  defaultM6Enabled,
   holidays,
   hours,
   initialDate,
   initialTime,
   m5At,
   m5Enabled,
-  m6MinutesBefore,
   mode,
   onOpenChange,
   onSuccess,
@@ -189,9 +184,6 @@ export function VisitDialog({
         ? fixedContact?.modelInterestId
         : 'none'),
   );
-  const [sendM6, setSendM6] = useState(
-    visit?.send_reminder_m6 ?? defaultM6Enabled,
-  );
   const [notes, setNotes] = useState(visit?.notes ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -231,15 +223,13 @@ export function VisitDialog({
       return visitConfirmationPreview({
         m5At,
         m5Enabled,
-        m6MinutesBefore,
         plannedAt: now,
-        sendM6,
         startsAt: zonedLocalTimeToDate(date, time, TIMEZONE),
       });
     } catch {
       return null;
     }
-  }, [date, m5At, m5Enabled, m6MinutesBefore, now, sendM6, time, validDate]);
+  }, [date, m5At, m5Enabled, now, time, validDate]);
   const canSubmit =
     !pending &&
     validDate &&
@@ -307,7 +297,6 @@ export function VisitDialog({
             durationMin,
             sellerId,
             productId: productId === 'none' ? null : productId,
-            sendReminderM6: sendM6,
             notes,
           })
         : rescheduleVisitAction({
@@ -315,7 +304,6 @@ export function VisitDialog({
             date,
             time,
             sellerId,
-            sendReminderM6: sendM6,
           });
 
     void submit
@@ -521,21 +509,6 @@ export function VisitDialog({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-control border border-fio px-3 py-3">
-          <div>
-            <p className="text-size-label font-medium text-marinho">
-              Lembrete 30 min antes
-            </p>
-            <p className="text-size-caption text-texto2">Opcional</p>
-          </div>
-          <Toggle
-            aria-label="Lembrete 30 min antes"
-            checked={sendM6}
-            disabled={pending}
-            onCheckedChange={setSendM6}
-          />
-        </div>
-
         <div className="space-y-2">
           <Label htmlFor="visit-notes">Observações</Label>
           <Textarea
@@ -552,7 +525,6 @@ export function VisitDialog({
           <InfoStrip>
             <div className="space-y-1">
               <p>{preview.confirmation}</p>
-              <p>{preview.reminder}</p>
               {mode === 'create' ? (
                 <p>O lead vai para Visita agendada.</p>
               ) : null}

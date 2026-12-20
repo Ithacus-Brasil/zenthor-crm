@@ -127,7 +127,7 @@ describe('automation message settings actions', () => {
     );
   });
 
-  it('serializes M6 lead time as a validated timing object', async () => {
+  it('rejects updates for the removed M6 code', async () => {
     const result = await updateAutomationMessageAction(
       messageForm({
         code: 'M6',
@@ -137,13 +137,8 @@ describe('automation message settings actions', () => {
       }),
     );
 
-    expect(result).toEqual({ ok: true });
-    expect(mocks.rpc).toHaveBeenCalledWith('update_automation_message', {
-      p_code: 'M6',
-      p_enabled: false,
-      p_template: 'Oi, {name}! {time}.',
-      p_timing: { minutes_before: 45 },
-    });
+    expect(result?.error).toBe(ptBR.settings.automations.saveError);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it('validates M7 time and serializes M8 and M9 timing', async () => {

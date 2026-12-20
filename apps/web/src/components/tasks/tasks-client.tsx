@@ -1433,12 +1433,10 @@ export function TasksClient({ data }: { data: TaskPageData }) {
         <VisitDialog
           canReassign={data.visitDialogData.canReassign}
           currentUserId={data.visitDialogData.currentUserId}
-          defaultM6Enabled={data.visitDialogData.defaultM6Enabled}
           holidays={data.visitDialogData.holidays}
           hours={data.visitDialogData.hours}
           m5At={data.visitDialogData.m5At}
           m5Enabled={data.visitDialogData.m5Enabled}
-          m6MinutesBefore={data.visitDialogData.m6MinutesBefore}
           mode={visitDialog.mode}
           onOpenChange={(open) => {
             if (!open) setVisitDialog(null);

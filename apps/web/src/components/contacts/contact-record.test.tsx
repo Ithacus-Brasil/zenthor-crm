@@ -207,12 +207,10 @@ const openingHours: OpeningHours = [
 const visitDialogData: VisitDialogData = {
   canReassign: true,
   currentUserId: 'seller-1',
-  defaultM6Enabled: false,
   holidays: [],
   hours: openingHours,
   m5At: '08:00',
   m5Enabled: true,
-  m6MinutesBefore: 30,
   profiles: [{ id: 'seller-1', fullName: 'Eduardo Ferreira' }],
   products: [
     { id: 'product-1', brand: 'Zenthor', model: 'ZTX', version: 'Pro' },
@@ -601,7 +599,6 @@ describe('ContactRecord header actions', () => {
       status: 'scheduled',
       confirmed_at: null,
       notes: 'Test ride',
-      send_reminder_m6: false,
       cancel_reason: null,
       contact: {
         id: contact.id,
