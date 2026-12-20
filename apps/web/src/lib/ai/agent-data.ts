@@ -8,7 +8,6 @@ import { queryInBatches } from '@/lib/utils';
 export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   const [
     settingsResult,
-    rulesResult,
     faqsResult,
     storeResult,
     openingHoursResult,
@@ -17,7 +16,6 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     productsResult,
   ] = await Promise.all([
     supabase.from('ai_settings').select('*').eq('id', 1).single(),
-    supabase.from('ai_rules').select('*').order('position'),
     supabase.from('ai_faqs').select('*').order('position'),
     supabase.from('store_settings').select('*').single(),
     supabase.from('opening_hours').select('*').order('weekday'),
@@ -36,7 +34,6 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   if (
     settingsResult.error ||
     !settingsResult.data ||
-    rulesResult.error ||
     faqsResult.error ||
     storeResult.error ||
     !storeResult.data ||
@@ -78,16 +75,8 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     }
   }
 
-  const rules = [...rulesResult.data].sort((left, right) => {
-    const kindOrder = { never: 0, conduct: 1 };
-    return (
-      kindOrder[left.kind] - kindOrder[right.kind] ||
-      left.position - right.position
-    );
-  });
   const config = toAgentConfig({
     settings: settingsResult.data,
-    rules,
     faqs: faqsResult.data,
     store: storeResult.data,
     openingHours: openingHoursResult.data,

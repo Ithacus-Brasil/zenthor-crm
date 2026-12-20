@@ -10,17 +10,11 @@ describe('AI settings navigation', () => {
       'ACOMPANHAMENTO',
     ]);
     expect(aiNavGroups[0]?.items.map(({ href }) => href)).toEqual([
-      '/ia/instrucoes',
-      '/ia/tom-de-voz',
-      '/ia/regras',
-      '/ia/qualificacao',
       '/ia/passagem',
     ]);
     expect(aiNavGroups[1]?.items.map(({ href }) => href)).toEqual([
-      '/ia/loja',
       '/ia/pagamento',
       '/ia/perguntas-frequentes',
-      '/ia/cidades',
     ]);
     expect(aiNavGroups[2]?.items).toEqual([
       {

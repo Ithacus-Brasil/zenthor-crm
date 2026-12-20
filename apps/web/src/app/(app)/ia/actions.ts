@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   aiFaqsSchema,
-  aiRulesSchema,
   aiSettingsSectionSchemas,
   roundRobinPoolSchema,
   type AiSettingsSection,
@@ -30,14 +29,9 @@ function validationMessage(
 function errorMessage(
   code: string | undefined,
   fallback: string = ptBR.aiSettings.common.saveError,
-  rulesMayBeLocked = false,
 ) {
   if (code === '42501') return ptBR.aiSettings.common.permissionError;
-  if (code === '23514') {
-    return rulesMayBeLocked
-      ? ptBR.aiSettings.common.systemRuleError
-      : ptBR.aiSettings.common.validationError;
-  }
+  if (code === '23514') return ptBR.aiSettings.common.validationError;
   if (code === '22023') return ptBR.aiSettings.common.validationError;
   return fallback;
 }
@@ -107,35 +101,6 @@ export async function updateAiSettingsAction(
 
   if (error) {
     return { error: errorMessage(error.code) };
-  }
-
-  revalidateAi();
-  return { ok: true };
-}
-
-export async function saveAiRulesAction(
-  values: unknown,
-): Promise<AiActionResult> {
-  if (!(await canConfigureAi())) {
-    return { error: ptBR.aiSettings.common.permissionError };
-  }
-
-  const parsed = aiRulesSchema.safeParse(values);
-  if (!parsed.success) {
-    return {
-      error: validationMessage(parsed.error.issues),
-    };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('save_ai_rules', {
-    p_rules: parsed.data,
-  });
-
-  if (error) {
-    return {
-      error: errorMessage(error.code, ptBR.aiSettings.common.saveError, true),
-    };
   }
 
   revalidateAi();

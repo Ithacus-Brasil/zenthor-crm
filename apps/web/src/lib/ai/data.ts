@@ -2,7 +2,6 @@ import type { Database } from '@zenthor/db';
 import { createClient } from '@/lib/supabase/server';
 
 export type AiSettingsRow = Database['public']['Tables']['ai_settings']['Row'];
-export type AiRuleRow = Database['public']['Tables']['ai_rules']['Row'];
 export type AiFaqRow = Database['public']['Tables']['ai_faqs']['Row'];
 
 export type AiProfileRow = Pick<
@@ -91,20 +90,6 @@ export async function loadAiSettingsData() {
     settings,
     updatedLabel: formatAiLastUpdated(settings.updated_at, author),
   };
-}
-
-export async function loadAiRules() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from('ai_rules').select('*');
-  if (error) throw new Error('Could not load AI rules');
-
-  return (data ?? []).sort((left, right) => {
-    const kindOrder = { never: 0, conduct: 1 };
-    return (
-      kindOrder[left.kind] - kindOrder[right.kind] ||
-      left.position - right.position
-    );
-  });
 }
 
 export async function loadAiFaqs() {

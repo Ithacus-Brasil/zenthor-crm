@@ -42,9 +42,6 @@ const layoutRoutes = [
   { name: 'ajustes-sistema', route: '/ajustes/sistema' },
   { name: 'ajustes-usuarios', route: '/ajustes/usuarios' },
   { name: 'ajustes-whatsapp', route: '/ajustes/whatsapp', layoutTitle: true },
-  { name: 'ia-cidades', route: '/ia/cidades', layoutTitle: true },
-  { name: 'ia-instrucoes', route: '/ia/instrucoes', layoutTitle: true },
-  { name: 'ia-loja', route: '/ia/loja', layoutTitle: true },
   { name: 'ia-pagamento', route: '/ia/pagamento', layoutTitle: true },
   { name: 'ia-passagem', route: '/ia/passagem', layoutTitle: true },
   {
@@ -52,10 +49,7 @@ const layoutRoutes = [
     route: '/ia/perguntas-frequentes',
     layoutTitle: true,
   },
-  { name: 'ia-qualificacao', route: '/ia/qualificacao', layoutTitle: true },
   { name: 'ia-registros', route: '/ia/registros', layoutTitle: true },
-  { name: 'ia-regras', route: '/ia/regras', layoutTitle: true },
-  { name: 'ia-tom-de-voz', route: '/ia/tom-de-voz', layoutTitle: true },
 ];
 
 function parseArguments(args) {

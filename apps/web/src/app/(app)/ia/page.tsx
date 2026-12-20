@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
 export default async function IaPage() {
-  redirect('/ia/regras');
+  redirect('/ia/passagem');
 }
