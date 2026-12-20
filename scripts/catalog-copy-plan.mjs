@@ -90,13 +90,6 @@ export const COPY_TABLE_SPECS = [
     ],
   },
   {
-    name: 'ai_rules',
-    primaryKey: ['id'],
-    uniqueKeys: [{ columns: ['system_key'] }],
-    mirror: (row) => row.system_key == null,
-    switchColumns: (row) => (row.system_key == null ? [] : ['enabled']),
-  },
-  {
     name: 'ai_faqs',
     primaryKey: ['id'],
     mirror: () => true,

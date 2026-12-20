@@ -114,60 +114,18 @@ export type Database = {
         };
         Relationships: [];
       };
-      ai_rules: {
-        Row: {
-          created_at: string;
-          enabled: boolean;
-          id: string;
-          kind: Database['public']['Enums']['ai_rule_kind'];
-          position: number;
-          system_key: string | null;
-          text: string;
-          updated_at: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          created_at?: string;
-          enabled?: boolean;
-          id?: string;
-          kind: Database['public']['Enums']['ai_rule_kind'];
-          position: number;
-          system_key?: string | null;
-          text: string;
-          updated_at?: string;
-        };
-        Update: {
-          created_at?: string;
-          enabled?: boolean;
-          id?: string;
-          kind?: Database['public']['Enums']['ai_rule_kind'];
-          position?: number;
-          system_key?: string | null;
-          text?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       ai_settings: {
         Row: {
           can_state_prices: boolean;
-          emojis_enabled: boolean;
           enabled: boolean;
           handoff_alert_minutes: number;
           handoff_notes: string;
           handoff_on_qualified: boolean;
           handoff_on_visit_scheduled: boolean;
           id: number;
-          instructions: string;
           max_installments: number | null;
-          max_message_chars: number;
-          other_city_instructions: string;
           payment_condition: string;
           payment_methods: Database['public']['Enums']['sale_payment_method'][];
-          qualification_fields: NonNullable<Json>;
-          qualification_notes: string;
-          tone_formality: Database['public']['Enums']['ai_tone'];
-          tone_notes: string;
           updated_at: string;
           updated_by: string | null;
           visit_cities: string[];
@@ -176,23 +134,15 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           can_state_prices?: boolean;
-          emojis_enabled?: boolean;
           enabled?: boolean;
           handoff_alert_minutes?: number;
           handoff_notes?: string;
           handoff_on_qualified?: boolean;
           handoff_on_visit_scheduled?: boolean;
           id?: number;
-          instructions?: string;
           max_installments?: number | null;
-          max_message_chars?: number;
-          other_city_instructions?: string;
           payment_condition?: string;
           payment_methods?: Database['public']['Enums']['sale_payment_method'][];
-          qualification_fields?: NonNullable<Json>;
-          qualification_notes?: string;
-          tone_formality?: Database['public']['Enums']['ai_tone'];
-          tone_notes?: string;
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];
@@ -200,23 +150,15 @@ export type Database = {
         };
         Update: {
           can_state_prices?: boolean;
-          emojis_enabled?: boolean;
           enabled?: boolean;
           handoff_alert_minutes?: number;
           handoff_notes?: string;
           handoff_on_qualified?: boolean;
           handoff_on_visit_scheduled?: boolean;
           id?: number;
-          instructions?: string;
           max_installments?: number | null;
-          max_message_chars?: number;
-          other_city_instructions?: string;
           payment_condition?: string;
           payment_methods?: Database['public']['Enums']['sale_payment_method'][];
-          qualification_fields?: NonNullable<Json>;
-          qualification_notes?: string;
-          tone_formality?: Database['public']['Enums']['ai_tone'];
-          tone_notes?: string;
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];
@@ -2706,10 +2648,6 @@ export type Database = {
           unpriced_calls: number;
         }[];
       };
-      ai_qualification_fields_valid: {
-        Args: { p_fields: Json };
-        Returns: boolean;
-      };
       ai_schedule_visit: {
         Args: {
           p_contact_id: string;
@@ -3138,7 +3076,6 @@ export type Database = {
         Returns: undefined;
       };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
-      save_ai_rules: { Args: { p_rules: Json }; Returns: undefined };
       saved_file_send_counts: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -3224,8 +3161,6 @@ export type Database = {
         | 'auto_lost';
       actor_kind: 'user' | 'ai' | 'system';
       ai_mode: 'live' | 'test';
-      ai_rule_kind: 'never' | 'conduct';
-      ai_tone: 'casual' | 'formal';
       ai_usage_purpose:
         | 'reply'
         | 'transcription_auto'
@@ -3479,8 +3414,6 @@ export const Constants = {
       ],
       actor_kind: ['user', 'ai', 'system'],
       ai_mode: ['live', 'test'],
-      ai_rule_kind: ['never', 'conduct'],
-      ai_tone: ['casual', 'formal'],
       ai_usage_purpose: [
         'reply',
         'transcription_auto',

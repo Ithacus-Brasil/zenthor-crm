@@ -63,18 +63,6 @@ select is(
 );
 
 select is(
-  (select tone_formality::text from public.ai_settings where id = 1),
-  'casual',
-  'casual tone is the default'
-);
-
-select is(
-  (select max_message_chars from public.ai_settings where id = 1),
-  300,
-  'the default message limit is 300 characters'
-);
-
-select is(
   (
     select payment_methods
     from public.ai_settings
@@ -119,46 +107,6 @@ select is(
 
 select is(
   (
-    select other_city_instructions
-    from public.ai_settings
-    where id = 1
-  ),
-  'Não insistir em visita à loja. Enviar fotos, vídeos e catálogo e passar para um vendedor combinar a entrega.',
-  'the other-city instructions use the specified seed'
-);
-
-select is(
-  (
-    select pg_catalog.count(*)::integer
-    from public.ai_rules
-    where kind = 'never'
-  ),
-  4,
-  'four never rules are seeded'
-);
-
-select is(
-  (
-    select pg_catalog.count(*)::integer
-    from public.ai_rules
-    where kind = 'conduct'
-  ),
-  5,
-  'five conduct rules are seeded'
-);
-
-select is(
-  (
-    select pg_catalog.count(*)::integer
-    from public.ai_rules
-    where system_key is not null
-  ),
-  2,
-  'two conduct rules are system-locked'
-);
-
-select is(
-  (
     select pg_catalog.array_agg(question order by position)
     from public.ai_faqs
   ),
@@ -180,60 +128,6 @@ select is(
   ),
   5,
   'seeded FAQs are disabled and have no invented answers'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_settings set max_message_chars = 79 where id = 1$$,
-    '23514'
-  ),
-  'message length is constrained to at least 80'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_settings set instructions = pg_catalog.repeat('x', 4001) where id = 1$$,
-    '23514'
-  ),
-  'general instructions are limited to 4000 characters'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_settings
-      set qualification_fields = pg_catalog.jsonb_set(
-        qualification_fields,
-        '{0,enabled}',
-        'false'::jsonb
-      )
-      where id = 1$$,
-    '23514'
-  ),
-  'name cannot be disabled'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_settings
-      set qualification_fields = pg_catalog.jsonb_set(
-        qualification_fields,
-        '{2,required}',
-        'false'::jsonb
-      )
-      where id = 1$$,
-    '23514'
-  ),
-  'model interest remains required'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_settings
-      set qualification_fields = '[{"key":"name","enabled":true,"required":true},{"key":"city","enabled":true,"required":true},{"key":"name","enabled":true,"required":true},{"key":"payment_method","enabled":true,"required":false},{"key":"purchase_timeframe","enabled":true,"required":false},{"key":"usage","enabled":false,"required":false}]'::jsonb
-      where id = 1$$,
-    '23514'
-  ),
-  'qualification fields must use the fixed ordered key set'
 );
 
 select ok(
@@ -262,27 +156,6 @@ select ok(
   'a FAQ cannot be enabled without an answer'
 );
 
-select ok(
-  pg_temp.sqlstate_is(
-    $$update public.ai_rules set text = 'Regra alterada' where system_key = 'stock_only'$$,
-    '23514'
-  ),
-  'system rule text cannot be changed'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$delete from public.ai_rules where system_key = 'typing_delay'$$,
-    '23514'
-  ),
-  'system rules cannot be deleted'
-);
-
-select lives_ok(
-  $$update public.ai_rules set position = 100 where system_key = 'stock_only'$$,
-  'system rules can be reordered'
-);
-
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
@@ -297,12 +170,6 @@ select is(
 );
 
 select is(
-  (select pg_catalog.count(*)::integer from public.ai_rules),
-  0,
-  'seller cannot read AI rules'
-);
-
-select is(
   (select pg_catalog.count(*)::integer from public.ai_faqs),
   0,
   'seller cannot read AI FAQs'
@@ -314,14 +181,6 @@ select ok(
     '42501'
   ),
   'seller cannot directly update protected AI settings columns'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$select public.save_ai_rules('[]'::jsonb)$$,
-    '42501'
-  ),
-  'seller cannot execute save_ai_rules'
 );
 
 select ok(
@@ -400,21 +259,6 @@ select is(
 select ok(
   not pg_catalog.has_table_privilege(
     'authenticated',
-    'public.ai_rules',
-    'INSERT'
-  )
-  and not pg_catalog.has_table_privilege(
-    'authenticated',
-    'public.ai_rules',
-    'UPDATE'
-  )
-  and not pg_catalog.has_table_privilege(
-    'authenticated',
-    'public.ai_rules',
-    'DELETE'
-  )
-  and not pg_catalog.has_table_privilege(
-    'authenticated',
     'public.ai_faqs',
     'INSERT'
   )
@@ -428,7 +272,7 @@ select ok(
     'public.ai_faqs',
     'DELETE'
   ),
-  'authenticated users cannot write rules or FAQs directly'
+  'authenticated users cannot write FAQs directly'
 );
 
 select ok(
@@ -446,143 +290,6 @@ select ok(
     '42501'
   ),
   'authenticated users cannot query round_robin_state'
-);
-
-select public.save_ai_rules(
-  pg_catalog.jsonb_build_array(
-    pg_catalog.jsonb_build_object(
-      'id',
-      (
-        select id
-        from public.ai_rules
-        where text = 'Falar em financiamento. O pagamento é com entrada e parcelamento no cartão.'
-          and system_key is null
-      ),
-      'kind',
-      'never',
-      'text',
-      'Regra atualizada',
-      'enabled',
-      false
-    ),
-    pg_catalog.jsonb_build_object(
-      'id',
-      null,
-      'kind',
-      'never',
-      'text',
-      'Nova proibição',
-      'enabled',
-      true
-    ),
-    pg_catalog.jsonb_build_object(
-      'id',
-      (select id from public.ai_rules where system_key = 'stock_only'),
-      'kind',
-      'conduct',
-      'text',
-      'Nunca oferecer modelo ou cor sem estoque',
-      'enabled',
-      true
-    ),
-    pg_catalog.jsonb_build_object(
-      'id',
-      (select id from public.ai_rules where system_key = 'typing_delay'),
-      'kind',
-      'conduct',
-      'text',
-      'Esperar alguns segundos e mostrar "digitando..." antes de responder',
-      'enabled',
-      true
-    )
-  )
-);
-
-select is(
-  (
-    select pg_catalog.count(*)::integer
-    from public.ai_rules
-    where kind = 'never'
-      and system_key is null
-  ),
-  2,
-  'save_ai_rules replaces editable rules'
-);
-
-select is(
-  (
-    select position
-    from public.ai_rules
-    where text = 'Nova proibição'
-  ),
-  2,
-  'save_ai_rules assigns positions in display order per kind'
-);
-
-select is(
-  (
-    select position
-    from public.ai_rules
-    where system_key = 'stock_only'
-  ),
-  1,
-  'save_ai_rules can reposition a system rule'
-);
-
-select is(
-  (
-    select updated_by
-    from public.ai_settings
-    where id = 1
-  ),
-  '00000000-0000-0000-0000-000000008001'::uuid,
-  'save_ai_rules touches ai_settings and records updated_by'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$select public.save_ai_rules(
-      pg_catalog.jsonb_build_array(
-        pg_catalog.jsonb_build_object(
-          'id',
-          (select id from public.ai_rules where system_key = 'stock_only'),
-          'kind',
-          'conduct',
-          'text',
-          'Estoque inventado',
-          'enabled',
-          true
-        )
-      )
-    )$$,
-    '23514'
-  ),
-  'save_ai_rules rejects changes to locked system rules'
-);
-
-select ok(
-  pg_temp.sqlstate_is(
-    $$select public.save_ai_rules(
-      (
-        select pg_catalog.jsonb_agg(
-          pg_catalog.jsonb_build_object(
-            'id',
-            null,
-            'kind',
-            'never',
-            'text',
-            'Regra ' || entry.number,
-            'enabled',
-            true
-          )
-          order by entry.number
-        )
-        from pg_catalog.generate_series(1, 31) as entry(number)
-      )
-    )$$,
-    '22023'
-  ),
-  'save_ai_rules limits editable rules to 30 per kind'
 );
 
 select public.save_ai_faqs(
@@ -788,10 +495,10 @@ select ok(
   (
     select pg_catalog.count(*) >= 3
     from public.audit_log
-    where table_name in ('ai_settings', 'ai_rules', 'ai_faqs')
+    where table_name in ('ai_settings', 'ai_faqs')
       and actor_id = '00000000-0000-0000-0000-000000008001'
   ),
-  'AI settings, rules, and FAQs write audit rows'
+  'AI settings and FAQs write audit rows'
 );
 
 reset role;
