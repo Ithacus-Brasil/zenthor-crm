@@ -101,11 +101,11 @@ function splitMessage(message: string, limit: number): string[] {
 
 function sentenceHasUnnegatedFinancing(text: string): boolean {
   return normalizeText(text)
-    .split(/[.!?]+/u)
-    .some((sentence) => {
-      const financingMentions = [...sentence.matchAll(/\bfinanc\w*/gu)];
+    .split(/[.!?;,]+|\bmas\b|\bporem\b/u)
+    .some((clause) => {
+      const financingMentions = [...clause.matchAll(/\bfinanc\w*/gu)];
       return financingMentions.some(
-        (mention) => !/\bnao\b/u.test(sentence.slice(0, mention.index ?? 0)),
+        (mention) => !/\bnao\b/u.test(clause.slice(0, mention.index ?? 0)),
       );
     });
 }
