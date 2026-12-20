@@ -75,6 +75,65 @@ select is(
   'valid payment interests are stored'
 );
 
+select set_config(
+  'app.anonymizing_contact',
+  '00000000-0000-0000-0000-000000014001',
+  true
+);
+update public.contacts
+set anonymized_at = pg_catalog.now()
+where id = '00000000-0000-0000-0000-000000014001';
+select set_config('app.anonymizing_contact', '', true);
+
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set in_goiania = true
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change in_goiania'
+);
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set purchase_type = 'own_use'
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change purchase_type'
+);
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set payment_interest = array['pix']
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change payment_interest'
+);
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set color_interest = 'Azul'
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change color_interest'
+);
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set usage = 'work'
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change usage'
+);
+select ok(
+  pg_temp.contact_slot_sqlstate_is(
+    $$update public.contacts set daily_distance_km = 25
+      where id = '00000000-0000-0000-0000-000000014001'$$,
+    '23514'
+  ),
+  'anonymized contacts cannot change daily_distance_km'
+);
+
 insert into public.contacts (id)
 values ('00000000-0000-0000-0000-000000014006');
 

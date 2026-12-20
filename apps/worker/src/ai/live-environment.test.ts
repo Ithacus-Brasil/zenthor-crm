@@ -166,6 +166,9 @@ describe('createLiveEnvironment', () => {
     expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
       'payment_interest = coalesce($7, payment_interest)',
     );
+    expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
+      'and anonymized_at is null',
+    );
     expect(clientQuery.mock.calls[2]?.[1]).toEqual([
       options.contactId,
       'Ana',
@@ -178,6 +181,25 @@ describe('createLiveEnvironment', () => {
       'work',
       24,
     ]);
+  });
+
+  it('returns contact_unavailable and rolls back when no contact is updated', async () => {
+    const events: string[] = [];
+    const { pool, client, clientQuery } = fakePool({
+      clientQuery: vi.fn(async (text: string) => {
+        events.push(text);
+        return { rows: [] };
+      }),
+    });
+    const environment = createLiveEnvironment({ ...options, pool });
+
+    await expect(
+      environment.updateContact({ name: 'Ana' }),
+    ).resolves.toEqual({ error: 'contact_unavailable' });
+
+    expect(events).toContain('rollback');
+    expect(events).not.toContain('commit');
+    expect(client.release).toHaveBeenCalledOnce();
   });
 
   it('maps SQLSTATE 22023 visit errors to tool errors', async () => {

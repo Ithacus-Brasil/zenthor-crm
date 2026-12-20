@@ -45,6 +45,19 @@ begin
     new.daily_distance_km := null;
   end if;
 
+  if old.anonymized_at is not null and (
+    new.in_goiania is distinct from old.in_goiania
+    or new.purchase_type is distinct from old.purchase_type
+    or new.payment_interest is distinct from old.payment_interest
+    or new.color_interest is distinct from old.color_interest
+    or new.usage is distinct from old.usage
+    or new.daily_distance_km is distinct from old.daily_distance_km
+  ) then
+    raise exception using
+      errcode = '23514',
+      message = 'Anonymized contact identity cannot be changed';
+  end if;
+
   return new;
 end;
 $$;

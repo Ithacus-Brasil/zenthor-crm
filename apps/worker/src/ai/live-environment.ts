@@ -151,7 +151,7 @@ export function createLiveEnvironment({
     async updateContact(update) {
       await assertGuard();
       const client = await pool.connect();
-      let updatedContact: UpdatedContactRow;
+      let updatedContact: UpdatedContactRow | undefined;
       try {
         await client.query('begin');
         await client.query(
@@ -169,6 +169,7 @@ export function createLiveEnvironment({
                usage = coalesce($9, usage),
                daily_distance_km = coalesce($10, daily_distance_km)
            where id = $1
+             and anonymized_at is null
            returning name, city, model_interest_id, in_goiania,
                      purchase_type, payment_interest, color_interest,
                      usage, daily_distance_km`,
@@ -185,8 +186,11 @@ export function createLiveEnvironment({
             update.dailyDistanceKm ?? null,
           ],
         );
-        updatedContact = rows[0]!;
-        if (!updatedContact) throw new Error('Contact was not found.');
+        updatedContact = rows[0];
+        if (!updatedContact) {
+          await rollback(client);
+          return { error: 'contact_unavailable' };
+        }
         await client.query('commit');
       } catch (error) {
         await rollback(client);

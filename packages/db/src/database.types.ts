@@ -818,8 +818,8 @@ export type Database = {
           stage_entered_at: string | null;
           stage_id: string | null;
           status: Database['public']['Enums']['contact_status'];
-          usage: string | null;
           updated_at: string;
+          usage: string | null;
           wa_jid: string | null;
         };
         ComputedFields: never;
@@ -863,8 +863,8 @@ export type Database = {
           stage_entered_at?: string | null;
           stage_id?: string | null;
           status?: Database['public']['Enums']['contact_status'];
-          usage?: string | null;
           updated_at?: string;
+          usage?: string | null;
           wa_jid?: string | null;
         };
         Update: {
@@ -907,8 +907,8 @@ export type Database = {
           stage_entered_at?: string | null;
           stage_id?: string | null;
           status?: Database['public']['Enums']['contact_status'];
-          usage?: string | null;
           updated_at?: string;
+          usage?: string | null;
           wa_jid?: string | null;
         };
         Relationships: [
@@ -2954,11 +2954,14 @@ export type Database = {
           assignee_user_id: string | null;
           automations_paused: boolean;
           city: string | null;
+          color_interest: string | null;
           created_at: string;
+          daily_distance_km: number | null;
           first_inbound_at: string | null;
           first_response_at: string | null;
           handoff_at: string | null;
           id: string;
+          in_goiania: boolean | null;
           is_demo: boolean;
           last_inbound_at: string | null;
           last_outbound_at: string | null;
@@ -2974,7 +2977,9 @@ export type Database = {
           notes: string | null;
           opt_out: boolean;
           opt_out_at: string | null;
+          payment_interest: string[];
           phone_e164: string | null;
+          purchase_type: string | null;
           qualification_incomplete: boolean;
           recovery_date: string | null;
           source_detail_id: string | null;
@@ -2983,6 +2988,7 @@ export type Database = {
           stage_id: string | null;
           status: Database['public']['Enums']['contact_status'];
           updated_at: string;
+          usage: string | null;
           wa_jid: string | null;
         }[];
         SetofOptions: {
