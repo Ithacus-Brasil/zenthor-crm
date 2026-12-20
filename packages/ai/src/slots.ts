@@ -104,7 +104,7 @@ export function resolveModel(
   return containing.length === 1 ? containing[0]! : null;
 }
 
-function contactField(
+export function contactField(
   value: string | null,
   maxLength: number,
 ): string | undefined {

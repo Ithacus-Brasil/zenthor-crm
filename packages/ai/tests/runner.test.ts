@@ -396,6 +396,8 @@ describe('runAgentTurn', () => {
           {
             starts_at: '2026-12-18T10:00:00-03:00',
             model: null,
+            city: null,
+            in_goiania: null,
           },
           'call-visit',
         ),
@@ -417,6 +419,35 @@ describe('runAgentTurn', () => {
       qualificationComplete: false,
       source: 'visit_scheduled',
     });
+  });
+
+  it('uses the updated contact after scheduling with same-turn city details', async () => {
+    const updatedContact = makeContact({ city: 'Goiânia' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall(
+          'schedule_visit',
+          {
+            starts_at: '2026-12-18T10:00:00-03:00',
+            model: null,
+            city: 'Goiânia',
+            in_goiania: null,
+          },
+          'call-visit',
+        ),
+      ]),
+      finalResponse(['Visita marcada.']),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, { env, contact: makeContact() });
+
+    const result = await run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({ city: 'Goiânia' });
+    expect(result.contact).toEqual(updatedContact);
+    expect(provider.requests[1]?.messages[0]?.content).toContain(
+      '- Cidade: Goiânia',
+    );
   });
 
   it('sets the introduction prompt only before the first AI message', async () => {

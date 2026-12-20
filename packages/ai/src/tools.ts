@@ -7,7 +7,7 @@ import type {
 } from './config-snapshot.js';
 import { offerableInventory } from './inventory.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
-import { resolveModel } from './slots.js';
+import { contactField, resolveModel } from './slots.js';
 
 export interface AgentEnvironment {
   getInventory(): Promise<InventoryItem[]>;
@@ -48,11 +48,13 @@ export type HandoffRequest = {
 
 export type ToolExecution = {
   result: unknown;
+  contact?: ContactSnapshot;
   handoff?: HandoffRequest;
   refreshInventory?: boolean;
 };
 
 const nullableString = z.string().nullable();
+const nullableBoolean = z.boolean().nullable();
 const schemas = {
   get_inventory: z.object({ model: nullableString }).strict(),
   send_product_photos: z
@@ -67,6 +69,8 @@ const schemas = {
     .object({
       starts_at: z.string().datetime({ offset: true }),
       model: nullableString,
+      city: nullableString,
+      in_goiania: nullableBoolean,
     })
     .strict(),
   handoff: z
@@ -87,10 +91,15 @@ const schemas = {
 } as const;
 
 const stringOrNull = { type: ['string', 'null'] };
+const booleanOrNull = { type: ['boolean', 'null'] };
 const modelDescription =
   'Nome do modelo exatamente como aparece em "Estoque disponível".';
 const colorDescription =
   'Cor exatamente como aparece em "Estoque disponível", ou null para todas.';
+const visitCityDescription =
+  'Cidade que o cliente disse nesta conversa; null se não disse.';
+const visitGoianiaDescription =
+  'Se o cliente disse nesta conversa que pode vir a Goiânia; null se não disse.';
 const objectSchema = (
   properties: Record<string, unknown>,
   required: string[],
@@ -138,8 +147,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       {
         starts_at: { type: 'string', format: 'date-time' },
         model: { ...stringOrNull, description: modelDescription },
+        city: { ...stringOrNull, description: visitCityDescription },
+        in_goiania: {
+          ...booleanOrNull,
+          description: visitGoianiaDescription,
+        },
       },
-      ['starts_at', 'model'],
+      ['starts_at', 'model', 'city', 'in_goiania'],
     ),
   },
   {
@@ -381,41 +395,65 @@ export async function executeToolCall(
     }
     case 'schedule_visit': {
       const args = parsed.data as z.infer<typeof schemas.schedule_visit>;
-      if (contact.inGoiania !== true) {
-        if (!contact.city?.trim()) {
-          return { result: { error: 'city_unknown' } };
+      const update: ContactUpdate = {};
+      const city = contactField(args.city, 60);
+      if (city !== undefined && city !== contact.city) update.city = city;
+      if (
+        args.in_goiania !== null &&
+        args.in_goiania !== contact.inGoiania
+      ) {
+        update.inGoiania = args.in_goiania;
+      }
+
+      let visitContact = contact;
+      if (Object.keys(update).length > 0) {
+        const result = await environment.updateContact(update);
+        if ('error' in result) return { result };
+        visitContact = result;
+      }
+      const contactResult =
+        visitContact === contact ? {} : { contact: visitContact };
+
+      if (visitContact.inGoiania !== true) {
+        if (!visitContact.city?.trim()) {
+          return { result: { error: 'city_unknown' }, ...contactResult };
         }
-        const city = normalizeSearchText(contact.city);
+        const normalizedCity = normalizeSearchText(visitContact.city);
         if (
           !config.settings.visit_cities.some(
-            (visitCity) => normalizeSearchText(visitCity) === city,
+            (visitCity) => normalizeSearchText(visitCity) === normalizedCity,
           )
         ) {
-          return { result: { error: 'other_city' } };
+          return { result: { error: 'other_city' }, ...contactResult };
         }
       }
       let product: InventoryItem | null = null;
       if (args.model !== null) {
         const resolution = resolveModel(args.model, inventory);
-        if (!resolution) return { result: { error: 'unknown_product' } };
-        if ('error' in resolution) return { result: resolution };
+        if (!resolution) {
+          return { result: { error: 'unknown_product' }, ...contactResult };
+        }
+        if ('error' in resolution) {
+          return { result: resolution, ...contactResult };
+        }
         product = resolution;
       }
       const result = await environment.scheduleVisit({
         startsAt: args.starts_at,
         productId: product?.productId ?? null,
       });
-      if ('error' in result) return { result };
+      if ('error' in result) return { result, ...contactResult };
       return {
         result,
+        ...contactResult,
         ...(config.settings.handoff_on_visit_scheduled
           ? {
               handoff: {
                 reason: 'visit_scheduled' as const,
                 qualificationComplete:
-                  contact.name !== null &&
-                  contact.city !== null &&
-                  contact.modelInterest !== null,
+                  visitContact.name !== null &&
+                  visitContact.city !== null &&
+                  visitContact.modelInterest !== null,
                 source: 'visit_scheduled' as const,
               },
             }

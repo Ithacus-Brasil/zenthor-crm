@@ -225,6 +225,7 @@ export async function runAgentTurn({
           arguments: parseArguments(toolCall.arguments),
           result: execution.result,
         });
+        if (execution.contact) contact = execution.contact;
         if (execution.handoff) handoff = execution.handoff;
         if (execution.refreshInventory) {
           inventory = await env.getInventory();

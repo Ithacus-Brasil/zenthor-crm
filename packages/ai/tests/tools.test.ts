@@ -145,6 +145,30 @@ describe('AI tools', () => {
     expect(environment.recordLineup).toHaveBeenCalledWith(2);
   });
 
+  it('uses an in-stock color variant for a model whose first color is sold out', async () => {
+    const product = {
+      ...PRODUCT,
+      colors: [
+        { variantId: 'variant-red', color: 'Vermelha', quantity: 0 },
+        { variantId: 'variant-blue', color: 'Azul', quantity: 2 },
+      ],
+    };
+    const environment = makeEnvironment([product]);
+
+    await executeToolCall(
+      toolCall('send_lineup', {}),
+      environment,
+      makeConfig(),
+      [product],
+    );
+
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith({
+      productId: product.productId,
+      variantId: 'variant-blue',
+      max: 1,
+    });
+  });
+
   it('returns no_models when no model can be offered', async () => {
     const inventory = [
       {
@@ -188,6 +212,8 @@ describe('AI tools', () => {
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
         model: PRODUCT.label,
+        city: null,
+        in_goiania: null,
       }),
       environment,
       makeConfig(),
@@ -212,6 +238,8 @@ describe('AI tools', () => {
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       environment,
       makeConfig({ visit_cities: ['Goiânia'] }),
@@ -231,6 +259,8 @@ describe('AI tools', () => {
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       environment,
       makeConfig(),
@@ -249,6 +279,8 @@ describe('AI tools', () => {
     const args = {
       starts_at: '2026-12-18T10:00:00-03:00',
       model: null,
+      city: null,
+      in_goiania: null,
     };
     const cityUnknown = await executeToolCall(
       toolCall('schedule_visit', args),
@@ -270,11 +302,95 @@ describe('AI tools', () => {
     expect(environment.scheduleVisit).not.toHaveBeenCalled();
   });
 
+  it('uses a city provided with the visit tool call', async () => {
+    const updatedContact = makeContact({ city: 'Goiânia' });
+    const environment = makeEnvironment([PRODUCT], updatedContact);
+    const order: string[] = [];
+    vi.mocked(environment.updateContact).mockImplementation(async () => {
+      order.push('update');
+      return updatedContact;
+    });
+    vi.mocked(environment.scheduleVisit).mockImplementation(
+      async ({ startsAt }) => {
+        order.push('schedule');
+        return { visitId: 'visit-1', startsAt };
+      },
+    );
+
+    const result = await executeToolCall(
+      toolCall('schedule_visit', {
+        starts_at: '2026-12-18T10:00:00-03:00',
+        model: null,
+        city: 'Goiânia',
+        in_goiania: null,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      makeContact(),
+    );
+
+    expect(result.result).toEqual({
+      visitId: 'visit-1',
+      startsAt: '2026-12-18T10:00:00-03:00',
+    });
+    expect(result.contact).toEqual(updatedContact);
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      city: 'Goiânia',
+    });
+    expect(order).toEqual(['update', 'schedule']);
+  });
+
+  it('uses same-turn Goiânia availability for a customer in another city', async () => {
+    const updatedContact = makeContact({
+      city: 'Anápolis',
+      inGoiania: true,
+    });
+    const environment = makeEnvironment([PRODUCT], updatedContact);
+    const order: string[] = [];
+    vi.mocked(environment.updateContact).mockImplementation(async () => {
+      order.push('update');
+      return updatedContact;
+    });
+    vi.mocked(environment.scheduleVisit).mockImplementation(
+      async ({ startsAt }) => {
+        order.push('schedule');
+        return { visitId: 'visit-1', startsAt };
+      },
+    );
+
+    const result = await executeToolCall(
+      toolCall('schedule_visit', {
+        starts_at: '2026-12-18T10:00:00-03:00',
+        model: null,
+        city: 'Anápolis',
+        in_goiania: true,
+      }),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      makeContact(),
+    );
+
+    expect(result.result).toEqual({
+      visitId: 'visit-1',
+      startsAt: '2026-12-18T10:00:00-03:00',
+    });
+    expect(result.contact).toEqual(updatedContact);
+    expect(environment.updateContact).toHaveBeenCalledWith({
+      city: 'Anápolis',
+      inGoiania: true,
+    });
+    expect(order).toEqual(['update', 'schedule']);
+  });
+
   it('does not hand off successful visits when that setting is disabled', async () => {
     const result = await executeToolCall(
       toolCall('schedule_visit', {
         starts_at: '2026-12-18T10:00:00-03:00',
         model: null,
+        city: null,
+        in_goiania: null,
       }),
       makeEnvironment(),
       makeConfig({ handoff_on_visit_scheduled: false }),
@@ -326,6 +442,16 @@ describe('AI tools', () => {
       properties: {},
       required: [],
       additionalProperties: false,
+    });
+    const scheduleVisit = TOOL_DEFINITIONS.find(
+      (tool) => tool.name === 'schedule_visit',
+    );
+    expect(scheduleVisit?.parameters).toMatchObject({
+      required: ['starts_at', 'model', 'city', 'in_goiania'],
+      properties: {
+        city: { type: ['string', 'null'] },
+        in_goiania: { type: ['boolean', 'null'] },
+      },
     });
   });
 
