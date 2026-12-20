@@ -639,38 +639,34 @@ describe('runAgentTurn', () => {
     );
   });
 
-  it('sets the introduction prompt only before the first AI message', async () => {
-    const introducedProvider = new ScriptedLlmProvider([
+  it('keeps the fixed greeting rule after a prior AI message', async () => {
+    const provider = new ScriptedLlmProvider([
       finalResponse(['Olá novamente.']),
     ]);
-    const introduced = turn(introducedProvider, {
+    const { run } = turn(provider, {
       history: [
         makeHistoryMessage({
           direction: 'out',
           senderKind: 'ai',
-          body: 'Aqui é o Z-Thor.',
+          body: 'Olá.',
         }),
       ],
     });
-    await introduced.run;
+    await run;
 
-    const firstProvider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
-    const first = turn(firstProvider, {
-      history: [
-        makeHistoryMessage({
-          direction: 'out',
-          senderKind: 'automation',
-          body: 'Mensagem automática.',
-        }),
-      ],
-    });
-    await first.run;
+    const prompt = provider.requests[0]?.messages[0]?.content ?? '';
+    expect(prompt).toContain('Na primeira resposta da conversa');
+    expect(prompt).toContain('Não se apresente nem diga seu nome');
+    expect(prompt).not.toContain('Aqui é o Z-Thor');
+  });
 
-    expect(introducedProvider.requests[0]?.messages[0]?.content).toContain(
-      'Você já se apresentou nesta conversa',
-    );
-    expect(firstProvider.requests[0]?.messages[0]?.content).toContain(
-      'Esta é sua primeira resposta',
+  it('uses the same identity rules without prior AI messages', async () => {
+    const provider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
+    const { run } = turn(provider);
+    await run;
+
+    expect(provider.requests[0]?.messages[0]?.content).toContain(
+      'Não se apresente nem diga seu nome',
     );
   });
 

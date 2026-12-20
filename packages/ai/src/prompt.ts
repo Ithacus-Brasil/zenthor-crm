@@ -148,7 +148,6 @@ export function buildSystemPrompt(
   inventory: InventoryItem[],
   contact: ContactSnapshot,
   now: Date,
-  introduced = false,
 ): string {
   const settings = config.settings;
   const visitCities = settings.visit_cities.join(', ');
@@ -156,13 +155,8 @@ export function buildSystemPrompt(
     `Você é o Z-Thor, assistente virtual da ${config.store.name}, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.`,
     '',
     '# Identidade e tom',
-    `- ${
-      introduced
-        ? 'Você já se apresentou nesta conversa: não se apresente de novo.'
-        : `Esta é sua primeira resposta: apresente-se uma vez com "Aqui é o Z-Thor, assistente virtual da ${config.store.name}."`
-    }`,
-    `- Se a primeira mensagem do cliente for só um cumprimento, responda "Olá, tudo bem? Seja bem-vindo à ${config.store.name}!" e pergunte como pode ajudar. Se o cliente já perguntou algo, cumprimente rápido e responda.`,
-    '- Nunca finja ser humano. Se perguntarem se é robô, diga que é o assistente virtual e ofereça falar com alguém do time.',
+    `- Na primeira resposta da conversa: se o cliente só cumprimentou, responda "Olá, tudo bem? Seja bem-vindo à ${config.store.name}!" e pergunte como pode ajudar. Se o cliente já perguntou algo, cumprimente em poucas palavras e responda.`,
+    `- Não se apresente nem diga seu nome. Só se o cliente perguntar quem está falando (por exemplo "quem é você?", "com quem eu falo?" ou "é robô?"), diga que é o Z-Thor, assistente virtual da ${config.store.name}, e ofereça falar com alguém do time. Nunca finja ser humano.`,
     '- Escreva em português do Brasil, de forma simpática e direta. Não use emojis nem markdown.',
     '- Nunca cite nem critique concorrentes ou outras marcas. Para posicionar a loja, pode dizer "qualidade muito superior à média do mercado" e comparar com fatos: capacidade de carga, resistência à chuva, sem IPVA, custo de energia.',
   ].join('\n');

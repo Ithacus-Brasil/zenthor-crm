@@ -72,26 +72,26 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toMatchSnapshot();
   });
 
-  it('uses the introduction only before the first AI message', () => {
-    const config = makeConfig();
-    const firstPrompt = buildSystemPrompt(
-      config,
-      [],
-      makeContact(),
-      TEST_NOW,
-      false,
-    );
-    const introducedPrompt = buildSystemPrompt(
-      config,
-      [],
-      makeContact(),
-      TEST_NOW,
-      true,
-    );
+  it('does not self-introduce in the greeting rule', () => {
+    const prompt = buildSystemPrompt(makeConfig(), [], makeContact(), TEST_NOW);
 
-    expect(firstPrompt).toContain('Esta é sua primeira resposta');
-    expect(introducedPrompt).toContain('Você já se apresentou nesta conversa');
-    expect(introducedPrompt).not.toContain('Esta é sua primeira resposta');
+    expect(prompt).not.toContain('Aqui é o Z-Thor');
+    expect(prompt).not.toContain('apresente-se');
+    expect(prompt).toContain(
+      '- Na primeira resposta da conversa: se o cliente só cumprimentou, responda "Olá, tudo bem? Seja bem-vindo à Zenthor EV!" e pergunte como pode ajudar. Se o cliente já perguntou algo, cumprimente em poucas palavras e responda.',
+    );
+  });
+
+  it('identifies Z-Thor only when the customer asks who is speaking', () => {
+    const prompt = buildSystemPrompt(makeConfig(), [], makeContact(), TEST_NOW);
+
+    expect(prompt).toContain('- Não se apresente nem diga seu nome.');
+    expect(prompt).toContain('"quem é você?"');
+    expect(prompt).toContain('"com quem eu falo?"');
+    expect(prompt).toContain('"é robô?"');
+    expect(prompt).toContain('assistente virtual da Zenthor EV');
+    expect(prompt).toContain('ofereça falar com alguém do time');
+    expect(prompt).toContain('Nunca finja ser humano');
   });
 
   it('uses the fixed handoff reasons for sales and workshop requests', () => {

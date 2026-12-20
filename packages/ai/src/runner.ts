@@ -227,16 +227,7 @@ export async function runAgentTurn({
 }: RunAgentTurnInput): Promise<TurnResult> {
   let inventory = await env.getInventory();
   let contact = initialContact;
-  const introduced = history.some(
-    (message) => message.direction === 'out' && message.senderKind === 'ai',
-  );
-  let systemPrompt = buildSystemPrompt(
-    config,
-    inventory,
-    contact,
-    now,
-    introduced,
-  );
+  let systemPrompt = buildSystemPrompt(config, inventory, contact, now);
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
     ...buildConversationMessages(history),
@@ -324,13 +315,7 @@ export async function runAgentTurn({
           content: JSON.stringify(execution.result),
         });
       }
-      systemPrompt = buildSystemPrompt(
-        config,
-        inventory,
-        contact,
-        now,
-        introduced,
-      );
+      systemPrompt = buildSystemPrompt(config, inventory, contact, now);
       messages[0] = { role: 'system', content: systemPrompt };
       continue;
     }
