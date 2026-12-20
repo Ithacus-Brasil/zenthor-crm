@@ -55,6 +55,7 @@ _Last updated: 19/12/2026_
 - T11.3b — Weekly encrypted backups, successful local restore drill, seeded performance measurements, 100-ID batched loaders, and runbooks complete. The slower search RPC rewrite was removed.
 - T11.3 — All substeps complete.
 - DEMO-1 — Deployment marker, production demo-data safeguards, staging-only seed/removal functions, runbook, and worker/web outbound, automation, and AI protections complete.
+- Conversas backend data — authenticated conversation-start RPC/action and selected-contact open-task data are implemented; UI wiring remains with the frontend owner.
 - Frontend handoff — Windows staging setup and ownership boundaries: [LOCAL_DEV.md](LOCAL_DEV.md) and [FRONTEND_OWNERSHIP.md](FRONTEND_OWNERSHIP.md).
 
 ## In progress
