@@ -598,4 +598,85 @@ describe('PipelineBoard', () => {
         .querySelector('[data-slot="lead-card"]'),
     ).not.toBeNull();
   });
+
+  it('shows visits this week and the monthly sales target in the summary', () => {
+    renderBoard({
+      ...data,
+      header: { visitsThisWeek: 12, salesTarget: 30 },
+      salesThisMonthCount: 9,
+    });
+
+    const summary = screen.getByRole('region', {
+      name: 'Resumo do pipeline',
+    });
+    expect(summary.textContent).toContain('12 visitas nesta semana');
+    expect(summary.textContent).toContain('9 de 30 vendas no mês');
+  });
+
+  it('uses singular copy and hides a missing sales target', () => {
+    renderBoard({
+      ...data,
+      header: { visitsThisWeek: 1, salesTarget: null },
+      salesThisMonthCount: 1,
+    });
+
+    const summary = screen.getByRole('region', {
+      name: 'Resumo do pipeline',
+    });
+    expect(summary.textContent).toContain('1 visita nesta semana');
+    expect(summary.textContent).toContain('1 venda no mês');
+    expect(summary.textContent).not.toContain(' de ');
+  });
+
+  it('hides visits and sales in the pre-sales phase', () => {
+    renderBoard({
+      ...data,
+      phase: 'pre-vendas',
+      header: { visitsThisWeek: 4, salesTarget: 30 },
+    });
+
+    const summary = screen.getByRole('region', {
+      name: 'Resumo do pipeline',
+    });
+    expect(summary.textContent).not.toContain('visitas nesta semana');
+    expect(summary.textContent).not.toContain('vendas no mês');
+  });
+
+  it('shows the card next action from tasks and visits', () => {
+    const baseCard = data.openCards[0]!;
+    renderBoard({
+      ...data,
+      openCards: [
+        {
+          ...baseCard,
+          nextAction: { kind: 'visit', at: '2030-01-07T13:00:00.000Z' },
+        },
+        {
+          ...baseCard,
+          id: 'c0000000-0000-4000-8000-000000000002',
+          name: 'Bruno Lima',
+          nextAction: {
+            kind: 'task',
+            at: '2026-01-05T13:00:00.000Z',
+            title: 'Ligar para o cliente',
+            overdue: true,
+          },
+        },
+        {
+          ...baseCard,
+          id: 'c0000000-0000-4000-8000-000000000003',
+          name: 'Carla Souza',
+          nextAction: null,
+        },
+      ],
+      openCount: 3,
+    });
+
+    expect(screen.getByText('Visita seg, 07/01, 10h')).not.toBeNull();
+    const overdue = screen.getByText('Ligar para o cliente · atrasada');
+    expect(overdue.closest('[data-tone]')?.getAttribute('data-tone')).toBe(
+      'alert',
+    );
+    expect(screen.getAllByText('Sem mensagens').length).toBe(1);
+  });
 });

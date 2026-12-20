@@ -101,6 +101,23 @@ export const ptBR = {
       title: 'Nenhum lead',
       description: 'Arraste um card para cá.',
     },
+    summary: {
+      ariaLabel: 'Resumo do pipeline',
+      openDeals: (count: number) =>
+        count === 1 ? 'negócio aberto' : 'negócios abertos',
+      visitsThisWeek: (count: number) =>
+        count === 1 ? 'visita nesta semana' : 'visitas nesta semana',
+      salesThisMonth: (count: number) =>
+        count === 1 ? 'venda no mês' : 'vendas no mês',
+      salesTarget: (count: number, target: number) => `${count} de ${target}`,
+      salesTargetSuffix: 'vendas no mês',
+    },
+    nextAction: {
+      visit: 'Visita',
+      today: 'hoje',
+      tomorrow: 'amanhã',
+      overdue: 'atrasada',
+    },
   },
   devUi: {
     compactEmptyState: 'Compacto · Pipeline',
