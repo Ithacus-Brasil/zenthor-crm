@@ -27,7 +27,12 @@ describe('AI tools', () => {
   it('hides out-of-stock colors and prices when price disclosure is disabled', async () => {
     const config = makeConfig();
     const environment = makeEnvironment([PRODUCT]);
-    const prompt = buildSystemPrompt(config, [PRODUCT], makeContact(), TEST_NOW);
+    const prompt = buildSystemPrompt(
+      config,
+      [PRODUCT],
+      makeContact(),
+      TEST_NOW,
+    );
     const inventoryResult = await executeToolCall(
       toolCall('get_inventory', { model: null }),
       environment,
@@ -312,9 +317,7 @@ describe('AI tools', () => {
       }),
     ).toBe(true);
 
-    const lineup = TOOL_DEFINITIONS.find(
-      (tool) => tool.name === 'send_lineup',
-    );
+    const lineup = TOOL_DEFINITIONS.find((tool) => tool.name === 'send_lineup');
     expect(lineup?.description).toBe(
       'Envia uma foto de cada modelo disponível. Use quando o cliente pedir catálogo, quais modelos, fotos, ou mandar foto de uma moto perguntando se vocês têm.',
     );

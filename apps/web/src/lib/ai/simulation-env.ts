@@ -172,9 +172,7 @@ export function createSimulationEnvironment({
       }
       if (update.paymentInterest !== undefined) {
         const paymentInterest = [...update.paymentInterest];
-        if (
-          paymentInterest.join(',') !== contact.paymentInterest.join(',')
-        ) {
+        if (paymentInterest.join(',') !== contact.paymentInterest.join(',')) {
           contact = { ...contact, paymentInterest };
           events.push({
             kind: 'contact',

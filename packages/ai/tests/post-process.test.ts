@@ -31,17 +31,27 @@ describe('checkReply', () => {
     const result = check([text], { max_message_chars: 300 });
 
     expect(text).toHaveLength(699);
-    expect(result.messages.length).toBeGreaterThan(3);
+    expect(result.messages).toHaveLength(3);
     expect(result.messages.every((message) => message.length <= 300)).toBe(
       true,
     );
     expect(
       result.messages.slice(0, -1).every((message) => message.endsWith('.')),
     ).toBe(true);
-    expect(result.violations).toContain('too_many_messages');
+    expect(result.violations).toEqual([]);
   });
 
   it('flags more than three messages after splitting', () => {
+    const text = Array.from({ length: 10 }, () => `${'a'.repeat(98)}.`).join(
+      ' ',
+    );
+    const result = check([text]);
+
+    expect(result.messages.length).toBeGreaterThan(3);
+    expect(result.violations).toEqual(['too_many_messages']);
+  });
+
+  it('flags more than three provided messages', () => {
     const result = check(['Um.', 'Dois.', 'Três.', 'Quatro.']);
 
     expect(result.violations).toEqual(['too_many_messages']);
@@ -120,9 +130,11 @@ describe('checkReply', () => {
       { text: 'Fale com o JOÃO depois.', reason: 'seller_name' },
     ]);
     expect(result.violations).toEqual(['seller_name']);
-    expect(check(['A Anamarina pode ajudar.'], {
-      sellerFirstNames: ['Marina'],
-    }).violations).toEqual([]);
+    expect(
+      check(['A Anamarina pode ajudar.'], {
+        sellerFirstNames: ['Marina'],
+      }).violations,
+    ).toEqual([]);
   });
 
   it('allows the contact to share a seller first name', () => {
@@ -139,7 +151,10 @@ describe('checkReply', () => {
     const result = check(['', '🙂']);
 
     expect(result.messages).toEqual([]);
-    expect(result.dropped.map(({ reason }) => reason)).toEqual(['empty', 'empty']);
+    expect(result.dropped.map(({ reason }) => reason)).toEqual([
+      'empty',
+      'empty',
+    ]);
     expect(result.violations).toEqual(['empty']);
   });
 
@@ -156,8 +171,8 @@ describe('checkReply', () => {
     expect(mentionsTransferText('Um vendedor já vai te chamar por aqui.')).toBe(
       true,
     );
-    expect(mentionsTransferText('Vou te passar as opções de cores da ZTX.')).toBe(
-      false,
-    );
+    expect(
+      mentionsTransferText('Vou te passar as opções de cores da ZTX.'),
+    ).toBe(false);
   });
 });

@@ -324,13 +324,30 @@ async function transcribeRecentAudio({
   }
 }
 
-function emptyTurn(model: string, error: string): TurnResult {
+function emptyTurn(
+  model: string,
+  error: string,
+  contact: TurnResult['contact'] = {
+    name: null,
+    city: null,
+    modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  },
+): TurnResult {
   return {
     messages: [],
     notes: [],
     toolCalls: [],
     handoff: null,
     dropped: [],
+    slots: null,
+    contact,
+    violations: [],
     usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
     model,
     latencyMs: 0,
@@ -652,7 +669,11 @@ export function createAiReplyHandler({
         });
       } catch (error) {
         if (error instanceof AiNotAllowedError) {
-          turnResult = emptyTurn(chatModel, 'ai_not_allowed');
+          turnResult = emptyTurn(
+            chatModel,
+            'ai_not_allowed',
+            fullConversationInputs.contact,
+          );
           await recordTurn(
             new PgTurnRecorder(pool),
             turnResult,
@@ -708,7 +729,11 @@ export function createAiReplyHandler({
         });
       } catch (error) {
         if (error instanceof AiNotAllowedError) {
-          turnResult = emptyTurn(chatModel, 'ai_not_allowed');
+          turnResult = emptyTurn(
+            chatModel,
+            'ai_not_allowed',
+            fullConversationInputs.contact,
+          );
           await recordTurn(
             new PgTurnRecorder(pool),
             turnResult,

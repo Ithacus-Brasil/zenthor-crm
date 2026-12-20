@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applySlots } from '../src/slots.js';
 import type { ReplySlots } from '../src/config-snapshot.js';
-import { EMPTY_CONTACT, EMPTY_SLOTS, PRODUCT, makeContact } from './fixtures.js';
+import {
+  EMPTY_CONTACT,
+  EMPTY_SLOTS,
+  PRODUCT,
+  makeContact,
+} from './fixtures.js';
 
 function slots(overrides: Partial<ReplySlots> = {}): ReplySlots {
   return { ...EMPTY_SLOTS, ...overrides };
@@ -30,7 +35,11 @@ describe('applySlots', () => {
 
   it('unions and deduplicates valid payment interests, dropping invalid values', () => {
     const raw = slots({
-      payment_interest: ['pix', 'credit_card', 'cash'] as unknown as ReplySlots['payment_interest'],
+      payment_interest: [
+        'pix',
+        'credit_card',
+        'cash',
+      ] as unknown as ReplySlots['payment_interest'],
     });
 
     expect(
@@ -49,15 +58,11 @@ describe('applySlots', () => {
       customerTexts: [],
     };
 
-    expect(
-      applySlots(slots({ daily_distance_km: 12.6 }), context),
-    ).toEqual({ dailyDistanceKm: 13 });
-    expect(
-      applySlots(slots({ daily_distance_km: 1001 }), context),
-    ).toEqual({});
-    expect(
-      applySlots(slots({ daily_distance_km: -1 }), context),
-    ).toEqual({});
+    expect(applySlots(slots({ daily_distance_km: 12.6 }), context)).toEqual({
+      dailyDistanceKm: 13,
+    });
+    expect(applySlots(slots({ daily_distance_km: 1001 }), context)).toEqual({});
+    expect(applySlots(slots({ daily_distance_km: -1 }), context)).toEqual({});
   });
 
   it('stores trimmed free-text colors without checking inventory', () => {

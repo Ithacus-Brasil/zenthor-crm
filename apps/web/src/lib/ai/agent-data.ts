@@ -43,7 +43,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     openingHoursResult.error ||
     holidaysResult.error ||
     profilesResult.error ||
-    productsResult.error ||
+    productsResult.error
   ) {
     throw new Error('Could not load AI test chat data.');
   }

@@ -288,7 +288,11 @@ export function buildSystemPrompt(
     `- Nome: ${contact.name ?? 'não informado'}`,
     `- Cidade: ${contact.city ?? 'não informada'}`,
     `- Está ou pode vir a Goiânia: ${
-      contact.inGoiania === null ? 'não informado' : contact.inGoiania ? 'sim' : 'não'
+      contact.inGoiania === null
+        ? 'não informado'
+        : contact.inGoiania
+          ? 'sim'
+          : 'não'
     }`,
     `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
     `- Cor: ${contact.colorInterest ?? 'não informada'}`,

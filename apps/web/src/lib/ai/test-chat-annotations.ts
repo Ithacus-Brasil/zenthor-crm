@@ -87,9 +87,7 @@ export function buildTestAnnotations(
         ),
       );
     } else if (event.field === 'colorInterest') {
-      annotations.push(
-        copy.colorInterest.replace('{value}', event.value),
-      );
+      annotations.push(copy.colorInterest.replace('{value}', event.value));
     } else if (event.field === 'usage') {
       annotations.push(
         copy.usage.replace('{value}', copy.usageLabels[event.value]),

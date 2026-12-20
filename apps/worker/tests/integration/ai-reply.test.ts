@@ -220,11 +220,13 @@ async function createInboundMessage(
   return id;
 }
 
-async function createProductWithPhoto(options: {
-  model?: string;
-  quantity?: number;
-  active?: boolean;
-} = {}): Promise<{
+async function createProductWithPhoto(
+  options: {
+    model?: string;
+    quantity?: number;
+    active?: boolean;
+  } = {},
+): Promise<{
   productId: string;
   variantId: string;
   mediaId: string;
@@ -856,9 +858,7 @@ describe('ai.reply worker integration', () => {
               payment_interest, color_interest, usage, daily_distance_km
        from public.contacts
        where id = $1`,
-      [
-      conversation.contactId,
-      ],
+      [conversation.contactId],
     );
     expect(contact[0]).toEqual({
       name: 'Ana',

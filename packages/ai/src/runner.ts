@@ -357,10 +357,7 @@ export async function runAgentTurn({
         source: 'forced_transfer_text',
       };
     }
-  } else if (
-    priceFallback &&
-    config.settings.handoff_on_price_question
-  ) {
+  } else if (priceFallback && config.settings.handoff_on_price_question) {
     if (!handoff) {
       handoff = {
         reason: 'price_question',

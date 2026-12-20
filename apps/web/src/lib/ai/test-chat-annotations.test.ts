@@ -74,7 +74,11 @@ describe('buildTestAnnotations', () => {
       { kind: 'contact', field: 'modelInterest', value: 'Zenthor ZTX' },
       { kind: 'contact', field: 'inGoiania', value: true },
       { kind: 'contact', field: 'purchaseType', value: 'resale' },
-      { kind: 'contact', field: 'paymentInterest', value: ['pix', 'credit_card'] },
+      {
+        kind: 'contact',
+        field: 'paymentInterest',
+        value: ['pix', 'credit_card'],
+      },
       { kind: 'contact', field: 'colorInterest', value: 'Azul' },
       { kind: 'contact', field: 'usage', value: 'work' },
       { kind: 'contact', field: 'dailyDistanceKm', value: 24 },

@@ -232,7 +232,9 @@ export const AGENT_RESPONSE_ZOD_SCHEMA = z
         model_interest: z.string().nullable(),
         color: z.string().nullable(),
         in_goiania: z.boolean().nullable(),
-        purchase_type: z.enum(['own_use', 'resale', 'wholesale', 'rental']).nullable(),
+        purchase_type: z
+          .enum(['own_use', 'resale', 'wholesale', 'rental'])
+          .nullable(),
         payment_interest: z.array(
           z.enum(['pix', 'credit_card', 'financing', 'other']),
         ),

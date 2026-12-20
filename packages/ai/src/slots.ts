@@ -6,12 +6,7 @@ import type {
   ReplySlots,
 } from './config-snapshot.js';
 
-const purchaseTypes = new Set([
-  'own_use',
-  'resale',
-  'wholesale',
-  'rental',
-]);
+const purchaseTypes = new Set(['own_use', 'resale', 'wholesale', 'rental']);
 const paymentInterests = new Set(['pix', 'credit_card', 'financing', 'other']);
 const usages = new Set(['work', 'leisure', 'both']);
 const unchangedContactValues = new Set([
@@ -163,9 +158,12 @@ export function applySlots(
   ];
   if (
     paymentInterest.length !== contact.paymentInterest.length ||
-    paymentInterest.some((value, index) => value !== contact.paymentInterest[index])
+    paymentInterest.some(
+      (value, index) => value !== contact.paymentInterest[index],
+    )
   ) {
-    update.paymentInterest = paymentInterest as ContactUpdate['paymentInterest'];
+    update.paymentInterest =
+      paymentInterest as ContactUpdate['paymentInterest'];
   }
 
   if (

@@ -52,7 +52,11 @@ const testTurnInputSchema = z
           .optional()
           .default([]),
         colorInterest: z.string().max(60).nullable().optional().default(null),
-        usage: z.enum(['work', 'leisure', 'both']).nullable().optional().default(null),
+        usage: z
+          .enum(['work', 'leisure', 'both'])
+          .nullable()
+          .optional()
+          .default(null),
         dailyDistanceKm: z
           .number()
           .int()

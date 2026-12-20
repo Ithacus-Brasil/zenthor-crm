@@ -124,4 +124,5 @@ select ok(
   'colors longer than 60 characters are rejected'
 );
 
+select finish();
 rollback;

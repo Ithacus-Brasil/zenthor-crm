@@ -9,6 +9,7 @@ describe('buildSystemPrompt', () => {
       handoff_notes: 'Atenda com atenção.',
       instructions: 'Priorize scooters urbanas.',
       max_installments: 12,
+      other_city_instructions: 'Atenda apenas por mensagem.',
       payment_condition: 'Entrada e o restante parcelado no cartão de crédito.',
       payment_methods: ['credit_card', 'pix', 'cash'],
       visit_cities: ['Goiânia', 'Anápolis'],
@@ -19,9 +20,9 @@ describe('buildSystemPrompt', () => {
     config.rules = [
       {
         kind: 'never',
-        text: 'Nunca fale em financiamento.',
+        text: 'Não invente condições comerciais.',
         enabled: true,
-        systemKey: 'financing',
+        systemKey: null,
       },
       {
         kind: 'conduct',
@@ -31,7 +32,11 @@ describe('buildSystemPrompt', () => {
       },
     ];
     config.faqs = [
-      { question: 'Tem garantia?', answer: 'A garantia é de 12 meses.', enabled: true },
+      {
+        question: 'Tem garantia?',
+        answer: 'A garantia é de 12 meses.',
+        enabled: true,
+      },
     ];
     const prompt = buildSystemPrompt(
       config,
@@ -53,6 +58,8 @@ describe('buildSystemPrompt', () => {
       TEST_NOW,
     );
 
+    expect(prompt).toContain('Não invente condições comerciais.');
+    expect(prompt).not.toContain('Nunca fale em financiamento.');
     expect(
       prompt.split('\n\n').map((section) => section.split('\n')[0]),
     ).toEqual([
@@ -78,11 +85,14 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('até 12x');
     expect(prompt).toContain('- Está ou pode vir a Goiânia: sim');
     expect(prompt).toContain('- Tipo de compra: uso próprio');
-    expect(prompt).toContain('- Pagamento de interesse: Pix, cartão de crédito');
+    expect(prompt).toContain(
+      '- Pagamento de interesse: Pix, cartão de crédito',
+    );
     expect(prompt).toContain('- Km por dia: 24');
     expect(prompt).not.toContain('formal');
     expect(prompt).not.toContain('Use frases simples.');
     expect(prompt).not.toContain('Pergunte o que é mais importante.');
+    expect(prompt).not.toContain('Atenda apenas por mensagem.');
     expect(prompt).toMatchSnapshot();
   });
 

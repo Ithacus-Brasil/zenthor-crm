@@ -117,7 +117,22 @@ describe('OpenAiProvider', () => {
         },
       },
     });
-    expect(call.tools).toHaveLength(6);
+    expect(call.tools).toHaveLength(5);
+    expect(
+      call.tools.map(
+        (tool: { function: { name: string } }) => tool.function.name,
+      ),
+    ).toContain('send_lineup');
+    expect(
+      call.tools.map(
+        (tool: { function: { name: string } }) => tool.function.name,
+      ),
+    ).not.toContain('update_contact');
+    expect(
+      call.tools.map(
+        (tool: { function: { name: string } }) => tool.function.name,
+      ),
+    ).not.toContain('send_catalog');
     expect(
       call.tools.every(
         (tool: { function: { strict?: boolean } }) =>
@@ -164,7 +179,7 @@ describe('OpenAiProvider', () => {
     const call = mockClient.chat.completions.create.mock.calls[0]?.[0];
 
     expect(call.tool_choice).toBe('none');
-    expect(call.tools).toHaveLength(6);
+    expect(call.tools).toHaveLength(5);
   });
 
   it('uploads a pt-BR transcription with toFile metadata', async () => {

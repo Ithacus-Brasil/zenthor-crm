@@ -133,7 +133,7 @@ function mentionsSellerName(
 function contentViolation(
   text: string,
   options: ReplyCheckOptions,
-): DroppedMessage['reason'] | null {
+): Exclude<DroppedMessage['reason'], 'transfer'> | null {
   if (!text) return 'empty';
   const normalized = normalizeText(text);
   if (waitingPhrasePattern.test(normalized)) return 'waiting_phrase';
@@ -142,9 +142,7 @@ function contentViolation(
   if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
     return 'loan';
   }
-  if (
-    mentionsSellerName(text, options.sellerFirstNames, options.contactName)
-  ) {
+  if (mentionsSellerName(text, options.sellerFirstNames, options.contactName)) {
     return 'seller_name';
   }
   return null;

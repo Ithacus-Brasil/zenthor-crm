@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AiNotAllowedError, GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
 import { runAgentTurn } from '../src/runner.js';
@@ -17,10 +17,7 @@ import {
   TEST_NOW,
 } from './fixtures.js';
 
-function finalResponse(
-  messages: string[],
-  slots: Partial<ReplySlots> = {},
-) {
+function finalResponse(messages: string[], slots: Partial<ReplySlots> = {}) {
   return chatResult(
     JSON.stringify({
       messages,
@@ -234,9 +231,7 @@ describe('runAgentTurn', () => {
       },
     ]);
     expect(result.messages).toEqual(['Posso mostrar as cores disponíveis.']);
-    expect(result.violations).toEqual([
-      { attempt: 1, codes: ['financing'] },
-    ]);
+    expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
   });
 
   it('uses a safe cannot-answer handoff after a second non-price violation', async () => {
@@ -286,9 +281,7 @@ describe('runAgentTurn', () => {
       qualificationComplete: false,
       source: 'forced_invalid_reply',
     });
-    expect(result.violations).toEqual([
-      { attempt: 1, codes: ['financing'] },
-    ]);
+    expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
   });
 
   it('uses the price handoff path when the retry still violates only price rules', async () => {
@@ -397,19 +390,16 @@ describe('runAgentTurn', () => {
 
   it('allows visit scheduling when the customer can come to Goiânia', async () => {
     const provider = new ScriptedLlmProvider([
-      chatResult(
-        null,
-        [
-          toolCall(
-            'schedule_visit',
-            {
-              starts_at: '2026-12-18T10:00:00-03:00',
-              model: null,
-            },
-            'call-visit',
-          ),
-        ],
-      ),
+      chatResult(null, [
+        toolCall(
+          'schedule_visit',
+          {
+            starts_at: '2026-12-18T10:00:00-03:00',
+            model: null,
+          },
+          'call-visit',
+        ),
+      ]),
       finalResponse(['Visita marcada.']),
     ]);
     const env = makeEnvironment();
@@ -444,9 +434,7 @@ describe('runAgentTurn', () => {
     });
     await introduced.run;
 
-    const firstProvider = new ScriptedLlmProvider([
-      finalResponse(['Olá.']),
-    ]);
+    const firstProvider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
     const first = turn(firstProvider, {
       history: [
         makeHistoryMessage({

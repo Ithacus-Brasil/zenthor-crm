@@ -100,7 +100,9 @@ export function makeTurnResult(
   };
 }
 
-export function makeContact() {
+export function makeContact(
+  overrides: Partial<TurnResult['contact']> = {},
+): TurnResult['contact'] {
   return {
     name: null,
     city: null,
@@ -111,5 +113,6 @@ export function makeContact() {
     colorInterest: null,
     usage: null,
     dailyDistanceKm: null,
+    ...overrides,
   };
 }
