@@ -164,8 +164,13 @@ describe('buildSystemPrompt', () => {
     expect(leadPrompt).toContain('chame handoff com reason negotiation.');
     expect(leadPrompt).toContain('chame handoff com reason resale.');
     expect(leadPrompt).toContain('o cliente pedir para falar com uma pessoa;');
-    expect(leadPrompt).not.toContain(
-      'um cliente existente tiver um problema ou pedir assistência',
+    expect(leadPrompt).toContain(
+      '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
+    );
+    expect(leadPrompt).toContain('- Cliente existente: não');
+    expect(customerPrompt).toContain('- Cliente existente: sim');
+    expect(customerPrompt).toContain(
+      '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
     );
     expect(customerPrompt).toContain('chame handoff com reason workshop');
     expect(customerPrompt).toContain(
@@ -173,7 +178,7 @@ describe('buildSystemPrompt', () => {
     );
   });
 
-  it('always hands off price questions when price disclosure is disabled', () => {
+  it('asks for the model before handing off a price question', () => {
     const prompt = buildSystemPrompt(
       makeConfig({ can_state_prices: false }),
       [],
@@ -181,7 +186,12 @@ describe('buildSystemPrompt', () => {
       TEST_NOW,
     );
 
-    expect(prompt).toContain('chame handoff com reason price_question');
+    expect(prompt).toContain(
+      '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
+    );
+    expect(prompt).toContain(
+      '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
+    );
   });
 
   it('uses configured payment methods without inventing cards', () => {
