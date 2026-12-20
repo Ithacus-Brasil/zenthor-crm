@@ -72,7 +72,15 @@ describe('checkReply', () => {
     expect(result.violations).toEqual(['waiting_phrase']);
   });
 
-  it.each(['É mais de 10 mil?', 'Em até 10x.', 'São 12 parcelas.'])(
+  it.each([
+    'É mais de 10 mil?',
+    'Em até 10x.',
+    'Em até 10 vezes.',
+    '12x sem juros.',
+    '10 parcelas.',
+    'uns 15 mil.',
+    'São 12 parcelas.',
+  ])(
     'blocks price and installment references: %s',
     (text) => {
       const result = check([text]);
@@ -82,6 +90,18 @@ describe('checkReply', () => {
       expect(result.violations).toEqual(['price']);
     },
   );
+
+  it.each([
+    '2 mil watts',
+    '2 vezes por semana',
+    '3 mil km',
+    '2x mais econômica',
+  ])('allows non-price quantities: %s', (text) => {
+    const result = check([text]);
+
+    expect(result.messages).toEqual([text]);
+    expect(result.violations).toEqual([]);
+  });
 
   it('allows prices and installments when price disclosure is enabled', () => {
     const result = check(['A parcela fica em até 10x.'], {

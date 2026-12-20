@@ -36,7 +36,7 @@ export type ReplyCheckResult = {
 };
 
 const pricePattern =
-  /R\$\s?\d|(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])|(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])|\b\d{1,2}\s?x\b|\b\d{1,2}\s+(?:vezes|parcelas)\b|\b\d+(?:[.,]\d+)?\s?mil\b/iu;
+  /R\$\s?\d|(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])|(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])|\b\d{1,2}\s?x\b(?!\s*(?:mais|menos))|\bem\s+(?:at[eé]\s+)?\d{1,2}\s*(?:x|vezes)\b|\b\d{1,2}\s+parcelas\b|\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))/iu;
 const waitingPhrasePattern =
   /\b(?:um|so um)\s+(?:momento|instante|minutinho)\b|\bja\s+(?:te\s+)?(?:retorno|volto|respondo|falo|chamo de volta)\b|\baguarde\b|\bvou verificar(?: e ja te (?:retorno|falo))?\b/i;
 const transferPatterns = [
