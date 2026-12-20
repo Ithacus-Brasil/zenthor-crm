@@ -9,6 +9,7 @@ import { Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
+import { whatsappAccountTypeLabel } from '@/components/settings/whatsapp-channel-stats';
 import { channelStatusLabel } from '@/lib/i18n/channel-status';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/client';
@@ -19,6 +20,7 @@ import {
 } from '@/app/(app)/ajustes/whatsapp/actions';
 
 type WhatsappConnectionProps = {
+  accountType?: 'business' | 'personal' | null;
   channelId: string;
   channelLabel: string;
   status: string;
@@ -37,6 +39,7 @@ const toneDotClasses = {
 };
 
 export function WhatsappConnection({
+  accountType = null,
   channelId,
   channelLabel,
   status,
@@ -394,7 +397,11 @@ export function WhatsappConnection({
             {statusText}
           </p>
           <p className="text-section-subtitle">
-            {[channelLabel, phone ? formatPhoneBR(phone) : null, 'WhatsApp']
+            {[
+              channelLabel,
+              phone ? formatPhoneBR(phone) : null,
+              whatsappAccountTypeLabel(accountType),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>

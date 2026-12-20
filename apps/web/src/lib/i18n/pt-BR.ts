@@ -584,7 +584,22 @@ export const ptBR = {
       lastInbound: 'Última mensagem recebida',
       queuedMessages: 'Mensagens na fila de envio',
       connectedSince: 'Conectado desde',
+      reconnectsLast24h: 'Reconexões nas últimas 24 h',
+      reconnectsAutomatic: {
+        one: '{count} (automática)',
+        other: '{count} (automáticas)',
+      },
+      accountType: {
+        business: 'WhatsApp Business',
+        personal: 'WhatsApp pessoal',
+        unknown: 'WhatsApp',
+      },
       historyImport: 'Importação do histórico',
+      historySyncProgressLabel: 'Progresso da importação do histórico',
+      historySyncCompleted:
+        'Concluída em {datetime}. Conversas antigas não entram no funil.',
+      historySyncInProgress:
+        'Importando: {progress}%. Conversas antigas não entram no funil.',
       importedConversations: 'Conversas importadas',
       importedMessages: 'Mensagens importadas',
       lastImportedMeta:

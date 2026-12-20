@@ -34,6 +34,7 @@ vi.mock('@/app/(app)/ajustes/whatsapp/actions', () => ({
 }));
 
 const baseProps = {
+  accountType: null as 'business' | 'personal' | null,
   canManage: true,
   channelId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   channelLabel: 'WhatsApp principal',
@@ -105,6 +106,23 @@ describe('WhatsappConnection', () => {
 
     expect(mocks.connectChannelAction).not.toHaveBeenCalled();
     expect(screen.getByText('Gerando QR code…')).toBeTruthy();
+  });
+
+  it('shows the account type next to the connected number', () => {
+    renderConnection({ accountType: 'business', status: 'connected' });
+
+    expect(
+      screen.getByText(
+        'WhatsApp principal · (11) 99999-9999 · WhatsApp Business',
+      ),
+    ).toBeTruthy();
+
+    cleanup();
+    renderConnection({ accountType: null, status: 'connected' });
+
+    expect(
+      screen.getByText('WhatsApp principal · (11) 99999-9999 · WhatsApp'),
+    ).toBeTruthy();
   });
 
   it('does not request a QR when connected', () => {
