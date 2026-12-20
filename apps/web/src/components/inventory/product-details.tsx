@@ -551,6 +551,30 @@ function specificationRows(product: Product) {
       label: ptBR.inventory.specifications.wheel,
       value: product.wheel_size,
     },
+    {
+      label: ptBR.inventory.specifications.maxLoad,
+      value: product.max_load_kg ? `${number(product.max_load_kg)} kg` : null,
+    },
+    {
+      label: ptBR.inventory.specifications.ipRating,
+      value: product.ip_rating?.trim() || null,
+    },
+    {
+      label: ptBR.inventory.specifications.bluetooth,
+      value:
+        product.has_bluetooth === true
+          ? ptBR.inventory.specifications.yes
+          : product.has_bluetooth === false
+            ? ptBR.inventory.specifications.no
+            : null,
+    },
+    {
+      label: ptBR.inventory.specifications.financing,
+      value:
+        product.accepts_financing === true
+          ? ptBR.inventory.specifications.financingAccepted
+          : null,
+    },
   ];
 
   return rows.filter((row): row is { label: string; value: string } =>
@@ -615,6 +639,11 @@ export function ProductDetails({
   }
 
   const specificationItems = specificationRows(product);
+  const featureItems = [
+    ...new Set(
+      (product.features ?? []).map((feature) => feature.trim()).filter(Boolean),
+    ),
+  ];
 
   return (
     <div className="w-full space-y-6">
@@ -706,7 +735,7 @@ export function ProductDetails({
             <h2 className="mb-4 text-section-title text-marinho">
               {ptBR.inventory.specificationSheet}
             </h2>
-            {specificationItems.length > 0 ? (
+            {specificationItems.length > 0 || featureItems.length > 0 ? (
               <dl className="space-y-2.5">
                 {specificationItems.map((item) => (
                   <div
@@ -719,6 +748,22 @@ export function ProductDetails({
                     </dd>
                   </div>
                 ))}
+                {featureItems.length > 0 ? (
+                  <div className="space-y-2 border-t border-fio pt-3 text-size-label">
+                    <dt className="text-texto2">
+                      {ptBR.inventory.specifications.features}
+                    </dt>
+                    <dd>
+                      <ul className="flex flex-wrap gap-1.5">
+                        {featureItems.map((feature) => (
+                          <li key={feature}>
+                            <Tag>{feature}</Tag>
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             ) : (
               <p className="text-meta">{ptBR.inventory.noSpecifications}</p>

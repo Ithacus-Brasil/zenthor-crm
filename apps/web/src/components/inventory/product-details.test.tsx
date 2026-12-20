@@ -85,7 +85,9 @@ const variant = {
   quantity: 3,
 } as Tables<'product_variants'>;
 
-function renderProductDetails() {
+function renderProductDetails(
+  productOverrides: Partial<Tables<'products'>> = {},
+) {
   const props: ComponentProps<typeof ProductDetails> = {
     canEditPrice: false,
     editable: true,
@@ -93,7 +95,7 @@ function renderProductDetails() {
     mediaError: false,
     mediaGroups: [],
     movements: [],
-    product,
+    product: { ...product, ...productOverrides },
     variantsError: false,
     variants: [variant],
   };
@@ -145,5 +147,64 @@ describe('ProductDetails stock refresh', () => {
       );
       expect(mocks.refresh).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe('ProductDetails specification sheet', () => {
+  function specRow(label: string) {
+    const term = screen.getByText(label, { selector: 'dt' });
+    return term.parentElement?.querySelector('dd')?.textContent ?? null;
+  }
+
+  it('shows the structured specs the AI uses', () => {
+    renderProductDetails({
+      max_load_kg: 200,
+      ip_rating: 'IP67',
+      has_bluetooth: true,
+      accepts_financing: true,
+      features: ['Alarme', 'NFC', ' Alarme ', ''],
+    });
+
+    expect(specRow(ptBR.inventory.specifications.maxLoad)).toBe('200 kg');
+    expect(specRow(ptBR.inventory.specifications.ipRating)).toBe('IP67');
+    expect(specRow(ptBR.inventory.specifications.bluetooth)).toBe('sim');
+    expect(specRow(ptBR.inventory.specifications.financing)).toBe('aceita');
+
+    const features = screen.getByText(ptBR.inventory.specifications.features, {
+      selector: 'dt',
+    }).parentElement;
+    expect(
+      Array.from(features?.querySelectorAll('li') ?? []).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(['Alarme', 'NFC']);
+    expect(screen.queryByText(ptBR.inventory.noSpecifications)).toBeNull();
+  });
+
+  it('shows Bluetooth as absent only when it is known', () => {
+    renderProductDetails({ has_bluetooth: false });
+
+    expect(specRow(ptBR.inventory.specifications.bluetooth)).toBe('não');
+  });
+
+  it('hides unknown specs, financing off and empty equipment', () => {
+    renderProductDetails({
+      max_load_kg: null,
+      ip_rating: '  ',
+      has_bluetooth: null,
+      accepts_financing: false,
+      features: [],
+    });
+
+    for (const label of [
+      ptBR.inventory.specifications.maxLoad,
+      ptBR.inventory.specifications.ipRating,
+      ptBR.inventory.specifications.bluetooth,
+      ptBR.inventory.specifications.financing,
+      ptBR.inventory.specifications.features,
+    ]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
+    expect(screen.getByText(ptBR.inventory.noSpecifications)).toBeTruthy();
   });
 });
