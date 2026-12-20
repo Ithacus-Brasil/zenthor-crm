@@ -125,3 +125,5 @@ Work continues locally (local Supabase + fake WhatsApp/LLM providers) while thes
 AI settings cleanup: obsolete /ia routes and editable rules are removed, prompt rules and the 300-character limit are fixed in code, and visit cities remain available for SQL flows.
 
 Product specifications can now be written through inventory actions when the spec-fields marker is present; submissions without it preserve existing values.
+
+The deploy workflow retries its initial VPS SSH connection up to five times before copying a release; deployment itself remains single-shot.
