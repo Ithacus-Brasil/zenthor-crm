@@ -121,3 +121,18 @@ system row starts disabled. The global AI settings switches remain protected.
 The operation is idempotent: rerunning `--apply` skips unchanged table rows,
 deletes no additional rows, and skips same-size Storage objects, reporting zero
 inserts, updates, and deletes when no source or target data has changed.
+
+## Initial staging catalog
+
+The staging-only initial catalog seed adds the Zenthor models and FAQs with
+variant quantities set to zero. It does not set prices or photos; the admin
+controls those and subsequent stock levels. Confirm the database URL points to
+staging, then run it from the repository root:
+
+```sh
+psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f scripts/staging/initial-catalog.sql
+```
+
+The seed checks `public.current_deployment_environment()` and refuses to run
+unless it returns `staging`. It is idempotent and can be rerun safely.

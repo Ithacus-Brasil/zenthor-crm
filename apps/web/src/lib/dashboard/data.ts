@@ -104,6 +104,7 @@ export const dashboardMetricsSchema = z.object({
       user_id: z.string().uuid(),
       name: z.string(),
       leads: countSchema,
+      qualified: countSchema,
       active_conversations: countSchema,
       visits: countSchema,
       sales: countSchema,

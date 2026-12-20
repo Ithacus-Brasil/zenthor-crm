@@ -22,6 +22,10 @@ insert into public.contacts (
   name,
   phone_e164,
   stage_id,
+  assignee_kind,
+  assignee_user_id,
+  qualification_incomplete,
+  handoff_at,
   stage_entered_at,
   created_at,
   is_demo
@@ -31,6 +35,10 @@ values (
   'DEMO-2 Contact',
   '+1555020201',
   (select id from public.pipeline_stages where system_kind = 'new_lead'),
+  'user',
+  '00000000-0000-0000-0000-000000020301',
+  false,
+  timestamptz '2098-11-16 12:00:00+00',
   timestamptz '2098-11-15 12:00:00+00',
   timestamptz '2098-11-15 12:00:00+00',
   true
@@ -88,6 +96,43 @@ select is(
   )::integer,
   0,
   'dashboard metrics exclude demo contacts when requested'
+);
+select is(
+  coalesce(
+    (
+      select (seller.value ->> 'qualified')::integer
+      from pg_catalog.jsonb_array_elements(
+        public.dashboard_metrics(
+          date '2098-11-01',
+          date '2098-11-30'
+        )->'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000020301'
+    ),
+    0
+  ),
+  1,
+  'seller qualified metrics include demo contacts by default'
+);
+select is(
+  coalesce(
+    (
+      select (seller.value ->> 'qualified')::integer
+      from pg_catalog.jsonb_array_elements(
+        public.dashboard_metrics(
+          date '2098-11-01',
+          date '2098-11-30',
+          false
+        )->'sellers'
+      ) as seller(value)
+      where seller.value ->> 'user_id'
+        = '00000000-0000-0000-0000-000000020301'
+    ),
+    0
+  ),
+  0,
+  'seller qualified metrics exclude demo contacts when requested'
 );
 select is(
   (
