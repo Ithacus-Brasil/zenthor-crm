@@ -389,12 +389,12 @@ describe('runAgentTurn', () => {
     expect(env.sendProductPhotos).toHaveBeenCalledTimes(2);
     expect(env.sendProductPhotos).toHaveBeenNthCalledWith(1, {
       productId: PRODUCT.productId,
-      variantId: null,
+      variantId: 'variant-red',
       max: 1,
     });
     expect(env.sendProductPhotos).toHaveBeenNthCalledWith(2, {
       productId: secondProduct.productId,
-      variantId: null,
+      variantId: 'variant-red',
       max: 1,
     });
     expect(env.recordLineup).toHaveBeenCalledWith(2);

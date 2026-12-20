@@ -378,7 +378,9 @@ export async function executeToolCall(
       const models: string[] = [];
       let sent = 0;
       for (const item of offerable) {
-        for (const color of item.colors.filter(({ quantity }) => quantity > 0)) {
+        for (const color of item.colors.filter(
+          ({ quantity }) => quantity > 0,
+        )) {
           const result = await environment.sendProductPhotos({
             productId: item.productId,
             variantId: color.variantId,
@@ -401,10 +403,7 @@ export async function executeToolCall(
       const update: ContactUpdate = {};
       const city = contactField(args.city, 60);
       if (city !== undefined && city !== contact.city) update.city = city;
-      if (
-        args.in_goiania !== null &&
-        args.in_goiania !== contact.inGoiania
-      ) {
+      if (args.in_goiania !== null && args.in_goiania !== contact.inGoiania) {
         update.inGoiania = args.in_goiania;
       }
 
