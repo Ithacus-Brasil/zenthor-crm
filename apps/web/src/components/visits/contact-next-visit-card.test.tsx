@@ -48,12 +48,10 @@ const contact: VisitContactOption = {
 const data: VisitDialogData = {
   canReassign: true,
   currentUserId: 'seller-1',
-  defaultM6Enabled: false,
   holidays: [],
   hours: [],
   m5At: '08:00',
   m5Enabled: false,
-  m6MinutesBefore: 30,
   profiles: [],
   products: [],
 };
@@ -68,7 +66,6 @@ const visit = {
   status: 'scheduled',
   confirmed_at: null,
   notes: null,
-  send_reminder_m6: false,
   cancel_reason: null,
   contact: null,
   productModel: null,
@@ -77,7 +74,7 @@ const visit = {
 } satisfies AgendaVisit;
 
 describe('ContactNextVisitCard', () => {
-  it('shows translated sent and skipped automation states', () => {
+  it('shows the translated confirmation state', () => {
     render(
       <ContactNextVisitCard
         contact={contact}
@@ -92,13 +89,6 @@ describe('ContactNextVisitCard', () => {
               status: 'sent',
               skip_reason: null,
             },
-            {
-              id: 'message-m6',
-              code: 'M6',
-              scheduled_for: '2026-12-15T13:30:00.000Z',
-              status: 'skipped',
-              skip_reason: 'opt_out',
-            },
           ],
         }}
       />,
@@ -106,10 +96,6 @@ describe('ContactNextVisitCard', () => {
 
     expect(screen.getByText('Confirmação')).not.toBeNull();
     expect(screen.getByText(/^Enviada às 10:00/)).not.toBeNull();
-    expect(screen.getByText('Lembrete 30 min antes (opcional)')).not.toBeNull();
-    expect(
-      screen.getByText(/^Não enviada: contato não quer receber mensagens/),
-    ).not.toBeNull();
   });
 
   it('reschedules its visit after the details selection is closed', () => {

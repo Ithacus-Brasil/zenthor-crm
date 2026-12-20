@@ -44,11 +44,6 @@ const data: AutomationMessageSettingsData = {
     template: 'Olá, {name}! {model} na {store_name} às {time}.',
     at: '08:00',
   },
-  m6: {
-    enabled: false,
-    template: 'Lembrete às {time}, {name}.',
-    minutesBefore: 30,
-  },
   m7: {
     enabled: true,
     template: 'Obrigado pela visita, {name}! {model}.',
@@ -87,9 +82,6 @@ describe('AutomationMessagesSettings', () => {
     );
     expect(container.textContent).toContain(
       'Não é enviada se a visita foi marcada no mesmo dia, se o cliente já mandou mensagem no dia, fora do horário da loja (vai no primeiro horário aberto) ou se o contato pediu para não receber mensagens.',
-    );
-    expect(container.textContent).toContain(
-      'Cada visita pode ligar ou desligar o lembrete. Não é enviado se a visita foi marcada com menos de 2 horas de antecedência.',
     );
     expect(screen.getByRole('status').textContent).toBe('Ligado');
     expect(

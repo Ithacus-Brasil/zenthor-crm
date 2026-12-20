@@ -951,12 +951,10 @@ export function PipelineBoard({
             assigneeName: dialog.contact.assigneeName,
           }}
           currentUserId={visitDialogData.currentUserId}
-          defaultM6Enabled={visitDialogData.defaultM6Enabled}
           holidays={visitDialogData.holidays}
           hours={visitDialogData.hours}
           m5At={visitDialogData.m5At}
           m5Enabled={visitDialogData.m5Enabled}
-          m6MinutesBefore={visitDialogData.m6MinutesBefore}
           mode="create"
           onOpenChange={(open) => {
             if (!open) closeDialog();

@@ -620,11 +620,13 @@ export class OutboundSender {
 
     const { rows } = await this.options.pool.query<{
       scheduled_message_id: string;
+      code: string;
       visit_status: string | null;
       starts_at: Date | string | null;
     }>(
       `select
          scheduled.id as scheduled_message_id,
+         scheduled.code::text as code,
          visit.status::text as visit_status,
          visit.starts_at
        from public.scheduled_messages as scheduled
@@ -636,6 +638,17 @@ export class OutboundSender {
     );
     const scheduled = rows[0];
     if (!scheduled) return false;
+
+    if (scheduled.code === 'M6') {
+      await this.recordFailure(
+        message,
+        'm6_removed',
+        null,
+        'm6_removed',
+        new NonRetryableError('m6_removed'),
+      );
+      return true;
+    }
 
     const startsAt =
       scheduled.starts_at === null ? null : new Date(scheduled.starts_at);

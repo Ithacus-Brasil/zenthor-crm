@@ -26,7 +26,7 @@ export default async function AutomatedMessagesPage() {
     supabase
       .from('automation_messages')
       .select('code, enabled, template, timing')
-      .in('code', ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11']),
+      .in('code', ['M5', 'M7', 'M8', 'M9', 'M10', 'M11']),
     supabase
       .from('store_settings')
       .select('store_name')
@@ -34,14 +34,12 @@ export default async function AutomatedMessagesPage() {
       .maybeSingle(),
   ]);
   const m5 = automationResult.data?.find(({ code }) => code === 'M5');
-  const m6 = automationResult.data?.find(({ code }) => code === 'M6');
   const m7 = automationResult.data?.find(({ code }) => code === 'M7');
   const m8 = automationResult.data?.find(({ code }) => code === 'M8');
   const m9 = automationResult.data?.find(({ code }) => code === 'M9');
   const m10 = automationResult.data?.find(({ code }) => code === 'M10');
   const m11 = automationResult.data?.find(({ code }) => code === 'M11');
   const m5Timing = timingObject(m5?.timing);
-  const m6Timing = timingObject(m6?.timing);
   const m7Timing = timingObject(m7?.timing);
   const m9Timing = timingObject(m9?.timing);
   const m10Timing = timingObject(m10?.timing);
@@ -75,16 +73,6 @@ export default async function AutomatedMessagesPage() {
             m5?.template ??
             'Bom dia, {name}! Sua visita é hoje às {time} na {store_name}.',
           at: typeof m5Timing.at === 'string' ? m5Timing.at : '08:00',
-        }}
-        m6={{
-          enabled: m6?.enabled ?? false,
-          template:
-            m6?.template ??
-            'Oi, {name}! Sua visita é às {time} na {store_name}.',
-          minutesBefore:
-            typeof m6Timing.minutes_before === 'number'
-              ? m6Timing.minutes_before
-              : 30,
         }}
         m7={{
           enabled: m7?.enabled ?? false,

@@ -301,7 +301,6 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
         <VisitDialog
           canReassign={data.canReassign}
           currentUserId={data.currentUserId}
-          defaultM6Enabled={data.defaultM6Enabled}
           holidays={data.holidays}
           hours={data.hours}
           initialDate={
@@ -312,7 +311,6 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
           }
           m5At={data.m5At}
           m5Enabled={data.m5Enabled}
-          m6MinutesBefore={data.m6MinutesBefore}
           mode={visitDialog.mode}
           onOpenChange={closeVisitDialog}
           onSuccess={() => {
