@@ -1206,8 +1206,15 @@ export const ptBR = {
         whenTitle: 'Quando passar',
         qualified: 'Quando a qualificação estiver completa',
         visitScheduled: 'Depois de agendar uma visita',
+        whenDescription:
+          'Além destas, a IA sempre passa quando o cliente pede uma pessoa, quer negociar ou precisa da oficina.',
+        workshopTitle: 'Oficina e alertas',
+        workshopDescription:
+          'Quem recebe os pedidos de oficina e quando avisar se ninguém responder.',
         workshopUser: 'Responsável pela oficina',
+        workshopNone: 'Nenhum',
         alertMinutes: 'Minutos até alertar por falta de resposta',
+        minutes: 'min',
         roundRobinTitle: 'Rodízio de vendedores',
         receivesLeads: 'Recebe leads',
         moveUp: 'Mover vendedor para cima',
@@ -1217,13 +1224,17 @@ export const ptBR = {
         poolPartialError:
           'As configurações foram salvas, mas não foi possível salvar o rodízio de vendedores.',
         notes: 'Observações da passagem',
+        notesDescription: 'A IA segue estas orientações ao passar a conversa.',
         notesPlaceholder: 'Orientações adicionais para a passagem.',
       },
       payment: {
         title: 'Pagamento',
         description: 'Formas de pagamento que a IA pode citar.',
         methods: 'Formas de pagamento',
+        methodsDescription: 'Marque as formas que a IA pode citar.',
         condition: 'Condição de pagamento',
+        conditionDescription:
+          'Como funciona o pagamento. A IA só cita quando pode informar preços.',
         conditionPlaceholder: 'Descreva a condição de pagamento.',
         installments: 'Parcelas no cartão em até',
         noInstallmentLimit: 'Não informar',
@@ -1237,6 +1248,7 @@ export const ptBR = {
         question: 'Pergunta',
         answer: 'Resposta',
         add: 'Adicionar pergunta',
+        empty: 'Nenhuma pergunta cadastrada.',
         delete: 'Excluir pergunta',
         toggle: 'Ativar resposta',
         emptyAnswer: 'Escreva a resposta para ligar',

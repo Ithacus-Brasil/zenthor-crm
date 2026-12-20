@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
+import { AiSection, aiSectionRowClass } from '@/components/ai/ai-section';
 import {
   AiSettingsShell,
   useAiSettingsSave,
@@ -50,51 +51,57 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
       title={ptBR.aiSettings.pages.payment.title}
       updatedLabel={updatedLabel}
     >
-      <Card className="space-y-5 border-fio bg-branco p-5">
-        <fieldset className="space-y-3">
-          <legend className="text-size-body font-semibold text-marinho">
-            {ptBR.aiSettings.pages.payment.methods}
-          </legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {methods.map((method) => (
-              <label
-                className="flex items-center gap-2 text-size-label text-marinho"
-                key={method}
-              >
-                <Checkbox
-                  checked={form.values.payment_methods.includes(method)}
-                  onCheckedChange={(checked) =>
-                    toggleMethod(method, checked === true)
-                  }
-                />
-                <span>{ptBR.aiSettings.paymentMethods[method]}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="space-y-2">
-          <Label htmlFor="ai-payment-condition">
-            {ptBR.aiSettings.pages.payment.condition}
-          </Label>
-          <Textarea
-            id="ai-payment-condition"
-            maxLength={500}
-            onChange={(event) =>
-              form.setValues((current) => ({
-                ...current,
-                payment_condition: event.target.value,
-              }))
-            }
-            placeholder={ptBR.aiSettings.pages.payment.conditionPlaceholder}
-            value={form.values.payment_condition}
-          />
+      <AiSection
+        description={ptBR.aiSettings.pages.payment.methodsDescription}
+        title={ptBR.aiSettings.pages.payment.methods}
+        titleId="ai-payment-methods-title"
+      >
+        <div
+          aria-labelledby="ai-payment-methods-title"
+          className="mt-3 grid border-t border-fio pt-1 sm:grid-cols-2"
+          role="group"
+        >
+          {methods.map((method) => (
+            <label
+              className="flex min-h-11 items-center gap-2 text-size-label text-marinho"
+              key={method}
+            >
+              <Checkbox
+                checked={form.values.payment_methods.includes(method)}
+                onCheckedChange={(checked) =>
+                  toggleMethod(method, checked === true)
+                }
+              />
+              <span>{ptBR.aiSettings.paymentMethods[method]}</span>
+            </label>
+          ))}
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="ai-max-installments">
+      </AiSection>
+      <AiSection
+        description={ptBR.aiSettings.pages.payment.conditionDescription}
+        title={ptBR.aiSettings.pages.payment.condition}
+        titleId="ai-payment-condition-title"
+      >
+        <Textarea
+          aria-labelledby="ai-payment-condition-title"
+          className="mt-3"
+          id="ai-payment-condition"
+          maxLength={500}
+          onChange={(event) =>
+            form.setValues((current) => ({
+              ...current,
+              payment_condition: event.target.value,
+            }))
+          }
+          placeholder={ptBR.aiSettings.pages.payment.conditionPlaceholder}
+          value={form.values.payment_condition}
+        />
+        <div className={`mt-3 ${aiSectionRowClass}`}>
+          <Label className="min-w-0 flex-1" htmlFor="ai-max-installments">
             {ptBR.aiSettings.pages.payment.installments}
           </Label>
           <Input
-            className="max-w-40"
+            className="w-36 shrink-0"
             id="ai-max-installments"
             max={36}
             min={1}
@@ -110,25 +117,29 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
             value={form.values.max_installments ?? ''}
           />
         </div>
-        <div className="space-y-2 border-t border-fio pt-4">
-          <label className="flex items-center justify-between gap-4 text-size-body font-medium text-marinho">
-            <span>{ptBR.aiSettings.pages.payment.canStatePrices}</span>
-            <Toggle
-              aria-label={ptBR.aiSettings.pages.payment.canStatePrices}
-              checked={form.values.can_state_prices}
-              onCheckedChange={(can_state_prices) =>
-                form.setValues((current) => ({
-                  ...current,
-                  can_state_prices,
-                }))
-              }
-            />
-          </label>
-          <p className="text-size-label text-texto2">
-            {ptBR.aiSettings.pages.payment.priceHelp}
-          </p>
-        </div>
-      </Card>
+      </AiSection>
+      <AiSection>
+        <label className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-size-card-subtitle font-semibold text-marinho">
+              {ptBR.aiSettings.pages.payment.canStatePrices}
+            </span>
+            <span className="mt-1 block text-size-caption text-texto2">
+              {ptBR.aiSettings.pages.payment.priceHelp}
+            </span>
+          </span>
+          <Toggle
+            aria-label={ptBR.aiSettings.pages.payment.canStatePrices}
+            checked={form.values.can_state_prices}
+            onCheckedChange={(can_state_prices) =>
+              form.setValues((current) => ({
+                ...current,
+                can_state_prices,
+              }))
+            }
+          />
+        </label>
+      </AiSection>
     </AiSettingsShell>
   );
 }

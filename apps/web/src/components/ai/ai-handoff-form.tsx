@@ -8,8 +8,8 @@ import {
   updateAiSettingsAction,
 } from '@/app/(app)/ia/actions';
 import { AiPageFooter, AiPageHeader } from '@/components/ai/ai-page-header';
+import { AiSection, aiSectionRowClass } from '@/components/ai/ai-section';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -28,6 +28,9 @@ import type {
 } from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
+import { cn } from '@/lib/utils';
+
+const copy = ptBR.aiSettings.pages.handoff;
 
 type AiHandoffFormProps = {
   settings: AiSettingsRow;
@@ -89,7 +92,7 @@ export function AiHandoffForm({
   function save() {
     setError(null);
     if (rotationDirty && pool.length === 0) {
-      setError(ptBR.aiSettings.pages.handoff.emptyPool);
+      setError(copy.emptyPool);
       return;
     }
 
@@ -115,9 +118,7 @@ export function AiHandoffForm({
           if ('error' in poolResult) {
             if (didSaveSettings) {
               setSavedSettings(submittedSettings);
-              notify.error(
-                `${ptBR.aiSettings.pages.handoff.poolPartialError} ${poolResult.error}`,
-              );
+              notify.error(`${copy.poolPartialError} ${poolResult.error}`);
             } else {
               notify.error(poolResult.error);
             }
@@ -140,34 +141,28 @@ export function AiHandoffForm({
     ...profiles.filter((profile) => !pool.includes(profile.id)),
   ];
   return (
-    <div className="w-full max-w-form-ai space-y-6">
+    <div className="w-full max-w-form-ai space-y-4">
       <AiPageHeader
-        description={ptBR.aiSettings.pages.handoff.description}
+        description={copy.description}
         dirty={dirty}
         enabled={settings.enabled}
         onSave={save}
         saving={pending}
-        title={ptBR.aiSettings.pages.handoff.title}
+        title={copy.title}
       />
       {error ? (
-        <Card
-          className="border-alerta/20 bg-alerta/8 p-4 text-size-label text-alerta"
+        <p
+          className="rounded-card border border-alerta-borda bg-alerta-fundo px-5 py-3 text-size-label text-alerta"
           role="alert"
         >
           {error}
-        </Card>
+        </p>
       ) : null}
-      <Card className="space-y-1 border-fio bg-branco p-5">
-        <h2 className="text-size-card-subtitle font-semibold text-marinho">
-          {ptBR.aiSettings.pages.handoff.whenTitle}
-        </h2>
-        <div className="divide-y divide-fio">
+      <AiSection description={copy.whenDescription} title={copy.whenTitle}>
+        <div className="mt-3">
           {handoffTriggers.map(([key, label]) => (
-            <label
-              className="flex items-center justify-between gap-4 py-3 text-size-label text-marinho"
-              key={key}
-            >
-              <span>{label}</span>
+            <label className={aiSectionRowClass} key={key}>
+              <span className="min-w-0 flex-1">{label}</span>
               <Toggle
                 aria-label={label}
                 checked={values[key]}
@@ -178,74 +173,119 @@ export function AiHandoffForm({
             </label>
           ))}
         </div>
-      </Card>
-      <Card className="space-y-4 border-fio bg-branco p-5">
-        <div className="space-y-2">
-          <Label htmlFor="ai-workshop-user">
-            {ptBR.aiSettings.pages.handoff.workshopUser}
-          </Label>
-          <Select
-            disabled={pending}
-            onValueChange={(value) =>
-              setValues((current) => ({
-                ...current,
-                workshop_user_id: value === 'none' ? null : value,
-              }))
-            }
-            value={values.workshop_user_id ?? 'none'}
-          >
-            <SelectTrigger
-              aria-label={ptBR.aiSettings.pages.handoff.workshopUser}
-              id="ai-workshop-user"
+      </AiSection>
+      <AiSection
+        description={copy.workshopDescription}
+        title={copy.workshopTitle}
+      >
+        <div className="mt-3">
+          <div className={aiSectionRowClass}>
+            <Label className="min-w-0 flex-1" htmlFor="ai-workshop-user">
+              {copy.workshopUser}
+            </Label>
+            <div className="w-56 shrink-0">
+              <Select
+                disabled={pending}
+                onValueChange={(value) =>
+                  setValues((current) => ({
+                    ...current,
+                    workshop_user_id: value === 'none' ? null : value,
+                  }))
+                }
+                value={values.workshop_user_id ?? 'none'}
+              >
+                <SelectTrigger
+                  aria-label={copy.workshopUser}
+                  id="ai-workshop-user"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{copy.workshopNone}</SelectItem>
+                  {workshopProfiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.full_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className={aiSectionRowClass}>
+            <Label
+              className="min-w-0 flex-1"
+              htmlFor="ai-handoff-alert-minutes"
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Nenhum</SelectItem>
-              {workshopProfiles.map((profile) => (
-                <SelectItem key={profile.id} value={profile.id}>
-                  {profile.full_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              {copy.alertMinutes}
+            </Label>
+            <div className="flex shrink-0 items-center gap-2">
+              <Input
+                className="w-24"
+                id="ai-handoff-alert-minutes"
+                max={240}
+                min={1}
+                onChange={(event) =>
+                  setValues((current) => ({
+                    ...current,
+                    handoff_alert_minutes: Number(event.target.value),
+                  }))
+                }
+                type="number"
+                value={values.handoff_alert_minutes}
+              />
+              <span className="text-size-label text-texto2">
+                {copy.minutes}
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="ai-handoff-alert-minutes">
-            {ptBR.aiSettings.pages.handoff.alertMinutes}
-          </Label>
-          <Input
-            id="ai-handoff-alert-minutes"
-            max={240}
-            min={1}
-            onChange={(event) =>
-              setValues((current) => ({
-                ...current,
-                handoff_alert_minutes: Number(event.target.value),
-              }))
-            }
-            type="number"
-            value={values.handoff_alert_minutes}
-          />
-        </div>
-      </Card>
-      <Card className="space-y-4 border-fio bg-branco p-5">
-        <div>
-          <h2 className="text-size-card-subtitle font-semibold text-marinho">
-            {ptBR.aiSettings.pages.handoff.roundRobinTitle}
-          </h2>
-          <p className="mt-1 text-size-label text-texto2">
-            {ptBR.aiSettings.pages.handoff.roundRobinNote}
-          </p>
-        </div>
-        <ul className="divide-y divide-fio">
+      </AiSection>
+      <AiSection description={copy.roundRobinNote} title={copy.roundRobinTitle}>
+        <ul className="mt-3">
           {displayProfiles.map((profile) => {
             const poolIndex = pool.indexOf(profile.id);
             const selected = poolIndex >= 0;
             return (
-              <li className="flex items-center gap-3 py-3" key={profile.id}>
+              <li className={aiSectionRowClass} key={profile.id}>
+                <span
+                  aria-hidden="true"
+                  className="w-5 shrink-0 text-size-caption font-medium text-texto2"
+                >
+                  {selected ? poolIndex + 1 : '–'}
+                </span>
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate',
+                    !selected && 'text-texto2',
+                  )}
+                >
+                  {profile.full_name}
+                </span>
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    aria-label={`${copy.moveUp}: ${profile.full_name}`}
+                    disabled={!selected || poolIndex === 0}
+                    onClick={() => movePoolUser(profile.id, -1)}
+                    iconOnly={ChevronUp}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  />
+                  <Button
+                    aria-label={`${copy.moveDown}: ${profile.full_name}`}
+                    disabled={!selected || poolIndex === pool.length - 1}
+                    onClick={() => movePoolUser(profile.id, 1)}
+                    iconOnly={ChevronDown}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  />
+                </div>
+                <span className="shrink-0 text-size-caption text-texto2">
+                  {copy.receivesLeads}
+                </span>
                 <Toggle
-                  aria-label={`${ptBR.aiSettings.pages.handoff.receivesLeads}: ${profile.full_name}`}
+                  aria-label={`${copy.receivesLeads}: ${profile.full_name}`}
                   checked={selected}
                   onCheckedChange={(checked) =>
                     setPool((current) =>
@@ -255,43 +295,27 @@ export function AiHandoffForm({
                     )
                   }
                 />
-                <span className="min-w-0 flex-1 text-size-label text-marinho">
-                  {profile.full_name}
-                </span>
-                <span className="text-meta text-texto2">
-                  {ptBR.aiSettings.pages.handoff.receivesLeads}
-                </span>
-                <Button
-                  aria-label={`${ptBR.aiSettings.pages.handoff.moveUp}: ${profile.full_name}`}
-                  disabled={!selected || poolIndex === 0}
-                  onClick={() => movePoolUser(profile.id, -1)}
-                  iconOnly={ChevronUp}
-                  type="button"
-                  variant="ghost"
-                />
-                <Button
-                  aria-label={`${ptBR.aiSettings.pages.handoff.moveDown}: ${profile.full_name}`}
-                  disabled={!selected || poolIndex === pool.length - 1}
-                  onClick={() => movePoolUser(profile.id, 1)}
-                  iconOnly={ChevronDown}
-                  type="button"
-                  variant="ghost"
-                />
               </li>
             );
           })}
         </ul>
         {pool.length === 0 ? (
-          <p className="text-size-label text-alerta" role="status">
-            {ptBR.aiSettings.pages.handoff.emptyPool}
+          <p
+            className="border-t border-fio pt-2.5 text-size-label text-alerta"
+            role="status"
+          >
+            {copy.emptyPool}
           </p>
         ) : null}
-      </Card>
-      <Card className="space-y-2 border-fio bg-branco p-5">
-        <Label htmlFor="ai-handoff-notes">
-          {ptBR.aiSettings.pages.handoff.notes}
-        </Label>
+      </AiSection>
+      <AiSection
+        description={copy.notesDescription}
+        title={copy.notes}
+        titleId="ai-handoff-notes-title"
+      >
         <Textarea
+          aria-labelledby="ai-handoff-notes-title"
+          className="mt-3"
           id="ai-handoff-notes"
           maxLength={1000}
           onChange={(event) =>
@@ -300,10 +324,10 @@ export function AiHandoffForm({
               handoff_notes: event.target.value,
             }))
           }
-          placeholder={ptBR.aiSettings.pages.handoff.notesPlaceholder}
+          placeholder={copy.notesPlaceholder}
           value={values.handoff_notes}
         />
-      </Card>
+      </AiSection>
       <AiPageFooter text={updatedLabel} />
     </div>
   );
