@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ProductCreatePageForm } from './product-create-page-form';
 import { productSchema } from '@/lib/inventory/schemas';
 
@@ -21,6 +29,21 @@ vi.mock('@/components/app/unsaved-changes-guard', () => ({
 vi.mock('@/components/forms/use-form-action', () => ({
   useFormAction: () => [null, mocks.onSubmit, false],
 }));
+
+beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class ResizeObserverMock {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 afterEach(() => {
   cleanup();
