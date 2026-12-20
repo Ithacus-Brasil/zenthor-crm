@@ -86,36 +86,45 @@ export function handoffNotificationTimes(
   config: AgentConfig,
   workshop: boolean,
 ): { notifyAt: Date; alertAt: Date | null } {
-  const hours = configuredOpeningHours(config);
-  const holidays: Holiday[] = config.upcomingHolidays.map(({ date }) => ({
-    date: date as Holiday['date'],
-  }));
-  const isOpen = isWithinOpeningHours(
-    now,
-    new Date(now.getTime() + 1),
-    hours,
-    holidays,
-    TIMEZONE,
-  );
-  const notifyAt = isOpen
-    ? now
-    : nextOpeningTime(now, hours, holidays, TIMEZONE);
+  let hours: OpeningHours;
+  let holidays: Holiday[];
+  let notifyAt: Date;
+  try {
+    hours = configuredOpeningHours(config);
+    holidays = config.upcomingHolidays.map(({ date }) => ({
+      date: date as Holiday['date'],
+    }));
+    const isOpen = isWithinOpeningHours(
+      now,
+      new Date(now.getTime() + 1),
+      hours,
+      holidays,
+      TIMEZONE,
+    );
+    notifyAt = isOpen ? now : nextOpeningTime(now, hours, holidays, TIMEZONE);
+  } catch {
+    return { notifyAt: now, alertAt: null };
+  }
   if (workshop) return { notifyAt, alertAt: null };
 
-  const alertCandidate = new Date(
-    notifyAt.getTime() + config.settings.handoff_alert_minutes * 60_000,
-  );
-  const alertAt = isWithinOpeningHours(
-    alertCandidate,
-    new Date(alertCandidate.getTime() + 1),
-    hours,
-    holidays,
-    TIMEZONE,
-  )
-    ? alertCandidate
-    : nextOpeningTime(alertCandidate, hours, holidays, TIMEZONE);
+  try {
+    const alertCandidate = new Date(
+      notifyAt.getTime() + config.settings.handoff_alert_minutes * 60_000,
+    );
+    const alertAt = isWithinOpeningHours(
+      alertCandidate,
+      new Date(alertCandidate.getTime() + 1),
+      hours,
+      holidays,
+      TIMEZONE,
+    )
+      ? alertCandidate
+      : nextOpeningTime(alertCandidate, hours, holidays, TIMEZONE);
 
-  return { notifyAt, alertAt };
+    return { notifyAt, alertAt };
+  } catch {
+    return { notifyAt, alertAt: null };
+  }
 }
 
 export function replyClientId(messageId: string, label: string): string {

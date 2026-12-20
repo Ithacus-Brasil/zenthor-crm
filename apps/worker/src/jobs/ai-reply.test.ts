@@ -88,6 +88,24 @@ describe('handoff notification timing', () => {
       alertAt: null,
     });
   });
+
+  it('falls back to an immediate notification when every day is closed', () => {
+    const now = new Date('2026-12-14T21:00:00.000Z');
+    const config = {
+      ...handoffConfig(),
+      openingHours: Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        opens_at: null,
+        closes_at: null,
+        closed: true,
+      })),
+    } as unknown as AgentConfig;
+
+    expect(handoffNotificationTimes(now, config, false)).toEqual({
+      notifyAt: now,
+      alertAt: null,
+    });
+  });
 });
 
 describe('ai.reply job handler', () => {
