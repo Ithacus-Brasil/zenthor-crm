@@ -1778,6 +1778,7 @@ export const ptBR = {
       invalidYear: 'Informe um ano entre 2000 e 2100.',
       invalidPositiveInteger: 'Informe um número inteiro maior que zero.',
       invalidPositiveNumber: 'Informe um número maior que zero.',
+      invalidIpRating: 'Informe uma classificação IP de até 20 caracteres.',
       invalidVideoUrl: 'Informe um link de vídeo HTTP ou HTTPS válido.',
       invalidPrice: 'Informe um preço válido em reais, sem valores negativos.',
       invalidBoolean: 'Informe um valor válido.',

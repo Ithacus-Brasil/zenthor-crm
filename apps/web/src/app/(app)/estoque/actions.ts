@@ -7,16 +7,51 @@ import type { FormActionState } from '@/lib/forms';
 import {
   inventoryRecordIdSchema,
   loadedQuantitySchema,
+  PRODUCT_SPEC_FIELDS_MARKER,
   productSchema,
   productPriceSchema,
   productUpdateSchema,
+  type ProductInput,
+  type ProductUpdateInput,
   variantSchema,
 } from '@/lib/inventory/schemas';
 import { createClient } from '@/lib/supabase/server';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
+const productSpecFields = [
+  'max_load_kg',
+  'ip_rating',
+  'has_bluetooth',
+  'accepts_financing',
+  'features',
+] as const;
+type ProductSpecField = (typeof productSpecFields)[number];
+const productSpecFieldSet = new Set<string>(productSpecFields);
+
 function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? ptBR.inventory.productSaveError;
+}
+
+function productFormValues(formData: FormData) {
+  const values: Record<string, unknown> = Object.fromEntries(formData);
+  const includeProductSpecs = values[PRODUCT_SPEC_FIELDS_MARKER] === '1';
+  delete values[PRODUCT_SPEC_FIELDS_MARKER];
+
+  if (!includeProductSpecs) {
+    for (const field of productSpecFields) {
+      delete values[field];
+    }
+  }
+
+  return { values, includeProductSpecs };
+}
+
+function omitProductSpecFields<T extends ProductInput | ProductUpdateInput>(
+  fields: T,
+): Omit<T, ProductSpecField> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([field]) => !productSpecFieldSet.has(field)),
+  ) as Omit<T, ProductSpecField>;
 }
 
 async function checkInventoryPermission() {
@@ -45,7 +80,8 @@ export async function createProductAction(
     return { error: permissionError };
   }
 
-  const result = productSchema.safeParse(Object.fromEntries(formData));
+  const { values, includeProductSpecs } = productFormValues(formData);
+  const result = productSchema.safeParse(values);
 
   if (!result.success) {
     const rawPrice = formData.get('price');
@@ -85,7 +121,10 @@ export async function createProductAction(
     return { error: ptBR.inventory.productCreateError };
   }
 
-  const { price, ...fields } = result.data;
+  const productFields = includeProductSpecs
+    ? result.data
+    : omitProductSpecFields(result.data);
+  const { price, ...fields } = productFields;
   const { data: product, error } = await supabase
     .from('products')
     .insert({
@@ -122,7 +161,8 @@ export async function updateProductAction(
   }
 
   const id = parseRecordId(productId);
-  const result = productUpdateSchema.safeParse(Object.fromEntries(formData));
+  const { values, includeProductSpecs } = productFormValues(formData);
+  const result = productUpdateSchema.safeParse(values);
 
   if (!id) {
     return { error: ptBR.inventory.productSaveError };
@@ -135,10 +175,13 @@ export async function updateProductAction(
     };
   }
 
+  const productFields = includeProductSpecs
+    ? result.data
+    : omitProductSpecFields(result.data);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('products')
-    .update(result.data)
+    .update(productFields)
     .eq('id', id)
     .select('id')
     .maybeSingle();

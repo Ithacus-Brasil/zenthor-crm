@@ -59,6 +59,26 @@ describe('inventory schemas', () => {
     });
   });
 
+  it('parses the product spec fields', () => {
+    expect(
+      productSchema.parse({
+        brand: 'Zenthor',
+        model: 'ZTX',
+        max_load_kg: '150',
+        ip_rating: ' IP67 ',
+        has_bluetooth: 'none',
+        accepts_financing: 'on',
+        features: ' ABS \n\n Cruise control ',
+      }),
+    ).toMatchObject({
+      max_load_kg: 150,
+      ip_rating: 'IP67',
+      has_bluetooth: null,
+      accepts_financing: true,
+      features: ['ABS', 'Cruise control'],
+    });
+  });
+
   it('converts blank optional values to null and an unchecked active box to false', () => {
     expect(
       productSchema.parse({ brand: 'Zenthor', model: 'ZTX', version: '' }),
@@ -132,6 +152,9 @@ describe('inventory schemas', () => {
     { field: 'year', value: '1999' },
     { field: 'year', value: '2101' },
     { field: 'power_w', value: '0' },
+    { field: 'max_load_kg', value: '0' },
+    { field: 'max_load_kg', value: 'not-a-number' },
+    { field: 'ip_rating', value: '123456789012345678901' },
     { field: 'battery_voltage_v', value: '-1' },
     { field: 'video_url', value: 'ftp://video.example.test/file' },
     { field: 'price', value: '12.990,001' },

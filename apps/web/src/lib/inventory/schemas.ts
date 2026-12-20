@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 const validation = ptBR.inventory.validation;
+export const PRODUCT_SPEC_FIELDS_MARKER = 'spec_fields';
 const objectInput = z.custom<Record<string, unknown>>(
   (value): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value),
@@ -20,6 +21,15 @@ const optionalText = (message: string) =>
   textInput(message)
     .optional()
     .transform((value) => value?.trim() || null);
+const optionalIpRating = textInput(validation.invalidIpRating)
+  .optional()
+  .transform((value) => value?.trim() || null)
+  .pipe(
+    z.union([
+      z.null(),
+      z.string().max(20, { message: validation.invalidIpRating }),
+    ]),
+  );
 const optionalInteger = (min: number, max: number, message: string) =>
   textInput(message)
     .optional()
@@ -136,16 +146,25 @@ const productFieldsSchema = z.object({
     validation.invalidPositiveInteger,
   ),
   range_km: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
+  max_load_kg: optionalInteger(
+    1,
+    2147483647,
+    validation.invalidPositiveInteger,
+  ),
+  ip_rating: optionalIpRating,
   battery_voltage_v: optionalDecimal(validation.invalidPositiveNumber),
   battery_capacity_ah: optionalDecimal(validation.invalidPositiveNumber),
   battery_type: optionalText(validation.invalidText),
   battery_removable: optionalNullableBoolean,
+  has_bluetooth: optionalNullableBoolean,
+  accepts_financing: optionalCheckbox,
   charge_time: optionalText(validation.invalidText),
   wheel_size: optionalText(validation.invalidText),
   brakes: optionalText(validation.invalidText),
   suspension: optionalText(validation.invalidText),
   dashboard: optionalText(validation.invalidText),
   included_items: includedItems,
+  features: includedItems,
   description: optionalText(validation.invalidText),
   video_url: videoUrl,
   price: optionalPrice,
@@ -227,4 +246,5 @@ export const inventoryRecordIdSchema = z.custom<string>(
 );
 
 export type ProductInput = z.infer<typeof productSchema>;
+export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 export type VariantInput = z.infer<typeof variantSchema>;
