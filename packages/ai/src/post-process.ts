@@ -1,3 +1,5 @@
+import { MAX_MESSAGE_CHARS } from './constants.js';
+
 export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
@@ -23,7 +25,7 @@ export type DroppedMessage = {
 
 export type ReplyCheckOptions = {
   can_state_prices: boolean;
-  max_message_chars: number;
+  maxMessageChars?: number;
   sellerFirstNames: string[];
   contactNames: (string | null)[];
 };
@@ -222,8 +224,9 @@ export function checkReply(
     kept.push(text);
   }
 
+  const maxMessageChars = options.maxMessageChars ?? MAX_MESSAGE_CHARS;
   const processed = kept.flatMap((message) =>
-    splitMessage(message, options.max_message_chars),
+    splitMessage(message, maxMessageChars),
   );
   if (processed.length > 3) {
     appendViolation(violations, 'too_many_messages');

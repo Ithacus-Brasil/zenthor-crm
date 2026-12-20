@@ -7,30 +7,11 @@ describe('buildSystemPrompt', () => {
     const config = makeConfig({
       can_state_prices: true,
       handoff_notes: 'Atenda com atenção.',
-      instructions: 'Priorize scooters urbanas.',
       max_installments: 12,
-      other_city_instructions: 'Atenda apenas por mensagem.',
       payment_condition: 'Entrada e o restante parcelado no cartão de crédito.',
       payment_methods: ['credit_card', 'pix', 'cash'],
       visit_cities: ['Goiânia', 'Anápolis'],
-      tone_formality: 'formal',
-      tone_notes: 'Use frases simples.',
-      qualification_notes: 'Pergunte o que é mais importante.',
     });
-    config.rules = [
-      {
-        kind: 'never',
-        text: 'Não invente condições comerciais.',
-        enabled: true,
-        systemKey: null,
-      },
-      {
-        kind: 'conduct',
-        text: 'Pergunte uma coisa de cada vez.',
-        enabled: true,
-        systemKey: null,
-      },
-    ];
     config.faqs = [
       {
         question: 'Tem garantia?',
@@ -58,16 +39,13 @@ describe('buildSystemPrompt', () => {
       TEST_NOW,
     );
 
-    expect(prompt).toContain('Não invente condições comerciais.');
     expect(prompt).not.toContain('Nunca fale em financiamento.');
     expect(
       prompt.split('\n\n').map((section) => section.split('\n')[0]),
     ).toEqual([
       'Você é o Z-Thor, assistente virtual da Zenthor EV, loja de scooters e motos elétricas em Goiânia. Você atende clientes pelo WhatsApp.',
       '# Identidade e tom',
-      '# Instruções da loja',
       '# Regras que você nunca quebra',
-      '# Regras de conduta',
       '# Qualificação',
       '# Regras da conversa',
       '# Preço',
@@ -80,7 +58,9 @@ describe('buildSystemPrompt', () => {
       '# Passagem para a equipe',
       '# Formato da resposta',
     ]);
-    expect(prompt).toContain('Pergunte uma coisa de cada vez.');
+    expect(prompt).toContain(
+      '- Nunca ofereça modelo ou cor que não esteja em "Estoque disponível".',
+    );
     expect(prompt).toContain('Cartão de crédito, Pix, Dinheiro');
     expect(prompt).toContain('até 12x');
     expect(prompt).toContain('- Está ou pode vir a Goiânia: sim');
@@ -89,10 +69,6 @@ describe('buildSystemPrompt', () => {
       '- Pagamento de interesse: Pix, cartão de crédito',
     );
     expect(prompt).toContain('- Km por dia: 24');
-    expect(prompt).not.toContain('formal');
-    expect(prompt).not.toContain('Use frases simples.');
-    expect(prompt).not.toContain('Pergunte o que é mais importante.');
-    expect(prompt).not.toContain('Atenda apenas por mensagem.');
     expect(prompt).toMatchSnapshot();
   });
 
@@ -118,32 +94,6 @@ describe('buildSystemPrompt', () => {
     expect(introducedPrompt).not.toContain('Esta é sua primeira resposta');
   });
 
-  it('omits enabled system-keyed rules from the prompt', () => {
-    const config = makeConfig();
-    const neverRule = 'Never system-keyed behavior text';
-    const conductRule =
-      'Esperar alguns segundos e mostrar "digitando..." antes de responder';
-    config.rules = [
-      {
-        kind: 'never',
-        text: neverRule,
-        enabled: true,
-        systemKey: 'stock_only',
-      },
-      {
-        kind: 'conduct',
-        text: conductRule,
-        enabled: true,
-        systemKey: 'typing_delay',
-      },
-    ];
-
-    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
-
-    expect(prompt).not.toContain(neverRule);
-    expect(prompt).not.toContain(conductRule);
-  });
-
   it('uses the fixed handoff reasons for sales and workshop requests', () => {
     const leadPrompt = buildSystemPrompt(
       makeConfig(),
@@ -167,7 +117,6 @@ describe('buildSystemPrompt', () => {
     expect(leadPrompt).toContain(
       '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
     );
-    expect(leadPrompt).toContain('- Cliente existente: não');
     expect(customerPrompt).toContain('- Cliente existente: sim');
     expect(customerPrompt).toContain(
       '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
@@ -226,10 +175,8 @@ describe('buildSystemPrompt', () => {
       handoff_notes: '',
       handoff_on_qualified: false,
       handoff_on_visit_scheduled: false,
-      instructions: '',
       max_installments: null,
     });
-    config.rules = [];
     config.faqs = [];
     config.store = {
       name: 'Loja',

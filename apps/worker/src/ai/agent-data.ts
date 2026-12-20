@@ -68,7 +68,6 @@ export async function loadAgentInputs(
 ): Promise<AgentInputs> {
   const [
     settingsResult,
-    rulesResult,
     faqsResult,
     storeResult,
     hoursResult,
@@ -83,10 +82,6 @@ export async function loadAgentInputs(
               settings.payment_methods::text[] as payment_methods
        from public.ai_settings as settings
        where settings.id = 1`,
-    ),
-    pool.query<AgentConfigRows['rules'][number]>(
-      `select * from public.ai_rules
-       order by case kind when 'never' then 0 else 1 end, position`,
     ),
     pool.query<AgentConfigRows['faqs'][number]>(
       'select * from public.ai_faqs order by position',
@@ -136,7 +131,6 @@ export async function loadAgentInputs(
 
   const rows: AgentConfigRows = {
     settings,
-    rules: rulesResult.rows,
     faqs: faqsResult.rows,
     store,
     openingHours: hoursResult.rows,

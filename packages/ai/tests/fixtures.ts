@@ -63,31 +63,16 @@ export const ACTIVE_GUARD_STATE: AiGuardState = {
 
 const defaultSettings: AiSettingsRow = {
   can_state_prices: false,
-  emojis_enabled: false,
   enabled: true,
   handoff_notes: '',
   handoff_alert_minutes: 10,
   handoff_on_qualified: true,
   handoff_on_visit_scheduled: true,
   id: 1,
-  instructions: '',
   max_installments: 12,
-  max_message_chars: 300,
-  other_city_instructions: 'atenda pelo WhatsApp.',
   payment_condition:
     'Entrada e o restante parcelado no cartão de crédito. Não trabalhamos com financiamento.',
   payment_methods: ['credit_card', 'pix', 'cash', 'down_payment_card'],
-  qualification_fields: [
-    { key: 'name', enabled: true, required: true },
-    { key: 'city', enabled: true, required: true },
-    { key: 'model_interest', enabled: true, required: true },
-    { key: 'payment_method', enabled: true, required: false },
-    { key: 'purchase_timeframe', enabled: true, required: false },
-    { key: 'usage', enabled: false, required: false },
-  ],
-  qualification_notes: '',
-  tone_formality: 'casual',
-  tone_notes: '',
   updated_at: '2026-12-14T12:00:00.000Z',
   updated_by: null,
   visit_cities: ['Goiânia'],
@@ -109,32 +94,6 @@ export function makeConfig(
 ): AgentConfig {
   return {
     settings: { ...defaultSettings, ...overrides },
-    rules: [
-      {
-        kind: 'never',
-        text: 'Não invente informações.',
-        enabled: true,
-        systemKey: null,
-      },
-      {
-        kind: 'never',
-        text: 'ESTOQUE SYSTEM RULE',
-        enabled: true,
-        systemKey: 'stock_only',
-      },
-      {
-        kind: 'conduct',
-        text: 'Pergunte uma coisa de cada vez.',
-        enabled: true,
-        systemKey: null,
-      },
-      {
-        kind: 'conduct',
-        text: 'Regra do sistema.',
-        enabled: true,
-        systemKey: 'system_rule',
-      },
-    ],
     faqs: [
       {
         question: 'Tem garantia?',

@@ -12,6 +12,7 @@ import type {
   PaymentInterest,
   PurchaseType,
 } from './config-snapshot.js';
+import { MAX_MESSAGE_CHARS } from './constants.js';
 import { offerableInventory } from './inventory.js';
 
 const paymentMethodLabels: Record<string, string> = {
@@ -166,33 +167,13 @@ export function buildSystemPrompt(
     '- Nunca cite nem critique concorrentes ou outras marcas. Para posicionar a loja, pode dizer "qualidade muito superior à média do mercado" e comparar com fatos: capacidade de carga, resistência à chuva, sem IPVA, custo de energia.',
   ].join('\n');
 
-  const instructions = settings.instructions.trim()
-    ? `# Instruções da loja\n${settings.instructions.trim()}`
-    : null;
-  const neverRules = config.rules
-    .filter(
-      (rule) =>
-        rule.enabled && rule.kind === 'never' && rule.systemKey === null,
-    )
-    .map((rule) => `- ${rule.text}`);
   const rules = [
     '# Regras que você nunca quebra',
-    ...neverRules,
     '- Nunca ofereça modelo ou cor que não esteja em "Estoque disponível".',
     '- Nunca diga que vai passar a conversa para um vendedor sem chamar a ferramenta handoff na mesma resposta.',
     '- Nunca anuncie o que vai fazer, como "vou enviar fotos": use a ferramenta e responda.',
     '- Nunca invente informações sobre produtos, prazos, garantia ou loja. Se não souber, chame a ferramenta handoff com reason cannot_answer.',
   ].join('\n');
-  const conductRules = config.rules
-    .filter(
-      (rule) =>
-        rule.enabled && rule.kind === 'conduct' && rule.systemKey === null,
-    )
-    .map((rule) => `- ${rule.text}`);
-  const conduct =
-    conductRules.length > 0
-      ? ['# Regras de conduta', ...conductRules].join('\n')
-      : null;
 
   const qualification = [
     '# Qualificação',
@@ -205,7 +186,7 @@ export function buildSystemPrompt(
   const conversation = [
     '# Regras da conversa',
     '- Responda primeiro a pergunta do cliente (ou diga que já responde depois de uma qualificação rápida). Depois, faça no máximo uma pergunta.',
-    `- Divida a resposta em 2 ou 3 mensagens curtas, de até ${settings.max_message_chars} caracteres cada. Use uma única mensagem só para respostas bem curtas. Nunca mande um bloco longo.`,
+    `- Divida a resposta em 2 ou 3 mensagens curtas, de até ${MAX_MESSAGE_CHARS} caracteres cada. Use uma única mensagem só para respostas bem curtas. Nunca mande um bloco longo.`,
     '- Só uma das mensagens pode ter pergunta.',
     '- Nunca use frases de espera, como "só um instante", "um momento", "já te retorno" ou "aguarde".',
     '- Nunca diga o nome de um vendedor.',
@@ -356,9 +337,7 @@ export function buildSystemPrompt(
 
   return [
     identity,
-    instructions,
     rules,
-    conduct,
     qualification,
     conversation,
     price,

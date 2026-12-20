@@ -18,21 +18,13 @@ describe('loadAgentInputs', () => {
               id: 1,
               enabled: false,
               can_state_prices: true,
-              emojis_enabled: false,
               handoff_on_qualified: true,
               handoff_on_visit_scheduled: true,
               handoff_alert_minutes: 10,
               workshop_user_id: null,
-              instructions: '',
               max_installments: null,
-              max_message_chars: 160,
-              other_city_instructions: '',
               payment_condition: '',
               payment_methods: [],
-              qualification_fields: {},
-              qualification_notes: '',
-              tone_formality: 'informal',
-              tone_notes: '',
               visit_cities: ['Goiânia'],
               updated_at: '2026-12-14T12:00:00.000Z',
               updated_by: null,
@@ -40,7 +32,6 @@ describe('loadAgentInputs', () => {
           ],
         };
       }
-      if (text.includes('public.ai_rules')) return { rows: [] };
       if (text.includes('public.ai_faqs')) return { rows: [] };
       if (text.includes('public.store_settings')) {
         return {

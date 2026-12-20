@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_MESSAGE_CHARS } from '../src/constants.js';
 import { checkReply, mentionsTransferText } from '../src/post-process.js';
 
 function check(
@@ -7,7 +8,6 @@ function check(
 ) {
   return checkReply(messages, {
     can_state_prices: false,
-    max_message_chars: 300,
     sellerFirstNames: [],
     contactNames: [],
     ...overrides,
@@ -28,13 +28,13 @@ describe('checkReply', () => {
     const text = Array.from({ length: 7 }, () => `${'a'.repeat(98)}.`).join(
       ' ',
     );
-    const result = check([text], { max_message_chars: 300 });
+    const result = check([text]);
 
     expect(text).toHaveLength(699);
     expect(result.messages).toHaveLength(3);
-    expect(result.messages.every((message) => message.length <= 300)).toBe(
-      true,
-    );
+    expect(
+      result.messages.every((message) => message.length <= MAX_MESSAGE_CHARS),
+    ).toBe(true);
     expect(
       result.messages.slice(0, -1).every((message) => message.endsWith('.')),
     ).toBe(true);
