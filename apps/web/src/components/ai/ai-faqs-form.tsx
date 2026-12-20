@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { saveAiFaqsAction } from '@/app/(app)/ia/actions';
 import { AiPageHeader, AiPageFooter } from '@/components/ai/ai-page-header';
+import { AiSection } from '@/components/ai/ai-section';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -16,6 +16,8 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 
 let newFaqKey = 0;
+
+const copy = ptBR.aiSettings.pages.faqs;
 
 type AiFaqFormRow = {
   key: string;
@@ -69,111 +71,94 @@ export function AiFaqsForm({
     });
   }
 
+  function updateRow(index: number, changes: Partial<AiFaqFormRow>) {
+    setRows((current) =>
+      current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...changes } : item,
+      ),
+    );
+  }
+
   return (
-    <div className="w-full max-w-form-ai space-y-6">
+    <div className="w-full max-w-form-ai space-y-4">
       <AiPageHeader
-        description={ptBR.aiSettings.pages.faqs.description}
+        description={copy.description}
         dirty={dirty}
         enabled={settings.enabled}
         onSave={save}
         saving={pending}
-        title={ptBR.aiSettings.pages.faqs.title}
+        title={copy.title}
       />
-      <div className="space-y-4">
-        {rows.map((faq, index) => {
-          const answerEmpty = faq.answer.trim() === '';
-          return (
-            <Card className="space-y-4 border-fio bg-branco p-5" key={faq.key}>
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <Label htmlFor={`ai-faq-question-${index}`}>
-                    {ptBR.aiSettings.pages.faqs.question}
-                  </Label>
-                  <Input
-                    id={`ai-faq-question-${index}`}
-                    maxLength={200}
-                    onChange={(event) =>
-                      setRows((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, question: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                    value={faq.question}
-                  />
-                </div>
-                <Button
-                  aria-label={`${ptBR.aiSettings.pages.faqs.delete}: ${faq.question}`}
-                  className="mt-6"
-                  onClick={() =>
-                    setRows((current) =>
-                      current.filter((_, itemIndex) => itemIndex !== index),
-                    )
-                  }
-                  iconOnly={Trash2}
-                  type="button"
-                  variant="ghost"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor={`ai-faq-answer-${index}`}>
-                  {ptBR.aiSettings.pages.faqs.answer}
+      {rows.length === 0 ? (
+        <AiSection>
+          <p className="text-size-label text-texto2">{copy.empty}</p>
+        </AiSection>
+      ) : null}
+      {rows.map((faq, index) => {
+        const answerEmpty = faq.answer.trim() === '';
+        return (
+          <AiSection className="space-y-3" key={faq.key}>
+            <div className="flex items-end gap-3">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Label htmlFor={`ai-faq-question-${index}`}>
+                  {copy.question}
                 </Label>
-                <Textarea
-                  id={`ai-faq-answer-${index}`}
-                  maxLength={1000}
+                <Input
+                  id={`ai-faq-question-${index}`}
+                  maxLength={200}
                   onChange={(event) =>
-                    setRows((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? {
-                              ...item,
-                              answer: event.target.value,
-                              enabled:
-                                event.target.value.trim() === ''
-                                  ? false
-                                  : item.enabled,
-                            }
-                          : item,
-                      ),
-                    )
+                    updateRow(index, { question: event.target.value })
                   }
-                  value={faq.answer}
+                  value={faq.question}
                 />
               </div>
               <label
-                className="flex items-center justify-between gap-4 text-size-label text-marinho"
-                title={
-                  answerEmpty
-                    ? ptBR.aiSettings.pages.faqs.emptyAnswer
-                    : undefined
-                }
+                className="flex h-10 shrink-0 items-center gap-1 text-size-caption font-medium text-texto2"
+                title={answerEmpty ? copy.emptyAnswer : undefined}
               >
-                <span>{ptBR.aiSettings.pages.faqs.toggle}</span>
+                <span>{copy.toggle}</span>
                 <Toggle
-                  aria-label={`${ptBR.aiSettings.pages.faqs.toggle}: ${faq.question}`}
+                  aria-label={`${copy.toggle}: ${faq.question}`}
                   checked={faq.enabled}
                   disabled={answerEmpty}
-                  onCheckedChange={(enabled) =>
-                    setRows((current) =>
-                      current.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, enabled } : item,
-                      ),
-                    )
-                  }
+                  onCheckedChange={(enabled) => updateRow(index, { enabled })}
                 />
               </label>
+              <Button
+                aria-label={`${copy.delete}: ${faq.question}`}
+                className="text-texto2 hover:text-alerta"
+                onClick={() =>
+                  setRows((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+                iconOnly={Trash2}
+                type="button"
+                variant="ghost"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`ai-faq-answer-${index}`}>{copy.answer}</Label>
+              <Textarea
+                id={`ai-faq-answer-${index}`}
+                maxLength={1000}
+                onChange={(event) =>
+                  updateRow(index, {
+                    answer: event.target.value,
+                    ...(event.target.value.trim() === ''
+                      ? { enabled: false }
+                      : {}),
+                  })
+                }
+                value={faq.answer}
+              />
               {answerEmpty ? (
-                <p className="text-meta text-texto2">
-                  {ptBR.aiSettings.pages.faqs.emptyAnswer}
-                </p>
+                <p className="text-meta">{copy.emptyAnswer}</p>
               ) : null}
-            </Card>
-          );
-        })}
-      </div>
+            </div>
+          </AiSection>
+        );
+      })}
       <Button
         disabled={rows.length >= 40}
         onClick={() =>
@@ -182,7 +167,7 @@ export function AiFaqsForm({
             {
               key: `new-${++newFaqKey}`,
               id: null,
-              question: ptBR.aiSettings.pages.faqs.newQuestion,
+              question: copy.newQuestion,
               answer: '',
               enabled: false,
             },
@@ -192,7 +177,7 @@ export function AiFaqsForm({
         variant="secondary"
         iconLeft={Plus}
       >
-        {ptBR.aiSettings.pages.faqs.add}
+        {copy.add}
       </Button>
       <AiPageFooter text={updatedLabel} />
     </div>

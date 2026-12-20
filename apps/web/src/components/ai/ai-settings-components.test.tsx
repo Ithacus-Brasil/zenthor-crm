@@ -130,6 +130,11 @@ describe('AI handoff settings', () => {
       await Promise.resolve();
     });
 
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent?.slice(0, 4))).toEqual([
+      '1Bia',
+      '2Ana',
+    ]);
     expect(mocks.setRoundRobinPool).toHaveBeenCalledWith([bia.id, ana.id]);
     expect(mocks.refresh).toHaveBeenCalled();
   });
@@ -191,6 +196,21 @@ describe('AI handoff settings', () => {
 });
 
 describe('AI FAQ settings', () => {
+  it('shows an empty state when there are no questions', () => {
+    render(
+      <AiFaqsForm
+        faqs={[]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+
+    expect(screen.getByText('Nenhuma pergunta cadastrada.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar pergunta' }));
+    expect(screen.queryByText('Nenhuma pergunta cadastrada.')).toBeNull();
+    expect(screen.getByLabelText('Pergunta')).toBeTruthy();
+  });
+
   it('disables the FAQ switch until an answer is written', () => {
     render(
       <AiFaqsForm
