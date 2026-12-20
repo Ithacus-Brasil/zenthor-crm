@@ -119,10 +119,14 @@ export type PresenceUpdate = {
   state: 'composing' | 'paused';
 };
 
+export type ChannelAccountType = 'business' | 'personal';
+
 export type HistoryBatch = {
   messages: InboundMessage[];
   contacts: { jid: string; name: string }[];
   chats: { jid: string; unreadCount: number | null }[];
+  progress?: number | null;
+  isLatest?: boolean;
 };
 
 export type ChannelEvents = {
@@ -141,6 +145,7 @@ export interface ChannelProvider {
   connect(): Promise<void>;
   disconnect(options?: { logout?: boolean }): Promise<void>;
   getPhoneNumber(): string | null;
+  getAccountType(): ChannelAccountType | null;
   sendMessage(
     to: string,
     content: OutboundContent,

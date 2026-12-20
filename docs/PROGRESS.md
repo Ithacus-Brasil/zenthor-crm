@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 19/12/2026_
+_Last updated: 20/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -54,6 +54,7 @@ _Last updated: 19/12/2026_
 - T11.3b — Weekly encrypted backups, successful local restore drill, seeded performance measurements, 100-ID batched loaders, and runbooks complete. The slower search RPC rewrite was removed.
 - T11.3 — All substeps complete.
 - DEMO-1 — Deployment marker, production demo-data safeguards, staging-only seed/removal functions, runbook, and worker/web outbound, automation, and AI protections complete.
+- WhatsApp channel stats data layer — connection events, account type, history-sync progress, and the settings loader are complete; UI wiring remains with the frontend owner.
 - Frontend handoff — Windows staging setup and ownership boundaries: [LOCAL_DEV.md](LOCAL_DEV.md) and [FRONTEND_OWNERSHIP.md](FRONTEND_OWNERSHIP.md).
 
 ## In progress

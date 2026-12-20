@@ -9,6 +9,26 @@ import {
 } from './provider.js';
 
 describe('BaileysProvider', () => {
+  it('classifies business and personal credential platforms', () => {
+    const provider = new BaileysProvider({
+      pool: {} as Pool,
+      channelId: 'f7200000-0000-4000-8000-000000000001',
+      logger: pino({ enabled: false }),
+    });
+    const internals = provider as unknown as {
+      authState: { state: { creds: { platform?: string } } } | null;
+    };
+
+    internals.authState = { state: { creds: { platform: 'smba' } } };
+    expect(provider.getAccountType()).toBe('business');
+
+    internals.authState = { state: { creds: { platform: 'android' } } };
+    expect(provider.getAccountType()).toBe('personal');
+
+    internals.authState = { state: { creds: {} } };
+    expect(provider.getAccountType()).toBeNull();
+  });
+
   it('remaps PTV content to the video message type', () => {
     const ptvMessage = {
       directPath: '/video',

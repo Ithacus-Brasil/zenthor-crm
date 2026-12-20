@@ -648,10 +648,51 @@ export type Database = {
           },
         ];
       };
+      channel_connection_events: {
+        Row: {
+          channel_id: string;
+          created_at: string;
+          id: number;
+          kind: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel_id: string;
+          created_at?: string;
+          id?: never;
+          kind: string;
+        };
+        Update: {
+          channel_id?: string;
+          created_at?: string;
+          id?: never;
+          kind?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'channel_connection_events_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'channel_connection_events_channel_id_fkey';
+            columns: ['channel_id'];
+            isOneToOne: false;
+            referencedRelation: 'channels_public';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       channels: {
         Row: {
+          account_type: string | null;
           created_at: string;
           disconnected_since: string | null;
+          history_sync_completed_at: string | null;
+          history_sync_progress: number | null;
+          history_sync_started_at: string | null;
           id: string;
           label: string;
           last_connected_at: string | null;
@@ -665,8 +706,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          account_type?: string | null;
           created_at?: string;
           disconnected_since?: string | null;
+          history_sync_completed_at?: string | null;
+          history_sync_progress?: number | null;
+          history_sync_started_at?: string | null;
           id?: string;
           label: string;
           last_connected_at?: string | null;
@@ -679,8 +724,12 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          account_type?: string | null;
           created_at?: string;
           disconnected_since?: string | null;
+          history_sync_completed_at?: string | null;
+          history_sync_progress?: number | null;
+          history_sync_started_at?: string | null;
           id?: string;
           label?: string;
           last_connected_at?: string | null;

@@ -131,6 +131,8 @@ describe('FakeChannelProvider', () => {
       messages: [],
       contacts: [{ jid: '55119999@s.whatsapp.net', name: 'Contato' }],
       chats: [{ jid: '55119999@s.whatsapp.net', unreadCount: 2 }],
+      progress: 38,
+      isLatest: false,
     };
     const onHistory = vi.fn();
 
@@ -138,6 +140,14 @@ describe('FakeChannelProvider', () => {
     provider.simulateHistory(batch);
 
     expect(onHistory).toHaveBeenCalledWith(batch);
+  });
+
+  it('reports its configured account type', () => {
+    const provider = new FakeChannelProvider();
+
+    expect(provider.getAccountType()).toBeNull();
+    provider.setAccountType('business');
+    expect(provider.getAccountType()).toBe('business');
   });
 
   it('filters group chats from simulated history batches', () => {
