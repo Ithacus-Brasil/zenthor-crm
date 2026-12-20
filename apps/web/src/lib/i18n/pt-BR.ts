@@ -1949,6 +1949,15 @@ export const ptBR = {
       stageSteps: 'Etapas do negócio',
       moveToStage: (stage: string) => `Mover para ${stage}`,
       removeFromPipeline: 'Tirar do funil',
+      qualification: {
+        inGoiania: 'Em Goiânia',
+        color: 'Cor',
+        usage: 'Uso',
+        dailyDistance: 'Distância',
+        dailyDistanceValue: '{value} km por dia',
+        payment: 'Pagamento',
+        purchaseType: 'Tipo de compra',
+      },
       reopenLost: {
         title: 'Mover contato perdido?',
         description:
