@@ -4,6 +4,7 @@ import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestBaileysVersion,
+  isWABusinessPlatform,
   makeCacheableSignalKeyStore,
   type AnyMessageContent,
   type WAMessage,
@@ -139,12 +140,20 @@ export function attachBaileysInboundEvents(
       : 'paused';
     events.emit('presence', { chatId: id, state });
   });
-  socketEvents.on('messaging-history.set', ({ chats, contacts, messages }) => {
-    events.emit(
-      'history',
-      normalizeBaileysHistory({ chats, contacts, messages }),
-    );
-  });
+  socketEvents.on(
+    'messaging-history.set',
+    ({ chats, contacts, messages, progress }) => {
+      events.emit(
+        'history',
+        normalizeBaileysHistory({
+          chats,
+          contacts,
+          messages,
+          progress,
+        }),
+      );
+    },
+  );
   socketEvents.on('messages.update', (updates) => {
     for (const { key, update } of updates) {
       if (!key.fromMe || !key.id) continue;
@@ -266,6 +275,12 @@ export class BaileysProvider implements ChannelProvider {
 
     const phone = id.split('@')[0]?.split(':')[0];
     return phone ? `+${phone}` : null;
+  }
+
+  getAccountType(): 'business' | 'personal' | null {
+    const platform = this.authState?.state.creds.platform;
+    if (!platform) return null;
+    return isWABusinessPlatform(platform) ? 'business' : 'personal';
   }
 
   async sendMessage(

@@ -7,6 +7,7 @@ import { OutboundSender } from '../outbound/sender.js';
 import { FakeChannelProvider } from './fake-provider.js';
 import { createChannelProvider } from './provider.js';
 import type {
+  ChannelAccountType,
   ChannelProvider,
   ConnectionState,
   HistoryBatch,
@@ -230,16 +231,7 @@ export class ChannelService {
       return;
     }
     this.lastStatus = 'disconnected';
-    await this.options.pool.query(
-      `update public.channels
-       set
-         status = 'disconnected',
-         qr_code = null,
-         qr_expires_at = null,
-         updated_at = pg_catalog.now()
-       where id = $1`,
-      [this.channelId],
-    );
+    await this.persistChannelStatus('disconnected', null, null);
   }
 
   async abort(
@@ -364,6 +356,7 @@ export class ChannelService {
       void this.inboundProcessor.handleEdit(edit);
     });
     provider.on('history', (batch) => {
+      this.persistHistoryProgress(batch);
       if (!this.inboundProcessor) return;
       void this.inboundProcessor.handleHistory(batch);
     });
@@ -504,9 +497,44 @@ export class ChannelService {
     this.lastStatus = status;
     const phone =
       status === 'connected' ? this.provider.getPhoneNumber() : null;
+    const accountType =
+      status === 'connected' ? this.provider.getAccountType() : null;
     this.enqueuePersistence(async () => {
-      await this.options.pool.query(
-        `update public.channels
+      await this.persistChannelStatus(status, phone, accountType);
+    });
+  }
+
+  private async persistChannelStatus(
+    status: ConnectionState,
+    phone: string | null,
+    accountType: ChannelAccountType | null,
+  ): Promise<void> {
+    const channelId = this.channelId;
+    if (!channelId) return;
+    await this.options.pool.query(
+      `with previous as materialized (
+         select
+           channel.status::text as previous_status,
+           (
+             select connection_event.kind
+             from public.channel_connection_events as connection_event
+             where connection_event.channel_id = channel.id
+               and connection_event.kind in (
+                 'connected',
+                 'reconnected',
+                 'logged_out'
+               )
+             order by
+               connection_event.created_at desc,
+               connection_event.id desc
+             limit 1
+           ) as previous_event_kind
+         from public.channels as channel
+         where channel.id = $1
+         for update
+       ),
+       updated as (
+         update public.channels as channel
          set
            status = $2::public.channel_status,
            qr_code = case when $2 = 'qr_pending' then qr_code else null end,
@@ -523,13 +551,81 @@ export class ChannelService {
              when $2 = 'connected' and $3::text is not null then $3::text
              else phone_e164
            end,
+           account_type = case
+             when $2::text in ('connected', 'logged_out') then $4::text
+             else account_type
+           end,
+           history_sync_progress = case
+             when $2 = 'logged_out' then null
+             else history_sync_progress
+           end,
+           history_sync_started_at = case
+             when $2 = 'logged_out' then null
+             else history_sync_started_at
+           end,
+           history_sync_completed_at = case
+             when $2 = 'logged_out' then null
+             else history_sync_completed_at
+           end,
            last_error = case
              when $2 = 'connected' then null
              else last_error
            end,
            updated_at = pg_catalog.now()
-         where id = $1`,
-        [this.channelId, status, phone],
+         from previous
+         where channel.id = $1
+         returning
+           channel.id,
+           previous.previous_status,
+           previous.previous_event_kind
+       )
+       insert into public.channel_connection_events (channel_id, kind)
+       select
+         updated.id,
+         case
+           when $2::text = 'connected'
+             and updated.previous_event_kind in ('connected', 'reconnected')
+             and updated.previous_status <> 'qr_pending'
+             then 'reconnected'
+           when $2::text = 'connected' then 'connected'
+           when $2::text = 'disconnected' then 'disconnected'
+           else 'logged_out'
+         end
+       from updated
+       where updated.previous_status is distinct from $2::text
+         and $2::text in ('connected', 'disconnected', 'logged_out')`,
+      [channelId, status, phone, accountType],
+    );
+  }
+
+  private persistHistoryProgress(batch: HistoryBatch): void {
+    if (this.stopped || !this.channelId) return;
+    this.enqueuePersistence(async () => {
+      await this.options.pool.query(
+        `update public.channels
+         set
+           history_sync_started_at = coalesce(
+             history_sync_started_at,
+             pg_catalog.now()
+           ),
+           history_sync_progress = case
+             when $2::numeric is not null then greatest(
+               coalesce(history_sync_progress, 0),
+               pg_catalog.round($2::numeric)::smallint
+             )
+             else history_sync_progress
+           end,
+           history_sync_completed_at = case
+             when $2::numeric >= 100 then coalesce(
+               history_sync_completed_at,
+               pg_catalog.now()
+             )
+             else history_sync_completed_at
+           end,
+           updated_at = pg_catalog.now()
+         where id = $1
+           and status = 'connected'::public.channel_status`,
+        [this.channelId, batch.progress ?? null],
       );
     });
   }

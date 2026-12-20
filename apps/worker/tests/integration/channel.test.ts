@@ -12,8 +12,9 @@ import {
 import { Pool } from 'pg';
 import pino from 'pino';
 import { usePostgresAuthState } from '../../src/channel/baileys/auth-state.js';
+import { FakeChannelProvider } from '../../src/channel/fake-provider.js';
 import { ChannelService } from '../../src/channel/service.js';
-import type { InboundMessage } from '../../src/channel/types.js';
+import type { HistoryBatch, InboundMessage } from '../../src/channel/types.js';
 
 const pool = new Pool({
   connectionString:
@@ -41,13 +42,35 @@ async function readChannel() {
     status: string;
     qr_code: string | null;
     phone_e164: string | null;
+    account_type: 'business' | 'personal' | null;
+    history_sync_progress: number | null;
+    history_sync_started_at: Date | null;
+    history_sync_completed_at: Date | null;
   }>(
-    `select status::text as status, qr_code, phone_e164
+    `select
+       status::text as status,
+       qr_code,
+       phone_e164,
+       account_type,
+       history_sync_progress,
+       history_sync_started_at,
+       history_sync_completed_at
      from public.channels
      where id = $1`,
     [channelId],
   );
   return rows[0];
+}
+
+async function readConnectionEvents() {
+  const { rows } = await pool.query<{ kind: string }>(
+    `select kind
+     from public.channel_connection_events
+     where channel_id = $1
+     order by id`,
+    [channelId],
+  );
+  return rows.map(({ kind }) => kind);
 }
 
 async function enqueueCommand(command: 'connect' | 'reconnect' | 'logout') {
@@ -104,6 +127,39 @@ async function readContactTypingAt(contactId: string) {
   return rows[0]?.contact_typing_at ?? null;
 }
 
+function createTestService(fakeConnectDelayMs = 40) {
+  return new ChannelService({
+    pool,
+    providerType: 'fake',
+    channelId,
+    fakeConnectDelayMs,
+    pollIntervalMs: 20,
+    logger: pino({ enabled: false }),
+    onFatal: async () => undefined,
+  });
+}
+
+async function connectTestService(service: ChannelService) {
+  const connectId = await enqueueCommand('connect');
+  await waitFor(
+    async () =>
+      service.getStatus() === 'connected' &&
+      (await readChannel())?.status === 'connected',
+  );
+  expect((await readCommand(connectId))?.status).toBe('done');
+}
+
+function emptyHistoryBatch(
+  metadata: Pick<HistoryBatch, 'progress'>,
+): HistoryBatch {
+  return {
+    messages: [],
+    contacts: [],
+    chats: [],
+    ...metadata,
+  };
+}
+
 beforeAll(async () => {
   await pool.query('select 1');
   const { rows } = await pool.query<{ id: string }>(
@@ -136,6 +192,11 @@ afterEach(async () => {
     [channelId],
   );
   await pool.query(
+    `delete from public.channel_connection_events
+     where channel_id = $1`,
+    [channelId],
+  );
+  await pool.query(
     `update public.channels
      set
        status = 'disconnected',
@@ -143,7 +204,11 @@ afterEach(async () => {
        qr_expires_at = null,
        phone_e164 = null,
        last_error = null,
-       last_connected_at = null
+       last_connected_at = null,
+       account_type = null,
+       history_sync_progress = null,
+       history_sync_started_at = null,
+       history_sync_completed_at = null
      where id = $1`,
     [channelId],
   );
@@ -231,12 +296,12 @@ describe('WhatsApp channel integration', () => {
   });
 
   it('processes connect through QR to connected and then logs out', async () => {
-    const createService = () =>
+    const createService = (fakeConnectDelayMs = 40) =>
       new ChannelService({
         pool,
         providerType: 'fake',
         channelId,
-        fakeConnectDelayMs: 40,
+        fakeConnectDelayMs,
         pollIntervalMs: 20,
         logger: pino({ enabled: false }),
         onFatal: async () => undefined,
@@ -247,35 +312,205 @@ describe('WhatsApp channel integration', () => {
     try {
       expect(service.getStatus()).toBe('disconnected');
       expect((await readChannel())?.qr_code).toBeNull();
+      expect(await readConnectionEvents()).toEqual([]);
+      const initialProvider = service.getProvider();
+      if (!(initialProvider instanceof FakeChannelProvider)) {
+        throw new Error('The fake channel provider was not created.');
+      }
+      initialProvider.setAccountType('business');
 
       const connectId = await enqueueCommand('connect');
       await waitFor(async () => (await readChannel())?.status === 'qr_pending');
       expect((await readChannel())?.qr_code).toBe('zenthor-fake-qr');
+      expect(await readConnectionEvents()).toEqual([]);
 
       await waitFor(async () => (await readChannel())?.status === 'connected');
       expect((await readCommand(connectId))?.status).toBe('done');
+      expect((await readChannel())?.account_type).toBe('business');
+      expect(await readConnectionEvents()).toEqual(['connected']);
 
       await service.stop();
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+      ]);
       service = createService();
       await service.start();
       expect(service.getStatus()).toBe('connecting');
+      await waitFor(async () => (await readChannel())?.status === 'connecting');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+      ]);
+      const reconnectProvider = service.getProvider();
+      if (!(reconnectProvider instanceof FakeChannelProvider)) {
+        throw new Error('The fake channel provider was not created.');
+      }
+      reconnectProvider.setAccountType('personal');
       await waitFor(
         async () =>
           service.getStatus() === 'connected' &&
-          (await readChannel())?.status === 'connected',
+          (await readChannel())?.status === 'connected' &&
+          (await readChannel())?.account_type === 'personal',
       );
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+      ]);
 
       await pool.query(
         `update public.channels
-         set phone_e164 = $2
+         set
+           phone_e164 = $2,
+           history_sync_progress = 82,
+           history_sync_started_at = pg_catalog.now(),
+           history_sync_completed_at = pg_catalog.now()
          where id = $1`,
         [channelId, '+5511999999999'],
       );
       const logoutId = await enqueueCommand('logout');
       await waitFor(async () => (await readChannel())?.status === 'logged_out');
-      expect((await readChannel())?.qr_code).toBeNull();
-      expect((await readChannel())?.phone_e164).toBeNull();
+      expect(await readChannel()).toMatchObject({
+        qr_code: null,
+        phone_e164: null,
+        account_type: null,
+        history_sync_progress: null,
+        history_sync_started_at: null,
+        history_sync_completed_at: null,
+      });
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+      ]);
       expect((await readCommand(logoutId))?.status).toBe('done');
+
+      expect(service.simulateHistory(emptyHistoryBatch({ progress: 20 }))).toBe(
+        true,
+      );
+      await service.stop();
+      expect(await readChannel()).toMatchObject({
+        status: 'logged_out',
+        history_sync_progress: null,
+        history_sync_started_at: null,
+        history_sync_completed_at: null,
+      });
+
+      service = createService(100);
+      await service.start();
+      const freshConnectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+      ]);
+      await waitFor(async () => (await readChannel())?.status === 'connecting');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+      ]);
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      expect((await readCommand(freshConnectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual([
+        'connected',
+        'disconnected',
+        'reconnected',
+        'logged_out',
+        'connected',
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it('counts the first pairing after a QR timeout as connected', async () => {
+    const service = createTestService(100);
+    await service.start();
+
+    try {
+      const timedOutConnectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+
+      const provider = service.getProvider();
+      if (!(provider instanceof FakeChannelProvider)) {
+        throw new Error('The fake channel provider was not created.');
+      }
+      await provider.disconnect();
+      await waitFor(
+        async () => (await readChannel())?.status === 'disconnected',
+      );
+
+      expect((await readCommand(timedOutConnectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual(['disconnected']);
+
+      const connectId = await enqueueCommand('connect');
+      await waitFor(async () => (await readChannel())?.status === 'qr_pending');
+      await waitFor(async () => (await readChannel())?.status === 'connecting');
+      expect(await readConnectionEvents()).toEqual(['disconnected']);
+
+      await waitFor(async () => (await readChannel())?.status === 'connected');
+      expect((await readCommand(connectId))?.status).toBe('done');
+      expect(await readConnectionEvents()).toEqual([
+        'disconnected',
+        'connected',
+      ]);
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it('persists history progress monotonically and completes at 100 percent', async () => {
+    const service = createTestService();
+    await service.start();
+
+    try {
+      await connectTestService(service);
+      expect(service.simulateHistory(emptyHistoryBatch({ progress: 47 }))).toBe(
+        true,
+      );
+      service.simulateHistory(emptyHistoryBatch({ progress: 19 }));
+      await service.stop();
+
+      const channel = await readChannel();
+      expect(channel?.history_sync_progress).toBe(47);
+      expect(channel?.history_sync_started_at).toBeInstanceOf(Date);
+      expect(channel?.history_sync_completed_at).toBeNull();
+    } finally {
+      await service.stop();
+    }
+  });
+
+  it('completes history sync only when progress reaches 100', async () => {
+    const service = createTestService();
+    await service.start();
+
+    try {
+      await connectTestService(service);
+      service.simulateHistory(emptyHistoryBatch({ progress: 20 }));
+      await waitFor(
+        async () => (await readChannel())?.history_sync_progress === 20,
+      );
+
+      let channel = await readChannel();
+      expect(channel?.history_sync_progress).toBe(20);
+      expect(channel?.history_sync_started_at).toBeInstanceOf(Date);
+      expect(channel?.history_sync_completed_at).toBeNull();
+
+      service.simulateHistory(emptyHistoryBatch({ progress: 100 }));
+      await waitFor(
+        async () => (await readChannel())?.history_sync_completed_at !== null,
+      );
+
+      channel = await readChannel();
+      expect(channel?.history_sync_progress).toBe(100);
+      expect(channel?.history_sync_started_at).toBeInstanceOf(Date);
+      expect(channel?.history_sync_completed_at).toBeInstanceOf(Date);
     } finally {
       await service.stop();
     }
