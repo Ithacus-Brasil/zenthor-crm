@@ -471,6 +471,10 @@ export async function runAgentTurn({
     };
   }
 
+  if (handoff?.reason === 'qualified') {
+    handoff = { ...handoff, qualificationComplete: contactQualified };
+  }
+
   let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);

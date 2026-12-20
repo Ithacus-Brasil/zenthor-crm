@@ -358,7 +358,10 @@ begin
   from public.pipeline_stages as stage
   where stage.id = contact_record.stage_id;
 
-  if p_reason <> 'qualified'
+  if (
+      p_reason <> 'qualified'
+      or p_qualification_complete is distinct from true
+    )
     and (
       contact_record.stage_id is null
       or contact_stage_phase = 'presales'::public.pipeline_phase
@@ -399,12 +402,13 @@ begin
       end,
       assignee_user_id = selected_seller_id,
       stage_id = case
-        when p_reason = 'qualified' then contact.stage_id
+        when p_reason = 'qualified'
+          and p_qualification_complete is true then contact.stage_id
         else coalesce(sales_stage_id, contact.stage_id)
       end
   where contact.id = contact_record.id;
 
-  if p_reason = 'qualified' then
+  if p_reason = 'qualified' and p_qualification_complete is true then
     perform private.move_contact_to_qualified(contact_record.id);
   end if;
 

@@ -98,6 +98,15 @@ values
     false,
     'lead',
     false
+  ),
+  (
+    '00000000-0000-4000-8000-000000021108',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'none',
+    null,
+    false,
+    'lead',
+    false
   );
 
 select set_config('app.demo_seed', 'off', true);
@@ -138,6 +147,11 @@ values
     '00000000-0000-4000-8000-000000021207',
     (select id from public.channels order by created_at, id limit 1),
     '00000000-0000-4000-8000-000000021107'
+  ),
+  (
+    '00000000-0000-4000-8000-000000021208',
+    (select id from public.channels order by created_at, id limit 1),
+    '00000000-0000-4000-8000-000000021108'
   );
 
 select lives_ok(
@@ -280,6 +294,40 @@ select is(
     where stage.system_kind = 'visit_scheduled'
   ),
   'qualified handoff does not move a contact out of Visita agendada'
+);
+
+select lives_ok(
+  $$
+    select *
+    from public.handoff_contact(
+      '00000000-0000-4000-8000-000000021208',
+      'qualified',
+      false,
+      null,
+      null,
+      null
+    )
+  $$,
+  'incomplete qualified handoff succeeds'
+);
+
+select is(
+  (
+    select contact.stage_id
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000021108'
+  ),
+  (
+    select stage.id
+    from public.pipeline_stages as stage
+    where stage.phase = 'sales'::public.pipeline_phase
+      and stage.active
+      and stage.system_kind is distinct from 'won'::public.stage_system_kind
+      and stage.system_kind is distinct from 'lost'::public.stage_system_kind
+    order by stage.position, stage.id
+    limit 1
+  ),
+  'incomplete qualified handoff moves to the first sales stage'
 );
 
 select is(

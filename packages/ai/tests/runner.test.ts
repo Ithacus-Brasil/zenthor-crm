@@ -230,6 +230,30 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toBeNull();
   });
 
+  it('replaces a model-asserted qualified handoff flag with the contact state', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      finalResponse(['Vou conferir.']),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Marina', city: 'Goiânia' }),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: false,
+    });
+    expect(result.qualificationComplete).toBe(false);
+  });
+
   it('does not mark a qualification complete on a provider error', async () => {
     const provider = new ScriptedLlmProvider([new Error('provider failed')]);
     const { run } = turn(provider, {
