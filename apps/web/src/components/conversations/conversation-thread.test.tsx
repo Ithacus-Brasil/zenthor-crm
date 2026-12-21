@@ -849,3 +849,65 @@ describe('ConversationThread media', () => {
     ).not.toBeNull();
   });
 });
+
+describe('ConversationThread quoted replies', () => {
+  it('shows the quoted photo and jumps to it', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    renderThread([
+      message('image', {
+        id: 'photo-1',
+        direction: 'out',
+        sender_kind: 'user',
+        status: 'read',
+        caption: 'ZTR azul',
+        media_status: 'ready',
+        media_signed_url: 'https://storage.local/ztr-azul',
+      }),
+      message('text', {
+        id: 'reply-1',
+        body: 'Gostei dessa',
+        quoted_message_id: 'photo-1',
+        quoted: {
+          id: 'photo-1',
+          direction: 'out',
+          sender_kind: 'user',
+          type: 'image',
+          body: null,
+          caption: 'ZTR azul',
+        },
+      }),
+    ]);
+
+    const quote = screen.getByRole('button', {
+      name: 'Ir para a mensagem respondida',
+    });
+    expect(quote.textContent).toContain('Loja');
+    expect(quote.textContent).toContain('ZTR azul');
+    expect(quote.querySelector('img')?.getAttribute('src')).toBe(
+      'https://storage.local/ztr-azul',
+    );
+    fireEvent.click(quote);
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  });
+
+  it('explains when the quoted message is not in the CRM', () => {
+    renderThread([
+      message('text', {
+        id: 'reply-2',
+        body: 'Essa mesma',
+        quoted_message_id: null,
+        quoted_provider_message_id: 'WA-OLD-1',
+        quoted: null,
+      }),
+    ]);
+
+    expect(
+      screen.getByText('Respondeu a uma mensagem que não está no CRM'),
+    ).not.toBeNull();
+  });
+});

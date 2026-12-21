@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  ArrowRight,
   CalendarPlus,
   Check,
   Clock3,
@@ -40,6 +41,8 @@ type LeadCardProps = {
   onMarkWon?: () => void;
   onMoveStage?: (stageId: string) => void;
   onScheduleVisit?: () => void;
+  /** A visible shortcut at the bottom of the card, such as "Enviar para vendas". */
+  primaryAction?: { label: string; onClick: () => void; disabled?: boolean };
   source?: string | null;
   stagnantDays?: number;
   stages?: LeadCardStage[];
@@ -68,6 +71,7 @@ function LeadCard({
   onMarkWon,
   onMoveStage,
   onScheduleVisit,
+  primaryAction,
   stages = [],
   unreadCount = 0,
   wonDateLabel,
@@ -162,6 +166,21 @@ function LeadCard({
       ) : (
         content
       )}
+      {primaryAction ? (
+        <Button
+          className="mt-2.5 w-full"
+          disabled={primaryAction.disabled}
+          draggable={false}
+          onClick={primaryAction.onClick}
+          onDragStart={(event) => event.preventDefault()}
+          size="sm"
+          type="button"
+          variant="secondary"
+        >
+          {primaryAction.label}
+          <ArrowRight aria-hidden="true" size={14} />
+        </Button>
+      ) : null}
       {hasAvatar ? (
         assigneeKind === 'ai' ? (
           <Avatar

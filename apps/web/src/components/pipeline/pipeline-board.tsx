@@ -48,6 +48,7 @@ import {
 import type { PipelineCardData, PipelineData } from '@/lib/pipeline/page-data';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
 import { cardNextActionView } from '@/components/pipeline/next-action';
+import { notify } from '@/lib/notify';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -71,6 +72,11 @@ const stageColumnClassName =
 const stageHeaderClassName = 'flex h-6 shrink-0 items-center gap-2 px-1.5';
 const showMoreClassName =
   'self-start rounded-control px-1.5 py-1 text-caption hover:bg-faixa hover:text-marinho focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho';
+
+function timestampOf(value: string | null | undefined) {
+  const time = value ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(time) ? 0 : time;
+}
 
 function StageCount({
   className,
@@ -312,6 +318,13 @@ export function PipelineBoard({
     flushQueuedRefresh();
   }
 
+  const firstSalesStage = data.stages.find(
+    (stage) =>
+      stage.phase === 'sales' &&
+      stage.system_kind !== 'won' &&
+      stage.system_kind !== 'lost',
+  );
+
   async function moveCard(contactId: string, nextStageId: string) {
     const card = cards.find(({ id }) => id === contactId);
     if (!card || card.stageId === nextStageId || isMoving) return;
@@ -319,27 +332,45 @@ export function PipelineBoard({
     setIsMoving(true);
     setCards((current) =>
       current.map((item) =>
-        item.id === contactId ? { ...item, stageId: nextStageId } : item,
+        item.id === contactId
+          ? {
+              ...item,
+              stageId: nextStageId,
+              stageEnteredAt: new Date().toISOString(),
+            }
+          : item,
       ),
     );
+    const restore = () =>
+      setCards((current) =>
+        current.map((item) =>
+          item.id === contactId
+            ? {
+                ...item,
+                stageId: card.stageId,
+                stageEnteredAt: card.stageEnteredAt,
+              }
+            : item,
+        ),
+      );
     try {
       const result = await moveContactStageAction(contactId, nextStageId);
       if (!result?.ok) {
-        setCards((current) =>
-          current.map((item) =>
-            item.id === contactId ? { ...item, stageId: card.stageId } : item,
-          ),
-        );
+        restore();
         showError(result?.error ?? 'Não foi possível mover o negócio.');
         return;
       }
+      if (nextStageId === firstSalesStage?.id && data.phase === 'pre-vendas') {
+        notify.success(
+          ptBR.pipeline.sendToSales.success.replace(
+            '{stage}',
+            firstSalesStage.name,
+          ),
+        );
+      }
       router.refresh();
     } catch {
-      setCards((current) =>
-        current.map((item) =>
-          item.id === contactId ? { ...item, stageId: card.stageId } : item,
-        ),
-      );
+      restore();
       showError('Não foi possível mover o negócio.');
     } finally {
       setIsMoving(false);
@@ -452,7 +483,13 @@ export function PipelineBoard({
       stage.system_kind !== 'won' &&
       stage.system_kind !== 'lost',
   );
-  const cardsByStage = groupPipelineCards(cards);
+  // Newest arrivals first, so a lead that just entered a stage is easy to find.
+  const cardsByStage = groupPipelineCards(
+    [...cards].sort(
+      (left, right) =>
+        timestampOf(right.stageEnteredAt) - timestampOf(left.stageEnteredAt),
+    ),
+  );
   const stageCounts = countPipelineCards(cards);
   const wonStage = data.stages.find(({ system_kind }) => system_kind === 'won');
   const lostTotal = reasonCounts.reduce((sum, reason) => sum + reason.count, 0);
@@ -813,6 +850,18 @@ export function PipelineBoard({
                         ? undefined
                         : () => openDialog('schedule', card)
                     }
+                    primaryAction={
+                      data.phase === 'pre-vendas' &&
+                      firstSalesStage &&
+                      stage.system_kind === 'qualified'
+                        ? {
+                            disabled: isMoving,
+                            label: ptBR.pipeline.sendToSales.button,
+                            onClick: () =>
+                              void moveCard(card.id, firstSalesStage.id),
+                          }
+                        : undefined
+                    }
                     source={card.sourceLabel}
                     stages={data.stages}
                     stagnantDays={stalledDays(card.stageEnteredAt) ?? undefined}
@@ -899,6 +948,41 @@ export function PipelineBoard({
                 <ColumnEmptyState />
               )}
             </div>
+          </section>
+        ) : null}
+
+        {data.phase === 'pre-vendas' && firstSalesStage ? (
+          <section
+            aria-label={ptBR.pipeline.sendToSales.title}
+            className={cn(
+              'flex w-pipeline-lost-column shrink-0 flex-col gap-2.5 rounded-card border border-dashed border-marinho/40 bg-branco px-3.5 py-2.5',
+              dropTarget === firstSalesStage.id && 'ring-2 ring-marinho',
+            )}
+            {...dropTargetProps(firstSalesStage.id)}
+          >
+            <header className="flex h-6 shrink-0 items-center gap-2">
+              <ArrowRight
+                aria-hidden="true"
+                className="shrink-0 text-marinho"
+                size={16}
+              />
+              <h2 className="truncate text-size-body font-semibold text-marinho">
+                {ptBR.pipeline.sendToSales.title}
+              </h2>
+            </header>
+            <p className="text-meta">
+              {ptBR.pipeline.sendToSales.hint.replace(
+                '{stage}',
+                firstSalesStage.name,
+              )}
+            </p>
+            <Link
+              className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+              href={hrefFor('vendas')}
+            >
+              {ptBR.pipeline.sendToSales.open}
+              <ArrowRight aria-hidden="true" size={14} />
+            </Link>
           </section>
         ) : null}
 
