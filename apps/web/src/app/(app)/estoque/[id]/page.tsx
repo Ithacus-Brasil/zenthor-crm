@@ -132,7 +132,7 @@ export default async function InventoryModelPage({
   const [
     { data: product },
     { data: variants, error: variantsResultError },
-    { data: sellerNote },
+    { data: sellerNote, error: sellerNoteError },
   ] = await Promise.all([
     supabase.from('products').select('*').eq('id', id).maybeSingle(),
     supabase
@@ -301,10 +301,12 @@ export default async function InventoryModelPage({
           variantsError={Boolean(variantsResultError)}
           variants={variantRows}
         />
-        <ProductSellerNotesCard
-          initialNotes={sellerNote?.notes ?? ''}
-          productId={id}
-        />
+        {sellerNoteError ? null : (
+          <ProductSellerNotesCard
+            initialNotes={sellerNote?.notes ?? ''}
+            productId={id}
+          />
+        )}
       </div>
     </>
   );
