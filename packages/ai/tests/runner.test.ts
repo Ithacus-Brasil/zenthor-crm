@@ -601,6 +601,55 @@ describe('runAgentTurn', () => {
     },
   );
 
+  it.each([
+    {
+      reason: 'spam',
+      messages: ['Obrigado pelo contato.'],
+      expected: [],
+    },
+    {
+      reason: 'no_interest',
+      messages: ['Posso transferir você para um vendedor.', 'Tudo bem!'],
+      expected: ['Tudo bem!'],
+    },
+    {
+      reason: 'wrong_number',
+      messages: ['Um vendedor vai te chamar em breve.'],
+      expected: [],
+    },
+    {
+      reason: 'financing',
+      messages: ['Sem problemas! Se mudar de ideia, é só chamar.'],
+      expected: ['Sem problemas! Se mudar de ideia, é só chamar.'],
+    },
+    {
+      reason: 'other_city',
+      messages: ['Entendo.', 'Posso ajudar com outra opção?'],
+      expected: ['Entendo.', 'Posso ajudar com outra opção?'],
+    },
+  ])(
+    'applies the safe handoff message policy for $reason',
+    async ({ reason, messages, expected }) => {
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [
+          toolCall('handoff', {
+            reason,
+            qualification_complete: false,
+            question: null,
+          }),
+        ]),
+        finalResponse(messages),
+      ]);
+      const { run } = turn(provider, {
+        history: [inbound('Não quero continuar.')],
+      });
+
+      const result = await run;
+
+      expect(result.messages).toEqual(expected);
+    },
+  );
+
   it('inserts an announced closing before a final question', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [

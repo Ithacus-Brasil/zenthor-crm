@@ -1700,7 +1700,7 @@ describe('ai.reply worker integration', () => {
     expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
   });
 
-  it('hands off a disqualified reason without queuing a closing message', async () => {
+  it('queues a polite closing for a disqualified handoff', async () => {
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId, {
       body: 'Este número não era para a loja.',
@@ -1712,7 +1712,7 @@ describe('ai.reply worker integration', () => {
         qualification_complete: false,
         question: null,
       }),
-      finalResult([]),
+      finalResult(['Sem problemas! Se mudar de ideia, é só chamar.']),
     );
 
     await invokeReply(
@@ -1744,15 +1744,23 @@ describe('ai.reply worker integration', () => {
       system_kind: 'disqualified',
     });
 
-    const { rows: aiMessages } = await pool.query<{ count: number }>(
-      `select count(*)::integer as count
+    const { rows: aiMessages } = await pool.query<{
+      body: string;
+      status: string;
+    }>(
+      `select body, status::text
        from public.messages
        where conversation_id = $1
          and direction = 'out'
          and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(aiMessages[0]?.count).toBe(0);
+    expect(aiMessages).toEqual([
+      {
+        body: 'Sem problemas! Se mudar de ideia, é só chamar.',
+        status: 'queued',
+      },
+    ]);
 
     const { rows: reviewTasks } = await pool.query<{ id: string }>(
       `select id
