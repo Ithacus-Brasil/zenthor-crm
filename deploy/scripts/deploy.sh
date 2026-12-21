@@ -112,6 +112,8 @@ fi
 chmod 600 "$history_file"
 printf '%s %s\n' "$sha" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$history_file"
 
+declare -A keep_shas=()
+
 retain_releases() {
   local current_target=''
   local current_sha
@@ -119,7 +121,6 @@ retain_releases() {
   local keep_sha
   local release
   local release_name
-  local -A keep_shas=()
 
   if [[ -e "$app_dir/current" || -L "$app_dir/current" ]]; then
     current_target="$(readlink -f -- "$app_dir/current" 2>/dev/null || true)"
@@ -167,5 +168,37 @@ retain_releases() {
   done
 }
 
+prune_release_images() {
+  local repo
+  local tag
+  local image_id
+  local sha
+  local -A in_use_image_ids=()
+
+  while IFS= read -r image_id; do
+    if [[ -n "$image_id" ]]; then
+      in_use_image_ids["$image_id"]=1
+    fi
+  done < <(docker ps -aq | xargs -r docker inspect --format '{{.Image}}')
+
+  while IFS=' ' read -r repo tag image_id; do
+    case "$repo" in
+      ghcr.io/ithacus-brasil/zenthor-crm-web|ghcr.io/ithacus-brasil/zenthor-crm-worker)
+        ;;
+      *)
+        continue
+        ;;
+    esac
+    [[ -n "$tag" && "$tag" != '<none>' && -n "$image_id" ]] || continue
+
+    sha="${tag%%-*}"
+    [[ -z "${keep_shas[$sha]:-}" ]] || continue
+    [[ -z "${in_use_image_ids[$image_id]:-}" ]] || continue
+    docker image rm "$repo:$tag" || true
+  done < <(docker image ls --format '{{.Repository}} {{.Tag}} {{.ID}}')
+}
+
 retain_releases
+prune_release_images
 docker image prune -f
+docker builder prune -f --filter until=168h || true

@@ -37,6 +37,7 @@ new_case() {
   ZENTHOR_DEPLOY_USER="$(id -un)"
   export DOCKER_LOG="$docker_log"
   unset ALLOW_UNSTAGED_PRODUCTION DOCKER_FAIL_MARKER_CHECK DOCKER_FAIL_UP \
+    DOCKER_CONTAINER_IDS DOCKER_CONTAINER_IMAGE_IDS DOCKER_IMAGE_LIST \
     ROLLBACK_CALL_LOG SKIP_IMAGE_PULL SKIP_MIGRATIONS || true
 
   for environment in staging production; do
@@ -298,6 +299,43 @@ test_release_retention() {
   pass 'retention keeps current, recent history, and the five newest releases'
 }
 
+test_release_image_retention() {
+  local retained_sha
+  local unused_sha
+  local in_use_sha
+  local removed_images
+  local web_repo='ghcr.io/ithacus-brasil/zenthor-crm-web'
+  local worker_repo='ghcr.io/ithacus-brasil/zenthor-crm-worker'
+  retained_sha="$(repeat_sha 1)"
+  unused_sha="$(repeat_sha 2)"
+  in_use_sha="$(repeat_sha 3)"
+  new_case release-image-retention
+  create_release "$retained_sha"
+  ln -s "$app_dir/releases/$retained_sha" "$app_dir/current"
+  export DOCKER_CONTAINER_IDS='container-1'
+  export DOCKER_CONTAINER_IMAGE_IDS='sha256:in-use'
+  DOCKER_IMAGE_LIST="$(
+    printf '%s %s %s\n' \
+      "$web_repo" "${retained_sha}-staging" 'sha256:retained' \
+      "$web_repo" "${unused_sha}-staging" 'sha256:unused-web' \
+      "$web_repo" "${in_use_sha}-production" 'sha256:in-use' \
+      "$worker_repo" "$unused_sha" 'sha256:unused-worker' \
+      caddy latest 'sha256:foreign' \
+      "$worker_repo" '<none>' 'sha256:dangling'
+  )"
+  export DOCKER_IMAGE_LIST
+
+  run_deploy staging "$retained_sha"
+
+  removed_images="$(sed -n 's/^image rm //p' "$docker_log")"
+  [[ "$removed_images" == \
+    "$web_repo:${unused_sha}-staging"$'\n'"$worker_repo:$unused_sha" ]] \
+    || fail 'image pruning did not remove only unused, non-retained Zenthor tags'
+  grep -q '^builder prune -f --filter until=168h$' "$docker_log" \
+    || fail 'deploy did not prune old builder cache'
+  pass 'image pruning keeps rollback and live images and ignores foreign repositories'
+}
+
 test_first_upgrade_retains_newest_releases_without_history() {
   local -a old_shas=()
   local candidate_sha
@@ -545,6 +583,19 @@ if [[ "${DOCKER_FAIL_MARKER_CHECK:-0}" == 1 ]] \
   echo 'deployment_environment_mismatch: expected=staging, actual=production' >&2
   exit 1
 fi
+case "${1:-}" in
+  ps)
+    printf '%s\n' "${DOCKER_CONTAINER_IDS:-}"
+    ;;
+  inspect)
+    printf '%s\n' "${DOCKER_CONTAINER_IMAGE_IDS:-}"
+    ;;
+  image)
+    if [[ "${2:-}" == ls ]]; then
+      printf '%s\n' "${DOCKER_IMAGE_LIST:-}"
+    fi
+    ;;
+esac
 DOCKER
 chmod 700 "$test_root/bin/docker"
 export PATH="$test_root/bin:$PATH"
@@ -555,6 +606,7 @@ test_break_glass
 test_failed_up_does_not_record_history
 test_marker_mismatch_aborts_before_compose_up
 test_release_retention
+test_release_image_retention
 test_first_upgrade_retains_newest_releases_without_history
 test_retention_keeps_untracked_upload
 test_rollback_previous_distinct_sha
