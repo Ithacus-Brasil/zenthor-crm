@@ -347,6 +347,7 @@ export async function runAgentTurn({
   let priceFallback = false;
   let priceFallbackMessage = false;
   let finalPlan: AgentPlan | null = null;
+  let planRetried = false;
   const violations: TurnResult['violations'] = [];
   const customerTexts = history.flatMap((message) =>
     message.direction === 'in'
@@ -474,6 +475,26 @@ export async function runAgentTurn({
     finalCheck = checked;
     if (checked.violations.length === 0) {
       finalMessages = checked.messages;
+      const planCorrection =
+        agentVersion === 'v2' && !planRetried && !isLastRound
+          ? planConsistencyCorrection(
+              decoded.plan,
+              finalMessages,
+              handoff,
+              handoff !== null &&
+                handoffClosingMessage(
+                  handoff.reason,
+                  storeIsOpen(config, now),
+                ) !== null,
+            )
+          : null;
+      if (planCorrection !== null) {
+        planRetried = true;
+        if (planCorrection.dropHandoff) handoff = null;
+        messages.push({ role: 'assistant', content: result.content });
+        messages.push({ role: 'user', content: planCorrection.instruction });
+        continue;
+      }
       break;
     }
 
@@ -661,4 +682,53 @@ export async function runAgentTurn({
     finalPlan,
     agentVersion,
   );
+}
+
+const JSON_FORMAT = 'Responda no mesmo formato JSON.';
+
+function planConsistencyCorrection(
+  plan: AgentPlan | null,
+  messages: readonly string[],
+  handoff: HandoffRequest | null,
+  hasClosingMessage: boolean,
+): { instruction: string; dropHandoff: boolean } | null {
+  if (plan === null) return null;
+  if (handoff !== null && isDisqualifyingReason(handoff.reason)) return null;
+
+  if (
+    handoff === null &&
+    (plan.goal_now === 'handoff' || plan.goal_now === 'close')
+  ) {
+    return {
+      dropHandoff: false,
+      instruction: `Seu plano diz goal_now ${plan.goal_now}, mas você não chamou a ferramenta handoff. Se o cliente deve ir para um vendedor ou ser desqualificado, chame handoff com o motivo certo (para financing, wrong_number, spam, no_interest e just_curious, deixe messages vazio). Se não, corrija o plano e responda o cliente. ${JSON_FORMAT}`,
+    };
+  }
+
+  if (
+    handoff?.reason === 'cannot_answer' &&
+    handoff.source === 'tool' &&
+    plan.goal_now !== 'handoff'
+  ) {
+    return {
+      dropHandoff: true,
+      instruction: `Você chamou handoff com cannot_answer, mas seu plano diz goal_now ${plan.goal_now}, ou seja, dá para responder com os dados do prompt. O handoff foi cancelado. Responda o cliente com esses dados; só chame handoff de novo se a resposta realmente não estiver no prompt. ${JSON_FORMAT}`,
+    };
+  }
+
+  if (messages.length === 0 && handoff === null) {
+    return {
+      dropHandoff: false,
+      instruction: `Você não escreveu nenhuma mensagem para o cliente. Escreva a resposta em messages, seguindo o seu plano. ${JSON_FORMAT}`,
+    };
+  }
+
+  if (messages.length === 0 && !hasClosingMessage) {
+    return {
+      dropHandoff: false,
+      instruction: `Você chamou handoff mas não escreveu nenhuma mensagem para o cliente. Escreva em messages uma mensagem curta que responda ou reconheça o pedido dele, sem pergunta. ${JSON_FORMAT}`,
+    };
+  }
+
+  return null;
 }

@@ -1196,4 +1196,85 @@ describe('runAgentTurn', () => {
     expect(result.handoff?.reason).toBe('financing');
     expect(result.messages).toEqual([]);
   });
+
+  it('cancels a v2 cannot_answer handoff when the plan says it can answer', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: false,
+          question: 'Vocês fazem entrega?',
+        }),
+      ]),
+      v2Response([], { goal_now: 'answer', faq_used: '2' }),
+      v2Response(['Entregamos em todo o estado de Goiás.'], {
+        goal_now: 'answer',
+        faq_used: '2',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Vocês fazem entrega?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
+  });
+
+  it('asks v2 to call handoff when the plan says handoff without the tool', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'close' }),
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'spam',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([], { goal_now: 'close' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('PROMOÇÃO!!! acesse bit.ly/x')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('spam');
+    expect(result.messages).toEqual([]);
+  });
+
+  it('asks v2 to write a message when it returns none without a handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'show' }),
+      v2Response(['Temos o ZTR, o ZTX e o ZWS.'], { goal_now: 'show' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quais modelos vocês têm?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Temos o ZTR, o ZTX e o ZWS.']);
+  });
+
+  it('corrects a v2 plan mismatch only once', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'show' }),
+      v2Response([], { goal_now: 'show' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quais modelos vocês têm?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([]);
+    expect(provider.requests).toHaveLength(2);
+  });
 });
