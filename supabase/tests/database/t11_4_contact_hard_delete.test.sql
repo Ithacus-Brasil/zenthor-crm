@@ -83,6 +83,13 @@ values (
   'ready'
 );
 
+insert into public.jobs (type, payload, status)
+values (
+  'message.edit',
+  '{"message_id":"00000000-0000-0000-0000-000000009301","body":"Edited fixture message"}',
+  'done'
+);
+
 insert into public.tasks (id, title, type, contact_id, assignee_id, due_at)
 values (
   '00000000-0000-0000-0000-000000009401',
@@ -492,6 +499,16 @@ select is(
   ),
   1,
   'media purge job contains the collected path'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.jobs
+    where type = 'message.edit'
+      and payload ->> 'message_id' = '00000000-0000-0000-0000-000000009301'
+  ),
+  0,
+  'completed message.edit jobs for deleted messages are removed'
 );
 select is(
   (

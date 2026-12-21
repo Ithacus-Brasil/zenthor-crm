@@ -74,7 +74,8 @@ begin
   delete from public.jobs as job
   where job.status in (
       'pending'::public.job_status,
-      'failed'::public.job_status
+      'failed'::public.job_status,
+      'done'::public.job_status
     )
     and (
       (
