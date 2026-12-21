@@ -12,6 +12,7 @@ import { formatPhoneBR } from '@zenthor/core';
 import {
   Bot,
   Check,
+  CornerUpLeft,
   CheckCheck,
   ChevronDown,
   CircleAlert,
@@ -160,7 +161,9 @@ function originLabel(sourceType: string | null | undefined) {
   return null;
 }
 
-function messageKind(message: ConversationMessageView) {
+function messageKind(
+  message: Pick<ConversationMessageView, 'type' | 'media_duration_s'>,
+) {
   switch (message.type) {
     case 'image':
       return { icon: Image, label: ptBR.conversations.message.image };
@@ -270,6 +273,104 @@ function MessageStatus({
         size={14}
       />
     </span>
+  );
+}
+
+function quotedAuthorLabel(
+  quoted: NonNullable<ConversationMessageView['quoted']>,
+  contactName: string,
+) {
+  if (quoted.direction === 'in') return contactName;
+  switch (quoted.sender_kind) {
+    case 'ai':
+      return ptBR.conversations.message.ai;
+    case 'automation':
+      return ptBR.conversations.message.automation;
+    default:
+      return ptBR.conversations.message.quotedStore;
+  }
+}
+
+function QuotedMessageBlock({
+  message,
+  loadedQuoted,
+  contactName,
+  outgoing,
+  onJump,
+}: {
+  message: ConversationMessageView;
+  loadedQuoted: ConversationMessageView | undefined;
+  contactName: string;
+  outgoing: boolean;
+  onJump: (messageId: string) => void;
+}) {
+  const quoted = message.quoted;
+  const surface = outgoing ? 'bg-branco/70' : 'bg-faixa';
+
+  if (!quoted) {
+    return (
+      <div
+        className={`mb-1.5 flex items-center gap-1.5 rounded-control border-l-4 border-fio px-2 py-1.5 text-size-caption text-texto2 ${surface}`}
+      >
+        <CornerUpLeft aria-hidden="true" className="shrink-0" size={13} />
+        {ptBR.conversations.message.quotedUnavailable}
+      </div>
+    );
+  }
+
+  const kind = messageKind(quoted);
+  const KindIcon = kind?.icon;
+  const text =
+    quoted.type === 'text'
+      ? quoted.body
+      : (quoted.caption ?? (quoted.type === 'audio' ? null : quoted.body));
+  const thumbnail =
+    quoted.type === 'image' && loadedQuoted?.media_signed_url
+      ? loadedQuoted.media_signed_url
+      : null;
+  const content = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-size-caption font-semibold text-marinho">
+          {quotedAuthorLabel(quoted, contactName)}
+        </span>
+        <span className="flex min-w-0 items-center gap-1 text-size-caption text-texto2">
+          {KindIcon && kind ? (
+            <>
+              <KindIcon aria-hidden="true" className="shrink-0" size={13} />
+              {!text ? <span>{kind.label}</span> : null}
+            </>
+          ) : null}
+          {text ? (
+            <span className="line-clamp-2 break-words">{text}</span>
+          ) : null}
+        </span>
+      </span>
+      {thumbnail ? (
+        <NextImage
+          alt=""
+          className="size-10 shrink-0 rounded-control object-cover"
+          height={40}
+          src={thumbnail}
+          unoptimized
+          width={40}
+        />
+      ) : null}
+    </>
+  );
+  const className = `mb-1.5 flex w-full min-w-48 items-center gap-2 rounded-control border-l-4 border-marinho px-2 py-1.5 text-left ${surface}`;
+
+  return loadedQuoted ? (
+    <button
+      aria-label={ptBR.conversations.message.quotedJump}
+      className={`${className} hover:bg-linha-hover`}
+      onClick={() => onJump(quoted.id)}
+      type="button"
+    >
+      {content}
+    </button>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }
 
@@ -722,12 +823,20 @@ export function ConversationThread({
   const [editDraft, setEditDraft] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [threadToast, setThreadToast] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<
+    string | null
+  >(null);
+  const highlightTimerRef = useRef<number | null>(null);
   const threadToastTimerRef = useRef<number | null>(null);
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(
     null,
   );
   const lightboxMessage =
     messages.find(({ id }) => id === lightboxMessageId) ?? null;
+  const messagesById = useMemo(
+    () => new Map(messages.map((message) => [message.id, message])),
+    [messages],
+  );
   const contact = conversation.contact;
   const name =
     contact?.name ??
@@ -770,6 +879,37 @@ export function ConversationThread({
     () => () => {
       if (threadToastTimerRef.current !== null) {
         window.clearTimeout(threadToastTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  function jumpToMessage(messageId: string) {
+    const target = scrollRef.current?.querySelector<HTMLElement>(
+      `[data-message-id="${messageId}"]`,
+    );
+    if (!target) return;
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    target.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    setHighlightedMessageId(messageId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedMessageId(null);
+      highlightTimerRef.current = null;
+    }, 1600);
+  }
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
       }
     },
     [],
@@ -1096,7 +1236,12 @@ export function ConversationThread({
                     }`}
                   >
                     <article
-                      className={`group relative max-w-message-outgoing ${
+                      data-message-id={message.id}
+                      className={`group relative max-w-message-outgoing transition-shadow ${
+                        highlightedMessageId === message.id
+                          ? 'ring-2 ring-marinho'
+                          : ''
+                      } ${
                         sticker
                           ? 'bg-transparent p-0'
                           : `rounded-bubble px-3 py-2 text-marinho ${
@@ -1108,6 +1253,20 @@ export function ConversationThread({
                         <p className="mb-1 text-size-caption font-semibold text-texto2">
                           {label}
                         </p>
+                      ) : null}
+                      {message.quoted_message_id ||
+                      message.quoted_provider_message_id ? (
+                        <QuotedMessageBlock
+                          contactName={name}
+                          loadedQuoted={
+                            message.quoted_message_id
+                              ? messagesById.get(message.quoted_message_id)
+                              : undefined
+                          }
+                          message={message}
+                          onJump={jumpToMessage}
+                          outgoing={outgoing}
+                        />
                       ) : null}
                       {canEdit && editingMessageId !== message.id ? (
                         <div
