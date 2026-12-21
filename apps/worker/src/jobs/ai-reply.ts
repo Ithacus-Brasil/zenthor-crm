@@ -3,6 +3,7 @@ import {
   AiNotAllowedError,
   GuardedLlm,
   aiMayAct,
+  getAgentVersion,
   getAiModels,
   runAgentTurn,
 } from '@zenthor/ai';
@@ -427,6 +428,8 @@ function emptyTurn(
   return {
     messages: [],
     notes: [],
+    plan: null,
+    agentVersion: getAgentVersion(),
     toolCalls: [],
     handoff: null,
     qualificationComplete: false,
@@ -836,6 +839,8 @@ export function createAiReplyHandler({
           config: agentInputs.config,
           contact: fullConversationInputs.contact,
           history: fullConversationInputs.history,
+          previousTurns: fullConversationInputs.previousTurns,
+          agentVersion: getAgentVersion(),
           env: liveEnvironment,
           now: runAt,
         });

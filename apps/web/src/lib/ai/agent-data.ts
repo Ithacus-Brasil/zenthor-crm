@@ -3,6 +3,7 @@ import 'server-only';
 import {
   AGENT_SETTINGS_COLUMNS,
   buildPhotoCounts,
+  toCatalogStatus,
   toAgentConfig,
   toInventoryItems,
 } from '@zenthor/ai';
@@ -41,7 +42,6 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     supabase
       .from('products')
       .select('*')
-      .eq('active', true)
       .order('position')
       .order('brand')
       .order('model')
@@ -103,12 +103,16 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     holidays: holidaysResult.data,
     sellerFirstNames: profilesResult.data.map(({ full_name }) => full_name),
     sellerNotes: sellerNotesResult.data,
+    catalog: toCatalogStatus(products, variants),
   });
   const photoCounts = buildPhotoCounts(media);
 
   return {
     config,
-    inventory: toInventoryItems(products, variants),
+    inventory: toInventoryItems(
+      products.filter((product) => product.active),
+      variants,
+    ),
     photoCounts,
   };
 }

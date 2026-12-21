@@ -2,7 +2,7 @@ import type { Tables } from '@zenthor/db';
 import { zonedDayKey } from '@zenthor/core';
 
 export const AGENT_SETTINGS_COLUMNS =
-  'id, enabled, handoff_alert_minutes, handoff_notes, handoff_on_qualified, handoff_on_visit_scheduled, payment_condition, max_installments, can_state_prices, updated_at, updated_by, visit_cities, workshop_user_id';
+  'id, enabled, handoff_alert_minutes, handoff_notes, handoff_on_qualified, handoff_on_visit_scheduled, payment_condition, max_installments, can_state_prices, updated_at, updated_by, visit_cities, workshop_user_id, store_offering';
 
 export type AiSettingsRow = Omit<Tables<'ai_settings'>, 'payment_methods'>;
 export type AgentPaymentMethod = Pick<
@@ -10,6 +10,16 @@ export type AgentPaymentMethod = Pick<
   'key' | 'label' | 'requires_down_payment' | 'allows_installments'
 >;
 export type OpeningHoursRow = Tables<'opening_hours'>;
+export type CatalogStatus = {
+  outOfStock: {
+    productId: string;
+    label: string;
+    specs: string;
+    acceptsFinancing: boolean;
+  }[];
+  discontinued: { label: string }[];
+};
+
 export type AgentConfigRows = {
   settings: AiSettingsRow;
   paymentMethods: AgentPaymentMethod[];
@@ -19,6 +29,7 @@ export type AgentConfigRows = {
   holidays: Tables<'holidays'>[];
   sellerFirstNames?: string[];
   sellerNotes?: { product_id: string; notes: string }[];
+  catalog?: CatalogStatus;
 };
 
 export type ProductRow = Tables<'products'>;
@@ -66,6 +77,7 @@ export type AgentConfig = {
   upcomingHolidays: { date: string; label: string }[];
   sellerFirstNames: string[];
   sellerNotes: { productId: string; notes: string }[];
+  catalog: CatalogStatus;
 };
 
 export type InventoryItem = {
@@ -152,6 +164,7 @@ export function toAgentConfig(
       productId: product_id,
       notes,
     })),
+    catalog: rows.catalog ?? { outOfStock: [], discontinued: [] },
     upcomingHolidays: rows.holidays
       .filter(({ date }) => date >= today && date <= lastDay)
       .sort((left, right) => left.date.localeCompare(right.date))
@@ -231,4 +244,45 @@ export function toInventoryItems(
           })),
       };
     });
+}
+
+export function toCatalogStatus(
+  products: ProductRow[],
+  variants: ProductVariantRow[],
+): CatalogStatus {
+  const activeItems = toInventoryItems(
+    products.filter((product) => product.active),
+    variants,
+  );
+
+  return {
+    outOfStock: activeItems
+      .filter((item) => item.colors.every(({ quantity }) => quantity === 0))
+      .map(({ productId, label, specs, acceptsFinancing }) => ({
+        productId,
+        label,
+        specs,
+        acceptsFinancing,
+      })),
+    discontinued: products
+      .filter((product) => !product.active)
+      .sort(
+        (left, right) =>
+          left.position - right.position ||
+          [left.brand, left.model, left.version]
+            .filter(Boolean)
+            .join(' ')
+            .localeCompare(
+              [right.brand, right.model, right.version]
+                .filter(Boolean)
+                .join(' '),
+              'pt-BR',
+            ),
+      )
+      .map((product) => ({
+        label: [product.brand, product.model, product.version]
+          .filter(Boolean)
+          .join(' '),
+      })),
+  };
 }

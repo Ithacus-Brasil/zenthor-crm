@@ -44,6 +44,7 @@ function makeRow(id: string, overrides: Partial<AiLogRow> = {}): AiLogRow {
     ],
     messages: ['Olá!', 'Como posso ajudar?'],
     notes: ['Regra usada'],
+    plan: null,
     dropped: [{ text: 'Frase removida', reason: 'filler' }],
     toolCalls: [
       {
@@ -120,6 +121,46 @@ describe('AiLogsClient', () => {
     await user.click(screen.getByText('Prompt do sistema'));
     expect(screen.getByText('Histórico enviado')).toBeTruthy();
     expect(screen.getByText('Chamadas de ferramenta')).toBeTruthy();
+  });
+
+  it('shows localized reasoning instead of notes when a plan exists', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiLogsClient
+        filter="todos"
+        initialCursor={null}
+        initialRows={[
+          makeRow('turn-plan', {
+            notes: ['Nota v1 não exibida'],
+            plan: {
+              customer_wants: 'saber sobre a garantia',
+              open_customer_questions: [],
+              goal_now: 'qualify',
+              ask_slot: 'city',
+              ask_style: 'rephrase',
+              faq_used: '2',
+              why: 'A pergunta sobre a cidade foi reformulada.',
+            },
+          }),
+        ]}
+        summary={summary}
+      />,
+    );
+
+    await user.click(screen.getByText('Oi, tudo bem?'));
+
+    expect(await screen.findByText('Raciocínio')).toBeTruthy();
+    expect(screen.getByText('Cliente quer:', { exact: false })).toBeTruthy();
+    expect(screen.getByText('saber sobre a garantia')).toBeTruthy();
+    expect(screen.getByText('qualificar')).toBeTruthy();
+    expect(screen.getByText('cidade (reformulada)')).toBeTruthy();
+    const faqLabel = screen.getByText('FAQ usada:');
+    expect(faqLabel.parentElement?.textContent).toContain('2');
+    expect(
+      screen.getByText('A pergunta sobre a cidade foi reformulada.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Notas')).toBeNull();
+    expect(screen.queryByText('Nota v1 não exibida')).toBeNull();
   });
 
   it('does not consume Enter on a nested conversation link', () => {

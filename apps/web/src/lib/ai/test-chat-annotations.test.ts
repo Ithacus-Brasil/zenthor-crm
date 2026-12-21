@@ -4,6 +4,25 @@ import type { SimulationEvent } from './simulation-env';
 import { makeAgentConfig, makeContact, makeTurnResult } from './tests/fixtures';
 
 describe('buildTestAnnotations', () => {
+  it('uses the v2 plan explanation instead of notes', () => {
+    const result = makeTurnResult({
+      notes: ['Nota v1'],
+      plan: {
+        customer_wants: 'saber sobre garantia',
+        open_customer_questions: [],
+        goal_now: 'answer',
+        ask_slot: null,
+        ask_style: null,
+        faq_used: null,
+        why: 'A pergunta foi respondida com a FAQ.',
+      },
+    });
+
+    expect(buildTestAnnotations(result, [], makeAgentConfig(), null)).toEqual([
+      'A pergunta foi respondida com a FAQ.',
+    ]);
+  });
+
   it('labels slot updates, lineups, tool errors, dropped messages, and handoff', () => {
     const config = makeAgentConfig({
       visit_cities: ['Goiânia', 'Anápolis'],

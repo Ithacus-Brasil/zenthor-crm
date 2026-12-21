@@ -111,6 +111,11 @@ const usageTable = {
   }),
 };
 const turnsTable = {
+  select: vi.fn().mockReturnThis(),
+  eq: vi.fn().mockReturnThis(),
+  is: vi.fn().mockReturnThis(),
+  order: vi.fn().mockReturnThis(),
+  limit: vi.fn(async () => ({ data: [], error: null })),
   insert: vi.fn(async (record: Record<string, unknown>) => {
     insertedTurns.push(record);
     return { error: null };
@@ -219,6 +224,8 @@ describe('runAiTestTurnAction', () => {
     });
     expect(insertedTurns[0]?.output).toMatchObject({
       messages: ['Oi! Como posso ajudar?'],
+      plan: null,
+      agentVersion: 'v1',
       slots: {
         name: null,
         city: null,
