@@ -17,6 +17,13 @@ const baseItem: InventoryItem = {
 };
 
 describe('describeModelLine', () => {
+  const rainRatings: [string, boolean][] = [
+    ['IP67', true],
+    ['IPX4', true],
+    ['IPX0', false],
+    ['IP20', false],
+  ];
+
   it('describes range, load, and rain rating in order', () => {
     expect(
       describeModelLine({
@@ -41,18 +48,16 @@ describe('describeModelLine', () => {
     ).toBe('O Zenthor ZTR faz cerca de 70 km por carga.');
   });
 
-  it.each([
-    ['IP67', true],
-    ['IPX4', true],
-    ['IPX0', false],
-    ['IP20', false],
-  ])('uses IP rating %s to decide whether to mention rain', (ipRating, rain) => {
-    const item = { ...baseItem, rangeKm: 70, ipRating };
-    const line = describeModelLine(item);
+  it.each(rainRatings)(
+    'uses IP rating %s to decide whether to mention rain',
+    (ipRating, rain) => {
+      const item = { ...baseItem, rangeKm: 70, ipRating };
+      const line = describeModelLine(item);
 
-    expect(line.includes('pode rodar na chuva')).toBe(rain);
-    expect(hasDescription({ ...baseItem, ipRating })).toBe(rain);
-  });
+      expect(line.includes('pode rodar na chuva')).toBe(rain);
+      expect(hasDescription({ ...baseItem, ipRating })).toBe(rain);
+    },
+  );
 
   it('uses an in-stock line when no structured field is present', () => {
     expect(describeModelLine(baseItem)).toBe('O Zenthor ZTR está em estoque.');

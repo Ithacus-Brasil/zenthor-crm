@@ -339,15 +339,20 @@ function applyV2Welcome(
   if (messages.length === 0) return messages;
   const welcome = `Olá, tudo bem? Seja bem-vindo à ${storeName}!`;
 
-  if (greeted) {
-    const first = stripLeadingGreeting(messages[0]!);
-    return first ? [first, ...messages.slice(1)] : messages.slice(1);
+  if (!greeted && messages[0]!.startsWith(welcome)) {
+    return [
+      messages[0]!,
+      ...messages
+        .slice(1)
+        .map(stripLeadingGreeting)
+        .filter((message) => message.length > 0),
+    ];
   }
 
-  if (messages[0]!.startsWith(welcome)) return messages;
-
-  const first = stripLeadingGreeting(messages[0]!);
-  const remaining = first ? [first, ...messages.slice(1)] : messages.slice(1);
+  const remaining = messages
+    .map(stripLeadingGreeting)
+    .filter((message) => message.length > 0);
+  if (greeted || remaining.length === 0) return remaining;
   return remaining.length < 3
     ? [welcome, ...remaining]
     : [`${welcome} ${remaining[0]}`, ...remaining.slice(1)];

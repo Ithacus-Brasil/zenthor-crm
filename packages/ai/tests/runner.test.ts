@@ -1437,6 +1437,79 @@ describe('runAgentTurn', () => {
     expect(result.plan?.ask_slot).toBeNull();
   });
 
+  it('adds the first welcome before described text and strips it from the reply', async () => {
+    const config = makeConfig();
+    const inventory = descriptionInventory();
+    const describedText = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ].join('\n');
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
+      ]),
+      v2Response([`${welcome} ${quality}`]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      env: makeEnvironment(inventory),
+      history: [inbound('Como é cada um deles?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([welcome, describedText, quality]);
+  });
+
+  it('removes greetings after described text when the conversation was greeted', async () => {
+    const config = makeConfig();
+    const inventory = descriptionInventory();
+    const describedText = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ].join('\n');
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
+      ]),
+      v2Response([`${welcome} ${quality}`]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, quality]);
+    expect(result.messages.join(' ')).not.toContain('bem-vindo');
+  });
+
+  it('keeps the initial welcome and strips one repeated in a later message', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([welcome, `${welcome} ${quality}`]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      history: [inbound('oi')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([welcome, quality]);
+  });
+
   it('removes the welcome from a reply after the conversation was greeted', async () => {
     const config = makeConfig();
     const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
