@@ -6,6 +6,7 @@ import type {
   InventoryItem,
 } from './config-snapshot.js';
 import { offerableInventory } from './inventory.js';
+import { describeModels } from './model-description.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
 import { contactField, resolveModel } from './slots.js';
 import { HANDOFF_REASONS } from './handoff.js';
@@ -46,12 +47,18 @@ export type ToolExecution = {
   contact?: ContactSnapshot;
   handoff?: HandoffRequest;
   refreshInventory?: boolean;
+  describedText?: string;
 };
 
 const nullableString = z.string().nullable();
 const nullableBoolean = z.boolean().nullable();
 const schemas = {
   get_inventory: z.object({ model: nullableString }).strict(),
+  describe_models: z
+    .object({
+      models: z.array(z.string().min(1).max(60)).max(10).optional(),
+    })
+    .strict(),
   send_product_photos: z
     .object({
       model: z.string().min(1),
@@ -127,6 +134,21 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     description:
       'Envia uma foto de cada modelo disponível. Use quando o cliente pedir catálogo, quais modelos, fotos, ou mandar foto de uma moto perguntando se vocês têm.',
     parameters: objectSchema({}, []),
+  },
+  {
+    name: 'describe_models',
+    description:
+      'Descreve modelos em estoque, uma linha por modelo, com os dados das especificações. Use sempre que for descrever ou comparar dois ou mais modelos. O texto é enviado pelo sistema; não repita os dados nas suas mensagens.',
+    parameters: objectSchema(
+      {
+        models: {
+          type: 'array',
+          items: { type: 'string', minLength: 1, maxLength: 60 },
+          maxItems: 10,
+        },
+      },
+      [],
+    ),
   },
   {
     name: 'schedule_visit',
@@ -407,6 +429,42 @@ export async function executeToolCall(
             quantity,
           })),
         })),
+      };
+    }
+    case 'describe_models': {
+      const { models } = parsed.data as z.infer<typeof schemas.describe_models>;
+      let selected: InventoryItem[];
+      if (models && models.length > 0) {
+        const selectedIds = new Set<string>();
+        for (const model of models) {
+          const resolution = resolveModel(model, inventory, {
+            includeOutOfStock: true,
+          });
+          if (resolution && !('error' in resolution)) {
+            selectedIds.add(resolution.productId);
+          }
+        }
+        selected = inventory.filter((item) => selectedIds.has(item.productId));
+      } else {
+        const offerable = offerableInventory(inventory);
+        selected = offerable.length > 0 ? offerable : inventory;
+      }
+
+      const describable = selected.filter(
+        (item) =>
+          item.rangeKm != null ||
+          item.maxLoadKg != null ||
+          Boolean(item.ipRating?.trim()),
+      );
+      const describedText = describeModels(describable);
+      if (!describedText) return { result: { error: 'no_models' } };
+
+      return {
+        result: {
+          described: describable.map((item) => item.label),
+          sent_by_system: true,
+        },
+        describedText,
       };
     }
     case 'send_product_photos': {

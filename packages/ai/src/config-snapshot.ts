@@ -87,6 +87,9 @@ export type InventoryItem = {
   price: number | null;
   acceptsFinancing: boolean;
   specs: string;
+  rangeKm?: number | null;
+  maxLoadKg?: number | null;
+  ipRating?: string | null;
   colors: { variantId: string; color: string; quantity: number }[];
 };
 
@@ -234,6 +237,9 @@ export function toInventoryItems(
         price: product.price,
         acceptsFinancing: product.accepts_financing,
         specs,
+        rangeKm: product.range_km,
+        maxLoadKg: product.max_load_kg,
+        ipRating: product.ip_rating?.trim() || null,
         colors: variants
           .filter((variant) => variant.product_id === product.id)
           .sort((left, right) => left.color.localeCompare(right.color, 'pt-BR'))

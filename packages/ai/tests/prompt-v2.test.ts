@@ -89,7 +89,7 @@ describe('buildSystemPromptV2', () => {
       const sendLineupRule =
         '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.';
       const descriptionRule =
-        '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, exatamente como nas especificações: autonomia, carga máxima e se pode rodar na chuva. Se os números forem iguais, repita-os em cada linha. Não invente um dado que não está nas especificações.';
+        '- Para descrever ou comparar dois ou mais modelos, chame describe_models (com os modelos, ou sem argumentos para todos os em estoque). O sistema envia uma linha por modelo com os dados das especificações. Não repita esses dados nas suas mensagens: escreva só a frase de qualidade (se ainda não foi usada) e uma única pergunta.';
       const unchosenModelRule =
         '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
       const comparisonRule =
@@ -98,6 +98,8 @@ describe('buildSystemPromptV2', () => {
         '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".';
       const photosRule =
         '- Mande as fotos de um modelo (send_product_photos) quando o cliente escolher esse modelo ou pedir fotos dele, a menos que o "Estado da conversa" mostre que já foram mostradas. Não mande fotos só porque o modelo foi citado. Não reenvie fotos já mostradas, a não ser que o cliente peça.';
+      const greetedRule =
+        '- Se "Já cumprimentou o cliente" é sim, não cumprimente de novo: vá direto à resposta.';
       const promptWithoutForbiddenRule = result
         .split('\n')
         .filter((line) => !line.startsWith('- Nunca diga que o preço'))
@@ -106,12 +108,6 @@ describe('buildSystemPromptV2', () => {
         result
           .split('Cliente: como é cada um deles?\n')[1]
           ?.split('\n\nCliente:')[0] ?? '';
-      const exampleShopLines = descriptionExample
-        .split('\n')
-        .filter((line) => line.startsWith('Loja:'));
-      const modelDescriptionLines = descriptionExample
-        .split('\n')
-        .filter((line) => line.includes('faz cerca de'));
       const examplesBlock =
         result
           .split('# Exemplos de estilo\n')[1]
@@ -130,6 +126,8 @@ describe('buildSystemPromptV2', () => {
       expect(result).toContain(comparisonRule);
       expect(result).toContain(qualityRule);
       expect(result).toContain(photosRule);
+      expect(result).toContain(greetedRule);
+      expect(result).toContain('(primeira mensagem da conversa)');
       expect(result).not.toContain(
         'Quando um modelo aparecer pela primeira vez',
       );
@@ -141,11 +139,8 @@ describe('buildSystemPromptV2', () => {
       ).toBe(noDoubleQuestionRule);
       expect(hasForbiddenPricePhrase(promptWithoutForbiddenRule)).toBe(false);
       expect(descriptionExample).not.toContain('[send_lineup]');
-      expect(exampleShopLines.join('\n').match(/\?/g) ?? []).toHaveLength(1);
-      expect(modelDescriptionLines).toHaveLength(2);
-      expect(
-        modelDescriptionLines.every((line) => line.includes('{chuva')),
-      ).toBe(true);
+      expect(descriptionExample).toContain('[describe_models]');
+      expect(descriptionExample).not.toContain('faz cerca de');
       expect(examplesBlock).not.toMatch(/\d/u);
       expect(examplesBlock.toLocaleLowerCase('pt-BR')).not.toMatch(
         /mais leve|mais carga|pra cidade|pra trabalho|é bom pra/u,

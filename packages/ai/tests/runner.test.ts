@@ -3,8 +3,13 @@ import { MAX_MESSAGE_CHARS } from '../src/constants.js';
 import { AiNotAllowedError, GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
 import { hasPriceMention, mentionsTransferText } from '../src/post-process.js';
+import { describeModelLine } from '../src/model-description.js';
 import { runAgentTurn } from '../src/runner.js';
-import type { HistoryMessage, ReplySlots } from '../src/config-snapshot.js';
+import type {
+  HistoryMessage,
+  InventoryItem,
+  ReplySlots,
+} from '../src/config-snapshot.js';
 import type { ToolCall } from '../src/provider.js';
 import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
@@ -98,6 +103,49 @@ function turn(
 
 function inbound(body: string): HistoryMessage {
   return makeHistoryMessage({ body });
+}
+
+function outboundAi(body: string): HistoryMessage {
+  return makeHistoryMessage({ direction: 'out', senderKind: 'ai', body });
+}
+
+function descriptionInventory(): InventoryItem[] {
+  return [
+    {
+      ...PRODUCT,
+      productId: 'description-ztr',
+      label: 'Zenthor ZTR',
+      rangeKm: 70,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
+    },
+    {
+      ...PRODUCT,
+      productId: 'description-ztx',
+      label: 'Zenthor ZTX',
+      rangeKm: 80,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
+    },
+    {
+      ...PRODUCT,
+      productId: 'description-zws',
+      label: 'Zenthor ZWS',
+      rangeKm: 80,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
+    },
+  ];
+}
+
+function greetedHistory(message: string): HistoryMessage[] {
+  const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
+  return [
+    inbound('oi'),
+    outboundAi(welcome),
+    outboundAi('Como posso te ajudar?'),
+    inbound(message),
+  ];
 }
 
 describe('runAgentTurn', () => {
@@ -525,6 +573,7 @@ describe('runAgentTurn', () => {
     const { run } = turn(provider, {
       agentVersion: 'v2',
       env: makeEnvironment(MODEL_INVENTORY),
+      history: greetedHistory('Quais são as especificações?'),
     });
 
     const result = await run;
@@ -1059,7 +1108,7 @@ describe('runAgentTurn', () => {
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
-      history: [inbound('Quanto custa?')],
+      history: greetedHistory('Quanto custa?'),
     });
 
     const result = await run;
@@ -1070,53 +1119,132 @@ describe('runAgentTurn', () => {
     ]);
   });
 
-  it('retries grouped v2 model descriptions and sends the corrected answer', async () => {
+  it('keeps grouped model descriptions when no structured specs are available', async () => {
     const grouped =
       'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
-    const corrected =
-      'O Zenthor ZTX Pro tem autonomia de 80 km e carga de 200 kg.\nO Zenthor ZWS tem autonomia de 80 km e carga de 200 kg.';
-    const provider = new ScriptedLlmProvider([
-      v2Response([grouped]),
-      v2Response([corrected]),
-    ]);
+    const provider = new ScriptedLlmProvider([v2Response([grouped])]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
       env: makeEnvironment(MODEL_INVENTORY),
-      history: [inbound('Quais são as especificações?')],
-    });
-
-    const result = await run;
-
-    expect(result.messages).toEqual([corrected]);
-    expect(result.violations).toEqual([
-      { attempt: 1, codes: ['grouped_models'] },
-    ]);
-    expect(provider.requests[1]?.messages.at(-1)?.content).toContain(
-      'descreva cada modelo numa linha própria',
-    );
-  });
-
-  it('keeps a second grouped v2 answer without forcing a handoff', async () => {
-    const grouped =
-      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
-    const provider = new ScriptedLlmProvider([
-      v2Response([grouped]),
-      v2Response([grouped]),
-    ]);
-    const { run } = turn(provider, {
-      agentVersion: 'v2',
-      env: makeEnvironment(MODEL_INVENTORY),
-      history: [inbound('Quais são as especificações?')],
+      history: greetedHistory('Quais são as especificações?'),
     });
 
     const result = await run;
 
     expect(result.messages).toEqual([grouped]);
+    expect(provider.requests).toHaveLength(1);
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['grouped_models'] },
+    ]);
+  });
+
+  it('automatically rebuilds a grouped v2 answer without a retry or handoff', async () => {
+    const inventory = descriptionInventory();
+    const grouped =
+      'O Zenthor ZTR faz cerca de 70 km por carga e pode rodar na chuva.\nO Zenthor ZTX e o Zenthor ZWS têm autonomia de cerca de 80 km por carga, suportam até 200 kg e podem rodar na chuva (IP67).';
+    const quality =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([v2Response([grouped, quality])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      quality,
+    ]);
+    expect(provider.requests).toHaveLength(1);
     expect(result.handoff).toBeNull();
     expect(result.violations).toEqual([
       { attempt: 1, codes: ['grouped_models'] },
+    ]);
+  });
+
+  it('rebuilds grouped descriptions after a too-many-messages retry', async () => {
+    const inventory = descriptionInventory();
+    const grouped =
+      'O Zenthor ZTR faz cerca de 70 km por carga e pode rodar na chuva.\nO Zenthor ZTX e o Zenthor ZWS têm autonomia de cerca de 80 km por carga, suportam até 200 kg e podem rodar na chuva (IP67).';
+    const quality = 'Nossa qualidade é muito superior à média do mercado.';
+    const question = 'Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Entendi.',
+        'Posso ajudar.',
+        'Estou à disposição.',
+        'Me diga o que precisa.',
+      ]),
+      v2Response([grouped, quality, question]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      quality,
+      question,
+    ]);
+    expect(provider.requests).toHaveLength(2);
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['too_many_messages'] },
       { attempt: 2, codes: ['grouped_models'] },
     ]);
+  });
+
+  it('uses described tool text instead of repeating model-spec claims', async () => {
+    const inventory = descriptionInventory().map((item) => ({
+      ...item,
+      colors: item.colors.map((color) => ({ ...color, quantity: 0 })),
+    }));
+    const describedText = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ].join('\n');
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
+      ]),
+      v2Response([
+        'O Zenthor ZTX e o Zenthor ZWS têm 80 km.',
+        'Qual te interessou mais?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      describedText,
+      'Qual te interessou mais?',
+    ]);
+    expect(result.toolCalls[0]?.name).toBe('describe_models');
+    expect(provider.requests).toHaveLength(2);
+  });
+
+  it('registers describe_models only for v2', async () => {
+    const v1Provider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
+    const v2Provider = new ScriptedLlmProvider([v2Response(['Olá.'])]);
+    await turn(v1Provider).run;
+    await turn(v2Provider, { agentVersion: 'v2' }).run;
+
+    expect(
+      v1Provider.requests[0]?.tools?.map(({ name }) => name),
+    ).not.toContain('describe_models');
+    expect(v2Provider.requests[0]?.tools?.map(({ name }) => name)).toContain(
+      'describe_models',
+    );
   });
 
   it('retries a single-model specification when no model was chosen', async () => {
@@ -1130,7 +1258,7 @@ describe('runAgentTurn', () => {
     const { run } = turn(provider, {
       agentVersion: 'v2',
       env: makeEnvironment(MODEL_INVENTORY),
-      history: [inbound('Quanto custa o modelo?')],
+      history: greetedHistory('Quanto custa o modelo?'),
     });
 
     const result = await run;
@@ -1150,7 +1278,7 @@ describe('runAgentTurn', () => {
     const { run } = turn(provider, {
       agentVersion: 'v2',
       env: makeEnvironment(MODEL_INVENTORY),
-      history: [inbound('Estou olhando o ZTX. Quanto custa?')],
+      history: greetedHistory('Estou olhando o ZTX. Quanto custa?'),
     });
 
     const result = await run;
@@ -1186,7 +1314,7 @@ describe('runAgentTurn', () => {
       const { run } = turn(provider, {
         agentVersion: 'v2',
         contact,
-        history: [inbound('Quanto custa?')],
+        history: greetedHistory('Quanto custa?'),
       });
 
       const result = await run;
@@ -1252,6 +1380,99 @@ describe('runAgentTurn', () => {
     ]);
     expect(result.handoffClosingMessageIndex).toBe(1);
     expect(result.plan?.ask_slot).toBeNull();
+  });
+
+  it('removes the welcome from a reply after the conversation was greeted', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const reply = `${welcome} Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual você gostou mais?`;
+    const provider = new ScriptedLlmProvider([v2Response([reply])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      history: [
+        inbound('oi'),
+        outboundAi(welcome),
+        outboundAi('Como posso te ajudar?'),
+        inbound('Quanto custa o modelo?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual você gostou mais?',
+    ]);
+    expect(result.messages.join(' ')).not.toContain('bem-vindo');
+  });
+
+  it('adds a store welcome when the first v2 reply omitted it', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Oi, tudo bem? Aqui dá pra pagar no Pix. Você já tem algum modelo em mente?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      history: [inbound('quais as formas de pagar')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      welcome,
+      'Aqui dá pra pagar no Pix. Você já tem algum modelo em mente?',
+    ]);
+  });
+
+  it('prefixes the welcome when adding a separate message would exceed three', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Primeira resposta.',
+        'Segunda resposta.',
+        'Terceira resposta.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      history: [inbound('Quais formas de pagar?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      `${welcome} Primeira resposta.`,
+      'Segunda resposta.',
+      'Terceira resposta.',
+    ]);
+  });
+
+  it('does not add a welcome to a silent disqualification turn', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'financing',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Só compro financiado.')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('financing');
+    expect(result.messages).toEqual([]);
   });
 
   it('completes v2 qualification after the city was asked twice', async () => {
@@ -1341,7 +1562,7 @@ describe('runAgentTurn', () => {
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
-      history: [inbound('Vocês fazem entrega?')],
+      history: greetedHistory('Vocês fazem entrega?'),
     });
 
     const result = await run;
@@ -1350,7 +1571,7 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
   });
 
-  it('checks plan consistency after a soft-only retry with grouped models', async () => {
+  it('checks plan consistency after an auto-fixed grouped reply', async () => {
     const grouped =
       'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
     const handoffWithGroupedText = chatResult(
@@ -1382,27 +1603,23 @@ describe('runAgentTurn', () => {
       handoffWithGroupedText,
       v2Response([grouped], { goal_now: 'answer', faq_used: '2' }),
       v2Response([grouped], { goal_now: 'answer', faq_used: '2' }),
-      v2Response(['Entregamos em todo o estado de Goiás.'], {
-        goal_now: 'answer',
-        faq_used: '2',
-      }),
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
       env: makeEnvironment(MODEL_INVENTORY),
-      history: [inbound('Qual a garantia da moto?')],
+      history: greetedHistory('Qual a garantia da moto?'),
     });
 
     const result = await run;
 
     expect(result.handoff).toBeNull();
-    expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
+    expect(result.messages).toEqual([grouped]);
     expect(result.violations).toEqual([
       { attempt: 1, codes: ['grouped_models'] },
-      { attempt: 2, codes: ['grouped_models'] },
+      { attempt: 1, codes: ['grouped_models'] },
     ]);
-    expect(provider.requests).toHaveLength(4);
-    expect(provider.requests[3]?.messages.at(-1)?.content).toContain(
+    expect(provider.requests).toHaveLength(3);
+    expect(provider.requests[2]?.messages.at(-1)?.content).toContain(
       'Você chamou handoff com cannot_answer',
     );
   });
@@ -1437,7 +1654,7 @@ describe('runAgentTurn', () => {
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
-      history: [inbound('Quais modelos vocês têm?')],
+      history: greetedHistory('Quais modelos vocês têm?'),
     });
 
     const result = await run;
@@ -1475,7 +1692,7 @@ describe('runAgentTurn', () => {
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
-      history: [inbound('Quanto custa?')],
+      history: greetedHistory('Quanto custa?'),
     });
 
     const result = await run;

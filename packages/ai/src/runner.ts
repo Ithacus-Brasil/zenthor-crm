@@ -4,6 +4,7 @@ import type {
   ContactSnapshot,
   AgentConfig,
   HistoryMessage,
+  InventoryItem,
   ReplySlots,
 } from './config-snapshot.js';
 import type { AgentVersion } from './config.js';
@@ -27,19 +28,26 @@ import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
+  groupedModelSpecPattern,
   hasQuestion,
+  stripLeadingGreeting,
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
-import { applySlots, customerMentionedModel } from './slots.js';
+import {
+  applySlots,
+  customerMentionedModel,
+  mentionedModelIds,
+} from './slots.js';
+import { describeModels } from './model-description.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState } from './state.js';
-import type { PreviousTurn } from './state.js';
+import type { ConversationState, PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
-const softReplyViolations = new Set<ReplyViolationCode>([
+const softReplyViolations = new Set<ReplyViolationCode>(['unchosen_model']);
+const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'grouped_models',
-  'unchosen_model',
 ]);
 
 export type RecordedToolCall = {
@@ -215,7 +223,7 @@ function systemPromptForTurn({
   history: HistoryMessage[];
   previousTurns: PreviousTurn[];
   now: Date;
-}): string {
+}): { prompt: string; state: ConversationState | null } {
   if (agentVersion === 'v2') {
     const state = computeConversationState({
       history,
@@ -223,10 +231,16 @@ function systemPromptForTurn({
       contact,
       inventory,
     });
-    return buildSystemPromptV2(config, inventory, contact, state, now);
+    return {
+      prompt: buildSystemPromptV2(config, inventory, contact, state, now),
+      state,
+    };
   }
 
-  return buildSystemPrompt(config, inventory, contact, now);
+  return {
+    prompt: buildSystemPrompt(config, inventory, contact, now),
+    state: null,
+  };
 }
 
 function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
@@ -244,6 +258,96 @@ function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
           )
         : [],
     );
+}
+
+function modelSpecSentences(
+  message: string,
+  inventory: InventoryItem[],
+): { text: string; modelIds: Set<string>; isModelSpec: boolean }[] {
+  return message
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const modelIds = mentionedModelIds([text], inventory);
+      const normalized = text
+        .normalize('NFD')
+        .replace(/\p{Diacritic}/gu, '')
+        .toLocaleLowerCase('pt-BR');
+      return {
+        text,
+        modelIds,
+        isModelSpec:
+          modelIds.size >= 1 && groupedModelSpecPattern.test(normalized),
+      };
+    });
+}
+
+function applyModelDescriptions(
+  messages: string[],
+  inventory: InventoryItem[],
+  describedText?: string,
+): string[] {
+  if (describedText !== undefined) {
+    const remaining = messages.flatMap((message) => {
+      const text = modelSpecSentences(message, inventory)
+        .filter((sentence) => !sentence.isModelSpec)
+        .map((sentence) => sentence.text)
+        .join(' ');
+      return text ? [text] : [];
+    });
+    while (remaining.length > 2) remaining.shift();
+    return [describedText, ...remaining];
+  }
+
+  return messages.map((message) => {
+    const sentences = modelSpecSentences(message, inventory);
+    if (
+      !sentences.some(
+        (sentence) => sentence.isModelSpec && sentence.modelIds.size >= 2,
+      )
+    ) {
+      return message;
+    }
+
+    const modelIds = new Set(
+      sentences
+        .filter((sentence) => sentence.isModelSpec)
+        .flatMap((sentence) => [...sentence.modelIds]),
+    );
+    const description = describeModels(
+      inventory.filter((item) => modelIds.has(item.productId)),
+    );
+    if (!description) return message;
+
+    const remaining = sentences
+      .filter((sentence) => !sentence.isModelSpec)
+      .map((sentence) => sentence.text)
+      .join(' ');
+    return remaining ? `${description}\n${remaining}` : description;
+  });
+}
+
+function applyV2Welcome(
+  messages: string[],
+  greeted: boolean,
+  storeName: string,
+): string[] {
+  if (messages.length === 0) return messages;
+  const welcome = `Olá, tudo bem? Seja bem-vindo à ${storeName}!`;
+
+  if (greeted) {
+    const first = stripLeadingGreeting(messages[0]!);
+    return first ? [first, ...messages.slice(1)] : messages.slice(1);
+  }
+
+  if (messages[0]!.startsWith(welcome)) return messages;
+
+  const first = stripLeadingGreeting(messages[0]!);
+  const remaining = first ? [first, ...messages.slice(1)] : messages.slice(1);
+  return remaining.length < 3
+    ? [welcome, ...remaining]
+    : [`${welcome} ${remaining[0]}`, ...remaining.slice(1)];
 }
 
 function normalizeQuestion(value: string): string {
@@ -322,7 +426,7 @@ export async function runAgentTurn({
 }: RunAgentTurnInput): Promise<TurnResult> {
   let inventory = await env.getInventory();
   let contact = initialContact;
-  let systemPrompt = systemPromptForTurn({
+  const initialPrompt = systemPromptForTurn({
     agentVersion,
     config,
     inventory,
@@ -331,12 +435,19 @@ export async function runAgentTurn({
     previousTurns,
     now,
   });
+  let systemPrompt = initialPrompt.prompt;
+  const greeted = initialPrompt.state?.greeted ?? false;
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
     ...buildConversationMessages(history),
   ];
   const inputMessages = structuredClone(messages);
   const recordedToolCalls: RecordedToolCall[] = [];
+  const availableTools =
+    agentVersion === 'v2'
+      ? TOOL_DEFINITIONS
+      : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'describe_models');
+  let describedText: string | undefined;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
   let rounds = 0;
@@ -371,7 +482,7 @@ export async function runAgentTurn({
       result = await llm.chat(ctx, {
         model,
         messages,
-        tools: TOOL_DEFINITIONS,
+        tools: availableTools,
         toolChoice: isLastRound ? 'none' : 'auto',
         responseSchema: {
           name: 'agent_response',
@@ -413,6 +524,9 @@ export async function runAgentTurn({
           arguments: parseArguments(toolCall.arguments),
           result: execution.result,
         });
+        if (execution.describedText !== undefined) {
+          describedText = execution.describedText;
+        }
         if (execution.contact) contact = execution.contact;
         if (execution.handoff) handoff = execution.handoff;
         if (execution.refreshInventory) {
@@ -432,7 +546,7 @@ export async function runAgentTurn({
         history,
         previousTurns,
         now,
-      });
+      }).prompt;
       messages[0] = { role: 'system', content: systemPrompt };
       continue;
     }
@@ -485,12 +599,20 @@ export async function runAgentTurn({
         ),
     });
     const hardViolations = checked.violations.filter(
-      (code) => !softReplyViolations.has(code),
+      (code) =>
+        !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
     );
+    const retryViolations = checked.violations.filter(
+      (code) => !autoFixedReplyViolations.has(code),
+    );
+    const autoFixedMessages =
+      agentVersion === 'v2'
+        ? applyModelDescriptions(checked.messages, inventory, describedText)
+        : checked.messages;
     finalCheck = checked;
     if (
       hardViolations.length === 0 &&
-      (checked.violations.length === 0 || replyAttempt >= 1 || isLastRound)
+      (retryViolations.length === 0 || replyAttempt >= 1 || isLastRound)
     ) {
       if (checked.violations.length > 0) {
         violations.push({
@@ -498,7 +620,7 @@ export async function runAgentTurn({
           codes: checked.violations,
         });
       }
-      finalMessages = checked.messages;
+      finalMessages = autoFixedMessages;
       const planCorrection =
         agentVersion === 'v2' && !planRetried && !isLastRound
           ? planConsistencyCorrection(
@@ -549,7 +671,7 @@ export async function runAgentTurn({
       };
       messages.push({
         role: 'user',
-        content: `Reescreva a resposta corrigindo: ${checked.violations
+        content: `Reescreva a resposta corrigindo: ${retryViolations
           .map((code) => corrections[code])
           .join('; ')}. Responda no mesmo formato JSON.`,
       });
@@ -670,13 +792,20 @@ export async function runAgentTurn({
     handoff = { ...handoff, qualificationComplete: contactQualified };
   }
 
-  let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
     if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
     else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
       finalMessages = finalMessages.filter((message) => !hasQuestion(message));
     }
+  }
+
+  if (agentVersion === 'v2') {
+    finalMessages = applyV2Welcome(finalMessages, greeted, config.store.name);
+  }
+
+  let handoffClosingMessageIndex: number | null = null;
+  if (handoff) {
     const closingMessage = handoffClosingMessage(
       handoff.reason,
       storeIsOpen(config, now),
