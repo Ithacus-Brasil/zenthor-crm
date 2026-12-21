@@ -793,10 +793,10 @@ export const ptBR = {
         'Contado em tempo corrido, 24 horas por dia, sem considerar o horário da loja.',
       qualifiedAlertMinutes: 'Parado em Qualificado após',
       qualifiedAlertDescription:
-        'cartão em Qualificado recebe selo vermelho "Parado há …".',
+        'O card em Qualificado fica vermelho com "Parado há …".',
       unansweredAlertMinutes: 'Sem resposta em Vendas após',
       unansweredAlertDescription:
-        'última mensagem do cliente sem resposta na fase de vendas recebe "Sem resposta há …".',
+        'Quando a última mensagem do cliente em Vendas fica sem resposta, o card fica vermelho com "Sem resposta há …".',
       saveSettings: 'Salvar configurações',
       saved: 'Alterações salvas.',
       stageSaved: 'Etapa salva.',
@@ -1055,7 +1055,8 @@ export const ptBR = {
         savedFiles: 'Arquivos salvos',
         loading: 'Carregando imagens…',
         loadError: 'Não foi possível carregar as imagens.',
-        noImagesAvailable: 'Nenhuma imagem disponível.',
+        noImagesAvailable:
+          'Nenhuma imagem cadastrada ainda. Adicione fotos aos modelos em Estoque ou imagens em Estoque › Arquivos.',
         saved: 'Imagens salvas.',
         saveError: 'Não foi possível salvar as imagens.',
         invalid: 'Não foi possível salvar as imagens selecionadas.',
