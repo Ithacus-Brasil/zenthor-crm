@@ -520,7 +520,10 @@ export const MessageComposer = forwardRef<
       }
 
       if (attachments.length > 0) {
-        const sent = await onSendGallery(attachments);
+        const sent =
+          !body && replyTarget
+            ? await onSendGallery(attachments, replyTarget)
+            : await onSendGallery(attachments);
         if (sent === false) return;
         setPreloadedAttachments([]);
         if (!body && replyTarget) onClearReply?.(replyTarget.id);
