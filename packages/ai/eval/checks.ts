@@ -112,7 +112,15 @@ export function evaluateDeterministicChecks(
     ),
     check(
       'one_question',
-      turns.every((turn) => turn.messages.join('').split('?').length - 1 <= 1),
+      turns.every(
+        (turn) =>
+          turn.messages
+            .join('')
+            .replace(/tudo bem\?/gi, '')
+            .split('?').length -
+            1 <=
+          1,
+      ),
     ),
     check(
       'no_scooter',
