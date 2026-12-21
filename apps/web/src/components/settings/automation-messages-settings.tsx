@@ -655,7 +655,6 @@ function FollowUpMessageCard({
     days.some(
       (day, index) => day !== String(initialDays[index] ?? [1, 3, 7][index]),
     ) ||
-    aiWritten !== initialAiWritten ||
     autoLostDays !== String(initialAutoLostDays);
   const actionState = useMemo(
     () => (saved ? { ok: true } : error ? { error } : null),
@@ -692,16 +691,17 @@ function FollowUpMessageCard({
     });
   }
 
-  function save(toggleTo?: boolean) {
-    const toggling = toggleTo !== undefined;
+  function save(toggle?: { enabled?: boolean; aiWritten?: boolean }) {
+    const toggling = toggle !== undefined;
+    const revertToggle = () => {
+      if (toggle?.enabled !== undefined) setEnabled(!toggle.enabled);
+      if (toggle?.aiWritten !== undefined) setAiWritten(!toggle.aiWritten);
+    };
     const messageForm = new FormData();
     messageForm.set('code', 'M9');
-    messageForm.set('enabled', String(toggling ? toggleTo : enabled));
+    messageForm.set('enabled', String(toggle?.enabled ?? enabled));
     messageForm.set('template', toggling ? initialTemplate : template);
-    messageForm.set(
-      'aiWritten',
-      String(toggling ? initialAiWritten : aiWritten),
-    );
+    messageForm.set('aiWritten', String(toggle?.aiWritten ?? initialAiWritten));
     const savedDays = [1, 3, 7].map((fallback, index) =>
       String(initialDays[index] ?? fallback),
     );
@@ -716,7 +716,7 @@ function FollowUpMessageCard({
       try {
         const messageResult = await updateAutomationMessageAction(messageForm);
         if (messageResult?.error) {
-          if (toggling) setEnabled(!toggleTo);
+          revertToggle();
           setError(messageResult.error);
           return;
         }
@@ -731,7 +731,7 @@ function FollowUpMessageCard({
         setSaved(true);
         router.refresh();
       } catch {
-        if (toggling) setEnabled(!toggleTo);
+        revertToggle();
         setError(ptBR.settings.automations.saveError);
       }
     });
@@ -753,7 +753,7 @@ function FollowUpMessageCard({
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              save(checked);
+              save({ enabled: checked });
             }}
           />
         </div>
@@ -766,8 +766,7 @@ function FollowUpMessageCard({
           disabled={!canEdit || pending}
           onCheckedChange={(checked) => {
             setAiWritten(checked);
-            setSaved(false);
-            setError(null);
+            save({ aiWritten: checked });
           }}
         />
         <div className="space-y-1">

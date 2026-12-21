@@ -151,7 +151,7 @@ describe('AutomationMessagesSettings', () => {
     expect(mocks.refresh).toHaveBeenCalledOnce();
   });
 
-  it('saves the M9 AI-writing switch through the existing dirty footer', async () => {
+  it('saves the M9 AI-writing switch on click with the saved template', async () => {
     mocks.updateMessage.mockResolvedValue({ ok: true });
     mocks.updateFollowUp.mockResolvedValue({ ok: true });
     render(<AutomationMessagesSettings {...data} />);
@@ -166,21 +166,41 @@ describe('AutomationMessagesSettings', () => {
         'Ligado: a IA escreve cada follow-up a partir da conversa. Se não conseguir, a tarefa usa o texto abaixo.',
       ),
     ).not.toBeNull();
-    fireEvent.click(
-      within(card).getByRole('switch', {
-        name: 'Follow-up escrito pela IA',
-      }),
+    fireEvent.change(
+      document.getElementById('automation-M9-template') as HTMLTextAreaElement,
+      { target: { value: 'Rascunho não salvo' } },
     );
     await act(async () => {
-      fireEvent.click(within(card).getByRole('button', { name: 'Salvar' }));
+      fireEvent.click(
+        within(card).getByRole('switch', {
+          name: 'Follow-up escrito pela IA',
+        }),
+      );
       await Promise.resolve();
     });
 
     const formData = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
     expect(formData.get('code')).toBe('M9');
     expect(formData.get('aiWritten')).toBe('true');
-    expect(mocks.updateFollowUp).toHaveBeenCalledOnce();
+    expect(formData.get('enabled')).toBe(String(data.m9.enabled));
+    expect(formData.get('template')).toBe(data.m9.template);
+    expect(mocks.updateFollowUp).not.toHaveBeenCalled();
     expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reverts the M9 AI-writing switch when saving fails', async () => {
+    mocks.updateMessage.mockResolvedValue({ error: 'Falhou' });
+    render(<AutomationMessagesSettings {...data} />);
+    const toggle = screen.getByRole('switch', {
+      name: 'Follow-up escrito pela IA',
+    });
+
+    await act(async () => {
+      fireEvent.click(toggle);
+      await Promise.resolve();
+    });
+
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
   });
 
   it('shows an editable global switch only to settings editors', () => {
