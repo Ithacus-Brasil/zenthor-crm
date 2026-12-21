@@ -136,4 +136,6 @@ Admins can permanently delete contacts with APAGAR confirmation; unreverted sale
 
 Seller-authored product differentiators are stored separately from catalog copies and supplied to the AI only for models in its available-inventory context.
 
+M9 can opt into AI-written follow-up drafts from the sales conversation; template fallback and seller-edited task text are preserved.
+
 Admins can import uCars CSV contacts after WhatsApp history sync; matching handles Brazilian phone variants with or without the mobile ninth digit.

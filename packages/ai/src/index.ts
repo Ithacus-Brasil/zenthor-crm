@@ -2,6 +2,7 @@ export * from './config.js';
 export * from './config-snapshot.js';
 export * from './constants.js';
 export * from './fake-provider.js';
+export * from './follow-up.js';
 export * from './guard.js';
 export * from './guarded-llm.js';
 export * from './handoff.js';

@@ -4,6 +4,7 @@ import { handleMediaDownload } from './media-download.js';
 import { handleMediaPurge } from './media-purge.js';
 import { handleMessageEdit } from './message-edit.js';
 import { handleAiReply } from './ai-reply.js';
+import { createFollowUpDraftHandler } from './follow-up-draft.js';
 
 const backInStockPayloadSchema = z.object({
   variant_id: z.string().uuid(),
@@ -31,5 +32,6 @@ export const handlers: Record<string, JobHandler> = {
   'media.purge': handleMediaPurge,
   'message.edit': handleMessageEdit,
   'ai.reply': handleAiReply,
+  'ai.follow_up_draft': createFollowUpDraftHandler(),
   'inventory.back_in_stock': handleBackInStock,
 };

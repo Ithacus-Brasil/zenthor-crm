@@ -16,6 +16,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   updateMessage: vi.fn(),
+  updateFollowUp: vi.fn(),
   updateGlobal: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -27,6 +28,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/(app)/ajustes/automation-messages-actions', () => ({
   updateAutomationMessageAction: mocks.updateMessage,
   updateAutomationsEnabledAction: mocks.updateGlobal,
+  updateFollowUpSettingsAction: mocks.updateFollowUp,
 }));
 
 afterEach(() => {
@@ -57,6 +59,7 @@ const data: AutomationMessageSettingsData = {
     enabled: true,
     template: 'Olá, {name}! Ficou alguma dúvida sobre {model}?',
     days: [1, 3, 7],
+    aiWritten: false,
   },
   m10: {
     enabled: true,
@@ -146,6 +149,58 @@ describe('AutomationMessagesSettings', () => {
     expect(formData.get('code')).toBe('M5');
     expect(formData.get('at')).toBe('08:00');
     expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('saves the M9 AI-writing switch on click with the saved template', async () => {
+    mocks.updateMessage.mockResolvedValue({ ok: true });
+    mocks.updateFollowUp.mockResolvedValue({ ok: true });
+    render(<AutomationMessagesSettings {...data} />);
+    const heading = screen.getByRole('heading', {
+      name: 'Follow-up de negociação',
+    });
+    const card = heading.parentElement?.parentElement;
+    if (!card) throw new Error('Follow-up settings card was not rendered.');
+
+    expect(
+      within(card).getByText(
+        'Ligado: a IA escreve cada follow-up a partir da conversa. Se não conseguir, a tarefa usa o texto abaixo.',
+      ),
+    ).not.toBeNull();
+    fireEvent.change(
+      document.getElementById('automation-M9-template') as HTMLTextAreaElement,
+      { target: { value: 'Rascunho não salvo' } },
+    );
+    await act(async () => {
+      fireEvent.click(
+        within(card).getByRole('switch', {
+          name: 'Follow-up escrito pela IA',
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    const formData = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
+    expect(formData.get('code')).toBe('M9');
+    expect(formData.get('aiWritten')).toBe('true');
+    expect(formData.get('enabled')).toBe(String(data.m9.enabled));
+    expect(formData.get('template')).toBe(data.m9.template);
+    expect(mocks.updateFollowUp).not.toHaveBeenCalled();
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reverts the M9 AI-writing switch when saving fails', async () => {
+    mocks.updateMessage.mockResolvedValue({ error: 'Falhou' });
+    render(<AutomationMessagesSettings {...data} />);
+    const toggle = screen.getByRole('switch', {
+      name: 'Follow-up escrito pela IA',
+    });
+
+    await act(async () => {
+      fireEvent.click(toggle);
+      await Promise.resolve();
+    });
+
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
   });
 
   it('shows an editable global switch only to settings editors', () => {

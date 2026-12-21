@@ -59,6 +59,9 @@ const automationMessageSchema = z.discriminatedUnion('code', [
       day1: cadenceDaySchema,
       day2: cadenceDaySchema,
       day3: cadenceDaySchema,
+      aiWritten: z
+        .enum(['true', 'false'])
+        .transform((value) => value === 'true'),
     })
     .refine(({ day1, day2, day3 }) => day1 < day2 && day2 < day3, {
       message: ptBR.settings.automations.invalidCadenceDays,
@@ -90,6 +93,7 @@ export async function updateAutomationMessageAction(
             day1: getFormString(formData, 'day1'),
             day2: getFormString(formData, 'day2'),
             day3: getFormString(formData, 'day3'),
+            aiWritten: getFormString(formData, 'aiWritten'),
           }
         : {}),
   };
@@ -106,6 +110,9 @@ export async function updateAutomationMessageAction(
       return { error: ptBR.settings.automations.saveError };
     }
     if (code === 'M9') {
+      if (!['true', 'false'].includes(getFormString(formData, 'aiWritten'))) {
+        return { error: ptBR.settings.automations.saveError };
+      }
       return { error: ptBR.settings.automations.invalidCadenceDays };
     }
     return {
@@ -155,6 +162,24 @@ export async function updateAutomationMessageAction(
           ? ptBR.settings.automations.noTemplatePermission
           : ptBR.settings.automations.saveError,
     };
+  }
+
+  if (parsed.data.code === 'M9') {
+    const { error: aiWrittenError } = await supabase.rpc(
+      'set_automation_ai_written',
+      {
+        p_code: 'M9',
+        p_enabled: parsed.data.aiWritten,
+      },
+    );
+    if (aiWrittenError) {
+      return {
+        error:
+          aiWrittenError.code === '42501'
+            ? ptBR.settings.automations.noTemplatePermission
+            : ptBR.settings.automations.saveError,
+      };
+    }
   }
 
   revalidatePath(settingsPath);
