@@ -67,6 +67,12 @@ function sortStages(stages: PipelineStage[]) {
 function allowedStages(key: RuleKey, stages: PipelineStage[]) {
   const phase =
     key === 'new_contact' || key === 'ai_start' ? 'presales' : 'sales';
+  const qualifiedStagePosition =
+    phase === 'presales'
+      ? stages.find(
+          (stage) => stage.active && stage.system_kind === 'qualified',
+        )?.position
+      : undefined;
   return sortStages(
     stages.filter(
       (stage) =>
@@ -74,7 +80,9 @@ function allowedStages(key: RuleKey, stages: PipelineStage[]) {
         stage.phase === phase &&
         (phase === 'presales'
           ? stage.system_kind !== 'qualified' &&
-            stage.system_kind !== 'disqualified'
+            stage.system_kind !== 'disqualified' &&
+            (qualifiedStagePosition === undefined ||
+              stage.position < qualifiedStagePosition)
           : stage.system_kind !== 'won' && stage.system_kind !== 'lost'),
     ),
   );

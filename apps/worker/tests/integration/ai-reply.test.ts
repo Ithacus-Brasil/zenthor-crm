@@ -926,9 +926,9 @@ describe('ai.reply worker integration', () => {
 
     try {
       const { rows: positions } = await pool.query<{ next_position: number }>(
-        `select coalesce(max(position), 0) + 1 as next_position
+        `select position - 1 as next_position
          from public.pipeline_stages
-         where phase = 'presales'`,
+         where active and system_kind = 'qualified'`,
       );
       const nextPosition = positions[0]?.next_position ?? 1;
       await pool.query(
@@ -943,7 +943,7 @@ describe('ai.reply worker integration', () => {
           nextPosition,
           aiStartStageId,
           `${testPrefix} ai-start`,
-          nextPosition + 1,
+          nextPosition,
         ],
       );
       await pool.query(

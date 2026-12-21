@@ -26,7 +26,16 @@ vi.mock('@/app/(app)/ajustes/pipeline-actions', () => ({
   saveStageMoveRuleAction,
 }));
 
-const stages = [
+type StageFixture = {
+  id: string;
+  name: string;
+  phase: 'presales' | 'sales';
+  position: number;
+  system_kind: string | null;
+  active: boolean;
+};
+
+const stages: StageFixture[] = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     name: 'Novo lead',
@@ -118,12 +127,15 @@ const rules = [
   'visit_cancelled',
 ].map((rule_key) => ({ rule_key, stage_id: null }));
 
-function renderRules(canEditSettings = true) {
+function renderRules(
+  canEditSettings = true,
+  stageRows: StageFixture[] = stages,
+) {
   return render(
     <StageMoveRules
       canEditSettings={canEditSettings}
       rules={rules}
-      stages={stages}
+      stages={stageRows}
     />,
   );
 }
@@ -215,5 +227,32 @@ describe('StageMoveRules', () => {
         name: ptBR.settings.pipeline.automaticMoves.rows.aiStart,
       }),
     ).toHaveProperty('disabled', true);
+  });
+
+  it('filters presales stages positioned after the qualified stage', async () => {
+    const user = userEvent.setup();
+    const laterStage = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      name: 'Etapa posterior',
+      phase: 'presales' as const,
+      position: 5,
+      system_kind: null,
+      active: true,
+    };
+    renderRules(true, [...stages, laterStage]);
+
+    for (const label of [
+      ptBR.settings.pipeline.automaticMoves.rows.newContact,
+      ptBR.settings.pipeline.automaticMoves.rows.aiStart,
+    ]) {
+      await user.click(screen.getByRole('combobox', { name: label }));
+      expect(
+        await screen.findByRole('option', { name: 'Novo lead' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('option', { name: laterStage.name }),
+      ).toBeNull();
+      await user.keyboard('{Escape}');
+    }
   });
 });
