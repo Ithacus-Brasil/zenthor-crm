@@ -1669,6 +1669,7 @@ export function ConversationThread({
         conversationId={conversation.id}
         disabled={composerDisabled}
         initialDraft={taskDraft?.body ?? assistedDraft}
+        initialAttachments={taskDraft?.attachments}
         onClearReply={onClearReply}
         onCompleteTask={onCompleteTask}
         onDiscardTask={onDiscardTask}

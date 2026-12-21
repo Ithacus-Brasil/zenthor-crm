@@ -247,3 +247,66 @@ export async function updateAutomationsEnabledAction(
   revalidatePath(settingsPath);
   return { ok: true };
 }
+
+const automationMessageImageSchema = z
+  .object({
+    code: z.enum(['M5', 'M7', 'M8', 'M9', 'M10', 'M11']),
+    items: z
+      .array(
+        z.discriminatedUnion('kind', [
+          z
+            .object({
+              kind: z.literal('product_media'),
+              id: z.string().uuid(),
+            })
+            .strict(),
+          z
+            .object({
+              kind: z.literal('saved_file'),
+              id: z.string().uuid(),
+            })
+            .strict(),
+        ]),
+      )
+      .max(5),
+  })
+  .strict();
+
+export async function setAutomationMessageImagesAction(
+  code: unknown,
+  items: unknown,
+): Promise<SettingsActionState> {
+  const user = await getCurrentUser();
+  if (!user.permissions.includes('templates.edit')) {
+    return { error: ptBR.settings.automations.noTemplatePermission };
+  }
+
+  const parsed = automationMessageImageSchema.safeParse({ code, items });
+  if (!parsed.success) {
+    return { error: ptBR.settings.automations.images.invalid };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_automation_message_media', {
+    p_code: parsed.data.code,
+    p_items: parsed.data.items.map((item) =>
+      item.kind === 'product_media'
+        ? { source_media_id: item.id }
+        : { saved_file_id: item.id },
+    ),
+  });
+
+  if (error) {
+    return {
+      error:
+        error.code === '42501'
+          ? ptBR.settings.automations.noTemplatePermission
+          : error.code === '22023'
+            ? ptBR.settings.automations.images.invalid
+            : ptBR.settings.automations.images.saveError,
+    };
+  }
+
+  revalidatePath(settingsPath);
+  return { ok: true };
+}

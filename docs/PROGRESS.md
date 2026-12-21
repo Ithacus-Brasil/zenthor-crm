@@ -153,3 +153,5 @@ Dashboard metrics now include qualification rate and seller response time after 
 Admins can manage payment methods and their labels and rules; sales keep historical keys, while AI prompts and contact history use catalog labels.
 
 Automatic stage destinations are owner-configurable per rule in Ajustes › Pipeline; inactive or invalid selections fall back to the existing active system stages, while fixed outcome transitions remain unchanged.
+
+Automatic messages can use ordered product and saved-file images; M5 queues them after its text, while task drafts preload M7–M11 images for seller review before sending.

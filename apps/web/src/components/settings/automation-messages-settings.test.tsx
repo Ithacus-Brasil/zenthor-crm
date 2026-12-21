@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   updateMessage: vi.fn(),
   updateFollowUp: vi.fn(),
   updateGlobal: vi.fn(),
+  setImages: vi.fn().mockResolvedValue({ ok: true }),
+  loadGallery: vi.fn().mockResolvedValue([]),
+  loadSavedFiles: vi.fn().mockResolvedValue([]),
   refresh: vi.fn(),
 }));
 
@@ -29,6 +32,15 @@ vi.mock('@/app/(app)/ajustes/automation-messages-actions', () => ({
   updateAutomationMessageAction: mocks.updateMessage,
   updateAutomationsEnabledAction: mocks.updateGlobal,
   updateFollowUpSettingsAction: mocks.updateFollowUp,
+  setAutomationMessageImagesAction: mocks.setImages,
+}));
+
+vi.mock('@/app/(app)/conversas/gallery-actions', () => ({
+  loadConversationGalleryAction: mocks.loadGallery,
+}));
+
+vi.mock('@/app/(app)/estoque/saved-files-actions', () => ({
+  loadConversationSavedFilesAction: mocks.loadSavedFiles,
 }));
 
 afterEach(() => {
@@ -49,6 +61,14 @@ const data: AutomationMessageSettingsData = {
   globalEnabled: true,
   canEditGlobal: false,
   canEditTemplates: true,
+  automationImages: {
+    M5: [],
+    M7: [],
+    M8: [],
+    M9: [],
+    M10: [],
+    M11: [],
+  },
   storeName: 'Loja Centro',
   m5: {
     enabled: true,
@@ -83,6 +103,21 @@ const data: AutomationMessageSettingsData = {
 };
 
 describe('AutomationMessagesSettings', () => {
+  it('renders image controls for each supported automation message', () => {
+    render(<AutomationMessagesSettings {...data} />);
+
+    expect(screen.getAllByText('Imagens (até 5)')).toHaveLength(6);
+    expect(
+      screen.getAllByText('Nenhuma imagem. As imagens vão junto com o texto.'),
+    ).toHaveLength(6);
+    expect(screen.getByText('Enviadas logo depois do texto.')).not.toBeNull();
+    expect(
+      screen.getAllByText(
+        'Já vêm anexadas na tarefa; o vendedor revisa antes de enviar.',
+      ),
+    ).toHaveLength(5);
+  });
+
   it('previews sample values and exposes the global switch as read-only', () => {
     const { container } = render(<AutomationMessagesSettings {...data} />);
 

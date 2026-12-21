@@ -104,6 +104,7 @@ declare
   item_count integer;
   item_id uuid;
   item_id_text text;
+  item_key_count integer;
   source_media_ids uuid[] := array[]::uuid[];
   saved_file_ids uuid[] := array[]::uuid[];
 begin
@@ -147,9 +148,16 @@ begin
       as element(value, ordinality)
     order by element.ordinality
   loop
-    if pg_catalog.jsonb_typeof(item.value) <> 'object'
-      or pg_catalog.jsonb_object_length(item.value) <> 1
-    then
+    if pg_catalog.jsonb_typeof(item.value) <> 'object' then
+      raise exception using
+        errcode = '22023',
+        message = 'invalid_automation_image';
+    end if;
+
+    select count(*)::integer
+    into item_key_count
+    from pg_catalog.jsonb_object_keys(item.value);
+    if item_key_count <> 1 then
       raise exception using
         errcode = '22023',
         message = 'invalid_automation_image';

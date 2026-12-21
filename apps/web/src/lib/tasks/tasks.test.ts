@@ -13,7 +13,26 @@ import {
   indexNextScheduledVisitTimes,
   groupBackInStockTasks,
   recoveryLostDate,
+  taskAutomationImageCode,
 } from './tasks';
+
+describe('task automation images', () => {
+  it.each([
+    { origin: 'post_visit', code: 'M7' },
+    { origin: 'no_show', code: 'M8' },
+    { origin: 'cadence', code: 'M9' },
+    { origin: 'recovery', code: 'M10' },
+    { origin: 'back_in_stock', code: 'M11' },
+  ] as const)('maps $origin to $code', ({ origin, code }) => {
+    expect(taskAutomationImageCode(origin)).toBe(code);
+  });
+
+  it('does not add images for other task origins', () => {
+    expect(taskAutomationImageCode('manual')).toBeNull();
+    expect(taskAutomationImageCode('reschedule')).toBeNull();
+    expect(taskAutomationImageCode(null)).toBeNull();
+  });
+});
 
 describe('task message visit time', () => {
   it('formats the next visit time in São Paulo and leaves it unresolved when absent', () => {

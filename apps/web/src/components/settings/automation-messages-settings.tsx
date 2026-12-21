@@ -29,6 +29,11 @@ import { SettingsActionMessage } from '@/components/settings/settings-action-mes
 import { SettingsLabel } from '@/components/settings/settings-label';
 import { PageHeader } from '@/components/app/page-header';
 import {
+  AutomationImagesField,
+  type AutomationImage,
+  type AutomationMessageImageCode,
+} from '@/components/settings/automation-images-field';
+import {
   updateAutomationMessageAction,
   updateAutomationsEnabledAction,
   updateFollowUpSettingsAction,
@@ -40,6 +45,7 @@ export type AutomationMessageSettingsData = {
   globalEnabled: boolean;
   canEditGlobal: boolean;
   canEditTemplates: boolean;
+  automationImages: Record<AutomationMessageImageCode, AutomationImage[]>;
   storeName: string;
   m5: { enabled: boolean; template: string; at: string };
   m7: { enabled: boolean; template: string; at: string };
@@ -58,6 +64,7 @@ export type AutomationMessageSettingsData = {
 type MessageCardProps = {
   code: 'M5';
   canEdit: boolean;
+  images: readonly AutomationImage[];
   enabled: boolean;
   template: string;
   timing: string;
@@ -204,6 +211,7 @@ function AutosaveStatus({
 function MessageCard({
   code,
   canEdit,
+  images,
   enabled: initialEnabled,
   template: initialTemplate,
   timing: initialTiming,
@@ -424,6 +432,8 @@ function MessageCard({
 
       <InfoStrip>{ptBR.settings.automations.m5Info}</InfoStrip>
 
+      <AutomationImagesField canEdit={canEdit} code={code} images={images} />
+
       <AutosaveStatus
         canEdit={canEdit}
         dirty={dirty}
@@ -442,6 +452,7 @@ type SuggestedMessageCardProps = {
   template: string;
   at?: string;
   canEdit: boolean;
+  images: readonly AutomationImage[];
   storeName: string;
 };
 
@@ -451,6 +462,7 @@ function SuggestedMessageCard({
   template: initialTemplate,
   at: initialAt,
   canEdit,
+  images,
   storeName,
 }: SuggestedMessageCardProps) {
   const router = useRouter();
@@ -698,6 +710,8 @@ function SuggestedMessageCard({
 
       <InfoStrip>{helper}</InfoStrip>
 
+      <AutomationImagesField canEdit={canEdit} code={code} images={images} />
+
       {!canEdit ? (
         <p className="text-size-label text-texto2" role="status">
           {ptBR.settings.automations.readOnly}
@@ -717,6 +731,7 @@ function SuggestedMessageCard({
 
 type FollowUpMessageCardProps = {
   canEdit: boolean;
+  images: readonly AutomationImage[];
   days: number[];
   enabled: boolean;
   template: string;
@@ -727,6 +742,7 @@ type FollowUpMessageCardProps = {
 
 function FollowUpMessageCard({
   canEdit,
+  images,
   days: initialDays,
   enabled: initialEnabled,
   template: initialTemplate,
@@ -1035,6 +1051,8 @@ function FollowUpMessageCard({
 
       <InfoStrip>{ptBR.settings.automations.m9Info}</InfoStrip>
 
+      <AutomationImagesField canEdit={canEdit} code="M9" images={images} />
+
       {!canEdit ? (
         <p className="text-size-label text-texto2" role="status">
           {ptBR.settings.automations.readOnly}
@@ -1056,6 +1074,7 @@ export function AutomationMessagesSettings({
   globalEnabled: initialGlobalEnabled,
   canEditGlobal,
   canEditTemplates,
+  automationImages,
   storeName,
   m5,
   m7,
@@ -1161,6 +1180,7 @@ export function AutomationMessagesSettings({
       <MessageCard
         code="M5"
         canEdit={canEditTemplates}
+        images={automationImages.M5}
         enabled={m5.enabled}
         storeName={storeName}
         template={m5.template}
@@ -1179,6 +1199,7 @@ export function AutomationMessagesSettings({
             canEdit={canEditTemplates}
             code="M7"
             enabled={m7.enabled}
+            images={automationImages.M7}
             storeName={storeName}
             template={m7.template}
           />
@@ -1186,6 +1207,7 @@ export function AutomationMessagesSettings({
             canEdit={canEditTemplates}
             code="M8"
             enabled={m8.enabled}
+            images={automationImages.M8}
             storeName={storeName}
             template={m8.template}
           />
@@ -1195,6 +1217,7 @@ export function AutomationMessagesSettings({
             canEdit={canEditTemplates}
             days={m9.days}
             enabled={m9.enabled}
+            images={automationImages.M9}
             storeName={storeName}
             template={m9.template}
           />
@@ -1203,6 +1226,7 @@ export function AutomationMessagesSettings({
             canEdit={canEditTemplates}
             code="M10"
             enabled={m10.enabled}
+            images={automationImages.M10}
             storeName={storeName}
             template={m10.template}
           />
@@ -1210,6 +1234,7 @@ export function AutomationMessagesSettings({
             canEdit={canEditTemplates}
             code="M11"
             enabled={m11.enabled}
+            images={automationImages.M11}
             storeName={storeName}
             template={m11.template}
           />

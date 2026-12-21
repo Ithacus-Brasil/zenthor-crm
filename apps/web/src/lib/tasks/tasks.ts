@@ -15,6 +15,27 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 type TaskType = Database['public']['Enums']['task_type'];
 type TaskOrigin = Database['public']['Enums']['task_origin'];
 
+export type TaskAutomationImageCode = 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
+
+export function taskAutomationImageCode(
+  origin: TaskOrigin | null | undefined,
+): TaskAutomationImageCode | null {
+  switch (origin) {
+    case 'post_visit':
+      return 'M7';
+    case 'no_show':
+      return 'M8';
+    case 'cadence':
+      return 'M9';
+    case 'recovery':
+      return 'M10';
+    case 'back_in_stock':
+      return 'M11';
+    default:
+      return null;
+  }
+}
+
 export type TaskSection = 'overdue' | 'today' | 'upcoming';
 
 export type TaskCounters = {
