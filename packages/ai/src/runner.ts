@@ -484,8 +484,20 @@ export async function runAgentTurn({
           customerMentionedModel(item, customerTexts, inventory),
         ),
     });
+    const hardViolations = checked.violations.filter(
+      (code) => !softReplyViolations.has(code),
+    );
     finalCheck = checked;
-    if (checked.violations.length === 0) {
+    if (
+      hardViolations.length === 0 &&
+      (checked.violations.length === 0 || replyAttempt >= 1 || isLastRound)
+    ) {
+      if (checked.violations.length > 0) {
+        violations.push({
+          attempt: Math.min(replyAttempt + 1, 2) as 1 | 2,
+          codes: checked.violations,
+        });
+      }
       finalMessages = checked.messages;
       const planCorrection =
         agentVersion === 'v2' && !planRetried && !isLastRound
@@ -544,15 +556,10 @@ export async function runAgentTurn({
       continue;
     }
 
-    const hardViolations = checked.violations.filter(
-      (code) => !softReplyViolations.has(code),
-    );
-    if (hardViolations.length === 0) {
-      finalMessages = checked.messages.slice(0, 3);
-      break;
-    }
-
-    if (hardViolations.every((code) => code === 'price')) {
+    if (
+      hardViolations.length > 0 &&
+      hardViolations.every((code) => code === 'price')
+    ) {
       finalMessages = checked.messages.slice(0, 3);
       priceFallback = true;
     } else {

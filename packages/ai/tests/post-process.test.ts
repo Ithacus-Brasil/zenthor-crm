@@ -5,6 +5,7 @@ import {
   hasQuestion,
   mentionsTransferText,
 } from '../src/post-process.js';
+import { mentionedModelIds } from '../src/slots.js';
 import { MODEL_INVENTORY } from './fixtures.js';
 
 function check(
@@ -125,6 +126,55 @@ describe('checkReply', () => {
 
     expect(descriptions.violations).not.toContain('grouped_models');
     expect(list.violations).not.toContain('grouped_models');
+  });
+
+  it('does not count a model name as its shorter prefix', () => {
+    const shortZtxProduct = {
+      ...MODEL_INVENTORY[0]!,
+      productId: 'product-ztx-short',
+      label: 'Zenthor ZTX',
+    };
+    const inventory = [shortZtxProduct, MODEL_INVENTORY[0]!];
+    const singleModelSentence = 'O Zenthor ZTX Pro faz 80 km.';
+    const groupedSentence = 'O ZTX e o ZTX Pro têm 80 km.';
+
+    expect(mentionedModelIds([singleModelSentence], inventory)).toEqual(
+      new Set([MODEL_INVENTORY[0]!.productId]),
+    );
+    expect(
+      check([singleModelSentence], { inventory }).violations,
+    ).not.toContain('grouped_models');
+    expect(mentionedModelIds([groupedSentence], inventory)).toEqual(
+      new Set([MODEL_INVENTORY[0]!.productId, shortZtxProduct.productId]),
+    );
+    expect(check([groupedSentence], { inventory }).violations).toContain(
+      'grouped_models',
+    );
+  });
+
+  it('keeps a model phrase that overlaps another model first token', () => {
+    const ztxPro = MODEL_INVENTORY[0]!;
+    const pro2000 = {
+      ...ztxPro,
+      productId: 'product-pro-2000',
+      label: 'Zenthor Pro 2000',
+    };
+    const ztxMax = {
+      ...ztxPro,
+      productId: 'product-ztx-max',
+      label: 'Zenthor ZTX Max',
+    };
+    const inventory = [ztxPro, pro2000, ztxMax];
+    const message = 'O ZTX Pro e o Pro 2000 têm 80 km.';
+    const mentioned = mentionedModelIds([message], inventory);
+
+    expect(mentioned.size).toBe(2);
+    expect(mentioned.has(ztxPro.productId)).toBe(true);
+    expect(mentioned.has(pro2000.productId)).toBe(true);
+    expect(mentioned.has(ztxMax.productId)).toBe(false);
+    expect(check([message], { inventory }).violations).toContain(
+      'grouped_models',
+    );
   });
 
   it('does not check grouped models without inventory', () => {

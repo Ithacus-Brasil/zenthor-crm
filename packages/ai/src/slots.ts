@@ -33,38 +33,87 @@ function modelName(product: InventoryItem): string {
     : label;
 }
 
-export function customerMentionedModel(
+function modelMatchPatterns(
   product: InventoryItem,
-  customerTexts: string[],
   inventory: InventoryItem[],
-): boolean {
+) {
   const name = modelName(product);
   const firstToken = name.split(' ')[0];
-  if (!name || !firstToken) return false;
+  if (!name || !firstToken) return null;
 
   const escape = (value: string) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const phrasePattern = new RegExp(
-    `(?<![\\p{L}\\d])${escape(name)}(?![\\p{L}\\d])`,
-    'u',
-  );
-  const tokenPattern = new RegExp(
-    `(?<![\\p{L}\\d])${escape(firstToken)}(?![\\p{L}\\d])`,
-    'u',
-  );
+  const pattern = (value: string, flags: string) =>
+    new RegExp(`(?<![\\p{L}\\d])${escape(value)}(?![\\p{L}\\d])`, flags);
   const firstTokenIsUnique = inventory.every(
     (item) =>
       item.productId === product.productId ||
       modelName(item).split(' ')[0] !== firstToken,
   );
 
+  return {
+    phrasePattern: pattern(name, 'u'),
+    phrasePatternGlobal: pattern(name, 'gu'),
+    firstTokenPattern: pattern(firstToken, 'u'),
+    firstTokenPatternGlobal: pattern(firstToken, 'gu'),
+    firstTokenIsUnique,
+  };
+}
+
+export function customerMentionedModel(
+  product: InventoryItem,
+  customerTexts: string[],
+  inventory: InventoryItem[],
+): boolean {
+  const patterns = modelMatchPatterns(product, inventory);
+  if (patterns === null) return false;
+
   return customerTexts.some((text) => {
     const normalized = normalizeSearchText(text);
     return (
-      phrasePattern.test(normalized) ||
-      (firstTokenIsUnique && tokenPattern.test(normalized))
+      patterns.phrasePattern.test(normalized) ||
+      (patterns.firstTokenIsUnique &&
+        patterns.firstTokenPattern.test(normalized))
     );
   });
+}
+
+export function mentionedModelIds(
+  texts: string[],
+  inventory: InventoryItem[],
+): Set<string> {
+  const models = inventory
+    .map((item) => ({
+      item,
+      name: modelName(item),
+      patterns: modelMatchPatterns(item, inventory),
+    }))
+    .sort((left, right) => right.name.length - left.name.length);
+  const mentioned = new Set<string>();
+
+  for (const text of texts) {
+    let workingText = normalizeSearchText(text);
+    for (const { item, patterns } of models) {
+      if (patterns === null) continue;
+      const phraseMatched = patterns.phrasePattern.test(workingText);
+      const firstTokenMatched =
+        patterns.firstTokenIsUnique &&
+        patterns.firstTokenPattern.test(workingText);
+      if (!phraseMatched && !firstTokenMatched) continue;
+
+      mentioned.add(item.productId);
+      if (phraseMatched) {
+        workingText = workingText.replace(patterns.phrasePatternGlobal, ' ');
+      } else {
+        workingText = workingText.replace(
+          patterns.firstTokenPatternGlobal,
+          ' ',
+        );
+      }
+    }
+  }
+
+  return mentioned;
 }
 
 export function resolveModel(
