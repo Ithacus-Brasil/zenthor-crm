@@ -155,3 +155,5 @@ Admins can manage payment methods and their labels and rules; sales keep histori
 Automatic stage destinations are owner-configurable per rule in Ajustes › Pipeline; inactive or invalid selections fall back to the existing active system stages, while fixed outcome transitions remain unchanged.
 
 New-contact and AI-start presales destinations must remain before the active qualified stage; reordered configured stages fall back to the active defaults.
+
+Pipeline cards show configurable time alerts for idle qualified leads and unanswered customer messages in sales, measured continuously over 24 hours.

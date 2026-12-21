@@ -122,6 +122,7 @@ const data: PipelineData = {
     visitsThisWeek: 0,
     salesTarget: null,
   },
+  timeAlerts: { qualifiedMinutes: 30, unansweredMinutes: 30 },
   phase: 'vendas',
   canViewAll: false,
   filters: {},
@@ -187,6 +188,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 beforeEach(() => {
@@ -206,6 +208,33 @@ beforeEach(() => {
 });
 
 describe('PipelineBoard', () => {
+  it('shows a qualified time alert when the 30-second clock crosses the threshold', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-12T12:00:00.000Z'));
+    const stageEnteredAt = new Date(Date.now() - 29 * 60_000).toISOString();
+    renderBoard({
+      ...data,
+      openCards: [
+        {
+          ...data.openCards[0]!,
+          stageId: 'stage-qualified',
+          stageEnteredAt,
+        },
+      ],
+    });
+
+    expect(screen.queryByText('Parado há 29 min')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.queryByText('Parado há 29 min')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(30_001);
+    });
+    expect(screen.getByText('Parado há 30 min')).not.toBeNull();
+    expect(screen.queryByText('0 dias parado')).toBeNull();
+  });
+
   it('renders compact empty states without removing a lead column drop target', async () => {
     mocks.move.mockResolvedValue({ ok: true });
     renderBoard();

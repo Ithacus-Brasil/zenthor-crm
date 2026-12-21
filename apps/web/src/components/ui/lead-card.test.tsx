@@ -90,6 +90,44 @@ describe('LeadCard', () => {
     );
   });
 
+  it('renders a time alert instead of the days-stalled pill', () => {
+    render(
+      <LeadCard
+        name="Carlos Mendes"
+        stagnantDays={5}
+        timeAlert="Parado há 45 min"
+      />,
+    );
+
+    const alert = screen.getByText('Parado há 45 min');
+    expect(alert.className).toContain('bg-destructive/8');
+    expect(alert.className).toContain('text-destructive');
+    expect(screen.queryByText('5 dias parado')).toBeNull();
+  });
+
+  it('keeps won cards free of time alerts', () => {
+    render(
+      <LeadCard
+        currentStageId="won-stage"
+        name="Carlos Mendes"
+        stages={[
+          {
+            id: 'won-stage',
+            name: 'Vendido',
+            phase: 'sales',
+            system_kind: 'won',
+          },
+        ]}
+        stagnantDays={5}
+        timeAlert="Parado há 45 min"
+        wonDateLabel="Vendido hoje"
+      />,
+    );
+
+    expect(screen.queryByText('Parado há 45 min')).toBeNull();
+    expect(screen.queryByText('5 dias parado')).toBeNull();
+  });
+
   it('overlays revealed actions without reserving their width and clamps next action', async () => {
     const user = userEvent.setup();
     const nextAction =

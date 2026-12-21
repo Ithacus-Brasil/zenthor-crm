@@ -37,6 +37,7 @@ import {
   deletePipelineStageAction,
   reorderPipelineStagesAction,
   saveAutoLostDaysAction,
+  savePipelineAlertMinutesAction,
   setPipelineStageActiveAction,
   updatePipelineStageAction,
 } from '@/app/(app)/ajustes/pipeline-actions';
@@ -418,14 +419,96 @@ function AutoLostDaysCard({
   );
 }
 
+function PipelineTimeAlertsCard({
+  qualifiedAlertMinutes,
+  unansweredAlertMinutes,
+  editable,
+}: {
+  qualifiedAlertMinutes: number;
+  unansweredAlertMinutes: number;
+  editable: boolean;
+}) {
+  function saveMinutes(
+    field: 'qualified_alert_minutes' | 'unanswered_alert_minutes',
+    value: string,
+  ) {
+    const formData = new FormData();
+    formData.set('minutes', value);
+    return savePipelineAlertMinutesAction(field, null, formData);
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{ptBR.settings.pipeline.timeAlertsTitle}</CardTitle>
+        <CardDescription>
+          {ptBR.settings.pipeline.timeAlertsDescription}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="max-w-xs">
+          <p className="mb-2 text-size-body font-medium text-texto">
+            {ptBR.settings.pipeline.qualifiedAlertMinutes}
+          </p>
+          <InlineEditInput
+            disabled={!editable}
+            invalidMessage={
+              ptBR.settings.validation.pipelineAlertMinutesInvalid
+            }
+            key={qualifiedAlertMinutes}
+            label={ptBR.settings.pipeline.qualifiedAlertMinutes}
+            max={10080}
+            min={1}
+            name="qualified_alert_minutes"
+            onSave={(value) => saveMinutes('qualified_alert_minutes', value)}
+            suffix="min"
+            type="number"
+            value={qualifiedAlertMinutes}
+          />
+          <p className="mt-1 text-size-caption text-texto2">
+            {ptBR.settings.pipeline.qualifiedAlertDescription}
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <p className="mb-2 text-size-body font-medium text-texto">
+            {ptBR.settings.pipeline.unansweredAlertMinutes}
+          </p>
+          <InlineEditInput
+            disabled={!editable}
+            invalidMessage={
+              ptBR.settings.validation.pipelineAlertMinutesInvalid
+            }
+            key={unansweredAlertMinutes}
+            label={ptBR.settings.pipeline.unansweredAlertMinutes}
+            max={10080}
+            min={1}
+            name="unanswered_alert_minutes"
+            onSave={(value) => saveMinutes('unanswered_alert_minutes', value)}
+            suffix="min"
+            type="number"
+            value={unansweredAlertMinutes}
+          />
+          <p className="mt-1 text-size-caption text-texto2">
+            {ptBR.settings.pipeline.unansweredAlertDescription}
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function PipelineSettings({
   stages,
   autoLostDays,
+  qualifiedAlertMinutes,
+  unansweredAlertMinutes,
   canEditStages,
   canEditSettings,
 }: {
   stages: PipelineStage[];
   autoLostDays: number;
+  qualifiedAlertMinutes: number;
+  unansweredAlertMinutes: number;
   canEditStages: boolean;
   canEditSettings: boolean;
 }) {
@@ -438,6 +521,11 @@ export function PipelineSettings({
         autoLostDays={autoLostDays}
         editable={canEditSettings}
         key={autoLostDays}
+      />
+      <PipelineTimeAlertsCard
+        editable={canEditSettings}
+        qualifiedAlertMinutes={qualifiedAlertMinutes}
+        unansweredAlertMinutes={unansweredAlertMinutes}
       />
       <PipelineStageSection
         editable={canEditStages}

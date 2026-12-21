@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   reorderPipelineStagesAction,
+  savePipelineAlertMinutesAction,
   saveStageMoveRuleAction,
   updateLostReasonAction,
 } from './pipeline-actions';
@@ -13,6 +14,8 @@ const {
   lostUpdateEq,
   pipelineRpc,
   revalidatePath,
+  settingsUpdate,
+  settingsUpdateEq,
   stageMoveRuleUpdate,
   stageMoveRuleUpdateEq,
   stageEq,
@@ -27,6 +30,8 @@ const {
   const stageSelect = vi.fn(() => ({ eq: stageEq }));
   const lostUpdateEq = vi.fn(async () => ({ error: null }));
   const lostUpdate = vi.fn(() => ({ eq: lostUpdateEq }));
+  const settingsUpdateEq = vi.fn(async () => ({ error: null }));
+  const settingsUpdate = vi.fn(() => ({ eq: settingsUpdateEq }));
   const stageMoveRuleUpdateEq = vi.fn(async () => ({
     error: null as Error | null,
   }));
@@ -40,6 +45,9 @@ const {
     }
     if (table === 'lost_reasons') {
       return { update: lostUpdate };
+    }
+    if (table === 'app_settings') {
+      return { update: settingsUpdate };
     }
     if (table === 'stage_move_rules') {
       return { update: stageMoveRuleUpdate };
@@ -55,6 +63,8 @@ const {
     lostUpdateEq,
     pipelineRpc,
     revalidatePath: vi.fn(),
+    settingsUpdate,
+    settingsUpdateEq,
     stageMoveRuleUpdate,
     stageMoveRuleUpdateEq,
     stageEq,
@@ -84,6 +94,8 @@ beforeEach(() => {
     error: stageResponse.error,
   }));
   lostUpdateEq.mockResolvedValue({ error: null });
+  settingsUpdate.mockClear();
+  settingsUpdateEq.mockResolvedValue({ error: null });
   stageMoveRuleUpdateEq.mockResolvedValue({ error: null });
   pipelineRpc.mockResolvedValue({ error: null });
 });
@@ -151,6 +163,74 @@ describe('updateLostReasonAction', () => {
       recovery_delay_days: null,
     });
   });
+});
+
+describe('savePipelineAlertMinutesAction', () => {
+  it('requires settings.edit permission', async () => {
+    getCurrentUser.mockResolvedValue({ id: 'seller', permissions: [] });
+    const formData = new FormData();
+    formData.set('minutes', '60');
+
+    const result = await savePipelineAlertMinutesAction(
+      'qualified_alert_minutes',
+      null,
+      formData,
+    );
+
+    expect(result?.error).toBe(ptBR.settings.pipeline.noSettingsPermission);
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects values outside the supported range', async () => {
+    const formData = new FormData();
+    formData.set('minutes', '10081');
+
+    const result = await savePipelineAlertMinutesAction(
+      'unanswered_alert_minutes',
+      null,
+      formData,
+    );
+
+    expect(result?.error).toBe(
+      ptBR.settings.validation.pipelineAlertMinutesInvalid,
+    );
+    expect(settingsUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      field: 'qualified_alert_minutes' as const,
+      update: {
+        qualified_alert_minutes: 45,
+        updated_by: '33333333-3333-4333-8333-333333333333',
+      },
+    },
+    {
+      field: 'unanswered_alert_minutes' as const,
+      update: {
+        unanswered_alert_minutes: 45,
+        updated_by: '33333333-3333-4333-8333-333333333333',
+      },
+    },
+  ])(
+    'saves the selected $field threshold and revalidates settings and pipeline',
+    async ({ field, update }) => {
+      const formData = new FormData();
+      formData.set('minutes', '45');
+
+      const result = await savePipelineAlertMinutesAction(
+        field,
+        null,
+        formData,
+      );
+
+      expect(result).toEqual({ ok: true });
+      expect(settingsUpdate).toHaveBeenCalledWith(update);
+      expect(settingsUpdateEq).toHaveBeenCalledWith('id', 1);
+      expect(revalidatePath).toHaveBeenCalledWith('/ajustes/pipeline');
+      expect(revalidatePath).toHaveBeenCalledWith('/pipeline');
+    },
+  );
 });
 
 describe('saveStageMoveRuleAction', () => {

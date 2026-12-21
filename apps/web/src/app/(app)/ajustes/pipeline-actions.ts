@@ -6,6 +6,8 @@ import {
   activeStatusSchema,
   autoLostDaysSchema,
   lostReasonSchema,
+  pipelineAlertFieldSchema,
+  pipelineAlertMinutesSchema,
   pipelinePhaseSchema,
   pipelineStageNameSchema,
   settingsRecordIdSchema,
@@ -322,6 +324,59 @@ export async function saveAutoLostDaysAction(
   }
 
   revalidatePath('/ajustes/pipeline');
+  return { ok: true };
+}
+
+export async function savePipelineAlertMinutesAction(
+  field: 'qualified_alert_minutes' | 'unanswered_alert_minutes',
+  _prev: SettingsActionState,
+  formData: FormData,
+): Promise<SettingsActionState> {
+  const { user, error: permissionError } = await checkPermission(
+    'settings.edit',
+    ptBR.settings.pipeline.noSettingsPermission,
+  );
+
+  if (permissionError) {
+    return { error: permissionError };
+  }
+
+  const fieldResult = pipelineAlertFieldSchema.safeParse(field);
+  const result = pipelineAlertMinutesSchema.safeParse(
+    Object.fromEntries(formData),
+  );
+
+  if (!fieldResult.success) {
+    return { error: ptBR.settings.pipeline.settingsError };
+  }
+  if (!result.success) {
+    return {
+      error: getFirstIssue(result.error, ptBR.settings.pipeline.settingsError),
+    };
+  }
+
+  const update =
+    fieldResult.data === 'qualified_alert_minutes'
+      ? {
+          qualified_alert_minutes: result.data.minutes,
+          updated_by: user.id,
+        }
+      : {
+          unanswered_alert_minutes: result.data.minutes,
+          updated_by: user.id,
+        };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('app_settings')
+    .update(update)
+    .eq('id', 1);
+
+  if (error) {
+    return { error: ptBR.settings.pipeline.settingsError };
+  }
+
+  revalidatePath('/ajustes/pipeline');
+  revalidatePath('/pipeline');
   return { ok: true };
 }
 
