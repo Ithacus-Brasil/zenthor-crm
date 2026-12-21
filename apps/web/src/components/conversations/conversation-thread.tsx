@@ -43,6 +43,10 @@ import type { TranscribeAudioError } from '@/app/(app)/conversas/transcribe-acti
 import { notify } from '@/lib/notify';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
 import { canEditMessage } from '@/lib/conversations/message-edit';
+import {
+  handoffReasonLabel,
+  isDisqualifyingHandoffReason,
+} from '@/lib/contacts/handoff-reason-label';
 import { conversationReadBottomThresholdPx } from '@/lib/conversations/unread';
 import { isContactTyping } from '@/lib/conversations/typing';
 import {
@@ -836,6 +840,18 @@ export function ConversationThread({
     [messages],
   );
   const contact = conversation.contact;
+  const disqualifiedReason =
+    contact?.stage?.system_kind === 'disqualified' &&
+    isDisqualifyingHandoffReason(contact.handoff_reason)
+      ? contact.handoff_reason
+      : null;
+  const disqualifiedReasonLabel = disqualifiedReason
+    ? handoffReasonLabel(disqualifiedReason)
+    : null;
+  const disqualifiedFarewellTemplate =
+    disqualifiedReason && disqualifiedReason !== 'spam'
+      ? ptBR.conversations.disqualified.farewellTemplates[disqualifiedReason]
+      : null;
   const composerDisabled = Boolean(
     !contact || contact.opt_out || contact.anonymized_at || taskDraft?.optedOut,
   );
@@ -1619,6 +1635,31 @@ export function ConversationThread({
                 variant="ghost"
               >
                 {ptBR.conversations.assistedSend.end}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {disqualifiedReasonLabel ? (
+        <div className="shrink-0 border-t border-fio bg-fundo px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p
+              className="text-size-label font-semibold text-marinho"
+              role="status"
+            >
+              {ptBR.conversations.disqualified.banner(disqualifiedReasonLabel)}
+            </p>
+            {disqualifiedFarewellTemplate && !taskDraft && !showAssistedRun ? (
+              <Button
+                disabled={composerDisabled}
+                onClick={() =>
+                  composerRef.current?.setDraft(disqualifiedFarewellTemplate)
+                }
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                {ptBR.conversations.disqualified.farewellButton}
               </Button>
             ) : null}
           </div>

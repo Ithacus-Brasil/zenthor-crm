@@ -18,6 +18,27 @@ export const HANDOFF_REASONS = [
 
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];
 
+export const DISQUALIFYING_HANDOFF_REASONS = [
+  'financing',
+  'wrong_number',
+  'spam',
+  'no_interest',
+  'just_curious',
+] as const satisfies readonly HandoffReason[];
+
+export type DisqualifyingHandoffReason =
+  (typeof DISQUALIFYING_HANDOFF_REASONS)[number];
+
+const disqualifyingHandoffReasons = new Set<string>(
+  DISQUALIFYING_HANDOFF_REASONS,
+);
+
+export function isDisqualifyingReason(
+  reason: string | null | undefined,
+): reason is DisqualifyingHandoffReason {
+  return typeof reason === 'string' && disqualifyingHandoffReasons.has(reason);
+}
+
 export function handoffClosingMessage(
   reason: HandoffReason,
   storeOpen: boolean,

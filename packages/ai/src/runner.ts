@@ -17,13 +17,12 @@ import {
 } from './tools.js';
 import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
-import { handoffClosingMessage } from './handoff.js';
+import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
 import {
   checkReply,
   customerMentionedFirstName,
-  mentionsTransferText,
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
@@ -479,19 +478,7 @@ export async function runAgentTurn({
   let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
-    if (handoff.reason === 'spam') {
-      finalMessages = [];
-    } else if (
-      handoff.reason === 'financing' ||
-      handoff.reason === 'wrong_number' ||
-      handoff.reason === 'no_interest' ||
-      handoff.reason === 'just_curious'
-    ) {
-      finalMessages = finalMessages.slice(-1);
-      if (finalMessages[0] && mentionsTransferText(finalMessages[0])) {
-        finalMessages = [];
-      }
-    }
+    if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
     const closingMessage = handoffClosingMessage(
       handoff.reason,
       storeIsOpen(config, now),

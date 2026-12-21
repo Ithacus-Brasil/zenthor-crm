@@ -80,6 +80,7 @@ import type {
 import type { ContactTaskSummary } from '@/lib/tasks/page-data';
 import type { AgendaVisit, VisitDialogData } from '@/lib/agenda/page-data';
 import { saoPauloToday } from '@/lib/pipeline/board';
+import { handoffReasonLabel } from '@/lib/contacts/handoff-reason-label';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 import { cn } from '@/lib/utils';
@@ -499,9 +500,7 @@ export function contactQualificationRows(
   );
 }
 
-export function handoffReasonLabel(value: string | null | undefined) {
-  return labelFrom(slotLabels.handoffReasons, value);
-}
+export { handoffReasonLabel };
 
 export function inGoianiaLabel(value: boolean | null | undefined) {
   if (value === true) return capitalizeFirst(slotLabels.inGoianiaValues.yes);

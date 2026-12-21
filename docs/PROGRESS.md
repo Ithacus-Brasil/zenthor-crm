@@ -143,3 +143,5 @@ Admins can import uCars CSV contacts after WhatsApp history sync; matching handl
 Sellers can reply to CRM messages with a same-conversation WhatsApp quote; the existing outbound worker sends the provider quote when available.
 
 AI handoffs now route explicit disqualification reasons to a no-automation Desqualificado presales stage for seller review.
+
+Disqualified handoffs no longer send AI closings; sellers can insert and edit a per-reason farewell template from the conversation bar.

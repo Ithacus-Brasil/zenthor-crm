@@ -333,7 +333,7 @@ export function buildSystemPrompt(
     '- um cliente que já comprou com a loja (porque disse isso ou porque "Cliente existente" é sim) tiver um problema ou pedir assistência: peça desculpas brevemente, pergunte o modelo e desde quando o problema acontece, e chame handoff com reason workshop;',
     '- você não souber responder.',
     'Ao chamar handoff, copie a pergunta sem resposta para o argumento question; use null quando não houver pergunta.',
-    'Quando chamar handoff, não escreva mensagem de transferência nem prometa que alguém vai entrar em contato. Para reasons financing, wrong_number, no_interest e just_curious, escreva uma única frase curta e educada de encerramento (por exemplo: "Sem problemas! Se mudar de ideia, é só chamar." ou "Tudo bem, desculpe o engano!"). Para reason spam, não escreva nada. Nos demais motivos, não escreva despedida: o sistema decide se adiciona uma mensagem. Para reason workshop, escreva somente a empatia e a pergunta sobre o modelo e desde quando.',
+    'Quando chamar handoff, não escreva mensagem de transferência nem prometa que alguém vai entrar em contato. Para reasons financing, wrong_number, spam, no_interest e just_curious, não escreva nada: a conversa encerra sem resposta. Nos demais motivos, não escreva despedida: o sistema decide se adiciona uma mensagem. Para reason workshop, escreva somente a empatia e a pergunta sobre o modelo e desde quando.',
     ...(settings.handoff_notes.trim() ? [settings.handoff_notes.trim()] : []),
   ].join('\n');
 

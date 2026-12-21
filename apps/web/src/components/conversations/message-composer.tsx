@@ -64,6 +64,7 @@ import { createClient } from '@/lib/supabase/client';
 export type MessageComposerHandle = {
   addFiles: (files: readonly File[]) => void;
   focus: () => void;
+  setDraft: (text: string) => void;
 };
 
 type MediaSendKind = 'tray' | 'voice';
@@ -384,7 +385,22 @@ export const MessageComposer = forwardRef<
   );
 
   const focus = useCallback(() => textareaRef.current?.focus(), []);
-  useImperativeHandle(ref, () => ({ addFiles, focus }), [addFiles, focus]);
+  const setDraft = useCallback((text: string) => {
+    setValue(text);
+    setSlashToken(null);
+    dispatchQuickReplyPopover({ type: 'close' });
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      resizeTextarea(textarea);
+      textarea.focus();
+    });
+  }, []);
+  useImperativeHandle(ref, () => ({ addFiles, focus, setDraft }), [
+    addFiles,
+    focus,
+    setDraft,
+  ]);
 
   useEffect(() => {
     recordingRequestRef.current += 1;
