@@ -12,6 +12,7 @@ import {
   type FormEvent,
 } from 'react';
 import {
+  CornerUpLeft,
   FileText,
   Image as ImageIcon,
   Mic,
@@ -42,6 +43,11 @@ import {
 } from '@/lib/conversations/media';
 import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import {
+  quotedAuthorLabel,
+  quotedMessageSnippet,
+  type ConversationReplyTarget,
+} from '@/lib/conversations/quote';
+import {
   collapseQuickReplySpaces,
   detectSlashToken,
   filterQuickReplies,
@@ -57,6 +63,7 @@ import { createClient } from '@/lib/supabase/client';
 
 export type MessageComposerHandle = {
   addFiles: (files: readonly File[]) => void;
+  focus: () => void;
 };
 
 type MediaSendKind = 'tray' | 'voice';
@@ -64,16 +71,23 @@ type MediaSendKind = 'tray' | 'voice';
 type MessageComposerProps = {
   conversationId: string;
   disabled: boolean;
-  onSend: (body: string) => Promise<boolean | void>;
+  onSend: (
+    body: string,
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
   onSendMedia: (
     attachments: readonly MediaAttachment[],
     caption: string,
     signal: AbortSignal,
-  ) => Promise<void>;
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
   onSendGallery?: (
     items: readonly ConversationPickerSendItem[],
-  ) => Promise<void>;
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
   quickReplyContext?: QuickReplyContext;
+  replyTarget?: ConversationReplyTarget | null;
+  onClearReply?: (messageId: string) => void;
   initialDraft?: string | null;
   onDiscardTask?: () => void;
   onCompleteTask?: () => Promise<void>;
@@ -129,6 +143,8 @@ export const MessageComposer = forwardRef<
     onSendMedia,
     onSendGallery = ignoreGallerySend,
     quickReplyContext = {},
+    replyTarget = null,
+    onClearReply,
     initialDraft,
     onDiscardTask,
     onCompleteTask,
@@ -363,7 +379,8 @@ export const MessageComposer = forwardRef<
     [disabled, showToast, tray.items.length],
   );
 
-  useImperativeHandle(ref, () => ({ addFiles }), [addFiles]);
+  const focus = useCallback(() => textareaRef.current?.focus(), []);
+  useImperativeHandle(ref, () => ({ addFiles, focus }), [addFiles, focus]);
 
   useEffect(() => {
     recordingRequestRef.current += 1;
@@ -450,8 +467,11 @@ export const MessageComposer = forwardRef<
 
     setSendingText(true);
     try {
-      const sent = await onSend(body);
+      const sent = replyTarget
+        ? await onSend(body, replyTarget)
+        : await onSend(body);
       if (sent === false) return;
+      if (replyTarget) onClearReply?.(replyTarget.id);
       setValue('');
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
     } catch {
@@ -487,7 +507,7 @@ export const MessageComposer = forwardRef<
 
     const { id, controller } = createMediaBatch('tray');
     try {
-      await onSendMedia(
+      const sent = await onSendMedia(
         tray.items.map(({ file, type, durationS }) => ({
           file,
           type,
@@ -495,7 +515,9 @@ export const MessageComposer = forwardRef<
         })),
         tray.caption,
         controller.signal,
+        ...(replyTarget ? [replyTarget] : []),
       );
+      if (sent !== false && replyTarget) onClearReply?.(replyTarget.id);
       if (!controller.signal.aborted) {
         clearTray();
         setTrayOpen(false);
@@ -518,7 +540,11 @@ export const MessageComposer = forwardRef<
       [{ file, type: 'audio', durationS }],
       '',
       controller.signal,
+      ...(replyTarget ? [replyTarget] : []),
     )
+      .then((sent) => {
+        if (sent !== false && replyTarget) onClearReply?.(replyTarget.id);
+      })
       .catch((error: unknown) => {
         if (
           !controller.signal.aborted ||
@@ -890,7 +916,7 @@ export const MessageComposer = forwardRef<
         </div>
       ) : (
         <form
-          className="flex items-end gap-2 py-3 pl-3.5 pr-5"
+          className="flex flex-col gap-2 py-3 pl-3.5 pr-5"
           onSubmit={handleSubmit}
         >
           <input
@@ -905,143 +931,188 @@ export const MessageComposer = forwardRef<
             ref={fileInputRef}
             type="file"
           />
-          <div className="flex h-10 shrink-0 items-center gap-0.5">
-            <ComposerIconButton
-              active={quickReplyPopover.open}
-              aria-expanded={quickReplyPopover.open}
-              disabled={disabled}
-              icon={Zap}
-              label={ptBR.conversations.quickReplies.open}
-              onClick={openQuickReplies}
-            />
-            <ComposerIconButton
-              disabled={disabled || sendingMedia}
-              icon={Paperclip}
-              label={ptBR.conversations.message.attach}
-              onClick={() => fileInputRef.current?.click()}
-            />
-            <InventoryGalleryPicker
-              disabled={disabled}
-              onSend={onSendGallery}
-              onOpenChange={(open) => {
-                setGalleryOpen(open);
-                if (open) closeQuickReplies();
+          {replyTarget ? (
+            <div className="flex min-w-0 items-center gap-2 rounded-control border-l-4 border-marinho bg-faixa px-2 py-1.5">
+              <CornerUpLeft
+                aria-hidden="true"
+                className="shrink-0 text-marinho"
+                size={14}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-size-caption font-semibold text-marinho">
+                  {ptBR.conversations.message.replyingTo.replace(
+                    '{name}',
+                    quotedAuthorLabel(
+                      replyTarget,
+                      quickReplyContext.contactName ?? 'Contato',
+                    ),
+                  )}
+                </span>
+                <span className="block truncate text-size-caption text-texto2">
+                  {quotedMessageSnippet(replyTarget)}
+                </span>
+              </span>
+              <button
+                aria-label={ptBR.conversations.message.cancelReply}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-texto2 hover:bg-branco hover:text-marinho"
+                onClick={() => onClearReply?.(replyTarget.id)}
+                type="button"
+              >
+                <X aria-hidden="true" size={15} />
+              </button>
+            </div>
+          ) : null}
+          <div className="flex items-end gap-2">
+            <div className="flex h-10 shrink-0 items-center gap-0.5">
+              <ComposerIconButton
+                active={quickReplyPopover.open}
+                aria-expanded={quickReplyPopover.open}
+                disabled={disabled}
+                icon={Zap}
+                label={ptBR.conversations.quickReplies.open}
+                onClick={openQuickReplies}
+              />
+              <ComposerIconButton
+                disabled={disabled || sendingMedia}
+                icon={Paperclip}
+                label={ptBR.conversations.message.attach}
+                onClick={() => fileInputRef.current?.click()}
+              />
+              <InventoryGalleryPicker
+                disabled={disabled}
+                onSend={async (items) => {
+                  const sent = replyTarget
+                    ? await onSendGallery(items, replyTarget)
+                    : await onSendGallery(items);
+                  if (sent !== false && replyTarget) {
+                    onClearReply?.(replyTarget.id);
+                  }
+                }}
+                onOpenChange={(open) => {
+                  setGalleryOpen(open);
+                  if (open) closeQuickReplies();
+                }}
+                onToast={showToast}
+                open={galleryOpen}
+              />
+            </div>
+            <textarea
+              aria-label={ptBR.conversations.message.placeholder}
+              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-control border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
+              data-slot="textarea"
+              disabled={disabled || sendingText}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                setValue(nextValue);
+                updateSlashToken(
+                  nextValue,
+                  event.target.selectionStart ?? nextValue.length,
+                );
+                resizeTextarea(event.target);
               }}
-              onToast={showToast}
-              open={galleryOpen}
-            />
-          </div>
-          <textarea
-            aria-label={ptBR.conversations.message.placeholder}
-            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-3xl border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
-            data-slot="textarea"
-            disabled={disabled || sendingText}
-            onChange={(event) => {
-              const nextValue = event.target.value;
-              setValue(nextValue);
-              updateSlashToken(
-                nextValue,
-                event.target.selectionStart ?? nextValue.length,
-              );
-              resizeTextarea(event.target);
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.key === 'Enter' &&
-                (event.nativeEvent.isComposing || event.keyCode === 229)
-              ) {
-                return;
-              }
-              if (
-                quickReplyPopover.open &&
-                event.key === 'Enter' &&
-                event.shiftKey
-              ) {
-                closeQuickReplies();
-                return;
-              }
-              if (quickReplyPopover.open) {
-                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && replyTarget) {
                   event.preventDefault();
-                  dispatchQuickReplyPopover({
-                    type: 'move',
-                    delta: event.key === 'ArrowDown' ? 1 : -1,
-                    count: matchingQuickReplies.length,
-                  });
+                  onClearReply?.(replyTarget.id);
                   return;
                 }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
+                if (
+                  event.key === 'Enter' &&
+                  (event.nativeEvent.isComposing || event.keyCode === 229)
+                ) {
+                  return;
+                }
+                if (
+                  quickReplyPopover.open &&
+                  event.key === 'Enter' &&
+                  event.shiftKey
+                ) {
                   closeQuickReplies();
                   return;
                 }
-                if (event.key === 'Enter' || event.key === 'Tab') {
-                  const reply =
-                    matchingQuickReplies[quickReplyPopover.highlightedIndex];
-                  if (reply) {
+                if (quickReplyPopover.open) {
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault();
-                    selectQuickReply(reply);
-                  } else if (event.key === 'Enter') {
-                    event.preventDefault();
-                  } else {
-                    closeQuickReplies();
+                    dispatchQuickReplyPopover({
+                      type: 'move',
+                      delta: event.key === 'ArrowDown' ? 1 : -1,
+                      count: matchingQuickReplies.length,
+                    });
+                    return;
                   }
-                  return;
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeQuickReplies();
+                    return;
+                  }
+                  if (event.key === 'Enter' || event.key === 'Tab') {
+                    const reply =
+                      matchingQuickReplies[quickReplyPopover.highlightedIndex];
+                    if (reply) {
+                      event.preventDefault();
+                      selectQuickReply(reply);
+                    } else if (event.key === 'Enter') {
+                      event.preventDefault();
+                    } else {
+                      closeQuickReplies();
+                    }
+                    return;
+                  }
                 }
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing &&
+                  event.keyCode !== 229
+                ) {
+                  event.preventDefault();
+                  void submitMessage();
+                }
+              }}
+              onSelect={(event) =>
+                updateSlashToken(
+                  value,
+                  event.currentTarget.selectionStart ?? value.length,
+                )
               }
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing &&
-                event.keyCode !== 229
-              ) {
-                event.preventDefault();
-                void submitMessage();
-              }
-            }}
-            onSelect={(event) =>
-              updateSlashToken(
-                value,
-                event.currentTarget.selectionStart ?? value.length,
-              )
-            }
-            onPaste={(event) => {
-              const itemFiles = Array.from(event.clipboardData.items)
-                .filter((item) => item.kind === 'file')
-                .map((item) => item.getAsFile())
-                .filter((file): file is File => file !== null);
-              const files =
-                itemFiles.length > 0
-                  ? itemFiles
-                  : Array.from(event.clipboardData.files);
-              if (files.length > 0) {
-                event.preventDefault();
-                addFiles(files);
-              }
-            }}
-            placeholder={ptBR.conversations.message.placeholder}
-            ref={textareaRef}
-            rows={1}
-            value={value}
-          />
-          <div className="flex h-10 shrink-0 items-center">
-            <ComposerIconButton
-              disabled={disabled || sendingVoice}
-              icon={Mic}
-              label={ptBR.conversations.message.recordAudio}
-              onClick={() => void startRecording()}
+              onPaste={(event) => {
+                const itemFiles = Array.from(event.clipboardData.items)
+                  .filter((item) => item.kind === 'file')
+                  .map((item) => item.getAsFile())
+                  .filter((file): file is File => file !== null);
+                const files =
+                  itemFiles.length > 0
+                    ? itemFiles
+                    : Array.from(event.clipboardData.files);
+                if (files.length > 0) {
+                  event.preventDefault();
+                  addFiles(files);
+                }
+              }}
+              placeholder={ptBR.conversations.message.placeholder}
+              ref={textareaRef}
+              rows={1}
+              value={value}
             />
+            <div className="flex h-10 shrink-0 items-center">
+              <ComposerIconButton
+                disabled={disabled || sendingVoice}
+                icon={Mic}
+                label={ptBR.conversations.message.recordAudio}
+                onClick={() => void startRecording()}
+              />
+            </div>
+            <Tooltip content={ptBR.conversations.message.send}>
+              <Button
+                aria-label={ptBR.conversations.message.send}
+                className="size-10 shrink-0 rounded-full p-0"
+                disabled={disabled || sendingText}
+                type="submit"
+              >
+                <Send aria-hidden="true" size={18} />
+              </Button>
+            </Tooltip>
           </div>
-          <Tooltip content={ptBR.conversations.message.send}>
-            <Button
-              aria-label={ptBR.conversations.message.send}
-              className="size-10 shrink-0 rounded-full p-0"
-              disabled={disabled || sendingText}
-              type="submit"
-            >
-              <Send aria-hidden="true" size={18} />
-            </Button>
-          </Tooltip>
         </form>
       )}
     </div>

@@ -61,6 +61,11 @@ import {
   resolveQuickReply,
   type QuickReplyContext,
 } from '@/lib/conversations/quick-replies';
+import {
+  quotedAuthorLabel,
+  quotedMessageText,
+  type ConversationReplyTarget,
+} from '@/lib/conversations/quote';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import type {
   AssistedSendCompletion,
@@ -121,7 +126,13 @@ type ConversationThreadProps = {
   onReachedBottom: (distanceFromBottom: number) => void;
   onScrollDistanceChange: (distanceFromBottom: number) => void;
   onDownloadDocument: (message: ConversationMessageView) => void;
-  onSend: (body: string) => Promise<boolean | void>;
+  onSend: (
+    body: string,
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
+  replyTarget?: ConversationReplyTarget | null;
+  onReply?: (target: ConversationReplyTarget) => void;
+  onClearReply?: (messageId: string) => void;
   taskDraft?: TaskSendDraft | null;
   taskActionPending?: boolean;
   onDiscardTask?: () => void;
@@ -136,10 +147,12 @@ type ConversationThreadProps = {
     attachments: readonly MediaAttachment[],
     caption: string,
     signal: AbortSignal,
-  ) => Promise<void>;
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
   onSendGallery: (
     items: readonly ConversationPickerSendItem[],
-  ) => Promise<void>;
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
   onRefreshMedia: (message: ConversationMessageView) => Promise<void>;
   onRetry: (message: ConversationMessageView) => Promise<void>;
   onEditMessage: (
@@ -276,21 +289,6 @@ function MessageStatus({
   );
 }
 
-function quotedAuthorLabel(
-  quoted: NonNullable<ConversationMessageView['quoted']>,
-  contactName: string,
-) {
-  if (quoted.direction === 'in') return contactName;
-  switch (quoted.sender_kind) {
-    case 'ai':
-      return ptBR.conversations.message.ai;
-    case 'automation':
-      return ptBR.conversations.message.automation;
-    default:
-      return ptBR.conversations.message.quotedStore;
-  }
-}
-
 function QuotedMessageBlock({
   message,
   loadedQuoted,
@@ -320,10 +318,7 @@ function QuotedMessageBlock({
 
   const kind = messageKind(quoted);
   const KindIcon = kind?.icon;
-  const text =
-    quoted.type === 'text'
-      ? quoted.body
-      : (quoted.caption ?? (quoted.type === 'audio' ? null : quoted.body));
+  const text = quotedMessageText(quoted);
   const thumbnail =
     quoted.type === 'image' && loadedQuoted?.media_signed_url
       ? loadedQuoted.media_signed_url
@@ -801,6 +796,9 @@ export function ConversationThread({
   onEditMessage,
   onSetAiPaused,
   onSetInbox,
+  replyTarget,
+  onReply,
+  onClearReply,
   taskDraft,
   taskActionPending = false,
   onDiscardTask,
@@ -838,6 +836,13 @@ export function ConversationThread({
     [messages],
   );
   const contact = conversation.contact;
+  const composerDisabled = Boolean(
+    !contact || contact.opt_out || contact.anonymized_at || taskDraft?.optedOut,
+  );
+  const activeReplyTarget =
+    replyTarget?.conversation_id === conversation.id && !composerDisabled
+      ? replyTarget
+      : null;
   const name =
     contact?.name ??
     (contact?.phone_e164 ? formatPhoneBR(contact.phone_e164) : 'Contato');
@@ -1218,6 +1223,10 @@ export function ConversationThread({
               const KindIcon = kind?.icon;
               const label = senderLabel(message, currentUserName);
               const canEdit = canEditMessage(message, currentUserId, now);
+              const canReply = Boolean(
+                message.provider_message_id && !composerDisabled,
+              );
+              const canShowMessageActions = canEdit || canReply;
               const hasMedia = [
                 'image',
                 'video',
@@ -1268,7 +1277,8 @@ export function ConversationThread({
                           outgoing={outgoing}
                         />
                       ) : null}
-                      {canEdit && editingMessageId !== message.id ? (
+                      {canShowMessageActions &&
+                      editingMessageId !== message.id ? (
                         <div
                           className={`absolute right-1 top-1 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${
                             messageMenuId === message.id ? 'opacity-100' : ''
@@ -1297,14 +1307,38 @@ export function ConversationThread({
                               className="absolute right-0 top-full z-20 min-w-28 rounded-control border border-fio bg-branco p-1 shadow-floating"
                               role="menu"
                             >
-                              <button
-                                className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
-                                onClick={() => beginEdit(message)}
-                                role="menuitem"
-                                type="button"
-                              >
-                                {ptBR.conversations.message.edit}
-                              </button>
+                              {canReply ? (
+                                <button
+                                  className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  onClick={() => {
+                                    onReply?.({
+                                      id: message.id,
+                                      conversation_id: message.conversation_id,
+                                      direction: message.direction,
+                                      sender_kind: message.sender_kind,
+                                      type: message.type,
+                                      body: message.body ?? null,
+                                      caption: message.caption ?? null,
+                                    });
+                                    setMessageMenuId(null);
+                                    composerRef.current?.focus();
+                                  }}
+                                  role="menuitem"
+                                  type="button"
+                                >
+                                  {ptBR.conversations.message.reply}
+                                </button>
+                              ) : null}
+                              {canEdit ? (
+                                <button
+                                  className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  onClick={() => beginEdit(message)}
+                                  role="menuitem"
+                                  type="button"
+                                >
+                                  {ptBR.conversations.message.edit}
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>
@@ -1592,14 +1626,16 @@ export function ConversationThread({
       ) : null}
       <MessageComposer
         conversationId={conversation.id}
-        disabled={Boolean(contact?.opt_out)}
+        disabled={composerDisabled}
         initialDraft={taskDraft?.body ?? assistedDraft}
+        onClearReply={onClearReply}
         onCompleteTask={onCompleteTask}
         onDiscardTask={onDiscardTask}
         onSend={onSend}
         onSendMedia={onSendMedia}
         onSendGallery={onSendGallery}
         quickReplyContext={quickReplyContext}
+        replyTarget={activeReplyTarget}
         ref={composerRef}
         taskActionPending={taskActionPending}
         taskOptedOut={Boolean(

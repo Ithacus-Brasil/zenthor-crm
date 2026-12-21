@@ -8,6 +8,8 @@ import { ConversationsWorkspace } from './conversations-workspace';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
+import type { ConversationReplyTarget } from '@/lib/conversations/quote';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import { start } from '@/lib/lists/assisted-run';
 import type {
   AssistedSendCompletion,
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => {
     completeTask: vi.fn().mockResolvedValue({ ok: true }),
     notifyError: vi.fn(),
     notifySuccess: vi.fn(),
+    exposeReplyControls: false,
     search: '?tarefa=task-1',
     pathname: '/conversas',
     push: vi.fn(),
@@ -161,6 +164,9 @@ vi.mock('@/components/conversations/contact-panel', () => ({
 vi.mock('@/components/conversations/conversation-thread', () => ({
   ConversationThread: ({
     onSend,
+    onSendGallery,
+    onReply,
+    replyTarget,
     onDiscardTask,
     taskDraft,
     assistedRun,
@@ -169,7 +175,16 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
     onAssistedSkip,
     onEndAssistedRun,
   }: {
-    onSend: (body: string) => Promise<boolean>;
+    onSend: (
+      body: string,
+      replyTarget?: ConversationReplyTarget | null,
+    ) => Promise<boolean>;
+    onSendGallery: (
+      items: readonly ConversationPickerSendItem[],
+      replyTarget?: ConversationReplyTarget | null,
+    ) => Promise<boolean | void>;
+    onReply: (target: ConversationReplyTarget) => void;
+    replyTarget: ConversationReplyTarget | null;
     onDiscardTask: () => void;
     taskDraft: TaskSendDraft | null;
     assistedRun: AssistedSendRun | null;
@@ -243,6 +258,50 @@ vi.mock('@/components/conversations/conversation-thread', () => ({
         { onClick: onDiscardTask, type: 'button' },
         'Descartar tarefa',
       ),
+      mocks.exposeReplyControls
+        ? createElement(
+            'div',
+            null,
+            createElement(
+              'button',
+              {
+                onClick: () =>
+                  onReply({
+                    id: 'quoted-message',
+                    conversation_id: 'conversation-1',
+                    direction: 'in',
+                    sender_kind: 'contact',
+                    type: 'text',
+                    body: 'Mensagem original',
+                    caption: null,
+                  }),
+                type: 'button',
+              },
+              'Selecionar resposta',
+            ),
+            createElement(
+              'button',
+              {
+                onClick: () => void onSend('Resposta', replyTarget),
+                type: 'button',
+              },
+              'Enviar resposta',
+            ),
+            createElement(
+              'button',
+              {
+                onClick: () => void onSendGallery(galleryItems, replyTarget),
+                type: 'button',
+              },
+              'Enviar galeria',
+            ),
+            createElement(
+              'output',
+              { 'data-testid': 'reply-target' },
+              replyTarget?.id ?? '',
+            ),
+          )
+        : null,
     ),
 }));
 
@@ -284,12 +343,33 @@ const taskDraft: TaskSendDraft = {
   optedOut: false,
 };
 
-function renderWorkspace(
+const galleryItems = [
+  {
+    selectionKind: 'photo',
+    id: 'gallery-1',
+    caption: 'Foto 1',
+    storage_path: 'product/gallery-1.jpg',
+    mime: 'image/jpeg',
+    signedUrl: 'https://example.test/gallery-1.jpg',
+  },
+  {
+    selectionKind: 'photo',
+    id: 'gallery-2',
+    caption: 'Foto 2',
+    storage_path: 'product/gallery-2.jpg',
+    mime: 'image/jpeg',
+    signedUrl: 'https://example.test/gallery-2.jpg',
+  },
+] as unknown as ConversationPickerSendItem[];
+
+let clientIdCounter = 0;
+
+function workspaceElement(
   draft: TaskSendDraft | null = taskDraft,
   selectedConversation: ConversationListRow | null = conversation,
+  rows: ConversationListRow[] = [conversation],
 ) {
-  vi.stubGlobal('crypto', { randomUUID: () => 'client-1' });
-  return render(
+  return (
     <ConversationsWorkspace
       canReassign={false}
       currentUserId="seller-1"
@@ -307,7 +387,7 @@ function renderWorkspace(
       products={[]}
       profiles={[]}
       rowCursor={null}
-      rows={[conversation]}
+      rows={rows}
       selectedConversation={selectedConversation}
       selectedVisit={null}
       stages={[]}
@@ -317,8 +397,20 @@ function renderWorkspace(
       unreadCount={0}
       visitDialogData={{} as VisitDialogData}
       lostReasons={[]}
-    />,
+    />
   );
+}
+
+function renderWorkspace(
+  draft: TaskSendDraft | null = taskDraft,
+  selectedConversation: ConversationListRow | null = conversation,
+  rows: ConversationListRow[] = [conversation],
+) {
+  clientIdCounter = 0;
+  vi.stubGlobal('crypto', {
+    randomUUID: () => `client-${++clientIdCounter}`,
+  });
+  return render(workspaceElement(draft, selectedConversation, rows));
 }
 
 afterEach(() => {
@@ -330,6 +422,74 @@ afterEach(() => {
   mocks.messageQuery.single.mockResolvedValue({
     data: { id: 'saved-message' },
     error: null,
+  });
+  mocks.exposeReplyControls = false;
+});
+
+describe('ConversationsWorkspace quoted replies', () => {
+  it('persists the selected quote on the next text message', async () => {
+    const user = userEvent.setup();
+    mocks.exposeReplyControls = true;
+    renderWorkspace(null);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Selecionar resposta' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Enviar resposta' }));
+
+    await waitFor(() =>
+      expect(mocks.messageQuery.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ quoted_message_id: 'quoted-message' }),
+      ),
+    );
+  });
+
+  it('quotes only the first message in a gallery send', async () => {
+    const user = userEvent.setup();
+    mocks.exposeReplyControls = true;
+    renderWorkspace(null);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Selecionar resposta' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Enviar galeria' }));
+
+    await waitFor(() =>
+      expect(mocks.messageQuery.insert).toHaveBeenCalledTimes(2),
+    );
+    expect(mocks.messageQuery.insert).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ quoted_message_id: 'quoted-message' }),
+    );
+    expect(mocks.messageQuery.insert).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ quoted_message_id: null }),
+    );
+  });
+
+  it('clears the selected quote when the active conversation changes', async () => {
+    const user = userEvent.setup();
+    mocks.exposeReplyControls = true;
+    const view = renderWorkspace(null);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Selecionar resposta' }),
+    );
+    expect(screen.getByTestId('reply-target').textContent).toBe(
+      'quoted-message',
+    );
+
+    const nextConversation = {
+      ...conversation,
+      id: 'conversation-2',
+      contact_id: 'contact-2',
+      contact: { ...conversation.contact!, id: 'contact-2' },
+    };
+    view.rerender(workspaceElement(null, nextConversation, [nextConversation]));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('reply-target').textContent).toBe(''),
+    );
   });
 });
 

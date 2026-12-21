@@ -59,6 +59,7 @@ import {
   uploadConversationMedia,
 } from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
+import type { ConversationReplyTarget } from '@/lib/conversations/quote';
 import type {
   ConversationPickerSendItem,
   GallerySendItem,
@@ -206,6 +207,7 @@ function localMessage(
   currentUserName: string,
   body: string,
   clientId: string,
+  replyTarget: ConversationReplyTarget | null,
 ): ConversationMessageView {
   return {
     id: clientId,
@@ -219,8 +221,35 @@ function localMessage(
     client_id: clientId,
     body,
     caption: null,
+    ...optimisticQuote(replyTarget),
     sender: { id: currentUserId, full_name: currentUserName },
     optimistic: true,
+  };
+}
+
+function optimisticQuote(
+  replyTarget: ConversationReplyTarget | null,
+  index = 0,
+) {
+  if (!replyTarget || index > 0) {
+    return {
+      quoted_message_id: null,
+      quoted_provider_message_id: null,
+      quoted: null,
+    };
+  }
+
+  return {
+    quoted_message_id: replyTarget.id,
+    quoted_provider_message_id: null,
+    quoted: {
+      id: replyTarget.id,
+      direction: replyTarget.direction,
+      sender_kind: replyTarget.sender_kind,
+      type: replyTarget.type,
+      body: replyTarget.body,
+      caption: replyTarget.caption,
+    },
   };
 }
 
@@ -232,6 +261,7 @@ function localMediaMessage(
   caption: string,
   clientId: string,
   index: number,
+  replyTarget: ConversationReplyTarget | null,
 ): ConversationMessageView {
   return {
     id: clientId,
@@ -245,6 +275,7 @@ function localMediaMessage(
     client_id: clientId,
     body: null,
     caption: index === 0 ? caption || null : null,
+    ...optimisticQuote(replyTarget, index),
     sender: { id: currentUserId, full_name: currentUserName },
     media_file_name: attachment.file.name.trim().slice(0, 255) || null,
     media_path: conversationMediaStoragePath(
@@ -271,6 +302,7 @@ function localGalleryMessage(
   item: GallerySendItem,
   clientId: string,
   index: number,
+  replyTarget: ConversationReplyTarget | null,
 ): ConversationMessageView {
   return {
     id: clientId,
@@ -284,6 +316,7 @@ function localGalleryMessage(
     client_id: clientId,
     body: null,
     caption: item.caption || null,
+    ...optimisticQuote(replyTarget, index),
     sender: { id: currentUserId, full_name: currentUserName },
     source_media_id: item.id,
     source_media: { storage_path: item.storage_path, mime: item.mime },
@@ -305,6 +338,7 @@ function localPickerMessage(
   item: ConversationPickerSendItem,
   clientId: string,
   index: number,
+  replyTarget: ConversationReplyTarget | null,
 ): ConversationMessageView {
   if (item.selectionKind === 'photo') {
     return localGalleryMessage(
@@ -314,6 +348,7 @@ function localPickerMessage(
       item,
       clientId,
       index,
+      replyTarget,
     );
   }
 
@@ -329,6 +364,7 @@ function localPickerMessage(
     client_id: clientId,
     body: null,
     caption: null,
+    ...optimisticQuote(replyTarget, index),
     sender: { id: currentUserId, full_name: currentUserName },
     saved_file_id: item.savedFileId,
     saved_file: item.storagePath
@@ -396,6 +432,8 @@ export function ConversationsWorkspace({
   );
   const [messages, setMessages] =
     useState<ConversationMessageView[]>(initialMessages);
+  const [replyTarget, setReplyTarget] =
+    useState<ConversationReplyTarget | null>(null);
   const [messageCursor, setMessageCursor] = useState(initialMessageCursor);
   const [hasMoreMessages, setHasMoreMessages] = useState(
     initialHasMoreMessages,
@@ -431,6 +469,17 @@ export function ConversationsWorkspace({
     activeConversationState?.id === selectedId
       ? activeConversationState
       : (rows.find(({ id }) => id === selectedId) ?? selectedConversation);
+  const activeReplyTarget =
+    activeConversation?.id === replyTarget?.conversation_id
+      ? replyTarget
+      : null;
+
+  const selectReplyTarget = useCallback((target: ConversationReplyTarget) => {
+    setReplyTarget(target);
+  }, []);
+  const clearReplyTarget = useCallback((messageId: string) => {
+    setReplyTarget((current) => (current?.id === messageId ? null : current));
+  }, []);
 
   useEffect(() => {
     setRows(initialRows);
@@ -451,6 +500,10 @@ export function ConversationsWorkspace({
   useEffect(() => {
     setActiveConversationState(selectedConversation);
   }, [selectedConversation, selectedId]);
+
+  useEffect(() => {
+    setReplyTarget(null);
+  }, [selectedId]);
 
   useEffect(() => {
     setAssistedTask(taskDraft);
@@ -1061,6 +1114,7 @@ export function ConversationsWorkspace({
         type: 'text',
         body: message.body ?? '',
         client_id: message.client_id,
+        quoted_message_id: message.quoted_message_id ?? null,
         status: 'queued',
       };
       const { data, error } = await supabase
@@ -1117,6 +1171,7 @@ export function ConversationsWorkspace({
         media_size: attachment.file.size,
         media_status: 'ready',
         media_duration_s: attachment.durationS ?? null,
+        quoted_message_id: message.quoted_message_id ?? null,
         status: 'queued',
       };
       const { data, error } = await supabase
@@ -1185,15 +1240,24 @@ export function ConversationsWorkspace({
   );
 
   const sendMessage = useCallback(
-    async (body: string): Promise<boolean> => {
+    async (
+      body: string,
+      replyTarget?: ConversationReplyTarget | null,
+    ): Promise<boolean> => {
       if (
         !activeConversation ||
+        !activeConversation.contact ||
         activeConversation.contact?.opt_out ||
+        activeConversation.contact?.anonymized_at ||
         !body.trim()
       ) {
         return false;
       }
 
+      const messageReplyTarget =
+        replyTarget?.conversation_id === activeConversation.id
+          ? replyTarget
+          : null;
       const assistedItem = assistedRun?.items[assistedRun.index];
       const isAssistedSend = Boolean(
         assistedRun &&
@@ -1212,6 +1276,7 @@ export function ConversationsWorkspace({
         currentUserName,
         body,
         clientId,
+        messageReplyTarget,
       );
       setMessages((current) => mergeRealtimeMessage(current, optimistic));
 
@@ -1266,15 +1331,24 @@ export function ConversationsWorkspace({
       attachments: readonly MediaAttachment[],
       caption: string,
       signal: AbortSignal,
+      replyTarget?: ConversationReplyTarget | null,
     ) => {
       if (
         !activeConversation ||
+        !activeConversation.contact ||
         activeConversation.contact?.opt_out ||
+        activeConversation.contact?.anonymized_at ||
         attachments.length === 0
       ) {
-        return;
+        return false;
       }
 
+      const messageReplyTarget =
+        replyTarget?.conversation_id === activeConversation.id
+          ? replyTarget
+          : null;
+      let hasSentMessage = false;
+      let quotedMessageSent = false;
       const clientIds = attachments.map(() => crypto.randomUUID());
       const optimisticMessages = attachments.map((attachment, index) =>
         localMediaMessage(
@@ -1285,6 +1359,7 @@ export function ConversationsWorkspace({
           caption,
           clientIds[index]!,
           index,
+          messageReplyTarget,
         ),
       );
       const candidateMediaPaths = new Set(
@@ -1374,7 +1449,7 @@ export function ConversationsWorkspace({
 
         if (signal.aborted) {
           removeOptimisticMessages();
-          return;
+          return false;
         }
 
         const inserted = await insertUploadedInOrder(
@@ -1387,6 +1462,8 @@ export function ConversationsWorkspace({
               message,
               attachment,
             );
+            hasSentMessage = true;
+            if (index === 0) quotedMessageSent = true;
             if (savedMessage.media_path) {
               persistedMediaPaths.add(savedMessage.media_path);
             }
@@ -1404,7 +1481,7 @@ export function ConversationsWorkspace({
 
         if (signal.aborted) {
           removeOptimisticMessages();
-          return;
+          return messageReplyTarget ? quotedMessageSent : hasSentMessage;
         }
 
         setMessages((current) =>
@@ -1426,6 +1503,7 @@ export function ConversationsWorkspace({
       } finally {
         await removeUnsentMedia();
       }
+      return messageReplyTarget ? quotedMessageSent : hasSentMessage;
     },
     [
       activeConversation,
@@ -1438,15 +1516,26 @@ export function ConversationsWorkspace({
   );
 
   const sendGallery = useCallback(
-    async (items: readonly ConversationPickerSendItem[]) => {
+    async (
+      items: readonly ConversationPickerSendItem[],
+      replyTarget?: ConversationReplyTarget | null,
+    ) => {
       if (
         !activeConversation ||
+        !activeConversation.contact ||
         activeConversation.contact?.opt_out ||
+        activeConversation.contact?.anonymized_at ||
         items.length === 0
       ) {
-        return;
+        return false;
       }
 
+      const messageReplyTarget =
+        replyTarget?.conversation_id === activeConversation.id
+          ? replyTarget
+          : null;
+      let savedAny = false;
+      let firstMessageSaved = false;
       const optimisticMessages = items.map((item, index) =>
         localPickerMessage(
           activeConversation,
@@ -1455,6 +1544,7 @@ export function ConversationsWorkspace({
           item,
           crypto.randomUUID(),
           index,
+          messageReplyTarget,
         ),
       );
       setMessages((current) =>
@@ -1481,6 +1571,8 @@ export function ConversationsWorkspace({
             saved_file_id:
               item.selectionKind === 'photo' ? null : item.savedFileId,
             media_path: null,
+            quoted_message_id:
+              index === 0 ? (messageReplyTarget?.id ?? null) : null,
           };
           const { data, error } = await supabase
             .from('messages')
@@ -1502,6 +1594,8 @@ export function ConversationsWorkspace({
             messageId = existing.id;
           }
 
+          savedAny = true;
+          if (index === 0) firstMessageSaved = true;
           const savedMessage = await fetchConversationMessageById(
             supabase,
             messageId,
@@ -1527,6 +1621,7 @@ export function ConversationsWorkspace({
           );
         }
       }
+      return messageReplyTarget ? firstMessageSaved : savedAny;
     },
     [activeConversation, currentUserId, currentUserName, supabase],
   );
@@ -1762,6 +1857,8 @@ export function ConversationsWorkspace({
             onDownloadDocument={downloadDocument}
             onEditMessage={editOutboundMessage}
             onLoadOlder={loadOlderMessages}
+            onClearReply={clearReplyTarget}
+            onReply={selectReplyTarget}
             onReachedBottom={handleThreadReachedBottom}
             onRefreshMedia={refreshMediaUrl}
             onRetry={retryMessage}
@@ -1771,6 +1868,7 @@ export function ConversationsWorkspace({
             onSendGallery={sendGallery}
             onSetAiPaused={setConversationAiPaused}
             onSetInbox={setConversationInbox}
+            replyTarget={activeReplyTarget}
             onCompleteTask={completeAssistedTask}
             onDiscardTask={discardAssistedTask}
             onAssistedNext={nextAssistedContact}

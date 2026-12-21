@@ -10,8 +10,10 @@ import {
   waitFor,
   within,
 } from '@/test-utils';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageComposer } from './message-composer';
+import type { ConversationReplyTarget } from '@/lib/conversations/quote';
 
 type QuickReplyTestRow = {
   id: string;
@@ -89,8 +91,71 @@ afterEach(() => {
 });
 
 const noopSendMedia = vi.fn().mockResolvedValue(undefined);
+const replyTarget: ConversationReplyTarget = {
+  id: 'quoted-message',
+  conversation_id: 'conversation-1',
+  direction: 'in',
+  sender_kind: 'contact',
+  type: 'text',
+  body: 'Mensagem original',
+  caption: null,
+};
+
+function ReplyComposerHarness({
+  onSend = vi.fn().mockResolvedValue(true),
+}: {
+  onSend?: (
+    body: string,
+    replyTarget?: ConversationReplyTarget | null,
+  ) => Promise<boolean | void>;
+}) {
+  const [target, setTarget] = useState<ConversationReplyTarget | null>(
+    replyTarget,
+  );
+
+  return (
+    <MessageComposer
+      conversationId="conversation-1"
+      disabled={false}
+      onClearReply={(messageId) =>
+        setTarget((current) => (current?.id === messageId ? null : current))
+      }
+      onSend={onSend}
+      onSendMedia={noopSendMedia}
+      quickReplyContext={{ contactName: 'Mariana' }}
+      replyTarget={target}
+    />
+  );
+}
 
 describe('MessageComposer', () => {
+  it('shows the reply bar and cancels with its button or Escape', () => {
+    const { rerender } = render(<ReplyComposerHarness />);
+
+    expect(screen.getByText('Respondendo a Mariana')).not.toBeNull();
+    expect(screen.getByText('Mensagem original')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar resposta' }));
+    expect(screen.queryByText('Respondendo a Mariana')).toBeNull();
+
+    rerender(<ReplyComposerHarness key="escape" />);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(screen.queryByText('Respondendo a Mariana')).toBeNull();
+  });
+
+  it('includes the reply target and clears the bar after a successful send', async () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    render(<ReplyComposerHarness onSend={onSend} />);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Resposta' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledWith('Resposta', replyTarget);
+      expect(screen.queryByText('Respondendo a Mariana')).toBeNull();
+    });
+  });
+
   it('prefills a task message and discards it without sending', () => {
     const onSend = vi.fn().mockResolvedValue(true);
     const onDiscardTask = vi.fn();
