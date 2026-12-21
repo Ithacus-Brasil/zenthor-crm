@@ -59,7 +59,7 @@ values
     'eddd0000-0000-4000-8000-000000000301',
     'Custom presales contact',
     'presales',
-    1000,
+    2,
     null,
     true
   ),
@@ -351,6 +351,40 @@ select ok(
   ),
   'ai_start rejects the disqualified stage'
 );
+select ok(
+  pg_temp.sqlstate_is(
+    $$update public.stage_move_rules
+      set stage_id = 'eddd0000-0000-4000-8000-000000000302'
+      where rule_key = 'ai_start'$$,
+    '22023'
+  ),
+  'ai_start rejects a presales stage after qualified'
+);
+select lives_ok(
+  $$
+    update public.stage_move_rules
+    set stage_id = 'eddd0000-0000-4000-8000-000000000301'
+    where rule_key = 'ai_start'
+  $$,
+  'ai_start accepts a presales stage before qualified'
+);
+update public.pipeline_stages
+set position = 1000
+where id = 'eddd0000-0000-4000-8000-000000000301';
+select is(
+  public.automatic_stage_id('ai_start'),
+  (
+    select stage.id
+    from public.pipeline_stages as stage
+    where stage.system_kind = 'ai_handling'
+      and stage.active
+    limit 1
+  ),
+  'a configured stage reordered after qualified falls back to ai_handling'
+);
+update public.pipeline_stages
+set position = 2
+where id = 'eddd0000-0000-4000-8000-000000000301';
 
 select ok(
   pg_temp.sqlstate_is(
@@ -485,7 +519,7 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 update public.stage_move_rules
 set stage_id = case rule_key
   when 'new_contact' then 'eddd0000-0000-4000-8000-000000000301'::uuid
-  when 'ai_start' then 'eddd0000-0000-4000-8000-000000000302'::uuid
+  when 'ai_start' then 'eddd0000-0000-4000-8000-000000000301'::uuid
   when 'ai_handoff' then 'eddd0000-0000-4000-8000-000000000303'::uuid
   when 'visit_scheduled' then 'eddd0000-0000-4000-8000-000000000304'::uuid
   when 'visit_attended' then 'eddd0000-0000-4000-8000-000000000305'::uuid

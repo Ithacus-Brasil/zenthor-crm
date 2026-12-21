@@ -556,13 +556,11 @@ export async function runAgentTurn({
   if (
     agentVersion === 'v2' &&
     priceFallback &&
+    (handoff === null || handoff.reason === 'price_question') &&
     (contact.name === null || contact.modelInterest === null)
   ) {
-    finalMessages = [
-      contact.modelInterest !== null
-        ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
-        : 'O valor depende do modelo e da cor. Qual modelo você viu?',
-    ];
+    finalMessages = [v2PriceFallbackMessage(contact)];
+    finalPlan = v2PriceFallbackPlan(finalPlan, contact);
     handoff = null;
     priceFallback = false;
     priceFallbackMessage = true;
@@ -618,6 +616,10 @@ export async function runAgentTurn({
     (contact.name === null || contact.modelInterest === null)
   ) {
     handoff = null;
+    if (finalMessages.length === 0) {
+      finalMessages = [v2PriceFallbackMessage(contact)];
+      finalPlan = v2PriceFallbackPlan(finalPlan, contact);
+    }
   }
 
   if (
@@ -661,6 +663,14 @@ export async function runAgentTurn({
     }
   }
 
+  if (
+    finalPlan !== null &&
+    finalPlan.ask_slot !== null &&
+    !finalMessages.some((message) => message.includes('?'))
+  ) {
+    finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
+  }
+
   return buildTurnResult(
     finalMessages,
     finalNotes,
@@ -685,6 +695,25 @@ export async function runAgentTurn({
 }
 
 const JSON_FORMAT = 'Responda no mesmo formato JSON.';
+
+function v2PriceFallbackMessage(contact: ContactSnapshot): string {
+  return contact.modelInterest !== null
+    ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
+    : 'O valor depende do modelo e da cor. Qual modelo você viu?';
+}
+
+function v2PriceFallbackPlan(
+  plan: AgentPlan | null,
+  contact: ContactSnapshot,
+): AgentPlan | null {
+  if (plan === null) return null;
+  const askSlot = contact.modelInterest !== null ? 'name' : 'model';
+  return {
+    ...plan,
+    ask_slot: askSlot,
+    ask_style: plan.ask_slot === askSlot ? plan.ask_style : 'first',
+  };
+}
 
 function planConsistencyCorrection(
   plan: AgentPlan | null,
