@@ -1,6 +1,6 @@
 begin;
 
-select plan(3);
+select plan(4);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values (
@@ -92,6 +92,11 @@ select lives_ok(
   'same-conversation quote is accepted'
 );
 
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"f7300000-0000-4000-8000-000000001201","role":"authenticated"}',
+  true
+);
 select throws_ok(
   $$
     insert into public.messages (
@@ -120,6 +125,37 @@ select throws_ok(
   '22023',
   null,
   'cross-conversation quote is rejected'
+);
+select set_config('request.jwt.claims', '', true);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  quoted_message_id,
+  status
+)
+values (
+  'f7320000-0000-4000-8000-000000001209',
+  'f7310000-0000-4000-8000-000000001201',
+  'in',
+  'contact',
+  'text',
+  'Inbound with a foreign quote',
+  'f7320000-0000-4000-8000-000000001202',
+  'received'
+);
+select is(
+  (
+    select quoted_message_id
+    from public.messages
+    where id = 'f7320000-0000-4000-8000-000000001209'
+  ),
+  null,
+  'an ingest insert keeps the message and drops a cross-conversation quote'
 );
 
 select lives_ok(

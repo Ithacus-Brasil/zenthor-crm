@@ -998,7 +998,7 @@ export const MessageComposer = forwardRef<
             </div>
             <textarea
               aria-label={ptBR.conversations.message.placeholder}
-              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-control border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
+              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-3xl border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
               data-slot="textarea"
               disabled={disabled || sendingText}
               onChange={(event) => {
@@ -1011,11 +1011,6 @@ export const MessageComposer = forwardRef<
                 resizeTextarea(event.target);
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Escape' && replyTarget) {
-                  event.preventDefault();
-                  onClearReply?.(replyTarget.id);
-                  return;
-                }
                 if (
                   event.key === 'Enter' &&
                   (event.nativeEvent.isComposing || event.keyCode === 229)
@@ -1058,6 +1053,11 @@ export const MessageComposer = forwardRef<
                     }
                     return;
                   }
+                }
+                if (event.key === 'Escape' && replyTarget) {
+                  event.preventDefault();
+                  onClearReply?.(replyTarget.id);
+                  return;
                 }
                 if (
                   event.key === 'Enter' &&
