@@ -398,4 +398,8 @@ describe('stripLeadingGreeting', () => {
       'Tudo bem? Qual modelo?',
     );
   });
+
+  it('leaves non-greeting text byte-identical', () => {
+    expect(stripLeadingGreeting('  qual modelo?  ')).toBe('  qual modelo?  ');
+  });
 });

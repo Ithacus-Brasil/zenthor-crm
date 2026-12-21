@@ -6,7 +6,7 @@ import type {
   InventoryItem,
 } from './config-snapshot.js';
 import { offerableInventory } from './inventory.js';
-import { describeModels } from './model-description.js';
+import { describeModels, hasDescription } from './model-description.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
 import { contactField, resolveModel } from './slots.js';
 import { HANDOFF_REASONS } from './handoff.js';
@@ -450,12 +450,7 @@ export async function executeToolCall(
         selected = offerable.length > 0 ? offerable : inventory;
       }
 
-      const describable = selected.filter(
-        (item) =>
-          item.rangeKm != null ||
-          item.maxLoadKg != null ||
-          Boolean(item.ipRating?.trim()),
-      );
+      const describable = selected.filter(hasDescription);
       const describedText = describeModels(describable);
       if (!describedText) return { result: { error: 'no_models' } };
 

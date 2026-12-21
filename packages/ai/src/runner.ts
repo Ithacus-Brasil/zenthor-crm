@@ -28,7 +28,6 @@ import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
-  groupedModelSpecPattern,
   hasQuestion,
   stripLeadingGreeting,
   type ReplyCheckResult,
@@ -263,7 +262,7 @@ function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
 function modelSpecSentences(
   message: string,
   inventory: InventoryItem[],
-): { text: string; modelIds: Set<string>; isModelSpec: boolean }[] {
+): { text: string; modelIds: Set<string>; isDescriptionSpec: boolean }[] {
   return message
     .split(/(?<=[.!?])\s+|\n+/u)
     .map((text) => text.trim())
@@ -277,8 +276,11 @@ function modelSpecSentences(
       return {
         text,
         modelIds,
-        isModelSpec:
-          modelIds.size >= 1 && groupedModelSpecPattern.test(normalized),
+        isDescriptionSpec:
+          modelIds.size >= 1 &&
+          /\bautonomia\b|km por carga|\bcarga\b|\d+\s?kg\b|\bchuva\b|\bip\s?[\dx]\d\b|\d+\s?km\b(?!\s*(?:\/\s*h|por hora|p\/h))/u.test(
+            normalized,
+          ),
       };
     });
 }
@@ -291,7 +293,7 @@ function applyModelDescriptions(
   if (describedText !== undefined) {
     const remaining = messages.flatMap((message) => {
       const text = modelSpecSentences(message, inventory)
-        .filter((sentence) => !sentence.isModelSpec)
+        .filter((sentence) => !sentence.isDescriptionSpec)
         .map((sentence) => sentence.text)
         .join(' ');
       return text ? [text] : [];
@@ -304,7 +306,7 @@ function applyModelDescriptions(
     const sentences = modelSpecSentences(message, inventory);
     if (
       !sentences.some(
-        (sentence) => sentence.isModelSpec && sentence.modelIds.size >= 2,
+        (sentence) => sentence.isDescriptionSpec && sentence.modelIds.size >= 2,
       )
     ) {
       return message;
@@ -312,7 +314,7 @@ function applyModelDescriptions(
 
     const modelIds = new Set(
       sentences
-        .filter((sentence) => sentence.isModelSpec)
+        .filter((sentence) => sentence.isDescriptionSpec)
         .flatMap((sentence) => [...sentence.modelIds]),
     );
     const description = describeModels(
@@ -321,7 +323,7 @@ function applyModelDescriptions(
     if (!description) return message;
 
     const remaining = sentences
-      .filter((sentence) => !sentence.isModelSpec)
+      .filter((sentence) => !sentence.isDescriptionSpec)
       .map((sentence) => sentence.text)
       .join(' ');
     return remaining ? `${description}\n${remaining}` : description;
@@ -336,15 +338,21 @@ function applyV2Welcome(
   if (messages.length === 0) return messages;
   const welcome = `Olá, tudo bem? Seja bem-vindo à ${storeName}!`;
 
-  if (greeted) {
-    const first = stripLeadingGreeting(messages[0]!);
-    return first ? [first, ...messages.slice(1)] : messages.slice(1);
+  if (!greeted && messages[0]!.startsWith(welcome)) {
+    return [
+      messages[0]!,
+      ...messages
+        .slice(1)
+        .map(stripLeadingGreeting)
+        .filter((message) => message.length > 0),
+    ];
   }
 
-  if (messages[0]!.startsWith(welcome)) return messages;
-
-  const first = stripLeadingGreeting(messages[0]!);
-  const remaining = first ? [first, ...messages.slice(1)] : messages.slice(1);
+  const remaining = messages
+    .map(stripLeadingGreeting)
+    .filter((message) => message.length > 0);
+  if (greeted) return remaining;
+  if (remaining.length === 0) return [welcome];
   return remaining.length < 3
     ? [welcome, ...remaining]
     : [`${welcome} ${remaining[0]}`, ...remaining.slice(1)];

@@ -110,7 +110,10 @@ export function hasQuestion(message: string): boolean {
 }
 
 export function stripLeadingGreeting(message: string): string {
-  const remainder = message.replace(leadingGreetingPattern, '').trim();
+  const match = message.match(leadingGreetingPattern);
+  if (!match) return message;
+
+  const remainder = message.slice(match[0].length).trim();
   return remainder
     ? `${remainder.charAt(0).toLocaleUpperCase('pt-BR')}${remainder.slice(1)}`
     : '';

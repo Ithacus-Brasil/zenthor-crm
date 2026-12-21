@@ -1,10 +1,23 @@
 import type { InventoryItem } from './config-snapshot.js';
 
+function isRainResistant(ip: string | null | undefined): boolean {
+  const match = ip?.match(/ip\s?[\dx](\d)/i);
+  return match !== undefined && match !== null && Number(match[1]) >= 4;
+}
+
+export function hasDescription(item: InventoryItem): boolean {
+  return (
+    item.rangeKm != null ||
+    item.maxLoadKg != null ||
+    isRainResistant(item.ipRating)
+  );
+}
+
 function descriptionParts(item: InventoryItem): string[] {
   return [
     item.rangeKm != null ? `faz cerca de ${item.rangeKm} km por carga` : null,
     item.maxLoadKg != null ? `aguenta até ${item.maxLoadKg} kg` : null,
-    item.ipRating?.trim() ? 'pode rodar na chuva' : null,
+    isRainResistant(item.ipRating) ? 'pode rodar na chuva' : null,
   ].filter((part): part is string => part !== null);
 }
 
@@ -21,8 +34,5 @@ export function describeModelLine(item: InventoryItem): string {
 }
 
 export function describeModels(items: InventoryItem[]): string {
-  return items
-    .filter((item) => descriptionParts(item).length > 0)
-    .map(describeModelLine)
-    .join('\n');
+  return items.filter(hasDescription).map(describeModelLine).join('\n');
 }

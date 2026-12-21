@@ -239,7 +239,7 @@ describe('AI tools', () => {
         label: 'Zenthor ZWS',
         rangeKm: null,
         maxLoadKg: null,
-        ipRating: null,
+        ipRating: 'IPX0',
         colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
       },
     ];
