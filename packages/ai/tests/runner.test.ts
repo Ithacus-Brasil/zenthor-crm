@@ -1213,7 +1213,7 @@ describe('runAgentTurn', () => {
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
       ]),
       v2Response([
-        'O Zenthor ZTX e o Zenthor ZWS têm 80 km.',
+        'O Zenthor ZTX e o Zenthor ZWS têm autonomia de cerca de 80 km por carga.',
         'Qual te interessou mais?',
       ]),
     ]);
@@ -1242,8 +1242,7 @@ describe('runAgentTurn', () => {
       describeModelLine(inventory[1]!),
       describeModelLine(inventory[2]!),
     ].join('\n');
-    const speed =
-      'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
+    const speed = 'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
@@ -1270,8 +1269,7 @@ describe('runAgentTurn', () => {
   });
 
   it('keeps grouped speed-only sentences unchanged without the tool', async () => {
-    const speed =
-      'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
+    const speed = 'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
     const provider = new ScriptedLlmProvider([v2Response([speed])]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
@@ -1445,7 +1443,8 @@ describe('runAgentTurn', () => {
       describeModelLine(inventory[2]!),
     ].join('\n');
     const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
-    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const quality =
+      'Nossa qualidade é muito superior. Qual te interessou mais?';
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
@@ -1472,7 +1471,8 @@ describe('runAgentTurn', () => {
       describeModelLine(inventory[2]!),
     ].join('\n');
     const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
-    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const quality =
+      'Nossa qualidade é muito superior. Qual te interessou mais?';
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
@@ -1495,7 +1495,8 @@ describe('runAgentTurn', () => {
   it('keeps the initial welcome and strips one repeated in a later message', async () => {
     const config = makeConfig();
     const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
-    const quality = 'Nossa qualidade é muito superior. Qual te interessou mais?';
+    const quality =
+      'Nossa qualidade é muito superior. Qual te interessou mais?';
     const provider = new ScriptedLlmProvider([
       v2Response([welcome, `${welcome} ${quality}`]),
     ]);

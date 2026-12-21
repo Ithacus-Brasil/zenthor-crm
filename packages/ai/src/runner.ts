@@ -306,8 +306,7 @@ function applyModelDescriptions(
     const sentences = modelSpecSentences(message, inventory);
     if (
       !sentences.some(
-        (sentence) =>
-          sentence.isDescriptionSpec && sentence.modelIds.size >= 2,
+        (sentence) => sentence.isDescriptionSpec && sentence.modelIds.size >= 2,
       )
     ) {
       return message;
