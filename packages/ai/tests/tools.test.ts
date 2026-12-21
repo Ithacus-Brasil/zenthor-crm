@@ -244,7 +244,7 @@ describe('AI tools', () => {
       },
     ];
     const result = await executeToolCall(
-      toolCall('describe_models', {}),
+      toolCall('describe_models', { models: null }),
       makeEnvironment(inventory),
       makeConfig(),
       inventory,
@@ -273,7 +273,7 @@ describe('AI tools', () => {
     };
     const inventory = [inStock, outOfStock];
     const result = await executeToolCall(
-      toolCall('describe_models', {}),
+      toolCall('describe_models', { models: [] }),
       makeEnvironment(inventory),
       makeConfig(),
       inventory,
@@ -569,8 +569,17 @@ describe('AI tools', () => {
     ]);
     expect(
       TOOL_DEFINITIONS.every((tool) => {
-        const schema = tool.parameters as { additionalProperties?: boolean };
-        return schema.additionalProperties === false;
+        const schema = tool.parameters as {
+          additionalProperties?: boolean;
+          properties?: Record<string, unknown>;
+          required?: string[];
+        };
+        return (
+          schema.additionalProperties === false &&
+          Object.keys(schema.properties ?? {}).every((property) =>
+            schema.required?.includes(property),
+          )
+        );
       }),
     ).toBe(true);
 
@@ -594,12 +603,12 @@ describe('AI tools', () => {
       type: 'object',
       properties: {
         models: {
-          type: 'array',
+          type: ['array', 'null'],
           items: { type: 'string', minLength: 1, maxLength: 60 },
           maxItems: 10,
         },
       },
-      required: [],
+      required: ['models'],
       additionalProperties: false,
     });
     const scheduleVisit = TOOL_DEFINITIONS.find(
