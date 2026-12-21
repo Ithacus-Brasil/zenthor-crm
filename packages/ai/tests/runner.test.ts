@@ -11,6 +11,7 @@ import {
   ACTIVE_GUARD_STATE,
   chatResult,
   EMPTY_SLOTS,
+  MODEL_INVENTORY,
   makeConfig,
   makeContact,
   makeContext,
@@ -1043,6 +1044,96 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual([
       'Nossos modelos estão na mesma faixa de preço.',
     ]);
+  });
+
+  it('retries grouped v2 model descriptions and sends the corrected answer', async () => {
+    const grouped =
+      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
+    const corrected =
+      'O Zenthor ZTX Pro tem autonomia de 80 km e carga de 200 kg.\nO Zenthor ZWS tem autonomia de 80 km e carga de 200 kg.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([grouped]),
+      v2Response([corrected]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+      history: [inbound('Quais são as especificações?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([corrected]);
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['grouped_models'] },
+    ]);
+    expect(provider.requests[1]?.messages.at(-1)?.content).toContain(
+      'descreva cada modelo numa linha própria',
+    );
+  });
+
+  it('keeps a second grouped v2 answer without forcing a handoff', async () => {
+    const grouped =
+      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([grouped]),
+      v2Response([grouped]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+      history: [inbound('Quais são as especificações?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([grouped]);
+    expect(result.handoff).toBeNull();
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['grouped_models'] },
+      { attempt: 2, codes: ['grouped_models'] },
+    ]);
+  });
+
+  it('retries a single-model specification when no model was chosen', async () => {
+    const assumedModel = 'Esse modelo tem bateria de 72V 40Ah.';
+    const corrected =
+      'Nossos modelos estão na mesma faixa de preço. Qual você gostou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([assumedModel]),
+      v2Response([corrected]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+      history: [inbound('Quanto custa o modelo?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([corrected]);
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['unchosen_model'] },
+    ]);
+    expect(provider.requests[1]?.messages.at(-1)?.content).toContain(
+      'o cliente ainda não escolheu um modelo',
+    );
+  });
+
+  it('does not flag a model description after the customer named ZTX', async () => {
+    const assumedModel = 'Esse modelo tem bateria de 72V 40Ah.';
+    const provider = new ScriptedLlmProvider([v2Response([assumedModel])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+      history: [inbound('Estou olhando o ZTX. Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(provider.requests).toHaveLength(1);
+    expect(result.messages).toEqual([assumedModel]);
+    expect(result.violations).toEqual([]);
   });
 
   it.each([
