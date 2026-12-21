@@ -28,7 +28,6 @@ import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
-  groupedModelSpecPattern,
   hasQuestion,
   stripLeadingGreeting,
   type ReplyCheckResult,
@@ -263,7 +262,7 @@ function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
 function modelSpecSentences(
   message: string,
   inventory: InventoryItem[],
-): { text: string; modelIds: Set<string>; isModelSpec: boolean }[] {
+): { text: string; modelIds: Set<string>; isDescriptionSpec: boolean }[] {
   return message
     .split(/(?<=[.!?])\s+|\n+/u)
     .map((text) => text.trim())
@@ -277,8 +276,11 @@ function modelSpecSentences(
       return {
         text,
         modelIds,
-        isModelSpec:
-          modelIds.size >= 1 && groupedModelSpecPattern.test(normalized),
+        isDescriptionSpec:
+          modelIds.size >= 1 &&
+          /\bautonomia\b|km por carga|\bcarga\b|\d+\s?kg\b|\bchuva\b|\bip\s?[\dx]\d\b/u.test(
+            normalized,
+          ),
       };
     });
 }
@@ -291,7 +293,7 @@ function applyModelDescriptions(
   if (describedText !== undefined) {
     const remaining = messages.flatMap((message) => {
       const text = modelSpecSentences(message, inventory)
-        .filter((sentence) => !sentence.isModelSpec)
+        .filter((sentence) => !sentence.isDescriptionSpec)
         .map((sentence) => sentence.text)
         .join(' ');
       return text ? [text] : [];
@@ -304,7 +306,8 @@ function applyModelDescriptions(
     const sentences = modelSpecSentences(message, inventory);
     if (
       !sentences.some(
-        (sentence) => sentence.isModelSpec && sentence.modelIds.size >= 2,
+        (sentence) =>
+          sentence.isDescriptionSpec && sentence.modelIds.size >= 2,
       )
     ) {
       return message;
@@ -312,7 +315,7 @@ function applyModelDescriptions(
 
     const modelIds = new Set(
       sentences
-        .filter((sentence) => sentence.isModelSpec)
+        .filter((sentence) => sentence.isDescriptionSpec)
         .flatMap((sentence) => [...sentence.modelIds]),
     );
     const description = describeModels(
@@ -321,7 +324,7 @@ function applyModelDescriptions(
     if (!description) return message;
 
     const remaining = sentences
-      .filter((sentence) => !sentence.isModelSpec)
+      .filter((sentence) => !sentence.isDescriptionSpec)
       .map((sentence) => sentence.text)
       .join(' ');
     return remaining ? `${description}\n${remaining}` : description;

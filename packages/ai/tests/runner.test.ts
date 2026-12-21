@@ -1233,6 +1233,61 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(2);
   });
 
+  it('keeps grouped speed comparisons when described model text is present', async () => {
+    const inventory = descriptionInventory().map((item) => ({
+      ...item,
+      colors: item.colors.map((color) => ({ ...color, quantity: 0 })),
+    }));
+    const describedText = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ].join('\n');
+    const speed =
+      'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
+      ]),
+      v2Response([speed, 'Qual te interessou mais?']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      describedText,
+      speed,
+      'Qual te interessou mais?',
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['grouped_models'],
+    });
+  });
+
+  it('keeps grouped speed-only sentences unchanged without the tool', async () => {
+    const speed =
+      'O Zenthor ZTX chega a 60 km/h e o Zenthor ZWS a 50 km/h.';
+    const provider = new ScriptedLlmProvider([v2Response([speed])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(descriptionInventory()),
+      history: greetedHistory('Qual a velocidade dos modelos?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([speed]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['grouped_models'],
+    });
+  });
+
   it('registers describe_models only for v2', async () => {
     const v1Provider = new ScriptedLlmProvider([finalResponse(['Olá.'])]);
     const v2Provider = new ScriptedLlmProvider([v2Response(['Olá.'])]);
