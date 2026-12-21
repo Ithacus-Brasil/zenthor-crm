@@ -9,6 +9,7 @@ import {
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
 import type { TaskSendDraft } from '@/lib/tasks/types';
+import type { ConversationReplyTarget } from '@/lib/conversations/quote';
 import type {
   AssistedSendCompletion,
   AssistedSendRun,
@@ -105,6 +106,7 @@ function renderThread(
     ) => Promise<void>;
     onSetAiPaused?: (paused: boolean) => Promise<void>;
     onSetInbox?: (inbox: ConversationListRow['inbox']) => Promise<void>;
+    onReply?: (target: ConversationReplyTarget) => void;
     taskDraft?: TaskSendDraft | null;
     onDiscardTask?: () => void;
     onCompleteTask?: () => Promise<void>;
@@ -144,6 +146,7 @@ function renderThread(
       onSend={options.onSend ?? vi.fn().mockResolvedValue(undefined)}
       onSendMedia={vi.fn().mockResolvedValue(undefined)}
       onSendGallery={vi.fn().mockResolvedValue(undefined)}
+      onReply={options.onReply}
       onSetAiPaused={
         options.onSetAiPaused ?? vi.fn().mockResolvedValue(undefined)
       }
@@ -447,6 +450,84 @@ describe('ConversationThread header', () => {
 });
 
 describe('ConversationThread message editing', () => {
+  it('offers Responder for inbound messages and focuses the composer', () => {
+    const onReply = vi.fn();
+    const target = message('text', {
+      id: 'inbound-quoted',
+      direction: 'in',
+      sender_kind: 'contact',
+      status: 'received',
+      provider_message_id: 'provider-inbound',
+      body: 'Mensagem original',
+    });
+    renderThread([target], undefined, undefined, { onReply });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Responder' }));
+
+    expect(onReply).toHaveBeenCalledWith({
+      id: 'inbound-quoted',
+      conversation_id: 'conversation-1',
+      direction: 'in',
+      sender_kind: 'contact',
+      type: 'text',
+      body: 'Mensagem original',
+      caption: null,
+    });
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+  });
+
+  it('hides Responder when the composer cannot send', () => {
+    renderThread(
+      [
+        message('text', {
+          direction: 'in',
+          status: 'received',
+          provider_message_id: 'provider-inbound',
+        }),
+      ],
+      undefined,
+      undefined,
+      {
+        conversation: {
+          ...conversation,
+          contact: { ...conversation.contact!, opt_out: true },
+        } as ConversationListRow,
+      },
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Ações da mensagem' }),
+    ).toBeNull();
+  });
+
+  it('hides Responder for an anonymized contact', () => {
+    renderThread(
+      [
+        message('text', {
+          direction: 'in',
+          status: 'received',
+          provider_message_id: 'provider-inbound',
+        }),
+      ],
+      undefined,
+      undefined,
+      {
+        conversation: {
+          ...conversation,
+          contact: {
+            ...conversation.contact!,
+            anonymized_at: '2026-12-22T00:00:00.000Z',
+          },
+        } as ConversationListRow,
+      },
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Ações da mensagem' }),
+    ).toBeNull();
+  });
+
   it('opens the edit menu and saves with Enter', async () => {
     const onEditMessage = vi.fn().mockResolvedValue(undefined);
     renderThread(
@@ -467,6 +548,7 @@ describe('ConversationThread message editing', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(screen.getByRole('menuitem', { name: 'Responder' })).not.toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
     const editor = screen.getByRole('textbox', { name: 'Editar' });
     fireEvent.change(editor, { target: { value: 'Olá, tudo bem?' } });

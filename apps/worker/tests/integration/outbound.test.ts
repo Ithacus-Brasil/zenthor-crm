@@ -63,6 +63,8 @@ const databaseUrl =
 const pool = new Pool({ connectionString: databaseUrl });
 const logger = pino({ level: 'silent' });
 const createdChannels: string[] = [];
+const createdProductIds: string[] = [];
+const createdSavedFileIds: string[] = [];
 const contactsByChannel = new Map<string, string[]>();
 const senders: OutboundSender[] = [];
 
@@ -130,6 +132,7 @@ async function createProductMedia(): Promise<{
      values ($1, 'Outbound integration', $2)`,
     [productId, `ZTX-${productId}`],
   );
+  createdProductIds.push(productId);
   await pool.query(
     `insert into public.product_media (
        id, product_id, storage_path, mime, kind, position
@@ -154,6 +157,7 @@ async function createSavedFile(
      values ($1, 'Catálogo de teste', 'catalog', 'file', $2, 'application/pdf', $3, $4)`,
     [id, storagePath, sizeBytes, fileName],
   );
+  createdSavedFileIds.push(id);
   return { id, storagePath };
 }
 
@@ -299,8 +303,9 @@ async function createMessage(
 async function createQuotedMessage(
   channelId: string,
   conversationId: string,
-  providerMessageId: string,
+  providerMessageId: string | null,
   body: string,
+  direction: 'in' | 'out' = 'in',
 ): Promise<string> {
   const id = randomUUID();
   await pool.query(
@@ -315,8 +320,17 @@ async function createQuotedMessage(
        provider_message_id,
        status
      )
-     values ($1, $2, $3, 'in', 'contact', 'text', $4, $5, 'received')`,
-    [id, channelId, conversationId, body, providerMessageId],
+     values ($1, $2, $3, $4, $5, 'text', $6, $7, $8)`,
+    [
+      id,
+      channelId,
+      conversationId,
+      direction,
+      direction === 'in' ? 'contact' : 'user',
+      body,
+      providerMessageId,
+      direction === 'in' ? 'received' : 'sent',
+    ],
   );
   return id;
 }
@@ -417,6 +431,14 @@ afterEach(async () => {
     contactsByChannel.delete(channelId);
     await pool.query('delete from public.channels where id = $1', [channelId]);
   }
+
+  await pool.query('delete from public.products where id = any($1::uuid[])', [
+    createdProductIds.splice(0),
+  ]);
+  await pool.query(
+    'delete from public.saved_files where id = any($1::uuid[])',
+    [createdSavedFileIds.splice(0)],
+  );
 });
 
 afterAll(async () => {
@@ -1365,7 +1387,7 @@ describe('outbound sender integration', () => {
     );
   });
 
-  it('sends quoted text with the stored provider message key', async () => {
+  it('sends quoted text with an inbound provider message key', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
     const contact = await createContact(channelId);
@@ -1395,6 +1417,61 @@ describe('outbound sender integration', () => {
     });
   });
 
+  it('marks outbound quote keys as sent by this WhatsApp account', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const quotedId = await createQuotedMessage(
+      channelId,
+      conversationId,
+      'quoted-outbound-id',
+      'Original seller text',
+      'out',
+    );
+    const messageId = await createMessage(channelId, conversationId, {
+      quotedMessageId: quotedId,
+      body: 'Reply',
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    await waitForMessage(messageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages[0]?.quoted?.key).toEqual({
+      remoteJid: contact.waJid,
+      fromMe: true,
+      id: 'quoted-outbound-id',
+    });
+  });
+
+  it('sends without a quote when the referenced message has no provider id', async () => {
+    const channelId = await createChannel();
+    const provider = new FakeChannelProvider();
+    const contact = await createContact(channelId);
+    const conversationId = await createConversation(channelId, contact.id);
+    const quotedId = await createQuotedMessage(
+      channelId,
+      conversationId,
+      null,
+      'Message without a provider id',
+    );
+    const messageId = await createMessage(channelId, conversationId, {
+      quotedMessageId: quotedId,
+      body: 'Reply',
+    });
+    const sender = createSender(channelId, provider);
+
+    await sender.start();
+    await waitForMessage(messageId, (row) => row.status === 'sent');
+
+    expect(provider.sentMessages[0]?.quoted).toBeUndefined();
+    expect(provider.sentMessages[0]?.content).toEqual({
+      type: 'text',
+      text: 'Reply',
+    });
+  });
+
   it('does not quote text from another conversation', async () => {
     const channelId = await createChannel();
     const provider = new FakeChannelProvider();
@@ -1412,9 +1489,12 @@ describe('outbound sender integration', () => {
       'Private text from another conversation',
     );
     const messageId = await createMessage(channelId, conversationId, {
-      quotedMessageId: quotedId,
       body: 'Safe reply',
     });
+    await pool.query(
+      'update public.messages set quoted_message_id = $2 where id = $1',
+      [messageId, quotedId],
+    );
     const sender = createSender(channelId, provider);
 
     await sender.start();

@@ -244,8 +244,12 @@ values (
   'user',
   'Resposta de outro contato',
   'sent',
-  '00000000-0000-0000-0000-000000013051'
+  null
 );
+
+update public.messages
+set quoted_message_id = '00000000-0000-0000-0000-000000013051'
+where id = '00000000-0000-0000-0000-000000013054';
 
 insert into public.jobs (
   id,
