@@ -63,6 +63,8 @@ const databaseUrl =
 const pool = new Pool({ connectionString: databaseUrl });
 const logger = pino({ level: 'silent' });
 const createdChannels: string[] = [];
+const createdProductIds: string[] = [];
+const createdSavedFileIds: string[] = [];
 const contactsByChannel = new Map<string, string[]>();
 const senders: OutboundSender[] = [];
 
@@ -130,6 +132,7 @@ async function createProductMedia(): Promise<{
      values ($1, 'Outbound integration', $2)`,
     [productId, `ZTX-${productId}`],
   );
+  createdProductIds.push(productId);
   await pool.query(
     `insert into public.product_media (
        id, product_id, storage_path, mime, kind, position
@@ -154,6 +157,7 @@ async function createSavedFile(
      values ($1, 'Catálogo de teste', 'catalog', 'file', $2, 'application/pdf', $3, $4)`,
     [id, storagePath, sizeBytes, fileName],
   );
+  createdSavedFileIds.push(id);
   return { id, storagePath };
 }
 
@@ -427,6 +431,14 @@ afterEach(async () => {
     contactsByChannel.delete(channelId);
     await pool.query('delete from public.channels where id = $1', [channelId]);
   }
+
+  await pool.query('delete from public.products where id = any($1::uuid[])', [
+    createdProductIds.splice(0),
+  ]);
+  await pool.query(
+    'delete from public.saved_files where id = any($1::uuid[])',
+    [createdSavedFileIds.splice(0)],
+  );
 });
 
 afterAll(async () => {
