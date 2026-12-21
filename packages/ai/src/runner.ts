@@ -489,11 +489,14 @@ export async function runAgentTurn({
     );
     finalCheck = checked;
     if (
-      checked.violations.length === 0 ||
-      (replyAttempt >= 1 && hardViolations.length === 0)
+      hardViolations.length === 0 &&
+      (checked.violations.length === 0 || replyAttempt >= 1 || isLastRound)
     ) {
       if (checked.violations.length > 0) {
-        violations.push({ attempt: 2, codes: checked.violations });
+        violations.push({
+          attempt: Math.min(replyAttempt + 1, 2) as 1 | 2,
+          codes: checked.violations,
+        });
       }
       finalMessages = checked.messages;
       const planCorrection =
@@ -553,7 +556,10 @@ export async function runAgentTurn({
       continue;
     }
 
-    if (hardViolations.every((code) => code === 'price')) {
+    if (
+      hardViolations.length > 0 &&
+      hardViolations.every((code) => code === 'price')
+    ) {
       finalMessages = checked.messages.slice(0, 3);
       priceFallback = true;
     } else {

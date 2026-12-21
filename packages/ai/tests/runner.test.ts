@@ -513,6 +513,30 @@ describe('runAgentTurn', () => {
     expect(result.violations).toEqual([{ attempt: 1, codes: ['financing'] }]);
   });
 
+  it('sends a grouped v2 reply without fallback on the last allowed round', async () => {
+    const grouped =
+      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
+    const provider = new ScriptedLlmProvider([
+      ...Array.from({ length: 4 }, (_, index) =>
+        chatResult(null, [getInventoryCall(`call-inventory-${index}`)]),
+      ),
+      v2Response([grouped]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+    });
+
+    const result = await run;
+
+    expect(result.rounds).toBe(5);
+    expect(result.messages).toEqual([grouped]);
+    expect(result.handoff).toBeNull();
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['grouped_models'] },
+    ]);
+  });
+
   it('uses the price handoff path when the retry still violates only price rules', async () => {
     const provider = new ScriptedLlmProvider([
       finalResponse(['A scooter custa R$ 12.500.']),
