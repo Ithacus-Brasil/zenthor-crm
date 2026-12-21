@@ -864,6 +864,29 @@ describe('automation scheduler integration', () => {
     );
     const provider = new FakeChannelProvider(0, true);
     const sender = await createSender(provider);
+    let imagesFailedBeforeTextFailure = false;
+    const senderWithFailureHook = sender as unknown as {
+      recordFailure: (...args: unknown[]) => Promise<void>;
+    };
+    const recordFailure = senderWithFailureHook.recordFailure.bind(sender);
+    senderWithFailureHook.recordFailure = async (...args: unknown[]) => {
+      const imageStatuses = await pool.query<{ status: string }>(
+        `select message.status::text as status
+         from public.messages as message
+         where message.conversation_id = (
+           select scheduled.conversation_id
+           from public.scheduled_messages as scheduled
+           where scheduled.id = $1
+         )
+           and message.type = 'image'
+         order by message.seq`,
+        [scheduledId],
+      );
+      imagesFailedBeforeTextFailure =
+        imageStatuses.rows.length === 2 &&
+        imageStatuses.rows.every(({ status }) => status === 'failed');
+      await recordFailure(...args);
+    };
 
     await sender.start();
     await waitFor(async () => {
@@ -915,6 +938,7 @@ describe('automation scheduler integration', () => {
       ['image', 'failed', 'visit_changed', null],
       ['image', 'failed', 'visit_changed', null],
     ]);
+    expect(imagesFailedBeforeTextFailure).toBe(true);
     expect(await readSchedule(scheduledId)).toMatchObject({
       status: 'cancelled',
       skip_reason: 'visit_changed',
