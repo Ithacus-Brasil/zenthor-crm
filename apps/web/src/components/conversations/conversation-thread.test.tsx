@@ -164,6 +164,25 @@ function renderThread(
   );
 }
 
+function conversationWithHandoffReason(
+  reason: string,
+  systemKind = 'disqualified',
+): ConversationListRow {
+  return {
+    ...conversation,
+    contact: {
+      ...conversation.contact!,
+      handoff_reason: reason,
+      stage: {
+        id: 'stage-1',
+        name: 'Desqualificado',
+        phase: 'presales',
+        system_kind: systemKind,
+      },
+    },
+  } as unknown as ConversationListRow;
+}
+
 describe('ConversationThread task drafts', () => {
   it('prefills the composer and exposes discard', () => {
     const onDiscardTask = vi.fn();
@@ -225,6 +244,74 @@ describe('ConversationThread task drafts', () => {
       screen.queryByRole('button', { name: 'Concluir tarefa' }),
     ).toBeNull();
   });
+});
+
+describe('ConversationThread disqualified banner', () => {
+  it('shows the AI disqualification reason and farewell action', () => {
+    renderThread([], undefined, undefined, {
+      conversation: conversationWithHandoffReason('wrong_number'),
+    });
+
+    expect(
+      screen.getByText('Desqualificado pela IA: Número errado'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Mensagem de despedida' }),
+    ).not.toBeNull();
+  });
+
+  it.each([
+    { reason: 'other_city', systemKind: 'disqualified' },
+    { reason: 'wrong_number', systemKind: 'ai_handling' },
+  ])(
+    'does not show for reason $reason in stage $systemKind',
+    ({ reason, systemKind }) => {
+      renderThread([], undefined, undefined, {
+        conversation: conversationWithHandoffReason(reason, systemKind),
+      });
+
+      expect(screen.queryByText(/Desqualificado pela IA:/)).toBeNull();
+    },
+  );
+
+  it('shows spam without a farewell button', () => {
+    renderThread([], undefined, undefined, {
+      conversation: conversationWithHandoffReason('spam'),
+    });
+
+    expect(screen.getByText('Desqualificado pela IA: Spam')).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mensagem de despedida' }),
+    ).toBeNull();
+  });
+
+  it.each([
+    [
+      'financing',
+      'Entendi! No momento não trabalhamos com financiamento para esses modelos. Se mudar de ideia, é só chamar.',
+    ],
+    ['wrong_number', 'Tudo bem, desculpe o engano! Tenha um ótimo dia.'],
+    ['no_interest', 'Sem problemas! Se mudar de ideia, é só chamar.'],
+    ['just_curious', 'Fique à vontade! Quando quiser saber mais, é só chamar.'],
+  ])(
+    'fills the %s farewell template without sending',
+    async (reason, template) => {
+      const onSend = vi.fn().mockResolvedValue(true);
+      renderThread([], undefined, undefined, {
+        conversation: conversationWithHandoffReason(reason),
+        onSend,
+      });
+      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: 'Texto atual' } });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Mensagem de despedida' }),
+      );
+
+      await waitFor(() => expect(textarea.value).toBe(template));
+      expect(onSend).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('ConversationThread assisted send', () => {
