@@ -90,6 +90,8 @@ describe('buildSystemPromptV2', () => {
         '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.';
       const descriptionRule =
         '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, tirados das especificações: autonomia, carga máxima, se pode rodar na chuva e para que ele é bom. Não invente um dado que não está nas especificações.';
+      const unchosenModelRule =
+        '- Se "Modelo de interesse" está vazio no "Estado da conversa", o cliente ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
       const qualityRule =
         '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".';
       const photosRule =
@@ -118,6 +120,7 @@ describe('buildSystemPromptV2', () => {
       expect(result).toContain(noDoubleQuestionRule);
       expect(result).toContain(sendLineupRule);
       expect(result).toContain(descriptionRule);
+      expect(result).toContain(unchosenModelRule);
       expect(result).toContain(qualityRule);
       expect(result).toContain(photosRule);
       expect(result).not.toContain(
