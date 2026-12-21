@@ -308,7 +308,7 @@ describe('OutboundSender scheduled visit protection', () => {
     ).toBe(false);
   });
 
-  it('fails queued AI messages for disqualified contacts before sending', async () => {
+  it('sends queued AI messages for disqualified contacts', async () => {
     const message = {
       id: 'f7300000-0000-4000-8000-000000000303',
       conversation_id: 'f7320000-0000-4000-8000-000000000303',
@@ -389,13 +389,18 @@ describe('OutboundSender scheduled visit protection', () => {
     await sender.start();
     await sender.stop();
 
-    expect(provider.sentMessages).toHaveLength(0);
+    expect(provider.sentMessages.map(({ content }) => content)).toEqual([
+      { type: 'text', text: 'AI reply' },
+    ]);
     expect(
       queries.some(
         ({ query, values }) =>
           query.includes('public.fail_outbound') &&
           values?.[1] === 'disqualified_stage',
       ),
-    ).toBe(true);
+    ).toBe(false);
+    expect(queries.some(({ query }) => query.includes('as disqualified'))).toBe(
+      false,
+    );
   });
 });

@@ -538,8 +538,8 @@ export class OutboundSender {
               throw new Error('WhatsApp is not connected.');
             }
             if (
+              message.sender_kind === 'automation' &&
               context &&
-              isPacedSender(message.sender_kind) &&
               (await this.isContactDisqualified(context.contact_id))
             ) {
               await this.recordFailure(
@@ -549,16 +549,14 @@ export class OutboundSender {
                 'disqualified_stage',
                 new NonRetryableError('disqualified_stage'),
               );
-              if (message.sender_kind === 'automation') {
-                await this.options.pool.query(
-                  `update public.scheduled_messages
-                   set status = 'skipped'::public.scheduled_message_status,
-                       skip_reason = 'disqualified_stage'
-                   where message_id = $1
-                     and status = 'sent'::public.scheduled_message_status`,
-                  [message.id],
-                );
-              }
+              await this.options.pool.query(
+                `update public.scheduled_messages
+                 set status = 'skipped'::public.scheduled_message_status,
+                     skip_reason = 'disqualified_stage'
+                 where message_id = $1
+                   and status = 'sent'::public.scheduled_message_status`,
+                [message.id],
+              );
               return false;
             }
             if (context && (await this.isContactOptedOut(context.contact_id))) {

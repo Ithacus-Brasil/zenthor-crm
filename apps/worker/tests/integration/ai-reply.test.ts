@@ -19,6 +19,7 @@ import {
 import { Pool } from 'pg';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeChannelProvider } from '../../src/channel/fake-provider.js';
 import { InboundProcessor } from '../../src/inbound/processor.js';
 import { parseConfig } from '../../src/config.js';
 import { loadAgentInputs } from '../../src/ai/agent-data.js';
@@ -28,6 +29,7 @@ import {
   replyClientId,
 } from '../../src/jobs/ai-reply.js';
 import { createFollowUpDraftHandler } from '../../src/jobs/follow-up-draft.js';
+import { OutboundSender } from '../../src/outbound/sender.js';
 import type { InboundMessage } from '../../src/channel/types.js';
 import type { Job } from '../../src/jobs/runner.js';
 
@@ -48,12 +50,14 @@ const config = parseConfig({
 });
 const conversationIds: string[] = [];
 const contactIds: string[] = [];
+const testChannelIds: string[] = [];
 const productIds: string[] = [];
 const userIds: string[] = [];
 const taskIds: string[] = [];
 const cadenceRunIds: string[] = [];
 
 type ConversationOptions = {
+  channelId?: string;
   city?: string | null;
   inGoiania?: boolean | null;
   inbox?: 'sales' | 'other';
@@ -144,6 +148,17 @@ async function createSeller(): Promise<string> {
   return id;
 }
 
+async function createTestChannel(): Promise<string> {
+  const id = randomUUID();
+  await pool.query(
+    `insert into public.channels (id, provider, label, status)
+     values ($1, 'baileys', $2, 'connected')`,
+    [id, `${testPrefix}-outbound`],
+  );
+  testChannelIds.push(id);
+  return id;
+}
+
 async function createConversation(options: ConversationOptions = {}): Promise<{
   conversationId: string;
   contactId: string;
@@ -155,6 +170,7 @@ async function createConversation(options: ConversationOptions = {}): Promise<{
   const digits = `1555${randomUUID().replace(/\D/g, '').slice(0, 8)}`;
   const phone = `+${digits}`;
   const jid = `${digits}@s.whatsapp.net`;
+  const conversationChannelId = options.channelId ?? channelId;
   const assigneeUserId = options.assigneeUserId ?? null;
   const assigneeKind = assigneeUserId ? 'user' : 'none';
   await pool.query(
@@ -183,7 +199,7 @@ async function createConversation(options: ConversationOptions = {}): Promise<{
      ) values ($1, $2, $3, $4::public.inbox_kind, $5)`,
     [
       conversationId,
-      channelId,
+      conversationChannelId,
       contactId,
       options.inbox ?? 'sales',
       options.paused ?? false,
@@ -199,6 +215,7 @@ async function createInboundMessage(
   options: {
     body?: string | null;
     caption?: string | null;
+    channelId?: string;
     media?: MediaOptions;
   } = {},
 ): Promise<string> {
@@ -217,7 +234,7 @@ async function createInboundMessage(
     [
       id,
       conversationId,
-      channelId,
+      options.channelId ?? channelId,
       media?.type ?? 'text',
       options.body ?? null,
       options.caption ?? null,
@@ -326,6 +343,22 @@ async function invokeReply(
   job: Job,
 ): Promise<void> {
   await handler(job, { logger, pool, provider: null, config });
+}
+
+async function waitForOutboundMessage(messageId: string): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const { rows } = await pool.query<{ status: string }>(
+      'select status::text from public.messages where id = $1',
+      [messageId],
+    );
+    if (rows[0]?.status === 'sent') return;
+    if (rows[0]?.status === 'failed') {
+      throw new Error(`Outbound message ${messageId} failed.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Outbound message ${messageId} was not sent.`);
 }
 
 async function createVisitTime(): Promise<Date> {
@@ -449,6 +482,12 @@ afterAll(async () => {
       await pool.query(
         'delete from public.contacts where id = any($1::uuid[])',
         [contactIds],
+      );
+    }
+    if (testChannelIds.length > 0) {
+      await pool.query(
+        'delete from public.channels where id = any($1::uuid[])',
+        [testChannelIds],
       );
     }
     if (productIds.length > 0) {
@@ -1700,15 +1739,19 @@ describe('ai.reply worker integration', () => {
     expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
   });
 
-  it('queues a polite closing for a disqualified handoff', async () => {
-    const conversation = await createConversation();
+  it('sends a no-interest closing after the handoff disqualifies the contact', async () => {
+    const outboundChannelId = await createTestChannel();
+    const conversation = await createConversation({
+      channelId: outboundChannelId,
+    });
     const messageId = await createInboundMessage(conversation.conversationId, {
-      body: 'Este número não era para a loja.',
+      body: 'Não tenho interesse.',
+      channelId: outboundChannelId,
     });
     const runAt = new Date('2026-12-14T13:00:00.000Z');
     const provider = scriptedProvider(
       toolResult('handoff', {
-        reason: 'wrong_number',
+        reason: 'no_interest',
         qualification_complete: false,
         question: null,
       }),
@@ -1740,27 +1783,62 @@ describe('ai.reply worker integration', () => {
     expect(rows[0]).toEqual({
       ai_paused: true,
       handoff_alert_at: null,
-      handoff_reason: 'wrong_number',
+      handoff_reason: 'no_interest',
       system_kind: 'disqualified',
     });
 
     const { rows: aiMessages } = await pool.query<{
+      id: string;
       body: string;
       status: string;
     }>(
-      `select body, status::text
+      `select id, body, status::text
        from public.messages
        where conversation_id = $1
          and direction = 'out'
          and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(aiMessages).toEqual([
-      {
-        body: 'Sem problemas! Se mudar de ideia, é só chamar.',
-        status: 'queued',
-      },
-    ]);
+    expect(aiMessages).toHaveLength(1);
+    expect(aiMessages[0]).toMatchObject({
+      body: 'Sem problemas! Se mudar de ideia, é só chamar.',
+      status: 'queued',
+    });
+
+    const outboundProvider = new FakeChannelProvider();
+    const sender = new OutboundSender({
+      pool,
+      channelId: outboundChannelId,
+      provider: outboundProvider,
+      logger,
+      isConnected: () => true,
+      onFatal: async () => undefined,
+      pollIntervalMs: 10,
+      staleSweepIntervalMs: 60_000,
+      sleep: async () => undefined,
+    });
+    try {
+      await sender.start();
+      await waitForOutboundMessage(aiMessages[0]!.id);
+    } finally {
+      await sender.stop();
+    }
+
+    const { rows: sentMessages } = await pool.query<{
+      status: string;
+      error: string | null;
+    }>(
+      `select status::text, error
+       from public.messages
+       where id = $1`,
+      [aiMessages[0]!.id],
+    );
+    expect(sentMessages).toEqual([{ status: 'sent', error: null }]);
+    expect(outboundProvider.sentMessages).toHaveLength(1);
+    expect(outboundProvider.sentMessages[0]?.content).toEqual({
+      type: 'text',
+      text: 'Sem problemas! Se mudar de ideia, é só chamar.',
+    });
 
     const { rows: reviewTasks } = await pool.query<{ id: string }>(
       `select id
