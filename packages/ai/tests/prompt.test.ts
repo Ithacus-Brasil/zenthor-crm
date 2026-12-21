@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSystemPrompt } from '../src/prompt.js';
+import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
   DEFAULT_PAYMENT_METHODS,
   makeConfig,
@@ -9,6 +10,20 @@ import {
 } from './fixtures.js';
 
 describe('buildSystemPrompt', () => {
+  it.each([false, true])(
+    'avoids forbidden price phrases when can_state_prices is %s',
+    (canStatePrices) => {
+      const result = buildSystemPrompt(
+        makeConfig({ can_state_prices: canStatePrices }),
+        [],
+        makeContact(),
+        TEST_NOW,
+      );
+
+      expect(hasForbiddenPricePhrase(result)).toBe(false);
+    },
+  );
+
   it('matches the fixed prompt snapshot with dynamic settings and customer slots', () => {
     const config = makeConfig({
       can_state_prices: true,
@@ -238,7 +253,7 @@ describe('buildSystemPrompt', () => {
       '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
     );
     expect(prompt).toContain(
-      '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
+      '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Chame handoff com reason price_question.',
     );
   });
 

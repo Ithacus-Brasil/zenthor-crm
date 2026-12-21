@@ -6,6 +6,7 @@ import type {
 } from '../src/index.js';
 import { buildSystemPromptV2, naturalList } from '../src/prompt-v2.js';
 import { computeConversationState } from '../src/state.js';
+import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
   DEFAULT_PAYMENT_METHODS,
   makeConfig,
@@ -75,6 +76,31 @@ describe('buildSystemPromptV2', () => {
 
     expect(prompt({ state })).toMatchSnapshot();
   });
+
+  it.each([false, true])(
+    'uses the store welcome and avoids forbidden price phrases when can_state_prices is %s',
+    (canStatePrices) => {
+      const config = makeConfig({ can_state_prices: canStatePrices });
+      const result = prompt({ config });
+      const forbiddenRule =
+        '- Nunca diga que o preço muda, varia ou depende do modelo ou da cor, e nunca diga que todos os modelos custam exatamente o mesmo.';
+      const promptWithoutForbiddenRule = result
+        .split('\n')
+        .filter((line) => !line.startsWith('- Nunca diga que o preço'))
+        .join('\n');
+
+      expect(result).toContain(
+        `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`,
+      );
+      expect(result).toContain(forbiddenRule);
+      expect(hasForbiddenPricePhrase(promptWithoutForbiddenRule)).toBe(false);
+      if (!canStatePrices) {
+        expect(result).toContain(
+          '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e puxe a conversa para o que o cliente precisa (uso, distância por dia, carga) para indicar o modelo certo.',
+        );
+      }
+    },
+  );
 
   it('renders each slot state line', () => {
     const result = prompt({
