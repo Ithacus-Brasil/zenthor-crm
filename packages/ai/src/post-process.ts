@@ -88,6 +88,10 @@ export function mentionsTransferText(text: string): boolean {
   return transferPatterns.some((pattern) => pattern.test(text));
 }
 
+export function hasPriceMention(text: string): boolean {
+  return pricePattern.test(text);
+}
+
 function stripMarkdown(message: string): string {
   return message
     .replace(/\*\*|__/g, '')
@@ -178,7 +182,7 @@ function contentViolation(
   if (!text) return 'empty';
   const normalized = normalizeText(text);
   if (waitingPhrasePattern.test(normalized)) return 'waiting_phrase';
-  if (!options.can_state_prices && pricePattern.test(text)) return 'price';
+  if (!options.can_state_prices && hasPriceMention(text)) return 'price';
   if (sentenceHasUnnegatedFinancing(text)) return 'financing';
   if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
     return 'loan';

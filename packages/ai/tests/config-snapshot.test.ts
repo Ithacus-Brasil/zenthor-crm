@@ -2,6 +2,7 @@ import type { Tables } from '@zenthor/db';
 import { describe, expect, it } from 'vitest';
 import {
   toAgentConfig,
+  toCatalogStatus,
   toInventoryItems,
   toSellerFirstNames,
   type AgentConfigRows,
@@ -144,6 +145,7 @@ describe('toAgentConfig', () => {
       phone: null,
     });
     expect(config.paymentMethods).toEqual(makeConfig().paymentMethods);
+    expect(config.settings.store_offering).toBe('motos elétricas');
     expect(config.openingHours).toEqual(rows.openingHours);
     expect(config.sellerNotes).toEqual([
       { productId: 'product-1', notes: 'Autonomia ampliada' },
@@ -280,6 +282,57 @@ describe('toInventoryItems', () => {
     );
 
     expect(product?.specs).toBe('72.5V · LED · itens: Alarme');
+  });
+});
+
+describe('toCatalogStatus', () => {
+  it('separates active out-of-stock products from discontinued labels', () => {
+    expect(
+      toCatalogStatus(
+        [
+          makeProduct({
+            id: 'in-stock',
+            model: 'Em estoque',
+            position: 0,
+          }),
+          makeProduct({
+            id: 'out-of-stock',
+            model: 'Sem estoque',
+            accepts_financing: true,
+            range_km: 40,
+            position: 1,
+          }),
+          makeProduct({
+            id: 'discontinued',
+            model: 'Descontinuado',
+            active: false,
+            position: 2,
+          }),
+        ],
+        [
+          makeVariant({
+            id: 'variant-stock',
+            product_id: 'in-stock',
+            quantity: 3,
+          }),
+          makeVariant({
+            id: 'variant-empty',
+            product_id: 'out-of-stock',
+            quantity: 0,
+          }),
+        ],
+      ),
+    ).toEqual({
+      outOfStock: [
+        {
+          productId: 'out-of-stock',
+          label: 'Zenthor Sem estoque',
+          specs: 'autonomia ~40 km',
+          acceptsFinancing: true,
+        },
+      ],
+      discontinued: [{ label: 'Zenthor Descontinuado' }],
+    });
   });
 });
 

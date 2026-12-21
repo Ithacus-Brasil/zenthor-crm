@@ -42,7 +42,11 @@ export function buildTestAnnotations(
   seller: Seller,
 ): string[] {
   const copy = ptBR.aiSettings.testChat.annotations;
-  const annotations = [...result.notes];
+  const annotations = result.plan
+    ? result.plan.why
+      ? [result.plan.why]
+      : []
+    : [...result.notes];
 
   for (const event of events) {
     if (event.kind !== 'contact') continue;

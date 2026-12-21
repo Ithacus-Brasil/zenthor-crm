@@ -33,6 +33,8 @@ const usageEvent: UsageEvent = {
 const turn: TurnResult = {
   messages: ['Olá.'],
   notes: [],
+  plan: null,
+  agentVersion: 'v1',
   toolCalls: [
     {
       name: 'get_inventory',
@@ -202,6 +204,8 @@ describe('AI PostgreSQL recorders', () => {
       },
       output: {
         messages: turn.messages,
+        plan: null,
+        agentVersion: 'v1',
         dropped: turn.dropped,
         slots: turn.slots,
         violations: turn.violations,

@@ -8,3 +8,5 @@ coverage
 apps/worker/dist
 supabase/.temp
 ui-shots/
+packages/ai/eval/reports/*
+!packages/ai/eval/reports/.gitkeep

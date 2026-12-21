@@ -2,6 +2,8 @@ import {
   AGENT_SETTINGS_COLUMNS,
   buildPhotoCounts,
   offerableInventory,
+  toCatalogStatus,
+  toPreviousTurn,
   toAgentConfig,
   toInventoryItems,
 } from '@zenthor/ai';
@@ -13,6 +15,7 @@ import type {
   ProductRow,
   ProductVariantRow,
   ProductPhotoRow,
+  PreviousTurn,
 } from '@zenthor/ai';
 import type { Pool } from 'pg';
 import type { WorkerConfig } from '../config.js';
@@ -28,6 +31,7 @@ export type ConversationInputs = {
   contactId: string;
   contact: ContactSnapshot;
   history: (HistoryMessage & { messageId: string })[];
+  previousTurns: PreviousTurn[];
 };
 
 type HistoryRow = {
@@ -59,6 +63,12 @@ type ContactRow = {
   color_interest: string | null;
   usage: ContactSnapshot['usage'];
   daily_distance_km: number | null;
+};
+
+type PreviousTurnRow = {
+  created_at: Date | string;
+  output: unknown;
+  tool_calls: unknown;
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -118,14 +128,12 @@ export async function loadAgentInputs(
     ),
     pool.query<ProductRow>(
       `select * from public.products
-       where active
        order by position, brand, model, version`,
     ),
     pool.query<ProductVariantRow>(
       `select variant.*
        from public.product_variants as variant
        join public.products as product on product.id = variant.product_id
-       where product.active
        order by variant.color`,
     ),
     pool.query<ProductPhotoRow>(
@@ -142,6 +150,10 @@ export async function loadAgentInputs(
     throw new Error('AI settings or store settings are missing.');
   }
 
+  const products = productsResult.rows.map((product) => ({
+    ...product,
+    price: product.price === null ? null : Number(product.price),
+  }));
   const rows: AgentConfigRows = {
     settings,
     paymentMethods: paymentMethodsResult.rows,
@@ -151,15 +163,15 @@ export async function loadAgentInputs(
     holidays: holidaysResult.rows,
     sellerFirstNames: sellerNamesResult.rows.map(({ full_name }) => full_name),
     sellerNotes: sellerNotesResult.rows,
+    catalog: toCatalogStatus(products, variantsResult.rows),
   };
-  const products = productsResult.rows.map((product) => ({
-    ...product,
-    price: product.price === null ? null : Number(product.price),
-  }));
 
   return {
     config: toAgentConfig(rows, now),
-    inventory: toInventoryItems(products, variantsResult.rows),
+    inventory: toInventoryItems(
+      products.filter((product) => product.active),
+      variantsResult.rows,
+    ),
     photoCounts: buildPhotoCounts(photosResult.rows),
   };
 }
@@ -184,16 +196,41 @@ export async function loadConversationInputs(
   const contactRow = contactResult.rows[0];
   if (!contactRow) throw new Error('Conversation was not found.');
 
-  const messagesResult = await pool.query<HistoryRow>(
-    `select id, seq, direction, sender_kind, type, body, caption, transcript,
-            created_at, media_path, media_mime, media_size, media_status
-     from public.messages
-     where conversation_id = $1
-     order by created_at desc, seq desc
-     limit 30`,
-    [conversationId],
-  );
+  const [messagesResult, previousTurnsResult] = await Promise.all([
+    pool.query<HistoryRow>(
+      `select id, seq, direction, sender_kind, type, body, caption, transcript,
+              created_at, media_path, media_mime, media_size, media_status
+       from public.messages
+       where conversation_id = $1
+       order by created_at desc, seq desc
+       limit 30`,
+      [conversationId],
+    ),
+    pool.query<PreviousTurnRow>(
+      `select created_at, output, tool_calls
+       from public.ai_turns
+       where conversation_id = $1
+         and error is null
+       order by created_at desc
+       limit 20`,
+      [conversationId],
+    ),
+  ]);
   const historyRows = [...messagesResult.rows].reverse();
+  const previousTurns = [...previousTurnsResult.rows].reverse().map((turn) => {
+    const output =
+      typeof turn.output === 'object' && turn.output !== null
+        ? (turn.output as Record<string, unknown>)
+        : {};
+    return toPreviousTurn({
+      createdAt:
+        turn.created_at instanceof Date
+          ? turn.created_at.toISOString()
+          : new Date(turn.created_at).toISOString(),
+      plan: output.plan,
+      toolCalls: turn.tool_calls,
+    });
+  });
   const imageIndexes = historyRows
     .map((message, index) =>
       message.direction === 'in' &&
@@ -256,6 +293,7 @@ export async function loadConversationInputs(
           ? message.created_at.toISOString()
           : new Date(message.created_at).toISOString(),
     })),
+    previousTurns,
   };
 }
 

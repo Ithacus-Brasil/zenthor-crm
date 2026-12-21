@@ -126,6 +126,7 @@ export type Database = {
           max_installments: number | null;
           payment_condition: string;
           payment_methods: Database['public']['Enums']['sale_payment_method'][];
+          store_offering: string;
           updated_at: string;
           updated_by: string | null;
           visit_cities: string[];
@@ -143,6 +144,7 @@ export type Database = {
           max_installments?: number | null;
           payment_condition?: string;
           payment_methods?: Database['public']['Enums']['sale_payment_method'][];
+          store_offering?: string;
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];
@@ -159,6 +161,7 @@ export type Database = {
           max_installments?: number | null;
           payment_condition?: string;
           payment_methods?: Database['public']['Enums']['sale_payment_method'][];
+          store_offering?: string;
           updated_at?: string;
           updated_by?: string | null;
           visit_cities?: string[];

@@ -220,6 +220,88 @@ export const AGENT_RESPONSE_SCHEMA = {
   additionalProperties: false,
 };
 
+export const AGENT_PLAN_ZOD_SCHEMA = z
+  .object({
+    customer_wants: z.string(),
+    open_customer_questions: z.array(z.string()),
+    goal_now: z.enum([
+      'welcome',
+      'understand',
+      'answer',
+      'show',
+      'qualify',
+      'handoff',
+      'close',
+    ]),
+    ask_slot: z.enum(['name', 'model', 'city']).nullable(),
+    ask_style: z.enum(['first', 'rephrase']).nullable(),
+    faq_used: z.string().nullable(),
+    why: z.string(),
+  })
+  .strict();
+
+export type AgentPlan = z.infer<typeof AGENT_PLAN_ZOD_SCHEMA>;
+
+export function parseAgentPlan(value: unknown): AgentPlan | null {
+  const parsed = AGENT_PLAN_ZOD_SCHEMA.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export const AGENT_RESPONSE_SCHEMA_V2 = {
+  type: 'object',
+  properties: {
+    plan: {
+      type: 'object',
+      properties: {
+        customer_wants: { type: 'string' },
+        open_customer_questions: {
+          type: 'array',
+          items: { type: 'string' },
+        },
+        goal_now: {
+          type: 'string',
+          enum: [
+            'welcome',
+            'understand',
+            'answer',
+            'show',
+            'qualify',
+            'handoff',
+            'close',
+          ],
+        },
+        ask_slot: {
+          type: ['string', 'null'],
+          enum: ['name', 'model', 'city', null],
+        },
+        ask_style: {
+          type: ['string', 'null'],
+          enum: ['first', 'rephrase', null],
+        },
+        faq_used: { type: ['string', 'null'] },
+        why: { type: 'string' },
+      },
+      required: [
+        'customer_wants',
+        'open_customer_questions',
+        'goal_now',
+        'ask_slot',
+        'ask_style',
+        'faq_used',
+        'why',
+      ],
+      additionalProperties: false,
+    },
+    messages: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    slots: AGENT_RESPONSE_SCHEMA.properties.slots,
+  },
+  required: ['plan', 'messages', 'slots'],
+  additionalProperties: false,
+};
+
 export const AGENT_RESPONSE_ZOD_SCHEMA = z
   .object({
     messages: z.array(z.string()),
@@ -241,6 +323,14 @@ export const AGENT_RESPONSE_ZOD_SCHEMA = z
         daily_distance_km: z.number().int().nullable(),
       })
       .strict(),
+  })
+  .strict();
+
+export const AGENT_RESPONSE_ZOD_SCHEMA_V2 = z
+  .object({
+    plan: AGENT_PLAN_ZOD_SCHEMA,
+    messages: z.array(z.string()),
+    slots: AGENT_RESPONSE_ZOD_SCHEMA.shape.slots,
   })
   .strict();
 
