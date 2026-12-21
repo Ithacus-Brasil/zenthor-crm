@@ -140,7 +140,7 @@ begin
       );
       v_alt_phone := null;
       v_alt_phone_digits := null;
-      if v_phone_digits ~ '^55[0-9]{2}9[0-9]{8}$' then
+      if v_phone_digits ~ '^55[0-9]{2}9[6-9][0-9]{7}$' then
         v_alt_phone_digits :=
           pg_catalog.substr(v_phone_digits, 1, 4)
           || pg_catalog.substr(v_phone_digits, 6);
@@ -198,6 +198,37 @@ begin
       v_source := nullif(pg_catalog.btrim(v_input ->> 'source'), '');
       v_model := nullif(pg_catalog.btrim(v_input ->> 'model'), '');
       v_tags := v_input -> 'tags';
+
+      if pg_catalog.char_length(v_name) > 160 then
+        v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'row', v_row,
+            'field', 'name',
+            'message', 'Nome com mais de 160 caracteres.'
+          )
+        );
+        v_name := null;
+      end if;
+      if pg_catalog.char_length(v_city) > 120 then
+        v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'row', v_row,
+            'field', 'city',
+            'message', 'Cidade com mais de 120 caracteres.'
+          )
+        );
+        v_city := null;
+      end if;
+      if pg_catalog.char_length(v_notes) > 4000 then
+        v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'row', v_row,
+            'field', 'notes',
+            'message', 'Observações com mais de 4000 caracteres.'
+          )
+        );
+        v_notes := null;
+      end if;
 
       if v_stage is not null then
         v_field := 'stage';
@@ -451,12 +482,33 @@ begin
         end if;
 
         v_new_notes := v_contact.notes;
+        if v_notes is not null
+          and (
+            v_contact.notes is not distinct from v_notes
+            or pg_catalog.strpos(
+              coalesce(v_contact.notes, ''),
+              'Importado do uCars: ' || v_notes
+            ) > 0
+          )
+        then
+          v_notes := null;
+        end if;
         if v_notes is not null then
           if nullif(pg_catalog.btrim(v_contact.notes), '') is null then
             v_new_notes := 'Importado do uCars: ' || v_notes;
           else
             v_new_notes :=
               v_contact.notes || E'\n\nImportado do uCars: ' || v_notes;
+          end if;
+          if pg_catalog.char_length(v_new_notes) > 4000 then
+            v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+              pg_catalog.jsonb_build_object(
+                'row', v_row,
+                'field', 'notes',
+                'message', 'Observações passariam de 4000 caracteres.'
+              )
+            );
+            v_new_notes := v_contact.notes;
           end if;
         end if;
 
