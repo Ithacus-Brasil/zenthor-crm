@@ -89,9 +89,11 @@ describe('buildSystemPromptV2', () => {
       const sendLineupRule =
         '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.';
       const descriptionRule =
-        '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, tirados das especificações: autonomia, carga máxima, se pode rodar na chuva e para que ele é bom. Não invente um dado que não está nas especificações.';
+        '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, exatamente como nas especificações: autonomia, carga máxima e se pode rodar na chuva. Se os números forem iguais, repita-os em cada linha. Não invente um dado que não está nas especificações.';
       const unchosenModelRule =
         '- Se "Modelo de interesse" está vazio no "Estado da conversa", o cliente ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
+      const comparisonRule =
+        '- Para comparar modelos, use só os números das especificações de "Em estoque". Nunca diga que um modelo é mais leve, aguenta mais carga, anda mais ou serve mais para cidade ou para trabalho se as especificações não mostram essa diferença. Se os números são iguais, diga que são iguais. Fale de velocidade máxima e potência só se o cliente perguntar.';
       const qualityRule =
         '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".';
       const photosRule =
@@ -110,6 +112,10 @@ describe('buildSystemPromptV2', () => {
       const modelDescriptionLines = descriptionExample
         .split('\n')
         .filter((line) => line.includes('faz cerca de'));
+      const examplesBlock =
+        result
+          .split('# Exemplos de estilo\n')[1]
+          ?.split('\n\n# Formato da resposta')[0] ?? '';
       const photoQuestionOccurrences =
         result.match(/quer que eu envie fotos/g) ?? [];
 
@@ -121,6 +127,7 @@ describe('buildSystemPromptV2', () => {
       expect(result).toContain(sendLineupRule);
       expect(result).toContain(descriptionRule);
       expect(result).toContain(unchosenModelRule);
+      expect(result).toContain(comparisonRule);
       expect(result).toContain(qualityRule);
       expect(result).toContain(photosRule);
       expect(result).not.toContain(
@@ -137,8 +144,12 @@ describe('buildSystemPromptV2', () => {
       expect(exampleShopLines.join('\n').match(/\?/g) ?? []).toHaveLength(1);
       expect(modelDescriptionLines).toHaveLength(2);
       expect(
-        modelDescriptionLines.every((line) => line.includes('chuva')),
+        modelDescriptionLines.every((line) => line.includes('{chuva')),
       ).toBe(true);
+      expect(examplesBlock).not.toMatch(/\d/u);
+      expect(examplesBlock.toLocaleLowerCase('pt-BR')).not.toMatch(
+        /mais leve|mais carga|pra cidade|pra trabalho|é bom pra/u,
+      );
       if (!canStatePrices) {
         expect(result).toContain(
           '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e puxe a conversa para o que o cliente precisa (uso, distância por dia, carga) para indicar o modelo certo.',
