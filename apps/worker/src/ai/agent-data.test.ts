@@ -25,6 +25,7 @@ describe('loadAgentInputs', () => {
               max_installments: null,
               payment_condition: '',
               visit_cities: ['Goiânia'],
+              store_offering: 'motos elétricas',
               updated_at: '2026-12-14T12:00:00.000Z',
               updated_by: null,
             },
@@ -92,30 +93,38 @@ describe('loadAgentInputs', () => {
         };
       }
       if (text.includes('public.products')) {
+        const product = {
+          id: 'product-1',
+          brand: 'Zenthor',
+          model: 'ZTX',
+          version: null,
+          active: true,
+          position: 1,
+          price: '12500',
+          battery_voltage_v: '72.0',
+          battery_capacity_ah: '40.0',
+          battery_type: 'Lítio',
+          range_km: 60,
+          max_load_kg: 200,
+          ip_rating: 'IP67',
+          charge_time: 'Cerca de 6 h',
+          has_bluetooth: false,
+          accepts_financing: true,
+          wheel_size: '12" liga leve',
+          dashboard: 'LED',
+          features: ['Alarme', 'Marcha à ré'],
+          power_w: 500,
+          top_speed_kmh: 45,
+        };
         return {
           rows: [
+            product,
             {
-              id: 'product-1',
-              brand: 'Zenthor',
-              model: 'ZTX',
-              version: null,
-              active: true,
-              position: 1,
-              price: '12500',
-              battery_voltage_v: '72.0',
-              battery_capacity_ah: '40.0',
-              battery_type: 'Lítio',
-              range_km: 60,
-              max_load_kg: 200,
-              ip_rating: 'IP67',
-              charge_time: 'Cerca de 6 h',
-              has_bluetooth: false,
-              accepts_financing: true,
-              wheel_size: '12" liga leve',
-              dashboard: 'LED',
-              features: ['Alarme', 'Marcha à ré'],
-              power_w: 500,
-              top_speed_kmh: 45,
+              ...product,
+              id: 'product-2',
+              model: 'ZTX Antigo',
+              active: false,
+              position: 2,
             },
           ],
         };
@@ -163,6 +172,7 @@ describe('loadAgentInputs', () => {
       { productId: 'product-1', notes: 'Autonomia ampliada' },
     ]);
     expect(inputs.config.settings.enabled).toBe(false);
+    expect(inputs.config.settings.store_offering).toBe('motos elétricas');
     expect(inputs.config.paymentMethods).toEqual([
       {
         key: 'custom_transfer',
@@ -173,6 +183,9 @@ describe('loadAgentInputs', () => {
     ]);
     expect(inputs.config.upcomingHolidays).toEqual([
       { date: '2026-12-25', label: 'Natal' },
+    ]);
+    expect(inputs.config.catalog.discontinued).toEqual([
+      { label: 'Zenthor ZTX Antigo' },
     ]);
   });
 });
@@ -194,6 +207,15 @@ describe('loadConversationInputs', () => {
       media_size: index === 4 ? 6 * 1024 * 1024 : 3,
       media_status: 'ready',
     }));
+    const previousPlan = {
+      customer_wants: 'saber sobre o modelo',
+      open_customer_questions: [],
+      goal_now: 'qualify',
+      ask_slot: 'city',
+      ask_style: 'first',
+      faq_used: null,
+      why: 'Perguntar a cidade.',
+    };
     const pool = databasePool(async (text) => {
       if (text.includes('from public.conversations')) {
         return {
@@ -217,6 +239,28 @@ describe('loadConversationInputs', () => {
       }
       if (text.includes('from public.messages')) {
         return { rows: [...messages].reverse() };
+      }
+      if (text.includes('from public.ai_turns')) {
+        return {
+          rows: [
+            {
+              created_at: new Date('2026-12-14T15:01:00.000Z'),
+              output: { plan: previousPlan },
+              tool_calls: [
+                {
+                  name: 'send_lineup',
+                  arguments: {},
+                  result: { sent: 1, models: ['Zenthor ZTX'] },
+                },
+              ],
+            },
+            {
+              created_at: new Date('2026-12-14T15:00:00.000Z'),
+              output: { plan: { invalid: true } },
+              tool_calls: [],
+            },
+          ],
+        };
       }
       throw new Error(`Unexpected query: ${text}`);
     });
@@ -268,6 +312,15 @@ describe('loadConversationInputs', () => {
       expect(inputs.history[2]?.imageUrl).toBe('data:image/png;base64,AQID');
       expect(inputs.history[3]?.imageUrl).toBe('data:image/png;base64,AQID');
       expect(inputs.history[4]?.imageUrl).toBeNull();
+      expect(
+        inputs.previousTurns.map(({ createdAt, plan }) => ({
+          createdAt,
+          plan,
+        })),
+      ).toEqual([
+        { createdAt: '2026-12-14T15:00:00.000Z', plan: null },
+        { createdAt: '2026-12-14T15:01:00.000Z', plan: previousPlan },
+      ]);
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(fetchMock.mock.calls[0]?.[0]).toBe(
         'http://127.0.0.1:54321/storage/v1/object/media/conversation/message-1.png',

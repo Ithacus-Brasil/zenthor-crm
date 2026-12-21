@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createOpenAiProvider, getAiModels } from '../src/config.js';
+import {
+  createOpenAiProvider,
+  getAgentVersion,
+  getAiModels,
+} from '../src/config.js';
 import { OpenAiProvider } from '../src/openai-provider.js';
 
 describe('AI provider configuration', () => {
@@ -17,6 +21,12 @@ describe('AI provider configuration', () => {
       chatModel: 'custom-chat',
       transcribeModel: 'custom-transcribe',
     });
+  });
+
+  it('defaults the agent version to v1 and enables v2 explicitly', () => {
+    expect(getAgentVersion({})).toBe('v1');
+    expect(getAgentVersion({ AI_AGENT_VERSION: 'v2' })).toBe('v2');
+    expect(getAgentVersion({ AI_AGENT_VERSION: 'unknown' })).toBe('v1');
   });
 
   it('requires OPENAI_API_KEY only when constructing the provider', () => {

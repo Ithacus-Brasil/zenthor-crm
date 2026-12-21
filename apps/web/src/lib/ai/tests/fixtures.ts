@@ -19,6 +19,7 @@ export function makeAgentConfig(
     id: 1,
     max_installments: null,
     payment_condition: '',
+    store_offering: 'motos elétricas',
     updated_at: '2026-12-14T12:00:00.000Z',
     updated_by: null,
     visit_cities: ['Goiânia'],
@@ -70,6 +71,7 @@ export function makeAgentConfig(
     upcomingHolidays: [],
     sellerFirstNames: [],
     sellerNotes: [],
+    catalog: { outOfStock: [], discontinued: [] },
   };
 }
 
@@ -96,6 +98,8 @@ export function makeTurnResult(
   return {
     messages: [],
     notes: [],
+    plan: null,
+    agentVersion: 'v1',
     toolCalls: [],
     handoff: null,
     qualificationComplete: false,

@@ -82,6 +82,7 @@ const conversationInputs = {
       createdAt: '2030-01-01T15:00:00.000Z',
     },
   ],
+  previousTurns: [],
 } satisfies ConversationInputs;
 
 const agentInputs = {

@@ -57,6 +57,30 @@ select is(
 );
 
 select is(
+  (select store_offering from public.ai_settings where id = 1),
+  'motos elétricas',
+  'store offering defaults to electric motorcycles'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$update public.ai_settings set store_offering = '   ' where id = 1$$,
+    '23514'
+  ),
+  'store offering cannot be blank'
+);
+
+select ok(
+  pg_temp.sqlstate_is(
+    $$update public.ai_settings
+      set store_offering = pg_catalog.repeat('x', 81)
+      where id = 1$$,
+    '23514'
+  ),
+  'store offering is limited to 80 characters'
+);
+
+select is(
   (select can_state_prices from public.ai_settings where id = 1),
   false,
   'price disclosure is off by default'
