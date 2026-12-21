@@ -8,6 +8,7 @@
   },
   "scripts": {
     "lint": "eslint .",
+    "eval": "tsx eval/run.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
