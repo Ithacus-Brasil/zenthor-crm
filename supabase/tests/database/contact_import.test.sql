@@ -1104,5 +1104,67 @@ select is(
 
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+update public.automation_messages
+set enabled = true
+where code = 'M9';
+insert into public.contacts (id, phone_e164, last_outbound_at)
+values (
+  '00000000-0000-0000-0000-000000015301',
+  '+5511990000077',
+  pg_catalog.now() - interval '2 days'
+);
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000015001","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  public.import_contacts(
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'row', 30,
+        'phone', '+5511990000077',
+        'stage', (
+          select name
+          from public.pipeline_stages
+          where system_kind = 'negotiating'
+        ),
+        'seller', 'seller-import@example.test'
+      )
+    )
+  ),
+  '{"created":0,"updated":1,"errors":[]}'::jsonb,
+  'a history contact is enriched into negotiation with a seller'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+select public.process_follow_ups(pg_catalog.now());
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.cadence_runs
+    where contact_id = '00000000-0000-0000-0000-000000015301'
+  ),
+  0,
+  'an outbound message older than the import does not start M9'
+);
+
+update public.contacts
+set imported_at = pg_catalog.now() - interval '3 days'
+where id = '00000000-0000-0000-0000-000000015301';
+select public.process_follow_ups(pg_catalog.now());
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.cadence_runs
+    where contact_id = '00000000-0000-0000-0000-000000015301'
+  ),
+  1,
+  'an outbound message after the import starts M9 as usual'
+);
+
 select finish();
 rollback;
