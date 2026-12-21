@@ -1199,6 +1199,29 @@ describe('runAgentTurn', () => {
     ]);
   });
 
+  it('rebuilds grouped bare distances into one line per model', async () => {
+    const inventory = descriptionInventory();
+    const grouped = 'O Zenthor ZTX e o Zenthor ZWS têm 80 km.';
+    const provider = new ScriptedLlmProvider([v2Response([grouped])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      [describeModelLine(inventory[1]!), describeModelLine(inventory[2]!)].join(
+        '\n',
+      ),
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['grouped_models'],
+    });
+  });
+
   it('uses described tool text instead of repeating model-spec claims', async () => {
     const inventory = descriptionInventory().map((item) => ({
       ...item,
@@ -1213,7 +1236,7 @@ describe('runAgentTurn', () => {
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
       ]),
       v2Response([
-        'O Zenthor ZTX e o Zenthor ZWS têm autonomia de cerca de 80 km por carga.',
+        'O Zenthor ZTX e o Zenthor ZWS têm 80 km.',
         'Qual te interessou mais?',
       ]),
     ]);

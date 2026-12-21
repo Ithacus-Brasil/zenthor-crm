@@ -278,7 +278,7 @@ function modelSpecSentences(
         modelIds,
         isDescriptionSpec:
           modelIds.size >= 1 &&
-          /\bautonomia\b|km por carga|\bcarga\b|\d+\s?kg\b|\bchuva\b|\bip\s?[\dx]\d\b/u.test(
+          /\bautonomia\b|km por carga|\bcarga\b|\d+\s?kg\b|\bchuva\b|\bip\s?[\dx]\d\b|\d+\s?km\b(?!\s*\/\s*h)/u.test(
             normalized,
           ),
       };
