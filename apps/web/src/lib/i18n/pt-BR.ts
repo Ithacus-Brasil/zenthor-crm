@@ -2060,6 +2060,19 @@ export const ptBR = {
         'Visitas e tarefas',
       ],
     },
+    delete: {
+      button: 'Apagar contato',
+      title: 'Apagar contato',
+      description:
+        'Apaga para sempre o contato e tudo ligado a ele: conversas, mensagens, mídias, tarefas, visitas, vendas e histórico. Não dá para desfazer.',
+      confirmationLabel: 'Digite APAGAR para confirmar',
+      confirm: 'Apagar',
+      cancel: 'Cancelar',
+      pending: 'Apagando…',
+      success: 'Contato apagado.',
+      error: 'Não foi possível apagar o contato.',
+      confirmationError: 'Digite APAGAR para confirmar.',
+    },
     noContacts: 'Nenhum contato encontrado com esses filtros.',
     clearFilters: 'Limpar filtros',
     emptyStates: {

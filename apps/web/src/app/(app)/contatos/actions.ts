@@ -26,6 +26,11 @@ const anonymizeContactSchema = z.object({
   confirmation: z.string(),
 });
 
+const deleteContactSchema = z.object({
+  contactId: z.string().uuid(),
+  confirmation: z.string(),
+});
+
 type SupabaseError = { code?: string } | null;
 
 function firstIssue(error: { issues: { message: string }[] }) {
@@ -362,6 +367,41 @@ export async function anonymizeContactAction(
   revalidatePath(`/contatos/${result.data.contactId}`);
   revalidatePath('/conversas');
   revalidatePath('/pipeline');
+  return { ok: true };
+}
+
+export async function deleteContactAction(
+  contactId: string,
+  confirmation: string,
+): Promise<FormActionState> {
+  const result = deleteContactSchema.safeParse({ contactId, confirmation });
+  if (
+    !result.success ||
+    result.data.confirmation.trim().toUpperCase() !== 'APAGAR'
+  ) {
+    return { error: ptBR.contacts.delete.confirmationError };
+  }
+
+  const user = await getCurrentUser();
+  if (!user.permissions.includes('contacts.delete')) {
+    return { error: ptBR.contacts.errors.permission };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('delete_contact', {
+    p_contact_id: result.data.contactId,
+  });
+  if (error) {
+    return {
+      error: errorMessage(error, ptBR.contacts.delete.error),
+    };
+  }
+
+  revalidatePath('/contatos');
+  revalidatePath('/conversas');
+  revalidatePath('/pipeline');
+  revalidatePath('/agenda');
+  revalidatePath('/tarefas');
   return { ok: true };
 }
 
