@@ -148,7 +148,7 @@ values
   (
     '00000000-0000-4000-8000-000000029111',
     (select id from public.pipeline_stages where system_kind = 'new_lead'),
-    'none',
+    'ai',
     null,
     false,
     'lead',
@@ -693,6 +693,16 @@ select ok(
   'manual move into Desqualificado leaves the conversation unpaused'
 );
 
+select ok(
+  (
+    select contact.assignee_kind = 'user'::public.assignee_kind
+      and contact.assignee_user_id = '00000000-0000-4000-8000-000000029001'
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000029110'
+  ),
+  'manual disqualification preserves a user assignment'
+);
+
 select throws_ok(
   $$
     select public.move_contact_stage(
@@ -783,6 +793,16 @@ select lives_ok(
     )
   $$,
   'admin can manually move a contact into Desqualificado'
+);
+
+select is(
+  (
+    select contact.assignee_kind
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000029111'
+  ),
+  'none'::public.assignee_kind,
+  'manual disqualification clears an AI assignment'
 );
 
 select lives_ok(
