@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   saveAiFaqsAction,
+  saveProductSellerNotesAction,
   setAiEnabledAction,
   setRoundRobinPoolAction,
   updateAiSettingsAction,
@@ -115,6 +116,57 @@ describe('AI settings actions', () => {
       ]),
     ).resolves.toEqual({ error: ptBR.aiSettings.pages.faqs.emptyAnswer });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('requires ai.configure to save product seller notes', async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 'seller-1',
+      permissions: [],
+    });
+
+    await expect(
+      saveProductSellerNotesAction([
+        {
+          product_id: '11111111-1111-4111-8111-111111111111',
+          notes: 'Autonomia ampliada',
+        },
+      ]),
+    ).resolves.toEqual({ error: ptBR.aiSettings.common.permissionError });
+    expect(mocks.createClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects product seller notes longer than 1500 characters', async () => {
+    await expect(
+      saveProductSellerNotesAction([
+        {
+          product_id: '11111111-1111-4111-8111-111111111111',
+          notes: 'x'.repeat(1501),
+        },
+      ]),
+    ).resolves.toEqual({ error: ptBR.aiSettings.common.validationError });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves all product seller notes through the RPC', async () => {
+    const notes = [
+      {
+        product_id: '11111111-1111-4111-8111-111111111111',
+        notes: 'Autonomia ampliada',
+      },
+      {
+        product_id: '22222222-2222-4222-8222-222222222222',
+        notes: '',
+      },
+    ];
+
+    await expect(saveProductSellerNotesAction(notes)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('save_product_seller_notes', {
+      p_notes: notes,
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/ia', 'layout');
   });
 
   it('allows users.manage to configure a non-empty round-robin pool', async () => {

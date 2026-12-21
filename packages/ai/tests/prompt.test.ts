@@ -19,6 +19,12 @@ describe('buildSystemPrompt', () => {
         enabled: true,
       },
     ];
+    config.sellerNotes = [
+      {
+        productId: PRODUCT.productId,
+        notes: 'Motor robusto,\n  bom para subidas.',
+      },
+    ];
     const prompt = buildSystemPrompt(
       config,
       [PRODUCT],
@@ -54,6 +60,7 @@ describe('buildSystemPrompt', () => {
       '# Loja',
       '# Perguntas frequentes',
       '# Estoque disponível',
+      '# Contexto do vendedor sobre os modelos',
       '# Dados do cliente',
       '# Passagem para a equipe',
       '# Formato da resposta',
@@ -70,6 +77,58 @@ describe('buildSystemPrompt', () => {
     );
     expect(prompt).toContain('- Km por dia: 24');
     expect(prompt).toMatchSnapshot();
+  });
+
+  it('uses one-line seller context only for matching inventory products', () => {
+    const config = makeConfig();
+    config.sellerNotes = [
+      {
+        productId: PRODUCT.productId,
+        notes: 'Motor robusto,\n  bom para subidas.',
+      },
+      {
+        productId: 'product-not-in-inventory',
+        notes: 'Unmatched seller note',
+      },
+    ];
+    const prompt = buildSystemPrompt(
+      config,
+      [PRODUCT],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(prompt).toContain(
+      '# Contexto do vendedor sobre os modelos\nIsto é o que quem vende acha que torna cada modelo especial. Use só para entender o modelo e dar o viés certo na conversa. Não copie, não cite e não repita estas frases.\n- Zenthor ZTX Pro: Motor robusto, bom para subidas.',
+    );
+    expect(prompt).not.toContain('Unmatched seller note');
+  });
+
+  it('omits seller context when there are no notes', () => {
+    const prompt = buildSystemPrompt(
+      makeConfig(),
+      [PRODUCT],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(prompt).not.toContain('# Contexto do vendedor sobre os modelos');
+  });
+
+  it('omits seller context when no seller note matches inventory', () => {
+    const config = makeConfig();
+    config.sellerNotes = [
+      { productId: 'product-not-in-inventory', notes: 'Unmatched seller note' },
+    ];
+    const prompt = buildSystemPrompt(
+      config,
+      [PRODUCT],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(prompt).not.toContain('# Contexto do vendedor sobre os modelos');
+    expect(prompt).not.toContain('Unmatched seller note');
   });
 
   it('does not self-introduce in the greeting rule', () => {

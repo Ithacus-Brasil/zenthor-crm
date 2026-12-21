@@ -15,7 +15,12 @@ describe('AI settings navigation', () => {
     expect(aiNavGroups[1]?.items.map(({ href }) => href)).toEqual([
       '/ia/pagamento',
       '/ia/perguntas-frequentes',
+      '/ia/diferenciais',
     ]);
+    expect(aiNavGroups[1]?.items[2]).toEqual({
+      href: '/ia/diferenciais',
+      label: 'Diferenciais dos produtos',
+    });
     expect(aiNavGroups[2]?.items).toEqual([
       {
         href: '/ajustes/mensagens-automaticas',

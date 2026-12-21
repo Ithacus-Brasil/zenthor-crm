@@ -1156,6 +1156,7 @@ export const ptBR = {
       handoff: 'Passagem para vendedor',
       payment: 'Pagamento',
       faqs: 'Perguntas frequentes',
+      differentiators: 'Diferenciais dos produtos',
       automations: 'Mensagens automáticas',
       logs: 'Registros da IA',
     },
@@ -1253,6 +1254,13 @@ export const ptBR = {
         toggle: 'Ativar resposta',
         emptyAnswer: 'Escreva a resposta para ligar',
         newQuestion: 'Nova pergunta',
+      },
+      differentiators: {
+        title: 'Diferenciais dos produtos',
+        description:
+          'O que faz cada modelo especial, na visão de quem vende. A IA usa como contexto para entender o modelo e não copia o texto.',
+        notesLabel: 'Diferencial do modelo',
+        empty: 'Nenhum modelo ativo no Estoque.',
       },
       logs: {
         title: 'Registros da IA',

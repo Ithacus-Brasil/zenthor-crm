@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   aiFaqsSchema,
   aiSettingsSectionSchemas,
+  productSellerNotesSchema,
   roundRobinPoolSchema,
   type AiSettingsSection,
 } from '@/lib/ai/schemas';
@@ -124,6 +125,33 @@ export async function saveAiFaqsAction(
   const supabase = await createClient();
   const { error } = await supabase.rpc('save_ai_faqs', {
     p_faqs: parsed.data,
+  });
+
+  if (error) {
+    return { error: errorMessage(error.code) };
+  }
+
+  revalidateAi();
+  return { ok: true };
+}
+
+export async function saveProductSellerNotesAction(
+  values: unknown,
+): Promise<AiActionResult> {
+  if (!(await canConfigureAi())) {
+    return { error: ptBR.aiSettings.common.permissionError };
+  }
+
+  const parsed = productSellerNotesSchema.safeParse(values);
+  if (!parsed.success) {
+    return {
+      error: validationMessage(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('save_product_seller_notes', {
+    p_notes: parsed.data,
   });
 
   if (error) {

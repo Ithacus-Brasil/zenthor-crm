@@ -70,6 +70,16 @@ describe('loadAgentInputs', () => {
           ],
         };
       }
+      if (text.includes('public.product_seller_notes')) {
+        return {
+          rows: [
+            {
+              product_id: 'product-1',
+              notes: 'Autonomia ampliada',
+            },
+          ],
+        };
+      }
       if (text.includes('public.products')) {
         return {
           rows: [
@@ -138,6 +148,9 @@ describe('loadAgentInputs', () => {
     ]);
     expect(inputs.photoCounts.get('product-1:variant-1')).toBe(3);
     expect(inputs.config.sellerFirstNames).toEqual(['Marina', 'João']);
+    expect(inputs.config.sellerNotes).toEqual([
+      { productId: 'product-1', notes: 'Autonomia ampliada' },
+    ]);
     expect(inputs.config.settings.enabled).toBe(false);
     expect(inputs.config.upcomingHolidays).toEqual([
       { date: '2026-12-25', label: 'Natal' },

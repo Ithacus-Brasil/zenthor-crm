@@ -13,6 +13,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     openingHoursResult,
     holidaysResult,
     profilesResult,
+    sellerNotesResult,
     productsResult,
   ] = await Promise.all([
     supabase.from('ai_settings').select('*').eq('id', 1).single(),
@@ -21,6 +22,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     supabase.from('opening_hours').select('*').order('weekday'),
     supabase.from('holidays').select('*').order('date'),
     supabase.from('profiles').select('full_name').eq('active', true),
+    supabase.from('product_seller_notes').select('product_id, notes'),
     supabase
       .from('products')
       .select('*')
@@ -40,6 +42,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     openingHoursResult.error ||
     holidaysResult.error ||
     profilesResult.error ||
+    sellerNotesResult.error ||
     productsResult.error
   ) {
     throw new Error('Could not load AI test chat data.');
@@ -82,6 +85,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     openingHours: openingHoursResult.data,
     holidays: holidaysResult.data,
     sellerFirstNames: profilesResult.data.map(({ full_name }) => full_name),
+    sellerNotes: sellerNotesResult.data,
   });
   const photoCounts = buildPhotoCounts(media);
 
