@@ -455,6 +455,7 @@ function PipelineTimeAlertsCard({
             invalidMessage={
               ptBR.settings.validation.pipelineAlertMinutesInvalid
             }
+            key={qualifiedAlertMinutes}
             label={ptBR.settings.pipeline.qualifiedAlertMinutes}
             max={10080}
             min={1}
@@ -477,6 +478,7 @@ function PipelineTimeAlertsCard({
             invalidMessage={
               ptBR.settings.validation.pipelineAlertMinutesInvalid
             }
+            key={unansweredAlertMinutes}
             label={ptBR.settings.pipeline.unansweredAlertMinutes}
             max={10080}
             min={1}
@@ -522,7 +524,6 @@ export function PipelineSettings({
       />
       <PipelineTimeAlertsCard
         editable={canEditSettings}
-        key={`${qualifiedAlertMinutes}-${unansweredAlertMinutes}`}
         qualifiedAlertMinutes={qualifiedAlertMinutes}
         unansweredAlertMinutes={unansweredAlertMinutes}
       />
