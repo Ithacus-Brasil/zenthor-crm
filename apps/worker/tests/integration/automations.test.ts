@@ -792,6 +792,136 @@ describe('automation scheduler integration', () => {
     expect(await readAutomationMessage(scheduledId)).toBeNull();
   });
 
+  it('fails queued M5 images when their visit is cancelled', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    const productId = randomUUID();
+    const [firstMediaId, secondMediaId] = [randomUUID(), randomUUID()];
+    await pool.query(
+      `insert into public.products (id, brand, model)
+       values ($1, 'Automation cancellation', $2)`,
+      [productId, `Model ${productId}`],
+    );
+    createdProducts.push(productId);
+    await pool.query(
+      `insert into public.product_media (
+         id, product_id, storage_path, mime, kind, position
+       )
+       values
+         ($1, $2, $3, 'image/jpeg', 'image', 0),
+         ($4, $2, $5, 'image/jpeg', 'image', 1)`,
+      [
+        firstMediaId,
+        productId,
+        `products/${productId}/first.jpg`,
+        secondMediaId,
+        `products/${productId}/second.jpg`,
+      ],
+    );
+    await pool.query(
+      `insert into public.automation_message_media (
+         code, position, source_media_id
+       )
+       values ('M5', 0, $1), ('M5', 1, $2)`,
+      [firstMediaId, secondMediaId],
+    );
+    const scheduler = await createScheduler(now);
+
+    await scheduler.runOnce();
+
+    const queuedMessages = await pool.query<{ type: string; status: string }>(
+      `select
+         message.type::text as type,
+         message.status::text as status
+       from public.messages as message
+       where message.conversation_id = (
+         select scheduled.conversation_id
+         from public.scheduled_messages as scheduled
+         where scheduled.id = $1
+       )
+       order by message.seq`,
+      [scheduledId],
+    );
+    expect(queuedMessages.rows).toEqual([
+      { type: 'text', status: 'queued' },
+      { type: 'image', status: 'queued' },
+      { type: 'image', status: 'queued' },
+    ]);
+
+    await pool.query(
+      `update public.visits
+       set status = 'cancelled'::public.visit_status
+       where id = $1`,
+      [visitId],
+    );
+    const provider = new FakeChannelProvider(0, true);
+    const sender = await createSender(provider);
+
+    await sender.start();
+    await waitFor(async () => {
+      const { rows } = await pool.query<{ status: string }>(
+        `select message.status::text as status
+         from public.messages as message
+         where message.conversation_id = (
+           select scheduled.conversation_id
+           from public.scheduled_messages as scheduled
+           where scheduled.id = $1
+         )
+         order by message.seq`,
+        [scheduledId],
+      );
+      return rows.length === 3 && rows.every(({ status }) => status === 'failed');
+    });
+
+    const failedMessages = await pool.query<{
+      type: string;
+      status: string;
+      error: string | null;
+      next_attempt_at: Date | null;
+    }>(
+      `select
+         message.type::text as type,
+         message.status::text as status,
+         message.error,
+         message.next_attempt_at
+       from public.messages as message
+       where message.conversation_id = (
+         select scheduled.conversation_id
+         from public.scheduled_messages as scheduled
+         where scheduled.id = $1
+       )
+       order by message.seq`,
+      [scheduledId],
+    );
+    expect(
+      failedMessages.rows.map(
+        ({ type, status, error, next_attempt_at }) => [
+          type,
+          status,
+          error,
+          next_attempt_at,
+        ],
+      ),
+    ).toEqual([
+      ['text', 'failed', 'visit_changed', null],
+      ['image', 'failed', 'visit_changed', null],
+      ['image', 'failed', 'visit_changed', null],
+    ]);
+    expect(await readSchedule(scheduledId)).toMatchObject({
+      status: 'cancelled',
+      skip_reason: 'visit_changed',
+    });
+    expect(provider.sentMessages).toHaveLength(0);
+  });
+
   it('skips when a user message already uses the scheduled client id', async () => {
     const { now, startsAt } = visitTimes();
     const sellerId = await createSeller();
