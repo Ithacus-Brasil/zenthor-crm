@@ -318,6 +318,16 @@ values
     '00000000-0000-0000-0000-000000010403'
   ),
   (
+    timestamp '2026-11-18 12:00:00' at time zone 'America/Sao_Paulo',
+    'follow_up',
+    'live',
+    'gpt-4.1-mini',
+    null,
+    0.05,
+    '2026-12-13',
+    '00000000-0000-0000-0000-000000010402'
+  ),
+  (
     timestamp '2026-11-19 10:00:00' at time zone 'America/Sao_Paulo',
     'reply',
     'test',
@@ -388,8 +398,8 @@ select is(
     select (public.crm_costs_summary(date '2026-11-01')->'ai'->'reply'
       ->>'cost_usd')::numeric
   ),
-  2.20::numeric,
-  'reply costs include only live reply events'
+  2.25::numeric,
+  'reply costs include live reply and follow-up events'
 );
 select is(
   (
@@ -420,7 +430,7 @@ select is(
     select (public.crm_costs_summary(date '2026-11-01')->'ai'
       ->>'total_usd')::numeric
   ),
-  3.60::numeric,
+  3.65::numeric,
   'total cost includes all priced purposes and modes'
 );
 select is(
@@ -444,7 +454,7 @@ select is(
     select (public.crm_costs_summary(date '2026-11-01')->'ai'
       ->>'total_usd')::numeric
   ),
-  3.60::numeric,
+  3.65::numeric,
   'store-local month boundaries exclude the prior-month event'
 );
 select is(
