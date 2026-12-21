@@ -319,7 +319,7 @@ export function buildSystemPromptV2(
     '',
     'Cliente: quais tem',
     '[send_lineup]',
-    'Loja: Esses são os que temos hoje. Qual te chamou mais atenção?',
+    'Loja: Hoje temos o {modelo A}, o {modelo B} e o {modelo C}. Qual te chamou mais atenção?',
     '',
     'Cliente: como é cada um deles?',
     'Loja: O {modelo A} faz cerca de {autonomia A} km por carga, aguenta até {carga A} kg e pode rodar na chuva. É bom pra cidade.\nO {modelo B} faz cerca de {autonomia B} km por carga, aguenta até {carga B} kg e pode rodar na chuva. É bom pra trabalho.',
