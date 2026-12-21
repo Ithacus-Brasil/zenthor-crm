@@ -29,6 +29,11 @@ values
   ('00000000-0000-0000-0000-000000009102'),
   ('00000000-0000-0000-0000-000000009103');
 
+select set_config('app.demo_seed', 'on', true);
+insert into public.contacts (id, is_demo)
+values ('00000000-0000-0000-0000-000000009104', true);
+select set_config('app.demo_seed', 'off', true);
+
 insert into public.conversations (id, channel_id, contact_id)
 values (
   '00000000-0000-0000-0000-000000009201',
@@ -218,6 +223,27 @@ values (
   100,
   'pix',
   '00000000-0000-0000-0000-000000009001'
+);
+
+insert into public.sales (
+  id,
+  contact_id,
+  product_id,
+  variant_id,
+  value,
+  payment_method,
+  seller_id,
+  is_demo
+)
+values (
+  '00000000-0000-0000-0000-000000009964',
+  '00000000-0000-0000-0000-000000009104',
+  '00000000-0000-0000-0000-000000009961',
+  '00000000-0000-0000-0000-000000009962',
+  100,
+  'pix',
+  '00000000-0000-0000-0000-000000009001',
+  true
 );
 
 insert into public.audit_log (table_name, record_id, action, old, new)
@@ -510,6 +536,39 @@ select is(
   ),
   1,
   'AI usage costs remain without conversation or turn links'
+);
+
+create temporary table demo_sale_stock_before (quantity integer);
+insert into pg_temp.demo_sale_stock_before
+select quantity
+from public.product_variants
+where id = '00000000-0000-0000-0000-000000009962';
+
+set local role authenticated;
+select is(
+  public.delete_contact('00000000-0000-0000-0000-000000009104'),
+  '{"deleted":true,"media":0}'::jsonb,
+  'admin deletes a demo contact with a demo sale'
+);
+reset role;
+
+select is(
+  (
+    select quantity
+    from public.product_variants
+    where id = '00000000-0000-0000-0000-000000009962'
+  ),
+  (select quantity from pg_temp.demo_sale_stock_before),
+  'deleting a demo sale does not restore stock'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.sales
+    where id = '00000000-0000-0000-0000-000000009964'
+  ),
+  0,
+  'the demo sale is deleted'
 );
 
 select * from finish();

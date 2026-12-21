@@ -150,6 +150,7 @@ begin
   update public.sales
   set reverted_at = pg_catalog.now()
   where contact_id = p_contact_id
+    and not is_demo
     and reverted_at is null;
 
   delete from public.tasks
