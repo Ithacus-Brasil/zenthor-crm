@@ -819,6 +819,47 @@ export const ptBR = {
       noSettingsPermission:
         'Você não tem permissão para alterar as configurações do sistema.',
       noStages: 'Nenhuma etapa cadastrada nesta fase.',
+      automaticMoves: {
+        title: 'Movimentos automáticos',
+        description: 'Para onde o card vai sozinho quando algo acontece.',
+        presales: 'Pré-vendas',
+        sales: 'Vendas',
+        fixed: 'Fixo',
+        unavailable: '—',
+        defaultOption: (name: string) => `Padrão (${name})`,
+        saved: 'Movimento automático atualizado.',
+        saveError: 'Não foi possível salvar o movimento automático.',
+        noPermission:
+          'Você não tem permissão para alterar os movimentos automáticos.',
+        rows: {
+          newContact:
+            'Quando um número novo manda mensagem (ou chega pela sincronização do histórico)',
+          sellerStarts: 'Quando um vendedor inicia conversa com um número novo',
+          aiStart: 'Quando a IA começa a atender um lead novo',
+          qualified: 'Quando a IA conclui a qualificação',
+          disqualified:
+            'Quando a IA desqualifica (financiamento, número errado, spam, sem interesse, só curiosidade)',
+          aiHandoff:
+            'Quando a IA passa o lead para um vendedor (preço, pediu atendente, negociação, revenda, outra cidade, oficina, não soube responder)',
+          visitScheduled:
+            'Quando uma visita é marcada ou remarcada (pelo vendedor ou pela IA)',
+          visitAttended: 'Quando a visita é marcada como compareceu',
+          visitCancelled:
+            'Quando a visita é cancelada ou o cliente não aparece',
+          won: 'Quando uma venda é registrada',
+          lost: 'Quando o vendedor marca como perdido',
+          autoLost: 'Quando o follow-up de negociação termina sem resposta',
+        },
+        helpers: {
+          sameRule: 'Mesma regra da linha acima',
+          aiHandoff: 'Só move cards que ainda estão em pré-vendas.',
+          visitCancelled:
+            'Só move se o card ainda estiver na etapa de visita marcada.',
+          autoLost: 'Parou de responder.',
+        },
+        note: (negotiating: string, attended: string) =>
+          `Lembretes de negociação (M9) só rodam nas etapas ${negotiating} e ${attended}.`,
+      },
     },
     lostReasons: {
       title: 'Motivos de perda e retomada',

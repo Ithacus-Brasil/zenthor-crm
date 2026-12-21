@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/app/page-header';
 import { PipelineSettings } from '@/components/settings/pipeline-forms';
+import { StageMoveRules } from '@/components/settings/stage-move-rules';
 import { requireAccess } from '@/lib/auth/require-access';
 import { createClient } from '@/lib/supabase/server';
 import { canAccessSettingsTab } from '@/lib/settings/navigation';
@@ -17,6 +18,7 @@ export default async function PipelinePage() {
   const [
     { data: stages, error: stagesError },
     { data: appSettings, error: settingsError },
+    { data: rules, error: rulesError },
   ] = await Promise.all([
     supabase
       .from('pipeline_stages')
@@ -30,6 +32,10 @@ export default async function PipelinePage() {
       )
       .eq('id', 1)
       .maybeSingle(),
+    supabase
+      .from('stage_move_rules')
+      .select('rule_key, stage_id')
+      .order('rule_key'),
   ]);
 
   return (
@@ -39,7 +45,7 @@ export default async function PipelinePage() {
         subtitle={ptBR.settings.pipeline.description}
         title={ptBR.settings.pipeline.title}
       />
-      {stagesError || settingsError ? (
+      {stagesError || settingsError || rulesError ? (
         <p
           aria-live="polite"
           className="rounded-control border border-alerta/20 bg-alerta/8 p-3 text-size-label text-alerta"
@@ -54,6 +60,11 @@ export default async function PipelinePage() {
         qualifiedAlertMinutes={appSettings?.qualified_alert_minutes ?? 30}
         stages={stages ?? []}
         unansweredAlertMinutes={appSettings?.unanswered_alert_minutes ?? 30}
+      />
+      <StageMoveRules
+        canEditSettings={user.permissions.includes('settings.edit')}
+        rules={rules ?? []}
+        stages={stages ?? []}
       />
     </div>
   );

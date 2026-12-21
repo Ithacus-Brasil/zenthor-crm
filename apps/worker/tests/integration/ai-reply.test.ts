@@ -52,6 +52,7 @@ const productIds: string[] = [];
 const userIds: string[] = [];
 const taskIds: string[] = [];
 const cadenceRunIds: string[] = [];
+const stageMoveStageIds: string[] = [];
 
 type ConversationOptions = {
   city?: string | null;
@@ -79,6 +80,10 @@ let originalM9AiWritten = false;
 let originalM9Template: string | null = null;
 let originalRoundRobin:
   { last_user_id: string | null; updated_at: Date } | undefined;
+let originalStageMoveRules: {
+  rule_key: string;
+  stage_id: string | null;
+}[] = [];
 
 function finalResult(
   messages: string[],
@@ -380,6 +385,15 @@ beforeAll(async () => {
   originalAiEnabled = settings[0]?.enabled ?? false;
   originalHandoffOnVisitScheduled =
     settings[0]?.handoff_on_visit_scheduled ?? true;
+  const { rows: stageMoveRules } = await pool.query<{
+    rule_key: string;
+    stage_id: string | null;
+  }>(
+    `select rule_key, stage_id
+     from public.stage_move_rules
+     where rule_key in ('new_contact', 'ai_start')`,
+  );
+  originalStageMoveRules = stageMoveRules;
   const { rows: m9Rows } = await pool.query<{
     ai_written: boolean;
     template: string;
@@ -449,6 +463,12 @@ afterAll(async () => {
       await pool.query(
         'delete from public.contacts where id = any($1::uuid[])',
         [contactIds],
+      );
+    }
+    if (stageMoveStageIds.length > 0) {
+      await pool.query(
+        'delete from public.pipeline_stages where id = any($1::uuid[])',
+        [stageMoveStageIds],
       );
     }
     if (productIds.length > 0) {
@@ -897,6 +917,86 @@ describe('ai.reply worker integration', () => {
       assignee_kind: 'ai',
       system_kind: 'ai_handling',
     });
+  });
+
+  it('uses configured new-contact and AI-start stages for a new lead', async () => {
+    const newContactStageId = randomUUID();
+    const aiStartStageId = randomUUID();
+    stageMoveStageIds.push(newContactStageId, aiStartStageId);
+
+    try {
+      const { rows: positions } = await pool.query<{ next_position: number }>(
+        `select coalesce(max(position), 0) + 1 as next_position
+         from public.pipeline_stages
+         where phase = 'presales'`,
+      );
+      const nextPosition = positions[0]?.next_position ?? 1;
+      await pool.query(
+        `insert into public.pipeline_stages (
+           id, name, phase, position, system_kind, active
+         ) values
+           ($1, $2, 'presales', $3, null, true),
+           ($4, $5, 'presales', $6, null, true)`,
+        [
+          newContactStageId,
+          `${testPrefix} new-contact`,
+          nextPosition,
+          aiStartStageId,
+          `${testPrefix} ai-start`,
+          nextPosition + 1,
+        ],
+      );
+      await pool.query(
+        `update public.stage_move_rules
+         set stage_id = case rule_key
+           when 'new_contact' then $1::uuid
+           when 'ai_start' then $2::uuid
+         end
+         where rule_key in ('new_contact', 'ai_start')`,
+        [newContactStageId, aiStartStageId],
+      );
+
+      const conversation = await createConversation();
+      await pool.query(
+        'update public.contacts set stage_id = $2 where id = $1',
+        [conversation.contactId, newContactStageId],
+      );
+      const messageId = await createInboundMessage(
+        conversation.conversationId,
+        { body: 'Oi, quero conhecer a loja.' },
+      );
+      const provider = scriptedProvider(
+        finalResult(['Olá! Como posso ajudar?']),
+      );
+      const handler = createAiReplyHandler({ createProvider: () => provider });
+
+      await expect(
+        invokeReply(handler, makeJob(conversation.conversationId, messageId)),
+      ).resolves.toBeUndefined();
+
+      const { rows: contactState } = await pool.query<{
+        assignee_kind: string;
+        stage_id: string | null;
+      }>(
+        `select assignee_kind, stage_id
+         from public.contacts
+         where id = $1`,
+        [conversation.contactId],
+      );
+      expect(contactState[0]).toEqual({
+        assignee_kind: 'ai',
+        stage_id: aiStartStageId,
+      });
+    } finally {
+      for (const rule of originalStageMoveRules) {
+        await pool.query(
+          `update public.stage_move_rules
+           set stage_id = $2
+           where rule_key = $1`,
+          [rule.rule_key, rule.stage_id],
+        );
+      }
+    }
   });
 
   it('sends selected product photos and avoids duplicate sends after provider errors', async () => {

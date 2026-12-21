@@ -150,4 +150,6 @@ Dashboard metrics now include qualification rate and seller response time after 
 
 Admins can manage payment methods and their labels and rules; sales keep historical keys, while AI prompts and contact history use catalog labels.
 
+Automatic stage destinations are owner-configurable per rule in Ajustes › Pipeline; inactive or invalid selections fall back to the existing active system stages, while fixed outcome transitions remain unchanged.
+
 Pipeline cards show configurable time alerts for idle qualified leads and unanswered customer messages in sales, measured continuously over 24 hours.

@@ -3,6 +3,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   reorderPipelineStagesAction,
   savePipelineAlertMinutesAction,
+  saveStageMoveRuleAction,
   updateLostReasonAction,
 } from './pipeline-actions';
 
@@ -15,6 +16,8 @@ const {
   revalidatePath,
   settingsUpdate,
   settingsUpdateEq,
+  stageMoveRuleUpdate,
+  stageMoveRuleUpdateEq,
   stageEq,
   stageResponse,
 } = vi.hoisted(() => {
@@ -29,6 +32,12 @@ const {
   const lostUpdate = vi.fn(() => ({ eq: lostUpdateEq }));
   const settingsUpdateEq = vi.fn(async () => ({ error: null }));
   const settingsUpdate = vi.fn(() => ({ eq: settingsUpdateEq }));
+  const stageMoveRuleUpdateEq = vi.fn(async () => ({
+    error: null as Error | null,
+  }));
+  const stageMoveRuleUpdate = vi.fn(() => ({
+    eq: stageMoveRuleUpdateEq,
+  }));
   const pipelineRpc = vi.fn(async () => ({ error: null }));
   const from = vi.fn((table: string) => {
     if (table === 'pipeline_stages') {
@@ -39,6 +48,9 @@ const {
     }
     if (table === 'app_settings') {
       return { update: settingsUpdate };
+    }
+    if (table === 'stage_move_rules') {
+      return { update: stageMoveRuleUpdate };
     }
     return {};
   });
@@ -53,6 +65,8 @@ const {
     revalidatePath: vi.fn(),
     settingsUpdate,
     settingsUpdateEq,
+    stageMoveRuleUpdate,
+    stageMoveRuleUpdateEq,
     stageEq,
     stageResponse,
     stageSelect,
@@ -82,6 +96,7 @@ beforeEach(() => {
   lostUpdateEq.mockResolvedValue({ error: null });
   settingsUpdate.mockClear();
   settingsUpdateEq.mockResolvedValue({ error: null });
+  stageMoveRuleUpdateEq.mockResolvedValue({ error: null });
   pipelineRpc.mockResolvedValue({ error: null });
 });
 
@@ -216,4 +231,57 @@ describe('savePipelineAlertMinutesAction', () => {
       expect(revalidatePath).toHaveBeenCalledWith('/pipeline');
     },
   );
+});
+
+describe('saveStageMoveRuleAction', () => {
+  it('requires settings.edit permission', async () => {
+    getCurrentUser.mockResolvedValue({ id: 'user', permissions: [] });
+
+    const result = await saveStageMoveRuleAction('ai_start', stageA);
+
+    expect(result?.error).toBe(
+      ptBR.settings.pipeline.automaticMoves.noPermission,
+    );
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid rule keys and stage IDs', async () => {
+    expect(
+      (await saveStageMoveRuleAction('other', stageA))?.error,
+    ).toBeTruthy();
+    expect(
+      (await saveStageMoveRuleAction('ai_start', 'invalid'))?.error,
+    ).toBeTruthy();
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('stores the selected stage and allows the default destination', async () => {
+    expect(await saveStageMoveRuleAction('ai_start', stageA)).toEqual({
+      ok: true,
+    });
+    expect(stageMoveRuleUpdate).toHaveBeenCalledWith({
+      stage_id: stageA,
+      updated_by: '33333333-3333-4333-8333-333333333333',
+    });
+    expect(stageMoveRuleUpdateEq).toHaveBeenCalledWith('rule_key', 'ai_start');
+
+    expect(await saveStageMoveRuleAction('visit_cancelled', null)).toEqual({
+      ok: true,
+    });
+    expect(stageMoveRuleUpdate).toHaveBeenLastCalledWith({
+      stage_id: null,
+      updated_by: '33333333-3333-4333-8333-333333333333',
+    });
+    expect(revalidatePath).toHaveBeenCalledWith('/ajustes/pipeline');
+  });
+
+  it('returns an error when the database rejects an update', async () => {
+    stageMoveRuleUpdateEq.mockResolvedValueOnce({
+      error: new Error('not allowed'),
+    });
+
+    expect(await saveStageMoveRuleAction('ai_start', stageA)).toEqual({
+      error: ptBR.settings.pipeline.automaticMoves.saveError,
+    });
+  });
 });

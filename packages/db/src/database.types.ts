@@ -2295,6 +2295,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      stage_move_rules: {
+        Row: {
+          rule_key: string;
+          stage_id: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          rule_key: string;
+          stage_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          rule_key?: string;
+          stage_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'stage_move_rules_stage_id_fkey';
+            columns: ['stage_id'];
+            isOneToOne: false;
+            referencedRelation: 'pipeline_stages';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       stock_movements: {
         Row: {
           actor_id: string | null;
@@ -2794,6 +2824,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      automatic_stage_id: { Args: { p_rule: string }; Returns: string };
       backfill_monthly_cost_snapshots: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
