@@ -138,4 +138,6 @@ Seller-authored product differentiators are stored separately from catalog copie
 
 M9 can opt into AI-written follow-up drafts from the sales conversation; template fallback and seller-edited task text are preserved.
 
+Admins can import uCars CSV contacts after WhatsApp history sync; matching handles Brazilian phone variants with or without the mobile ninth digit.
+
 Sellers can reply to CRM messages with a same-conversation WhatsApp quote; the existing outbound worker sends the provider quote when available.

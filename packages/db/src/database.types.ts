@@ -741,6 +741,7 @@ export type Database = {
           handoff_question: string | null;
           handoff_reason: string | null;
           id: string;
+          imported_at: string | null;
           in_goiania: boolean | null;
           is_demo: boolean;
           last_inbound_at: string | null;
@@ -789,6 +790,7 @@ export type Database = {
           handoff_question?: string | null;
           handoff_reason?: string | null;
           id?: string;
+          imported_at?: string | null;
           in_goiania?: boolean | null;
           is_demo?: boolean;
           last_inbound_at?: string | null;
@@ -836,6 +838,7 @@ export type Database = {
           handoff_question?: string | null;
           handoff_reason?: string | null;
           id?: string;
+          imported_at?: string | null;
           in_goiania?: boolean | null;
           is_demo?: boolean;
           last_inbound_at?: string | null;
@@ -2936,6 +2939,7 @@ export type Database = {
       };
       has_demo_data: { Args: Record<PropertyKey, never>; Returns: boolean };
       has_permission: { Args: { p: string }; Returns: boolean };
+      import_contacts: { Args: { p_rows: Json }; Returns: Json };
       ingest_inbound_message: {
         Args: { p_channel_id: string; p_import?: boolean; p_message: Json };
         Returns: {
@@ -2968,6 +2972,7 @@ export type Database = {
           handoff_question: string | null;
           handoff_reason: string | null;
           id: string;
+          imported_at: string | null;
           in_goiania: boolean | null;
           is_demo: boolean;
           last_inbound_at: string | null;

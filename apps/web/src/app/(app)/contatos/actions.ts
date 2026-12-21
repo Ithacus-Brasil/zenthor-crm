@@ -31,6 +31,49 @@ const deleteContactSchema = z.object({
   confirmation: z.string(),
 });
 
+const contactImportRowSchema = z.object({
+  row: z.number().int().min(2),
+  phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
+  name: z.string().optional(),
+  stage: z.string().optional(),
+  seller: z.string().optional(),
+  source: z.string().optional(),
+  city: z.string().optional(),
+  model: z.string().optional(),
+  notes: z.string().optional(),
+  tags: z.array(z.string()),
+});
+
+const contactImportRowsSchema = z
+  .array(contactImportRowSchema)
+  .min(1)
+  .max(10000);
+
+const contactImportResultSchema = z.object({
+  created: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  errors: z.array(
+    z.object({
+      row: z.number().int(),
+      field: z.string(),
+      message: z.string(),
+    }),
+  ),
+});
+
+type ContactImportError = {
+  row: number;
+  field: string;
+  message: string;
+};
+
+type ContactImportActionResult = {
+  created: number;
+  updated: number;
+  errors: ContactImportError[];
+  error?: string;
+};
+
 type SupabaseError = { code?: string } | null;
 
 function firstIssue(error: { issues: { message: string }[] }) {
@@ -578,4 +621,75 @@ export async function addContactNoteAction(
 
   revalidateContact(id);
   return { ok: true };
+}
+
+export async function importContactsAction(
+  rows: unknown,
+): Promise<ContactImportActionResult> {
+  const user = await getCurrentUser();
+  if (!user.permissions.includes('contacts.import')) {
+    return {
+      created: 0,
+      updated: 0,
+      errors: [],
+      error: ptBR.contacts.errors.permission,
+    };
+  }
+
+  const result = contactImportRowsSchema.safeParse(rows);
+  if (!result.success) {
+    return {
+      created: 0,
+      updated: 0,
+      errors: [],
+      error: ptBR.contacts.import.invalidData,
+    };
+  }
+
+  const supabase = await createClient();
+  let created = 0;
+  let updated = 0;
+  const errors: ContactImportError[] = [];
+
+  for (let offset = 0; offset < result.data.length; offset += 500) {
+    const chunk = result.data.slice(offset, offset + 500);
+    const { data, error } = await supabase.rpc('import_contacts', {
+      p_rows:
+        chunk as unknown as Database['public']['Functions']['import_contacts']['Args']['p_rows'],
+    });
+
+    if (error) {
+      revalidatePath('/contatos');
+      revalidatePath('/pipeline');
+      return {
+        created,
+        updated,
+        errors,
+        error:
+          error.code === '42501'
+            ? ptBR.contacts.errors.permission
+            : ptBR.contacts.import.actionError,
+      };
+    }
+
+    const batch = contactImportResultSchema.safeParse(data);
+    if (!batch.success) {
+      revalidatePath('/contatos');
+      revalidatePath('/pipeline');
+      return {
+        created,
+        updated,
+        errors,
+        error: ptBR.contacts.import.actionError,
+      };
+    }
+
+    created += batch.data.created;
+    updated += batch.data.updated;
+    errors.push(...batch.data.errors);
+  }
+
+  revalidatePath('/contatos');
+  revalidatePath('/pipeline');
+  return { created, updated, errors };
 }
