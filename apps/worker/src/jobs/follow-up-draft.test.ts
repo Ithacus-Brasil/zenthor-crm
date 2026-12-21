@@ -31,6 +31,7 @@ type TaskFixture = {
   ai_written: boolean;
   template: string;
   conversation_id: string | null;
+  stage_system_kind: string | null;
 };
 
 const task: TaskFixture = {
@@ -47,6 +48,7 @@ const task: TaskFixture = {
   ai_written: true,
   template: 'Oi, {name}!',
   conversation_id: '00000000-0000-0000-0000-000000008631',
+  stage_system_kind: 'negotiating',
 };
 
 const conversationInputs = {
@@ -240,6 +242,21 @@ describe('ai.follow_up_draft job handler', () => {
     expect(mocks.loadAgentInputs).not.toHaveBeenCalled();
     expect(state.warn).toHaveBeenCalledWith(
       { reason },
+      'AI follow-up draft skipped',
+    );
+  });
+
+  it('skips drafts for disqualified contacts', async () => {
+    const state = setup({
+      taskRow: { ...task, stage_system_kind: 'disqualified' },
+    });
+
+    await state.handler(job, state.context);
+
+    expect((state.provider as ScriptedLlmProvider).requests).toEqual([]);
+    expect(mocks.loadAgentInputs).not.toHaveBeenCalled();
+    expect(state.warn).toHaveBeenCalledWith(
+      { reason: 'disqualified_stage' },
       'AI follow-up draft skipped',
     );
   });

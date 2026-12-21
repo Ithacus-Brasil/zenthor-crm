@@ -27,6 +27,7 @@ type FollowUpTaskRow = {
   ai_written: boolean;
   template: string;
   conversation_id: string | null;
+  stage_system_kind: string | null;
 };
 
 type GuardRow = {
@@ -72,6 +73,11 @@ async function loadTask(
             cadence.total_steps as cadence_total_steps,
             task.suggested_message, contact.is_demo,
             contact.anonymized_at, contact.opt_out,
+            (
+              select stage.system_kind::text
+              from public.pipeline_stages as stage
+              where stage.id = contact.stage_id
+            ) as stage_system_kind,
             seller.full_name as seller_full_name,
             automation.ai_written, automation.template,
             sales_conversation.id as conversation_id
@@ -174,6 +180,10 @@ export function createFollowUpDraftHandler({
     const task = await loadTask(pool, taskId);
     if (!task) {
       warn(logger, 'task_not_eligible');
+      return;
+    }
+    if (task.stage_system_kind === 'disqualified') {
+      warn(logger, 'disqualified_stage');
       return;
     }
     if (task.is_demo) {

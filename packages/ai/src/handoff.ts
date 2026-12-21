@@ -3,6 +3,10 @@ export const HANDOFF_REASONS = [
   'human_request',
   'negotiation',
   'financing',
+  'wrong_number',
+  'spam',
+  'no_interest',
+  'just_curious',
   'resale',
   'cannot_answer',
   'other_city',
@@ -18,6 +22,16 @@ export function handoffClosingMessage(
   reason: HandoffReason,
   storeOpen: boolean,
 ): string | null {
+  if (
+    reason === 'financing' ||
+    reason === 'wrong_number' ||
+    reason === 'spam' ||
+    reason === 'no_interest' ||
+    reason === 'just_curious'
+  ) {
+    return null;
+  }
+
   if (reason === 'workshop') {
     return 'Vou te passar para o nosso time da oficina, que vai te ajudar a resolver.';
   }

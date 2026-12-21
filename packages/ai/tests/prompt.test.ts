@@ -131,6 +131,37 @@ describe('buildSystemPrompt', () => {
     expect(prompt).not.toContain('Unmatched seller note');
   });
 
+  it('uses explicit disqualification guidance in handoff rules', () => {
+    const prompt = buildSystemPrompt(
+      makeConfig(),
+      [PRODUCT],
+      makeContact(),
+      TEST_NOW,
+    );
+
+    expect(prompt).toContain(
+      '- o cliente insistir em financiamento (reason financing);',
+    );
+    expect(prompt).toContain(
+      '- o cliente disser que entrou em contato com a loja por engano e não queria falar conosco (reason wrong_number);',
+    );
+    expect(prompt).toContain(
+      '- a mensagem for claramente spam ou uma comunicação automática/promocional (reason spam);',
+    );
+    expect(prompt).toContain(
+      '- o cliente disser claramente que não tem interesse (reason no_interest);',
+    );
+    expect(prompt).toContain(
+      '- depois de uma tentativa de ajudar, o cliente disser que está só curioso e não pretende comprar (reason just_curious);',
+    );
+    expect(prompt).toContain(
+      'Só use esses motivos quando o cliente disser isso claramente; na dúvida, continue atendendo.',
+    );
+    expect(prompt).toContain('reason other_city');
+    expect(prompt).toContain('reason resale');
+    expect(prompt).toContain('reason workshop');
+  });
+
   it('does not self-introduce in the greeting rule', () => {
     const prompt = buildSystemPrompt(makeConfig(), [], makeContact(), TEST_NOW);
 

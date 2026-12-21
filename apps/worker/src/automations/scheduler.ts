@@ -33,6 +33,7 @@ type ContactRow = {
   automations_paused: boolean;
   last_inbound_at: Date | string | null;
   is_demo: boolean;
+  stage_system_kind: string | null;
 };
 
 type VisitRow = {
@@ -401,21 +402,32 @@ export class AutomationScheduler {
       scheduledMessageId = candidate.id;
       const contactResult = await client.query<ContactRow>(
         `select
-           id,
-           name,
-           model_interest_id,
-           opt_out,
-           automations_paused,
-           last_inbound_at,
-           is_demo
-         from public.contacts
-         where id = $1
-         for update`,
+           contact.id,
+           contact.name,
+           contact.model_interest_id,
+           contact.opt_out,
+           contact.automations_paused,
+           contact.last_inbound_at,
+           contact.is_demo,
+           (
+             select stage.system_kind::text
+             from public.pipeline_stages as stage
+             where stage.id = contact.stage_id
+           ) as stage_system_kind
+         from public.contacts as contact
+         where contact.id = $1
+         for update of contact`,
         [candidate.contact_id],
       );
       const contact = contactResult.rows[0] ?? null;
       if (contact?.is_demo) {
         await this.skipMessage(client, candidate.id, 'demo_contact');
+        await client.query('commit');
+        this.failures.delete(candidate.id);
+        return { found: true };
+      }
+      if (contact?.stage_system_kind === 'disqualified') {
+        await this.skipMessage(client, candidate.id, 'disqualified_stage');
         await client.query('commit');
         this.failures.delete(candidate.id);
         return { found: true };

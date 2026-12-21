@@ -120,3 +120,81 @@ describe('AutomationScheduler recovery processing', () => {
     expect(client.release).toHaveBeenCalledTimes(4);
   });
 });
+
+describe('AutomationScheduler disqualified-stage guard', () => {
+  it('skips due M5 messages before queueing them', async () => {
+    const now = new Date('2026-12-22T15:00:00.000Z');
+    const scheduledId = '00000000-0000-4000-8000-000000009301';
+    const contactId = '00000000-0000-4000-8000-000000009302';
+    const queries: { query: string; values?: unknown[] }[] = [];
+    let claimed = false;
+    const client = {
+      query: vi.fn(async (query: string, values?: unknown[]) => {
+        queries.push({ query, values });
+        if (query.includes('select scheduled.id, scheduled.contact_id')) {
+          if (claimed) return { rows: [] };
+          claimed = true;
+          return { rows: [{ id: scheduledId, contact_id: contactId }] };
+        }
+        if (query.includes('from public.contacts as contact')) {
+          return {
+            rows: [
+              {
+                id: contactId,
+                name: null,
+                model_interest_id: null,
+                opt_out: false,
+                automations_paused: false,
+                last_inbound_at: null,
+                is_demo: false,
+                stage_system_kind: 'disqualified',
+              },
+            ],
+          };
+        }
+        if (query === 'select public.process_follow_ups($1) as counts') {
+          return { rows: [{ counts: {} }] };
+        }
+        if (query === 'select public.process_handoff_alerts($1) as processed') {
+          return { rows: [{ processed: 0 }] };
+        }
+        if (query === 'select public.process_recovery($1) as counts') {
+          return { rows: [{ counts: {} }] };
+        }
+        return { rows: [] };
+      }),
+      release: vi.fn(),
+    };
+    const pool = {
+      connect: vi.fn().mockResolvedValue(client),
+    };
+    const scheduler = new AutomationScheduler({
+      pool: pool as unknown as Pool,
+      logger: {
+        debug: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn(),
+      } as unknown as Logger,
+      channelStatus: () => 'connected',
+      tickMs: 30_000,
+      batchSize: 10,
+      now: () => now,
+    });
+
+    await scheduler.runOnce();
+
+    expect(
+      queries.some(
+        ({ query, values }) =>
+          query.includes('update public.scheduled_messages') &&
+          values?.[0] === scheduledId &&
+          values?.[1] === 'disqualified_stage',
+      ),
+    ).toBe(true);
+    expect(
+      queries.some(({ query }) =>
+        query.includes('insert into public.messages'),
+      ),
+    ).toBe(false);
+  });
+});

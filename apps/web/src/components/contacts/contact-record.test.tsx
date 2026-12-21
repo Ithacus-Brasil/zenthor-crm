@@ -983,6 +983,17 @@ describe('ContactRecord qualification slots', () => {
     expect(document.querySelector('[data-slot="handoff-question"]')).toBeNull();
   });
 
+  it.each([
+    ['wrong_number', 'Número errado'],
+    ['spam', 'Spam'],
+    ['no_interest', 'Sem interesse'],
+    ['just_curious', 'Só curiosidade'],
+  ])('shows the disqualifying handoff reason %s', (reason, label) => {
+    renderRecord({ contact: { ...contact, handoff_reason: reason } });
+
+    expect(cardRows('Dados')).toContainEqual(['Motivo da passagem', label]);
+  });
+
   it('shows the unanswered question when the AI could not answer', () => {
     renderRecord({
       contact: {

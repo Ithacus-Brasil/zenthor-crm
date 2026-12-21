@@ -25,8 +25,8 @@ values
 
 select is(
   (select count(*)::integer from public.pipeline_stages),
-  8,
-  'eight pipeline stages are seeded'
+  9,
+  'nine pipeline stages are seeded'
 );
 select is(
   (select count(*)::integer from public.lost_reasons),
