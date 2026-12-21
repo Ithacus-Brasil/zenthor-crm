@@ -960,13 +960,13 @@ export function PipelineBoard({
             )}
             {...dropTargetProps(firstSalesStage.id)}
           >
-            <header className="flex h-6 shrink-0 items-center gap-2">
+            <header className="flex min-h-6 shrink-0 items-start gap-2">
               <ArrowRight
                 aria-hidden="true"
-                className="shrink-0 text-marinho"
+                className="mt-0.5 shrink-0 text-marinho"
                 size={16}
               />
-              <h2 className="truncate text-size-body font-semibold text-marinho">
+              <h2 className="min-w-0 text-size-body font-semibold leading-tight text-marinho">
                 {ptBR.pipeline.sendToSales.title}
               </h2>
             </header>
