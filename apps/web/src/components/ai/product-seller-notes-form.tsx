@@ -41,7 +41,8 @@ export function ProductSellerNotesForm({
     );
     const payload = rows
       .filter(
-        ({ productId, notes }) => savedNotesByProductId.get(productId) !== notes,
+        ({ productId, notes }) =>
+          savedNotesByProductId.get(productId) !== notes,
       )
       .map(({ productId, notes }) => ({
         product_id: productId,

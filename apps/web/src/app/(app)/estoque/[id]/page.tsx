@@ -134,19 +134,19 @@ export default async function InventoryModelPage({
     { data: variants, error: variantsResultError },
     { data: sellerNote },
   ] = await Promise.all([
-      supabase.from('products').select('*').eq('id', id).maybeSingle(),
-      supabase
-        .from('product_variants')
-        .select('*')
-        .eq('product_id', id)
-        .order('created_at')
-        .order('id'),
-      supabase
-        .from('product_seller_notes')
-        .select('notes')
-        .eq('product_id', id)
-        .maybeSingle(),
-    ]);
+    supabase.from('products').select('*').eq('id', id).maybeSingle(),
+    supabase
+      .from('product_variants')
+      .select('*')
+      .eq('product_id', id)
+      .order('created_at')
+      .order('id'),
+    supabase
+      .from('product_seller_notes')
+      .select('notes')
+      .eq('product_id', id)
+      .maybeSingle(),
+  ]);
 
   if (!product) {
     notFound();
