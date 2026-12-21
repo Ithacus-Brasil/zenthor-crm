@@ -81,8 +81,17 @@ begin
           assignee_kind = case
             when target_stage_kind = 'disqualified'::public.stage_system_kind
               and contact_record.assignee_kind = 'ai'::public.assignee_kind
-            then 'none'::public.assignee_kind
+            then case
+              when auth.uid() is not null then 'user'::public.assignee_kind
+              else 'none'::public.assignee_kind
+            end
             else contact_record.assignee_kind
+          end,
+          assignee_user_id = case
+            when target_stage_kind = 'disqualified'::public.stage_system_kind
+              and contact_record.assignee_kind = 'ai'::public.assignee_kind
+            then auth.uid()
+            else contact_record.assignee_user_id
           end,
           lost_reason_id = null,
           lost_comment = null,
@@ -99,8 +108,17 @@ begin
           assignee_kind = case
             when target_stage_kind = 'disqualified'::public.stage_system_kind
               and contact_record.assignee_kind = 'ai'::public.assignee_kind
-            then 'none'::public.assignee_kind
+            then case
+              when auth.uid() is not null then 'user'::public.assignee_kind
+              else 'none'::public.assignee_kind
+            end
             else contact_record.assignee_kind
+          end,
+          assignee_user_id = case
+            when target_stage_kind = 'disqualified'::public.stage_system_kind
+              and contact_record.assignee_kind = 'ai'::public.assignee_kind
+            then auth.uid()
+            else contact_record.assignee_user_id
           end
       where id = p_contact_id;
     end if;

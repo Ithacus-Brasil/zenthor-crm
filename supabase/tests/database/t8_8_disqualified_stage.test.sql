@@ -153,6 +153,15 @@ values
     false,
     'lead',
     false
+  ),
+  (
+    '00000000-0000-4000-8000-000000029114',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    'ai',
+    null,
+    false,
+    'lead',
+    false
   );
 
 select set_config('app.demo_seed', 'off', true);
@@ -213,6 +222,11 @@ values
     '00000000-0000-4000-8000-000000029211',
     (select id from public.channels order by created_at, id limit 1),
     '00000000-0000-4000-8000-000000029111'
+  ),
+  (
+    '00000000-0000-4000-8000-000000029214',
+    (select id from public.channels order by created_at, id limit 1),
+    '00000000-0000-4000-8000-000000029114'
   );
 
 select lives_ok(
@@ -670,6 +684,12 @@ select set_config(
   true
 );
 
+select is(
+  public.has_permission('contacts.reassign'),
+  false,
+  'seller does not have contacts.reassign'
+);
+
 select lives_ok(
   $$
     select public.move_contact_stage(
@@ -701,6 +721,26 @@ select ok(
     where contact.id = '00000000-0000-4000-8000-000000029110'
   ),
   'manual disqualification preserves a user assignment'
+);
+
+select lives_ok(
+  $$
+    select public.move_contact_stage(
+      '00000000-0000-4000-8000-000000029114',
+      (select id from public.pipeline_stages where system_kind = 'disqualified')
+    )
+  $$,
+  'seller can disqualify an AI-assigned contact without contacts.reassign'
+);
+
+select ok(
+  (
+    select contact.assignee_kind = 'user'::public.assignee_kind
+      and contact.assignee_user_id = '00000000-0000-4000-8000-000000029001'
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000029114'
+  ),
+  'seller becomes the assignee when disqualifying an AI-assigned contact'
 );
 
 select throws_ok(
@@ -795,14 +835,14 @@ select lives_ok(
   'admin can manually move a contact into Desqualificado'
 );
 
-select is(
+select ok(
   (
-    select contact.assignee_kind
+    select contact.assignee_kind = 'user'::public.assignee_kind
+      and contact.assignee_user_id = '00000000-0000-4000-8000-000000029002'
     from public.contacts as contact
     where contact.id = '00000000-0000-4000-8000-000000029111'
   ),
-  'none'::public.assignee_kind,
-  'manual disqualification clears an AI assignment'
+  'admin becomes the assignee when disqualifying an AI-assigned contact'
 );
 
 select lives_ok(
