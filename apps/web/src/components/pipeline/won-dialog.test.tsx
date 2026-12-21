@@ -174,7 +174,10 @@ describe('WonDialog', () => {
     await user.click(
       screen.getByRole('button', { name: 'Cartão personalizado' }),
     );
-    expect(screen.queryByLabelText('Entrada')).toBeNull();
+    expect(screen.getByLabelText('Entrada')).not.toBeNull();
+    expect(
+      screen.getByText('Deixe em branco se não houve entrada'),
+    ).not.toBeNull();
     expect(screen.getByRole('combobox', { name: 'Parcelas' })).not.toBeNull();
   });
 });

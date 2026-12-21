@@ -96,7 +96,7 @@ export function WonDialog({
     product_id: productId,
     variant_id: variantId,
     value: saleValue,
-    down_payment: requiresDownPayment ? downPayment : '',
+    down_payment: downPayment,
     payment_method: paymentMethod,
     installments: allowsInstallments ? installments : '',
     sale_date: saleDate,
@@ -160,7 +160,6 @@ export function WonDialog({
       ({ key }) => key === nextPaymentMethod,
     );
     setPaymentMethod(nextPaymentMethod);
-    if (!nextMethod?.requires_down_payment) setDownPayment('');
     if (!nextMethod?.allows_installments) {
       setInstallments('');
     } else {
@@ -194,11 +193,7 @@ export function WonDialog({
         <input name="product_id" type="hidden" value={productId} />
         <input name="variant_id" type="hidden" value={variantId} />
         <input name="value" type="hidden" value={saleValue} />
-        <input
-          name="down_payment"
-          type="hidden"
-          value={requiresDownPayment ? downPayment : ''}
-        />
+        <input name="down_payment" type="hidden" value={downPayment} />
         <input name="payment_method" type="hidden" value={paymentMethod} />
         <input
           name="installments"
@@ -266,22 +261,22 @@ export function WonDialog({
               value={saleValue}
             />
           </div>
-          {requiresDownPayment ? (
-            <div className="space-y-2">
-              <Label htmlFor="won-down-payment">Entrada</Label>
-              <Input
-                autoComplete="off"
-                id="won-down-payment"
-                inputMode="decimal"
-                onChange={(event) => setDownPayment(event.target.value)}
-                placeholder="R$ 0,00"
-                value={downPayment}
-              />
-              <p className="text-meta text-texto2">
-                Informe a entrada para {selectedPaymentMethod?.label}.
-              </p>
-            </div>
-          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor="won-down-payment">Entrada</Label>
+            <Input
+              autoComplete="off"
+              id="won-down-payment"
+              inputMode="decimal"
+              onChange={(event) => setDownPayment(event.target.value)}
+              placeholder="R$ 0,00"
+              value={downPayment}
+            />
+            <p className="text-meta text-texto2">
+              {requiresDownPayment
+                ? `Informe a entrada para ${selectedPaymentMethod?.label}.`
+                : 'Deixe em branco se não houve entrada'}
+            </p>
+          </div>
         </div>
 
         <div className="space-y-2">
