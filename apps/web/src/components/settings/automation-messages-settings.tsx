@@ -101,9 +101,7 @@ function MessageCard({
   const [pending, startTransition] = useTransition();
   const unknownVariables = unknownQuickReplyVariables(template);
   const dirty =
-    enabled !== initialEnabled ||
-    template !== initialTemplate ||
-    timing !== String(initialTiming);
+    template !== initialTemplate || timing !== String(initialTiming);
   const actionState = useMemo(
     () => (saved ? { ok: true } : error ? { error } : null),
     [error, saved],
@@ -112,9 +110,12 @@ function MessageCard({
 
   useEffect(() => {
     setEnabled(initialEnabled);
+  }, [initialEnabled]);
+
+  useEffect(() => {
     setTemplate(initialTemplate);
     setTiming(String(initialTiming));
-  }, [initialEnabled, initialTemplate, initialTiming]);
+  }, [initialTemplate, initialTiming]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
@@ -131,12 +132,15 @@ function MessageCard({
     });
   }
 
-  function save() {
+  function save(toggleTo?: boolean) {
+    const toggling = toggleTo !== undefined;
     const formData = new FormData();
     formData.set('code', code);
-    formData.set('enabled', String(enabled));
-    formData.set('template', template);
-    formData.set('at', timing);
+    formData.set('enabled', String(toggling ? toggleTo : enabled));
+    // A switch saves on its own, with the saved text and time, so a
+    // half-written draft is never stored by accident.
+    formData.set('template', toggling ? initialTemplate : template);
+    formData.set('at', toggling ? String(initialTiming) : timing);
     setError(null);
     setSaved(false);
     startTransition(() => {
@@ -144,13 +148,17 @@ function MessageCard({
         .then((result) => {
           if (!result) return;
           if (result.error) {
+            if (toggling) setEnabled(!toggleTo);
             setError(result.error);
             return;
           }
           setSaved(true);
           router.refresh();
         })
-        .catch(() => setError(ptBR.settings.automations.saveError));
+        .catch(() => {
+          if (toggling) setEnabled(!toggleTo);
+          setError(ptBR.settings.automations.saveError);
+        });
     });
   }
 
@@ -176,8 +184,7 @@ function MessageCard({
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              setSaved(false);
-              setError(null);
+              save(checked);
             }}
           />
         </div>
@@ -296,7 +303,7 @@ function MessageCard({
       <div className="flex flex-wrap items-center gap-3">
         <Button
           disabled={!canEdit || !dirty || !validTemplate || pending}
-          onClick={save}
+          onClick={() => save()}
           type="button"
         >
           {ptBR.settings.automations.save}
@@ -367,10 +374,7 @@ function SuggestedMessageCard({
     ) : (
       ptBR.settings.automations.m11Info
     );
-  const dirty =
-    enabled !== initialEnabled ||
-    template !== initialTemplate ||
-    at !== (initialAt ?? '');
+  const dirty = template !== initialTemplate || at !== (initialAt ?? '');
   const actionState = useMemo(
     () => (saved ? { ok: true } : error ? { error } : null),
     [error, saved],
@@ -382,9 +386,12 @@ function SuggestedMessageCard({
 
   useEffect(() => {
     setEnabled(initialEnabled);
+  }, [initialEnabled]);
+
+  useEffect(() => {
     setTemplate(initialTemplate);
     setAt(initialAt ?? '');
-  }, [initialEnabled, initialTemplate, initialAt]);
+  }, [initialTemplate, initialAt]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
@@ -401,12 +408,13 @@ function SuggestedMessageCard({
     });
   }
 
-  function save() {
+  function save(toggleTo?: boolean) {
+    const toggling = toggleTo !== undefined;
     const formData = new FormData();
     formData.set('code', code);
-    formData.set('enabled', String(enabled));
-    formData.set('template', template);
-    if (hasTiming) formData.set('at', at);
+    formData.set('enabled', String(toggling ? toggleTo : enabled));
+    formData.set('template', toggling ? initialTemplate : template);
+    if (hasTiming) formData.set('at', toggling ? (initialAt ?? '') : at);
     setError(null);
     setSaved(false);
     startTransition(() => {
@@ -414,13 +422,17 @@ function SuggestedMessageCard({
         .then((result) => {
           if (!result) return;
           if (result.error) {
+            if (toggling) setEnabled(!toggleTo);
             setError(result.error);
             return;
           }
           setSaved(true);
           router.refresh();
         })
-        .catch(() => setError(ptBR.settings.automations.saveError));
+        .catch(() => {
+          if (toggling) setEnabled(!toggleTo);
+          setError(ptBR.settings.automations.saveError);
+        });
     });
   }
 
@@ -440,8 +452,7 @@ function SuggestedMessageCard({
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              setSaved(false);
-              setError(null);
+              save(checked);
             }}
           />
         </div>
@@ -570,7 +581,7 @@ function SuggestedMessageCard({
       <div className="flex flex-wrap items-center gap-3">
         <Button
           disabled={!canEdit || !dirty || !validTemplate || pending}
-          onClick={save}
+          onClick={() => save()}
           type="button"
         >
           {ptBR.settings.automations.save}
@@ -632,7 +643,6 @@ function FollowUpMessageCard({
     template.length <= 1000 &&
     unknownVariables.length === 0;
   const dirty =
-    enabled !== initialEnabled ||
     template !== initialTemplate ||
     days.some(
       (day, index) => day !== String(initialDays[index] ?? [1, 3, 7][index]),
@@ -645,6 +655,9 @@ function FollowUpMessageCard({
 
   useEffect(() => {
     setEnabled(initialEnabled);
+  }, [initialEnabled]);
+
+  useEffect(() => {
     setTemplate(initialTemplate);
     setDays([
       String(initialDays[0] ?? 1),
@@ -652,7 +665,7 @@ function FollowUpMessageCard({
       String(initialDays[2] ?? 7),
     ]);
     setAutoLostDays(String(initialAutoLostDays));
-  }, [initialEnabled, initialTemplate, initialDays, initialAutoLostDays]);
+  }, [initialTemplate, initialDays, initialAutoLostDays]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
@@ -669,12 +682,18 @@ function FollowUpMessageCard({
     });
   }
 
-  function save() {
+  function save(toggleTo?: boolean) {
+    const toggling = toggleTo !== undefined;
     const messageForm = new FormData();
     messageForm.set('code', 'M9');
-    messageForm.set('enabled', String(enabled));
-    messageForm.set('template', template);
-    days.forEach((day, index) => messageForm.set(`day${index + 1}`, day));
+    messageForm.set('enabled', String(toggling ? toggleTo : enabled));
+    messageForm.set('template', toggling ? initialTemplate : template);
+    const savedDays = [1, 3, 7].map((fallback, index) =>
+      String(initialDays[index] ?? fallback),
+    );
+    (toggling ? savedDays : days).forEach((day, index) =>
+      messageForm.set(`day${index + 1}`, day),
+    );
     const settingsForm = new FormData();
     settingsForm.set('autoLostDays', autoLostDays);
     setError(null);
@@ -683,17 +702,22 @@ function FollowUpMessageCard({
       try {
         const messageResult = await updateAutomationMessageAction(messageForm);
         if (messageResult?.error) {
+          if (toggling) setEnabled(!toggleTo);
           setError(messageResult.error);
           return;
         }
-        const settingsResult = await updateFollowUpSettingsAction(settingsForm);
-        if (settingsResult?.error) {
-          setError(settingsResult.error);
-          return;
+        if (!toggling) {
+          const settingsResult =
+            await updateFollowUpSettingsAction(settingsForm);
+          if (settingsResult?.error) {
+            setError(settingsResult.error);
+            return;
+          }
         }
         setSaved(true);
         router.refresh();
       } catch {
+        if (toggling) setEnabled(!toggleTo);
         setError(ptBR.settings.automations.saveError);
       }
     });
@@ -715,8 +739,7 @@ function FollowUpMessageCard({
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              setSaved(false);
-              setError(null);
+              save(checked);
             }}
           />
         </div>
@@ -868,7 +891,7 @@ function FollowUpMessageCard({
             !validTemplate ||
             pending
           }
-          onClick={save}
+          onClick={() => save()}
           type="button"
         >
           {ptBR.settings.automations.save}
@@ -900,7 +923,6 @@ export function AutomationMessagesSettings({
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [globalSaved, setGlobalSaved] = useState(false);
   const [pending, startTransition] = useTransition();
-  const globalDirty = globalEnabled !== initialGlobalEnabled;
   const globalActionState = useMemo(
     () =>
       globalSaved ? { ok: true } : globalError ? { error: globalError } : null,
@@ -911,9 +933,9 @@ export function AutomationMessagesSettings({
     setGlobalEnabled(initialGlobalEnabled);
   }, [initialGlobalEnabled]);
 
-  function saveGlobal() {
+  function saveGlobal(nextEnabled: boolean) {
     const formData = new FormData();
-    formData.set('enabled', String(globalEnabled));
+    formData.set('enabled', String(nextEnabled));
     setGlobalError(null);
     setGlobalSaved(false);
     startTransition(() => {
@@ -921,13 +943,17 @@ export function AutomationMessagesSettings({
         .then((result) => {
           if (!result) return;
           if (result.error) {
+            setGlobalEnabled(!nextEnabled);
             setGlobalError(result.error);
             return;
           }
           setGlobalSaved(true);
           router.refresh();
         })
-        .catch(() => setGlobalError(ptBR.settings.automations.saveError));
+        .catch(() => {
+          setGlobalEnabled(!nextEnabled);
+          setGlobalError(ptBR.settings.automations.saveError);
+        });
     });
   }
 
@@ -957,10 +983,10 @@ export function AutomationMessagesSettings({
               <Toggle
                 aria-label={ptBR.settings.automations.globalSwitch}
                 checked={globalEnabled}
+                disabled={pending}
                 onCheckedChange={(checked) => {
                   setGlobalEnabled(checked);
-                  setGlobalSaved(false);
-                  setGlobalError(null);
+                  saveGlobal(checked);
                 }}
               />
             </div>
@@ -977,13 +1003,6 @@ export function AutomationMessagesSettings({
         </div>
         {canEditGlobal ? (
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              disabled={!globalDirty || pending}
-              onClick={saveGlobal}
-              type="button"
-            >
-              {ptBR.settings.automations.save}
-            </Button>
             <SettingsActionMessage
               state={globalActionState}
               successMessage={ptBR.settings.automations.saved}

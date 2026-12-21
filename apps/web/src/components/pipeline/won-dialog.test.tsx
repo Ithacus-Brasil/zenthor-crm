@@ -45,6 +45,16 @@ const products: PipelineProductOption[] = [
   },
 ];
 
+// The delivery date must not be in the past, so the test uses a date
+// relative to today instead of a fixed one.
+function futureDateInput(daysAhead: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 afterEach(() => {
   cleanup();
 });
@@ -56,6 +66,7 @@ beforeEach(() => {
 describe('WonDialog', () => {
   it('submits every action field, including delivery date and note', async () => {
     const user = userEvent.setup();
+    const deliveryDate = futureDateInput(7);
     vi.mocked(markWonAction).mockClear();
     render(
       <WonDialog
@@ -69,7 +80,7 @@ describe('WonDialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pix' }));
     fireEvent.change(screen.getByLabelText('Data da entrega'), {
-      target: { value: '2026-12-20' },
+      target: { value: deliveryDate },
     });
     await user.type(
       screen.getByLabelText('Observação'),
@@ -94,7 +105,7 @@ describe('WonDialog', () => {
     ]) {
       expect(submittedFormData?.has(field)).toBe(true);
     }
-    expect(submittedFormData?.get('delivery_date')).toBe('2026-12-20');
+    expect(submittedFormData?.get('delivery_date')).toBe(deliveryDate);
     expect(submittedFormData?.get('note')).toBe('Entrega combinada para 20/12');
   });
 });

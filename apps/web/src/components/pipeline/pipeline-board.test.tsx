@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/test-utils';
 import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -678,5 +685,80 @@ describe('PipelineBoard', () => {
       'alert',
     );
     expect(screen.getAllByText('Sem mensagens').length).toBe(1);
+  });
+  it('sends a qualified pre-sales lead to the first sales stage', async () => {
+    mocks.move.mockResolvedValue({ ok: true });
+    const presalesData: PipelineData = {
+      ...data,
+      phase: 'pre-vendas',
+      stages: [
+        {
+          id: 'stage-new',
+          name: 'Novo lead',
+          phase: 'presales',
+          position: 1,
+          system_kind: 'new_lead',
+        },
+        {
+          id: 'stage-qualified',
+          name: 'Qualificado',
+          phase: 'presales',
+          position: 2,
+          system_kind: 'qualified',
+        },
+        {
+          id: 'stage-negotiation',
+          name: 'Em negociação',
+          phase: 'sales',
+          position: 3,
+          system_kind: null,
+        },
+        {
+          id: 'stage-lost',
+          name: 'Perdido',
+          phase: 'sales',
+          position: 4,
+          system_kind: 'lost',
+        },
+      ] as PipelineData['stages'],
+      openCards: [
+        {
+          ...data.openCards[0]!,
+          stageId: 'stage-qualified',
+          stageEnteredAt: '2026-12-20T10:00:00.000Z',
+        },
+        {
+          ...data.openCards[0]!,
+          id: '550e8400-e29b-41d4-a716-446655440001',
+          name: 'Bruno Lima',
+          stageId: 'stage-qualified',
+          stageEnteredAt: '2026-12-21T10:00:00.000Z',
+        },
+      ],
+      openCount: 2,
+    };
+    renderBoard(presalesData);
+
+    const qualified = screen.getByRole('region', { name: 'Qualificado' });
+    const names = Array.from(qualified.querySelectorAll('h3')).map(
+      (heading) => heading.textContent,
+    );
+    expect(names).toEqual(['Bruno Lima', 'Ana Costa']);
+    expect(
+      screen.getByRole('region', { name: 'Enviar para vendas' }).textContent,
+    ).toContain('Em negociação');
+
+    const [sendButton] = within(qualified).getAllByRole('button', {
+      name: 'Enviar para vendas',
+    });
+    await act(async () => {
+      fireEvent.click(sendButton!);
+      await Promise.resolve();
+    });
+
+    expect(mocks.move).toHaveBeenCalledWith(
+      '550e8400-e29b-41d4-a716-446655440001',
+      'stage-negotiation',
+    );
   });
 });

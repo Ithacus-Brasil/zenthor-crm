@@ -105,7 +105,13 @@ export type ConversationMessageRow = Pick<
     Database['public']['Tables']['saved_files']['Row'],
     'storage_path' | 'mime' | 'file_name'
   > | null;
+  quoted?: QuotedMessagePreview | null;
 };
+
+export type QuotedMessagePreview = Pick<
+  MessageRow,
+  'id' | 'direction' | 'sender_kind' | 'type' | 'body' | 'caption'
+>;
 
 export type ConversationMessageWithSignedMedia = ConversationMessageRow & {
   media_signed_url?: string | null;
@@ -321,7 +327,10 @@ export async function fetchConversationMessages(
   if (error) throw error;
 
   const hasMore = data.length > pageSize;
-  const rows = data.slice(0, pageSize).reverse();
+  const rows = await attachQuotedMessages(
+    supabase,
+    data.slice(0, pageSize).reverse(),
+  );
   const oldest = rows[0];
 
   return {
@@ -448,5 +457,58 @@ export async function fetchConversationMessageById(
     .maybeSingle()
     .returns<ConversationMessageRow>();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const [row] = await attachQuotedMessages(supabase, [data]);
+  return row ?? data;
+}
+
+const quotedMessageFields = 'id, direction, sender_kind, type, body, caption';
+
+/**
+ * Adds a short preview of the message each row replies to. Quoted messages
+ * already in the page are reused; the rest are read in one extra query.
+ * A failed lookup never blocks the conversation: the quote shows as
+ * unavailable instead.
+ */
+export async function attachQuotedMessages(
+  supabase: SupabaseClient<Database>,
+  rows: ConversationMessageRow[],
+): Promise<ConversationMessageRow[]> {
+  const byId = new Map<string, QuotedMessagePreview>(
+    rows.map((row) => [row.id, row]),
+  );
+  const missingIds = [
+    ...new Set(
+      rows
+        .map((row) => row.quoted_message_id)
+        .filter((id): id is string => Boolean(id) && !byId.has(id!)),
+    ),
+  ];
+  if (missingIds.length > 0) {
+    const { data, error } = await supabase
+      .from('messages')
+      .select(quotedMessageFields)
+      .in('id', missingIds)
+      .returns<QuotedMessagePreview[]>();
+    if (!error) {
+      for (const quoted of data ?? []) byId.set(quoted.id, quoted);
+    }
+  }
+  return rows.map((row) => {
+    if (!row.quoted_message_id) return row;
+    const quoted = byId.get(row.quoted_message_id);
+    return {
+      ...row,
+      quoted: quoted
+        ? {
+            id: quoted.id,
+            direction: quoted.direction,
+            sender_kind: quoted.sender_kind,
+            type: quoted.type,
+            body: quoted.body,
+            caption: quoted.caption,
+          }
+        : null,
+    };
+  });
 }
