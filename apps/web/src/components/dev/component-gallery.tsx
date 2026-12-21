@@ -975,6 +975,13 @@ function CardGallery() {
             source="Instagram"
             stagnantDays={2}
           />
+          <LeadCard
+            name="Carlos Mendes"
+            timeAlert={ptBR.pipeline.timeAlerts.qualifiedIdle.replace(
+              '{time}',
+              '45 min',
+            )}
+          />
           <KpiCard comparison="Comparação" label="Rótulo" value="0" />
         </div>
       </div>

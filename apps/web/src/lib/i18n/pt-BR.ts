@@ -125,6 +125,10 @@ export const ptBR = {
       tomorrow: 'amanhã',
       overdue: 'atrasada',
     },
+    timeAlerts: {
+      qualifiedIdle: 'Parado há {time}',
+      unanswered: 'Sem resposta há {time}',
+    },
   },
   devUi: {
     compactEmptyState: 'Compacto · Pipeline',
@@ -784,6 +788,15 @@ export const ptBR = {
       autoLostDays: 'Dias sem resposta',
       autoLostDescription:
         'Marcar como perdido após {days} dias sem resposta ao último follow-up',
+      timeAlertsTitle: 'Alertas de tempo',
+      timeAlertsDescription:
+        'Contado em tempo corrido, 24 horas por dia, sem considerar o horário da loja.',
+      qualifiedAlertMinutes: 'Parado em Qualificado após',
+      qualifiedAlertDescription:
+        'cartão em Qualificado recebe selo vermelho "Parado há …".',
+      unansweredAlertMinutes: 'Sem resposta em Vendas após',
+      unansweredAlertDescription:
+        'última mensagem do cliente sem resposta na fase de vendas recebe "Sem resposta há …".',
       saveSettings: 'Salvar configurações',
       saved: 'Alterações salvas.',
       stageSaved: 'Etapa salva.',
@@ -1236,6 +1249,7 @@ export const ptBR = {
       invalidPipelinePhase: 'Fase do pipeline inválida.',
       invalidSettingsId: 'Identificador inválido.',
       autoLostDaysInvalid: 'Informe um número entre 1 e 90 dias.',
+      pipelineAlertMinutesInvalid: 'Informe um número entre 1 e 10080 minutos.',
       lostReasonRequired: 'Informe o motivo da perda.',
       recoveryDelayInvalid: 'Informe um prazo entre 1 e 365 dias.',
       invalidActive: 'Status inválido.',
