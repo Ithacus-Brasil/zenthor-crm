@@ -188,6 +188,18 @@ export const settingsRecordIdSchema = z.custom<string>(
   { message: validation.invalidSettingsId },
 );
 
+export const stageMoveRuleInputSchema = z.object({
+  rule_key: z.enum([
+    'new_contact',
+    'ai_start',
+    'ai_handoff',
+    'visit_scheduled',
+    'visit_attended',
+    'visit_cancelled',
+  ]),
+  stage_id: z.union([settingsRecordIdSchema, z.null()]),
+});
+
 const integerField = (min: number, max: number, message: string) =>
   z
     .custom<string>((value): value is string => typeof value === 'string', {
