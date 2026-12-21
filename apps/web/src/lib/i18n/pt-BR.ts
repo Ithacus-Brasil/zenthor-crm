@@ -949,6 +949,9 @@ export const ptBR = {
       m7Title: 'Pós-visita',
       m8Title: 'Não compareceu',
       m9Title: 'Follow-up de negociação',
+      aiWrittenLabel: 'Follow-up escrito pela IA',
+      aiWrittenHelper:
+        'Ligado: a IA escreve cada follow-up a partir da conversa. Se não conseguir, a tarefa usa o texto abaixo.',
       m10Title: 'Retomada de perdido',
       m11Title: 'Volta ao estoque',
       m10Timing: 'Horário da tarefa',

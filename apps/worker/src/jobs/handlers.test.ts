@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { handlers } from './handlers.js';
 
 describe('job handlers', () => {
+  it('registers the AI follow-up draft job', () => {
+    expect(handlers['ai.follow_up_draft']).toBeTypeOf('function');
+  });
+
   it('processes back-in-stock jobs without logging contact details', async () => {
     const logger = { info: vi.fn() };
     const query = vi.fn().mockResolvedValue({

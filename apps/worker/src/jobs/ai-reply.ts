@@ -3,7 +3,6 @@ import {
   AiNotAllowedError,
   GuardedLlm,
   aiMayAct,
-  createOpenAiProvider,
   getAiModels,
   runAgentTurn,
 } from '@zenthor/ai';
@@ -25,6 +24,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { WorkerConfig } from '../config.js';
 import { PgTurnRecorder, PgUsageRecorder } from '../ai/pg-recorder.js';
 import { loadAgentInputs, loadConversationInputs } from '../ai/agent-data.js';
+import { createAiProvider } from '../ai/provider.js';
 import { createLiveEnvironment } from '../ai/live-environment.js';
 import { AI_REPLY_MESSAGE_TYPES } from '../inbound/processor.js';
 import { enqueueJob } from './enqueue.js';
@@ -622,14 +622,7 @@ async function insertTurnMessages({
 }
 
 export function createAiReplyHandler({
-  createProvider = (config) =>
-    config.OPENAI_API_KEY
-      ? createOpenAiProvider({
-          OPENAI_API_KEY: config.OPENAI_API_KEY,
-          AI_CHAT_MODEL: config.AI_CHAT_MODEL,
-          AI_TRANSCRIBE_MODEL: config.AI_TRANSCRIBE_MODEL,
-        })
-      : null,
+  createProvider = createAiProvider,
   now = () => new Date(),
 }: AiReplyHandlerOptions = {}): JobHandler {
   let warnedMissingKey = false;

@@ -25,7 +25,7 @@ export default async function AutomatedMessagesPage() {
       .maybeSingle(),
     supabase
       .from('automation_messages')
-      .select('code, enabled, template, timing')
+      .select('code, enabled, template, timing, ai_written')
       .in('code', ['M5', 'M7', 'M8', 'M9', 'M10', 'M11']),
     supabase
       .from('store_settings')
@@ -93,6 +93,7 @@ export default async function AutomatedMessagesPage() {
             m9?.template ??
             'Oi, {name}! Passando para saber se ficou alguma dúvida sobre a {model}. Se quiser, separo uma para você testar na loja. A gente atende de segunda a sábado.',
           days: m9Days.length === 3 ? m9Days : [1, 3, 7],
+          aiWritten: m9?.ai_written ?? false,
         }}
         m10={{
           enabled: m10?.enabled ?? false,

@@ -27,6 +27,7 @@ import {
   handoffNotificationTimes,
   replyClientId,
 } from '../../src/jobs/ai-reply.js';
+import { createFollowUpDraftHandler } from '../../src/jobs/follow-up-draft.js';
 import type { InboundMessage } from '../../src/channel/types.js';
 import type { Job } from '../../src/jobs/runner.js';
 
@@ -49,6 +50,8 @@ const conversationIds: string[] = [];
 const contactIds: string[] = [];
 const productIds: string[] = [];
 const userIds: string[] = [];
+const taskIds: string[] = [];
+const cadenceRunIds: string[] = [];
 
 type ConversationOptions = {
   city?: string | null;
@@ -72,6 +75,8 @@ let channelId = '';
 let sellerId = '';
 let originalAiEnabled = false;
 let originalHandoffOnVisitScheduled = false;
+let originalM9AiWritten = false;
+let originalM9Template: string | null = null;
 let originalRoundRobin:
   { last_user_id: string | null; updated_at: Date } | undefined;
 
@@ -375,6 +380,16 @@ beforeAll(async () => {
   originalAiEnabled = settings[0]?.enabled ?? false;
   originalHandoffOnVisitScheduled =
     settings[0]?.handoff_on_visit_scheduled ?? true;
+  const { rows: m9Rows } = await pool.query<{
+    ai_written: boolean;
+    template: string;
+  }>(
+    `select ai_written, template
+     from public.automation_messages
+     where code = 'M9'::public.automation_code`,
+  );
+  originalM9AiWritten = m9Rows[0]?.ai_written ?? false;
+  originalM9Template = m9Rows[0]?.template ?? null;
   await pool.query(
     `update public.ai_settings
      set enabled = true, handoff_on_visit_scheduled = true
@@ -413,6 +428,18 @@ afterAll(async () => {
         'delete from public.visits where contact_id = any($1::uuid[])',
         [contactIds],
       );
+      if (taskIds.length > 0) {
+        await pool.query(
+          'delete from public.tasks where id = any($1::uuid[])',
+          [taskIds],
+        );
+      }
+      if (cadenceRunIds.length > 0) {
+        await pool.query(
+          'delete from public.cadence_runs where id = any($1::uuid[])',
+          [cadenceRunIds],
+        );
+      }
       await pool.query(
         'delete from public.conversations where id = any($1::uuid[])',
         [conversationIds],
@@ -451,6 +478,14 @@ afterAll(async () => {
          where id = 1`,
         [originalAiEnabled, originalHandoffOnVisitScheduled],
       );
+      if (originalM9Template !== null) {
+        await pool.query(
+          `update public.automation_messages
+           set ai_written = $1, template = $2
+           where code = 'M9'::public.automation_code`,
+          [originalM9AiWritten, originalM9Template],
+        );
+      }
     } finally {
       await pool.end();
     }
@@ -1584,5 +1619,91 @@ describe('ai.reply worker integration', () => {
       [conversation.contactId],
     );
     expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
+  });
+
+  it('writes an AI draft to an unchanged open cadence task and records follow-up usage', async () => {
+    const conversation = await createConversation();
+    await createInboundMessage(conversation.conversationId, {
+      body: 'Queria saber mais sobre o modelo.',
+    });
+
+    const runId = randomUUID();
+    const taskId = randomUUID();
+    const template = `Follow-up de integração ${randomUUID()}`;
+    cadenceRunIds.push(runId);
+    taskIds.push(taskId);
+
+    await pool.query(
+      `update public.ai_settings set enabled = true where id = 1`,
+    );
+    await pool.query(
+      `update public.automation_messages
+       set ai_written = true, template = $1
+       where code = 'M9'::public.automation_code`,
+      [template],
+    );
+    await pool.query(
+      `insert into public.cadence_runs (
+         id, contact_id, anchor_at, status, last_step, total_steps
+       ) values ($1, $2, pg_catalog.now(), 'active', 0, 3)`,
+      [runId, conversation.contactId],
+    );
+    await pool.query(
+      `insert into public.tasks (
+         id, title, type, contact_id, assignee_id, due_at,
+         suggested_message, origin, cadence_run_id, dedupe_key
+       ) values (
+         $1, 'Follow-up 1 de 3', 'whatsapp', $2, $3, pg_catalog.now(),
+         $4, 'cadence', $5, $6
+       )`,
+      [
+        taskId,
+        conversation.contactId,
+        sellerId,
+        template,
+        runId,
+        `cadence:${runId}:1`,
+      ],
+    );
+
+    const provider = scriptedProvider({
+      content: JSON.stringify({
+        text: 'Ficou alguma dúvida sobre o modelo?',
+      }),
+      toolCalls: [],
+      usage: { inputTokens: 15, cachedInputTokens: 0, outputTokens: 6 },
+      model: config.AI_CHAT_MODEL!,
+      latencyMs: 1,
+    });
+    const handler = createFollowUpDraftHandler({
+      createProvider: () => provider,
+    });
+    await handler(
+      {
+        id: randomUUID(),
+        type: 'ai.follow_up_draft',
+        payload: { taskId },
+        attempts: 1,
+        max_attempts: 5,
+      },
+      { logger, pool, provider: null, config },
+    );
+
+    const { rows: tasks } = await pool.query<{ suggested_message: string }>(
+      'select suggested_message from public.tasks where id = $1',
+      [taskId],
+    );
+    expect(tasks[0]?.suggested_message).toBe(
+      'Ficou alguma dúvida sobre o modelo?',
+    );
+    expect(provider.requests).toHaveLength(1);
+
+    const { rows: usage } = await pool.query<{ purpose: string }>(
+      `select purpose::text
+       from public.ai_usage_events
+       where conversation_id = $1`,
+      [conversation.conversationId],
+    );
+    expect(usage).toEqual([{ purpose: 'follow_up' }]);
   });
 });

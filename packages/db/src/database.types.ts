@@ -401,6 +401,7 @@ export type Database = {
       };
       automation_messages: {
         Row: {
+          ai_written: boolean;
           code: Database['public']['Enums']['automation_code'];
           created_at: string;
           enabled: boolean;
@@ -413,6 +414,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          ai_written?: boolean;
           code: Database['public']['Enums']['automation_code'];
           created_at?: string;
           enabled: boolean;
@@ -424,6 +426,7 @@ export type Database = {
           updated_by?: string | null;
         };
         Update: {
+          ai_written?: boolean;
           code?: Database['public']['Enums']['automation_code'];
           created_at?: string;
           enabled?: boolean;
@@ -1590,6 +1593,46 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'product_variants';
             referencedColumns: ['id', 'product_id'];
+          },
+        ];
+      };
+      product_seller_notes: {
+        Row: {
+          created_at: string;
+          notes: string;
+          product_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          notes: string;
+          product_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          notes?: string;
+          product_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'product_seller_notes_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: true;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'product_seller_notes_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
           },
         ];
       };
@@ -3081,6 +3124,10 @@ export type Database = {
         Returns: undefined;
       };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
+      save_product_seller_notes: {
+        Args: { p_notes: Json };
+        Returns: undefined;
+      };
       saved_file_send_counts: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -3102,6 +3149,13 @@ export type Database = {
         Returns: string;
       };
       seed_demo_data: { Args: { p_now?: string }; Returns: Json };
+      set_automation_ai_written: {
+        Args: {
+          p_code: Database['public']['Enums']['automation_code'];
+          p_enabled: boolean;
+        };
+        Returns: undefined;
+      };
       set_conversation_ai_paused: {
         Args: { p_conversation_id: string; p_paused: boolean };
         Returns: undefined;
@@ -3170,7 +3224,8 @@ export type Database = {
         | 'reply'
         | 'transcription_auto'
         | 'transcription_on_demand'
-        | 'test_reply';
+        | 'test_reply'
+        | 'follow_up';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
       automation_send_mode: 'automatic' | 'assisted';
@@ -3424,6 +3479,7 @@ export const Constants = {
         'transcription_auto',
         'transcription_on_demand',
         'test_reply',
+        'follow_up',
       ],
       assignee_kind: ['none', 'ai', 'user'],
       automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],

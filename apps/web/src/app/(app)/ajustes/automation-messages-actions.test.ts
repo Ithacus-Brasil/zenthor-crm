@@ -36,6 +36,9 @@ function messageForm(overrides: Record<string, string> = {}): FormData {
   for (const [key, value] of Object.entries(overrides)) {
     formData.set(key, value);
   }
+  if (formData.get('code') === 'M9' && !formData.has('aiWritten')) {
+    formData.set('aiWritten', 'false');
+  }
   return formData;
 }
 
@@ -177,11 +180,9 @@ describe('automation message settings actions', () => {
       }),
     );
     expect(m9).toEqual({ ok: true });
-    expect(mocks.rpc).toHaveBeenLastCalledWith('update_automation_message', {
+    expect(mocks.rpc).toHaveBeenLastCalledWith('set_automation_ai_written', {
       p_code: 'M9',
-      p_enabled: true,
-      p_template: 'Bom dia, {name}! {time}.',
-      p_timing: { days: [1, 3, 7] },
+      p_enabled: false,
     });
 
     const invalidM10 = await updateAutomationMessageAction(
@@ -209,6 +210,30 @@ describe('automation message settings actions', () => {
       p_enabled: true,
       p_template: 'Bom dia, {name}! {time}.',
       p_timing: {},
+    });
+  });
+
+  it('saves the M9 AI-writing flag after the message update succeeds', async () => {
+    const result = await updateAutomationMessageAction(
+      messageForm({
+        code: 'M9',
+        day1: '1',
+        day2: '3',
+        day3: '7',
+        aiWritten: 'true',
+      }),
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, 'update_automation_message', {
+      p_code: 'M9',
+      p_enabled: true,
+      p_template: 'Bom dia, {name}! {time}.',
+      p_timing: { days: [1, 3, 7] },
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, 'set_automation_ai_written', {
+      p_code: 'M9',
+      p_enabled: true,
     });
   });
 

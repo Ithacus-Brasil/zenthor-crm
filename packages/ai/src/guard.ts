@@ -1,5 +1,9 @@
 export type AiPurpose =
-  'reply' | 'transcription_auto' | 'transcription_on_demand' | 'test_reply';
+  | 'reply'
+  | 'transcription_auto'
+  | 'transcription_on_demand'
+  | 'test_reply'
+  | 'follow_up';
 
 export type AiGuardState = {
   aiEnabled: boolean;
@@ -37,6 +41,10 @@ export function aiMayAct(
   if (purpose === 'transcription_on_demand') return { allowed: true };
 
   if (!state.aiEnabled) return { allowed: false, reason: 'ai_disabled' };
+  if (purpose === 'follow_up') {
+    if (state.optOut) return { allowed: false, reason: 'opted_out' };
+    return { allowed: true };
+  }
   if (state.conversationAiPaused) {
     return { allowed: false, reason: 'ai_paused' };
   }
