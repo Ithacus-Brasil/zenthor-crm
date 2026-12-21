@@ -23,6 +23,11 @@ before update on public.payment_methods
 for each row
 execute function public.set_updated_at();
 
+create trigger payment_methods_audit
+after insert or update or delete on public.payment_methods
+for each row
+execute function public.audit_row_change();
+
 create function public.guard_payment_method_key()
 returns trigger
 language plpgsql
