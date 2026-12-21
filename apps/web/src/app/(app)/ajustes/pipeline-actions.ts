@@ -9,6 +9,7 @@ import {
   pipelinePhaseSchema,
   pipelineStageNameSchema,
   settingsRecordIdSchema,
+  stageMoveRuleInputSchema,
   sourceDetailSchema,
   sourceTypeSchema,
   tagSchema,
@@ -318,6 +319,50 @@ export async function saveAutoLostDaysAction(
 
   if (error) {
     return { error: ptBR.settings.pipeline.settingsError };
+  }
+
+  revalidatePath('/ajustes/pipeline');
+  return { ok: true };
+}
+
+export async function saveStageMoveRuleAction(
+  ruleKey: string,
+  stageId: string | null,
+): Promise<SettingsActionState> {
+  const { user, error: permissionError } = await checkPermission(
+    'settings.edit',
+    ptBR.settings.pipeline.automaticMoves.noPermission,
+  );
+
+  if (permissionError) {
+    return { error: permissionError };
+  }
+
+  const result = stageMoveRuleInputSchema.safeParse({
+    rule_key: ruleKey,
+    stage_id: stageId,
+  });
+
+  if (!result.success) {
+    return {
+      error: getFirstIssue(
+        result.error,
+        ptBR.settings.pipeline.automaticMoves.saveError,
+      ),
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('stage_move_rules')
+    .update({
+      stage_id: result.data.stage_id,
+      updated_by: user.id,
+    })
+    .eq('rule_key', result.data.rule_key);
+
+  if (error) {
+    return { error: ptBR.settings.pipeline.automaticMoves.saveError };
   }
 
   revalidatePath('/ajustes/pipeline');

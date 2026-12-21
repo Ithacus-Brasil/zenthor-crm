@@ -493,10 +493,14 @@ async function insertAgentStage(
   );
   const { rows } = await client.query<{
     assignee_kind: string;
+    new_contact_stage_id: string | null;
     stage_id: string | null;
     system_kind: string | null;
   }>(
-    `select contact.assignee_kind, contact.stage_id, stage.system_kind
+    `select contact.assignee_kind,
+            contact.stage_id,
+            stage.system_kind,
+            public.automatic_stage_id('new_contact') as new_contact_stage_id
      from public.contacts as contact
      left join public.pipeline_stages as stage on stage.id = contact.stage_id
      where contact.id = $1
@@ -507,16 +511,15 @@ async function insertAgentStage(
   if (!current) throw new Error('Contact was not found.');
   if (
     current.assignee_kind !== 'none' ||
-    (current.stage_id !== null && current.system_kind !== 'new_lead')
+    (current.stage_id !== null &&
+      current.system_kind !== 'new_lead' &&
+      current.stage_id !== current.new_contact_stage_id)
   ) {
     return;
   }
 
-  const { rows: stageRows } = await client.query<{ id: string }>(
-    `select id
-     from public.pipeline_stages
-     where system_kind = 'ai_handling' and active
-     limit 1`,
+  const { rows: stageRows } = await client.query<{ id: string | null }>(
+    "select public.automatic_stage_id('ai_start') as id",
   );
   const stageId = stageRows[0]?.id;
   if (!stageId) throw new Error('The active ai_handling stage is missing.');

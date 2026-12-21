@@ -151,3 +151,5 @@ Disqualified handoffs no longer send AI closings; sellers can insert and edit a 
 Dashboard metrics now include qualification rate and seller response time after qualification, with seller-scoped breakdowns.
 
 Admins can manage payment methods and their labels and rules; sales keep historical keys, while AI prompts and contact history use catalog labels.
+
+Automatic stage destinations are owner-configurable per rule in Ajustes › Pipeline; inactive or invalid selections fall back to the existing active system stages, while fixed outcome transitions remain unchanged.
