@@ -1037,6 +1037,7 @@ export const MessageComposer = forwardRef<
                           className="size-16 rounded-control object-cover"
                           height={64}
                           src={item.signedUrl}
+                          unoptimized
                           width={64}
                         />
                       ) : (

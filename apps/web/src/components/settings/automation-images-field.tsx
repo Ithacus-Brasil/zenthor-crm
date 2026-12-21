@@ -55,7 +55,14 @@ function Thumbnail({
   src: string | null;
 }) {
   return src ? (
-    <Image alt={alt} className={className} height={128} src={src} width={128} />
+    <Image
+      alt={alt}
+      className={className}
+      height={128}
+      src={src}
+      unoptimized
+      width={128}
+    />
   ) : (
     <span
       aria-hidden="true"
