@@ -178,6 +178,10 @@ export const MessageComposer = forwardRef<
   });
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const replyTargetRef = useRef(replyTarget);
+  useEffect(() => {
+    replyTargetRef.current = replyTarget;
+  }, [replyTarget]);
   const mediaBatchControllersRef = useRef(new Map<string, AbortController>());
   const mediaBatchIdsByKindRef = useRef(new Map<MediaSendKind, string>());
   const recordingRef = useRef<ActiveRecording | null>(null);
@@ -536,14 +540,15 @@ export const MessageComposer = forwardRef<
 
   function sendVoiceFile(file: File, durationS: number) {
     const { id, controller } = createMediaBatch('voice');
+    const target = replyTargetRef.current;
     void onSendMedia(
       [{ file, type: 'audio', durationS }],
       '',
       controller.signal,
-      ...(replyTarget ? [replyTarget] : []),
+      ...(target ? [target] : []),
     )
       .then((sent) => {
-        if (sent !== false && replyTarget) onClearReply?.(replyTarget.id);
+        if (sent !== false && target) onClearReply?.(target.id);
       })
       .catch((error: unknown) => {
         if (
