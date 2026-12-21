@@ -672,9 +672,12 @@ function FollowUpMessageCard({
       String(initialDays[1] ?? 3),
       String(initialDays[2] ?? 7),
     ]);
-    setAiWritten(initialAiWritten);
     setAutoLostDays(String(initialAutoLostDays));
-  }, [initialTemplate, initialDays, initialAiWritten, initialAutoLostDays]);
+  }, [initialTemplate, initialDays, initialAutoLostDays]);
+
+  useEffect(() => {
+    setAiWritten(initialAiWritten);
+  }, [initialAiWritten]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
