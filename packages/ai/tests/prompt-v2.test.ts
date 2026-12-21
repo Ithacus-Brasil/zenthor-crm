@@ -189,8 +189,35 @@ describe('buildSystemPromptV2', () => {
       ?.split('\n\n# Visitas')[0];
 
     expect(section).toBe(
-      '- Todos os modelos em estoque aceitam financiamento: diga isso e chame handoff com reason negotiation para o vendedor explicar as condições.\n- Se o cliente insistir em outro modelo ou só comprar financiado, chame handoff com reason financing.',
+      '- Todos os modelos em estoque aceitam financiamento, mas quem explica as condições é o vendedor: não escreva sobre financiamento, diga que o vendedor explica as formas de pagamento e chame handoff com reason negotiation.\n- Se o cliente insistir em outro modelo ou só comprar financiado, chame handoff com reason financing.',
     );
+  });
+
+  it('mentions card installments in the price rule only when a method allows them', () => {
+    const settings = { can_state_prices: true, max_installments: 10 };
+    const withInstallments = prompt({
+      config: {
+        ...makeConfig(),
+        settings: { ...makeConfig().settings, ...settings },
+      },
+    });
+    const withoutInstallments = prompt({
+      config: {
+        ...makeConfig(),
+        settings: { ...makeConfig().settings, ...settings },
+        paymentMethods: [
+          {
+            key: 'pix',
+            label: 'Pix',
+            requires_down_payment: false,
+            allows_installments: false,
+          },
+        ],
+      },
+    });
+
+    expect(withInstallments).toContain('parcelamento no cartão em até 10x');
+    expect(withoutInstallments).not.toContain('parcelamento no cartão');
   });
 
   it('builds financing alternatives from enabled flags and falls back to active labels', () => {
