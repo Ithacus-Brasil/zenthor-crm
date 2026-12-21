@@ -58,8 +58,7 @@ const transferPatterns = [
   /\b(um|uma|o|a|nosso|nossa)\s+(vendedor|vendedora|consultor|consultora|atendente|especialista)\s+(já\s+|ja\s+)?(vai|irá|ira)\s+(te\s+|lhe\s+)?(chamar|atender|falar|entrar em contato|continuar|assumir)\b/i,
   /\b(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
 ];
-const courtesyGreetingPattern =
-  /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
+const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
 
 function normalizeText(value: string): string {
   return value

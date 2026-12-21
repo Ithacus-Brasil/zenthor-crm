@@ -645,9 +645,7 @@ export async function runAgentTurn({
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
     if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
     else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
-      finalMessages = finalMessages.filter(
-        (message) => !hasQuestion(message),
-      );
+      finalMessages = finalMessages.filter((message) => !hasQuestion(message));
     }
     const closingMessage = handoffClosingMessage(
       handoff.reason,
