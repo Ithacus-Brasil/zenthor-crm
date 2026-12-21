@@ -1546,5 +1546,364 @@ select is(
   'monthly target updates create an audit_log row'
 );
 
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000010103","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select set_config(
+  'test.t10_1.qualification_baseline',
+  public.dashboard_metrics(date '2045-06-01', date '2045-06-30')::text,
+  true
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+
+insert into public.contacts (
+  id,
+  name,
+  phone_e164,
+  stage_id,
+  stage_entered_at,
+  assignee_kind,
+  assignee_user_id,
+  created_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000011101',
+    'T10.1 Qualification lead one',
+    '+1555011101',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    timestamp '2045-06-02 12:00:00' at time zone 'America/Sao_Paulo',
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    timestamp '2045-06-02 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011102',
+    'T10.1 Qualification lead two',
+    '+1555011102',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    timestamp '2045-06-03 12:00:00' at time zone 'America/Sao_Paulo',
+    'user',
+    '00000000-0000-0000-0000-000000010102',
+    timestamp '2045-06-03 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011103',
+    'T10.1 Qualification lead three',
+    '+1555011103',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    timestamp '2045-06-04 12:00:00' at time zone 'America/Sao_Paulo',
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    timestamp '2045-06-04 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011104',
+    'T10.1 Qualified response answered',
+    '+1555011104',
+    (select id from public.pipeline_stages where system_kind = 'new_lead'),
+    timestamp '2045-05-20 12:00:00' at time zone 'America/Sao_Paulo',
+    'user',
+    '00000000-0000-0000-0000-000000010101',
+    timestamp '2045-05-20 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011105',
+    'T10.1 Qualified response pending',
+    '+1555011105',
+    (select id from public.pipeline_stages where system_kind = 'qualified'),
+    timestamp '2045-06-15 10:00:00' at time zone 'America/Sao_Paulo',
+    'user',
+    '00000000-0000-0000-0000-000000010102',
+    timestamp '2045-05-21 12:00:00' at time zone 'America/Sao_Paulo'
+  );
+
+update public.contacts
+set stage_entered_at =
+  timestamp '2045-06-15 10:00:00' at time zone 'America/Sao_Paulo'
+where id = '00000000-0000-0000-0000-000000011105';
+
+insert into public.activities (
+  contact_id,
+  type,
+  payload,
+  actor_kind,
+  created_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000011101',
+    'stage_changed',
+    pg_catalog.jsonb_build_object(
+      'to_stage_id',
+      (select id from public.pipeline_stages where system_kind = 'qualified')
+    ),
+    'system',
+    timestamp '2045-07-02 12:00:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011104',
+    'stage_changed',
+    pg_catalog.jsonb_build_object(
+      'to_stage_id',
+      (select id from public.pipeline_stages where system_kind = 'qualified')
+    ),
+    'system',
+    timestamp '2045-06-10 10:00:00' at time zone 'America/Sao_Paulo'
+  );
+
+insert into public.conversations (id, channel_id, contact_id)
+values
+  (
+    '00000000-0000-0000-0000-000000011201',
+    '00000000-0000-0000-0000-000000010801',
+    '00000000-0000-0000-0000-000000011104'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011202',
+    '00000000-0000-0000-0000-000000010801',
+    '00000000-0000-0000-0000-000000011105'
+  );
+
+insert into public.messages (
+  id,
+  conversation_id,
+  channel_id,
+  direction,
+  sender_kind,
+  status,
+  type,
+  body,
+  wa_timestamp,
+  created_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000011301',
+    '00000000-0000-0000-0000-000000011201',
+    '00000000-0000-0000-0000-000000010801',
+    'out',
+    'user',
+    'sent',
+    'text',
+    'T10.1 user response after qualification',
+    null,
+    timestamp '2045-06-10 10:30:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011302',
+    '00000000-0000-0000-0000-000000011202',
+    '00000000-0000-0000-0000-000000010801',
+    'out',
+    'user',
+    'sent',
+    'text',
+    'T10.1 user response before qualification',
+    timestamp '2045-06-15 09:50:00' at time zone 'America/Sao_Paulo',
+    timestamp '2045-06-15 09:50:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011303',
+    '00000000-0000-0000-0000-000000011202',
+    '00000000-0000-0000-0000-000000010801',
+    'out',
+    'ai',
+    'sent',
+    'text',
+    'T10.1 AI response after qualification',
+    timestamp '2045-06-15 10:05:00' at time zone 'America/Sao_Paulo',
+    timestamp '2045-06-15 10:05:00' at time zone 'America/Sao_Paulo'
+  ),
+  (
+    '00000000-0000-0000-0000-000000011304',
+    '00000000-0000-0000-0000-000000011202',
+    '00000000-0000-0000-0000-000000010801',
+    'out',
+    'automation',
+    'sent',
+    'text',
+    'T10.1 automation response after qualification',
+    timestamp '2045-06-15 10:10:00' at time zone 'America/Sao_Paulo',
+    timestamp '2045-06-15 10:10:00' at time zone 'America/Sao_Paulo'
+  );
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000010103","role":"authenticated"}',
+  true
+);
+select set_config(
+  'test.t10_1.qualification_metrics',
+  public.dashboard_metrics(date '2045-06-01', date '2045-06-30')::text,
+  true
+);
+
+select is(
+  (
+    (current_setting('test.t10_1.qualification_metrics')::jsonb
+      -> 'qualification' ->> 'leads')::integer
+    - (current_setting('test.t10_1.qualification_baseline')::jsonb
+      -> 'qualification' ->> 'leads')::integer
+  ),
+  3,
+  'qualification rate denominator includes only new leads in the period'
+);
+select is(
+  (
+    (current_setting('test.t10_1.qualification_metrics')::jsonb
+      -> 'qualification' ->> 'qualified')::integer
+    - (current_setting('test.t10_1.qualification_baseline')::jsonb
+      -> 'qualification' ->> 'qualified')::integer
+  ),
+  1,
+  'qualification rate counts a lead with a stage_changed activity into Qualificado'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_metrics')::jsonb
+      -> 'qualified_response' ->> 'answered'
+  )::integer,
+  1,
+  'qualified response counts the first user reply'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_metrics')::jsonb
+      -> 'qualified_response' ->> 'pending'
+  )::integer,
+  1,
+  'qualified response counts a contact without an eligible user reply as pending'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_metrics')::jsonb
+      -> 'qualified_response' ->> 'avg_seconds'
+  )::integer,
+  1800,
+  'qualified response average uses the user reply timestamp 30 minutes later'
+);
+select is(
+  (
+    select (seller.value ->> 'reached_qualified')::integer
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010101'
+  ),
+  1,
+  'seller reached_qualified counts the assigned period lead with a qualification event'
+);
+select is(
+  (
+    select (seller.value ->> 'response_answered')::integer
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010101'
+  ),
+  1,
+  'seller response metrics include the answered qualified contact'
+);
+select is(
+  (
+    select (seller.value ->> 'response_avg_seconds')::integer
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010101'
+  ),
+  1800,
+  'seller response average uses the first user reply'
+);
+select is(
+  (
+    select (seller.value ->> 'reached_qualified')::integer
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010102'
+  ),
+  0,
+  'seller reached_qualified excludes a period lead without a qualification event'
+);
+select is(
+  (
+    select (seller.value ->> 'response_answered')::integer
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010102'
+  ),
+  0,
+  'AI, automation, and pre-qualification user messages do not count as seller replies'
+);
+select ok(
+  (
+    select seller.value ->> 'response_avg_seconds' is null
+    from pg_catalog.jsonb_array_elements(
+      current_setting('test.t10_1.qualification_metrics')::jsonb -> 'sellers'
+    ) as seller(value)
+    where seller.value ->> 'user_id' = '00000000-0000-0000-0000-000000010102'
+  ),
+  'seller response average is null when there are no answered qualified contacts'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000010101","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select set_config(
+  'test.t10_1.qualification_seller_metrics',
+  public.dashboard_metrics(date '2045-06-01', date '2045-06-30')::text,
+  true
+);
+select is(
+  pg_catalog.jsonb_array_length(
+    current_setting('test.t10_1.qualification_seller_metrics')::jsonb
+      -> 'sellers'
+  ),
+  1,
+  'seller without dashboard.view_all sees only their own seller row'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_seller_metrics')::jsonb
+      -> 'sellers' -> 0 ->> 'user_id'
+  )::uuid,
+  '00000000-0000-0000-0000-000000010101'::uuid,
+  'scoped seller row belongs to the caller'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_seller_metrics')::jsonb
+      -> 'qualification' ->> 'leads'
+  )::integer,
+  2,
+  'scoped qualification metric counts only the caller’s new leads'
+);
+select is(
+  (
+    current_setting('test.t10_1.qualification_seller_metrics')::jsonb
+      -> 'qualified_response' ->> 'answered'
+  )::integer,
+  1,
+  'scoped qualified response metric includes only the caller’s assigned contacts'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+
 select * from finish();
 rollback;
