@@ -351,7 +351,8 @@ function applyV2Welcome(
   const remaining = messages
     .map(stripLeadingGreeting)
     .filter((message) => message.length > 0);
-  if (greeted || remaining.length === 0) return remaining;
+  if (greeted) return remaining;
+  if (remaining.length === 0) return [welcome];
   return remaining.length < 3
     ? [welcome, ...remaining]
     : [`${welcome} ${remaining[0]}`, ...remaining.slice(1)];

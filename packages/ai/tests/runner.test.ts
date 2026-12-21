@@ -1435,6 +1435,21 @@ describe('runAgentTurn', () => {
     expect(result.plan?.ask_slot).toBeNull();
   });
 
+  it('returns the welcome when the first reply contains only a greeting', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+    const provider = new ScriptedLlmProvider([v2Response(['Olá.'])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config,
+      history: [inbound('oi')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([welcome]);
+  });
+
   it('adds the first welcome before described text and strips it from the reply', async () => {
     const config = makeConfig();
     const inventory = descriptionInventory();
