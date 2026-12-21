@@ -27,6 +27,7 @@ import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
+  hasQuestion,
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
@@ -644,9 +645,7 @@ export async function runAgentTurn({
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
     if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
     else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
-      finalMessages = finalMessages.filter(
-        (message) => !message.trim().includes('?'),
-      );
+      finalMessages = finalMessages.filter((message) => !hasQuestion(message));
     }
     const closingMessage = handoffClosingMessage(
       handoff.reason,
@@ -666,7 +665,7 @@ export async function runAgentTurn({
   if (
     finalPlan !== null &&
     finalPlan.ask_slot !== null &&
-    !finalMessages.some((message) => message.includes('?'))
+    !finalMessages.some((message) => hasQuestion(message))
   ) {
     finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
   }
