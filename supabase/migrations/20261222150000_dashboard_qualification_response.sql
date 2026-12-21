@@ -696,6 +696,7 @@ begin
         or seller.active_conversations > 0
         or seller.visits > 0
         or seller.sales > 0
+        or seller.response_answered > 0
     ),
     'ai', case
       when v_scope is not null then null
