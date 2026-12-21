@@ -25,7 +25,9 @@ export default async function PipelinePage() {
       .order('position'),
     supabase
       .from('app_settings')
-      .select('auto_lost_days')
+      .select(
+        'auto_lost_days, qualified_alert_minutes, unanswered_alert_minutes',
+      )
       .eq('id', 1)
       .maybeSingle(),
   ]);
@@ -49,7 +51,9 @@ export default async function PipelinePage() {
         autoLostDays={appSettings?.auto_lost_days ?? 7}
         canEditSettings={user.permissions.includes('settings.edit')}
         canEditStages={user.permissions.includes('stages.edit')}
+        qualifiedAlertMinutes={appSettings?.qualified_alert_minutes ?? 30}
         stages={stages ?? []}
+        unansweredAlertMinutes={appSettings?.unanswered_alert_minutes ?? 30}
       />
     </div>
   );

@@ -239,6 +239,17 @@ export const autoLostDaysSchema = objectInput.pipe(
   }),
 );
 
+export const pipelineAlertFieldSchema = z.enum([
+  'qualified_alert_minutes',
+  'unanswered_alert_minutes',
+]);
+
+export const pipelineAlertMinutesSchema = objectInput.pipe(
+  z.object({
+    minutes: integerField(1, 10080, validation.pipelineAlertMinutesInvalid),
+  }),
+);
+
 export const lostReasonSchema = objectInput.pipe(
   z.object({
     label: requiredText(validation.lostReasonRequired),
@@ -282,6 +293,9 @@ export type HolidayInput = z.infer<typeof holidaySchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type PipelineStageNameInput = z.infer<typeof pipelineStageNameSchema>;
 export type AutoLostDaysInput = z.infer<typeof autoLostDaysSchema>;
+export type PipelineAlertMinutesInput = z.infer<
+  typeof pipelineAlertMinutesSchema
+>;
 export type LostReasonInput = z.infer<typeof lostReasonSchema>;
 export type TagInput = z.infer<typeof tagSchema>;
 export type SourceDetailInput = z.infer<typeof sourceDetailSchema>;

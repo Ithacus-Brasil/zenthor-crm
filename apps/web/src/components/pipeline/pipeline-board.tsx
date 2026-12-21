@@ -45,6 +45,7 @@ import {
   nextActionLabel,
   stalledDays,
 } from '@/lib/pipeline/board';
+import { cardTimeAlert, formatElapsed } from '@/lib/pipeline/time-alerts';
 import type { PipelineCardData, PipelineData } from '@/lib/pipeline/page-data';
 import type { VisitDialogData } from '@/lib/agenda/page-data';
 import { cardNextActionView } from '@/components/pipeline/next-action';
@@ -138,6 +139,7 @@ export function PipelineBoard({
   const supabase = useMemo(() => createClient(), []);
   const [cards, setCards] = useState(data.openCards);
   const [wonCards, setWonCards] = useState(data.wonCards);
+  const [clockNow, setClockNow] = useState<number | null>(null);
   const [reasonCounts, setReasonCounts] = useState(data.lostReasonCounts);
   const [openCount, setOpenCount] = useState(data.openCount);
   const [salesCount, setSalesCount] = useState(data.salesThisMonthCount);
@@ -170,6 +172,13 @@ export function PipelineBoard({
     setSalesCount(data.salesThisMonthCount);
     setSearchValue(data.filters.q ?? '');
   }, [data]);
+
+  useEffect(() => {
+    const updateClock = () => setClockNow(Date.now());
+    updateClock();
+    const interval = setInterval(updateClock, 30_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const scheduleRefresh = useCallback(() => {
     if (dragActive.current || dialogActive.current) {
@@ -819,55 +828,81 @@ export function PipelineBoard({
                 </Tooltip>
               </header>
               <div className="flex flex-col gap-2">
-                {visibleCards.map((card) => (
-                  <LeadCard
-                    assigneeKind={
-                      card.assigneeKind === 'ai'
-                        ? 'ai'
-                        : card.assigneeKind === 'user'
-                          ? 'user'
-                          : 'none'
-                    }
-                    assigneeName={card.assigneeName}
-                    className="cursor-grab active:cursor-grabbing"
-                    contactId={card.id}
-                    conversationId={card.conversation?.id}
-                    currentStageId={card.stageId}
-                    draggable={!isMoving}
-                    isDemo={card.isDemo}
-                    key={card.id}
-                    model={card.model}
-                    name={card.name}
-                    {...leadCardNextAction(card)}
-                    onDragEnd={handleDragEnd}
-                    onDragStart={(event) => handleDragStart(card.id, event)}
-                    onMarkLost={() => openDialog('lost', card)}
-                    onMarkWon={() => openDialog('won', card)}
-                    onMoveStage={(stageId) => void moveCard(card.id, stageId)}
-                    onScheduleVisit={
-                      data.stages.find(({ id }) => id === card.stageId)
-                        ?.system_kind === 'won'
-                        ? undefined
-                        : () => openDialog('schedule', card)
-                    }
-                    primaryAction={
-                      data.phase === 'pre-vendas' &&
-                      firstSalesStage &&
-                      stage.system_kind === 'qualified'
-                        ? {
-                            disabled: isMoving,
-                            label: ptBR.pipeline.sendToSales.button,
-                            onClick: () =>
-                              void moveCard(card.id, firstSalesStage.id),
-                          }
-                        : undefined
-                    }
-                    source={card.sourceLabel}
-                    stages={data.stages}
-                    stagnantDays={stalledDays(card.stageEnteredAt) ?? undefined}
-                    unreadCount={card.conversation?.unreadCount ?? 0}
-                  />
-                ))}
+                {visibleCards.map((card) => {
+                  const alert =
+                    clockNow === null
+                      ? null
+                      : cardTimeAlert({
+                          stage,
+                          stageEnteredAt: card.stageEnteredAt,
+                          lastMessageAt:
+                            card.conversation?.lastMessageAt ?? null,
+                          lastMessageDirection:
+                            card.conversation?.lastMessageDirection ?? null,
+                          thresholds: data.timeAlerts,
+                          now: clockNow,
+                        });
+                  const timeAlert = alert
+                    ? ptBR.pipeline.timeAlerts[
+                        alert.kind === 'qualified_idle'
+                          ? 'qualifiedIdle'
+                          : 'unanswered'
+                      ].replace('{time}', formatElapsed(alert.minutes))
+                    : undefined;
+
+                  return (
+                    <LeadCard
+                      assigneeKind={
+                        card.assigneeKind === 'ai'
+                          ? 'ai'
+                          : card.assigneeKind === 'user'
+                            ? 'user'
+                            : 'none'
+                      }
+                      assigneeName={card.assigneeName}
+                      className="cursor-grab active:cursor-grabbing"
+                      contactId={card.id}
+                      conversationId={card.conversation?.id}
+                      currentStageId={card.stageId}
+                      draggable={!isMoving}
+                      isDemo={card.isDemo}
+                      key={card.id}
+                      model={card.model}
+                      name={card.name}
+                      {...leadCardNextAction(card)}
+                      onDragEnd={handleDragEnd}
+                      onDragStart={(event) => handleDragStart(card.id, event)}
+                      onMarkLost={() => openDialog('lost', card)}
+                      onMarkWon={() => openDialog('won', card)}
+                      onMoveStage={(stageId) => void moveCard(card.id, stageId)}
+                      onScheduleVisit={
+                        data.stages.find(({ id }) => id === card.stageId)
+                          ?.system_kind === 'won'
+                          ? undefined
+                          : () => openDialog('schedule', card)
+                      }
+                      primaryAction={
+                        data.phase === 'pre-vendas' &&
+                        firstSalesStage &&
+                        stage.system_kind === 'qualified'
+                          ? {
+                              disabled: isMoving,
+                              label: ptBR.pipeline.sendToSales.button,
+                              onClick: () =>
+                                void moveCard(card.id, firstSalesStage.id),
+                            }
+                          : undefined
+                      }
+                      source={card.sourceLabel}
+                      stages={data.stages}
+                      stagnantDays={
+                        stalledDays(card.stageEnteredAt) ?? undefined
+                      }
+                      timeAlert={timeAlert}
+                      unreadCount={card.conversation?.unreadCount ?? 0}
+                    />
+                  );
+                })}
                 {stageCards.length === 0 ? <ColumnEmptyState /> : null}
                 {remaining > 0 ? (
                   <button

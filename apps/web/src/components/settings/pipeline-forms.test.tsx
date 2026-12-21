@@ -5,7 +5,10 @@ import { fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { cleanup, render, screen, waitFor } from '@/test-utils';
 import { PipelineSettings } from './pipeline-forms';
-import { reorderPipelineStagesAction } from '@/app/(app)/ajustes/pipeline-actions';
+import {
+  reorderPipelineStagesAction,
+  savePipelineAlertMinutesAction,
+} from '@/app/(app)/ajustes/pipeline-actions';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -20,6 +23,7 @@ vi.mock('@/app/(app)/ajustes/pipeline-actions', () => ({
   deletePipelineStageAction: vi.fn(),
   reorderPipelineStagesAction: vi.fn(),
   saveAutoLostDaysAction: vi.fn(),
+  savePipelineAlertMinutesAction: vi.fn(),
   setPipelineStageActiveAction: vi.fn(),
   updatePipelineStageAction: vi.fn(),
 }));
@@ -94,7 +98,9 @@ describe('PipelineSettings sortable stages', () => {
         autoLostDays={7}
         canEditSettings
         canEditStages
+        qualifiedAlertMinutes={30}
         stages={[{ ...stages[0]!, system_kind: 'system' }]}
+        unansweredAlertMinutes={30}
       />,
     );
 
@@ -112,7 +118,9 @@ describe('PipelineSettings sortable stages', () => {
         autoLostDays={7}
         canEditSettings
         canEditStages
+        qualifiedAlertMinutes={30}
         stages={[{ ...stages[0]!, active: false, system_kind: 'system' }]}
+        unansweredAlertMinutes={30}
       />,
     );
 
@@ -132,7 +140,9 @@ describe('PipelineSettings sortable stages', () => {
         autoLostDays={7}
         canEditSettings
         canEditStages
+        qualifiedAlertMinutes={30}
         stages={stages}
+        unansweredAlertMinutes={30}
       />,
     );
 
@@ -156,7 +166,9 @@ describe('PipelineSettings sortable stages', () => {
         autoLostDays={7}
         canEditSettings
         canEditStages
+        qualifiedAlertMinutes={30}
         stages={stages}
+        unansweredAlertMinutes={30}
       />,
     );
 
@@ -176,7 +188,9 @@ describe('PipelineSettings sortable stages', () => {
         autoLostDays={7}
         canEditSettings
         canEditStages
+        qualifiedAlertMinutes={30}
         stages={stages}
+        unansweredAlertMinutes={30}
       />,
     );
 
@@ -186,5 +200,84 @@ describe('PipelineSettings sortable stages', () => {
     expect(handle).toBeTruthy();
     expect(handle.classList.contains('touch-none')).toBe(true);
     expect(handle.querySelector('svg')?.getAttribute('width')).toBe('16');
+  });
+
+  it('saves alert thresholds on blur and disables them without settings permission', async () => {
+    const user = userEvent.setup();
+    vi.mocked(savePipelineAlertMinutesAction).mockResolvedValue({ ok: true });
+    const { rerender } = render(
+      <PipelineSettings
+        autoLostDays={7}
+        canEditSettings
+        canEditStages={false}
+        qualifiedAlertMinutes={30}
+        stages={[]}
+        unansweredAlertMinutes={45}
+      />,
+    );
+
+    expect(screen.getByText('Alertas de tempo')).not.toBeNull();
+    expect(
+      screen.getByText(
+        'Contado em tempo corrido, 24 horas por dia, sem considerar o horário da loja.',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'cartão em Qualificado recebe selo vermelho "Parado há …".',
+      ),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(
+        'última mensagem do cliente sem resposta na fase de vendas recebe "Sem resposta há …".',
+      ),
+    ).not.toBeNull();
+    const qualified = screen.getByLabelText('Parado em Qualificado após');
+    const unanswered = screen.getByLabelText('Sem resposta em Vendas após');
+    expect(
+      screen.getByText('Parado em Qualificado após', { selector: 'p' }),
+    ).not.toBeNull();
+    expect(
+      screen.getByText('Sem resposta em Vendas após', { selector: 'p' }),
+    ).not.toBeNull();
+    expect(qualified.getAttribute('min')).toBe('1');
+    expect(qualified.getAttribute('max')).toBe('10080');
+    expect(unanswered.getAttribute('min')).toBe('1');
+    expect(unanswered.getAttribute('max')).toBe('10080');
+
+    await user.clear(qualified);
+    await user.type(qualified, '60');
+    await user.tab();
+    await waitFor(() =>
+      expect(savePipelineAlertMinutesAction).toHaveBeenCalledWith(
+        'qualified_alert_minutes',
+        null,
+        expect.any(FormData),
+      ),
+    );
+    const savedFormData = vi.mocked(savePipelineAlertMinutesAction).mock
+      .calls[0]?.[2];
+    expect(savedFormData?.get('minutes')).toBe('60');
+
+    rerender(
+      <PipelineSettings
+        autoLostDays={7}
+        canEditSettings={false}
+        canEditStages={false}
+        qualifiedAlertMinutes={30}
+        stages={[]}
+        unansweredAlertMinutes={45}
+      />,
+    );
+    expect(
+      screen
+        .getByLabelText('Parado em Qualificado após')
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      screen
+        .getByLabelText('Sem resposta em Vendas após')
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });

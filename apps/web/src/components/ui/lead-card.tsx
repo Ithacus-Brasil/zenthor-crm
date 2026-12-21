@@ -46,6 +46,7 @@ type LeadCardProps = {
   source?: string | null;
   stagnantDays?: number;
   stages?: LeadCardStage[];
+  timeAlert?: string;
   unreadCount?: number;
   wonDateLabel?: string;
 };
@@ -65,6 +66,7 @@ function LeadCard({
   nextActionTone = 'default',
   source,
   stagnantDays,
+  timeAlert,
   onDragEnd,
   onDragStart,
   onMarkLost,
@@ -137,7 +139,11 @@ function LeadCard({
           ) : null}
         </div>
       ) : null}
-      {stagnantDays !== undefined && !wonDateLabel ? (
+      {timeAlert && !isWon ? (
+        <p className="mt-2.5 inline-flex rounded-tag bg-destructive/8 px-2 py-compact text-size-caption font-medium leading-tight text-destructive">
+          {timeAlert}
+        </p>
+      ) : stagnantDays !== undefined && !wonDateLabel ? (
         <p className="mt-2.5 inline-flex rounded-tag bg-alerta/8 px-2 py-compact text-size-caption font-medium leading-tight text-alerta">
           {stagnantDays} dias parado
         </p>

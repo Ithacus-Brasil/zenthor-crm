@@ -12,7 +12,7 @@ vi.mock('@/lib/contacts/query', () => ({
 type QueryCall = { method: string; args: unknown[] };
 type QueryResult = {
   data: unknown;
-  error: null;
+  error: Error | null;
   count?: number | null;
 };
 
@@ -150,6 +150,7 @@ function makePageDataContext(
     tags: { data: [], error: null },
     profiles: { data: [], error: null },
     monthly_targets: { data: null, error: null },
+    app_settings: { data: null, error: null },
     visits: { data: [], error: null, count: 0 },
     tasks: { data: [], error: null },
     sales: { data: [], error: null },
@@ -192,6 +193,64 @@ function makePageDataContext(
 }
 
 describe('loadPipelineData', () => {
+  it('loads alert thresholds and falls back safely when settings are missing or fail', async () => {
+    const configured = makePageDataContext({
+      tableResults: {
+        app_settings: {
+          data: {
+            qualified_alert_minutes: 45,
+            unanswered_alert_minutes: 90,
+          },
+          error: null,
+        },
+      },
+    });
+    const configuredData = await loadPipelineData(
+      configured.supabase as never,
+      { fase: 'vendas' },
+      'admin',
+      ['contacts.view_all'],
+      new Date('2026-12-19T12:00:00.000Z'),
+    );
+    expect(configuredData.timeAlerts).toEqual({
+      qualifiedMinutes: 45,
+      unansweredMinutes: 90,
+    });
+
+    const missing = makePageDataContext();
+    const missingData = await loadPipelineData(
+      missing.supabase as never,
+      { fase: 'vendas' },
+      'admin',
+      ['contacts.view_all'],
+      new Date('2026-12-19T12:00:00.000Z'),
+    );
+    expect(missingData.timeAlerts).toEqual({
+      qualifiedMinutes: 30,
+      unansweredMinutes: 30,
+    });
+
+    const failed = makePageDataContext({
+      tableResults: {
+        app_settings: {
+          data: null,
+          error: new Error('Settings load failed'),
+        },
+      },
+    });
+    const failedData = await loadPipelineData(
+      failed.supabase as never,
+      { fase: 'vendas' },
+      'admin',
+      ['contacts.view_all'],
+      new Date('2026-12-19T12:00:00.000Z'),
+    );
+    expect(failedData.timeAlerts).toEqual({
+      qualifiedMinutes: 30,
+      unansweredMinutes: 30,
+    });
+  });
+
   it('loads conversations in parallel batches and merges all 250 cards', async () => {
     const contacts = Array.from({ length: 250 }, (_, index) =>
       makeContact(`contact-${index + 1}`),

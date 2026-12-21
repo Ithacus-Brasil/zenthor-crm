@@ -332,7 +332,9 @@ export type Database = {
           auto_lost_days: number;
           automations_enabled: boolean;
           id: number;
+          qualified_alert_minutes: number;
           read_receipts_enabled: boolean;
+          unanswered_alert_minutes: number;
           updated_at: string;
           updated_by: string | null;
         };
@@ -342,7 +344,9 @@ export type Database = {
           auto_lost_days?: number;
           automations_enabled?: boolean;
           id?: number;
+          qualified_alert_minutes?: number;
           read_receipts_enabled?: boolean;
+          unanswered_alert_minutes?: number;
           updated_at?: string;
           updated_by?: string | null;
         };
@@ -351,7 +355,9 @@ export type Database = {
           auto_lost_days?: number;
           automations_enabled?: boolean;
           id?: number;
+          qualified_alert_minutes?: number;
           read_receipts_enabled?: boolean;
+          unanswered_alert_minutes?: number;
           updated_at?: string;
           updated_by?: string | null;
         };

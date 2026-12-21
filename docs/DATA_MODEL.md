@@ -27,7 +27,7 @@ The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'
 | `store_settings` (singleton, `id = 1`) | `store_name`, `legal_name`, `address`, `map_link`, `phone`, `timezone default 'America/Sao_Paulo'` |
 | `opening_hours` | `weekday smallint 0–6 U`, `opens_at time`, `closes_at time`, `closed bool` |
 | `holidays` | `date date U`, `label` |
-| `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8` |
+| `app_settings` (singleton) | `auto_lost_days int default 7`, `automations_enabled bool`, `read_receipts_enabled bool default false`, `ai_debounce_seconds int default 8`, `qualified_alert_minutes int default 30 (1–10080)`, `unanswered_alert_minutes int default 30 (1–10080)` |
 | `monthly_targets` | `id uuid PK`, `month date U` (1st day), `sales_target int >= 0`, `revenue_target numeric(12,2) null >= 0`, `updated_by FK profiles null default auth.uid()`, timestamps (DASH-05); active roles can read and `targets.edit` is required to insert or update. Changes are audit logged. |
 | `cost_settings` (singleton, `id = 1`) | `usd_brl_rate numeric(8,4) > 0 default 5.40`, `ai_budget_usd numeric(10,2) > 0 default 30`, `budget_alert_month date null` (first day of the last alerted store-local month), `updated_by FK profiles null`, timestamps | `costs.manage` (admin) is required for reads and writes. Updates are audit logged. The default exchange rate is a placeholder. |
 | `fixed_costs` | `id uuid PK`, `name` (trimmed length 1–80), `amount numeric(12,2) >= 0`, `currency` (`BRL`/`USD`), `sort_order`, timestamps | `costs.manage` (admin) is required for CRUD; changes are audit logged. |

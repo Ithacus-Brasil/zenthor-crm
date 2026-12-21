@@ -21,6 +21,7 @@ import {
   wonCardDateLabel,
 } from './board';
 import type { PipelinePaymentMethod } from './payment-methods';
+import type { TimeAlertThresholds } from './time-alerts';
 
 export type { PipelinePaymentMethod } from './payment-methods';
 
@@ -136,6 +137,7 @@ export type PipelineData = {
     visitsThisWeek: number;
     salesTarget: number | null;
   };
+  timeAlerts: TimeAlertThresholds;
   phase: ReturnType<typeof parsePipelinePhase>;
   canViewAll: boolean;
   filters: ReturnType<typeof parsePipelineFilters>;
@@ -234,6 +236,15 @@ export async function loadPipelineData(
       filters.responsavel,
     );
   }
+  const appSettingsPromise = Promise.resolve()
+    .then(() =>
+      supabase
+        .from('app_settings')
+        .select('qualified_alert_minutes, unanswered_alert_minutes')
+        .eq('id', 1)
+        .maybeSingle(),
+    )
+    .catch(() => ({ data: null, error: null }));
   const [
     stagesResult,
     productResult,
@@ -243,6 +254,7 @@ export async function loadPipelineData(
     profileResult,
     visitsThisWeekResult,
     monthlyTargetResult,
+    appSettingsResult,
   ] = await Promise.all([
     supabase
       .from('pipeline_stages')
@@ -274,6 +286,7 @@ export async function loadPipelineData(
       .select('sales_target')
       .eq('month', targetMonth)
       .maybeSingle(),
+    appSettingsPromise,
   ]);
 
   if (stagesResult.error) throw stagesResult.error;
@@ -601,6 +614,10 @@ export async function loadPipelineData(
     header: {
       visitsThisWeek: visitsThisWeekResult.count ?? 0,
       salesTarget: monthlyTargetResult.data?.sales_target ?? null,
+    },
+    timeAlerts: {
+      qualifiedMinutes: appSettingsResult.data?.qualified_alert_minutes ?? 30,
+      unansweredMinutes: appSettingsResult.data?.unanswered_alert_minutes ?? 30,
     },
     phase,
     canViewAll,
