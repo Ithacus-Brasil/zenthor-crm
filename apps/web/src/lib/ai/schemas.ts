@@ -62,6 +62,13 @@ export const aiFaqsSchema = z
 
 export type AiFaqInput = z.infer<typeof aiFaqSchema>;
 
+export const productSellerNotesSchema = z.array(
+  z.object({
+    product_id: z.string().uuid(),
+    notes: z.string().max(1500, ptBR.aiSettings.common.validationError),
+  }),
+);
+
 export const roundRobinPoolSchema = z
   .array(z.string().uuid())
   .min(1, ptBR.aiSettings.pages.handoff.emptyPool)

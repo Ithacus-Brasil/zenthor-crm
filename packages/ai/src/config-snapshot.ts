@@ -10,6 +10,7 @@ export type AgentConfigRows = {
   openingHours: Tables<'opening_hours'>[];
   holidays: Tables<'holidays'>[];
   sellerFirstNames?: string[];
+  sellerNotes?: { product_id: string; notes: string }[];
 };
 
 export type ProductRow = Tables<'products'>;
@@ -55,6 +56,7 @@ export type AgentConfig = {
   openingHours: OpeningHoursRow[];
   upcomingHolidays: { date: string; label: string }[];
   sellerFirstNames: string[];
+  sellerNotes: { productId: string; notes: string }[];
 };
 
 export type InventoryItem = {
@@ -136,6 +138,10 @@ export function toAgentConfig(
     },
     openingHours: rows.openingHours,
     sellerFirstNames: toSellerFirstNames(rows.sellerFirstNames ?? []),
+    sellerNotes: (rows.sellerNotes ?? []).map(({ product_id, notes }) => ({
+      productId: product_id,
+      notes,
+    })),
     upcomingHolidays: rows.holidays
       .filter(({ date }) => date >= today && date <= lastDay)
       .sort((left, right) => left.date.localeCompare(right.date))

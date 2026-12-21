@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   aiFaqsSchema,
   aiSettingsSectionSchemas,
+  productSellerNotesSchema,
   roundRobinPoolSchema,
   type AiSettingsSection,
 } from '@/lib/ai/schemas';
@@ -42,6 +43,11 @@ async function canConfigureAi(allowUserManagement = false) {
     user.permissions.includes('ai.configure') ||
     (allowUserManagement && user.permissions.includes('users.manage'))
   );
+}
+
+async function canSaveProductSellerNotes() {
+  const user = await getCurrentUser();
+  return ['seller', 'manager', 'admin'].includes(user.roleKey);
 }
 
 function revalidateAi() {
@@ -130,6 +136,36 @@ export async function saveAiFaqsAction(
     return { error: errorMessage(error.code) };
   }
 
+  revalidateAi();
+  return { ok: true };
+}
+
+export async function saveProductSellerNotesAction(
+  values: unknown,
+): Promise<AiActionResult> {
+  if (!(await canSaveProductSellerNotes())) {
+    return { error: ptBR.aiSettings.common.permissionError };
+  }
+
+  const parsed = productSellerNotesSchema.safeParse(values);
+  if (!parsed.success) {
+    return {
+      error: validationMessage(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('save_product_seller_notes', {
+    p_notes: parsed.data,
+  });
+
+  if (error) {
+    return { error: errorMessage(error.code) };
+  }
+
+  for (const { product_id } of parsed.data) {
+    revalidatePath(`/estoque/${product_id}`);
+  }
   revalidateAi();
   return { ok: true };
 }

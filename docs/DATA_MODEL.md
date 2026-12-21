@@ -120,6 +120,7 @@ Lists are evaluated live by SQL function `list_contacts(p_filters jsonb)` (`secu
 |---|---|---|
 | `ai_settings` (singleton, `id = 1`) | `enabled bool default false`, `handoff_on_qualified bool default true`, `handoff_on_visit_scheduled bool default true`, `handoff_notes text default '' ≤ 1000`, `workshop_user_id FK profiles null` (active role must have `contacts.view_all`), `handoff_alert_minutes int default 10 (1..240)`, `payment_methods sale_payment_method[] default all four (cardinality ≥ 1)`, `payment_condition text (seed) ≤ 500`, `max_installments smallint null (1..36)`, `can_state_prices bool default false`, `visit_cities text[] default ['Goiânia'] (max 30, 1..60 chars each; fixed for SQL visit flows)`, `updated_at`, `updated_by FK profiles null` | AI-30–AI-42. Fixed prompt rules and the 300-character message limit live in code; store details and hours come from `store_settings`/`opening_hours` (AI-30, shared with SET-01). |
 | `ai_faqs` | `id uuid`, `question text`, `answer text default ''`, `enabled bool default false`, `position int`, timestamps | An enabled FAQ must have a nonblank answer; seeded questions have blank answers. |
+| `product_seller_notes` | `product_id` PK/FK `products` (`ON DELETE CASCADE`), `notes text` (trimmed 1–1500 nonblank characters), `updated_by` FK `profiles` (`ON DELETE SET NULL`), timestamps | Separate from catalog-copy tables; active sellers, managers, and admins can SELECT, service role has full access, and direct authenticated writes are denied. The `/ia/diferenciais` page remains admin-only; the product page also provides a per-model editor. |
 | `round_robin_state` (singleton, `id = 1`) | `last_user_id FK profiles null`, `updated_at` | SET-08, AI-12; service role only. |
 | `ai_turns` | `conversation_id FK null`, `test_session_id uuid null`, `mode` (`live/test`), `input jsonb` (system prompt and messages snapshot), `output jsonb` (messages and dropped content), `tool_calls jsonb`, `handoff jsonb null`, `model`, `prompt_tokens`, `cached_prompt_tokens`, `completion_tokens`, `latency_ms`, `rounds`, `error`, `created_at` | AI-41. |
 | `ai_usage_events` | `id bigint`, `created_at`, `purpose` (`reply/transcription_auto/transcription_on_demand/test_reply`), `mode` (`live/test`), `model`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `audio_seconds numeric(10,3)`, `cost_usd numeric(12,6)`, `price_version`, nullable `conversation_id`/`user_id` FKs, `ai_turn_id uuid` soft reference (usage may be written before the turn row exists), `latency_ms`, `error` | Append-only usage and cost record for every provider call (D-39); service role can select/insert, not update/delete. Inserts trigger the once-per-month 80% budget alert. |
@@ -127,6 +128,8 @@ Lists are evaluated live by SQL function `list_contacts(p_filters jsonb)` (`secu
 `ai_log_summary(p_since)` returns monthly turn and usage totals through a security-invoker RPC; RLS applies, so users without `ai.configure` see zero totals.
 
 `ai_mark_qualified(p_conversation_id uuid)` is a service-role-only RPC that moves its contact to the active `qualified` stage only from outside the pipeline or an earlier presales stage. `private.move_contact_to_qualified(p_contact_id uuid)` records the stage change as an AI actor. `handoff_contact(...)` uses that helper for `qualified` handoffs while preserving seller assignment and notifications; other reasons keep their existing sales-stage transition.
+
+`save_product_seller_notes(p_notes jsonb)` is available to active sellers, managers, and admins, upserts only submitted products with the authenticated updater, trims surrounding spaces, tabs, carriage returns, and line breaks, and deletes a product's note when the submitted text is blank after trimming. Partial saves leave other products' notes unchanged. The AI prompt includes notes only for products present in its available-inventory context and instructs the model not to quote or repeat them.
 
 ## 9. Infrastructure tables
 
@@ -168,6 +171,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `channel_commands` | `whatsapp.manage` | insert own pending command; no authenticated update |
 | `channel_auth_state` | none | service role only; no policies or authenticated grants |
 | `ai_settings`, `ai_faqs`, `ai_turns`, `ai_usage_events` | `ai.configure` (admin) | `ai.configure`; FAQ edits use an RPC |
+| `product_seller_notes` | active authenticated `seller`, `manager`, or `admin` | active staff read; changes use the active-role-guarded RPC |
 | `round_robin_state` | none | service role only |
 | `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
 | `notifications` | `user_id = auth.uid()` | select own; update own (`read_at`) only; no authenticated insert/delete |

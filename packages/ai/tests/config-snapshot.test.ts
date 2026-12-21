@@ -123,6 +123,12 @@ describe('toAgentConfig', () => {
           created_at: '2026-12-14T12:00:00.000Z',
         },
       ],
+      sellerNotes: [
+        {
+          product_id: 'product-1',
+          notes: 'Autonomia ampliada',
+        },
+      ],
     };
 
     const config = toAgentConfig(rows, new Date('2026-12-15T02:00:00.000Z'));
@@ -137,6 +143,9 @@ describe('toAgentConfig', () => {
       phone: null,
     });
     expect(config.openingHours).toEqual(rows.openingHours);
+    expect(config.sellerNotes).toEqual([
+      { productId: 'product-1', notes: 'Autonomia ampliada' },
+    ]);
     expect(config.upcomingHolidays).toEqual([
       { date: '2026-12-14', label: 'Hoje' },
       { date: '2027-02-12', label: 'Último dia' },

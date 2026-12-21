@@ -1593,6 +1593,46 @@ export type Database = {
           },
         ];
       };
+      product_seller_notes: {
+        Row: {
+          created_at: string;
+          notes: string;
+          product_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          notes: string;
+          product_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          notes?: string;
+          product_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'product_seller_notes_product_id_fkey';
+            columns: ['product_id'];
+            isOneToOne: true;
+            referencedRelation: 'products';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'product_seller_notes_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       product_variants: {
         Row: {
           color: string;
@@ -3081,6 +3121,10 @@ export type Database = {
         Returns: undefined;
       };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
+      save_product_seller_notes: {
+        Args: { p_notes: Json };
+        Returns: undefined;
+      };
       saved_file_send_counts: {
         Args: Record<PropertyKey, never>;
         Returns: {
