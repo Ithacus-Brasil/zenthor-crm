@@ -224,12 +224,12 @@ describe('PipelineSettings sortable stages', () => {
     ).not.toBeNull();
     expect(
       screen.getByText(
-        'cartão em Qualificado recebe selo vermelho "Parado há …".',
+        'O card em Qualificado fica vermelho com "Parado há …".',
       ),
     ).not.toBeNull();
     expect(
       screen.getByText(
-        'última mensagem do cliente sem resposta na fase de vendas recebe "Sem resposta há …".',
+        'Quando a última mensagem do cliente em Vendas fica sem resposta, o card fica vermelho com "Sem resposta há …".',
       ),
     ).not.toBeNull();
     const qualified = screen.getByLabelText('Parado em Qualificado após');
