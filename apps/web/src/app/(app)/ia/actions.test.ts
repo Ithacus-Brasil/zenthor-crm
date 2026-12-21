@@ -43,6 +43,7 @@ describe('AI settings actions', () => {
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue({
       id: 'admin-1',
+      roleKey: 'admin',
       permissions: ['ai.configure'],
     });
     mocks.query.update.mockReturnValue(mocks.query);
@@ -118,22 +119,30 @@ describe('AI settings actions', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('requires ai.configure to save product seller notes', async () => {
-    mocks.getCurrentUser.mockResolvedValue({
-      id: 'seller-1',
-      permissions: [],
-    });
+  it.each(['seller', 'manager'])(
+    'allows active %s users to save product seller notes without ai.configure',
+    async (roleKey) => {
+      mocks.getCurrentUser.mockResolvedValue({
+        id: `${roleKey}-1`,
+        roleKey,
+        permissions: [],
+      });
 
-    await expect(
-      saveProductSellerNotesAction([
+      const notes = [
         {
           product_id: '11111111-1111-4111-8111-111111111111',
           notes: 'Autonomia ampliada',
         },
-      ]),
-    ).resolves.toEqual({ error: ptBR.aiSettings.common.permissionError });
-    expect(mocks.createClient).not.toHaveBeenCalled();
-  });
+      ];
+
+      await expect(saveProductSellerNotesAction(notes)).resolves.toEqual({
+        ok: true,
+      });
+      expect(mocks.rpc).toHaveBeenCalledWith('save_product_seller_notes', {
+        p_notes: notes,
+      });
+    },
+  );
 
   it('rejects product seller notes longer than 1500 characters', async () => {
     await expect(

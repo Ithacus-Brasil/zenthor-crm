@@ -1594,6 +1594,12 @@ export const ptBR = {
       subtitle: 'Atualize as informações do modelo.',
       save: 'Salvar ficha técnica',
     },
+    productSellerNotes: {
+      title: 'Diferenciais (contexto para a IA)',
+      description:
+        'Contexto para a IA entender o modelo. Não é enviado ao cliente como está escrito.',
+      save: 'Salvar',
+    },
     price: {
       title: 'Preço e pagamento',
       save: 'Salvar',

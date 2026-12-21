@@ -32,7 +32,23 @@ values
     'seller-notes-seller@example.test',
     '{"role":"seller"}',
     '{}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000008703',
+    'seller-notes-manager@example.test',
+    '{"role":"manager"}',
+    '{}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000008704',
+    'seller-notes-inactive@example.test',
+    '{"role":"seller"}',
+    '{}'
   );
+
+update public.profiles
+set active = false
+where id = '00000000-0000-0000-0000-000000008704';
 
 insert into public.products (id, brand, model, price)
 values
@@ -138,8 +154,58 @@ select set_config(
 
 select is(
   (select pg_catalog.count(*)::integer from public.product_seller_notes),
+  2,
+  'active sellers can read seller notes'
+);
+select public.save_product_seller_notes(
+  '[{"product_id":"00000000-0000-0000-0000-000000008711","notes":"Nota do vendedor"}]'::jsonb
+);
+select is(
+  (
+    select notes
+    from public.product_seller_notes
+    where product_id = '00000000-0000-0000-0000-000000008711'
+  ),
+  'Nota do vendedor',
+  'active sellers can save seller notes'
+);
+
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000008703","role":"authenticated"}',
+  true
+);
+select is(
+  (select pg_catalog.count(*)::integer from public.product_seller_notes),
+  2,
+  'active managers can read seller notes'
+);
+select public.save_product_seller_notes(
+  '[{"product_id":"00000000-0000-0000-0000-000000008712","notes":"Nota do gestor"}]'::jsonb
+);
+select is(
+  (
+    select notes
+    from public.product_seller_notes
+    where product_id = '00000000-0000-0000-0000-000000008712'
+  ),
+  'Nota do gestor',
+  'active managers can save seller notes'
+);
+
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000008704","role":"authenticated"}',
+  true
+);
+select is(
+  (select pg_catalog.count(*)::integer from public.product_seller_notes),
   0,
-  'a seller without ai.configure cannot read seller notes'
+  'inactive users cannot read seller notes'
 );
 select ok(
   pg_temp.sqlstate_is(
@@ -148,7 +214,7 @@ select ok(
     )$$,
     '42501'
   ),
-  'a seller without ai.configure cannot save seller notes'
+  'inactive users cannot save seller notes'
 );
 
 reset role;

@@ -24,11 +24,13 @@ from public, anon, authenticated;
 grant select on public.product_seller_notes to authenticated;
 grant all on public.product_seller_notes to service_role;
 
-create policy product_seller_notes_select_authorized
+create policy product_seller_notes_select_active_staff
 on public.product_seller_notes
 for select
 to authenticated
-using (public.has_permission('ai.configure'));
+using (
+  public.current_role_key() in ('seller', 'manager', 'admin')
+);
 
 create or replace function public.save_product_seller_notes(p_notes jsonb)
 returns void
@@ -40,11 +42,15 @@ declare
   note_value jsonb;
   note_product_id uuid;
   note_text text;
+  staff_role text;
 begin
-  if not public.has_permission('ai.configure') then
+  staff_role := public.current_role_key();
+  if staff_role is null
+    or staff_role not in ('seller', 'manager', 'admin')
+  then
     raise exception using
       errcode = '42501',
-      message = 'Permission denied to configure AI';
+      message = 'Permission denied to save product seller notes';
   end if;
 
   if pg_catalog.jsonb_typeof(p_notes) is distinct from 'array' then

@@ -45,6 +45,11 @@ async function canConfigureAi(allowUserManagement = false) {
   );
 }
 
+async function canSaveProductSellerNotes() {
+  const user = await getCurrentUser();
+  return ['seller', 'manager', 'admin'].includes(user.roleKey);
+}
+
 function revalidateAi() {
   revalidatePath('/ia', 'layout');
 }
@@ -138,7 +143,7 @@ export async function saveAiFaqsAction(
 export async function saveProductSellerNotesAction(
   values: unknown,
 ): Promise<AiActionResult> {
-  if (!(await canConfigureAi())) {
+  if (!(await canSaveProductSellerNotes())) {
     return { error: ptBR.aiSettings.common.permissionError };
   }
 
@@ -158,6 +163,9 @@ export async function saveProductSellerNotesAction(
     return { error: errorMessage(error.code) };
   }
 
+  for (const { product_id } of parsed.data) {
+    revalidatePath(`/estoque/${product_id}`);
+  }
   revalidateAi();
   return { ok: true };
 }

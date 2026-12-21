@@ -6,6 +6,7 @@ import {
   ProductDetails,
   type InventoryMovementSummary,
 } from '@/components/inventory/product-details';
+import { ProductSellerNotesCard } from '@/components/inventory/product-seller-notes-card';
 import { FlashToast } from '@/components/app/flash-toast';
 import { PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -128,8 +129,11 @@ export default async function InventoryModelPage({
     getCurrentUser(),
   ]);
   const supabase = await createClient();
-  const [{ data: product }, { data: variants, error: variantsResultError }] =
-    await Promise.all([
+  const [
+    { data: product },
+    { data: variants, error: variantsResultError },
+    { data: sellerNote },
+  ] = await Promise.all([
       supabase.from('products').select('*').eq('id', id).maybeSingle(),
       supabase
         .from('product_variants')
@@ -137,6 +141,11 @@ export default async function InventoryModelPage({
         .eq('product_id', id)
         .order('created_at')
         .order('id'),
+      supabase
+        .from('product_seller_notes')
+        .select('notes')
+        .eq('product_id', id)
+        .maybeSingle(),
     ]);
 
   if (!product) {
@@ -279,18 +288,24 @@ export default async function InventoryModelPage({
   return (
     <>
       <FlashToast messages={{ criado: ptBR.inventory.created }} />
-      <ProductDetails
-        key={product.id}
-        canEditPrice={canEditPrice}
-        editable={editable}
-        historyError={historyError}
-        mediaError={mediaError}
-        mediaGroups={groups}
-        movements={movementSummaries}
-        product={product}
-        variantsError={Boolean(variantsResultError)}
-        variants={variantRows}
-      />
+      <div className="w-full space-y-4">
+        <ProductDetails
+          key={product.id}
+          canEditPrice={canEditPrice}
+          editable={editable}
+          historyError={historyError}
+          mediaError={mediaError}
+          mediaGroups={groups}
+          movements={movementSummaries}
+          product={product}
+          variantsError={Boolean(variantsResultError)}
+          variants={variantRows}
+        />
+        <ProductSellerNotesCard
+          initialNotes={sellerNote?.notes ?? ''}
+          productId={id}
+        />
+      </div>
     </>
   );
 }
