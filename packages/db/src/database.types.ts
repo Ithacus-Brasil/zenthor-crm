@@ -3115,7 +3115,6 @@ export type Database = {
         Returns: number;
       };
       requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
-      revert_sale: { Args: { p_sale_id: string }; Returns: undefined };
       reschedule_visit: {
         Args: {
           p_seller_id?: string;
@@ -3129,6 +3128,7 @@ export type Database = {
         Args: { p_message_id: string };
         Returns: undefined;
       };
+      revert_sale: { Args: { p_sale_id: string }; Returns: undefined };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
       save_product_seller_notes: {
         Args: { p_notes: Json };
