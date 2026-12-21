@@ -36,10 +36,17 @@ export function ProductSellerNotesForm({
   const dirty = JSON.stringify(savedRows) !== JSON.stringify(rows);
 
   function save() {
-    const payload = rows.map(({ productId, notes }) => ({
-      product_id: productId,
-      notes,
-    }));
+    const savedNotesByProductId = new Map(
+      savedRows.map(({ productId, notes }) => [productId, notes]),
+    );
+    const payload = rows
+      .filter(
+        ({ productId, notes }) => savedNotesByProductId.get(productId) !== notes,
+      )
+      .map(({ productId, notes }) => ({
+        product_id: productId,
+        notes,
+      }));
 
     startTransition(() => {
       void saveProductSellerNotesAction(payload)

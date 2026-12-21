@@ -35,12 +35,19 @@ values
   );
 
 insert into public.products (id, brand, model, price)
-values (
-  '00000000-0000-0000-0000-000000008711',
-  'Fixture',
-  'Seller notes model',
-  100
-);
+values
+  (
+    '00000000-0000-0000-0000-000000008711',
+    'Fixture',
+    'Seller notes model',
+    100
+  ),
+  (
+    '00000000-0000-0000-0000-000000008712',
+    'Fixture',
+    'Second seller notes model',
+    100
+  );
 
 select set_config(
   'request.jwt.claims',
@@ -83,6 +90,22 @@ select is(
   ),
   '00000000-0000-0000-0000-000000008701'::uuid,
   'the RPC records the authenticated updater'
+);
+
+select public.save_product_seller_notes(
+  '[{"product_id":"00000000-0000-0000-0000-000000008712","notes":"Outro diferencial"}]'::jsonb
+);
+select public.save_product_seller_notes(
+  '[{"product_id":"00000000-0000-0000-0000-000000008711","notes":"Autonomia ampliada"}]'::jsonb
+);
+select is(
+  (
+    select notes
+    from public.product_seller_notes
+    where product_id = '00000000-0000-0000-0000-000000008712'
+  ),
+  'Outro diferencial',
+  'a partial save leaves other product notes unchanged'
 );
 
 select public.save_product_seller_notes(

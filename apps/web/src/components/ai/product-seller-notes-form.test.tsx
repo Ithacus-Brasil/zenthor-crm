@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe('ProductSellerNotesForm', () => {
-  it('saves the whole form after a change and shows success feedback', async () => {
+  it('saves only changed products and shows success feedback', async () => {
     render(
       <ProductSellerNotesForm
         products={[
@@ -91,10 +91,6 @@ describe('ProductSellerNotesForm', () => {
       {
         product_id: '11111111-1111-4111-8111-111111111111',
         notes: 'Motor robusto para subidas.',
-      },
-      {
-        product_id: '22222222-2222-4222-8222-222222222222',
-        notes: '',
       },
     ]);
     expect(mocks.notifySuccess).toHaveBeenCalledWith(
