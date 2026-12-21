@@ -1,4 +1,5 @@
 import {
+  AGENT_SETTINGS_COLUMNS,
   buildPhotoCounts,
   offerableInventory,
   toAgentConfig,
@@ -68,6 +69,7 @@ export async function loadAgentInputs(
 ): Promise<AgentInputs> {
   const [
     settingsResult,
+    paymentMethodsResult,
     faqsResult,
     storeResult,
     hoursResult,
@@ -79,10 +81,15 @@ export async function loadAgentInputs(
     photosResult,
   ] = await Promise.all([
     pool.query<AgentConfigRows['settings']>(
-      `select settings.*,
-              settings.payment_methods::text[] as payment_methods
-       from public.ai_settings as settings
-       where settings.id = 1`,
+      `select ${AGENT_SETTINGS_COLUMNS}
+       from public.ai_settings
+       where id = 1`,
+    ),
+    pool.query<AgentConfigRows['paymentMethods'][number]>(
+      `select key, label, requires_down_payment, allows_installments
+       from public.payment_methods
+       where enabled
+       order by position`,
     ),
     pool.query<AgentConfigRows['faqs'][number]>(
       'select * from public.ai_faqs order by position',
@@ -137,6 +144,7 @@ export async function loadAgentInputs(
 
   const rows: AgentConfigRows = {
     settings,
+    paymentMethods: paymentMethodsResult.rows,
     faqs: faqsResult.rows,
     store,
     openingHours: hoursResult.rows,

@@ -3,11 +3,13 @@
 import { cleanup, render, screen } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PaymentMethodsProvider } from '@/components/pipeline/payment-methods-provider';
 import type {
   PipelineCardData,
   PipelineLostReasonOption,
   PipelineProductOption,
 } from '@/lib/pipeline/page-data';
+import type { PipelinePaymentMethod } from '@/lib/pipeline/payment-methods';
 import { LostDialog } from './lost-dialog';
 import { WonDialog } from './won-dialog';
 
@@ -52,6 +54,27 @@ const products: PipelineProductOption[] = [
   },
 ];
 
+const paymentMethods: PipelinePaymentMethod[] = [
+  {
+    key: 'credit_card',
+    label: 'Cartão de crédito',
+    requires_down_payment: false,
+    allows_installments: true,
+  },
+  {
+    key: 'pix',
+    label: 'Pix',
+    requires_down_payment: false,
+    allows_installments: false,
+  },
+  {
+    key: 'down_payment_card',
+    label: 'Entrada + cartão',
+    requires_down_payment: true,
+    allows_installments: true,
+  },
+];
+
 const reasons: PipelineLostReasonOption[] = [
   {
     id: '550e8400-e29b-41d4-a716-446655440004',
@@ -90,13 +113,15 @@ describe('WonDialog', () => {
   it('disables out-of-stock colors and card installments until a card is selected', async () => {
     const user = userEvent.setup();
     render(
-      <WonDialog
-        contact={contact}
-        onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
-        open
-        products={products}
-      />,
+      <PaymentMethodsProvider methods={paymentMethods}>
+        <WonDialog
+          contact={contact}
+          onOpenChange={vi.fn()}
+          onSuccess={vi.fn()}
+          open
+          products={products}
+        />
+      </PaymentMethodsProvider>,
     );
 
     expect(screen.getByRole('status').textContent).toContain(
@@ -111,27 +136,30 @@ describe('WonDialog', () => {
     ).toBe('true');
     await user.keyboard('{Escape}');
 
-    const installments = screen.getByRole('combobox', {
-      name: 'Parcelas no cartão',
-    });
-    expect(installments.hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('combobox', { name: 'Parcelas' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Pix' }).getAttribute('aria-pressed'),
     ).toBe('false');
     await user.click(screen.getByRole('button', { name: 'Cartão de crédito' }));
-    expect(installments.hasAttribute('disabled')).toBe(false);
+    expect(
+      screen
+        .getByRole('combobox', { name: 'Parcelas' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
   });
 
   it('requires an entry for the entry-plus-card method', async () => {
     const user = userEvent.setup();
     render(
-      <WonDialog
-        contact={contact}
-        onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
-        open
-        products={products}
-      />,
+      <PaymentMethodsProvider methods={paymentMethods}>
+        <WonDialog
+          contact={contact}
+          onOpenChange={vi.fn()}
+          onSuccess={vi.fn()}
+          open
+          products={products}
+        />
+      </PaymentMethodsProvider>,
     );
 
     const confirmButton = screen.getByRole('button', {

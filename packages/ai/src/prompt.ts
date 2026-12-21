@@ -15,13 +15,6 @@ import type {
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { offerableInventory } from './inventory.js';
 
-const paymentMethodLabels: Record<string, string> = {
-  credit_card: 'Cartão de crédito',
-  pix: 'Pix',
-  cash: 'Dinheiro',
-  down_payment_card: 'Entrada + cartão',
-};
-
 const paymentInterestLabels: Record<PaymentInterest, string> = {
   pix: 'Pix',
   credit_card: 'cartão de crédito',
@@ -189,10 +182,18 @@ export function buildSystemPrompt(
     '- Para comparar modelos, use só as especificações de "Estoque disponível". Fale de velocidade máxima e potência só se o cliente perguntar.',
   ].join('\n');
 
+  const paymentMethods = config.paymentMethods
+    .map(({ label }) => label)
+    .join(', ');
+  const hasPaymentMethods = config.paymentMethods.length > 0;
+  const allowsInstallments = config.paymentMethods.some(
+    ({ allows_installments }) => allows_installments,
+  );
+
   const price = settings.can_state_prices
     ? [
         '# Preço',
-        `- Informe o preço de tabela do "Estoque disponível" junto com as formas de pagamento${settings.max_installments !== null ? ` e o parcelamento no cartão em até ${settings.max_installments}x` : ''}.`,
+        `- Informe o preço de tabela do "Estoque disponível"${hasPaymentMethods ? ` junto com as formas de pagamento${settings.max_installments !== null && allowsInstallments ? ` e o parcelamento no cartão em até ${settings.max_installments}x` : ''}` : '; não informe opções ou condições de pagamento sem uma forma ativa'}.`,
       ].join('\n')
     : [
         '# Preço',
@@ -201,27 +202,28 @@ export function buildSystemPrompt(
         '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
       ].join('\n');
 
-  const paymentMethods = settings.payment_methods
-    .map((method) => paymentMethodLabels[method] ?? method)
-    .join(', ');
   const negotiationInstruction = 'chame handoff com reason negotiation';
-  const financingPaymentMethod = settings.payment_methods.includes(
-    'credit_card',
-  )
+  const financingPaymentMethod = allowsInstallments
     ? 'mas dá para parcelar no cartão'
-    : `mas a loja aceita ${paymentMethods}`;
-  const multipleCardCondition = settings.payment_methods.includes('credit_card')
-    ? ', mais de um cartão'
-    : '';
+    : hasPaymentMethods
+      ? `mas a loja aceita ${paymentMethods}`
+      : 'e não indique outras opções de pagamento';
+  const multipleCardCondition = allowsInstallments ? ', mais de um cartão' : '';
   const payment = [
     '# Pagamento',
-    `- Formas de pagamento aceitas: ${paymentMethods}.`,
-    ...(settings.can_state_prices
-      ? [`- Condição: ${settings.payment_condition}`]
+    ...(hasPaymentMethods
+      ? [
+          `- Formas de pagamento aceitas: ${paymentMethods}.`,
+          ...(settings.can_state_prices
+            ? [`- Condição: ${settings.payment_condition}`]
+            : [
+                `- Pode dizer quais formas de pagamento a loja aceita (${paymentMethods}), sem citar valores nem número de parcelas.`,
+              ]),
+          `- Boleto: diga que a loja trabalha com ${paymentMethods}.`,
+        ]
       : [
-          `- Pode dizer quais formas de pagamento a loja aceita (${paymentMethods}), sem citar valores nem número de parcelas.`,
+          '- Nenhuma forma de pagamento está ativa; não ofereça nem invente opções.',
         ]),
-    `- Boleto: diga que a loja trabalha com ${paymentMethods}.`,
     `- Financiamento: diga que para esses modelos não trabalhamos com financiamento, ${financingPaymentMethod}. Se o cliente insistir ou só comprar financiado, chame handoff com reason financing.`,
     `- Desconto, entrada diferente${multipleCardCondition} ou outra forma de pagamento: ${negotiationInstruction}.`,
     '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason resale.',

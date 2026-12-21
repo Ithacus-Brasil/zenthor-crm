@@ -1500,6 +1500,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      payment_methods: {
+        Row: {
+          allows_installments: boolean;
+          created_at: string;
+          enabled: boolean;
+          key: string;
+          label: string;
+          position: number;
+          requires_down_payment: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          allows_installments?: boolean;
+          created_at?: string;
+          enabled?: boolean;
+          key: string;
+          label: string;
+          position: number;
+          requires_down_payment?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          allows_installments?: boolean;
+          created_at?: string;
+          enabled?: boolean;
+          key?: string;
+          label?: string;
+          position?: number;
+          requires_down_payment?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       permissions: {
         Row: {
           description: string | null;
@@ -1958,7 +1992,7 @@ export type Database = {
           installments: number | null;
           is_demo: boolean;
           note: string | null;
-          payment_method: Database['public']['Enums']['sale_payment_method'];
+          payment_method: string;
           product_id: string;
           reverted_at: string | null;
           seller_id: string | null;
@@ -1979,7 +2013,7 @@ export type Database = {
           installments?: number | null;
           is_demo?: boolean;
           note?: string | null;
-          payment_method: Database['public']['Enums']['sale_payment_method'];
+          payment_method: string;
           product_id: string;
           reverted_at?: string | null;
           seller_id?: string | null;
@@ -1999,7 +2033,7 @@ export type Database = {
           installments?: number | null;
           is_demo?: boolean;
           note?: string | null;
-          payment_method?: Database['public']['Enums']['sale_payment_method'];
+          payment_method?: string;
           product_id?: string;
           reverted_at?: string | null;
           seller_id?: string | null;
@@ -2015,6 +2049,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'contacts';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'sales_payment_method_fkey';
+            columns: ['payment_method'];
+            isOneToOne: false;
+            referencedRelation: 'payment_methods';
+            referencedColumns: ['key'];
           },
           {
             foreignKeyName: 'sales_product_id_fkey';
@@ -3056,7 +3097,7 @@ export type Database = {
           p_down_payment?: number;
           p_installments?: number;
           p_note?: string;
-          p_payment_method: Database['public']['Enums']['sale_payment_method'];
+          p_payment_method: string;
           p_product_id: string;
           p_sale_date: string;
           p_value: number;

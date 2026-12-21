@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
-const paymentMethodSchema = z.enum([
-  'credit_card',
-  'pix',
-  'cash',
-  'down_payment_card',
-]);
+const paymentMethodKeySchema = z
+  .string()
+  .min(1, ptBR.aiSettings.common.validationError)
+  .max(40, ptBR.aiSettings.common.validationError)
+  .regex(/^[a-z0-9_]{1,40}$/, ptBR.aiSettings.common.validationError);
+const paymentMethodLabelValueSchema = z
+  .string()
+  .trim()
+  .min(1, ptBR.aiSettings.common.validationError)
+  .max(60, ptBR.aiSettings.common.validationError);
 
 export const aiSettingsSectionSchemas = {
   handoff: z.object({
@@ -17,13 +21,6 @@ export const aiSettingsSectionSchemas = {
     handoff_notes: z.string().max(1000, ptBR.aiSettings.common.validationError),
   }),
   payment: z.object({
-    payment_methods: z
-      .array(paymentMethodSchema)
-      .min(1, ptBR.aiSettings.common.validationError)
-      .refine(
-        (values) => new Set(values).size === values.length,
-        ptBR.aiSettings.common.validationError,
-      ),
     payment_condition: z
       .string()
       .max(500, ptBR.aiSettings.common.validationError),
@@ -31,6 +28,21 @@ export const aiSettingsSectionSchemas = {
     can_state_prices: z.boolean(),
   }),
 } as const;
+
+export const paymentMethodLabelSchema = z.object({
+  key: paymentMethodKeySchema,
+  label: paymentMethodLabelValueSchema,
+});
+
+export const paymentMethodSettingsSchema = z.object({
+  key: paymentMethodKeySchema,
+  field: z.enum(['enabled', 'requires_down_payment', 'allows_installments']),
+  value: z.boolean(),
+});
+
+export const createPaymentMethodSchema = z.object({
+  label: paymentMethodLabelValueSchema,
+});
 
 export type AiSettingsSection = keyof typeof aiSettingsSectionSchemas;
 

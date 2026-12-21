@@ -66,6 +66,7 @@ describe('toAgentConfig', () => {
   it('maps generated rows and keeps holidays from today through 60 days in São Paulo', () => {
     const rows: AgentConfigRows = {
       settings: makeConfig().settings,
+      paymentMethods: makeConfig().paymentMethods,
       faqs: [
         {
           id: 'faq-1',
@@ -142,6 +143,7 @@ describe('toAgentConfig', () => {
       mapLink: 'https://maps.example.test',
       phone: null,
     });
+    expect(config.paymentMethods).toEqual(makeConfig().paymentMethods);
     expect(config.openingHours).toEqual(rows.openingHours);
     expect(config.sellerNotes).toEqual([
       { productId: 'product-1', notes: 'Autonomia ampliada' },

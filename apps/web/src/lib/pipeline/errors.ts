@@ -18,6 +18,7 @@ const messages: Record<string, string> = {
     'O valor total deve ser maior que zero.',
   'Sale date must be today or earlier': 'A data da venda não pode ser futura.',
   'Payment method is required': 'Selecione a forma de pagamento.',
+  'Payment method is not available': 'Selecione a forma de pagamento.',
   'Down payment must be between zero and sale value':
     'A entrada não pode ser maior que o valor total.',
   'Down payment card requires a positive down payment':

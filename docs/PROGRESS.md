@@ -147,3 +147,5 @@ AI handoffs now route explicit disqualification reasons to a no-automation Desqu
 Disqualified handoffs no longer send AI closings; sellers can insert and edit a per-reason farewell template from the conversation bar.
 
 Dashboard metrics now include qualification rate and seller response time after qualification, with seller-scoped breakdowns.
+
+Admins can manage payment methods and their labels and rules; sales keep historical keys, while AI prompts and contact history use catalog labels.

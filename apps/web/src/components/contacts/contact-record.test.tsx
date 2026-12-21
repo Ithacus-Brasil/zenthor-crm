@@ -226,6 +226,12 @@ const baseProps = {
   activityLookups: {
     profiles: { 'seller-1': 'Eduardo Ferreira' },
     stages: { 'stage-new': 'Novo lead', 'stage-negotiation': 'Em negociação' },
+    paymentMethods: {
+      credit_card: 'Cartão de crédito',
+      pix: 'Pix',
+      cash: 'Dinheiro',
+      down_payment_card: 'Entrada + cartão',
+    },
     lostReasons: {
       'reason-price': { label: 'Preço', systemKind: 'price' },
     },
@@ -535,6 +541,84 @@ describe('ContactRecord header actions', () => {
       screen.queryAllByRole('button', { name: /^Mover para / }),
     ).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
+  });
+
+  it('uses the renamed method label in sale details and activity history', () => {
+    const paymentLabel = 'Pagamento instantâneo';
+    renderRecord({
+      activityLookups: {
+        ...baseProps.activityLookups,
+        paymentMethods: { pix: paymentLabel },
+      },
+      contact: {
+        ...contact,
+        stage_id: 'stage-won',
+      },
+      activities: [
+        makeActivity(
+          'won',
+          {
+            product_label: 'Zenthor ZTX Pro',
+            variant_color: 'Preto',
+            value: 18990,
+            payment_method: 'pix',
+          },
+          1,
+        ),
+      ],
+      sales: [
+        {
+          id: 'sale-1',
+          product_id: 'product-1',
+          variant_id: 'variant-1',
+          value: 18990,
+          payment_method: 'pix',
+          down_payment: null,
+          installments: null,
+          delivery_type: null,
+          delivery_date: null,
+          note: null,
+          sold_at: '2026-12-12T12:00:00.000Z',
+          reverted_at: null,
+          productLabel: 'Zenthor ZTX Pro',
+          variantColor: 'Preto',
+        },
+      ],
+    });
+
+    expect(screen.getByText(paymentLabel)).not.toBeNull();
+    expect(
+      screen.getByRole('list', { name: 'Histórico' }).textContent,
+    ).toContain(paymentLabel);
+  });
+
+  it('shows an unknown payment method key on a historical sale', () => {
+    renderRecord({
+      contact: {
+        ...contact,
+        stage_id: 'stage-won',
+      },
+      sales: [
+        {
+          id: 'sale-1',
+          product_id: 'product-1',
+          variant_id: 'variant-1',
+          value: 18990,
+          payment_method: 'legacy_method',
+          down_payment: null,
+          installments: null,
+          delivery_type: null,
+          delivery_date: null,
+          note: null,
+          sold_at: '2026-12-12T12:00:00.000Z',
+          reverted_at: null,
+          productLabel: 'Zenthor ZTX Pro',
+          variantColor: 'Preto',
+        },
+      ],
+    });
+
+    expect(screen.getByText('legacy_method')).not.toBeNull();
   });
 
   it('uses the refreshed model when opening the Won dialog', async () => {

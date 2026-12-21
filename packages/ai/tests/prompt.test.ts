@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildSystemPrompt } from '../src/prompt.js';
-import { makeConfig, makeContact, PRODUCT, TEST_NOW } from './fixtures.js';
+import {
+  DEFAULT_PAYMENT_METHODS,
+  makeConfig,
+  makeContact,
+  PRODUCT,
+  TEST_NOW,
+} from './fixtures.js';
 
 describe('buildSystemPrompt', () => {
   it('matches the fixed prompt snapshot with dynamic settings and customer slots', () => {
@@ -9,9 +15,9 @@ describe('buildSystemPrompt', () => {
       handoff_notes: 'Atenda com atenção.',
       max_installments: 12,
       payment_condition: 'Entrada e o restante parcelado no cartão de crédito.',
-      payment_methods: ['credit_card', 'pix', 'cash'],
       visit_cities: ['Goiânia', 'Anápolis'],
     });
+    config.paymentMethods = DEFAULT_PAYMENT_METHODS.slice(0, 3);
     config.faqs = [
       {
         question: 'Tem garantia?',
@@ -237,15 +243,9 @@ describe('buildSystemPrompt', () => {
   });
 
   it('uses configured payment methods without inventing cards', () => {
-    const prompt = buildSystemPrompt(
-      makeConfig({
-        can_state_prices: false,
-        payment_methods: ['pix'],
-      }),
-      [],
-      makeContact(),
-      TEST_NOW,
-    );
+    const config = makeConfig({ can_state_prices: false });
+    config.paymentMethods = [DEFAULT_PAYMENT_METHODS[1]!];
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
     const paymentSection = prompt
       .split('\n\n')
       .find((section) => section.startsWith('# Pagamento'));
@@ -260,6 +260,67 @@ describe('buildSystemPrompt', () => {
       'não trabalhamos com financiamento, mas a loja aceita Pix.',
     );
     expect(paymentSection).not.toContain('cartão');
+  });
+
+  it('uses custom payment method labels in the prompt', () => {
+    const config = makeConfig();
+    config.paymentMethods = [
+      {
+        key: 'bank_transfer',
+        label: 'Transferência bancária',
+        requires_down_payment: false,
+        allows_installments: false,
+      },
+    ];
+
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
+
+    expect(prompt).toContain(
+      '- Formas de pagamento aceitas: Transferência bancária.',
+    );
+    expect(prompt).not.toContain('Cartão de crédito');
+  });
+
+  it('does not suggest installments when no method allows them', () => {
+    const config = makeConfig();
+    config.paymentMethods = DEFAULT_PAYMENT_METHODS.slice(1, 3);
+
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
+    const paymentSection = prompt
+      .split('\n\n')
+      .find((section) => section.startsWith('# Pagamento'));
+
+    expect(paymentSection).toContain(
+      'não trabalhamos com financiamento, mas a loja aceita Pix, Dinheiro.',
+    );
+    expect(paymentSection).not.toContain('mais de um cartão');
+  });
+
+  it('does not advertise payment options when no method is enabled', () => {
+    const config = makeConfig({
+      can_state_prices: true,
+      max_installments: 12,
+    });
+    config.paymentMethods = [];
+
+    const prompt = buildSystemPrompt(config, [], makeContact(), TEST_NOW);
+    const paymentSection = prompt
+      .split('\n\n')
+      .find((section) => section.startsWith('# Pagamento'));
+    const priceSection = prompt
+      .split('\n\n')
+      .find((section) => section.startsWith('# Preço'));
+
+    expect(paymentSection).toContain(
+      '- Nenhuma forma de pagamento está ativa; não ofereça nem invente opções.',
+    );
+    expect(paymentSection).not.toContain('Formas de pagamento aceitas: .');
+    expect(paymentSection).not.toContain('a loja aceita .');
+    expect(paymentSection).not.toContain('trabalha com .');
+    expect(priceSection).not.toContain('parcelamento no cartão');
+    expect(priceSection).toContain(
+      'não informe opções ou condições de pagamento sem uma forma ativa',
+    );
   });
 
   it('matches a minimal prompt snapshot while keeping stock and response format', () => {

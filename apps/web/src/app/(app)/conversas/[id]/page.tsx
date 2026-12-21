@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { ConversationsWorkspace } from '@/components/conversations/conversations-workspace';
+import { PaymentMethodsProvider } from '@/components/pipeline/payment-methods-provider';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { parseConversationFilters } from '@/lib/conversations/filters';
 import { fetchConversationMessages } from '@/lib/conversations/query';
@@ -8,6 +9,7 @@ import {
   loadNextScheduledVisit,
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
+import { loadPipelinePaymentMethods } from '@/lib/pipeline/page-data';
 import { createClient } from '@/lib/supabase/server';
 import { productLabel } from '@/lib/inventory/product-label';
 import { taskIdSchema } from '@/lib/tasks/schemas';
@@ -42,19 +44,25 @@ export default async function ConversationPage({
   );
   if (!data.selected) notFound();
 
-  const [messagePage, storeSettings, visitDialogData, selectedVisit] =
-    await Promise.all([
-      fetchConversationMessages(supabase, data.selected.id).catch(() => null),
-      supabase
-        .from('store_settings')
-        .select('store_name')
-        .eq('id', 1)
-        .maybeSingle(),
-      loadVisitDialogData(supabase, user.id, user.permissions),
-      data.selected.contact
-        ? loadNextScheduledVisit(supabase, data.selected.contact.id)
-        : Promise.resolve(null),
-    ]);
+  const [
+    messagePage,
+    storeSettings,
+    visitDialogData,
+    selectedVisit,
+    paymentMethods,
+  ] = await Promise.all([
+    fetchConversationMessages(supabase, data.selected.id).catch(() => null),
+    supabase
+      .from('store_settings')
+      .select('store_name')
+      .eq('id', 1)
+      .maybeSingle(),
+    loadVisitDialogData(supabase, user.id, user.permissions),
+    data.selected.contact
+      ? loadNextScheduledVisit(supabase, data.selected.contact.id)
+      : Promise.resolve(null),
+    loadPipelinePaymentMethods(supabase),
+  ]);
   const requestedTaskId = Array.isArray(rawParams.tarefa)
     ? rawParams.tarefa[0]
     : rawParams.tarefa;
@@ -107,35 +115,37 @@ export default async function ConversationPage({
   }
 
   return (
-    <ConversationsWorkspace
-      key={data.selected.id}
-      currentUserId={user.id}
-      currentUserName={user.fullName}
-      currentUserRoleKey={user.roleKey}
-      canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
-      filters={filters}
-      hasMoreMessages={messagePage?.hasMore ?? false}
-      hasMoreRows={data.hasMore}
-      initialMessageCursor={messagePage?.cursor ?? null}
-      initialMessages={messagePage?.rows ?? []}
-      loadError={data.loadError}
-      messageLoadError={messagePage === null}
-      lostReasons={data.lostReasons}
-      profiles={data.profiles}
-      products={data.products}
-      rowCursor={data.cursor}
-      rows={data.rows}
-      selectedConversation={data.selected}
-      selectedOpenTasks={data.selectedOpenTasks}
-      selectedVisit={selectedVisit}
-      taskDraft={taskDraft}
-      stages={data.stages}
-      storeName={storeSettings.data?.store_name ?? null}
-      tags={data.tags}
-      unreadCount={data.unreadCount}
-      otherUnreadCount={data.otherUnreadCount}
-      canReassign={user.permissions.includes('contacts.reassign')}
-      visitDialogData={visitDialogData}
-    />
+    <PaymentMethodsProvider methods={paymentMethods}>
+      <ConversationsWorkspace
+        key={data.selected.id}
+        currentUserId={user.id}
+        currentUserName={user.fullName}
+        currentUserRoleKey={user.roleKey}
+        canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
+        filters={filters}
+        hasMoreMessages={messagePage?.hasMore ?? false}
+        hasMoreRows={data.hasMore}
+        initialMessageCursor={messagePage?.cursor ?? null}
+        initialMessages={messagePage?.rows ?? []}
+        loadError={data.loadError}
+        messageLoadError={messagePage === null}
+        lostReasons={data.lostReasons}
+        profiles={data.profiles}
+        products={data.products}
+        rowCursor={data.cursor}
+        rows={data.rows}
+        selectedConversation={data.selected}
+        selectedOpenTasks={data.selectedOpenTasks}
+        selectedVisit={selectedVisit}
+        taskDraft={taskDraft}
+        stages={data.stages}
+        storeName={storeSettings.data?.store_name ?? null}
+        tags={data.tags}
+        unreadCount={data.unreadCount}
+        otherUnreadCount={data.otherUnreadCount}
+        canReassign={user.permissions.includes('contacts.reassign')}
+        visitDialogData={visitDialogData}
+      />
+    </PaymentMethodsProvider>
   );
 }
