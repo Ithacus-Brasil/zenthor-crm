@@ -17,8 +17,8 @@ export type EvalScenario = {
 export const EVAL_COLUMNS: EvalColumn[] = [
   { agentVersion: 'v1', model: 'gpt-4.1-mini', label: 'v1·4.1-mini' },
   { agentVersion: 'v2', model: 'gpt-4.1-mini', label: 'v2·4.1-mini' },
-  { agentVersion: 'v1', model: 'gpt-5-mini', label: 'v1·5-mini' },
-  { agentVersion: 'v2', model: 'gpt-5-mini', label: 'v2·5-mini' },
+  { agentVersion: 'v1', model: 'gpt-6-luna', label: 'v1·6-luna' },
+  { agentVersion: 'v2', model: 'gpt-6-luna', label: 'v2·6-luna' },
 ];
 
 export const EVAL_NOW = new Date('2026-12-16T14:00:00-03:00');

@@ -1,4 +1,5 @@
 import { access, mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   computeCostUsd,
@@ -97,16 +98,16 @@ class ErrorCapturingProvider implements LlmProvider {
   }
 }
 
-class Gpt5RequestError extends Error {
+class Gpt6RequestError extends Error {
   constructor(
     scenarioName: string,
     column: EvalColumn,
     providerError: unknown,
   ) {
     super(
-      `gpt-5-mini request failed for scenario ${scenarioName} (${column.label}): ${errorMessage(providerError)}`,
+      `gpt-6-luna request failed for scenario ${scenarioName} (${column.label}): ${errorMessage(providerError)}`,
     );
-    this.name = 'Gpt5RequestError';
+    this.name = 'Gpt6RequestError';
   }
 }
 
@@ -340,10 +341,10 @@ async function runColumn(
 
     const providerError = provider.lastError;
     if (
-      column.model === 'gpt-5-mini' &&
+      column.model === 'gpt-6-luna' &&
       (providerError !== null || result?.error === 'provider_error')
     ) {
-      throw new Gpt5RequestError(
+      throw new Gpt6RequestError(
         scenario.name,
         column,
         providerError ?? result?.error,
@@ -578,8 +579,8 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
     new Date(completedAt),
     reportDirectory,
   );
-  const markdownPath = `${reportDirectory}/${reportFilename(reportDate, 'md')}`;
-  const jsonPath = `${reportDirectory}/${reportFilename(reportDate, 'json')}`;
+  const markdownPath = join(reportDirectory, reportFilename(reportDate, 'md'));
+  const jsonPath = join(reportDirectory, reportFilename(reportDate, 'json'));
   await Promise.all([
     writeFile(markdownPath, renderEvalReport(run), 'utf8'),
     writeFile(jsonPath, `${JSON.stringify(run, null, 2)}\n`, 'utf8'),

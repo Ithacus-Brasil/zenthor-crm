@@ -169,7 +169,7 @@ export function renderEvalReport(run: EvalRun): string {
     '# AI v2 eval',
     '',
     `- Date: ${reportDate} UTC`,
-    '- Models: gpt-4.1-mini, gpt-5-mini',
+    '- Models: gpt-4.1-mini, gpt-6-luna',
     '- Agent versions: v1, v2',
     '- Fixture: Zenthor EV; three in-stock models, one active out-of-stock model, one discontinued model; four payment methods; five enabled FAQs; fixed Wednesday time with one closed-hours scenario.',
     '',

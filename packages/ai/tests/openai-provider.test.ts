@@ -201,6 +201,26 @@ describe('OpenAiProvider', () => {
     expect(Object.hasOwn(call, 'temperature')).toBe(false);
   });
 
+  it('uses no reasoning effort without temperature for GPT-6 models', async () => {
+    const { provider, mockClient } = mockProvider();
+    const request: ChatRequest = {
+      model: 'gpt-6-luna',
+      messages: [{ role: 'system', content: 'Instruções.' }],
+      tools: TOOL_DEFINITIONS,
+      temperature: 0.2,
+      responseSchema: {
+        name: 'agent_response',
+        schema: AGENT_RESPONSE_SCHEMA,
+      },
+    };
+
+    await provider.chat(request);
+    const call = mockClient.chat.completions.create.mock.calls[0]?.[0];
+
+    expect(call.reasoning_effort).toBe('none');
+    expect(Object.hasOwn(call, 'temperature')).toBe(false);
+  });
+
   it('uploads a pt-BR transcription with toFile metadata', async () => {
     const { provider, mockClient } = mockProvider();
     const request: TranscriptionRequest = {
