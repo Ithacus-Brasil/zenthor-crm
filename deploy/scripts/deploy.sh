@@ -168,6 +168,7 @@ retain_releases() {
   done
 }
 
+# keep_shas spans both environments' histories because the hosts share images.
 prune_release_images() {
   local repo
   local tag
@@ -195,7 +196,7 @@ prune_release_images() {
     [[ -z "${keep_shas[$sha]:-}" ]] || continue
     [[ -z "${in_use_image_ids[$image_id]:-}" ]] || continue
     docker image rm "$repo:$tag" || true
-  done < <(docker image ls --format '{{.Repository}} {{.Tag}} {{.ID}}')
+  done < <(docker image ls --no-trunc --format '{{.Repository}} {{.Tag}} {{.ID}}')
 }
 
 retain_releases
