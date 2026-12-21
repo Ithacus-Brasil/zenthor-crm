@@ -85,6 +85,26 @@ select is(
   'the RPC records the authenticated updater'
 );
 
+select public.save_product_seller_notes(
+  pg_catalog.jsonb_build_array(
+    pg_catalog.jsonb_build_object(
+      'product_id',
+      '00000000-0000-0000-0000-000000008711',
+      'notes',
+      E' \t Autonomia ampliada \r\n'
+    )
+  )
+);
+select is(
+  (
+    select notes
+    from public.product_seller_notes
+    where product_id = '00000000-0000-0000-0000-000000008711'
+  ),
+  'Autonomia ampliada',
+  'the RPC trims surrounding whitespace before storing notes'
+);
+
 reset role;
 set local role authenticated;
 select set_config(
@@ -117,7 +137,14 @@ select set_config(
 );
 
 select public.save_product_seller_notes(
-  '[{"product_id":"00000000-0000-0000-0000-000000008711","notes":"   "}]'::jsonb
+  pg_catalog.jsonb_build_array(
+    pg_catalog.jsonb_build_object(
+      'product_id',
+      '00000000-0000-0000-0000-000000008711',
+      'notes',
+      E'\n\n\t'
+    )
+  )
 );
 select is(
   (
@@ -126,7 +153,7 @@ select is(
     where product_id = '00000000-0000-0000-0000-000000008711'
   ),
   0,
-  'trimmed-empty notes delete the row'
+  'newline and tab-only notes delete the row'
 );
 
 select ok(

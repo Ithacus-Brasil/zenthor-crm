@@ -2,7 +2,9 @@ create table public.product_seller_notes (
   product_id uuid primary key
     references public.products (id) on delete cascade,
   notes text not null check (
-    pg_catalog.char_length(pg_catalog.btrim(notes)) between 1 and 1500
+    pg_catalog.char_length(
+      pg_catalog.btrim(notes, E' \t\r\n')
+    ) between 1 and 1500
   ),
   updated_by uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default pg_catalog.now(),
@@ -88,6 +90,8 @@ begin
         message = 'Product seller notes are limited to 1500 characters';
     end if;
 
+    note_text := pg_catalog.btrim(note_text, E' \t\r\n');
+
     if not exists (
       select 1
       from public.products as product
@@ -98,7 +102,7 @@ begin
         message = 'Unknown product';
     end if;
 
-    if pg_catalog.btrim(note_text) = '' then
+    if note_text = '' then
       delete from public.product_seller_notes
       where product_id = note_product_id;
     else
