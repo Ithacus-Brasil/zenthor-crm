@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { handoffClosingMessage } from '../src/handoff.js';
 
 describe('handoffClosingMessage', () => {
+  it.each([
+    'financing',
+    'wrong_number',
+    'spam',
+    'no_interest',
+    'just_curious',
+  ] as const)('keeps disqualified handoffs silent for %s', (reason) => {
+    expect(handoffClosingMessage(reason, true)).toBeNull();
+    expect(handoffClosingMessage(reason, false)).toBeNull();
+  });
+
   it.each(['price_question', 'human_request'] as const)(
     'uses an announced closing for %s',
     (reason) => {

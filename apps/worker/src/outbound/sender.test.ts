@@ -215,4 +215,187 @@ describe('OutboundSender scheduled visit protection', () => {
       ),
     ).toBe(false);
   });
+
+  it('fails queued automation messages for disqualified contacts', async () => {
+    const message = {
+      id: 'f7300000-0000-4000-8000-000000000302',
+      conversation_id: 'f7320000-0000-4000-8000-000000000302',
+      sender_kind: 'automation',
+      type: 'text',
+      body: 'Scheduled message',
+      caption: null,
+      location: null,
+      media_path: null,
+      source_media_id: null,
+      saved_file_id: null,
+      media_file_name: null,
+      media_mime: null,
+      media_size: null,
+      media_duration_s: null,
+      quoted_message_id: null,
+      attempts: 1,
+      provider_message_id: '3EB0M5',
+    };
+    const listener = Object.assign(new EventEmitter(), {
+      query: vi.fn(async () => ({ rows: [] })),
+      release: vi.fn(),
+    });
+    let claimed = false;
+    const queries: Array<{ query: string; values?: unknown[] }> = [];
+    const pool = {
+      connect: vi.fn(async () => listener as unknown as PoolClient),
+      query: vi.fn(async (query: string, values?: unknown[]) => {
+        queries.push({ query, values });
+        if (query.includes('requeue_stale_sending')) {
+          return { rows: [{ requeued: 0 }] };
+        }
+        if (query.includes('claim_outbound_messages')) {
+          if (claimed) return { rows: [] };
+          claimed = true;
+          return { rows: [message] };
+        }
+        if (query.includes('from public.scheduled_messages as scheduled')) {
+          return {
+            rows: [
+              {
+                scheduled_message_id: 'f7310000-0000-4000-8000-000000000302',
+                code: 'M5',
+                visit_status: null,
+                starts_at: null,
+                stage_system_kind: 'disqualified',
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+    const provider = new FakeChannelProvider();
+    const sender = new OutboundSender({
+      pool,
+      channelId: 'f7300000-0000-4000-8000-000000000001',
+      provider,
+      logger: pino({ enabled: false }),
+      isConnected: () => true,
+      onFatal: async () => undefined,
+      pollIntervalMs: 60_000,
+      staleSweepIntervalMs: 60_000,
+    });
+
+    await sender.start();
+    await sender.stop();
+
+    expect(provider.sentMessages).toHaveLength(0);
+    expect(
+      queries.some(
+        ({ query, values }) =>
+          query.includes('public.fail_outbound') &&
+          values?.[1] === 'disqualified_stage',
+      ),
+    ).toBe(true);
+    expect(
+      queries.some(
+        ({ query, values }) =>
+          query.includes('update public.scheduled_messages') &&
+          query.includes("'skipped'::public.scheduled_message_status") &&
+          values?.[0] === 'f7310000-0000-4000-8000-000000000302',
+      ),
+    ).toBe(true);
+    expect(
+      queries.some(({ query }) =>
+        query.includes('from public.messages as message'),
+      ),
+    ).toBe(false);
+  });
+
+  it('fails queued AI messages for disqualified contacts before sending', async () => {
+    const message = {
+      id: 'f7300000-0000-4000-8000-000000000303',
+      conversation_id: 'f7320000-0000-4000-8000-000000000303',
+      sender_kind: 'ai',
+      type: 'text',
+      body: 'AI reply',
+      caption: null,
+      location: null,
+      media_path: null,
+      source_media_id: null,
+      saved_file_id: null,
+      media_file_name: null,
+      media_mime: null,
+      media_size: null,
+      media_duration_s: null,
+      quoted_message_id: null,
+      attempts: 1,
+      provider_message_id: 'test-message',
+    };
+    const listener = Object.assign(new EventEmitter(), {
+      query: vi.fn(async () => ({ rows: [] })),
+      release: vi.fn(),
+    });
+    let claimed = false;
+    const queries: Array<{ query: string; values?: unknown[] }> = [];
+    const pool = {
+      connect: vi.fn(async () => listener as unknown as PoolClient),
+      query: vi.fn(async (query: string, values?: unknown[]) => {
+        queries.push({ query, values });
+        if (query.includes('requeue_stale_sending')) {
+          return { rows: [{ requeued: 0 }] };
+        }
+        if (query.includes('claim_outbound_messages')) {
+          if (claimed) return { rows: [] };
+          claimed = true;
+          return { rows: [message] };
+        }
+        if (query.includes('from public.messages as message')) {
+          return {
+            rows: [
+              {
+                contact_id: 'f7330000-0000-4000-8000-000000000303',
+                wa_jid: '00000000000@s.whatsapp.net',
+                phone_e164: null,
+                opt_out: false,
+                is_demo: false,
+                quoted_provider_message_id: null,
+                quoted_direction: null,
+                quoted_body: null,
+                quoted_caption: null,
+                source_media_storage_path: null,
+                source_media_mime: null,
+                saved_file_storage_path: null,
+                saved_file_mime: null,
+                saved_file_name: null,
+              },
+            ],
+          };
+        }
+        if (query.includes('as disqualified')) {
+          return { rows: [{ disqualified: true }] };
+        }
+        return { rows: [] };
+      }),
+    } as unknown as Pool;
+    const provider = new FakeChannelProvider();
+    const sender = new OutboundSender({
+      pool,
+      channelId: 'f7300000-0000-4000-8000-000000000001',
+      provider,
+      logger: pino({ enabled: false }),
+      isConnected: () => true,
+      onFatal: async () => undefined,
+      pollIntervalMs: 60_000,
+      staleSweepIntervalMs: 60_000,
+    });
+
+    await sender.start();
+    await sender.stop();
+
+    expect(provider.sentMessages).toHaveLength(0);
+    expect(
+      queries.some(
+        ({ query, values }) =>
+          query.includes('public.fail_outbound') &&
+          values?.[1] === 'disqualified_stage',
+      ),
+    ).toBe(true);
+  });
 });

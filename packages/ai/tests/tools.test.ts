@@ -206,6 +206,26 @@ describe('AI tools', () => {
     expect(environment.recordLineup).not.toHaveBeenCalled();
   });
 
+  it('accepts the new disqualification reasons in handoff tool calls', async () => {
+    const result = await executeToolCall(
+      toolCall('handoff', {
+        reason: 'wrong_number',
+        qualification_complete: false,
+        question: null,
+      }),
+      makeEnvironment(),
+      makeConfig(),
+      [PRODUCT],
+    );
+
+    expect(result.handoff).toEqual({
+      reason: 'wrong_number',
+      qualificationComplete: false,
+      question: null,
+      source: 'tool',
+    });
+  });
+
   it('allows visits for configured cities and hands off after scheduling', async () => {
     const environment = makeEnvironment();
     const result = await executeToolCall(
@@ -465,6 +485,10 @@ describe('AI tools', () => {
             'human_request',
             'negotiation',
             'financing',
+            'wrong_number',
+            'spam',
+            'no_interest',
+            'just_curious',
             'resale',
             'cannot_answer',
             'other_city',

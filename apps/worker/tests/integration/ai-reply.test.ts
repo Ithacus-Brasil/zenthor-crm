@@ -1621,6 +1621,71 @@ describe('ai.reply worker integration', () => {
     expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
   });
 
+  it('hands off a disqualified reason without queuing a closing message', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Este número não era para a loja.',
+    });
+    const runAt = new Date('2026-12-14T13:00:00.000Z');
+    const provider = scriptedProvider(
+      toolResult('handoff', {
+        reason: 'wrong_number',
+        qualification_complete: false,
+        question: null,
+      }),
+      finalResult([]),
+    );
+
+    await invokeReply(
+      createAiReplyHandler({
+        createProvider: () => provider,
+        now: () => runAt,
+      }),
+      makeJob(conversation.conversationId, messageId),
+    );
+
+    const { rows } = await pool.query<{
+      ai_paused: boolean;
+      handoff_alert_at: Date | null;
+      handoff_reason: string | null;
+      system_kind: string | null;
+    }>(
+      `select conversation.ai_paused, contact.handoff_alert_at,
+              contact.handoff_reason, stage.system_kind
+       from public.conversations as conversation
+       join public.contacts as contact on contact.id = conversation.contact_id
+       left join public.pipeline_stages as stage on stage.id = contact.stage_id
+       where conversation.id = $1`,
+      [conversation.conversationId],
+    );
+    expect(rows[0]).toEqual({
+      ai_paused: true,
+      handoff_alert_at: null,
+      handoff_reason: 'wrong_number',
+      system_kind: 'disqualified',
+    });
+
+    const { rows: aiMessages } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(aiMessages[0]?.count).toBe(0);
+
+    const { rows: reviewTasks } = await pool.query<{ id: string }>(
+      `select id
+       from public.tasks
+       where contact_id = $1
+         and title = 'Revisar contato desqualificado'`,
+      [conversation.contactId],
+    );
+    expect(reviewTasks).toHaveLength(1);
+    taskIds.push(...reviewTasks.map(({ id }) => id));
+  });
+
   it('writes an AI draft to an unchanged open cadence task and records follow-up usage', async () => {
     const conversation = await createConversation();
     await createInboundMessage(conversation.conversationId, {

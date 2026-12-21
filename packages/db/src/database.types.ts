@@ -3307,7 +3307,8 @@ export type Database = {
         | 'visit_scheduled'
         | 'attended'
         | 'won'
-        | 'lost';
+        | 'lost'
+        | 'disqualified';
       stock_movement_reason: 'initial' | 'manual' | 'sale' | 'sale_reverted';
       task_origin:
         | 'manual'
@@ -3578,6 +3579,7 @@ export const Constants = {
         'attended',
         'won',
         'lost',
+        'disqualified',
       ],
       stock_movement_reason: ['initial', 'manual', 'sale', 'sale_reverted'],
       task_origin: [

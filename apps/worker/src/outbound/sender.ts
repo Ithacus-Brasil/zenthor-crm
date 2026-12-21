@@ -537,6 +537,30 @@ export class OutboundSender {
             if (!this.options.isConnected()) {
               throw new Error('WhatsApp is not connected.');
             }
+            if (
+              context &&
+              isPacedSender(message.sender_kind) &&
+              (await this.isContactDisqualified(context.contact_id))
+            ) {
+              await this.recordFailure(
+                message,
+                'disqualified_stage',
+                null,
+                'disqualified_stage',
+                new NonRetryableError('disqualified_stage'),
+              );
+              if (message.sender_kind === 'automation') {
+                await this.options.pool.query(
+                  `update public.scheduled_messages
+                   set status = 'skipped'::public.scheduled_message_status,
+                       skip_reason = 'disqualified_stage'
+                   where message_id = $1
+                     and status = 'sent'::public.scheduled_message_status`,
+                  [message.id],
+                );
+              }
+              return false;
+            }
             if (context && (await this.isContactOptedOut(context.contact_id))) {
               await this.recordFailure(
                 message,
@@ -623,21 +647,46 @@ export class OutboundSender {
       code: string;
       visit_status: string | null;
       starts_at: Date | string | null;
+      stage_system_kind: string | null;
     }>(
       `select
          scheduled.id as scheduled_message_id,
          scheduled.code::text as code,
          visit.status::text as visit_status,
-         visit.starts_at
+         visit.starts_at,
+         stage.system_kind::text as stage_system_kind
        from public.scheduled_messages as scheduled
        left join public.visits as visit
          on visit.id = scheduled.visit_id
+       left join public.contacts as contact
+         on contact.id = scheduled.contact_id
+       left join public.pipeline_stages as stage
+         on stage.id = contact.stage_id
        where scheduled.message_id = $1
        limit 1`,
       [message.id],
     );
     const scheduled = rows[0];
     if (!scheduled) return false;
+
+    if (scheduled.stage_system_kind === 'disqualified') {
+      await this.recordFailure(
+        message,
+        'disqualified_stage',
+        null,
+        'disqualified_stage',
+        new NonRetryableError('disqualified_stage'),
+      );
+      await this.options.pool.query(
+        `update public.scheduled_messages
+         set status = 'skipped'::public.scheduled_message_status,
+             skip_reason = 'disqualified_stage'
+         where id = $1
+           and message_id = $2`,
+        [scheduled.scheduled_message_id, message.id],
+      );
+      return true;
+    }
 
     if (scheduled.code === 'M6') {
       await this.recordFailure(
@@ -737,6 +786,23 @@ export class OutboundSender {
       [contactId],
     );
     return rows[0]?.opt_out === true;
+  }
+
+  private async isContactDisqualified(contactId: string): Promise<boolean> {
+    const { rows } = await this.options.pool.query<{
+      disqualified: boolean;
+    }>(
+      `select exists (
+         select 1
+         from public.contacts as contact
+         join public.pipeline_stages as stage
+           on stage.id = contact.stage_id
+         where contact.id = $1
+           and stage.system_kind = 'disqualified'::public.stage_system_kind
+       ) as disqualified`,
+      [contactId],
+    );
+    return rows[0]?.disqualified === true;
   }
 
   private async isSupersededAiMessage(
