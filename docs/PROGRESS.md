@@ -135,3 +135,5 @@ Complete AI qualification now advances eligible contacts to Qualificado, while q
 Admins can permanently delete contacts with APAGAR confirmation; unreverted sales restore stock, contact media is queued for purge, and usage-cost aggregates are retained without contact links.
 
 Seller-authored product differentiators are stored separately from catalog copies and supplied to the AI only for models in its available-inventory context.
+
+Admins can import uCars CSV contacts after WhatsApp history sync; matching handles Brazilian phone variants with or without the mobile ninth digit.

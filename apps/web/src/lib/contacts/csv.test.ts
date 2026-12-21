@@ -1,5 +1,112 @@
 import { describe, expect, it } from 'vitest';
-import { toCsv } from './csv';
+import {
+  buildContactImportPreview,
+  parseCsv,
+  suggestContactHeaderMapping,
+  toCsv,
+} from './csv';
+
+describe('parseCsv', () => {
+  it('detects semicolons and parses BOM, CRLF, escaped quotes, and newlines', () => {
+    const parsed = parseCsv(
+      '\uFEFFTelefone;Nome;Observações\r\n(11) 98765-4321;"Pessoa; Teste";"Linha 1\r\nLinha ""2"""\r\n',
+    );
+
+    expect(parsed.delimiter).toBe(';');
+    expect(parsed.headers).toEqual(['Telefone', 'Nome', 'Observações']);
+    expect(parsed.rows).toEqual([
+      ['(11) 98765-4321', 'Pessoa; Teste', 'Linha 1\r\nLinha "2"'],
+    ]);
+  });
+
+  it('detects commas without counting delimiters inside quoted headers or cells', () => {
+    const parsed = parseCsv(
+      '"WhatsApp, principal",Nome\r\n"+55 11 98765-4321","Contato, Teste"\n',
+    );
+
+    expect(parsed.delimiter).toBe(',');
+    expect(parsed.headers).toEqual(['WhatsApp, principal', 'Nome']);
+    expect(parsed.rows).toEqual([['+55 11 98765-4321', 'Contato, Teste']]);
+  });
+
+  it('rejects malformed quoted fields', () => {
+    expect(() =>
+      parseCsv('Nome;Telefone\r\n"Sem fechamento;+5511999999999'),
+    ).toThrow(SyntaxError);
+    expect(() =>
+      parseCsv('Nome;Telefone\r\nCampo"inválido;+5511999999999'),
+    ).toThrow(SyntaxError);
+  });
+});
+
+describe('contact import CSV mapping', () => {
+  it('suggests mappings for Portuguese uCars headers', () => {
+    expect(
+      suggestContactHeaderMapping([
+        'WhatsApp',
+        'Nome completo',
+        'Etapa',
+        'Responsável',
+        'Origem',
+        'Cidade',
+        'Modelo de interesse',
+        'Observações',
+        'Etiquetas',
+      ]),
+    ).toEqual({
+      phone: '0',
+      name: '1',
+      stage: '2',
+      seller: '3',
+      source: '4',
+      city: '5',
+      model: '6',
+      notes: '7',
+      tags: '8',
+    });
+  });
+
+  it('normalizes valid phones and excludes invalid rows from the payload', () => {
+    const mapping = suggestContactHeaderMapping([
+      'telefone',
+      'nome',
+      'etiquetas',
+    ]);
+    const preview = buildContactImportPreview(
+      [
+        ['(11) 99999-9999', 'Contato válido', 'Teste A; Teste B'],
+        ['telefone ausente', 'Contato inválido', ''],
+      ],
+      mapping,
+    );
+
+    expect(preview.rows).toEqual([
+      {
+        row: 2,
+        phone: '+5511999999999',
+        name: 'Contato válido',
+        tags: ['Teste A', 'Teste B'],
+      },
+    ]);
+    expect(preview.invalidPhoneRows).toEqual([3]);
+    expect(preview.previewRows).toEqual([
+      {
+        row: 2,
+        phoneIsValid: true,
+        fields: {
+          phone: '(11) 99999-9999',
+          name: 'Contato válido',
+          tags: 'Teste A; Teste B',
+        },
+      },
+      {
+        row: 3,
+        phoneIsValid: false,
+        fields: { phone: 'telefone ausente', name: 'Contato inválido' },
+      },
+    ]);
+  });
+});
 
 describe('toCsv', () => {
   it('uses a UTF-8 BOM, semicolons, and CRLF line endings', () => {

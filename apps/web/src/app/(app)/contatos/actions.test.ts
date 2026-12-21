@@ -4,6 +4,7 @@ import {
   anonymizeContactAction,
   createContactAction,
   deleteContactAction,
+  importContactsAction,
   updateContactAutomationsPausedAction,
   updateContactAction,
   updateContactStageAction,
@@ -385,5 +386,96 @@ describe('deleteContactAction', () => {
       ['/agenda'],
       ['/tarefas'],
     ]);
+  });
+});
+
+describe('importContactsAction', () => {
+  const validRow = {
+    row: 2,
+    phone: '+5511990000000',
+    tags: [],
+  };
+
+  it('checks the contacts.import permission before calling the RPC', async () => {
+    getCurrentUser.mockResolvedValue({ permissions: [] });
+
+    const result = await importContactsAction([validRow]);
+
+    expect(result).toEqual({
+      created: 0,
+      updated: 0,
+      errors: [],
+      error: ptBR.contacts.errors.permission,
+    });
+    expect(createClient).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('validates rows before contacting Supabase', async () => {
+    getCurrentUser.mockResolvedValue({
+      permissions: ['contacts.import'],
+    });
+
+    const result = await importContactsAction([
+      { ...validRow, phone: 'not-e164' },
+    ]);
+
+    expect(result).toEqual({
+      created: 0,
+      updated: 0,
+      errors: [],
+      error: ptBR.contacts.import.invalidData,
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('imports sequential chunks and aggregates their results', async () => {
+    getCurrentUser.mockResolvedValue({
+      permissions: ['contacts.import'],
+    });
+    let resolveFirstBatch!: (value: {
+      data: { created: number; updated: number; errors: never[] };
+      error: null;
+    }) => void;
+    const firstBatch = new Promise<{
+      data: { created: number; updated: number; errors: never[] };
+      error: null;
+    }>((resolve) => {
+      resolveFirstBatch = resolve;
+    });
+    rpc.mockReturnValueOnce(firstBatch).mockResolvedValueOnce({
+      data: {
+        created: 0,
+        updated: 1,
+        errors: [
+          { row: 501, field: 'stage', message: 'Etapa não encontrada.' },
+        ],
+      },
+      error: null,
+    });
+    const rows = Array.from({ length: 501 }, (_, index) => ({
+      ...validRow,
+      row: index + 2,
+    }));
+
+    const importPromise = importContactsAction(rows);
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    resolveFirstBatch({
+      data: { created: 500, updated: 0, errors: [] },
+      error: null,
+    });
+    const result = await importPromise;
+
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[0]?.[0]).toBe('import_contacts');
+    expect(rpc.mock.calls[0]?.[1]?.p_rows).toHaveLength(500);
+    expect(rpc.mock.calls[1]?.[0]).toBe('import_contacts');
+    expect(rpc.mock.calls[1]?.[1]?.p_rows).toHaveLength(1);
+    expect(result).toEqual({
+      created: 500,
+      updated: 1,
+      errors: [{ row: 501, field: 'stage', message: 'Etapa não encontrada.' }],
+    });
+    expect(revalidatePath.mock.calls).toEqual([['/contatos'], ['/pipeline']]);
   });
 });

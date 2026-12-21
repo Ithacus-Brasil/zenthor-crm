@@ -418,6 +418,13 @@ export default async function ContactsPage({
       <PageHeader
         actions={
           <>
+            {user.permissions.includes('contacts.import') ? (
+              <Button asChild variant="secondary">
+                <Link href="/contatos/importar">
+                  {ptBR.contacts.import.button}
+                </Link>
+              </Button>
+            ) : null}
             {user.permissions.includes('contacts.export') ? (
               <ExportCsvButton
                 disabledDescription={ptBR.contacts.exportEmptyTooltip}
