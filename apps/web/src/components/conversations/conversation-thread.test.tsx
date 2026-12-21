@@ -285,6 +285,26 @@ describe('ConversationThread disqualified banner', () => {
     ).toBeNull();
   });
 
+  it('keeps the banner but hides the farewell action for a task draft', () => {
+    renderThread([], undefined, undefined, {
+      conversation: conversationWithHandoffReason('wrong_number'),
+      taskDraft: {
+        id: 'task-1',
+        title: 'Enviar mensagem',
+        contactId: 'contact-1',
+        body: 'Texto da tarefa',
+        optedOut: false,
+      },
+    });
+
+    expect(
+      screen.getByText('Desqualificado pela IA: Número errado'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mensagem de despedida' }),
+    ).toBeNull();
+  });
+
   it.each([
     [
       'financing',
@@ -339,6 +359,20 @@ describe('ConversationThread assisted send', () => {
     sent: [],
     skipped: [],
   };
+
+  it('keeps the disqualified banner but hides farewell during an assisted run', () => {
+    renderThread([], undefined, undefined, {
+      conversation: conversationWithHandoffReason('wrong_number'),
+      assistedRun,
+    });
+
+    expect(
+      screen.getByText('Desqualificado pela IA: Número errado'),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mensagem de despedida' }),
+    ).toBeNull();
+  });
 
   it('prefills the current conversation without sending automatically', () => {
     const onSend = vi.fn().mockResolvedValue(true);

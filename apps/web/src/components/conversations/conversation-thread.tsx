@@ -1649,7 +1649,7 @@ export function ConversationThread({
             >
               {ptBR.conversations.disqualified.banner(disqualifiedReasonLabel)}
             </p>
-            {disqualifiedFarewellTemplate ? (
+            {disqualifiedFarewellTemplate && !taskDraft && !showAssistedRun ? (
               <Button
                 disabled={composerDisabled}
                 onClick={() =>
