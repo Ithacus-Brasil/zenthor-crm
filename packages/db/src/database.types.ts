@@ -2806,6 +2806,7 @@ export type Database = {
         Args: { p_from: string; p_include_demo?: boolean; p_to: string };
         Returns: Json;
       };
+      delete_contact: { Args: { p_contact_id: string }; Returns: Json };
       demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       edit_outbound_message: {
         Args: { p_body: string; p_message_id: string };

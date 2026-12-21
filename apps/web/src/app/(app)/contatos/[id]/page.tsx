@@ -68,6 +68,7 @@ export default async function ContactPage({
           availableTags={[]}
           canClaim={false}
           canAnonymize={false}
+          canDelete={false}
           canReassign={false}
           contact={contact}
           currentLostReason={null}
@@ -381,6 +382,7 @@ export default async function ContactPage({
           contact.assignee_user_id === null
         }
         canAnonymize={user.permissions.includes('contacts.anonymize')}
+        canDelete={user.permissions.includes('contacts.delete')}
         canReassign={user.permissions.includes('contacts.reassign')}
         contact={contact}
         currentLostReason={

@@ -45,6 +45,7 @@ import { ContactNextVisitCard } from '@/components/visits/contact-next-visit-car
 import { ContactTasksCard } from '@/components/tasks/contact-tasks-card';
 import { AutomationsPauseControl } from '@/components/contacts/automations-pause-control';
 import { AnonymizeContactDialog } from '@/components/contacts/anonymize-contact-dialog';
+import { DeleteContactDialog } from '@/components/contacts/delete-contact-dialog';
 import {
   ContactAssigneeControl,
   ContactNoteForm,
@@ -145,6 +146,7 @@ type ContactRecordProps = {
   canReassign: boolean;
   canClaim: boolean;
   canAnonymize: boolean;
+  canDelete: boolean;
   updateAction: ContactFormAction;
   loadError: boolean;
   showTagsNotice: boolean;
@@ -829,6 +831,7 @@ export function ContactRecord({
   canReassign,
   canClaim,
   canAnonymize,
+  canDelete,
   updateAction,
   loadError,
   showTagsNotice,
@@ -838,6 +841,7 @@ export function ContactRecord({
   const [lostOpen, setLostOpen] = useState(false);
   const [wonOpen, setWonOpen] = useState(false);
   const [anonymizeOpen, setAnonymizeOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [stagePending, startStageTransition] = useTransition();
   // Leaving the lost stage clears the lost reason, comment, expected price and
   // back-in-stock alert, so a lost contact is only moved after confirming.
@@ -1039,7 +1043,7 @@ export function ContactRecord({
   }
 
   const canRemoveFromPipeline = contact.stage_id !== null && !isWon;
-  const hasMoreActions = canRemoveFromPipeline || canAnonymize;
+  const hasMoreActions = canRemoveFromPipeline || canAnonymize || canDelete;
 
   return (
     <div className="mx-auto max-w-contact-record space-y-4">
@@ -1137,6 +1141,14 @@ export function ContactRecord({
                   onClick={() => setAnonymizeOpen(true)}
                 >
                   {ptBR.contacts.anonymize.button}
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <DropdownMenuItem
+                  destructive
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  {ptBR.contacts.delete.button}
                 </DropdownMenuItem>
               ) : null}
             </DropdownMenu>
@@ -1402,6 +1414,13 @@ export function ContactRecord({
           contactId={contact.id}
           onOpenChange={setAnonymizeOpen}
           open={anonymizeOpen}
+        />
+      ) : null}
+      {canDelete ? (
+        <DeleteContactDialog
+          contactId={contact.id}
+          onOpenChange={setDeleteOpen}
+          open={deleteOpen}
         />
       ) : null}
       {wonOpen ? (

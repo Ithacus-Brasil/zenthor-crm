@@ -3,6 +3,7 @@ import { ptBR } from '@/lib/i18n/pt-BR';
 import {
   anonymizeContactAction,
   createContactAction,
+  deleteContactAction,
   updateContactAutomationsPausedAction,
   updateContactAction,
   updateContactStageAction,
@@ -342,4 +343,47 @@ describe('updateContactStageAction', () => {
       });
     },
   );
+});
+
+describe('deleteContactAction', () => {
+  const contactId = '11111111-1111-4111-8111-111111111111';
+
+  it('requires the APAGAR confirmation before contacting the server', async () => {
+    const result = await deleteContactAction(contactId, 'ANONIMIZAR');
+
+    expect(result).toEqual({
+      error: ptBR.contacts.delete.confirmationError,
+    });
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects callers without the delete permission', async () => {
+    getCurrentUser.mockResolvedValue({ permissions: [] });
+
+    const result = await deleteContactAction(contactId, 'APAGAR');
+
+    expect(result).toEqual({ error: ptBR.contacts.errors.permission });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('calls the RPC and revalidates affected pages on success', async () => {
+    getCurrentUser.mockResolvedValue({
+      permissions: ['contacts.delete'],
+    });
+
+    const result = await deleteContactAction(contactId, ' apagar ');
+
+    expect(result).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith('delete_contact', {
+      p_contact_id: contactId,
+    });
+    expect(revalidatePath.mock.calls).toEqual([
+      ['/contatos'],
+      ['/conversas'],
+      ['/pipeline'],
+      ['/agenda'],
+      ['/tarefas'],
+    ]);
+  });
 });

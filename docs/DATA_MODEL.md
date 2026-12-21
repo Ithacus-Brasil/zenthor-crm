@@ -147,7 +147,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 
 | Table group | SELECT | INSERT / UPDATE / DELETE |
 |---|---|---|
-| `contacts` | active role and (`contacts.view_all` or assigned to `auth.uid()` or unassigned) | insert: any active user (sellers' new contacts default to themselves); update: same visibility expression; changing assignment requires `contacts.reassign`, except claiming an unassigned contact; no direct authenticated delete (`contacts.anonymize` is admin-only; LGPD requests use `anonymize_contact`). |
+| `contacts` | active role and (`contacts.view_all` or assigned to `auth.uid()` or unassigned) | insert: any active user (sellers' new contacts default to themselves); update: same visibility expression; changing assignment requires `contacts.reassign`, except claiming an unassigned contact; no direct authenticated delete (`anonymize_contact` and `delete_contact` are admin-only RPCs). |
 | `conversations` | `can_see_contact(contact_id)` | Insert requires a visible contact; update also requires visibility and is column-limited to `inbox`, `ai_paused`, and `unread_count`. |
 | `messages` | `can_see_conversation(conversation_id)` → parent contact visibility | Insert only `direction='out'`, `sender_kind='user'`, `sender_user_id = auth.uid()`, `status='queued'`, no provider id, zero attempts, and a visible conversation. Column-level insert grants exclude provider/status-processing fields; no authenticated update/delete. |
 | `contact_tags`, `activities`, `visits`, `sales`, `scheduled_messages`, `cadence_runs` | via parent contact: `can_see_contact(contact_id)` | `visits` and `scheduled_messages` have no authenticated writes; visit lifecycle writes use RPCs. Existing insert/update rules for other listed tables remain unchanged. `activities` insert-only (no update/delete). |
@@ -171,6 +171,8 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `round_robin_state` | none | service role only |
 | `saved_lists` | `owner_id = auth.uid() OR shared` | owner |
 | `notifications` | `user_id = auth.uid()` | select own; update own (`read_at`) only; no authenticated insert/delete |
+
+`delete_contact(uuid)` requires `contacts.delete`. It reverts unreverted sales through the existing sale-revert trigger, deletes tasks and AI turn content, removes the contact and its conversations, and queues collected message media for purge. Usage-cost events remain with their conversation and turn links cleared; existing contact and sale audit rows are removed, leaving one minimal contact deletion row.
 
 Dashboard (DASH-10): metrics are SQL functions `security invoker`, so a seller automatically only aggregates rows they can see; additionally, seller-scoped functions filter to `seller_id = auth.uid()` when the caller lacks `dashboard.view_all`.
 
