@@ -2,6 +2,7 @@ import { Children, isValidElement } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExportCsvButton } from '@/components/contacts/export-csv-button';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/app/page-header';
 import ContactsPage from './page';
 
@@ -52,22 +53,26 @@ beforeEach(() => {
   });
 });
 
+async function getHeaderActions() {
+  const page = await ContactsPage({
+    searchParams: Promise.resolve({}),
+  });
+  const header = Children.toArray(page.props.children).find(
+    (child) => isValidElement(child) && child.type === PageHeader,
+  );
+
+  if (!isValidElement(header)) throw new Error('PageHeader was not rendered');
+  const actionsElement = (header.props as ComponentProps<typeof PageHeader>)
+    .actions;
+  const actionChildren = isValidElement(actionsElement)
+    ? (actionsElement.props as { children?: ReactNode }).children
+    : actionsElement;
+  return Children.toArray(actionChildren);
+}
+
 describe('ContactsPage CSV export', () => {
   it('passes the filtered contact count to the disabled export control', async () => {
-    const page = await ContactsPage({
-      searchParams: Promise.resolve({}),
-    });
-    const header = Children.toArray(page.props.children).find(
-      (child) => isValidElement(child) && child.type === PageHeader,
-    );
-
-    if (!isValidElement(header)) throw new Error('PageHeader was not rendered');
-    const actionsElement = (header.props as ComponentProps<typeof PageHeader>)
-      .actions;
-    const actionChildren = isValidElement(actionsElement)
-      ? (actionsElement.props as { children?: ReactNode }).children
-      : actionsElement;
-    const actions = Children.toArray(actionChildren);
+    const actions = await getHeaderActions();
     const exportButton = actions.find(
       (child) => isValidElement(child) && child.type === ExportCsvButton,
     );
@@ -82,5 +87,43 @@ describe('ContactsPage CSV export', () => {
     expect(exportButtonProps.disabledDescription).toBe(
       'Nenhum contato para exportar.',
     );
+  });
+
+  it('shows the import button only when the user has contacts.import', async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      fullName: 'Admin Fixture',
+      id: 'admin-1',
+      permissions: ['contacts.export', 'contacts.import'],
+      roleKey: 'admin',
+    });
+    const adminActions = await getHeaderActions();
+    const importAction = adminActions.find((child) => {
+      if (!isValidElement(child) || child.type !== Button) return false;
+      const link = (child.props as { children?: unknown }).children;
+      return (
+        isValidElement(link) &&
+        (link.props as { href?: string }).href === '/contatos/importar'
+      );
+    });
+
+    expect(importAction).toBeTruthy();
+
+    mocks.getCurrentUser.mockResolvedValue({
+      fullName: 'Seller Fixture',
+      id: 'seller-1',
+      permissions: ['contacts.export'],
+      roleKey: 'seller',
+    });
+    const sellerActions = await getHeaderActions();
+    const sellerImportAction = sellerActions.find((child) => {
+      if (!isValidElement(child) || child.type !== Button) return false;
+      const link = (child.props as { children?: unknown }).children;
+      return (
+        isValidElement(link) &&
+        (link.props as { href?: string }).href === '/contatos/importar'
+      );
+    });
+
+    expect(sellerImportAction).toBeUndefined();
   });
 });
