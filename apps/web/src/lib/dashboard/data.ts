@@ -40,6 +40,10 @@ export const dashboardMetricsSchema = z.object({
     count: countSchema,
     previous_count: countSchema,
   }),
+  qualification: z.object({
+    leads: countSchema,
+    qualified: countSchema,
+  }),
   leads_by_source: z.array(
     z.object({
       source_type: z.enum(['seeds', 'nets', 'spears']).nullable(),
@@ -51,6 +55,11 @@ export const dashboardMetricsSchema = z.object({
   first_response: z.object({
     count: countSchema,
     median_seconds: nullableNumberSchema,
+    avg_seconds: nullableNumberSchema,
+  }),
+  qualified_response: z.object({
+    answered: countSchema,
+    pending: countSchema,
     avg_seconds: nullableNumberSchema,
   }),
   funnel: z.object({
@@ -105,6 +114,9 @@ export const dashboardMetricsSchema = z.object({
       name: z.string(),
       leads: countSchema,
       qualified: countSchema,
+      reached_qualified: countSchema,
+      response_avg_seconds: nullableNumberSchema,
+      response_answered: countSchema,
       active_conversations: countSchema,
       visits: countSchema,
       sales: countSchema,

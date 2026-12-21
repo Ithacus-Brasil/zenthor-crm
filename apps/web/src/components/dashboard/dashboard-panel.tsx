@@ -397,6 +397,11 @@ function SellersCard({
       key: seller.user_id,
       leads: formatCount(seller.leads),
       name: seller.name,
+      reachedQualified: percent(seller.reached_qualified, seller.leads),
+      response:
+        seller.response_avg_seconds === null
+          ? ptBR.dashboard.notAvailable
+          : formatDuration(seller.response_avg_seconds),
       sales: formatCount(seller.sales),
       visits: formatCount(seller.visits),
     })),
@@ -407,6 +412,8 @@ function SellersCard({
             key: 'ai',
             leads: formatCount(data.metrics.ai.handled),
             name: ptBR.dashboard.sellers.ai,
+            reachedQualified: ptBR.dashboard.notAvailable,
+            response: ptBR.dashboard.notAvailable,
             sales: ptBR.dashboard.notAvailable,
             visits: formatCount(data.metrics.ai.visits),
           },
@@ -424,11 +431,13 @@ function SellersCard({
         <div className="mt-2.5 overflow-x-auto">
           <table className="w-full min-w-dashboard-table table-fixed border-collapse text-left text-size-label text-marinho">
             <colgroup>
-              <col className="w-3/10" />
-              <col className="w-1/9" />
-              <col className="w-1/9" />
-              <col className="w-1/9" />
+              <col className="w-1/4" />
+              <col className="w-1/12" />
+              <col className="w-1/12" />
               <col className="w-1/6" />
+              <col className="w-1/12" />
+              <col className="w-1/12" />
+              <col className="w-1/8" />
               <col />
             </colgroup>
             <thead>
@@ -441,6 +450,18 @@ function SellersCard({
                   scope="col"
                 >
                   {ptBR.dashboard.sellers.columns.leads}
+                </th>
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
+                  {ptBR.dashboard.sellers.columns.qualification}
+                </th>
+                <th
+                  className={`${numberCellClassName} font-medium`}
+                  scope="col"
+                >
+                  {ptBR.dashboard.sellers.columns.responseTime}
                 </th>
                 <th
                   className={`${numberCellClassName} font-medium`}
@@ -468,6 +489,10 @@ function SellersCard({
                 <tr className="border-t border-fio" key={row.key}>
                   <td className="py-2.5 pr-3 font-medium">{row.name}</td>
                   <td className={numberCellClassName}>{row.leads}</td>
+                  <td className={numberCellClassName}>
+                    {row.reachedQualified}
+                  </td>
+                  <td className={numberCellClassName}>{row.response}</td>
                   <td className={numberCellClassName}>{row.visits}</td>
                   <td className={numberCellClassName}>{row.sales}</td>
                   <td className={numberCellClassName}>{row.conversion}</td>
@@ -806,7 +831,7 @@ export function DashboardPanel({
 
       <section
         aria-label={ptBR.dashboard.kpis.sectionLabel}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         <KpiCard
           className="min-h-dashboard-kpi-card"
@@ -852,6 +877,31 @@ export function DashboardPanel({
             data.metrics.visit_to_sale.won,
             data.metrics.visit_to_sale.attended,
           )}
+        />
+        <KpiCard
+          className="min-h-dashboard-kpi-card"
+          comparison={ptBR.dashboard.kpis.qualificationComparison(
+            formatCount(data.metrics.qualification.qualified),
+            formatCount(data.metrics.qualification.leads),
+          )}
+          label={ptBR.dashboard.kpis.qualification}
+          value={percent(
+            data.metrics.qualification.qualified,
+            data.metrics.qualification.leads,
+          )}
+        />
+        <KpiCard
+          className="min-h-dashboard-kpi-card"
+          comparison={ptBR.dashboard.kpis.responseTimeComparison(
+            formatCount(data.metrics.qualified_response.answered),
+            formatCount(data.metrics.qualified_response.pending),
+          )}
+          label={ptBR.dashboard.kpis.responseTime}
+          value={
+            data.metrics.qualified_response.avg_seconds === null
+              ? ptBR.dashboard.notAvailable
+              : formatDuration(data.metrics.qualified_response.avg_seconds)
+          }
         />
       </section>
 

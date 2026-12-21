@@ -22,8 +22,10 @@ function dashboardMetrics(
     range: { from, to },
     scoped: false,
     leads: { count: leadsCount, previous_count: 99 },
+    qualification: { leads: leadsCount, qualified: 0 },
     leads_by_source: [],
     first_response: { count: 0, median_seconds: null, avg_seconds: null },
+    qualified_response: { answered: 0, pending: 0, avg_seconds: null },
     funnel: {
       leads: leadsCount,
       qualified: 0,
