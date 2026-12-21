@@ -6,12 +6,15 @@ import type {
   HistoryMessage,
   ReplySlots,
 } from './config-snapshot.js';
+import type { AgentVersion } from './config.js';
 import { AiNotAllowedError } from './guarded-llm.js';
 import type { CallContext, GuardedLlm } from './guarded-llm.js';
 import type { ChatMessage, ChatResult, TokenUsage } from './provider.js';
 import {
   AGENT_RESPONSE_SCHEMA,
+  AGENT_RESPONSE_SCHEMA_V2,
   AGENT_RESPONSE_ZOD_SCHEMA,
+  AGENT_RESPONSE_ZOD_SCHEMA_V2,
   executeToolCall,
   TOOL_DEFINITIONS,
 } from './tools.js';
@@ -20,6 +23,7 @@ import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
 import { buildSystemPrompt } from './prompt.js';
+import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
@@ -27,6 +31,9 @@ import {
   type ReplyViolationCode,
 } from './post-process.js';
 import { applySlots } from './slots.js';
+import type { AgentPlan } from './tools.js';
+import { computeConversationState } from './state.js';
+import type { PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
 
@@ -39,6 +46,8 @@ export type RecordedToolCall = {
 export type TurnResult = {
   messages: string[];
   notes: string[];
+  plan: AgentPlan | null;
+  agentVersion: AgentVersion;
   toolCalls: RecordedToolCall[];
   handoff: HandoffRequest | null;
   qualificationComplete: boolean;
@@ -65,6 +74,8 @@ export type RunAgentTurnInput = {
   config: AgentConfig;
   contact: ContactSnapshot;
   history: HistoryMessage[];
+  previousTurns: PreviousTurn[];
+  agentVersion: AgentVersion;
   env: AgentEnvironment;
   now: Date;
 };
@@ -87,7 +98,15 @@ function addUsage(target: TokenUsage, source: TokenUsage): void {
   target.outputTokens += source.outputTokens;
 }
 
-function responseData(content: string | null) {
+function responseData(
+  content: string | null,
+  agentVersion: AgentVersion,
+): {
+  messages: string[];
+  notes: string[];
+  plan: AgentPlan | null;
+  slots: ReplySlots;
+} | null {
   if (content === null) return null;
   let value: unknown;
   try {
@@ -95,8 +114,21 @@ function responseData(content: string | null) {
   } catch {
     return null;
   }
+
+  if (agentVersion === 'v2') {
+    const parsed = AGENT_RESPONSE_ZOD_SCHEMA_V2.safeParse(value);
+    return parsed.success
+      ? {
+          messages: parsed.data.messages,
+          notes: parsed.data.plan.why ? [parsed.data.plan.why] : [],
+          plan: parsed.data.plan,
+          slots: parsed.data.slots,
+        }
+      : null;
+  }
+
   const parsed = AGENT_RESPONSE_ZOD_SCHEMA.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  return parsed.success ? { ...parsed.data, plan: null } : null;
 }
 
 function buildTurnResult(
@@ -117,10 +149,14 @@ function buildTurnResult(
   contact: ContactSnapshot,
   qualificationComplete: boolean,
   violations: TurnResult['violations'],
+  plan: AgentPlan | null,
+  agentVersion: AgentVersion,
 ): TurnResult {
   return {
     messages,
     notes,
+    plan,
+    agentVersion,
     toolCalls,
     handoff,
     qualificationComplete,
@@ -145,6 +181,47 @@ function isQualificationComplete(contact: ContactSnapshot): boolean {
     contact.city !== null &&
     contact.modelInterest !== null
   );
+}
+
+function isQualificationCompleteV2(
+  contact: ContactSnapshot,
+  cityAsked: number,
+): boolean {
+  return (
+    contact.name !== null &&
+    contact.modelInterest !== null &&
+    (contact.city !== null || cityAsked >= 2)
+  );
+}
+
+function systemPromptForTurn({
+  agentVersion,
+  config,
+  inventory,
+  contact,
+  history,
+  previousTurns,
+  now,
+}: {
+  agentVersion: AgentVersion;
+  config: AgentConfig;
+  inventory: Awaited<ReturnType<AgentEnvironment['getInventory']>>;
+  contact: ContactSnapshot;
+  history: HistoryMessage[];
+  previousTurns: PreviousTurn[];
+  now: Date;
+}): string {
+  if (agentVersion === 'v2') {
+    const state = computeConversationState({
+      history,
+      previousTurns,
+      contact,
+      inventory,
+    });
+    return buildSystemPromptV2(config, inventory, contact, state, now);
+  }
+
+  return buildSystemPrompt(config, inventory, contact, now);
 }
 
 function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
@@ -233,12 +310,22 @@ export async function runAgentTurn({
   config,
   contact: initialContact,
   history,
+  previousTurns,
+  agentVersion,
   env,
   now,
 }: RunAgentTurnInput): Promise<TurnResult> {
   let inventory = await env.getInventory();
   let contact = initialContact;
-  let systemPrompt = buildSystemPrompt(config, inventory, contact, now);
+  let systemPrompt = systemPromptForTurn({
+    agentVersion,
+    config,
+    inventory,
+    contact,
+    history,
+    previousTurns,
+    now,
+  });
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
     ...buildConversationMessages(history),
@@ -258,6 +345,8 @@ export async function runAgentTurn({
   let slots: ReplySlots | null = null;
   let invalidReplyFallback = false;
   let priceFallback = false;
+  let priceFallbackMessage = false;
+  let finalPlan: AgentPlan | null = null;
   const violations: TurnResult['violations'] = [];
   const customerTexts = history.flatMap((message) =>
     message.direction === 'in'
@@ -280,7 +369,10 @@ export async function runAgentTurn({
         toolChoice: isLastRound ? 'none' : 'auto',
         responseSchema: {
           name: 'agent_response',
-          schema: AGENT_RESPONSE_SCHEMA,
+          schema:
+            agentVersion === 'v2'
+              ? AGENT_RESPONSE_SCHEMA_V2
+              : AGENT_RESPONSE_SCHEMA,
         },
       });
     } catch (caught) {
@@ -326,12 +418,20 @@ export async function runAgentTurn({
           content: JSON.stringify(execution.result),
         });
       }
-      systemPrompt = buildSystemPrompt(config, inventory, contact, now);
+      systemPrompt = systemPromptForTurn({
+        agentVersion,
+        config,
+        inventory,
+        contact,
+        history,
+        previousTurns,
+        now,
+      });
       messages[0] = { role: 'system', content: systemPrompt };
       continue;
     }
 
-    const decoded = responseData(result.content);
+    const decoded = responseData(result.content, agentVersion);
     if (decoded === null) {
       if (!invalidOutputRetried) {
         if (isLastRound) {
@@ -349,10 +449,14 @@ export async function runAgentTurn({
       break;
     }
     finalMessages = decoded.messages;
-    finalNotes = decoded.notes
-      .slice(0, 3)
-      .map((note) => note.trim().slice(0, 120).trim())
-      .filter(Boolean);
+    finalNotes =
+      agentVersion === 'v2'
+        ? decoded.notes
+        : decoded.notes
+            .slice(0, 3)
+            .map((note) => note.trim().slice(0, 120).trim())
+            .filter(Boolean);
+    finalPlan = decoded.plan;
     slots = decoded.slots;
 
     const slotName = decoded.slots.name;
@@ -428,10 +532,39 @@ export async function runAgentTurn({
     recordedToolCalls.push({ name: 'slots', arguments: slots, result });
   }
 
-  const contactQualified = isQualificationComplete(contact);
+  if (
+    agentVersion === 'v2' &&
+    priceFallback &&
+    (contact.name === null || contact.modelInterest === null)
+  ) {
+    finalMessages = [
+      contact.modelInterest !== null
+        ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
+        : 'O valor depende do modelo e da cor. Qual modelo você viu?',
+    ];
+    handoff = null;
+    priceFallback = false;
+    priceFallbackMessage = true;
+  }
+
+  const finalState =
+    agentVersion === 'v2'
+      ? computeConversationState({
+          history,
+          previousTurns,
+          contact,
+          inventory,
+        })
+      : null;
+  const contactQualified =
+    agentVersion === 'v2'
+      ? isQualificationCompleteV2(contact, finalState!.city.asked)
+      : isQualificationComplete(contact);
   const qualificationComplete = error === null && contactQualified;
 
-  if (invalidReplyFallback) {
+  if (priceFallbackMessage) {
+    handoff = null;
+  } else if (invalidReplyFallback) {
     handoff = {
       reason: 'cannot_answer',
       qualificationComplete: contactQualified,
@@ -459,6 +592,14 @@ export async function runAgentTurn({
   }
 
   if (
+    agentVersion === 'v2' &&
+    handoff?.reason === 'price_question' &&
+    (contact.name === null || contact.modelInterest === null)
+  ) {
+    handoff = null;
+  }
+
+  if (
     !handoff &&
     config.settings.handoff_on_qualified &&
     qualificationComplete
@@ -479,14 +620,22 @@ export async function runAgentTurn({
   if (handoff) {
     handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
     if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
+    else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
+      finalMessages = finalMessages.filter(
+        (message) => !message.trim().includes('?'),
+      );
+    }
     const closingMessage = handoffClosingMessage(
       handoff.reason,
       storeIsOpen(config, now),
     );
     if (closingMessage !== null) {
-      handoffClosingMessageIndex = finalMessages.at(-1)?.trim().endsWith('?')
-        ? finalMessages.length - 1
-        : finalMessages.length;
+      handoffClosingMessageIndex =
+        agentVersion === 'v2' && handoff.reason !== 'workshop'
+          ? finalMessages.length
+          : finalMessages.at(-1)?.trim().endsWith('?')
+            ? finalMessages.length - 1
+            : finalMessages.length;
       finalMessages.splice(handoffClosingMessageIndex, 0, closingMessage);
     }
   }
@@ -509,5 +658,7 @@ export async function runAgentTurn({
     contact,
     qualificationComplete,
     violations,
+    finalPlan,
+    agentVersion,
   );
 }

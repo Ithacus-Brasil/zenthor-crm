@@ -73,6 +73,7 @@ export class OpenAiProvider implements LlmProvider {
 
   async chat(req: ChatRequest): Promise<ChatResult> {
     const startedAt = Date.now();
+    const isGpt5 = /^gpt-5/.test(req.model);
     const response = await this.client.chat.completions.create({
       model: req.model,
       messages: req.messages.map(mapMessage),
@@ -95,7 +96,9 @@ export class OpenAiProvider implements LlmProvider {
           strict: true,
         },
       },
-      temperature: req.temperature ?? 0.4,
+      ...(isGpt5
+        ? { reasoning_effort: 'low' as const }
+        : { temperature: req.temperature ?? 0.4 }),
     });
     const choice = response.choices[0];
     if (!choice) {

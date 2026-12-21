@@ -15,6 +15,12 @@ export const PRICES = {
     cachedInput: 0.5,
     output: 8.0,
   },
+  'gpt-5-mini': {
+    kind: 'tokens',
+    input: 0.25,
+    cachedInput: 0.025,
+    output: 2.0,
+  },
   'gpt-4o-mini-transcribe': { kind: 'audio', perMinute: 0.003 },
   'gpt-4o-transcribe': { kind: 'audio', perMinute: 0.006 },
 } as const;

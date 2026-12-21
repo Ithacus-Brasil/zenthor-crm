@@ -89,6 +89,8 @@ export class PgTurnRecorder {
       },
       {
         messages: turn.messages,
+        plan: turn.plan,
+        agentVersion: turn.agentVersion,
         dropped: turn.dropped,
         slots: turn.slots,
         violations: turn.violations,

@@ -182,6 +182,25 @@ describe('OpenAiProvider', () => {
     expect(call.tools).toHaveLength(5);
   });
 
+  it('uses low reasoning effort without temperature for GPT-5 models', async () => {
+    const { provider, mockClient } = mockProvider();
+    const request: ChatRequest = {
+      model: 'gpt-5-mini-2025-08-07',
+      messages: [{ role: 'system', content: 'Instruções.' }],
+      tools: TOOL_DEFINITIONS,
+      responseSchema: {
+        name: 'agent_response',
+        schema: AGENT_RESPONSE_SCHEMA,
+      },
+    };
+
+    await provider.chat(request);
+    const call = mockClient.chat.completions.create.mock.calls[0]?.[0];
+
+    expect(call.reasoning_effort).toBe('low');
+    expect(Object.hasOwn(call, 'temperature')).toBe(false);
+  });
+
   it('uploads a pt-BR transcription with toFile metadata', async () => {
     const { provider, mockClient } = mockProvider();
     const request: TranscriptionRequest = {
