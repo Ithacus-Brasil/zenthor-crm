@@ -958,8 +958,12 @@ describe('ai.reply worker integration', () => {
         daily_distance_km: 24,
       }),
     );
+    const storeClosedAt = new Date('2026-12-14T03:00:00.000Z');
     await invokeReply(
-      createAiReplyHandler({ createProvider: () => provider }),
+      createAiReplyHandler({
+        createProvider: () => provider,
+        now: () => storeClosedAt,
+      }),
       makeJob(conversation.conversationId, messageId),
     );
 
