@@ -18,6 +18,7 @@ import { parseCsv, suggestContactHeaderMapping } from '@/lib/contacts/csv';
 import type {
   ContactImportError,
   ContactImportField,
+  ContactImportRow,
   CsvHeaderMapping,
   ParsedCsv,
 } from '@/lib/contacts/csv';
@@ -38,6 +39,32 @@ type ImportResult = {
 const maxFileBytes = 5 * 1024 * 1024;
 const maxRows = 10_000;
 const importRequestRows = 250;
+const importRequestBytes = 700_000;
+
+function importRequests(rows: ContactImportRow[]) {
+  const encoder = new TextEncoder();
+  const requests: ContactImportRow[][] = [];
+  let current: ContactImportRow[] = [];
+  let currentBytes = 0;
+
+  for (const row of rows) {
+    const rowBytes = encoder.encode(JSON.stringify(row)).length + 1;
+    if (
+      current.length > 0 &&
+      (current.length >= importRequestRows ||
+        currentBytes + rowBytes > importRequestBytes)
+    ) {
+      requests.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(row);
+    currentBytes += rowBytes;
+  }
+  if (current.length > 0) requests.push(current);
+
+  return requests;
+}
 
 function initialMapping(): CsvHeaderMapping {
   return Object.fromEntries(
@@ -121,7 +148,7 @@ export function ImportContactsForm() {
   const preview = useMemo(
     () =>
       csv
-        ? buildContactImportPreview(csv.rows, mapping)
+        ? buildContactImportPreview(csv.rows, mapping, csv.rowNumbers)
         : {
             invalidPhoneRows: [],
             previewRows: [],
@@ -189,14 +216,8 @@ export function ImportContactsForm() {
       errors: [],
     };
     try {
-      for (
-        let offset = 0;
-        offset < preview.rows.length;
-        offset += importRequestRows
-      ) {
-        const response = await importContactsAction(
-          preview.rows.slice(offset, offset + importRequestRows),
-        );
+      for (const request of importRequests(preview.rows)) {
+        const response = await importContactsAction(request);
         total.created += response.created;
         total.updated += response.updated;
         total.errors.push(...response.errors);

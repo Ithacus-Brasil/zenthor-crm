@@ -32,7 +32,7 @@ const deleteContactSchema = z.object({
 });
 
 const contactImportRowSchema = z.object({
-  row: z.number().int().min(2).max(10001),
+  row: z.number().int().min(2),
   phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
   name: z.string().optional(),
   stage: z.string().optional(),

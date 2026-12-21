@@ -1166,5 +1166,99 @@ select is(
   'an outbound message after the import starts M9 as usual'
 );
 
+insert into public.contacts (id, phone_e164, notes)
+values (
+  '00000000-0000-0000-0000-000000015302',
+  '+551134567890',
+  'Fixo'
+);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000015001","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  public.import_contacts(
+    '[{"row":31,"phone":"+5511934567890","notes":"Celular"}]'::jsonb
+  ),
+  '{"created":1,"updated":0,"errors":[]}'::jsonb,
+  'a mobile number is not matched to the landline without the 9'
+);
+select is(
+  public.import_contacts(
+    '[{"row":32,"phone":"+5511990000077","notes":"Nota repetida"}]'::jsonb
+  ) -> 'updated',
+  '1'::jsonb,
+  'a first import note is appended'
+);
+select is(
+  public.import_contacts(
+    '[{"row":32,"phone":"+5511990000077","notes":"Nota repetida"}]'::jsonb
+  ) -> 'updated',
+  '1'::jsonb,
+  'a repeated import still counts as an update'
+);
+select is(
+  public.import_contacts(
+    '[{"row":34,"phone":"+5511990000077","notes":"Nota"}]'::jsonb
+  ) -> 'updated',
+  '1'::jsonb,
+  'a note that is only the start of an earlier note is imported'
+);
+select is(
+  public.import_contacts(
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'row', 33,
+        'phone', '+5511990000078',
+        'name', pg_catalog.repeat('n', 161),
+        'city', 'Cidade curta'
+      )
+    )
+  ),
+  '{"created":1,"updated":0,"errors":[{"row":33,"field":"name","message":"Nome com mais de 160 caracteres."}]}'::jsonb,
+  'an over-limit name is a field error and the rest of the row imports'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select is(
+  (
+    select notes
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015302'
+  ),
+  'Fixo',
+  'the landline contact is untouched'
+);
+select is(
+  (
+    select (
+      pg_catalog.length(notes)
+      - pg_catalog.length(pg_catalog.replace(notes, 'Nota repetida', ''))
+    ) / pg_catalog.length('Nota repetida')
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015301'
+  ),
+  1,
+  're-importing the same note does not append it twice'
+);
+select ok(
+  (
+    select name is null and city = 'Cidade curta'
+    from public.contacts
+    where phone_e164 = '+5511990000078'
+  ),
+  'the over-limit name is skipped and the city is saved'
+);
+select ok(
+  (
+    select notes like E'%Importado do uCars: Nota repetida\n\nImportado do uCars: Nota'
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015301'
+  ),
+  'the shorter note is appended after the earlier one'
+);
+
 select finish();
 rollback;

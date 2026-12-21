@@ -95,6 +95,27 @@ describe('ImportContactsForm', () => {
     ).toBeTruthy();
   });
 
+  it('splits requests by size when rows carry long notes', async () => {
+    const user = userEvent.setup();
+    render(<ImportContactsForm />);
+    const note = 'x'.repeat(3900);
+    const lines = Array.from(
+      { length: 200 },
+      (_, index) => `(11) 9${String(10000000 + index)};${note}`,
+    );
+    uploadCsv(`Telefone;Observações\r\n${lines.join('\r\n')}\r\n`);
+
+    expect(await screen.findByText('Prévia dos contatos')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Importar contatos' }));
+
+    await waitFor(() => {
+      expect(mocks.importContactsAction).toHaveBeenCalledTimes(2);
+    });
+    for (const [rows] of mocks.importContactsAction.mock.calls) {
+      expect(JSON.stringify(rows).length).toBeLessThan(700_000);
+    }
+  });
+
   it('sends only valid phone rows and shows a row-numbered errors table', async () => {
     const user = userEvent.setup();
     mocks.importContactsAction.mockResolvedValue({

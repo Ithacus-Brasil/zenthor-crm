@@ -19,6 +19,7 @@ export type ParsedCsv = {
   delimiter: ',' | ';';
   headers: string[];
   rows: string[][];
+  rowNumbers: number[];
 };
 
 export type ContactImportRow = {
@@ -152,15 +153,16 @@ export function parseCsv(input: string): ParsedCsv {
     records.push(row);
   }
 
-  const nonEmptyRecords = records.filter((record) =>
-    record.some((value) => value.trim() !== ''),
-  );
-  const [headers = [], ...rows] = nonEmptyRecords;
+  const nonEmptyRecords = records
+    .map((record, index) => ({ record, rowNumber: index + 1 }))
+    .filter(({ record }) => record.some((value) => value.trim() !== ''));
+  const [header, ...rows] = nonEmptyRecords;
 
   return {
     delimiter,
-    headers: headers.map((header) => header.trim()),
-    rows,
+    headers: (header?.record ?? []).map((value) => value.trim()),
+    rows: rows.map(({ record }) => record),
+    rowNumbers: rows.map(({ rowNumber }) => rowNumber),
   };
 }
 
@@ -193,16 +195,25 @@ export function suggestContactHeaderMapping(
   ) as CsvHeaderMapping;
   const usedIndices = new Set<number>();
 
-  for (const field of contactImportFields) {
-    const matchIndex = normalizedHeaders.findIndex(
-      (header, index) =>
-        !usedIndices.has(index) &&
-        headerSynonyms[field].some((synonym) => header.includes(synonym)),
-    );
+  const matchers = [
+    (header: string, synonym: string) => header === synonym,
+    (header: string, synonym: string) => header.includes(synonym),
+  ];
 
-    if (matchIndex >= 0) {
-      mapping[field] = String(matchIndex);
-      usedIndices.add(matchIndex);
+  for (const matches of matchers) {
+    for (const field of contactImportFields) {
+      if (mapping[field] !== '') continue;
+
+      const matchIndex = normalizedHeaders.findIndex(
+        (header, index) =>
+          !usedIndices.has(index) &&
+          headerSynonyms[field].some((synonym) => matches(header, synonym)),
+      );
+
+      if (matchIndex >= 0) {
+        mapping[field] = String(matchIndex);
+        usedIndices.add(matchIndex);
+      }
     }
   }
 
@@ -212,13 +223,14 @@ export function suggestContactHeaderMapping(
 export function buildContactImportPreview(
   rows: string[][],
   mapping: CsvHeaderMapping,
+  rowNumbers?: number[],
 ): ContactImportPreview {
   const validRows: ContactImportRow[] = [];
   const invalidPhoneRows: number[] = [];
   const previewRows: ContactImportPreviewRow[] = [];
 
   rows.forEach((cells, index) => {
-    const row = index + 2;
+    const row = rowNumbers?.[index] ?? index + 2;
     const fields: Partial<Record<ContactImportField, string>> = {};
 
     for (const field of contactImportFields) {
