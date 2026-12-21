@@ -130,6 +130,46 @@ describe('AutomationImagesField', () => {
     expect(mocks.notifySuccess).toHaveBeenCalledWith('Imagens salvas.');
   });
 
+  it('does not save an image that became attached after selection', async () => {
+    const { rerender } = render(
+      <AutomationImagesField canEdit code="M7" images={[]} />,
+    );
+    await openPicker();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Zenthor ZTX · Foto do produto 1',
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Zenthor ZTX · Foto do produto 2',
+      }),
+    );
+    rerender(
+      <AutomationImagesField
+        canEdit
+        code="M7"
+        images={[configuredImage('gallery-1')]}
+      />,
+    );
+
+    const attachedOption = screen.getByRole('button', {
+      name: 'Zenthor ZTX · Foto do produto 1',
+    });
+    expect(attachedOption.getAttribute('aria-pressed')).toBe('true');
+    expect((attachedOption as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+
+    await waitFor(() =>
+      expect(mocks.saveImages).toHaveBeenCalledWith('M7', [
+        { id: 'gallery-1', kind: 'product_media' },
+        { id: 'gallery-2', kind: 'product_media' },
+      ]),
+    );
+  });
+
   it('adds image-MIME saved files', async () => {
     render(<AutomationImagesField canEdit code="M8" images={[]} />);
     await openPicker();
