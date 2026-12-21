@@ -15,7 +15,7 @@ import { TIMEZONE, zonedLocalTimeToDate } from '@zenthor/core';
 import { getCurrentUser } from '@/lib/auth/current-user';
 
 export type VisitActionResult =
-  { error: string } | { ok: true; taskId?: string; visitId?: string };
+  { error: string } | { ok: true; taskId?: string | null; visitId?: string };
 
 function revalidateVisitPages(contactId?: string | null) {
   revalidatePath('/agenda');
@@ -273,14 +273,11 @@ export async function markVisitNoShowAction(
   const { data, error } = await supabase.rpc('mark_visit_no_show', {
     p_visit_id: parsed.data.visitId,
   });
-  if (error || !data) {
+  if (error) {
     return {
-      error: mapVisitRpcError(
-        error ?? {},
-        'Não foi possível registrar a ausência.',
-      ),
+      error: mapVisitRpcError(error, 'Não foi possível registrar a ausência.'),
     };
   }
   revalidateVisitPages(contactId);
-  return { ok: true, taskId: data };
+  return { ok: true, taskId: data ?? null };
 }

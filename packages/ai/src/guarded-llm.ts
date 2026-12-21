@@ -48,7 +48,8 @@ export class AiNotAllowedError extends Error {
       | 'human_assigned'
       | 'other_inbox'
       | 'opted_out'
-      | 'demo_contact',
+      | 'demo_contact'
+      | 'disqualified_stage',
   ) {
     super(`AI call not allowed: ${reason}`);
     this.name = 'AiNotAllowedError';

@@ -157,6 +157,9 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain(
       'Só use esses motivos quando o cliente disser isso claramente; na dúvida, continue atendendo.',
     );
+    expect(prompt).toContain(
+      'Quando chamar handoff, não escreva mensagem de transferência nem prometa que alguém vai entrar em contato. Para reasons financing, wrong_number, no_interest e just_curious, escreva uma única frase curta e educada de encerramento (por exemplo: "Sem problemas! Se mudar de ideia, é só chamar." ou "Tudo bem, desculpe o engano!"). Para reason spam, não escreva nada. Nos demais motivos, não escreva despedida: o sistema decide se adiciona uma mensagem. Para reason workshop, escreva somente a empatia e a pergunta sobre o modelo e desde quando.',
+    );
     expect(prompt).toContain('reason other_city');
     expect(prompt).toContain('reason resale');
     expect(prompt).toContain('reason workshop');

@@ -38,6 +38,7 @@ type GuardRow = {
   opt_out: boolean;
   is_demo: boolean;
   anonymized_at: Date | string | null;
+  contact_disqualified: boolean;
 };
 
 type FollowUpDraftHandlerOptions = {
@@ -118,7 +119,13 @@ async function loadGuardState(
             contact.assignee_kind,
             contact.opt_out,
             contact.is_demo,
-            contact.anonymized_at
+            contact.anonymized_at,
+            exists (
+              select 1
+              from public.pipeline_stages as stage
+              where stage.id = contact.stage_id
+                and stage.system_kind = 'disqualified'
+            ) as contact_disqualified
      from public.conversations as conversation
      join public.contacts as contact on contact.id = conversation.contact_id
      cross join public.ai_settings as settings
@@ -135,6 +142,7 @@ async function loadGuardState(
     assigneeKind: row.assignee_kind,
     optOut: row.opt_out,
     isDemo: row.is_demo,
+    contactDisqualified: row.contact_disqualified,
   };
 }
 

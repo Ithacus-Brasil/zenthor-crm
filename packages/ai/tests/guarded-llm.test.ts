@@ -36,6 +36,7 @@ describe('aiMayAct', () => {
     ['other_inbox', { inbox: 'others' }],
     ['opted_out', { optOut: true }],
     ['demo_contact', { isDemo: true }],
+    ['disqualified_stage', { contactDisqualified: true }],
   ] as const)('denies %s', (reason, changes) => {
     const decision = aiMayAct('reply', {
       ...ACTIVE_GUARD_STATE,
@@ -82,6 +83,21 @@ describe('aiMayAct', () => {
         isDemo: true,
       }),
     ).toEqual({ allowed: false, reason: 'demo_contact' });
+  });
+
+  it.each([
+    'reply',
+    'transcription_auto',
+    'transcription_on_demand',
+    'test_reply',
+    'follow_up',
+  ] as const)('denies %s for a disqualified contact', (purpose) => {
+    expect(
+      aiMayAct(purpose, {
+        ...ACTIVE_GUARD_STATE,
+        contactDisqualified: true,
+      }),
+    ).toEqual({ allowed: false, reason: 'disqualified_stage' });
   });
 });
 

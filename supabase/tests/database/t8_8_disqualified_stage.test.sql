@@ -683,14 +683,14 @@ select lives_ok(
 select ok(
   (
     select stage.system_kind = 'disqualified'::public.stage_system_kind
-      and conversation.ai_paused
+      and not conversation.ai_paused
     from public.contacts as contact
     join public.pipeline_stages as stage on stage.id = contact.stage_id
     join public.conversations as conversation
       on conversation.contact_id = contact.id
     where contact.id = '00000000-0000-4000-8000-000000029110'
   ),
-  'manual move into Desqualificado pauses the conversation'
+  'manual move into Desqualificado leaves the conversation unpaused'
 );
 
 select throws_ok(
@@ -703,6 +703,42 @@ select throws_ok(
   '22023',
   'Disqualified contacts cannot schedule visits',
   'disqualified contacts cannot enter the visit stage and enqueue reminders'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  json_build_object('role', 'service_role')::text,
+  true
+);
+
+select is(
+  private.move_contact_to_qualified('00000000-0000-4000-8000-000000029110'),
+  false,
+  'AI qualification does not promote a disqualified contact'
+);
+
+select is(
+  (
+    select stage.system_kind
+    from public.contacts as contact
+    join public.pipeline_stages as stage on stage.id = contact.stage_id
+    where contact.id = '00000000-0000-4000-8000-000000029110'
+  ),
+  'disqualified'::public.stage_system_kind,
+  'the contact remains in Desqualificado after AI qualification'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-4000-8000-000000029001',
+    'role',
+    'authenticated'
+  )::text,
+  true
 );
 
 select lives_ok(

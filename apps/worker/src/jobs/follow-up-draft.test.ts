@@ -108,6 +108,7 @@ const guardRow = {
   opt_out: false,
   is_demo: false,
   anonymized_at: null,
+  contact_disqualified: false,
 };
 
 function providerWithText(text: string): LlmProvider {
@@ -249,6 +250,21 @@ describe('ai.follow_up_draft job handler', () => {
   it('skips drafts for disqualified contacts', async () => {
     const state = setup({
       taskRow: { ...task, stage_system_kind: 'disqualified' },
+    });
+
+    await state.handler(job, state.context);
+
+    expect((state.provider as ScriptedLlmProvider).requests).toEqual([]);
+    expect(mocks.loadAgentInputs).not.toHaveBeenCalled();
+    expect(state.warn).toHaveBeenCalledWith(
+      { reason: 'disqualified_stage' },
+      'AI follow-up draft skipped',
+    );
+  });
+
+  it('blocks drafts when the live guard reports a disqualified contact', async () => {
+    const state = setup({
+      guard: { ...guardRow, contact_disqualified: true },
     });
 
     await state.handler(job, state.context);

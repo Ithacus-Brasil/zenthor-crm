@@ -105,6 +105,7 @@ export async function transcribeAudioAction(input: unknown) {
             inbox: 'sales',
             optOut: false,
             isDemo: message.is_demo,
+            contactDisqualified: false,
           }),
         },
         {

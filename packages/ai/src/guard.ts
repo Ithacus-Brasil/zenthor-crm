@@ -12,6 +12,7 @@ export type AiGuardState = {
   inbox: 'sales' | 'others';
   optOut: boolean;
   isDemo: boolean;
+  contactDisqualified: boolean;
   isGroup?: boolean;
 };
 
@@ -25,13 +26,17 @@ export type GuardDecision =
         | 'human_assigned'
         | 'other_inbox'
         | 'opted_out'
-        | 'demo_contact';
+        | 'demo_contact'
+        | 'disqualified_stage';
     };
 
 export function aiMayAct(
   purpose: AiPurpose,
   state: AiGuardState | null,
 ): GuardDecision {
+  if (state?.contactDisqualified) {
+    return { allowed: false, reason: 'disqualified_stage' };
+  }
   if (state?.isDemo) return { allowed: false, reason: 'demo_contact' };
   if (purpose === 'test_reply') return { allowed: true };
 

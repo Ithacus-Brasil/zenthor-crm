@@ -59,6 +59,7 @@ export const ACTIVE_GUARD_STATE: AiGuardState = {
   inbox: 'sales',
   optOut: false,
   isDemo: false,
+  contactDisqualified: false,
 };
 
 const defaultSettings: AiSettingsRow = {
