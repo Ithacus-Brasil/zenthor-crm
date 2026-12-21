@@ -304,4 +304,47 @@ describe('AutomationMessagesSettings', () => {
         .some((alert) => alert.textContent === 'Informe uma mensagem.'),
     ).toBe(true);
   });
+  it('saves a message switch on click without storing an unsaved draft', async () => {
+    mocks.updateMessage.mockResolvedValue({ ok: true });
+    render(<AutomationMessagesSettings {...data} />);
+    const m9Template = screen.getAllByLabelText('Mensagem')[2]!;
+    fireEvent.change(m9Template, { target: { value: 'Rascunho, {name}' } });
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', {
+          name: 'Ativada Follow-up de negociação',
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateMessage).toHaveBeenCalledOnce();
+    const formData = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
+    expect(formData.get('code')).toBe('M9');
+    expect(formData.get('enabled')).toBe('false');
+    expect(formData.get('template')).toBe(data.m9.template);
+    expect(formData.get('day3')).toBe('7');
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect((m9Template as HTMLTextAreaElement).value).toBe('Rascunho, {name}');
+  });
+
+  it('turns the global switch back on when saving fails', async () => {
+    mocks.updateGlobal.mockResolvedValue({ error: 'Falhou.' });
+    render(<AutomationMessagesSettings {...data} canEditGlobal />);
+    const globalSwitch = screen.getByRole('switch', {
+      name: 'Mensagens automáticas ligadas',
+    });
+
+    await act(async () => {
+      fireEvent.click(globalSwitch);
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateGlobal).toHaveBeenCalledOnce();
+    expect(
+      (mocks.updateGlobal.mock.calls[0]?.[0] as FormData).get('enabled'),
+    ).toBe('false');
+    expect(globalSwitch.getAttribute('aria-checked')).toBe('true');
+  });
 });

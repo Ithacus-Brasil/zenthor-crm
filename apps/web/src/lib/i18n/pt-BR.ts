@@ -89,6 +89,13 @@ export const ptBR = {
     },
   },
   pipeline: {
+    sendToSales: {
+      button: 'Enviar para vendas',
+      title: 'Enviar para vendas',
+      hint: 'Arraste um lead até aqui para passar para {stage}.',
+      open: 'Ver Vendas',
+      success: 'Lead enviado para {stage}.',
+    },
     boardPhases: {
       ariaLabel: 'Fase do pipeline',
       preSales: 'Pré-vendas',
@@ -497,6 +504,9 @@ export const ptBR = {
       editFailed: 'Edição não enviada ao WhatsApp',
       editError: 'Não foi possível editar a mensagem.',
       messageActions: 'Ações da mensagem',
+      quotedStore: 'Loja',
+      quotedUnavailable: 'Respondeu a uma mensagem que não está no CRM',
+      quotedJump: 'Ir para a mensagem respondida',
     },
     gallery: {
       open: 'Arquivos salvos',
