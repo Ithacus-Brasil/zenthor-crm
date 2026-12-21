@@ -261,6 +261,7 @@ begin
         'negotiating'::public.stage_system_kind,
         'attended'::public.stage_system_kind
       )
+        or contact_record.last_outbound_at <= contact_record.imported_at
         or p_now < contact_record.last_outbound_at
           + (m9_days[1] * interval '1 day')
         or p_now >= contact_record.last_outbound_at
