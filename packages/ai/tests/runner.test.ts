@@ -1004,7 +1004,10 @@ describe('runAgentTurn', () => {
       why: 'A dúvida de autonomia precisa ser respondida primeiro.',
     };
     const provider = new ScriptedLlmProvider([
-      v2Response(['A autonomia é de cerca de 60 km.'], plan),
+      v2Response(
+        ['A autonomia é de cerca de 60 km. Qual modelo você viu?'],
+        plan,
+      ),
     ]);
     const { run } = turn(provider, { agentVersion: 'v2' });
 
@@ -1276,5 +1279,80 @@ describe('runAgentTurn', () => {
 
     expect(result.messages).toEqual([]);
     expect(provider.requests).toHaveLength(2);
+  });
+
+  it('replies with the v2 price fallback when a cancelled price handoff had no text', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'price_question',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([
+      'O valor depende do modelo e da cor. Qual modelo você viu?',
+    ]);
+    expect(result.plan?.ask_slot).toBe('model');
+  });
+
+  it('keeps a requested v2 transfer when the reply still leaks a price', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['A moto custa R$ 12.500.'], { goal_now: 'handoff' }),
+      v2Response(['Ela sai por R$ 12.500.'], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quero falar com uma pessoa, quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('human_request');
+    expect(result.messages.join(' ')).not.toContain('R$');
+  });
+
+  it('clears the v2 plan ask_slot when the question was not sent', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Entendi.', 'De qual cidade você fala?'], {
+        goal_now: 'handoff',
+        ask_slot: 'city',
+        ask_style: 'first',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quero falar com uma pessoa.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).not.toContain('De qual cidade você fala?');
+    expect(result.plan?.ask_slot).toBeNull();
+    expect(result.plan?.ask_style).toBeNull();
   });
 });

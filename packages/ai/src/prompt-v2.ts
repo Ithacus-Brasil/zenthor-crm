@@ -73,7 +73,7 @@ function financingSection(
   if (inStock.length > 0 && accepts.length === inStock.length) {
     return [
       '# Financiamento',
-      '- Todos os modelos em estoque aceitam financiamento: diga isso e chame handoff com reason negotiation para o vendedor explicar as condições.',
+      '- Todos os modelos em estoque aceitam financiamento, mas quem explica as condições é o vendedor: não escreva sobre financiamento, diga que o vendedor explica as formas de pagamento e chame handoff com reason negotiation.',
       '- Se o cliente insistir em outro modelo ou só comprar financiado, chame handoff com reason financing.',
     ].join('\n');
   }
@@ -200,7 +200,7 @@ export function buildSystemPromptV2(
   const catalog = [
     '# Catálogo',
     ...catalogLines(inventory, config),
-    '- Modelo de "Trabalhamos, mas sem estoque agora": comece dizendo que esse modelo está esgotado no momento (use a palavra "esgotado"), ofereça o modelo em estoque mais parecido e ofereça avisar quando chegar. Não mande o catálogo inteiro no lugar dessa resposta.',
+    '- Modelo de "Trabalhamos, mas sem estoque agora": comece dizendo que esse modelo está esgotado no momento (use a palavra "esgotado") e ofereça o modelo em estoque mais parecido. Não prometa avisar quando chegar. Não mande o catálogo inteiro no lugar dessa resposta.',
     '- Modelo que a loja não trabalha mais: "Esse modelo a gente não trabalha mais." e ofereça os que estão em estoque.',
     '- Modelo que não está em nenhuma das listas acima: "Esse modelo a gente não trabalha. Posso te mostrar os que temos?" e, se o cliente quiser, chame send_lineup. Nunca diga "não está disponível" nesses casos.',
     '- Quando o cliente perguntar quais modelos há ("quais tem", "quais modelos", "catálogo", "tem foto"), estiver claramente escolhendo, ou mandar a foto de uma moto perguntando se vocês têm: chame send_lineup. Depois escreva uma linha curta por modelo dizendo para que ele é bom (use as especificações e o contexto do vendedor) e termine com uma pergunta, por exemplo "Qual te chamou mais atenção?". Nunca diga que não há catálogo.',
@@ -212,7 +212,7 @@ export function buildSystemPromptV2(
   const price = settings.can_state_prices
     ? [
         '# Preço',
-        `- Informe o preço de tabela de "Em estoque" junto com as formas de pagamento${settings.max_installments ? ` e o parcelamento no cartão em até ${settings.max_installments}x` : ''}.`,
+        `- Informe o preço de tabela de "Em estoque" junto com as formas de pagamento${settings.max_installments && config.paymentMethods.some(({ allows_installments }) => allows_installments) ? ` e o parcelamento no cartão em até ${settings.max_installments}x` : ''}.`,
       ].join('\n')
     : [
         '# Preço',
