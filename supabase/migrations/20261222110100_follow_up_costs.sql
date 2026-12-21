@@ -1,4 +1,4 @@
--- D-106: live AI follow-up drafts count as AI reply cost in the CRM costs breakdown.
+-- D-106: live AI follow-up drafts count as AI reply cost and conversations in the CRM costs breakdown.
 create or replace function public.crm_costs_summary(
   p_month date,
   p_include_demo boolean default true
@@ -122,7 +122,10 @@ begin
       0
     ),
     count(distinct event.conversation_id) filter (
-      where event.purpose = 'reply'::public.ai_usage_purpose
+      where event.purpose in (
+        'reply'::public.ai_usage_purpose,
+        'follow_up'::public.ai_usage_purpose
+      )
         and event.mode = 'live'::public.ai_mode
     ),
     coalesce(

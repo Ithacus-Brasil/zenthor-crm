@@ -102,6 +102,11 @@ values
     '00000000-0000-0000-0000-000000010403',
     '00000000-0000-0000-0000-000000010802',
     '00000000-0000-0000-0000-000000010203'
+  ),
+  (
+    '00000000-0000-0000-0000-000000010404',
+    '00000000-0000-0000-0000-000000010801',
+    '00000000-0000-0000-0000-000000010203'
   );
 
 set local role authenticated;
@@ -325,7 +330,7 @@ values
     null,
     0.05,
     '2026-12-13',
-    '00000000-0000-0000-0000-000000010402'
+    '00000000-0000-0000-0000-000000010404'
   ),
   (
     timestamp '2026-11-19 10:00:00' at time zone 'America/Sao_Paulo',
@@ -390,8 +395,8 @@ select is(
     select public.crm_costs_summary(date '2026-11-01')->'ai'->'reply'
       ->>'conversations'
   )::integer,
-  3,
-  'live reply conversations are counted distinctly'
+  4,
+  'live reply and follow-up conversations are counted distinctly'
 );
 select is(
   (
