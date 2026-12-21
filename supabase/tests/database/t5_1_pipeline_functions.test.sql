@@ -1632,9 +1632,9 @@ select throws_ok(
     set id = '00000000-0000-0000-0000-000000000898'
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'sale id is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update sale id'
 );
 select throws_ok(
   $$
@@ -1642,9 +1642,9 @@ select throws_ok(
     set payment_method = 'cash'
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'payment method is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update payment method'
 );
 select throws_ok(
   $$
@@ -1652,9 +1652,9 @@ select throws_ok(
     set down_payment = 101
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'down payment is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update down payment'
 );
 select throws_ok(
   $$
@@ -1662,9 +1662,9 @@ select throws_ok(
     set installments = 11
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'installments are immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update installments'
 );
 select throws_ok(
   $$
@@ -1672,9 +1672,9 @@ select throws_ok(
     set delivery_type = 'store_pickup'
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'delivery type is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update delivery type'
 );
 select throws_ok(
   $$
@@ -1684,9 +1684,9 @@ select throws_ok(
     )
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'delivery date is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update delivery date'
 );
 select throws_ok(
   $$
@@ -1694,9 +1694,9 @@ select throws_ok(
     set note = 'Changed'
     where contact_id = '00000000-0000-0000-0000-000000000817'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
-  'sale note is immutable'
+  '42501',
+  'permission denied for table sales',
+  'authenticated cannot update sale note'
 );
 
 select is(

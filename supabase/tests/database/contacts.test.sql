@@ -1,6 +1,6 @@
 begin;
 
-select plan(54);
+select plan(64);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -21,6 +21,12 @@ values
     'contacts-manager@example.test',
     '{"role":"manager"}',
     '{"full_name":"Contacts Manager"}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000000704',
+    'contacts-admin@example.test',
+    '{"role":"admin"}',
+    '{"full_name":"Contacts Admin"}'
   );
 
 set local role authenticated;
@@ -802,6 +808,16 @@ select results_eq(
 );
 
 set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000000701',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
 
 select throws_ok(
   $$
@@ -809,8 +825,8 @@ select throws_ok(
     set value = 1
     where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
+  '42501',
+  'permission denied for table sales',
   'seller cannot change a sale value'
 );
 select throws_ok(
@@ -819,31 +835,172 @@ select throws_ok(
     set variant_id = '00000000-0000-0000-0000-000000000722'
     where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
+  '42501',
+  'permission denied for table sales',
   'seller cannot change a sale variant'
 );
 
-select lives_ok(
+select throws_ok(
   $$
     update public.sales
     set reverted_at = pg_catalog.now()
     where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
-  'seller can revert a sale for a visible contact'
+  '42501',
+  'permission denied for table sales',
+  'seller cannot update a sale to revert it'
+);
+select throws_ok(
+  $$
+    select public.revert_sale((
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    ))
+  $$,
+  '42501',
+  'Reverting sales requires sales.revert',
+  'seller cannot revert a sale through the RPC'
+);
+select is(
+  (
+    select quantity
+    from public.product_variants
+    where id = '00000000-0000-0000-0000-000000000721'
+  ),
+  1,
+  'seller revert attempts leave stock unchanged'
+);
+
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000000703',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+select throws_ok(
+  $$
+    update public.sales
+    set reverted_at = pg_catalog.now()
+    where contact_id = '00000000-0000-0000-0000-000000000716'
+  $$,
+  '42501',
+  'permission denied for table sales',
+  'manager cannot update a sale to revert it'
+);
+select throws_ok(
+  $$
+    select public.revert_sale((
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    ))
+  $$,
+  '42501',
+  'Reverting sales requires sales.revert',
+  'manager cannot revert a sale through the RPC'
+);
+select is(
+  (
+    select quantity
+    from public.product_variants
+    where id = '00000000-0000-0000-0000-000000000721'
+  ),
+  1,
+  'manager revert attempts leave stock unchanged'
+);
+
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000000704',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+select lives_ok(
+  $$
+    select public.revert_sale((
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    ))
+  $$,
+  'admin can revert a sale through the RPC'
+);
+select ok(
+  (
+    select reverted_at is not null
+    from public.sales
+    where contact_id = '00000000-0000-0000-0000-000000000716'
+  ),
+  'admin revert sets reverted_at'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.audit_log
+    where table_name = 'sales'
+      and record_id = (
+        select id::text
+        from public.sales
+        where contact_id = '00000000-0000-0000-0000-000000000716'
+      )
+      and action = 'update'
+  ),
+  1,
+  'admin sale revert is audited'
+);
+select throws_ok(
+  $$
+    select public.revert_sale((
+      select id
+      from public.sales
+      where contact_id = '00000000-0000-0000-0000-000000000716'
+    ))
+  $$,
+  '22023',
+  'Sale already reverted',
+  'a second revert is rejected'
+);
+select throws_ok(
+  $$
+    select public.revert_sale(
+      '00000000-0000-0000-0000-000000000799'
+    )
+  $$,
+  '42501',
+  'Sale is not visible',
+  'a missing sale is not visible'
 );
 
 reset role;
 
 set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  json_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000000701',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
 select throws_ok(
   $$
     update public.sales
     set reverted_at = null
     where contact_id = '00000000-0000-0000-0000-000000000716'
   $$,
-  '23514',
-  'Sales are immutable except for reverting',
+  '42501',
+  'permission denied for table sales',
   'seller cannot un-revert a sale'
 );
 

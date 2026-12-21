@@ -3115,6 +3115,7 @@ export type Database = {
         Returns: number;
       };
       requeue_worker_jobs: { Args: { p_worker: string }; Returns: number };
+      revert_sale: { Args: { p_sale_id: string }; Returns: undefined };
       reschedule_visit: {
         Args: {
           p_seller_id?: string;

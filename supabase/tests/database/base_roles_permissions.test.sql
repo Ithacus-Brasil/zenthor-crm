@@ -85,7 +85,7 @@ select results_eq(
       ('audit.view'::text, false),
       ('contacts.anonymize'::text, false),
       ('contacts.delete'::text, false),
-      ('contacts.export'::text, true),
+      ('contacts.export'::text, false),
       ('contacts.import'::text, false),
       ('contacts.reassign'::text, false),
       ('contacts.view_all'::text, false),
@@ -93,6 +93,7 @@ select results_eq(
       ('dashboard.view_all'::text, false),
       ('inventory.edit'::text, false),
       ('prices.edit'::text, false),
+      ('sales.revert'::text, false),
       ('settings.edit'::text, false),
       ('stages.edit'::text, false),
       ('targets.edit'::text, false),
@@ -112,7 +113,11 @@ select is(
   false,
   'seller cannot anonymise contacts'
 );
-select is(public.has_permission('contacts.export'), true, 'seller can export contacts');
+select is(
+  public.has_permission('contacts.export'),
+  false,
+  'seller cannot export contacts'
+);
 select is(public.has_permission('contacts.view_all'), false, 'seller cannot view all contacts');
 
 select set_config(
@@ -133,7 +138,7 @@ select results_eq(
       ('audit.view'::text, false),
       ('contacts.anonymize'::text, false),
       ('contacts.delete'::text, false),
-      ('contacts.export'::text, true),
+      ('contacts.export'::text, false),
       ('contacts.import'::text, false),
       ('contacts.reassign'::text, true),
       ('contacts.view_all'::text, true),
@@ -141,6 +146,7 @@ select results_eq(
       ('dashboard.view_all'::text, true),
       ('inventory.edit'::text, true),
       ('prices.edit'::text, true),
+      ('sales.revert'::text, false),
       ('settings.edit'::text, false),
       ('stages.edit'::text, false),
       ('targets.edit'::text, true),
@@ -189,6 +195,7 @@ select results_eq(
       ('dashboard.view_all'::text, true),
       ('inventory.edit'::text, true),
       ('prices.edit'::text, true),
+      ('sales.revert'::text, true),
       ('settings.edit'::text, true),
       ('stages.edit'::text, true),
       ('targets.edit'::text, true),
