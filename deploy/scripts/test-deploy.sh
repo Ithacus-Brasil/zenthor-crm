@@ -37,6 +37,7 @@ new_case() {
   ZENTHOR_DEPLOY_USER="$(id -un)"
   export DOCKER_LOG="$docker_log"
   unset ALLOW_UNSTAGED_PRODUCTION DOCKER_FAIL_MARKER_CHECK DOCKER_FAIL_UP \
+    DOCKER_CONTAINER_IDS DOCKER_CONTAINER_IMAGE_IDS DOCKER_IMAGE_LIST \
     ROLLBACK_CALL_LOG SKIP_IMAGE_PULL SKIP_MIGRATIONS || true
 
   for environment in staging production; do
@@ -298,6 +299,73 @@ test_release_retention() {
   pass 'retention keeps current, recent history, and the five newest releases'
 }
 
+test_release_image_retention() {
+  local retained_sha
+  local unused_sha
+  local in_use_sha
+  local production_sha
+  local recent_sha
+  local base_time
+  local index
+  local removed_images
+  local in_use_image_id
+  local -a recent_shas=()
+  local web_repo='ghcr.io/ithacus-brasil/zenthor-crm-web'
+  local worker_repo='ghcr.io/ithacus-brasil/zenthor-crm-worker'
+  retained_sha="$(repeat_sha 1)"
+  production_sha="$(repeat_sha a)"
+  unused_sha="$(repeat_sha b)"
+  in_use_sha="$(repeat_sha c)"
+  new_case release-image-retention
+  create_release "$retained_sha"
+  mkdir -p "$app_dir/releases/$production_sha" "$app_dir/state"
+  for digit in 4 5 6 7 8; do
+    recent_sha="$(repeat_sha "$digit")"
+    recent_shas+=("$recent_sha")
+    mkdir -p "$app_dir/releases/$recent_sha"
+  done
+  append_history "$app_dir/state/production.history" "$production_sha"
+  ln -s "$app_dir/releases/$retained_sha" "$app_dir/current"
+  base_time="$(date +%s)"
+  set_release_mtime "$production_sha" "$base_time"
+  for index in "${!recent_shas[@]}"; do
+    set_release_mtime "${recent_shas[$index]}" "$((base_time + index + 1))"
+  done
+  set_release_mtime "$retained_sha" "$((base_time + 6))"
+  export DOCKER_CONTAINER_IDS='container-1'
+  in_use_image_id="sha256:$(printf '%064d' 3)"
+  export DOCKER_CONTAINER_IMAGE_IDS="$in_use_image_id"
+  DOCKER_IMAGE_LIST="$(
+    printf '%s %s sha256:%064d\n' \
+      "$web_repo" "${retained_sha}-staging" 1 \
+      "$web_repo" "${unused_sha}-staging" 2 \
+      "$web_repo" "${in_use_sha}-production" 3 \
+      "$worker_repo" "$unused_sha" 4 \
+      "$web_repo" "${production_sha}-production" 5 \
+      "$web_repo" "${production_sha}-staging" 6 \
+      "$worker_repo" "$production_sha" 7 \
+      caddy latest 8 \
+      "$worker_repo" '<none>' 9
+  )"
+  export DOCKER_IMAGE_LIST
+
+  run_deploy staging "$retained_sha"
+
+  [[ -d "$app_dir/releases/$production_sha" ]] \
+    || fail 'staging retention removed a release retained by production history'
+  ! grep -q "^$production_sha " "$app_dir/state/staging.history" \
+    || fail 'production-history SHA unexpectedly appeared in staging history'
+  removed_images="$(sed -n 's/^image rm //p' "$docker_log")"
+  [[ "$removed_images" == \
+    "$web_repo:${unused_sha}-staging"$'\n'"$worker_repo:$unused_sha" ]] \
+    || fail 'image pruning did not remove only unused, non-retained Zenthor tags'
+  grep -q '^image ls --no-trunc --format' "$docker_log" \
+    || fail 'image listing did not request full image IDs'
+  grep -q '^builder prune -f --filter until=168h$' "$docker_log" \
+    || fail 'deploy did not prune old builder cache'
+  pass 'image pruning preserves cross-environment history, live images, and foreign repositories'
+}
+
 test_first_upgrade_retains_newest_releases_without_history() {
   local -a old_shas=()
   local candidate_sha
@@ -545,6 +613,27 @@ if [[ "${DOCKER_FAIL_MARKER_CHECK:-0}" == 1 ]] \
   echo 'deployment_environment_mismatch: expected=staging, actual=production' >&2
   exit 1
 fi
+case "${1:-}" in
+  ps)
+    printf '%s\n' "${DOCKER_CONTAINER_IDS:-}"
+    ;;
+  inspect)
+    printf '%s\n' "${DOCKER_CONTAINER_IMAGE_IDS:-}"
+    ;;
+  image)
+    if [[ "${2:-}" == ls ]]; then
+      if [[ "$*" == *--no-trunc* ]]; then
+        printf '%s\n' "${DOCKER_IMAGE_LIST:-}"
+      else
+        while IFS=' ' read -r repository image_tag image_id; do
+          [[ -n "$repository" ]] || continue
+          printf '%s %s %s\n' \
+            "$repository" "$image_tag" "${image_id:0:19}"
+        done <<< "${DOCKER_IMAGE_LIST:-}"
+      fi
+    fi
+    ;;
+esac
 DOCKER
 chmod 700 "$test_root/bin/docker"
 export PATH="$test_root/bin:$PATH"
@@ -555,6 +644,7 @@ test_break_glass
 test_failed_up_does_not_record_history
 test_marker_mismatch_aborts_before_compose_up
 test_release_retention
+test_release_image_retention
 test_first_upgrade_retains_newest_releases_without_history
 test_retention_keeps_untracked_upload
 test_rollback_previous_distinct_sha
