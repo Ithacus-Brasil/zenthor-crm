@@ -91,7 +91,7 @@ describe('buildSystemPromptV2', () => {
       const descriptionRule =
         '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, exatamente como nas especificações: autonomia, carga máxima e se pode rodar na chuva. Se os números forem iguais, repita-os em cada linha. Não invente um dado que não está nas especificações.';
       const unchosenModelRule =
-        '- Se "Modelo de interesse" está vazio no "Estado da conversa", o cliente ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
+        '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
       const comparisonRule =
         '- Para comparar modelos, use só os números das especificações de "Em estoque". Nunca diga que um modelo é mais leve, aguenta mais carga, anda mais ou serve mais para cidade ou para trabalho se as especificações não mostram essa diferença. Se os números são iguais, diga que são iguais. Fale de velocidade máxima e potência só se o cliente perguntar.';
       const qualityRule =
