@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { searchVisitContactsAction } from './actions';
+import { markVisitNoShowAction, searchVisitContactsAction } from './actions';
 
 const mocks = vi.hoisted(() => {
   const query = {
@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     pickerQuery: { range: vi.fn() },
     query,
     revalidatePath: vi.fn(),
+    rpc: vi.fn(),
   };
 });
 
@@ -41,7 +42,11 @@ describe('searchVisitContactsAction', () => {
     mocks.pickerQuery.range.mockResolvedValue({ data: [], error: null });
     mocks.buildContactsQuery.mockReturnValue(mocks.pickerQuery);
     mocks.from.mockReturnValue(mocks.query);
-    mocks.createClient.mockResolvedValue({ from: mocks.from });
+    mocks.rpc.mockResolvedValue({ data: null, error: null });
+    mocks.createClient.mockResolvedValue({
+      from: mocks.from,
+      rpc: mocks.rpc,
+    });
     mocks.getCurrentUser.mockResolvedValue({
       id: 'seller-1',
       permissions: [],
@@ -57,6 +62,19 @@ describe('searchVisitContactsAction', () => {
       currentUserId: 'seller-1',
       q: 'Maria',
       excludeAnonymized: true,
+    });
+  });
+
+  it('treats a no-show without a task as a successful result', async () => {
+    const visitId = '00000000-0000-4000-8000-000000000001';
+
+    await expect(markVisitNoShowAction(visitId)).resolves.toEqual({
+      ok: true,
+      taskId: null,
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('mark_visit_no_show', {
+      p_visit_id: visitId,
     });
   });
 });
