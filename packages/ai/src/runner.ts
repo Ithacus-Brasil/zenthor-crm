@@ -484,8 +484,17 @@ export async function runAgentTurn({
           customerMentionedModel(item, customerTexts, inventory),
         ),
     });
+    const hardViolations = checked.violations.filter(
+      (code) => !softReplyViolations.has(code),
+    );
     finalCheck = checked;
-    if (checked.violations.length === 0) {
+    if (
+      checked.violations.length === 0 ||
+      (replyAttempt >= 1 && hardViolations.length === 0)
+    ) {
+      if (checked.violations.length > 0) {
+        violations.push({ attempt: 2, codes: checked.violations });
+      }
       finalMessages = checked.messages;
       const planCorrection =
         agentVersion === 'v2' && !planRetried && !isLastRound
@@ -542,14 +551,6 @@ export async function runAgentTurn({
           .join('; ')}. Responda no mesmo formato JSON.`,
       });
       continue;
-    }
-
-    const hardViolations = checked.violations.filter(
-      (code) => !softReplyViolations.has(code),
-    );
-    if (hardViolations.length === 0) {
-      finalMessages = checked.messages.slice(0, 3);
-      break;
     }
 
     if (hardViolations.every((code) => code === 'price')) {

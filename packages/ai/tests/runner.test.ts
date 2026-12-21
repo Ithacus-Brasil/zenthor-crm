@@ -1326,6 +1326,63 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
   });
 
+  it('checks plan consistency after a soft-only retry with grouped models', async () => {
+    const grouped =
+      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.';
+    const handoffWithGroupedText = chatResult(
+      JSON.stringify({
+        plan: {
+          customer_wants: 'saber as especificações',
+          open_customer_questions: [],
+          goal_now: 'answer',
+          ask_slot: null,
+          ask_style: null,
+          faq_used: '2',
+          why: 'Responder à dúvida.',
+        },
+        messages: [grouped],
+        slots: EMPTY_SLOTS,
+        notes: [],
+      }),
+      [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: false,
+          question: 'Qual a garantia da moto?',
+        }),
+      ],
+      'gpt-4.1-mini',
+      false,
+    );
+    const provider = new ScriptedLlmProvider([
+      handoffWithGroupedText,
+      v2Response([grouped], { goal_now: 'answer', faq_used: '2' }),
+      v2Response([grouped], { goal_now: 'answer', faq_used: '2' }),
+      v2Response(['Entregamos em todo o estado de Goiás.'], {
+        goal_now: 'answer',
+        faq_used: '2',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(MODEL_INVENTORY),
+      history: [inbound('Qual a garantia da moto?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['grouped_models'] },
+      { attempt: 2, codes: ['grouped_models'] },
+    ]);
+    expect(provider.requests).toHaveLength(4);
+    expect(provider.requests[3]?.messages.at(-1)?.content).toContain(
+      'Você chamou handoff com cannot_answer',
+    );
+  });
+
   it('asks v2 to call handoff when the plan says handoff without the tool', async () => {
     const provider = new ScriptedLlmProvider([
       v2Response([], { goal_now: 'close' }),
