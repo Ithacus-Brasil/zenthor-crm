@@ -28,6 +28,7 @@ import type {
   AiLogRow,
   AiLogSummary,
 } from '@/lib/ai/logs-data';
+import type { AgentPlan } from '@zenthor/ai';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 function dateLabel(value: string): string {
@@ -62,6 +63,12 @@ function record(value: unknown): Record<string, unknown> {
 
 function pretty(value: unknown): string {
   return JSON.stringify(value, null, 2);
+}
+
+function planAskLabel(plan: AgentPlan): string {
+  const copy = ptBR.aiSettings.testChat.logs;
+  if (!plan.ask_slot || !plan.ask_style) return copy.none;
+  return `${copy.askSlotLabels[plan.ask_slot]} (${copy.askStyleLabels[plan.ask_style]})`;
 }
 
 export function AiLogsClient({
@@ -307,7 +314,60 @@ export function AiLogsClient({
                     ))}
                   </div>
                 </LogSection>
-                {selected.notes.length ? (
+                {selected.plan ? (
+                  <LogSection title={copy.reasoning}>
+                    <dl className="space-y-1 text-size-label text-texto2">
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.customerWants}:{' '}
+                        </dt>
+                        <dd className="inline">
+                          {selected.plan.customer_wants}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.goalNow}:{' '}
+                        </dt>
+                        <dd className="inline">
+                          {copy.reasoningGoals[selected.plan.goal_now]}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.askSlot}:{' '}
+                        </dt>
+                        <dd className="inline">
+                          {planAskLabel(selected.plan)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.openQuestions}:{' '}
+                        </dt>
+                        <dd className="inline">
+                          {selected.plan.open_customer_questions.join('; ') ||
+                            copy.none}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.faqUsed}:{' '}
+                        </dt>
+                        <dd className="inline">
+                          {selected.plan.faq_used || copy.none}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="inline font-medium text-marinho">
+                          {copy.why}:{' '}
+                        </dt>
+                        <dd className="inline">{selected.plan.why}</dd>
+                      </div>
+                    </dl>
+                  </LogSection>
+                ) : null}
+                {!selected.plan && selected.notes.length ? (
                   <LogSection title={copy.notes}>
                     <ul className="list-disc space-y-1 pl-5 text-size-label text-texto2">
                       {selected.notes.map((note, index) => (

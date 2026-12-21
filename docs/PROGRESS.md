@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 21/12/2026_
+_Last updated: 22/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -43,6 +43,7 @@ _Last updated: 21/12/2026_
 - T8.5 — AI visit scheduling and handoff RPCs, round-robin assignment, notifications with an avatar-menu inbox, shared executor city rules, tests, and local screenshot complete; live worker wiring was completed in T8.4.
 - AI rework PR 3 — Fixed reason-coded handoffs and store-hour closings, workshop routing, handoff details, available notifications, and seller response alerts.
 - T8.4 — Debounced, guarded live AI replies in the worker, automatic audio transcription, private-image inputs, and on-demand conversation-thread transcription complete.
+- Item H (part 1) — opt-in AI v2 runtime, prompt, conversation state, plan-aware logs, GPT-5 provider support, and DB-only `store_offering`; evaluation harness is deferred to part 2.
 - T9.1 — Live saved lists with owner/share permissions, filter editing, exact contact counts, pagination, CSV export, and pgTAP coverage complete.
 - T9.2 — M10 recovery tasks, M11 back-in-stock tasks and notifications, Meu dia grouping, inventory waiting notice, automation settings, and database/worker coverage complete.
 - T9.3 — Saved-list assisted send with RLS-scoped preparation, page selection, sessionStorage run state, and explicit per-conversation sending complete.
