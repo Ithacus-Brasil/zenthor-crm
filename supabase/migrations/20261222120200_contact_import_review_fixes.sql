@@ -476,8 +476,8 @@ begin
           and (
             v_contact.notes is not distinct from v_notes
             or pg_catalog.strpos(
-              coalesce(v_contact.notes, ''),
-              'Importado do uCars: ' || v_notes
+              coalesce(v_contact.notes, '') || E'\n\n',
+              'Importado do uCars: ' || v_notes || E'\n\n'
             ) > 0
           )
         then

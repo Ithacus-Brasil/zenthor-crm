@@ -1201,6 +1201,13 @@ select is(
 );
 select is(
   public.import_contacts(
+    '[{"row":34,"phone":"+5511990000077","notes":"Nota"}]'::jsonb
+  ) -> 'updated',
+  '1'::jsonb,
+  'a note that is only the start of an earlier note is imported'
+);
+select is(
+  public.import_contacts(
     pg_catalog.jsonb_build_array(
       pg_catalog.jsonb_build_object(
         'row', 33,
@@ -1243,6 +1250,14 @@ select ok(
     where phone_e164 = '+5511990000078'
   ),
   'the over-limit name is skipped and the city is saved'
+);
+select ok(
+  (
+    select notes like E'%Importado do uCars: Nota repetida\n\nImportado do uCars: Nota'
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015301'
+  ),
+  'the shorter note is appended after the earlier one'
 );
 
 select finish();
