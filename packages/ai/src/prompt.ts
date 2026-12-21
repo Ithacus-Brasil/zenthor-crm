@@ -269,6 +269,21 @@ export function buildSystemPrompt(
     'Use get_inventory para detalhes, send_product_photos para fotos de um modelo e send_lineup para mostrar todos os modelos.',
   ].join('\n');
 
+  const sellerNoteLines = config.sellerNotes.flatMap(({ productId, notes }) => {
+    const product = inventory.find((item) => item.productId === productId);
+    return product
+      ? [`- ${product.label}: ${notes.replace(/\s+/gu, ' ').trim()}`]
+      : [];
+  });
+  const sellerNotes =
+    sellerNoteLines.length > 0
+      ? [
+          '# Contexto do vendedor sobre os modelos',
+          'Isto é o que quem vende acha que torna cada modelo especial. Use só para entender o modelo e dar o viés certo na conversa. Não copie, não cite e não repita estas frases.',
+          ...sellerNoteLines,
+        ].join('\n')
+      : null;
+
   const customerData = [
     '# Dados do cliente',
     `- Nome: ${contact.name ?? 'não informado'}`,
@@ -340,6 +355,7 @@ export function buildSystemPrompt(
     store,
     faqSection,
     stock,
+    sellerNotes,
     customerData,
     handoff,
     responseFormat,

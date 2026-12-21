@@ -22,6 +22,10 @@ export const aiNavGroups: SubNavGroup[] = [
         href: '/ia/perguntas-frequentes',
         label: ptBR.aiSettings.navigation.faqs,
       },
+      {
+        href: '/ia/diferenciais',
+        label: ptBR.aiSettings.navigation.differentiators,
+      },
     ],
   },
   {

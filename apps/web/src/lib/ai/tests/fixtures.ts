@@ -45,6 +45,7 @@ export function makeAgentConfig(
     })),
     upcomingHolidays: [],
     sellerFirstNames: [],
+    sellerNotes: [],
   };
 }
 

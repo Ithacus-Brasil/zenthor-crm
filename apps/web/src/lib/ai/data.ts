@@ -103,6 +103,39 @@ export async function loadAiFaqs() {
   return data ?? [];
 }
 
+export async function loadProductSellerNotes() {
+  const supabase = await createClient();
+  const [productsResult, notesResult] = await Promise.all([
+    supabase
+      .from('products')
+      .select('id, brand, model, version')
+      .eq('active', true)
+      .order('position')
+      .order('brand')
+      .order('model')
+      .order('version'),
+    supabase.from('product_seller_notes').select('product_id, notes'),
+  ]);
+
+  if (productsResult.error || notesResult.error) {
+    throw new Error('Could not load product seller notes');
+  }
+
+  const notesByProductId = new Map(
+    (notesResult.data ?? []).map(
+      ({ product_id, notes }) => [product_id, notes] as const,
+    ),
+  );
+
+  return (productsResult.data ?? []).map((product) => ({
+    productId: product.id,
+    label: [product.brand, product.model, product.version]
+      .filter(Boolean)
+      .join(' '),
+    notes: notesByProductId.get(product.id) ?? '',
+  }));
+}
+
 export async function loadAiRoundRobinProfiles() {
   const supabase = await createClient();
   const { data, error } = await supabase

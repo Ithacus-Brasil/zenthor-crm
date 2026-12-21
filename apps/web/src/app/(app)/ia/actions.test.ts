@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   saveAiFaqsAction,
+  saveProductSellerNotesAction,
   setAiEnabledAction,
   setRoundRobinPoolAction,
   updateAiSettingsAction,
@@ -42,6 +43,7 @@ describe('AI settings actions', () => {
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue({
       id: 'admin-1',
+      roleKey: 'admin',
       permissions: ['ai.configure'],
     });
     mocks.query.update.mockReturnValue(mocks.query);
@@ -115,6 +117,65 @@ describe('AI settings actions', () => {
       ]),
     ).resolves.toEqual({ error: ptBR.aiSettings.pages.faqs.emptyAnswer });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['seller', 'manager'])(
+    'allows active %s users to save product seller notes without ai.configure',
+    async (roleKey) => {
+      mocks.getCurrentUser.mockResolvedValue({
+        id: `${roleKey}-1`,
+        roleKey,
+        permissions: [],
+      });
+
+      const notes = [
+        {
+          product_id: '11111111-1111-4111-8111-111111111111',
+          notes: 'Autonomia ampliada',
+        },
+      ];
+
+      await expect(saveProductSellerNotesAction(notes)).resolves.toEqual({
+        ok: true,
+      });
+      expect(mocks.rpc).toHaveBeenCalledWith('save_product_seller_notes', {
+        p_notes: notes,
+      });
+    },
+  );
+
+  it('rejects product seller notes longer than 1500 characters', async () => {
+    await expect(
+      saveProductSellerNotesAction([
+        {
+          product_id: '11111111-1111-4111-8111-111111111111',
+          notes: 'x'.repeat(1501),
+        },
+      ]),
+    ).resolves.toEqual({ error: ptBR.aiSettings.common.validationError });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves all product seller notes through the RPC', async () => {
+    const notes = [
+      {
+        product_id: '11111111-1111-4111-8111-111111111111',
+        notes: 'Autonomia ampliada',
+      },
+      {
+        product_id: '22222222-2222-4222-8222-222222222222',
+        notes: '',
+      },
+    ];
+
+    await expect(saveProductSellerNotesAction(notes)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('save_product_seller_notes', {
+      p_notes: notes,
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/ia', 'layout');
   });
 
   it('allows users.manage to configure a non-empty round-robin pool', async () => {

@@ -73,6 +73,7 @@ export async function loadAgentInputs(
     hoursResult,
     holidaysResult,
     sellerNamesResult,
+    sellerNotesResult,
     productsResult,
     variantsResult,
     photosResult,
@@ -102,6 +103,11 @@ export async function loadAgentInputs(
        from public.profiles
        where active
        order by full_name`,
+    ),
+    pool.query<{ product_id: string; notes: string }>(
+      `select product_id, notes
+       from public.product_seller_notes
+       order by product_id`,
     ),
     pool.query<ProductRow>(
       `select * from public.products
@@ -136,6 +142,7 @@ export async function loadAgentInputs(
     openingHours: hoursResult.rows,
     holidays: holidaysResult.rows,
     sellerFirstNames: sellerNamesResult.rows.map(({ full_name }) => full_name),
+    sellerNotes: sellerNotesResult.rows,
   };
   const products = productsResult.rows.map((product) => ({
     ...product,

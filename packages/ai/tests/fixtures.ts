@@ -115,6 +115,7 @@ export function makeConfig(
       { date: '2027-04-21', label: 'Tiradentes' },
     ],
     sellerFirstNames: [],
+    sellerNotes: [],
   };
 }
 
