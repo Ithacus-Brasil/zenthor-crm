@@ -175,6 +175,7 @@ begin
               )
             )
             and message.direction = 'out'::public.message_direction
+            and message.status <> 'failed'::public.message_status
             and message.sender_kind = 'user'::public.sender_kind
             and coalesce(message.wa_timestamp, message.created_at)
               >= event.qualified_at
