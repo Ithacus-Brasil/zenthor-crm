@@ -152,6 +152,31 @@ describe('checkReply', () => {
     );
   });
 
+  it('keeps a model phrase that overlaps another model first token', () => {
+    const ztxPro = MODEL_INVENTORY[0]!;
+    const pro2000 = {
+      ...ztxPro,
+      productId: 'product-pro-2000',
+      label: 'Zenthor Pro 2000',
+    };
+    const ztxMax = {
+      ...ztxPro,
+      productId: 'product-ztx-max',
+      label: 'Zenthor ZTX Max',
+    };
+    const inventory = [ztxPro, pro2000, ztxMax];
+    const message = 'O ZTX Pro e o Pro 2000 têm 80 km.';
+    const mentioned = mentionedModelIds([message], inventory);
+
+    expect(mentioned.size).toBe(2);
+    expect(mentioned.has(ztxPro.productId)).toBe(true);
+    expect(mentioned.has(pro2000.productId)).toBe(true);
+    expect(mentioned.has(ztxMax.productId)).toBe(false);
+    expect(check([message], { inventory }).violations).toContain(
+      'grouped_models',
+    );
+  });
+
   it('does not check grouped models without inventory', () => {
     const result = check(
       ['O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.'],

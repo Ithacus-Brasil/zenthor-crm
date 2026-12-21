@@ -102,8 +102,9 @@ export function mentionedModelIds(
       if (!phraseMatched && !firstTokenMatched) continue;
 
       mentioned.add(item.productId);
-      workingText = workingText.replace(patterns.phrasePatternGlobal, ' ');
-      if (patterns.firstTokenIsUnique) {
+      if (phraseMatched) {
+        workingText = workingText.replace(patterns.phrasePatternGlobal, ' ');
+      } else {
         workingText = workingText.replace(
           patterns.firstTokenPatternGlobal,
           ' ',
