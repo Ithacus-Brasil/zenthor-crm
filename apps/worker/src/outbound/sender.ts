@@ -74,11 +74,6 @@ type SendContext = {
 type ChangedAutomationVisitFailureReason =
   'disqualified_stage' | 'm6_removed' | 'visit_changed';
 
-type ChangedAutomationVisitFailure = {
-  scheduledMessageId: string;
-  reason: ChangedAutomationVisitFailureReason;
-};
-
 export type OutboundSenderOptions = {
   pool: Pool;
   channelId: string;
@@ -475,16 +470,7 @@ export class OutboundSender {
     );
     heartbeat.unref();
     try {
-      const changedVisitFailure =
-        await this.failChangedAutomationVisit(message);
-      if (changedVisitFailure) {
-        await this.failQueuedAutomationImageMessages(
-          message.conversation_id,
-          changedVisitFailure.scheduledMessageId,
-          changedVisitFailure.reason,
-        );
-        return;
-      }
+      if (await this.failChangedAutomationVisit(message)) return;
       const context = await this.loadContext(message.id);
       if (context?.is_demo) {
         await this.recordFailure(
@@ -656,8 +642,8 @@ export class OutboundSender {
 
   private async failChangedAutomationVisit(
     message: ClaimedOutboundMessage,
-  ): Promise<ChangedAutomationVisitFailure | null> {
-    if (message.sender_kind !== 'automation') return null;
+  ): Promise<boolean> {
+    if (message.sender_kind !== 'automation') return false;
 
     const { rows } = await this.options.pool.query<{
       scheduled_message_id: string;
@@ -684,9 +670,14 @@ export class OutboundSender {
       [message.id],
     );
     const scheduled = rows[0];
-    if (!scheduled) return null;
+    if (!scheduled) return false;
 
     if (scheduled.stage_system_kind === 'disqualified') {
+      await this.failQueuedAutomationImageMessages(
+        message.conversation_id,
+        scheduled.scheduled_message_id,
+        'disqualified_stage',
+      );
       await this.recordFailure(
         message,
         'disqualified_stage',
@@ -702,13 +693,15 @@ export class OutboundSender {
            and message_id = $2`,
         [scheduled.scheduled_message_id, message.id],
       );
-      return {
-        scheduledMessageId: scheduled.scheduled_message_id,
-        reason: 'disqualified_stage',
-      };
+      return true;
     }
 
     if (scheduled.code === 'M6') {
+      await this.failQueuedAutomationImageMessages(
+        message.conversation_id,
+        scheduled.scheduled_message_id,
+        'm6_removed',
+      );
       await this.recordFailure(
         message,
         'm6_removed',
@@ -716,10 +709,7 @@ export class OutboundSender {
         'm6_removed',
         new NonRetryableError('m6_removed'),
       );
-      return {
-        scheduledMessageId: scheduled.scheduled_message_id,
-        reason: 'm6_removed',
-      };
+      return true;
     }
 
     const startsAt =
@@ -729,9 +719,14 @@ export class OutboundSender {
       startsAt !== null &&
       startsAt.getTime() > this.now()
     ) {
-      return null;
+      return false;
     }
 
+    await this.failQueuedAutomationImageMessages(
+      message.conversation_id,
+      scheduled.scheduled_message_id,
+      'visit_changed',
+    );
     await this.recordFailure(
       message,
       'visit_changed',
@@ -747,10 +742,7 @@ export class OutboundSender {
          and message_id = $2`,
       [scheduled.scheduled_message_id, message.id],
     );
-    return {
-      scheduledMessageId: scheduled.scheduled_message_id,
-      reason: 'visit_changed',
-    };
+    return true;
   }
 
   private async failQueuedAutomationImageMessages(
