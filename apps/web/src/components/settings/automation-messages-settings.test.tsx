@@ -34,7 +34,16 @@ vi.mock('@/app/(app)/ajustes/automation-messages-actions', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
+
+async function waitForAutosave() {
+  await act(async () => {
+    vi.advanceTimersByTime(800);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
 
 const data: AutomationMessageSettingsData = {
   globalEnabled: true,
@@ -86,7 +95,11 @@ describe('AutomationMessagesSettings', () => {
     expect(container.textContent).toContain(
       'Não é enviada se a visita foi marcada no mesmo dia, se o cliente já mandou mensagem no dia, fora do horário da loja (vai no primeiro horário aberto) ou se o contato pediu para não receber mensagens.',
     );
-    expect(screen.getByRole('status').textContent).toBe('Ligado');
+    expect(
+      screen
+        .getAllByRole('status')
+        .some((status) => status.textContent === 'Ligado'),
+    ).toBe(true);
     expect(
       screen.queryByRole('switch', {
         name: 'Mensagens automáticas ligadas',
@@ -95,60 +108,100 @@ describe('AutomationMessagesSettings', () => {
     expect(screen.getByRole('switch', { name: 'Ativada' })).not.toBeNull();
   });
 
-  it('flags unknown variables and disables saving the invalid template', () => {
+  it('flags unknown variables and does not autosave the invalid template', async () => {
+    vi.useFakeTimers();
     render(<AutomationMessagesSettings {...data} />);
     const [m5Template] = screen.getAllByLabelText('Mensagem');
     fireEvent.change(m5Template!, {
       target: { value: 'Olá, {nome}!' },
     });
+    await waitForAutosave();
 
     expect(screen.getByRole('alert').textContent).toBe(
       'Variável desconhecida: nome',
     );
+    expect(mocks.updateMessage).not.toHaveBeenCalled();
     expect(
-      (
-        screen.getAllByRole('button', {
-          name: 'Salvar',
-        })[0] as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      screen.getByText('Não salvo: corrija os campos destacados.'),
+    ).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
   });
 
-  it('requires literal text and disables saving variables-only templates', () => {
+  it('requires literal text and does not autosave variables-only templates', async () => {
+    vi.useFakeTimers();
     render(<AutomationMessagesSettings {...data} />);
     const [m5Template] = screen.getAllByLabelText('Mensagem');
     fireEvent.change(m5Template!, {
       target: { value: ' {name} {model} ' },
     });
+    await waitForAutosave();
 
     expect(screen.getByRole('alert').textContent).toBe('Informe uma mensagem.');
-    expect(
-      (
-        screen.getAllByRole('button', {
-          name: 'Salvar',
-        })[0] as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    expect(mocks.updateMessage).not.toHaveBeenCalled();
   });
 
-  it('saves valid message settings through the server action', async () => {
+  it('autosaves a valid message once the user stops typing', async () => {
+    vi.useFakeTimers();
     mocks.updateMessage.mockResolvedValue({ ok: true });
     render(<AutomationMessagesSettings {...data} />);
     const [m5Template] = screen.getAllByLabelText('Mensagem');
     fireEvent.change(m5Template!, {
+      target: { value: 'Bom dia, {name}!' },
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    fireEvent.change(m5Template!, {
       target: { value: 'Bom dia, {name}! Sua visita é às {time}.' },
     });
+    expect(mocks.updateMessage).not.toHaveBeenCalled();
 
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0]!);
-      await Promise.resolve();
-    });
+    await waitForAutosave();
 
     expect(mocks.updateMessage).toHaveBeenCalledOnce();
+    expect(
+      (mocks.updateMessage.mock.calls[0]?.[0] as FormData).get('template'),
+    ).toBe('Bom dia, {name}! Sua visita é às {time}.');
     const formData = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
     expect(formData.get('code')).toBe('M5');
     expect(formData.get('at')).toBe('08:00');
     expect(mocks.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByText('Alterações salvas.')).not.toBeNull();
+  });
+
+  it('saves right away when the field loses focus', async () => {
+    mocks.updateMessage.mockResolvedValue({ ok: true });
+    render(<AutomationMessagesSettings {...data} />);
+    const [m5Template] = screen.getAllByLabelText('Mensagem');
+    fireEvent.change(m5Template!, {
+      target: { value: 'Até já, {name}!' },
+    });
+
+    await act(async () => {
+      fireEvent.blur(m5Template!);
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateMessage).toHaveBeenCalledOnce();
+  });
+
+  it('does not retry a failed autosave until the text changes again', async () => {
+    vi.useFakeTimers();
+    mocks.updateMessage.mockResolvedValue({ error: 'Falhou.' });
+    render(<AutomationMessagesSettings {...data} />);
+    const [m5Template] = screen.getAllByLabelText('Mensagem');
+    fireEvent.change(m5Template!, { target: { value: 'Oi, {name}!' } });
+    await waitForAutosave();
+    await waitForAutosave();
+
+    expect(mocks.updateMessage).toHaveBeenCalledOnce();
+    expect(
+      screen.getAllByRole('status').some((s) => s.textContent === 'Falhou.'),
+    ).toBe(true);
+
+    fireEvent.change(m5Template!, { target: { value: 'Oi de novo, {name}!' } });
+    await waitForAutosave();
+    expect(mocks.updateMessage).toHaveBeenCalledTimes(2);
   });
 
   it('saves the M9 AI-writing switch on click with the saved template', async () => {
@@ -274,7 +327,8 @@ describe('AutomationMessagesSettings', () => {
     ).not.toBeNull();
   });
 
-  it('saves M10 timing and M11 without timing through the server action', async () => {
+  it('autosaves M10 timing and M11 without timing', async () => {
+    vi.useFakeTimers();
     mocks.updateMessage.mockResolvedValue({ ok: true });
     render(<AutomationMessagesSettings {...data} />);
 
@@ -284,13 +338,7 @@ describe('AutomationMessagesSettings', () => {
       }),
       { target: { value: 'Oi, {name}! Ainda procura {model}?' } },
     );
-    const m10Card = screen.getByRole('heading', {
-      name: 'Retomada de perdido',
-    }).parentElement!.parentElement!;
-    await act(async () => {
-      fireEvent.click(within(m10Card).getByRole('button', { name: 'Salvar' }));
-      await Promise.resolve();
-    });
+    await waitForAutosave();
     const m10Form = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
     expect(m10Form.get('code')).toBe('M10');
     expect(m10Form.get('at')).toBe('10:00');
@@ -301,13 +349,7 @@ describe('AutomationMessagesSettings', () => {
       }),
       { target: { value: 'Oi, {name}! {model} chegou!' } },
     );
-    const m11Card = screen.getByRole('heading', {
-      name: 'Volta ao estoque',
-    }).parentElement!.parentElement!;
-    await act(async () => {
-      fireEvent.click(within(m11Card).getByRole('button', { name: 'Salvar' }));
-      await Promise.resolve();
-    });
+    await waitForAutosave();
     const m11Form = mocks.updateMessage.mock.calls[1]?.[0] as FormData;
     expect(m11Form.get('code')).toBe('M11');
     expect(m11Form.has('at')).toBe(false);
@@ -330,7 +372,8 @@ describe('AutomationMessagesSettings', () => {
     ).toBe(true);
   });
 
-  it('validates increasing M9 days and literal template text before saving', () => {
+  it('validates increasing M9 days and literal template text before saving', async () => {
+    vi.useFakeTimers();
     render(<AutomationMessagesSettings {...data} />);
 
     fireEvent.change(
@@ -342,12 +385,9 @@ describe('AutomationMessagesSettings', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Os dias dos follow-ups devem estar entre 1 e 30, em ordem crescente.',
     );
-    expect(
-      (
-        screen.getAllByRole('button', { name: 'Salvar' }).at(-1) as
-          HTMLButtonElement | undefined
-      )?.disabled,
-    ).toBe(true);
+    await waitForAutosave();
+    expect(mocks.updateMessage).not.toHaveBeenCalled();
+    expect(mocks.updateFollowUp).not.toHaveBeenCalled();
 
     fireEvent.change(
       document.getElementById('automation-M9-template') as HTMLTextAreaElement,

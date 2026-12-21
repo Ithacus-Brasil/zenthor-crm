@@ -999,6 +999,9 @@ export const ptBR = {
         'Escolha um horário entre 08:00 e 18:00, de 30 em 30 minutos.',
       save: 'Salvar',
       saved: 'Alterações salvas.',
+      saving: 'Salvando…',
+      autosaveHint: 'As alterações são salvas automaticamente.',
+      notSavedInvalid: 'Não salvo: corrija os campos destacados.',
       saveError: 'Não foi possível salvar as mensagens automáticas.',
       noTemplatePermission:
         'Você não tem permissão para alterar as mensagens automáticas.',

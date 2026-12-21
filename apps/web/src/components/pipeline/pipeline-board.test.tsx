@@ -282,7 +282,9 @@ describe('PipelineBoard', () => {
     expect(regularStage.querySelector('header')?.className).toContain('h-6');
 
     const lostStage = screen.getByRole('region', { name: 'Perdido' });
-    expect(lostStage.className).toContain('w-pipeline-lost-column');
+    expect(lostStage.parentElement?.className).toContain(
+      'w-pipeline-lost-column',
+    );
     expect(lostStage.textContent).toContain(
       'Motivo é obrigatório ao marcar perdido.',
     );
@@ -744,9 +746,12 @@ describe('PipelineBoard', () => {
       (heading) => heading.textContent,
     );
     expect(names).toEqual(['Bruno Lima', 'Ana Costa']);
-    expect(
-      screen.getByRole('region', { name: 'Enviar para vendas' }).textContent,
-    ).toContain('Em negociação');
+    const sendZone = screen.getByRole('region', { name: 'Enviar para vendas' });
+    expect(sendZone.textContent).toContain('Em negociação');
+    // "Enviar para vendas" and "Perdido" share one column, stacked.
+    expect(screen.getByRole('region', { name: 'Perdido' }).parentElement).toBe(
+      sendZone.parentElement,
+    );
 
     const [sendButton] = within(qualified).getAllByRole('button', {
       name: 'Enviar para vendas',
