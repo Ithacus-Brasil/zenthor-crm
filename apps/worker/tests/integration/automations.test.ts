@@ -878,7 +878,9 @@ describe('automation scheduler integration', () => {
          order by message.seq`,
         [scheduledId],
       );
-      return rows.length === 3 && rows.every(({ status }) => status === 'failed');
+      return (
+        rows.length === 3 && rows.every(({ status }) => status === 'failed')
+      );
     });
 
     const failedMessages = await pool.query<{
@@ -902,14 +904,12 @@ describe('automation scheduler integration', () => {
       [scheduledId],
     );
     expect(
-      failedMessages.rows.map(
-        ({ type, status, error, next_attempt_at }) => [
-          type,
-          status,
-          error,
-          next_attempt_at,
-        ],
-      ),
+      failedMessages.rows.map(({ type, status, error, next_attempt_at }) => [
+        type,
+        status,
+        error,
+        next_attempt_at,
+      ]),
     ).toEqual([
       ['text', 'failed', 'visit_changed', null],
       ['image', 'failed', 'visit_changed', null],

@@ -72,9 +72,7 @@ type SendContext = {
 };
 
 type ChangedAutomationVisitFailureReason =
-  | 'disqualified_stage'
-  | 'm6_removed'
-  | 'visit_changed';
+  'disqualified_stage' | 'm6_removed' | 'visit_changed';
 
 type ChangedAutomationVisitFailure = {
   scheduledMessageId: string;

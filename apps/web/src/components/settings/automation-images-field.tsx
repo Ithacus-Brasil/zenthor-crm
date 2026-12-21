@@ -344,11 +344,12 @@ export function AutomationImagesField({
                                       kind: item.kind,
                                     }) === selectionKey(selection),
                                 );
-                                const isSelected = selected.some(
-                                  (item) =>
-                                    selectionKey(item) ===
-                                    selectionKey(selection),
-                                ) || isAttached;
+                                const isSelected =
+                                  selected.some(
+                                    (item) =>
+                                      selectionKey(item) ===
+                                      selectionKey(selection),
+                                  ) || isAttached;
                                 return (
                                   <button
                                     aria-label={`${productLabel} · ${ptBR.settings.automations.images.productImage} ${index + 1}`}
@@ -356,8 +357,8 @@ export function AutomationImagesField({
                                     className="relative rounded-control border border-fio bg-branco p-1 text-left disabled:cursor-not-allowed disabled:opacity-50"
                                     disabled={
                                       isAttached ||
-                                      !isSelected &&
-                                      selected.length >= remainingSlots
+                                      (!isSelected &&
+                                        selected.length >= remainingSlots)
                                     }
                                     key={media.id}
                                     onClick={() => toggleSelection(selection)}
@@ -403,10 +404,11 @@ export function AutomationImagesField({
                             selectionKey({ id: item.id, kind: item.kind }) ===
                             selectionKey(selection),
                         );
-                        const isSelected = selected.some(
-                          (item) =>
-                            selectionKey(item) === selectionKey(selection),
-                        ) || isAttached;
+                        const isSelected =
+                          selected.some(
+                            (item) =>
+                              selectionKey(item) === selectionKey(selection),
+                          ) || isAttached;
                         return (
                           <button
                             aria-label={file.title}
@@ -414,7 +416,7 @@ export function AutomationImagesField({
                             className="relative rounded-control border border-fio bg-branco p-1 text-left disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={
                               isAttached ||
-                              !isSelected && selected.length >= remainingSlots
+                              (!isSelected && selected.length >= remainingSlots)
                             }
                             key={file.id}
                             onClick={() => toggleSelection(selection)}
