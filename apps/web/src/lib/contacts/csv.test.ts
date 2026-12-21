@@ -108,6 +108,32 @@ describe('contact import CSV mapping', () => {
   });
 });
 
+describe('contact import row numbers and header suggestions', () => {
+  it('keeps spreadsheet row numbers after blank rows', () => {
+    const parsed = parseCsv(
+      'Telefone;Nome\r\n(11) 99999-0001;A\r\n;\r\n(11) 99999-0002;B\r\n',
+    );
+    const preview = buildContactImportPreview(
+      parsed.rows,
+      suggestContactHeaderMapping(parsed.headers),
+      parsed.rowNumbers,
+    );
+
+    expect(preview.rows.map(({ row }) => row)).toEqual([2, 4]);
+  });
+
+  it('prefers an exact header over one that only contains the synonym', () => {
+    const mapping = suggestContactHeaderMapping([
+      'Nome do vendedor',
+      'Nome',
+      'Telefone',
+    ]);
+
+    expect(mapping.name).toBe('1');
+    expect(mapping.seller).toBe('0');
+  });
+});
+
 describe('toCsv', () => {
   it('uses a UTF-8 BOM, semicolons, and CRLF line endings', () => {
     expect(toCsv(['Nome', 'Status'], [['Ana', 'Lead']])).toBe(
