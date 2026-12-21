@@ -141,9 +141,9 @@ describe('checkReply', () => {
     expect(mentionedModelIds([singleModelSentence], inventory)).toEqual(
       new Set([MODEL_INVENTORY[0]!.productId]),
     );
-    expect(check([singleModelSentence], { inventory }).violations).not.toContain(
-      'grouped_models',
-    );
+    expect(
+      check([singleModelSentence], { inventory }).violations,
+    ).not.toContain('grouped_models');
     expect(mentionedModelIds([groupedSentence], inventory)).toEqual(
       new Set([MODEL_INVENTORY[0]!.productId, shortZtxProduct.productId]),
     );
