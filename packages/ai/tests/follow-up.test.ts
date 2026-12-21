@@ -60,6 +60,7 @@ describe('follow-up guard', () => {
         inbox: 'sales',
         optOut: false,
         isDemo: true,
+        contactDisqualified: false,
       }),
     ).toEqual({ allowed: false, reason: 'demo_contact' });
     expect(
@@ -70,6 +71,7 @@ describe('follow-up guard', () => {
         inbox: 'sales',
         optOut: false,
         isDemo: false,
+        contactDisqualified: false,
       }),
     ).toEqual({ allowed: false, reason: 'ai_disabled' });
     expect(
@@ -80,6 +82,7 @@ describe('follow-up guard', () => {
         inbox: 'sales',
         optOut: true,
         isDemo: false,
+        contactDisqualified: false,
       }),
     ).toEqual({ allowed: false, reason: 'opted_out' });
   });
@@ -93,6 +96,7 @@ describe('follow-up guard', () => {
         inbox: 'others',
         optOut: false,
         isDemo: false,
+        contactDisqualified: false,
       }),
     ).toEqual({ allowed: true });
   });

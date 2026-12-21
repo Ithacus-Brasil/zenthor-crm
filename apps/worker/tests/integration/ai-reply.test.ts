@@ -568,6 +568,85 @@ describe('ai.reply worker integration', () => {
     expect(fake.requests).toHaveLength(0);
   });
 
+  it('does not reply to an unpaused conversation for a disqualified contact', async () => {
+    const conversation = await createConversation();
+    await pool.query('delete from public.conversations where id = $1', [
+      conversation.conversationId,
+    ]);
+
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('app.pipeline_rpc', 'on', true)`);
+      await client.query(
+        `update public.contacts
+         set stage_id = (
+           select id from public.pipeline_stages
+           where system_kind = 'disqualified'
+         )
+         where id = $1`,
+        [conversation.contactId],
+      );
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const newConversationId = randomUUID();
+    conversationIds.push(newConversationId);
+    await pool.query(
+      `insert into public.conversations (
+         id, channel_id, contact_id, inbox, ai_paused
+       ) values ($1, $2, $3, 'sales', false)`,
+      [newConversationId, channelId, conversation.contactId],
+    );
+    await pool.query(
+      'update public.ai_settings set enabled = true where id = 1',
+    );
+
+    const messageId = await createInboundMessage(newConversationId, {
+      body: 'Quero saber mais.',
+    });
+    const provider = scriptedProvider(
+      finalResult(['Esta resposta não deve ser enviada.']),
+    );
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(newConversationId, messageId),
+    );
+
+    const { rows: guardRows } = await pool.query<{
+      ai_paused: boolean;
+      system_kind: string | null;
+    }>(
+      `select conversation.ai_paused, stage.system_kind
+       from public.conversations as conversation
+       join public.contacts as contact on contact.id = conversation.contact_id
+       left join public.pipeline_stages as stage on stage.id = contact.stage_id
+       where conversation.id = $1`,
+      [newConversationId],
+    );
+    expect(guardRows[0]).toEqual({
+      ai_paused: false,
+      system_kind: 'disqualified',
+    });
+    expect(provider.requests).toHaveLength(0);
+
+    const { rows: aiMessages } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [newConversationId],
+    );
+    expect(aiMessages[0]?.count).toBe(0);
+  });
+
   it('runs a follow-up whose inbound message precedes the earlier reply', async () => {
     const conversation = await createConversation();
     const firstMessageId = await createInboundMessage(

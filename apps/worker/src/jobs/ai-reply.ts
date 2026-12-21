@@ -45,6 +45,7 @@ type GuardRow = {
   assignee_kind: 'none' | 'ai' | 'user';
   opt_out: boolean;
   is_demo: boolean;
+  contact_disqualified: boolean;
 };
 
 type AutoAudioRow = {
@@ -153,6 +154,7 @@ function toGuardState(row: GuardRow | undefined): AiGuardState | null {
     assigneeKind: row.assignee_kind,
     optOut: row.opt_out,
     isDemo: row.is_demo,
+    contactDisqualified: row.contact_disqualified,
   };
 }
 
@@ -166,7 +168,13 @@ async function loadGuardState(
             conversation.inbox,
             contact.assignee_kind,
             contact.opt_out,
-            contact.is_demo
+            contact.is_demo,
+            exists (
+              select 1
+              from public.pipeline_stages as stage
+              where stage.id = contact.stage_id
+                and stage.system_kind = 'disqualified'
+            ) as contact_disqualified
      from public.conversations as conversation
      join public.contacts as contact on contact.id = conversation.contact_id
      cross join public.ai_settings as settings
@@ -546,7 +554,13 @@ async function insertTurnMessages({
               conversation.ai_paused,
               conversation.inbox,
               contact.assignee_kind,
-              contact.opt_out
+              contact.opt_out,
+              exists (
+                select 1
+                from public.pipeline_stages as stage
+                where stage.id = contact.stage_id
+                  and stage.system_kind = 'disqualified'
+              ) as contact_disqualified
        from public.conversations as conversation
        join public.contacts as contact on contact.id = conversation.contact_id
        cross join public.ai_settings as settings

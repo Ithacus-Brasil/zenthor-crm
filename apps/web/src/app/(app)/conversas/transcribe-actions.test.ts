@@ -43,6 +43,12 @@ const message = {
   media_mime: 'audio/ogg',
   media_file_name: 'audio.ogg',
   media_duration_s: 3,
+  is_demo: false,
+  conversation: {
+    contact: {
+      stage: { system_kind: 'new_lead' as string },
+    },
+  },
 };
 
 let accessMessage: typeof message | null;
@@ -177,5 +183,26 @@ describe('transcribeAudioAction', () => {
       user_id: user.id,
     });
     expect(updates).toEqual([{ transcript: 'Transcrição de teste' }]);
+  });
+
+  it('does not transcribe audio for a disqualified contact', async () => {
+    const provider = new ScriptedLlmProvider([]);
+    accessMessage = {
+      ...message,
+      conversation: {
+        contact: {
+          stage: { system_kind: 'disqualified' },
+        },
+      },
+    };
+    vi.mocked(createTestChatProvider).mockReturnValue(provider);
+
+    await expect(transcribeAudioAction(messageId)).resolves.toEqual({
+      ok: false,
+      error: 'failed',
+    });
+
+    expect(provider.transcriptionRequests).toHaveLength(0);
+    expect(insertedUsage).toHaveLength(0);
   });
 });

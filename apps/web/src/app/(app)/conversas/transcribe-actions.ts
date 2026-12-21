@@ -27,7 +27,7 @@ export async function transcribeAudioAction(input: unknown) {
   const { data: message, error: accessError } = await supabase
     .from('messages')
     .select(
-      'id, conversation_id, direction, type, media_status, transcript, media_path, media_mime, media_file_name, media_duration_s, is_demo',
+      'id, conversation_id, direction, type, media_status, transcript, media_path, media_mime, media_file_name, media_duration_s, is_demo, conversation:conversations!messages_conversation_id_fkey!inner(contact:contacts!conversations_contact_id_fkey!inner(stage:pipeline_stages!contacts_stage_id_fkey(system_kind)))',
     )
     .eq('id', parsedId.data)
     .maybeSingle();
@@ -105,6 +105,9 @@ export async function transcribeAudioAction(input: unknown) {
             inbox: 'sales',
             optOut: false,
             isDemo: message.is_demo,
+            contactDisqualified:
+              message.conversation?.contact?.stage?.system_kind ===
+              'disqualified',
           }),
         },
         {
