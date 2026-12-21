@@ -254,6 +254,9 @@ describe('toInventoryItems', () => {
 
     expect(product).toMatchObject({
       acceptsFinancing: true,
+      rangeKm: 80,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
       specs:
         '72V 40Ah Lítio · autonomia ~80 km · carga máx. 200 kg · IP67 · recarga Cerca de 6 h · Bluetooth: sim · 12" liga leve · LED · 1500 W · 60 km/h · itens: Alarme, Marcha à ré',
     });
@@ -281,7 +284,12 @@ describe('toInventoryItems', () => {
       [],
     );
 
-    expect(product?.specs).toBe('72.5V · LED · itens: Alarme');
+    expect(product).toMatchObject({
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: null,
+      specs: '72.5V · LED · itens: Alarme',
+    });
   });
 });
 

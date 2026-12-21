@@ -119,6 +119,7 @@ export function mentionedModelIds(
 export function resolveModel(
   value: string,
   inventory: InventoryItem[],
+  { includeOutOfStock = false }: { includeOutOfStock?: boolean } = {},
 ): InventoryItem | { error: 'out_of_stock' } | null {
   const search = normalizeSearchText(value);
   if (!search) return null;
@@ -128,14 +129,16 @@ export function resolveModel(
   );
   if (exact.length === 1) {
     const product = exact[0]!;
-    return offerableInventory([product]).length > 0
+    return includeOutOfStock || offerableInventory([product]).length > 0
       ? product
       : { error: 'out_of_stock' };
   }
   if (exact.length > 1) return null;
 
-  const offerable = offerableInventory(inventory);
-  const withoutBrand = offerable.filter((item) => {
+  const candidates = includeOutOfStock
+    ? inventory
+    : offerableInventory(inventory);
+  const withoutBrand = candidates.filter((item) => {
     const brand = normalizeSearchText(item.brand);
     const label = normalizeSearchText(item.label);
     return (
@@ -147,7 +150,7 @@ export function resolveModel(
   if (withoutBrand.length === 1) return withoutBrand[0]!;
   if (withoutBrand.length > 1) return null;
 
-  const containing = offerable.filter((item) =>
+  const containing = candidates.filter((item) =>
     normalizeSearchText(item.label).includes(search),
   );
   return containing.length === 1 ? containing[0]! : null;

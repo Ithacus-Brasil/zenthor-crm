@@ -4,6 +4,7 @@ import {
   checkReply,
   hasQuestion,
   mentionsTransferText,
+  stripLeadingGreeting,
 } from '../src/post-process.js';
 import { mentionedModelIds } from '../src/slots.js';
 import { MODEL_INVENTORY } from './fixtures.js';
@@ -370,5 +371,31 @@ describe('checkReply', () => {
     expect(
       mentionsTransferText('Vou te passar as opções de cores da ZTX.'),
     ).toBe(false);
+  });
+});
+
+describe('stripLeadingGreeting', () => {
+  it('removes the greeting and store welcome and capitalizes the reply', () => {
+    expect(
+      stripLeadingGreeting(
+        'Olá, tudo bem? Seja bem-vindo à Zenthor EV! nossos modelos estão disponíveis.',
+      ),
+    ).toBe('Nossos modelos estão disponíveis.');
+  });
+
+  it('removes a greeting without a store welcome', () => {
+    expect(
+      stripLeadingGreeting('Oi, tudo bem? aqui dá para pagar no Pix.'),
+    ).toBe('Aqui dá para pagar no Pix.');
+  });
+
+  it('returns an empty string for a greeting with no reply', () => {
+    expect(stripLeadingGreeting('Olá, tudo bem? Seja bem-vindo à X!')).toBe('');
+  });
+
+  it('does not remove a question without a leading greeting', () => {
+    expect(stripLeadingGreeting('Tudo bem? Qual modelo?')).toBe(
+      'Tudo bem? Qual modelo?',
+    );
   });
 });

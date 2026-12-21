@@ -65,7 +65,9 @@ const transferPatterns = [
   /\b(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
 ];
 const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
-const groupedModelSpecPattern =
+const leadingGreetingPattern =
+  /^\s*(?:ol[aá]|oi)(?![\p{L}\p{N}_])[,!.]?\s*(?:tudo\s+bem\s*\?\s*)?(?:seja\s+bem-vind[oa]s?\s+(?:à|a|ao|na|no)\s+[^!.?\n]*[!.]\s*)?/iu;
+export const groupedModelSpecPattern =
   /\d|\b(autonomia|carga|bateria|chuva|velocidade|potencia|aguenta|aguentam|motor|tem|fazem|ambos|os dois|todos)\b/u;
 const unchosenModelSpecPattern =
   /\d+\s?(v|ah|km|kg|w)\b|\bbateria\b|\bautonomia\b/u;
@@ -105,6 +107,13 @@ export function hasPriceMention(text: string): boolean {
 
 export function hasQuestion(message: string): boolean {
   return message.replace(courtesyGreetingPattern, '').includes('?');
+}
+
+export function stripLeadingGreeting(message: string): string {
+  const remainder = message.replace(leadingGreetingPattern, '').trim();
+  return remainder
+    ? `${remainder.charAt(0).toLocaleUpperCase('pt-BR')}${remainder.slice(1)}`
+    : '';
 }
 
 function stripMarkdown(message: string): string {
