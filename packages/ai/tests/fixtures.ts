@@ -28,6 +28,20 @@ export const PRODUCT: InventoryItem = {
   ],
 };
 
+export const ZTR_PRODUCT: InventoryItem = {
+  ...PRODUCT,
+  productId: 'product-ztr',
+  label: 'Zenthor ZTR',
+};
+
+export const ZWS_PRODUCT: InventoryItem = {
+  ...PRODUCT,
+  productId: 'product-zws',
+  label: 'Zenthor ZWS',
+};
+
+export const MODEL_INVENTORY = [PRODUCT, ZTR_PRODUCT, ZWS_PRODUCT];
+
 export const EMPTY_CONTACT: ContactSnapshot = {
   status: 'lead',
   name: null,

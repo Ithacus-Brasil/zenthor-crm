@@ -5,6 +5,7 @@ import {
   hasQuestion,
   mentionsTransferText,
 } from '../src/post-process.js';
+import { MODEL_INVENTORY } from './fixtures.js';
 
 function check(
   messages: string[],
@@ -100,6 +101,61 @@ describe('checkReply', () => {
       expect(hasQuestion(message)).toBe(expected);
     },
   );
+
+  it('flags multiple models grouped with a specification', () => {
+    const result = check(
+      ['O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.'],
+      { inventory: MODEL_INVENTORY },
+    );
+
+    expect(result.violations).toContain('grouped_models');
+  });
+
+  it('allows one model per line and a plain model list', () => {
+    const descriptions = check(
+      [
+        'O Zenthor ZTX Pro faz cerca de 80 km por carga e aguenta até 200 kg.\nO Zenthor ZWS faz cerca de 80 km por carga e aguenta até 200 kg.',
+      ],
+      { inventory: MODEL_INVENTORY },
+    );
+    const list = check(
+      ['Hoje temos o Zenthor ZTX Pro, o Zenthor ZWS e o Zenthor ZTR.'],
+      { inventory: MODEL_INVENTORY },
+    );
+
+    expect(descriptions.violations).not.toContain('grouped_models');
+    expect(list.violations).not.toContain('grouped_models');
+  });
+
+  it('does not check grouped models without inventory', () => {
+    const result = check([
+      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.',
+    ], { unchosenModel: true });
+
+    expect(result.violations).not.toContain('grouped_models');
+    expect(result.violations).not.toContain('unchosen_model');
+  });
+
+  it('flags technical claims about an unchosen model', () => {
+    const options = { inventory: MODEL_INVENTORY, unchosenModel: true };
+    const assumedModel = check(['Esse modelo tem bateria de 72V 40Ah.'], options);
+    const describedModels = check(
+      [
+        'O Zenthor ZTX Pro tem autonomia de 80 km.\nO Zenthor ZWS tem autonomia de 80 km.\nO Zenthor ZTR tem autonomia de 80 km.',
+      ],
+      options,
+    );
+    const priceQuestion = check(
+      [
+        'Nossos modelos estão na mesma faixa de preço. Qual você gostou mais?',
+      ],
+      options,
+    );
+
+    expect(assumedModel.violations).toContain('unchosen_model');
+    expect(describedModels.violations).not.toContain('unchosen_model');
+    expect(priceQuestion.violations).not.toContain('unchosen_model');
+  });
 
   it('drops waiting phrases anywhere in a message', () => {
     const text = `${'Olá. '.repeat(25)}Só um instante, já te retorno.`;

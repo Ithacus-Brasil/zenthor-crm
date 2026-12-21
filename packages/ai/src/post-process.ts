@@ -1,8 +1,12 @@
+import type { InventoryItem } from './config-snapshot.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
+import { customerMentionedModel } from './slots.js';
 
 export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
+  | 'grouped_models'
+  | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
   | 'financing'
@@ -28,6 +32,8 @@ export type ReplyCheckOptions = {
   maxMessageChars?: number;
   sellerFirstNames: string[];
   contactNames: (string | null)[];
+  inventory?: InventoryItem[];
+  unchosenModel?: boolean;
 };
 
 export type ReplyCheckResult = {
@@ -59,6 +65,10 @@ const transferPatterns = [
   /\b(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
 ];
 const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
+const groupedModelSpecPattern =
+  /\d|\b(autonomia|carga|bateria|chuva|velocidade|potencia|aguenta|aguentam|motor|tem|fazem|ambos|os dois|todos)\b/u;
+const unchosenModelSpecPattern =
+  /\d+\s?(v|ah|km|kg|w)\b|\bbateria\b|\bautonomia\b/u;
 
 function normalizeText(value: string): string {
   return value
@@ -242,6 +252,44 @@ export function checkReply(
   }
   if (processed.filter((message) => hasQuestion(message)).length > 1) {
     appendViolation(violations, 'too_many_questions');
+  }
+
+  const inventory = options.inventory;
+  if (inventory !== undefined) {
+    const groupedModels = processed.some((message) =>
+      message.split(/[.!?\n]+/u).some((sentence) => {
+        if (!groupedModelSpecPattern.test(normalizeText(sentence))) {
+          return false;
+        }
+        const mentionedProductIds = new Set(
+          inventory
+            .filter((item) =>
+              customerMentionedModel(item, [sentence], inventory),
+            )
+            .map((item) => item.productId),
+        );
+        return mentionedProductIds.size >= 2;
+      }),
+    );
+    if (groupedModels) appendViolation(violations, 'grouped_models');
+
+    if (options.unchosenModel) {
+      const mentionedProductIds = new Set(
+        inventory
+          .filter((item) =>
+            customerMentionedModel(item, processed, inventory),
+          )
+          .map((item) => item.productId),
+      );
+      if (
+        mentionedProductIds.size <= 1 &&
+        processed.some((message) =>
+          unchosenModelSpecPattern.test(normalizeText(message)),
+        )
+      ) {
+        appendViolation(violations, 'unchosen_model');
+      }
+    }
   }
 
   return { messages: processed, violations, dropped, mentionsTransfer };

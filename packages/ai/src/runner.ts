@@ -31,12 +31,16 @@ import {
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
-import { applySlots } from './slots.js';
+import { applySlots, customerMentionedModel } from './slots.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState } from './state.js';
 import type { PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
+const softReplyViolations = new Set<ReplyViolationCode>([
+  'grouped_models',
+  'unchosen_model',
+]);
 
 export type RecordedToolCall = {
   name: string;
@@ -472,6 +476,13 @@ export async function runAgentTurn({
           ? [slotName]
           : []),
       ],
+      inventory: agentVersion === 'v2' ? inventory : undefined,
+      unchosenModel:
+        agentVersion === 'v2' &&
+        contact.modelInterest === null &&
+        !inventory.some((item) =>
+          customerMentionedModel(item, customerTexts, inventory),
+        ),
     });
     finalCheck = checked;
     if (checked.violations.length === 0) {
@@ -518,6 +529,10 @@ export async function runAgentTurn({
         financing: 'não ofereça financiamento',
         loan: 'não fale de consignado, empréstimo ou crédito',
         seller_name: 'não diga o nome de vendedores',
+        grouped_models:
+          'descreva cada modelo numa linha própria, com os mesmos atributos, nunca dois modelos na mesma frase, mesmo quando os números são iguais',
+        unchosen_model:
+          'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais',
         empty: 'não envie mensagens vazias',
       };
       messages.push({
@@ -529,7 +544,15 @@ export async function runAgentTurn({
       continue;
     }
 
-    if (checked.violations.every((code) => code === 'price')) {
+    const hardViolations = checked.violations.filter(
+      (code) => !softReplyViolations.has(code),
+    );
+    if (hardViolations.length === 0) {
+      finalMessages = checked.messages.slice(0, 3);
+      break;
+    }
+
+    if (hardViolations.every((code) => code === 'price')) {
       finalMessages = checked.messages.slice(0, 3);
       priceFallback = true;
     } else {
