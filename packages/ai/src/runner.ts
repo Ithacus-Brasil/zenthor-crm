@@ -560,6 +560,7 @@ export async function runAgentTurn({
     (contact.name === null || contact.modelInterest === null)
   ) {
     finalMessages = [v2PriceFallbackMessage(contact)];
+    finalPlan = v2PriceFallbackPlan(finalPlan, contact);
     handoff = null;
     priceFallback = false;
     priceFallbackMessage = true;
@@ -617,6 +618,7 @@ export async function runAgentTurn({
     handoff = null;
     if (finalMessages.length === 0) {
       finalMessages = [v2PriceFallbackMessage(contact)];
+      finalPlan = v2PriceFallbackPlan(finalPlan, contact);
     }
   }
 
@@ -698,6 +700,19 @@ function v2PriceFallbackMessage(contact: ContactSnapshot): string {
   return contact.modelInterest !== null
     ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
     : 'O valor depende do modelo e da cor. Qual modelo você viu?';
+}
+
+function v2PriceFallbackPlan(
+  plan: AgentPlan | null,
+  contact: ContactSnapshot,
+): AgentPlan | null {
+  if (plan === null) return null;
+  const askSlot = contact.modelInterest !== null ? 'name' : 'model';
+  return {
+    ...plan,
+    ask_slot: askSlot,
+    ask_style: plan.ask_slot === askSlot ? plan.ask_style : 'first',
+  };
 }
 
 function planConsistencyCorrection(

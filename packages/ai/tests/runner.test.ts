@@ -1303,6 +1303,7 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual([
       'O valor depende do modelo e da cor. Qual modelo você viu?',
     ]);
+    expect(result.plan?.ask_slot).toBe('model');
   });
 
   it('keeps a requested v2 transfer when the reply still leaks a price', async () => {
