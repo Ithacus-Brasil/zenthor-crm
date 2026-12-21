@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildSystemPrompt } from '../src/prompt.js';
 import {
+  AGENT_RESPONSE_SCHEMA_V2,
   AGENT_RESPONSE_ZOD_SCHEMA,
+  AGENT_RESPONSE_ZOD_SCHEMA_V2,
   executeToolCall,
   TOOL_DEFINITIONS,
 } from '../src/tools.js';
@@ -532,5 +534,35 @@ describe('AI tools', () => {
     expect(AGENT_RESPONSE_ZOD_SCHEMA.safeParse(missingSlot).success).toBe(
       false,
     );
+  });
+
+  it('puts a strict plan before messages and slots in the v2 response schema', () => {
+    const plan = {
+      customer_wants: 'ver modelos',
+      open_customer_questions: [],
+      goal_now: 'show',
+      ask_slot: null,
+      ask_style: null,
+      faq_used: null,
+      why: 'O cliente pediu opções.',
+    };
+    const valid = {
+      plan,
+      messages: ['Vou te mostrar.'],
+      slots: EMPTY_SLOTS,
+    };
+
+    expect(Object.keys(AGENT_RESPONSE_SCHEMA_V2.properties)).toEqual([
+      'plan',
+      'messages',
+      'slots',
+    ]);
+    expect(AGENT_RESPONSE_ZOD_SCHEMA_V2.safeParse(valid).success).toBe(true);
+    expect(
+      AGENT_RESPONSE_ZOD_SCHEMA_V2.safeParse({
+        ...valid,
+        plan: { ...plan, unexpected: true },
+      }).success,
+    ).toBe(false);
   });
 });

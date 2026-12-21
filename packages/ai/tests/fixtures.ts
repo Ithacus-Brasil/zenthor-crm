@@ -74,6 +74,7 @@ const defaultSettings: AiSettingsRow = {
   max_installments: 12,
   payment_condition:
     'Entrada e o restante parcelado no cartão de crédito. Não trabalhamos com financiamento.',
+  store_offering: 'motos elétricas',
   updated_at: '2026-12-14T12:00:00.000Z',
   updated_by: null,
   visit_cities: ['Goiânia'],
@@ -145,6 +146,7 @@ export function makeConfig(
     ],
     sellerFirstNames: [],
     sellerNotes: [],
+    catalog: { outOfStock: [], discontinued: [] },
   };
 }
 

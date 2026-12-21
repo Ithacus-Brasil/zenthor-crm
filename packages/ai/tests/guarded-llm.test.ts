@@ -214,6 +214,42 @@ describe('computeCostUsd', () => {
       }),
     ).toBe(0.000108);
     expect(
+      computeCostUsd('gpt-5-mini', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 40,
+          outputTokens: 50,
+        },
+      }),
+    ).toBe(0.000116);
+    expect(
+      computeCostUsd('gpt-5-mini-2025-08-07', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 40,
+          outputTokens: 50,
+        },
+      }),
+    ).toBe(0.000116);
+    expect(
+      computeCostUsd('gpt-6-luna', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 40,
+          outputTokens: 50,
+        },
+      }),
+    ).toBe(0.000031);
+    expect(
+      computeCostUsd('gpt-6-luna-2026-12-16', {
+        tokens: {
+          inputTokens: 100,
+          cachedInputTokens: 40,
+          outputTokens: 50,
+        },
+      }),
+    ).toBe(0.000031);
+    expect(
       computeCostUsd('gpt-4.1-2025-04-14', {
         tokens: {
           inputTokens: 100,

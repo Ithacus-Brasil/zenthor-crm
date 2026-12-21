@@ -15,21 +15,21 @@ import type {
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { offerableInventory } from './inventory.js';
 
-const paymentInterestLabels: Record<PaymentInterest, string> = {
+export const paymentInterestLabels: Record<PaymentInterest, string> = {
   pix: 'Pix',
   credit_card: 'cartão de crédito',
   financing: 'financiamento',
   other: 'outro',
 };
 
-const purchaseTypeLabels: Record<PurchaseType, string> = {
+export const purchaseTypeLabels: Record<PurchaseType, string> = {
   own_use: 'uso próprio',
   resale: 'revenda',
   wholesale: 'atacado',
   rental: 'aluguel',
 };
 
-const usageLabels: Record<ContactUsage, string> = {
+export const usageLabels: Record<ContactUsage, string> = {
   work: 'trabalho',
   leisure: 'lazer',
   both: 'trabalho e lazer',
@@ -45,11 +45,11 @@ const weekdayNames = [
   'sábado',
 ] as const;
 
-function localTime(date: Date): string {
+export function localTime(date: Date): string {
   return formatDateTimeBR(date).split(' ')[1]!;
 }
 
-function localWeekday(date: Date): string {
+export function localWeekday(date: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
     timeZone: TIMEZONE,
     weekday: 'long',
@@ -58,18 +58,18 @@ function localWeekday(date: Date): string {
     .replace(/-feira$/, '');
 }
 
-function addDays(dayKey: string, days: number): string {
+export function addDays(dayKey: string, days: number): string {
   const date = new Date(`${dayKey}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
 
-function formatHolidayDate(dayKey: string): string {
+export function formatHolidayDate(dayKey: string): string {
   const [, month, day] = dayKey.split('-');
   return `${day}/${month}`;
 }
 
-function formatPrice(price: number): string {
+export function formatPrice(price: number): string {
   const whole = Number.isInteger(price);
   const formatted = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: whole ? 0 : 2,
@@ -78,7 +78,7 @@ function formatPrice(price: number): string {
   return `R$ ${formatted}`;
 }
 
-function openingHoursLines(config: AgentConfig): string[] {
+export function openingHoursLines(config: AgentConfig): string[] {
   const weekdays = [1, 2, 3, 4, 5, 6, 0];
   return weekdays.map((weekday) => {
     const entry = config.openingHours.find(
@@ -92,7 +92,7 @@ function openingHoursLines(config: AgentConfig): string[] {
   });
 }
 
-function nextHolidayLine(config: AgentConfig, now: Date): string | null {
+export function nextHolidayLine(config: AgentConfig, now: Date): string | null {
   const today = zonedDayKey(now);
   const lastDay = addDays(today, 60);
   const holidays = config.upcomingHolidays
@@ -104,7 +104,7 @@ function nextHolidayLine(config: AgentConfig, now: Date): string | null {
     .join('; ')}`;
 }
 
-function inventoryLines(
+export function inventoryLines(
   items: InventoryItem[],
   canStatePrices: boolean,
 ): string[] {
@@ -128,12 +128,91 @@ function inventoryLines(
   });
 }
 
-function slotValue<T extends string>(
+export function slotValue<T extends string>(
   value: T | null,
   labels: Record<T, string>,
   empty: string,
 ): string {
   return value === null ? empty : labels[value];
+}
+
+export function buildVisitsSection(
+  config: AgentConfig,
+  otherCityRule = `- Agende visitas só para quem mora em ${config.settings.visit_cities.join(', ')} ou disse que está, vai estar ou pode vir a Goiânia. Para os outros, termine a qualificação e chame handoff com reason other_city.`,
+): string {
+  return [
+    '# Visitas',
+    ...(config.store.address
+      ? [`- Endereço da loja: ${config.store.address}`]
+      : []),
+    ...(config.store.mapLink
+      ? [`- Mapa da loja: ${config.store.mapLink}`]
+      : []),
+    otherCityRule,
+    '- Vendemos para todo o estado de Goiás, com entrega a combinar. Nunca informe valor de entrega.',
+    '- Só agende dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit. Diga também que ele pode vir em qualquer horário de funcionamento.',
+  ].join('\n');
+}
+
+export function buildStoreSection(config: AgentConfig, now: Date): string {
+  const holidayLine = nextHolidayLine(config, now);
+
+  return [
+    '# Loja',
+    ...(config.store.phone ? [`- Telefone: ${config.store.phone}`] : []),
+    '- Horário de atendimento:',
+    ...openingHoursLines(config),
+    ...(holidayLine ? [holidayLine] : []),
+    `- Agora são ${localTime(now)} de ${localWeekday(now)}, ${formatDateBR(now)} (horário de Brasília).`,
+  ].join('\n');
+}
+
+export function buildSellerNotesSection(
+  config: AgentConfig,
+  inventory: InventoryItem[],
+): string | null {
+  const sellerNoteLines = config.sellerNotes.flatMap(({ productId, notes }) => {
+    const product = inventory.find((item) => item.productId === productId);
+    return product
+      ? [`- ${product.label}: ${notes.replace(/\s+/gu, ' ').trim()}`]
+      : [];
+  });
+
+  return sellerNoteLines.length > 0
+    ? [
+        '# Contexto do vendedor sobre os modelos',
+        'Isto é o que quem vende acha que torna cada modelo especial. Use só para entender o modelo e dar o viés certo na conversa. Não copie, não cite e não repita estas frases.',
+        ...sellerNoteLines,
+      ].join('\n')
+    : null;
+}
+
+export function buildCustomerDataSection(contact: ContactSnapshot): string {
+  return [
+    '# Dados do cliente',
+    `- Nome: ${contact.name ?? 'não informado'}`,
+    `- Cidade: ${contact.city ?? 'não informada'}`,
+    `- Está ou pode vir a Goiânia: ${
+      contact.inGoiania === null
+        ? 'não informado'
+        : contact.inGoiania
+          ? 'sim'
+          : 'não'
+    }`,
+    `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
+    `- Cliente existente: ${contact.status === 'customer' ? 'sim' : 'não'}`,
+    `- Cor: ${contact.colorInterest ?? 'não informada'}`,
+    `- Tipo de compra: ${slotValue(contact.purchaseType, purchaseTypeLabels, 'não informado')}`,
+    `- Pagamento de interesse: ${
+      contact.paymentInterest.length > 0
+        ? contact.paymentInterest
+            .map((value) => paymentInterestLabels[value])
+            .join(', ')
+        : 'não informado'
+    }`,
+    `- Uso: ${slotValue(contact.usage, usageLabels, 'não informado')}`,
+    `- Km por dia: ${contact.dailyDistanceKm ?? 'não informado'}`,
+  ].join('\n');
 }
 
 export function buildSystemPrompt(
@@ -229,27 +308,9 @@ export function buildSystemPrompt(
     '- Revenda, atacado ou aluguel: registre o tipo de compra e chame handoff com reason resale.',
   ].join('\n');
 
-  const visits = [
-    '# Visitas',
-    ...(config.store.address
-      ? [`- Endereço da loja: ${config.store.address}`]
-      : []),
-    ...(config.store.mapLink
-      ? [`- Mapa da loja: ${config.store.mapLink}`]
-      : []),
-    `- Agende visitas só para quem mora em ${visitCities} ou disse que está, vai estar ou pode vir a Goiânia. Para os outros, termine a qualificação e chame handoff com reason other_city.`,
-    '- Vendemos para todo o estado de Goiás, com entrega a combinar. Nunca informe valor de entrega.',
-    '- Só agende dentro do horário de atendimento e depois que o cliente confirmar dia e horário. Use a ferramenta schedule_visit. Diga também que ele pode vir em qualquer horário de funcionamento.',
-  ].join('\n');
+  const visits = buildVisitsSection(config);
 
-  const store = [
-    '# Loja',
-    ...(config.store.phone ? [`- Telefone: ${config.store.phone}`] : []),
-    '- Horário de atendimento:',
-    ...openingHoursLines(config),
-    ...(nextHolidayLine(config, now) ? [nextHolidayLine(config, now)!] : []),
-    `- Agora são ${localTime(now)} de ${localWeekday(now)}, ${formatDateBR(now)} (horário de Brasília).`,
-  ].join('\n');
+  const store = buildStoreSection(config, now);
 
   const faqs = config.faqs.filter(
     (faq) => faq.enabled && faq.answer.trim() !== '',
@@ -271,46 +332,9 @@ export function buildSystemPrompt(
     'Use get_inventory para detalhes, send_product_photos para fotos de um modelo e send_lineup para mostrar todos os modelos.',
   ].join('\n');
 
-  const sellerNoteLines = config.sellerNotes.flatMap(({ productId, notes }) => {
-    const product = inventory.find((item) => item.productId === productId);
-    return product
-      ? [`- ${product.label}: ${notes.replace(/\s+/gu, ' ').trim()}`]
-      : [];
-  });
-  const sellerNotes =
-    sellerNoteLines.length > 0
-      ? [
-          '# Contexto do vendedor sobre os modelos',
-          'Isto é o que quem vende acha que torna cada modelo especial. Use só para entender o modelo e dar o viés certo na conversa. Não copie, não cite e não repita estas frases.',
-          ...sellerNoteLines,
-        ].join('\n')
-      : null;
+  const sellerNotes = buildSellerNotesSection(config, inventory);
 
-  const customerData = [
-    '# Dados do cliente',
-    `- Nome: ${contact.name ?? 'não informado'}`,
-    `- Cidade: ${contact.city ?? 'não informada'}`,
-    `- Está ou pode vir a Goiânia: ${
-      contact.inGoiania === null
-        ? 'não informado'
-        : contact.inGoiania
-          ? 'sim'
-          : 'não'
-    }`,
-    `- Modelo de interesse: ${contact.modelInterest?.label ?? 'não informado'}`,
-    `- Cliente existente: ${contact.status === 'customer' ? 'sim' : 'não'}`,
-    `- Cor: ${contact.colorInterest ?? 'não informada'}`,
-    `- Tipo de compra: ${slotValue(contact.purchaseType, purchaseTypeLabels, 'não informado')}`,
-    `- Pagamento de interesse: ${
-      contact.paymentInterest.length > 0
-        ? contact.paymentInterest
-            .map((value) => paymentInterestLabels[value])
-            .join(', ')
-        : 'não informado'
-    }`,
-    `- Uso: ${slotValue(contact.usage, usageLabels, 'não informado')}`,
-    `- Km por dia: ${contact.dailyDistanceKm ?? 'não informado'}`,
-  ].join('\n');
+  const customerData = buildCustomerDataSection(contact);
 
   const handoff = [
     '# Passagem para a equipe',

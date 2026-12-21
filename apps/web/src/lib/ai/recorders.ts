@@ -68,6 +68,8 @@ export class SupabaseTurnRecorder {
       output: {
         messages: turn.messages,
         notes: turn.notes,
+        plan: turn.plan,
+        agentVersion: turn.agentVersion,
         dropped: turn.dropped,
         slots: turn.slots,
         violations: turn.violations,

@@ -20,6 +20,7 @@ function makeTurn(id: string, overrides: Partial<Tables<'ai_turns'>> = {}) {
     output: {
       messages: [`Resposta para ${id}`, 'Complemento'],
       notes: ['Regra usada'],
+      plan: null,
       dropped: [],
     },
     tool_calls: [
@@ -71,6 +72,7 @@ describe('mapAiLogRows', () => {
         { role: 'user', content: 'Última mensagem de turn-1' },
       ],
       notes: ['Regra usada'],
+      plan: null,
       inputTokens: 100,
       cachedInputTokens: 20,
       outputTokens: 30,
@@ -78,6 +80,34 @@ describe('mapAiLogRows', () => {
     expect(rows[0]?.costUsd).toBeCloseTo(0.0003, 10);
     expect(rows[1]?.costUsd).toBe(0);
     expect(rows[2]?.costUsd).toBeNull();
+  });
+
+  it('parses valid plans and treats missing or invalid plans as absent', () => {
+    const plan = {
+      customer_wants: 'saber sobre garantia',
+      open_customer_questions: [],
+      goal_now: 'answer',
+      ask_slot: null,
+      ask_style: null,
+      faq_used: '1',
+      why: 'Responder à pergunta com a FAQ.',
+    };
+    const rows = mapAiLogRows(
+      [
+        makeTurn('with-plan', {
+          output: { messages: [], notes: [], plan },
+        }),
+        makeTurn('without-plan', {
+          output: { messages: [], notes: [] },
+        }),
+        makeTurn('invalid-plan', {
+          output: { messages: [], notes: [], plan: { why: 'inválido' } },
+        }),
+      ],
+      [],
+    );
+
+    expect(rows.map(({ plan }) => plan)).toEqual([plan, null, null]);
   });
 });
 

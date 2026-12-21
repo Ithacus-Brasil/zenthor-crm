@@ -1,6 +1,12 @@
 'use server';
 
-import { getAiModels, GuardedLlm, runAgentTurn } from '@zenthor/ai';
+import {
+  getAgentVersion,
+  getAiModels,
+  GuardedLlm,
+  runAgentTurn,
+  toPreviousTurn,
+} from '@zenthor/ai';
 import { captureMessage } from '@sentry/nextjs';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -96,6 +102,29 @@ export async function runAiTestTurnAction(input: unknown) {
     return { ok: false as const, error: 'rate_limited' as const };
   }
 
+  const { data: previousTurnRows, error: previousTurnsError } = await admin
+    .from('ai_turns')
+    .select('created_at, output, tool_calls')
+    .eq('test_session_id', parsed.data.sessionId)
+    .eq('mode', 'test')
+    .is('error', null)
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (previousTurnsError) {
+    throw new Error('Could not load previous AI test turns.');
+  }
+  const previousTurns = (previousTurnRows ?? []).reverse().map((turn) => {
+    const output =
+      typeof turn.output === 'object' && turn.output !== null
+        ? (turn.output as Record<string, unknown>)
+        : {};
+    return toPreviousTurn({
+      createdAt: turn.created_at,
+      plan: output.plan,
+      toolCalls: turn.tool_calls,
+    });
+  });
+
   const supabase = await createClient();
   const inputs = await loadAgentInputs(supabase);
   const provider = createTestChatProvider();
@@ -157,9 +186,11 @@ export async function runAiTestTurnAction(input: unknown) {
       loadGuardState: async () => null,
     },
     model: getAiModels().chatModel,
+    agentVersion: getAgentVersion(),
     config: inputs.config,
     contact,
     history,
+    previousTurns,
     env: simulation,
     now,
   });

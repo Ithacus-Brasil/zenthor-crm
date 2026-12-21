@@ -30,6 +30,32 @@ function finalResponse(messages: string[], slots: Partial<ReplySlots> = {}) {
   );
 }
 
+function v2Response(
+  messages: string[],
+  plan: Record<string, unknown> = {},
+  slots: Partial<ReplySlots> = {},
+) {
+  return chatResult(
+    JSON.stringify({
+      plan: {
+        customer_wants: 'saber sobre a moto',
+        open_customer_questions: [],
+        goal_now: 'answer',
+        ask_slot: null,
+        ask_style: null,
+        faq_used: null,
+        why: 'Responder à dúvida antes de qualificar.',
+        ...plan,
+      },
+      messages,
+      slots: { ...EMPTY_SLOTS, ...slots },
+    }),
+    [],
+    'gpt-4.1-mini',
+    false,
+  );
+}
+
 function getInventoryCall(id = 'call-inventory'): ToolCall {
   return {
     id,
@@ -57,6 +83,8 @@ function turn(
       config: makeConfig(),
       contact: makeContact(),
       history: [],
+      previousTurns: [],
+      agentVersion: 'v1',
       env,
       now: TEST_NOW,
       ...overrides,
@@ -963,5 +991,290 @@ describe('runAgentTurn', () => {
     expect(result.error).toBe('too_many_rounds');
     expect(result.toolCalls).toHaveLength(4);
     expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('returns the v2 plan and exposes its why as a note', async () => {
+    const plan = {
+      customer_wants: 'comparar autonomia',
+      open_customer_questions: ['Qual é a autonomia?'],
+      goal_now: 'answer',
+      ask_slot: 'model',
+      ask_style: 'first',
+      faq_used: '1',
+      why: 'A dúvida de autonomia precisa ser respondida primeiro.',
+    };
+    const provider = new ScriptedLlmProvider([
+      v2Response(['A autonomia é de cerca de 60 km.'], plan),
+    ]);
+    const { run } = turn(provider, { agentVersion: 'v2' });
+
+    const result = await run;
+
+    expect(result.plan).toEqual(plan);
+    expect(result.agentVersion).toBe('v2');
+    expect(result.notes).toEqual([plan.why]);
+  });
+
+  it('does not hand off a v2 price question without a name and model', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'price_question',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['O valor muda conforme o modelo e a cor.']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([
+      'O valor muda conforme o modelo e a cor.',
+    ]);
+  });
+
+  it.each([
+    {
+      contact: makeContact(),
+      expected: 'O valor depende do modelo e da cor. Qual modelo você viu?',
+    },
+    {
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      expected:
+        'O valor depende da cor e da forma de pagamento. Como posso te chamar?',
+    },
+  ])(
+    'uses a deterministic v2 price fallback without handoff when required contact data is missing',
+    async ({ contact, expected }) => {
+      const provider = new ScriptedLlmProvider([
+        v2Response(['A scooter custa R$ 12.500.']),
+        v2Response(['A parcela fica em 10x.']),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact,
+        history: [inbound('Quanto custa?')],
+      });
+
+      const result = await run;
+
+      expect(result.messages).toEqual([expected]);
+      expect(result.handoff).toBeNull();
+    },
+  );
+
+  it('keeps the forced price handoff when v2 knows both name and model', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['A scooter custa R$ 12.500.']),
+      v2Response(['A parcela fica em 10x.']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [inbound('Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('price_question');
+    expect(result.messages.at(-1)).toBe(
+      'Um dos nossos vendedores já te chama aqui.',
+    );
+  });
+
+  it('drops question messages on v2 handoff and appends the closing last', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([
+        'Entendi. Vou te ajudar.',
+        'Posso esclarecer mais alguma dúvida?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quero falar com uma pessoa.')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Entendi. Vou te ajudar.',
+      'Um dos nossos vendedores já te chama aqui.',
+    ]);
+    expect(result.handoffClosingMessageIndex).toBe(1);
+  });
+
+  it('completes v2 qualification after the city was asked twice', async () => {
+    const provider = new ScriptedLlmProvider([v2Response(['Entendi.'])]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig(),
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T15:00:00.000Z',
+          plan: {
+            customer_wants: '',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: '',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T15:01:00.000Z',
+          plan: {
+            customer_wants: '',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'rephrase',
+            faq_used: null,
+            why: '',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.qualificationComplete).toBe(true);
+    expect(result.handoff?.reason).toBe('qualified');
+  });
+
+  it('suppresses all messages for a disqualifying v2 handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'financing',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Sem problemas.']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Só compro financiado.')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('financing');
+    expect(result.messages).toEqual([]);
+  });
+
+  it('cancels a v2 cannot_answer handoff when the plan says it can answer', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'cannot_answer',
+          qualification_complete: false,
+          question: 'Vocês fazem entrega?',
+        }),
+      ]),
+      v2Response([], { goal_now: 'answer', faq_used: '2' }),
+      v2Response(['Entregamos em todo o estado de Goiás.'], {
+        goal_now: 'answer',
+        faq_used: '2',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Vocês fazem entrega?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
+  });
+
+  it('asks v2 to call handoff when the plan says handoff without the tool', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'close' }),
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'spam',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([], { goal_now: 'close' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('PROMOÇÃO!!! acesse bit.ly/x')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('spam');
+    expect(result.messages).toEqual([]);
+  });
+
+  it('asks v2 to write a message when it returns none without a handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'show' }),
+      v2Response(['Temos o ZTR, o ZTX e o ZWS.'], { goal_now: 'show' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quais modelos vocês têm?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Temos o ZTR, o ZTX e o ZWS.']);
+  });
+
+  it('corrects a v2 plan mismatch only once', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { goal_now: 'show' }),
+      v2Response([], { goal_now: 'show' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quais modelos vocês têm?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([]);
+    expect(provider.requests).toHaveLength(2);
   });
 });

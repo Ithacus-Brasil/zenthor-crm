@@ -1,3 +1,5 @@
+import { parseAgentPlan } from '@zenthor/ai';
+import type { AgentPlan } from '@zenthor/ai';
 import type { Database, Tables } from '@zenthor/db';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { zonedDayKey, zonedLocalTimeToDate } from '@zenthor/core';
@@ -30,6 +32,7 @@ export type AiLogRow = {
   history: unknown[];
   messages: string[];
   notes: string[];
+  plan: AgentPlan | null;
   dropped: unknown[];
   toolCalls: unknown[];
   handoff: unknown;
@@ -131,6 +134,7 @@ export function mapAiLogRows(
       history,
       messages,
       notes: stringArray(output.notes),
+      plan: parseAgentPlan(output.plan),
       dropped: Array.isArray(output.dropped) ? output.dropped : [],
       toolCalls: rawToolCalls,
       handoff,
