@@ -661,6 +661,14 @@ export async function runAgentTurn({
     }
   }
 
+  if (
+    finalPlan !== null &&
+    finalPlan.ask_slot !== null &&
+    !finalMessages.some((message) => message.includes('?'))
+  ) {
+    finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
+  }
+
   return buildTurnResult(
     finalMessages,
     finalNotes,
