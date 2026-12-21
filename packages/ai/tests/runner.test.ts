@@ -1277,4 +1277,51 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual([]);
     expect(provider.requests).toHaveLength(2);
   });
+
+  it('replies with the v2 price fallback when a cancelled price handoff had no text', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'price_question',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response([], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([
+      'O valor depende do modelo e da cor. Qual modelo você viu?',
+    ]);
+  });
+
+  it('keeps a requested v2 transfer when the reply still leaks a price', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['A moto custa R$ 12.500.'], { goal_now: 'handoff' }),
+      v2Response(['Ela sai por R$ 12.500.'], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [inbound('Quero falar com uma pessoa, quanto custa?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('human_request');
+    expect(result.messages.join(' ')).not.toContain('R$');
+  });
 });

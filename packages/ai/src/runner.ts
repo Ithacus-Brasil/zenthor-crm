@@ -556,13 +556,10 @@ export async function runAgentTurn({
   if (
     agentVersion === 'v2' &&
     priceFallback &&
+    (handoff === null || handoff.reason === 'price_question') &&
     (contact.name === null || contact.modelInterest === null)
   ) {
-    finalMessages = [
-      contact.modelInterest !== null
-        ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
-        : 'O valor depende do modelo e da cor. Qual modelo você viu?',
-    ];
+    finalMessages = [v2PriceFallbackMessage(contact)];
     handoff = null;
     priceFallback = false;
     priceFallbackMessage = true;
@@ -618,6 +615,9 @@ export async function runAgentTurn({
     (contact.name === null || contact.modelInterest === null)
   ) {
     handoff = null;
+    if (finalMessages.length === 0) {
+      finalMessages = [v2PriceFallbackMessage(contact)];
+    }
   }
 
   if (
@@ -685,6 +685,12 @@ export async function runAgentTurn({
 }
 
 const JSON_FORMAT = 'Responda no mesmo formato JSON.';
+
+function v2PriceFallbackMessage(contact: ContactSnapshot): string {
+  return contact.modelInterest !== null
+    ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
+    : 'O valor depende do modelo e da cor. Qual modelo você viu?';
+}
 
 function planConsistencyCorrection(
   plan: AgentPlan | null,
