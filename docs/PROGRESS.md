@@ -27,6 +27,7 @@ _Last updated: 21/12/2026_
 - T4.11 — Saved-files library, manager upload/edit/delete flows, mixed conversation picker, worker delivery for files and locations, and monthly send counts.
 - Phase 4 — Conversation workflows are implemented and locally verified; live WhatsApp acceptance remains pending the owner-provided test number.
 - T5.1 — Pipeline stage, lost, and won RPCs; guarded direct writes; sales creation through `mark_won`; stage action integration and pgTAP coverage. Moving a won contact out requires sale reversion; T6/T7 hooks remain deferred.
+- Sales security — authenticated users cannot update sales; admins revert through `revert_sale`, and contact export is admin-only.
 - T5.2 — Pipeline Kanban with filters, live updates, stage movement, and reusable Won/Lost dialogs.
 - T5.3 — Contact record, business-stage stepper, outcome actions, filtered activity history, and sales/loss summaries.
 - T6.1 — Visit and task schema, atomic visit lifecycle RPCs, M5 planning, opening-hours validation, RLS, and pgTAP coverage. M6 was removed by the owner on 2026-12-19; its column, RPC parameters, and enum value remain deprecated and ignored.

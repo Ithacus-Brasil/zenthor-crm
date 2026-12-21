@@ -111,10 +111,13 @@ describe('ContactsPage CSV export', () => {
     mocks.getCurrentUser.mockResolvedValue({
       fullName: 'Seller Fixture',
       id: 'seller-1',
-      permissions: ['contacts.export'],
+      permissions: [],
       roleKey: 'seller',
     });
     const sellerActions = await getHeaderActions();
+    const sellerExportAction = sellerActions.find(
+      (child) => isValidElement(child) && child.type === ExportCsvButton,
+    );
     const sellerImportAction = sellerActions.find((child) => {
       if (!isValidElement(child) || child.type !== Button) return false;
       const link = (child.props as { children?: unknown }).children;
@@ -124,6 +127,7 @@ describe('ContactsPage CSV export', () => {
       );
     });
 
+    expect(sellerExportAction).toBeUndefined();
     expect(sellerImportAction).toBeUndefined();
   });
 });

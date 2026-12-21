@@ -3128,6 +3128,7 @@ export type Database = {
         Args: { p_message_id: string };
         Returns: undefined;
       };
+      revert_sale: { Args: { p_sale_id: string }; Returns: undefined };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
       save_product_seller_notes: {
         Args: { p_notes: Json };
