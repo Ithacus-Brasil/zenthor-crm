@@ -1,6 +1,6 @@
 import type { InventoryItem } from './config-snapshot.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
-import { customerMentionedModel } from './slots.js';
+import { mentionedModelIds } from './slots.js';
 
 export type ReplyViolation =
   | 'too_many_messages'
@@ -261,24 +261,13 @@ export function checkReply(
         if (!groupedModelSpecPattern.test(normalizeText(sentence))) {
           return false;
         }
-        const mentionedProductIds = new Set(
-          inventory
-            .filter((item) =>
-              customerMentionedModel(item, [sentence], inventory),
-            )
-            .map((item) => item.productId),
-        );
-        return mentionedProductIds.size >= 2;
+        return mentionedModelIds([sentence], inventory).size >= 2;
       }),
     );
     if (groupedModels) appendViolation(violations, 'grouped_models');
 
     if (options.unchosenModel) {
-      const mentionedProductIds = new Set(
-        inventory
-          .filter((item) => customerMentionedModel(item, processed, inventory))
-          .map((item) => item.productId),
-      );
+      const mentionedProductIds = mentionedModelIds(processed, inventory);
       if (
         mentionedProductIds.size <= 1 &&
         processed.some((message) =>

@@ -5,6 +5,7 @@ import {
   hasQuestion,
   mentionsTransferText,
 } from '../src/post-process.js';
+import { mentionedModelIds } from '../src/slots.js';
 import { MODEL_INVENTORY } from './fixtures.js';
 
 function check(
@@ -125,6 +126,30 @@ describe('checkReply', () => {
 
     expect(descriptions.violations).not.toContain('grouped_models');
     expect(list.violations).not.toContain('grouped_models');
+  });
+
+  it('does not count a model name as its shorter prefix', () => {
+    const shortZtxProduct = {
+      ...MODEL_INVENTORY[0]!,
+      productId: 'product-ztx-short',
+      label: 'Zenthor ZTX',
+    };
+    const inventory = [shortZtxProduct, MODEL_INVENTORY[0]!];
+    const singleModelSentence = 'O Zenthor ZTX Pro faz 80 km.';
+    const groupedSentence = 'O ZTX e o ZTX Pro têm 80 km.';
+
+    expect(mentionedModelIds([singleModelSentence], inventory)).toEqual(
+      new Set([MODEL_INVENTORY[0]!.productId]),
+    );
+    expect(check([singleModelSentence], { inventory }).violations).not.toContain(
+      'grouped_models',
+    );
+    expect(mentionedModelIds([groupedSentence], inventory)).toEqual(
+      new Set([MODEL_INVENTORY[0]!.productId, shortZtxProduct.productId]),
+    );
+    expect(check([groupedSentence], { inventory }).violations).toContain(
+      'grouped_models',
+    );
   });
 
   it('does not check grouped models without inventory', () => {
