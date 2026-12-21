@@ -86,7 +86,7 @@ function PaymentMethodRow({ method }: { method: AiPaymentMethodRow }) {
   }
 
   return (
-    <div className="grid gap-3 border-t border-fio py-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-2 border-t border-fio py-3">
       <Input
         aria-label={`${ptBR.aiSettings.pages.payment.methodLabel}: ${method.label}`}
         disabled={saving}
@@ -95,43 +95,45 @@ function PaymentMethodRow({ method }: { method: AiPaymentMethodRow }) {
         onChange={(event) => setLabel(event.target.value)}
         value={label}
       />
-      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
-        <span className="min-w-0 flex-1">
-          {ptBR.aiSettings.pages.payment.active}
-        </span>
-        <Toggle
-          aria-label={`${ptBR.aiSettings.pages.payment.active}: ${method.label}`}
-          checked={method.enabled}
-          disabled={saving}
-          onCheckedChange={(value) => saveSettings('enabled', value)}
-        />
-      </label>
-      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
-        <span className="min-w-0 flex-1">
-          {ptBR.aiSettings.pages.payment.requiresDownPayment}
-        </span>
-        <Toggle
-          aria-label={`${ptBR.aiSettings.pages.payment.requiresDownPayment}: ${method.label}`}
-          checked={method.requires_down_payment}
-          disabled={saving}
-          onCheckedChange={(value) =>
-            saveSettings('requires_down_payment', value)
-          }
-        />
-      </label>
-      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
-        <span className="min-w-0 flex-1">
-          {ptBR.aiSettings.pages.payment.allowsInstallments}
-        </span>
-        <Toggle
-          aria-label={`${ptBR.aiSettings.pages.payment.allowsInstallments}: ${method.label}`}
-          checked={method.allows_installments}
-          disabled={saving}
-          onCheckedChange={(value) =>
-            saveSettings('allows_installments', value)
-          }
-        />
-      </label>
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-3">
+        <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+          <span className="min-w-0 flex-1">
+            {ptBR.aiSettings.pages.payment.active}
+          </span>
+          <Toggle
+            aria-label={`${ptBR.aiSettings.pages.payment.active}: ${method.label}`}
+            checked={method.enabled}
+            disabled={saving}
+            onCheckedChange={(value) => saveSettings('enabled', value)}
+          />
+        </label>
+        <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+          <span className="min-w-0 flex-1">
+            {ptBR.aiSettings.pages.payment.requiresDownPayment}
+          </span>
+          <Toggle
+            aria-label={`${ptBR.aiSettings.pages.payment.requiresDownPayment}: ${method.label}`}
+            checked={method.requires_down_payment}
+            disabled={saving}
+            onCheckedChange={(value) =>
+              saveSettings('requires_down_payment', value)
+            }
+          />
+        </label>
+        <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+          <span className="min-w-0 flex-1">
+            {ptBR.aiSettings.pages.payment.allowsInstallments}
+          </span>
+          <Toggle
+            aria-label={`${ptBR.aiSettings.pages.payment.allowsInstallments}: ${method.label}`}
+            checked={method.allows_installments}
+            disabled={saving}
+            onCheckedChange={(value) =>
+              saveSettings('allows_installments', value)
+            }
+          />
+        </label>
+      </div>
     </div>
   );
 }
@@ -188,10 +190,11 @@ export function AiPaymentForm({
             <PaymentMethodRow key={method.key} method={method} />
           ))}
           <form
-            className="grid gap-3 border-t border-fio py-3 sm:grid-cols-2"
+            className="flex flex-col gap-3 border-t border-fio py-3 sm:flex-row sm:items-center"
             onSubmit={addPaymentMethod}
           >
             <Input
+              className="sm:flex-1"
               aria-label={ptBR.aiSettings.pages.payment.addMethod}
               disabled={creating}
               maxLength={60}
@@ -200,6 +203,7 @@ export function AiPaymentForm({
               value={newLabel}
             />
             <Button
+              className="shrink-0"
               disabled={creating || newLabel.trim() === ''}
               size="sm"
               type="submit"
