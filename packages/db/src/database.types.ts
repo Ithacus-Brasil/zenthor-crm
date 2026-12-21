@@ -408,6 +408,66 @@ export type Database = {
         };
         Relationships: [];
       };
+      automation_message_media: {
+        Row: {
+          code: Database['public']['Enums']['automation_code'];
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          position: number;
+          saved_file_id: string | null;
+          source_media_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: Database['public']['Enums']['automation_code'];
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          position: number;
+          saved_file_id?: string | null;
+          source_media_id?: string | null;
+        };
+        Update: {
+          code?: Database['public']['Enums']['automation_code'];
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          position?: number;
+          saved_file_id?: string | null;
+          source_media_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'automation_message_media_code_fkey';
+            columns: ['code'];
+            isOneToOne: false;
+            referencedRelation: 'automation_messages';
+            referencedColumns: ['code'];
+          },
+          {
+            foreignKeyName: 'automation_message_media_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'automation_message_media_saved_file_id_fkey';
+            columns: ['saved_file_id'];
+            isOneToOne: false;
+            referencedRelation: 'saved_files';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'automation_message_media_source_media_id_fkey';
+            columns: ['source_media_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_media';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       automation_messages: {
         Row: {
           ai_written: boolean;
@@ -3240,6 +3300,13 @@ export type Database = {
         Args: {
           p_code: Database['public']['Enums']['automation_code'];
           p_enabled: boolean;
+        };
+        Returns: undefined;
+      };
+      set_automation_message_media: {
+        Args: {
+          p_code: Database['public']['Enums']['automation_code'];
+          p_items: Json;
         };
         Returns: undefined;
       };

@@ -90,6 +90,7 @@ type MessageComposerProps = {
   replyTarget?: ConversationReplyTarget | null;
   onClearReply?: (messageId: string) => void;
   initialDraft?: string | null;
+  initialAttachments?: readonly ConversationPickerSendItem[];
   onDiscardTask?: () => void;
   onCompleteTask?: () => Promise<void>;
   taskActionPending?: boolean;
@@ -111,6 +112,12 @@ type ReadyVoiceNote = {
 };
 
 async function ignoreGallerySend() {}
+
+function attachmentKey(item: ConversationPickerSendItem) {
+  return item.selectionKind === 'photo'
+    ? `photo:${item.id}`
+    : `saved_file:${item.savedFileId}`;
+}
 
 const initialQuickReplyPopoverState = {
   open: false,
@@ -147,6 +154,7 @@ export const MessageComposer = forwardRef<
     replyTarget = null,
     onClearReply,
     initialDraft,
+    initialAttachments,
     onDiscardTask,
     onCompleteTask,
     taskActionPending = false,
@@ -155,7 +163,14 @@ export const MessageComposer = forwardRef<
   },
   ref,
 ) {
+  const initialAttachmentsKey = (initialAttachments ?? [])
+    .map(attachmentKey)
+    .join('|');
+  const initialAttachmentsRef = useRef(initialAttachments);
   const [value, setValue] = useState(initialDraft ?? '');
+  const [preloadedAttachments, setPreloadedAttachments] = useState<
+    ConversationPickerSendItem[]
+  >(() => [...(initialAttachments ?? [])]);
   const [sendingText, setSendingText] = useState(false);
   const [trayOpen, setTrayOpen] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -403,8 +418,13 @@ export const MessageComposer = forwardRef<
   ]);
 
   useEffect(() => {
+    initialAttachmentsRef.current = initialAttachments;
+  }, [initialAttachments]);
+
+  useEffect(() => {
     recordingRequestRef.current += 1;
     setValue(initialDraft ?? '');
+    setPreloadedAttachments([...(initialAttachmentsRef.current ?? [])]);
     setGalleryOpen(false);
     closeQuickReplies();
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -426,6 +446,7 @@ export const MessageComposer = forwardRef<
     clearTray,
     closeQuickReplies,
     conversationId,
+    initialAttachmentsKey,
     initialDraft,
   ]);
 
@@ -483,17 +504,30 @@ export const MessageComposer = forwardRef<
 
   async function submitMessage() {
     const body = value.trim();
-    if (!body || disabled || sendingText) return;
+    const attachments = [...preloadedAttachments];
+    if ((!body && attachments.length === 0) || disabled || sendingText) return;
 
     setSendingText(true);
     try {
-      const sent = replyTarget
-        ? await onSend(body, replyTarget)
-        : await onSend(body);
-      if (sent === false) return;
-      if (replyTarget) onClearReply?.(replyTarget.id);
-      setValue('');
-      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+      if (body) {
+        const sent = replyTarget
+          ? await onSend(body, replyTarget)
+          : await onSend(body);
+        if (sent === false) return;
+        if (replyTarget) onClearReply?.(replyTarget.id);
+        setValue('');
+        if (textareaRef.current) textareaRef.current.style.height = 'auto';
+      }
+
+      if (attachments.length > 0) {
+        const sent = await onSendGallery(attachments);
+        if (sent === false) return;
+        setPreloadedAttachments([]);
+        if (!body && replyTarget) onClearReply?.(replyTarget.id);
+        if (!body && initialAttachments?.length && onCompleteTask) {
+          await onCompleteTask();
+        }
+      }
     } catch {
       showToast('Não foi possível enviar a mensagem.');
     } finally {
@@ -503,7 +537,7 @@ export const MessageComposer = forwardRef<
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!value.trim()) {
+    if (!value.trim() && preloadedAttachments.length === 0) {
       textareaRef.current?.focus();
       return;
     }
@@ -981,6 +1015,56 @@ export const MessageComposer = forwardRef<
               >
                 <X aria-hidden="true" size={15} />
               </button>
+            </div>
+          ) : null}
+          {preloadedAttachments.length > 0 ? (
+            <div className="space-y-1.5">
+              <p className="text-size-label font-semibold text-marinho">
+                {ptBR.conversations.message.automaticImages}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {preloadedAttachments.map((item) => {
+                  const key = attachmentKey(item);
+                  const label =
+                    item.selectionKind === 'photo'
+                      ? `${item.productBrand} ${item.productModel}`
+                      : item.title;
+                  return (
+                    <div className="relative" key={key}>
+                      {item.signedUrl ? (
+                        <NextImage
+                          alt={label}
+                          className="size-16 rounded-control object-cover"
+                          height={64}
+                          src={item.signedUrl}
+                          width={64}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="flex size-16 items-center justify-center rounded-control bg-faixa text-marinho"
+                        >
+                          <ImageIcon aria-hidden="true" size={20} />
+                        </span>
+                      )}
+                      <button
+                        aria-label={ptBR.conversations.message.removeImage}
+                        className="absolute -right-1 -top-1 inline-flex size-7 items-center justify-center rounded-control bg-marinho text-branco hover:bg-faixa hover:text-marinho"
+                        onClick={() =>
+                          setPreloadedAttachments((current) =>
+                            current.filter(
+                              (attachment) => attachmentKey(attachment) !== key,
+                            ),
+                          )
+                        }
+                        type="button"
+                      >
+                        <X aria-hidden="true" size={14} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
           <div className="flex items-end gap-2">

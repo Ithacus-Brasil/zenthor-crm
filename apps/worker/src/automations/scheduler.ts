@@ -793,6 +793,57 @@ export class AutomationScheduler {
     const messageId = inserted.rows[0]?.id ?? existing?.id ?? null;
     if (!messageId) throw new Error('Automation message insert failed');
 
+    const mediaResult = await client.query<{
+      position: number;
+      source_media_id: string | null;
+      saved_file_id: string | null;
+    }>(
+      `select position, source_media_id, saved_file_id
+       from public.automation_message_media
+       where code = $1::public.automation_code
+       order by position`,
+      [scheduled.code],
+    );
+    for (const media of mediaResult.rows) {
+      await client.query(
+        `insert into public.messages (
+           conversation_id,
+           channel_id,
+           direction,
+           sender_kind,
+           type,
+           media_path,
+           caption,
+           source_media_id,
+           saved_file_id,
+           client_id,
+           status
+         )
+         values (
+           $1,
+           $2,
+           'out'::public.message_direction,
+           'automation'::public.sender_kind,
+           'image'::public.message_type,
+           null,
+           null,
+           $3,
+           $4,
+           md5($5::text || ':img:' || $6::text)::uuid,
+           'queued'::public.message_status
+         )
+         on conflict (client_id) do nothing`,
+        [
+          salesConversation.id,
+          channel.id,
+          media.source_media_id,
+          media.saved_file_id,
+          scheduled.id,
+          media.position,
+        ],
+      );
+    }
+
     await client.query(
       `update public.scheduled_messages
        set status = 'sent'::public.scheduled_message_status,

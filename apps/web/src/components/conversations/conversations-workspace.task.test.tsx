@@ -336,6 +336,7 @@ const conversation = {
 } as ConversationListRow;
 
 const taskDraft: TaskSendDraft = {
+  attachments: [],
   id: 'task-1',
   title: 'Enviar mensagem',
   contactId: 'contact-1',
@@ -849,6 +850,7 @@ describe('ConversationsWorkspace assisted task send', () => {
   it('sends and completes a back-in-stock task draft for its contact', async () => {
     const user = userEvent.setup();
     const backInStockDraft: TaskSendDraft = {
+      attachments: [],
       id: 'restock-task-1',
       title: 'ZTX Branca voltou ao estoque',
       contactId: 'contact-1',

@@ -36,6 +36,8 @@ const createdVisits: string[] = [];
 const createdSchedules: string[] = [];
 const createdTasks: string[] = [];
 const createdChannels: string[] = [];
+const createdProducts: string[] = [];
+const createdSavedFiles: string[] = [];
 const schedulers: AutomationScheduler[] = [];
 const senders: OutboundSender[] = [];
 let defaultM5Template: string | null = null;
@@ -436,6 +438,19 @@ afterEach(async () => {
       contactIds,
     ]);
   }
+  const savedFileIds = createdSavedFiles.splice(0);
+  if (savedFileIds.length > 0) {
+    await pool.query(
+      `delete from public.saved_files where id = any($1::uuid[])`,
+      [savedFileIds],
+    );
+  }
+  const productIds = createdProducts.splice(0);
+  if (productIds.length > 0) {
+    await pool.query(`delete from public.products where id = any($1::uuid[])`, [
+      productIds,
+    ]);
+  }
   const userIds = createdUsers.splice(0);
   if (userIds.length > 0) {
     await pool.query(`delete from auth.users where id = any($1::uuid[])`, [
@@ -591,6 +606,174 @@ describe('automation scheduler integration', () => {
     );
     expect(message?.body).toContain(store.rows[0]?.store_name);
     expect(provider.sentMessages).toHaveLength(1);
+    const queuedMessages = await pool.query<{ type: string }>(
+      `select type::text as type
+       from public.messages
+       where conversation_id = (
+         select conversation_id
+         from public.messages
+         where id = $1
+       )
+       order by seq`,
+      [schedule?.message_id],
+    );
+    expect(queuedMessages.rows.map(({ type }) => type)).toEqual(['text']);
+  });
+
+  it('queues configured M5 images after the text and does not duplicate them on retry', async () => {
+    const { now, startsAt } = visitTimes();
+    const sellerId = await createSeller();
+    const contactId = await createContact();
+    const visitId = await createVisit(contactId, sellerId, startsAt);
+    const scheduledId = await createScheduledMessage(
+      contactId,
+      visitId,
+      'M5',
+      now,
+    );
+    const productId = randomUUID();
+    const productMediaId = randomUUID();
+    const savedFileId = randomUUID();
+    await pool.query(
+      `insert into public.products (id, brand, model)
+       values ($1, 'Automation images', $2)`,
+      [productId, `Model ${productId}`],
+    );
+    createdProducts.push(productId);
+    await pool.query(
+      `insert into public.product_media (
+         id, product_id, storage_path, mime, kind, position
+       )
+       values ($1, $2, $3, 'image/jpeg', 'image', 0)`,
+      [productMediaId, productId, `products/${productId}/image.jpg`],
+    );
+    await pool.query(
+      `insert into public.saved_files (
+         id, title, category, kind, storage_path, mime, size_bytes, file_name
+       )
+       values ($1, 'Automation image', 'catalog', 'file', $2, 'image/jpeg', 100, 'image.jpg')`,
+      [savedFileId, `automation/${savedFileId}.jpg`],
+    );
+    createdSavedFiles.push(savedFileId);
+    await pool.query(
+      `insert into public.automation_message_media (
+         code, position, source_media_id
+       )
+       values ('M5', 0, $1)`,
+      [productMediaId],
+    );
+    await pool.query(
+      `insert into public.automation_message_media (
+         code, position, saved_file_id
+       )
+       values ('M5', 1, $1)`,
+      [savedFileId],
+    );
+    const scheduler = await createScheduler(now, 1);
+
+    await scheduler.runOnce();
+
+    const initialMessages = await pool.query<{
+      id: string;
+      type: string;
+      direction: string;
+      sender_kind: string;
+      status: string;
+      body: string | null;
+      caption: string | null;
+      media_path: string | null;
+      source_media_id: string | null;
+      saved_file_id: string | null;
+      client_id: string;
+    }>(
+      `select
+         message.id,
+         message.type::text as type,
+         message.direction::text as direction,
+         message.sender_kind::text as sender_kind,
+         message.status::text as status,
+         message.body,
+         message.caption,
+         message.media_path,
+         message.source_media_id,
+         message.saved_file_id,
+         message.client_id
+       from public.messages as message
+       where message.conversation_id = (
+         select scheduled.conversation_id
+         from public.scheduled_messages as scheduled
+         where scheduled.id = $1
+       )
+       order by message.seq`,
+      [scheduledId],
+    );
+    expect(initialMessages.rows.map(({ type }) => type)).toEqual([
+      'text',
+      'image',
+      'image',
+    ]);
+    expect(initialMessages.rows.map(({ status }) => status)).toEqual([
+      'queued',
+      'queued',
+      'queued',
+    ]);
+    expect(
+      initialMessages.rows.map(({ direction, sender_kind }) => [
+        direction,
+        sender_kind,
+      ]),
+    ).toEqual([
+      ['out', 'automation'],
+      ['out', 'automation'],
+      ['out', 'automation'],
+    ]);
+    expect(initialMessages.rows[1]).toMatchObject({
+      caption: null,
+      media_path: null,
+      source_media_id: productMediaId,
+      saved_file_id: null,
+    });
+    expect(initialMessages.rows[2]).toMatchObject({
+      caption: null,
+      media_path: null,
+      source_media_id: null,
+      saved_file_id: savedFileId,
+    });
+    const expectedImageClientIds = await pool.query<{ client_id: string }>(
+      `select
+         md5($1::text || ':img:' || position::text)::uuid::text as client_id
+       from public.automation_message_media
+       where code = 'M5'
+       order by position`,
+      [scheduledId],
+    );
+    expect(
+      initialMessages.rows.slice(1).map(({ client_id }) => client_id),
+    ).toEqual(expectedImageClientIds.rows.map(({ client_id }) => client_id));
+
+    await pool.query(
+      `update public.scheduled_messages
+       set status = 'scheduled'::public.scheduled_message_status,
+           skip_reason = null
+       where id = $1`,
+      [scheduledId],
+    );
+    await scheduler.runOnce();
+
+    const retriedMessages = await pool.query<{ id: string }>(
+      `select message.id
+       from public.messages as message
+       where message.conversation_id = (
+         select scheduled.conversation_id
+         from public.scheduled_messages as scheduled
+         where scheduled.id = $1
+       )
+       order by message.seq`,
+      [scheduledId],
+    );
+    expect(retriedMessages.rows.map(({ id }) => id)).toEqual(
+      initialMessages.rows.map(({ id }) => id),
+    );
   });
 
   it('does not claim legacy M6 scheduled messages', async () => {

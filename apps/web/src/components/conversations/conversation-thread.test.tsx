@@ -8,6 +8,7 @@ import {
   type ConversationMessageView,
 } from './conversation-thread';
 import type { ConversationListRow } from '@/lib/conversations/query';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import type { ConversationReplyTarget } from '@/lib/conversations/quote';
 import type {
@@ -188,6 +189,7 @@ describe('ConversationThread task drafts', () => {
     const onDiscardTask = vi.fn();
     renderThread([], undefined, undefined, {
       taskDraft: {
+        attachments: [],
         id: 'task-1',
         title: 'Enviar mensagem',
         contactId: 'contact-1',
@@ -217,6 +219,7 @@ describe('ConversationThread task drafts', () => {
         contact: { ...conversation.contact!, opt_out: true },
       } as ConversationListRow,
       taskDraft: {
+        attachments: [],
         id: 'task-1',
         title: 'Enviar mensagem',
         contactId: 'contact-1',
@@ -243,6 +246,36 @@ describe('ConversationThread task drafts', () => {
     expect(
       screen.queryByRole('button', { name: 'Concluir tarefa' }),
     ).toBeNull();
+  });
+
+  it('passes automatic task images into the composer', () => {
+    const attachment = {
+      selectionKind: 'photo',
+      id: 'product-image-1',
+      caption: '',
+      signedUrl: '',
+      productBrand: 'Zenthor',
+      productModel: 'ZTX',
+      productVersion: null,
+      color: null,
+      outOfStock: false,
+      selectionGroup: 'product-1:general',
+    } as unknown as ConversationPickerSendItem;
+    renderThread([], undefined, undefined, {
+      taskDraft: {
+        attachments: [attachment],
+        id: 'task-1',
+        title: 'Enviar mensagem',
+        contactId: 'contact-1',
+        body: '',
+        optedOut: false,
+      },
+    });
+
+    expect(screen.getByText('Imagens da mensagem automática')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Remover imagem' }),
+    ).not.toBeNull();
   });
 });
 
@@ -289,6 +322,7 @@ describe('ConversationThread disqualified banner', () => {
     renderThread([], undefined, undefined, {
       conversation: conversationWithHandoffReason('wrong_number'),
       taskDraft: {
+        attachments: [],
         id: 'task-1',
         title: 'Enviar mensagem',
         contactId: 'contact-1',
@@ -463,6 +497,7 @@ describe('ConversationThread assisted send', () => {
 
   it('lets a task draft take precedence and shows completion totals', () => {
     const taskDraft: TaskSendDraft = {
+      attachments: [],
       id: 'task-1',
       title: 'Enviar mensagem',
       contactId: 'contact-1',

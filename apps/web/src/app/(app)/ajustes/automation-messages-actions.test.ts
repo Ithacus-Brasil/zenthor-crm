@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  setAutomationMessageImagesAction,
   updateAutomationMessageAction,
   updateAutomationsEnabledAction,
   updateFollowUpSettingsAction,
@@ -290,6 +291,82 @@ describe('automation message settings actions', () => {
     expect(mocks.update).toHaveBeenCalledWith({
       automations_enabled: false,
       updated_by: 'manager-1',
+    });
+  });
+
+  it('validates image codes, image rows, UUIDs, and the five-image limit', async () => {
+    const id = '550e8400-e29b-41d4-a716-446655440000';
+    const tooMany = Array.from({ length: 6 }, () => ({
+      kind: 'product_media',
+      id,
+    }));
+
+    expect(await setAutomationMessageImagesAction('M6', [])).toEqual({
+      error: ptBR.settings.automations.images.invalid,
+    });
+    expect(
+      await setAutomationMessageImagesAction('M5', [{ kind: 'other', id }]),
+    ).toEqual({ error: ptBR.settings.automations.images.invalid });
+    expect(
+      await setAutomationMessageImagesAction('M5', [
+        { kind: 'product_media', id: 'not-a-uuid' },
+      ]),
+    ).toEqual({ error: ptBR.settings.automations.images.invalid });
+    expect(await setAutomationMessageImagesAction('M5', tooMany)).toEqual({
+      error: ptBR.settings.automations.images.invalid,
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('maps image kinds to the RPC and revalidates settings', async () => {
+    const productMediaId = '550e8400-e29b-41d4-a716-446655440000';
+    const savedFileId = '8b9f2a94-0ac5-4b5d-8b8e-97189c75df07';
+
+    const result = await setAutomationMessageImagesAction('M7', [
+      { kind: 'product_media', id: productMediaId },
+      { kind: 'saved_file', id: savedFileId },
+    ]);
+
+    expect(result).toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenCalledWith('set_automation_message_media', {
+      p_code: 'M7',
+      p_items: [
+        { source_media_id: productMediaId },
+        { saved_file_id: savedFileId },
+      ],
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      '/ajustes/mensagens-automaticas',
+    );
+  });
+
+  it('requires templates.edit and maps validation and permission errors', async () => {
+    const items = [
+      {
+        kind: 'product_media',
+        id: '550e8400-e29b-41d4-a716-446655440000',
+      },
+    ];
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 'seller-1',
+      permissions: [],
+    });
+    expect(await setAutomationMessageImagesAction('M5', items)).toEqual({
+      error: ptBR.settings.automations.noTemplatePermission,
+    });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 'manager-1',
+      permissions: ['templates.edit'],
+    });
+    mocks.rpc.mockResolvedValueOnce({ error: { code: '22023' } });
+    expect(await setAutomationMessageImagesAction('M5', items)).toEqual({
+      error: ptBR.settings.automations.images.invalid,
+    });
+    mocks.rpc.mockResolvedValueOnce({ error: { code: '42501' } });
+    expect(await setAutomationMessageImagesAction('M5', items)).toEqual({
+      error: ptBR.settings.automations.noTemplatePermission,
     });
   });
 });

@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageComposer } from './message-composer';
+import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import type { ConversationReplyTarget } from '@/lib/conversations/quote';
 
 type QuickReplyTestRow = {
@@ -100,6 +101,21 @@ const replyTarget: ConversationReplyTarget = {
   body: 'Mensagem original',
   caption: null,
 };
+
+function photoItem(id: string): ConversationPickerSendItem {
+  return {
+    selectionKind: 'photo',
+    id,
+    caption: '',
+    signedUrl: '',
+    productBrand: 'Zenthor',
+    productModel: 'ZTX',
+    productVersion: null,
+    color: null,
+    outOfStock: false,
+    selectionGroup: 'product-1:general',
+  } as unknown as ConversationPickerSendItem;
+}
 
 function ReplyComposerHarness({
   onSend = vi.fn().mockResolvedValue(true),
@@ -234,6 +250,149 @@ describe('MessageComposer', () => {
         'Mensagem da tarefa "Enviar mensagem" — revise antes de enviar.',
       ),
     ).not.toBeNull();
+  });
+
+  it('does not send preloaded task images before the user clicks send', () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onSendGallery = vi.fn().mockResolvedValue(true);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        initialAttachments={[photoItem('photo-1')]}
+        onSend={onSend}
+        onSendGallery={onSendGallery}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onSendGallery).not.toHaveBeenCalled();
+  });
+
+  it('preserves edits for equal image arrays and resets when images change', () => {
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onSendGallery = vi.fn().mockResolvedValue(true);
+    const attachments = [photoItem('photo-1'), photoItem('photo-2')];
+    const props = {
+      conversationId: 'conversation-1',
+      disabled: false,
+      onSend,
+      onSendGallery,
+      onSendMedia: noopSendMedia,
+    };
+    const { rerender } = render(
+      <MessageComposer
+        {...props}
+        initialDraft="Rascunho inicial"
+        initialAttachments={attachments}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Texto editado' },
+    });
+    const firstImageRemoveButton = screen.getAllByRole('button', {
+      name: 'Remover imagem',
+    })[0];
+    if (!firstImageRemoveButton) {
+      throw new Error('Expected an image removal button');
+    }
+    fireEvent.click(firstImageRemoveButton);
+
+    rerender(
+      <MessageComposer
+        {...props}
+        initialDraft="Rascunho inicial"
+        initialAttachments={[photoItem('photo-1'), photoItem('photo-2')]}
+      />,
+    );
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Texto editado',
+    );
+    expect(
+      screen.getAllByRole('button', { name: 'Remover imagem' }),
+    ).toHaveLength(1);
+
+    rerender(
+      <MessageComposer
+        {...props}
+        initialDraft="Rascunho inicial"
+        initialAttachments={[
+          photoItem('photo-3'),
+          photoItem('photo-4'),
+          photoItem('photo-5'),
+        ]}
+      />,
+    );
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Rascunho inicial',
+    );
+    expect(
+      screen.getAllByRole('button', { name: 'Remover imagem' }),
+    ).toHaveLength(3);
+  });
+
+  it('sends task text first and then the remaining images without a quote', async () => {
+    const calls: string[] = [];
+    const attachments = [photoItem('photo-1'), photoItem('photo-2')];
+    const onSend = vi.fn(async () => {
+      calls.push('text');
+      return true;
+    });
+    const onSendGallery = vi.fn(async () => {
+      calls.push('images');
+      return true;
+    });
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialDraft="Oi, Mariana!"
+        initialAttachments={attachments}
+        onSend={onSend}
+        onSendGallery={onSendGallery}
+        onSendMedia={noopSendMedia}
+        replyTarget={replyTarget}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    await waitFor(() => expect(onSendGallery).toHaveBeenCalledOnce());
+    expect(calls).toEqual(['text', 'images']);
+    expect(onSend).toHaveBeenCalledWith('Oi, Mariana!', replyTarget);
+    expect(onSendGallery.mock.calls[0]).toEqual([attachments]);
+  });
+
+  it('sends only the task images that were not removed', async () => {
+    const attachments = [photoItem('photo-1'), photoItem('photo-2')];
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onSendGallery = vi.fn().mockResolvedValue(true);
+    const onCompleteTask = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialAttachments={attachments}
+        onCompleteTask={onCompleteTask}
+        onSend={onSend}
+        onSendGallery={onSendGallery}
+        onSendMedia={noopSendMedia}
+        taskTitle="Enviar mensagem"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Remover imagem' })[0]!,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    await waitFor(() => expect(onSendGallery).toHaveBeenCalledOnce());
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onSendGallery.mock.calls[0]).toEqual([[attachments[1]]]);
+    expect(onCompleteTask).toHaveBeenCalledOnce();
   });
 
   it('offers only task completion when the opted-out contact cannot receive messages', () => {

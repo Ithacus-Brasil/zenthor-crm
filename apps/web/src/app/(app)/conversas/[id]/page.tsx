@@ -13,9 +13,11 @@ import { loadPipelinePaymentMethods } from '@/lib/pipeline/page-data';
 import { createClient } from '@/lib/supabase/server';
 import { productLabel } from '@/lib/inventory/product-label';
 import { taskIdSchema } from '@/lib/tasks/schemas';
+import { loadTaskAutomationImages } from '@/lib/tasks/automation-images-server';
 import {
   futureTaskVisitAt,
   resolveTaskMessage,
+  taskAutomationImageCode,
   taskConversationMatches,
 } from '@/lib/tasks/tasks';
 import type { TaskSendDraft } from '@/lib/tasks/types';
@@ -71,7 +73,7 @@ export default async function ConversationPage({
     validTaskId.success && data.selected.contact
       ? await supabase
           .from('tasks')
-          .select('id, title, status, contact_id, suggested_message')
+          .select('id, title, status, contact_id, suggested_message, origin')
           .eq('id', validTaskId.data)
           .maybeSingle()
       : { data: null, error: null };
@@ -96,22 +98,32 @@ export default async function ConversationPage({
       contact.id,
       data.selected.id,
       taskConversations.data ?? [],
-    ) &&
-    task.suggested_message?.trim()
+    )
   ) {
+    const code = taskAutomationImageCode(task.origin);
+    const attachments = code
+      ? await loadTaskAutomationImages(supabase, code)
+      : [];
     const model = contact.model ? productLabel(contact.model) : null;
-    taskDraft = {
-      id: task.id,
-      title: task.title,
-      contactId: contact.id,
-      body: resolveTaskMessage(task.suggested_message, {
-        contactName: contact.name,
-        model,
-        storeName: storeSettings.data?.store_name ?? null,
-        nextVisitAt: futureTaskVisitAt(selectedVisit?.starts_at),
-      }).text,
-      optedOut: contact.opt_out,
-    };
+    const suggestedMessage = task.suggested_message?.trim();
+    const body = suggestedMessage
+      ? resolveTaskMessage(suggestedMessage, {
+          contactName: contact.name,
+          model,
+          storeName: storeSettings.data?.store_name ?? null,
+          nextVisitAt: futureTaskVisitAt(selectedVisit?.starts_at),
+        }).text
+      : '';
+    if (body.trim() || attachments.length > 0) {
+      taskDraft = {
+        id: task.id,
+        title: task.title,
+        contactId: contact.id,
+        body,
+        attachments,
+        optedOut: contact.opt_out,
+      };
+    }
   }
 
   return (
