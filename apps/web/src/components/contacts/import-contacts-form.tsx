@@ -37,6 +37,7 @@ type ImportResult = {
 
 const maxFileBytes = 5 * 1024 * 1024;
 const maxRows = 10_000;
+const importRequestRows = 250;
 
 function initialMapping(): CsvHeaderMapping {
   return Object.fromEntries(
@@ -182,16 +183,31 @@ export function ImportContactsForm() {
 
     setIsImporting(true);
     setResult(null);
+    const total: ImportResult = {
+      created: 0,
+      updated: 0,
+      errors: [],
+    };
     try {
-      const response = await importContactsAction(preview.rows);
-      setResult(response);
+      for (
+        let offset = 0;
+        offset < preview.rows.length;
+        offset += importRequestRows
+      ) {
+        const response = await importContactsAction(
+          preview.rows.slice(offset, offset + importRequestRows),
+        );
+        total.created += response.created;
+        total.updated += response.updated;
+        total.errors.push(...response.errors);
+        if (response.error) {
+          total.error = response.error;
+          break;
+        }
+      }
+      setResult(total);
     } catch {
-      setResult({
-        created: 0,
-        updated: 0,
-        errors: [],
-        error: ptBR.contacts.import.actionError,
-      });
+      setResult({ ...total, error: ptBR.contacts.import.actionError });
     } finally {
       setIsImporting(false);
     }

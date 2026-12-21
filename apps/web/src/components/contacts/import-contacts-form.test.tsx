@@ -71,6 +71,30 @@ describe('ImportContactsForm', () => {
     expect(mocks.importContactsAction).not.toHaveBeenCalled();
   });
 
+  it('sends large files in requests of at most 250 rows and sums the results', async () => {
+    const user = userEvent.setup();
+    render(<ImportContactsForm />);
+    const lines = Array.from(
+      { length: 600 },
+      (_, index) => `(11) 9${String(10000000 + index)};Contato ${index}`,
+    );
+    uploadCsv(`Telefone;Nome\r\n${lines.join('\r\n')}\r\n`);
+
+    expect(await screen.findByText('Prévia dos contatos')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Importar contatos' }));
+
+    await waitFor(() => {
+      expect(mocks.importContactsAction).toHaveBeenCalledTimes(3);
+    });
+    const sizes = mocks.importContactsAction.mock.calls.map(
+      ([rows]) => (rows as unknown[]).length,
+    );
+    expect(sizes).toEqual([250, 250, 100]);
+    expect(
+      await screen.findByText('3 criados, 0 atualizados, 0 erros.'),
+    ).toBeTruthy();
+  });
+
   it('sends only valid phone rows and shows a row-numbered errors table', async () => {
     const user = userEvent.setup();
     mocks.importContactsAction.mockResolvedValue({
