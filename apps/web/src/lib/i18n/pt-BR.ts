@@ -197,6 +197,12 @@ export const ptBR = {
     kpis: {
       sectionLabel: 'Indicadores do período',
       leads: 'Leads novos',
+      qualification: 'Taxa de qualificação',
+      qualificationComparison: (qualified: string, leads: string) =>
+        `${qualified} de ${leads} leads`,
+      responseTime: 'Tempo de resposta',
+      responseTimeComparison: (answered: string, pending: string) =>
+        `${answered} respondidos · ${pending} aguardando`,
       visits: 'Visitas agendadas',
       visitShare: (percentage: number) =>
         `${percentage}% dos leads viraram visita`,
@@ -265,6 +271,8 @@ export const ptBR = {
       columns: {
         seller: 'Vendedor',
         leads: 'Leads',
+        qualification: 'Qualif.',
+        responseTime: 'Resp.',
         visits: 'Visitas',
         sales: 'Vendas',
         conversion: 'Conversão',

@@ -43,6 +43,7 @@ const metrics: DashboardMetrics = {
   range: { from: '2026-12-01', to: '2026-12-31' },
   scoped: false,
   leads: { count: 186, previous_count: 166 },
+  qualification: { leads: 186, qualified: 64 },
   leads_by_source: [
     {
       source_type: 'nets',
@@ -58,6 +59,7 @@ const metrics: DashboardMetrics = {
     },
   ],
   first_response: { count: 10, median_seconds: 240, avg_seconds: 540 },
+  qualified_response: { answered: 10, pending: 5, avg_seconds: 1800 },
   funnel: {
     leads: 186,
     qualified: 64,
@@ -96,6 +98,9 @@ const metrics: DashboardMetrics = {
       name: 'Eduardo Ferreira',
       leads: 64,
       qualified: 32,
+      reached_qualified: 32,
+      response_avg_seconds: 1800,
+      response_answered: 5,
       active_conversations: 16,
       visits: 18,
       sales: 5,
@@ -105,6 +110,9 @@ const metrics: DashboardMetrics = {
       name: 'Luís Maurício',
       leads: 52,
       qualified: 24,
+      reached_qualified: 18,
+      response_avg_seconds: 240,
+      response_answered: 3,
       active_conversations: 12,
       visits: 15,
       sales: 4,
@@ -215,6 +223,73 @@ describe('DashboardPanel', () => {
 
     const sellerRow = screen.getByRole('row', { name: /Eduardo Ferreira/ });
     expect(within(sellerRow).getByText('50%')).toBeTruthy();
+  });
+
+  it('renders qualification and qualified-response KPIs and seller columns', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData()}
+      />,
+    );
+
+    const qualificationCard = screen
+      .getByText('Taxa de qualificação')
+      .closest('[data-slot="kpi-card"]');
+    expect(qualificationCard).not.toBeNull();
+    expect(
+      within(qualificationCard as HTMLElement).getByText('34%'),
+    ).toBeTruthy();
+    expect(
+      within(qualificationCard as HTMLElement).getByText('64 de 186 leads'),
+    ).toBeTruthy();
+
+    const responseCard = screen
+      .getByText('Tempo de resposta')
+      .closest('[data-slot="kpi-card"]');
+    expect(responseCard).not.toBeNull();
+    expect(
+      within(responseCard as HTMLElement).getByText('30 min'),
+    ).toBeTruthy();
+    expect(
+      within(responseCard as HTMLElement).getByText(
+        '10 respondidos · 5 aguardando',
+      ),
+    ).toBeTruthy();
+
+    const sellerRow = screen.getByRole('row', { name: /Eduardo Ferreira/ });
+    const sellerCells = within(sellerRow).getAllByRole('cell');
+    expect(sellerCells[2]?.textContent).toBe('50%');
+    expect(sellerCells[3]?.textContent).toBe('30 min');
+
+    const aiRow = screen.getByRole('row', { name: /IA Z-Thor/ });
+    const aiCells = within(aiRow).getAllByRole('cell');
+    expect(aiCells[2]?.textContent).toBe('—');
+    expect(aiCells[3]?.textContent).toBe('—');
+  });
+
+  it('shows an unavailable value when no qualified-response average exists', () => {
+    render(
+      <DashboardPanel
+        canEditTarget={false}
+        currentUserId="00000000-0000-4000-8000-000000000301"
+        data={dashboardData({
+          qualified_response: { answered: 0, pending: 2, avg_seconds: null },
+        })}
+      />,
+    );
+
+    const responseCard = screen
+      .getByText('Tempo de resposta')
+      .closest('[data-slot="kpi-card"]');
+    expect(responseCard).not.toBeNull();
+    expect(within(responseCard as HTMLElement).getByText('—')).toBeTruthy();
+    expect(
+      within(responseCard as HTMLElement).getByText(
+        '0 respondidos · 2 aguardando',
+      ),
+    ).toBeTruthy();
   });
 
   it('renders KPI values, the forecast, and source and seller summaries', () => {
