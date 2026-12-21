@@ -1704,7 +1704,7 @@ describe('ai.reply worker integration', () => {
     expect(notifications).toEqual([{ available_at: handoffTimes.notifyAt }]);
   });
 
-  it('queues a polite closing for a disqualified handoff', async () => {
+  it('does not queue an AI reply for a disqualified handoff', async () => {
     const conversation = await createConversation();
     const messageId = await createInboundMessage(conversation.conversationId, {
       body: 'Este número não era para a loja.',
@@ -1759,12 +1759,7 @@ describe('ai.reply worker integration', () => {
          and sender_kind = 'ai'`,
       [conversation.conversationId],
     );
-    expect(aiMessages).toEqual([
-      {
-        body: 'Sem problemas! Se mudar de ideia, é só chamar.',
-        status: 'queued',
-      },
-    ]);
+    expect(aiMessages).toEqual([]);
 
     const { rows: reviewTasks } = await pool.query<{ id: string }>(
       `select id

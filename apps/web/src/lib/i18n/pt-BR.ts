@@ -436,6 +436,17 @@ export const ptBR = {
       },
       backToList: 'Voltar à lista',
     },
+    disqualified: {
+      banner: (reason: string) => `Desqualificado pela IA: ${reason}`,
+      farewellButton: 'Mensagem de despedida',
+      farewellTemplates: {
+        financing:
+          'Entendi! No momento não trabalhamos com financiamento para esses modelos. Se mudar de ideia, é só chamar.',
+        wrong_number: 'Tudo bem, desculpe o engano! Tenha um ótimo dia.',
+        no_interest: 'Sem problemas! Se mudar de ideia, é só chamar.',
+        just_curious: 'Fique à vontade! Quando quiser saber mais, é só chamar.',
+      },
+    },
     reconnecting: 'Reconectando…',
     typing: 'digitando…',
     contactPanel: {

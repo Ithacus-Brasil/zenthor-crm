@@ -610,7 +610,7 @@ describe('runAgentTurn', () => {
     {
       reason: 'no_interest',
       messages: ['Posso transferir você para um vendedor.', 'Tudo bem!'],
-      expected: ['Tudo bem!'],
+      expected: [],
     },
     {
       reason: 'wrong_number',
@@ -620,7 +620,12 @@ describe('runAgentTurn', () => {
     {
       reason: 'financing',
       messages: ['Sem problemas! Se mudar de ideia, é só chamar.'],
-      expected: ['Sem problemas! Se mudar de ideia, é só chamar.'],
+      expected: [],
+    },
+    {
+      reason: 'just_curious',
+      messages: ['Fique à vontade! Quando quiser saber mais, é só chamar.'],
+      expected: [],
     },
     {
       reason: 'other_city',
