@@ -14,7 +14,9 @@ const {
   addNote,
   addTag,
   anonymizeContact,
+  deleteContact,
   removeTag,
+  push,
   updateAssignee,
   updateModel,
   updatePaused,
@@ -29,7 +31,9 @@ const {
   addNote: vi.fn(),
   addTag: vi.fn(),
   anonymizeContact: vi.fn(),
+  deleteContact: vi.fn(),
   removeTag: vi.fn(),
+  push: vi.fn(),
   updateAssignee: vi.fn(),
   updateModel: vi.fn(),
   updatePaused: vi.fn(),
@@ -42,13 +46,14 @@ const {
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ push, refresh }),
 }));
 
 vi.mock('@/app/(app)/contatos/actions', () => ({
   addContactNoteAction: addNote,
   addContactTagAction: addTag,
   anonymizeContactAction: anonymizeContact,
+  deleteContactAction: deleteContact,
   removeContactTagAction: removeTag,
   updateContactAction: vi.fn(),
   updateContactAssigneeAction: updateAssignee,
@@ -269,6 +274,7 @@ const baseProps = {
   canReassign: true,
   canClaim: false,
   canAnonymize: false,
+  canDelete: false,
   updateAction: vi.fn().mockResolvedValue({ ok: true }),
   loadError: false,
   showTagsNotice: false,
@@ -721,6 +727,25 @@ describe('ContactRecord anonymization', () => {
     expect(
       screen.getAllByText('Não há dados pessoais disponíveis neste cartão.'),
     ).toHaveLength(5);
+  });
+});
+
+describe('ContactRecord permanent deletion', () => {
+  it('shows the delete action only when the user has permission', async () => {
+    const user = userEvent.setup();
+    renderRecord();
+
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Apagar contato' }),
+    ).toBeNull();
+
+    cleanup();
+    renderRecord({ canDelete: true });
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Apagar contato' }),
+    ).not.toBeNull();
   });
 });
 

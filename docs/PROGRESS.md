@@ -131,3 +131,5 @@ The deploy workflow retries its initial VPS SSH connection up to five times befo
 AI replies no longer introduce Z-Thor unless the customer asks who is speaking; first replies greet customers without self-introduction.
 
 Complete AI qualification now advances eligible contacts to Qualificado, while qualified handoffs preserve seller routing and later pipeline stages remain unchanged.
+
+Admins can permanently delete contacts with APAGAR confirmation; unreverted sales restore stock, contact media is queued for purge, and usage-cost aggregates are retained without contact links.
