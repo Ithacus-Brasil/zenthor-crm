@@ -55,7 +55,14 @@ function Thumbnail({
   src: string | null;
 }) {
   return src ? (
-    <Image alt={alt} className={className} height={128} src={src} width={128} />
+    <Image
+      alt={alt}
+      className={className}
+      height={128}
+      src={src}
+      unoptimized
+      width={128}
+    />
   ) : (
     <span
       aria-hidden="true"
@@ -196,7 +203,11 @@ export function AutomationImagesField({
   }
 
   async function addSelectedImages() {
+    const attachedKeys = new Set(
+      images.map((image) => selectionKey({ id: image.id, kind: image.kind })),
+    );
     const additions = selected.flatMap((selection) => {
+      if (attachedKeys.has(selectionKey(selection))) return [];
       const image = imageForSelection(selection);
       return image ? [image] : [];
     });
@@ -326,19 +337,28 @@ export function AutomationImagesField({
                                   id: media.id,
                                   kind: 'product_media' as const,
                                 };
-                                const isSelected = selected.some(
+                                const isAttached = images.some(
                                   (item) =>
-                                    selectionKey(item) ===
-                                    selectionKey(selection),
+                                    selectionKey({
+                                      id: item.id,
+                                      kind: item.kind,
+                                    }) === selectionKey(selection),
                                 );
+                                const isSelected =
+                                  selected.some(
+                                    (item) =>
+                                      selectionKey(item) ===
+                                      selectionKey(selection),
+                                  ) || isAttached;
                                 return (
                                   <button
                                     aria-label={`${productLabel} · ${ptBR.settings.automations.images.productImage} ${index + 1}`}
                                     aria-pressed={isSelected}
                                     className="relative rounded-control border border-fio bg-branco p-1 text-left disabled:cursor-not-allowed disabled:opacity-50"
                                     disabled={
-                                      !isSelected &&
-                                      selected.length >= remainingSlots
+                                      isAttached ||
+                                      (!isSelected &&
+                                        selected.length >= remainingSlots)
                                     }
                                     key={media.id}
                                     onClick={() => toggleSelection(selection)}
@@ -379,17 +399,24 @@ export function AutomationImagesField({
                           id: file.id,
                           kind: 'saved_file' as const,
                         };
-                        const isSelected = selected.some(
+                        const isAttached = images.some(
                           (item) =>
-                            selectionKey(item) === selectionKey(selection),
+                            selectionKey({ id: item.id, kind: item.kind }) ===
+                            selectionKey(selection),
                         );
+                        const isSelected =
+                          selected.some(
+                            (item) =>
+                              selectionKey(item) === selectionKey(selection),
+                          ) || isAttached;
                         return (
                           <button
                             aria-label={file.title}
                             aria-pressed={isSelected}
                             className="relative rounded-control border border-fio bg-branco p-1 text-left disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={
-                              !isSelected && selected.length >= remainingSlots
+                              isAttached ||
+                              (!isSelected && selected.length >= remainingSlots)
                             }
                             key={file.id}
                             onClick={() => toggleSelection(selection)}

@@ -395,6 +395,32 @@ describe('MessageComposer', () => {
     expect(onCompleteTask).toHaveBeenCalledOnce();
   });
 
+  it('includes the reply target when sending an image-only reply', async () => {
+    const attachments = [photoItem('photo-1')];
+    const onSend = vi.fn().mockResolvedValue(true);
+    const onSendGallery = vi.fn().mockResolvedValue(true);
+    const onClearReply = vi.fn();
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        initialAttachments={attachments}
+        onClearReply={onClearReply}
+        onSend={onSend}
+        onSendGallery={onSendGallery}
+        onSendMedia={noopSendMedia}
+        replyTarget={replyTarget}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
+
+    await waitFor(() => expect(onSendGallery).toHaveBeenCalledOnce());
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onSendGallery.mock.calls[0]).toEqual([attachments, replyTarget]);
+    expect(onClearReply).toHaveBeenCalledWith(replyTarget.id);
+  });
+
   it('offers only task completion when the opted-out contact cannot receive messages', () => {
     const onSend = vi.fn();
     const onCompleteTask = vi.fn().mockResolvedValue(undefined);

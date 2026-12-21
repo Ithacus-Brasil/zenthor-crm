@@ -71,6 +71,14 @@ type SendContext = {
   saved_file_name: string | null;
 };
 
+type ChangedAutomationVisitFailureReason =
+  'disqualified_stage' | 'm6_removed' | 'visit_changed';
+
+type ChangedAutomationVisitFailure = {
+  scheduledMessageId: string;
+  reason: ChangedAutomationVisitFailureReason;
+};
+
 export type OutboundSenderOptions = {
   pool: Pool;
   channelId: string;
@@ -467,7 +475,16 @@ export class OutboundSender {
     );
     heartbeat.unref();
     try {
-      if (await this.failChangedAutomationVisit(message)) return;
+      const changedVisitFailure =
+        await this.failChangedAutomationVisit(message);
+      if (changedVisitFailure) {
+        await this.failQueuedAutomationImageMessages(
+          message.conversation_id,
+          changedVisitFailure.scheduledMessageId,
+          changedVisitFailure.reason,
+        );
+        return;
+      }
       const context = await this.loadContext(message.id);
       if (context?.is_demo) {
         await this.recordFailure(
@@ -639,8 +656,8 @@ export class OutboundSender {
 
   private async failChangedAutomationVisit(
     message: ClaimedOutboundMessage,
-  ): Promise<boolean> {
-    if (message.sender_kind !== 'automation') return false;
+  ): Promise<ChangedAutomationVisitFailure | null> {
+    if (message.sender_kind !== 'automation') return null;
 
     const { rows } = await this.options.pool.query<{
       scheduled_message_id: string;
@@ -667,7 +684,7 @@ export class OutboundSender {
       [message.id],
     );
     const scheduled = rows[0];
-    if (!scheduled) return false;
+    if (!scheduled) return null;
 
     if (scheduled.stage_system_kind === 'disqualified') {
       await this.recordFailure(
@@ -685,7 +702,10 @@ export class OutboundSender {
            and message_id = $2`,
         [scheduled.scheduled_message_id, message.id],
       );
-      return true;
+      return {
+        scheduledMessageId: scheduled.scheduled_message_id,
+        reason: 'disqualified_stage',
+      };
     }
 
     if (scheduled.code === 'M6') {
@@ -696,7 +716,10 @@ export class OutboundSender {
         'm6_removed',
         new NonRetryableError('m6_removed'),
       );
-      return true;
+      return {
+        scheduledMessageId: scheduled.scheduled_message_id,
+        reason: 'm6_removed',
+      };
     }
 
     const startsAt =
@@ -706,7 +729,7 @@ export class OutboundSender {
       startsAt !== null &&
       startsAt.getTime() > this.now()
     ) {
-      return false;
+      return null;
     }
 
     await this.recordFailure(
@@ -724,7 +747,33 @@ export class OutboundSender {
          and message_id = $2`,
       [scheduled.scheduled_message_id, message.id],
     );
-    return true;
+    return {
+      scheduledMessageId: scheduled.scheduled_message_id,
+      reason: 'visit_changed',
+    };
+  }
+
+  private async failQueuedAutomationImageMessages(
+    conversationId: string,
+    scheduledMessageId: string,
+    reason: ChangedAutomationVisitFailureReason,
+  ): Promise<void> {
+    await this.options.pool.query(
+      `update public.messages as message
+       set status = 'failed'::public.message_status,
+           error = $3,
+           next_attempt_at = null,
+           updated_at = pg_catalog.now()
+       where message.conversation_id = $1
+         and message.client_id in (
+           select md5($2::text || ':img:' || p::text)::uuid
+           from generate_series(0, 4) as p
+         )
+         and message.sender_kind = 'automation'
+         and message.type = 'image'
+         and message.status = 'queued'`,
+      [conversationId, scheduledMessageId, reason],
+    );
   }
 
   private async touchSendingMessage(messageId: string): Promise<void> {
