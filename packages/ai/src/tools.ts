@@ -56,7 +56,7 @@ const schemas = {
   get_inventory: z.object({ model: nullableString }).strict(),
   describe_models: z
     .object({
-      models: z.array(z.string().min(1).max(60)).max(10).optional(),
+      models: z.array(z.string().min(1).max(60)).max(10).nullable(),
     })
     .strict(),
   send_product_photos: z
@@ -142,12 +142,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     parameters: objectSchema(
       {
         models: {
-          type: 'array',
+          type: ['array', 'null'],
           items: { type: 'string', minLength: 1, maxLength: 60 },
           maxItems: 10,
         },
       },
-      [],
+      ['models'],
     ),
   },
   {
