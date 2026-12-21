@@ -128,9 +128,10 @@ describe('checkReply', () => {
   });
 
   it('does not check grouped models without inventory', () => {
-    const result = check([
-      'O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.',
-    ], { unchosenModel: true });
+    const result = check(
+      ['O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.'],
+      { unchosenModel: true },
+    );
 
     expect(result.violations).not.toContain('grouped_models');
     expect(result.violations).not.toContain('unchosen_model');
@@ -138,7 +139,10 @@ describe('checkReply', () => {
 
   it('flags technical claims about an unchosen model', () => {
     const options = { inventory: MODEL_INVENTORY, unchosenModel: true };
-    const assumedModel = check(['Esse modelo tem bateria de 72V 40Ah.'], options);
+    const assumedModel = check(
+      ['Esse modelo tem bateria de 72V 40Ah.'],
+      options,
+    );
     const describedModels = check(
       [
         'O Zenthor ZTX Pro tem autonomia de 80 km.\nO Zenthor ZWS tem autonomia de 80 km.\nO Zenthor ZTR tem autonomia de 80 km.',
@@ -146,9 +150,7 @@ describe('checkReply', () => {
       options,
     );
     const priceQuestion = check(
-      [
-        'Nossos modelos estão na mesma faixa de preço. Qual você gostou mais?',
-      ],
+      ['Nossos modelos estão na mesma faixa de preço. Qual você gostou mais?'],
       options,
     );
 

@@ -276,9 +276,7 @@ export function checkReply(
     if (options.unchosenModel) {
       const mentionedProductIds = new Set(
         inventory
-          .filter((item) =>
-            customerMentionedModel(item, processed, inventory),
-          )
+          .filter((item) => customerMentionedModel(item, processed, inventory))
           .map((item) => item.productId),
       );
       if (
