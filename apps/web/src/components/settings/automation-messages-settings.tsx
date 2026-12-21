@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -88,6 +89,118 @@ function hasTemplateContent(template: string) {
   );
 }
 
+const AUTOSAVE_DELAY_MS = 800;
+
+/**
+ * Local draft of a server value. When the server value changes (after a save
+ * and router.refresh), the draft follows it only if the user has not typed
+ * since, so text written while a save was in flight is never thrown away.
+ */
+function useDraft<T>(initial: T, key: string) {
+  const [value, setValue] = useState(initial);
+  const previous = useRef({ key, value: initial });
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = { key, value: initial };
+    if (before.key === key) return;
+    setValue((current) =>
+      JSON.stringify(current) === before.key ? initial : current,
+    );
+    // `key` is the serialized `initial`, so it is the only dependency needed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  return [value, setValue] as const;
+}
+
+/**
+ * Saves a valid draft a moment after the user stops editing (or right away on
+ * blur). Each draft is sent once: a failed save is retried only after the
+ * next change, so an error never turns into a loop.
+ */
+function useAutosave({
+  canSave,
+  draftKey,
+  dirty,
+  valid,
+  pending,
+  onSave,
+}: {
+  canSave: boolean;
+  draftKey: string;
+  dirty: boolean;
+  valid: boolean;
+  pending: boolean;
+  onSave: () => void;
+}) {
+  const attemptedKey = useRef<string | null>(null);
+  const saveRef = useRef(onSave);
+  const ready = canSave && dirty && valid && !pending;
+
+  useEffect(() => {
+    saveRef.current = onSave;
+  });
+
+  const flush = useCallback(() => {
+    if (!ready || attemptedKey.current === draftKey) return;
+    attemptedKey.current = draftKey;
+    saveRef.current();
+  }, [draftKey, ready]);
+
+  useEffect(() => {
+    if (!ready || attemptedKey.current === draftKey) return;
+    const timer = window.setTimeout(flush, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, flush, ready]);
+
+  return flush;
+}
+
+function AutosaveStatus({
+  canEdit,
+  dirty,
+  error,
+  pending,
+  saved,
+  valid,
+}: {
+  canEdit: boolean;
+  dirty: boolean;
+  error: string | null;
+  pending: boolean;
+  saved: boolean;
+  valid: boolean;
+}) {
+  const errorState = useMemo(() => (error ? { error } : null), [error]);
+  if (!canEdit) return null;
+  const text = pending
+    ? ptBR.settings.automations.saving
+    : error
+      ? error
+      : dirty && !valid
+        ? ptBR.settings.automations.notSavedInvalid
+        : saved
+          ? ptBR.settings.automations.saved
+          : ptBR.settings.automations.autosaveHint;
+  return (
+    <>
+      <p
+        aria-live="polite"
+        className={
+          error || (dirty && !valid)
+            ? 'text-size-caption text-alerta'
+            : 'text-size-caption text-texto2'
+        }
+        role="status"
+      >
+        {text}
+      </p>
+      <SettingsActionMessage state={errorState} successMessage="" />
+    </>
+  );
+}
+
 function MessageCard({
   code,
   canEdit,
@@ -99,28 +212,25 @@ function MessageCard({
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [template, setTemplate] = useState(initialTemplate);
-  const [timing, setTiming] = useState(String(initialTiming));
+  const [template, setTemplate] = useDraft(
+    initialTemplate,
+    JSON.stringify(initialTemplate),
+  );
+  const [timing, setTiming] = useDraft(
+    String(initialTiming),
+    JSON.stringify(String(initialTiming)),
+  );
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const unknownVariables = unknownQuickReplyVariables(template);
   const dirty =
     template !== initialTemplate || timing !== String(initialTiming);
-  const actionState = useMemo(
-    () => (saved ? { ok: true } : error ? { error } : null),
-    [error, saved],
-  );
   const title = ptBR.settings.automations.m5Title;
 
   useEffect(() => {
     setEnabled(initialEnabled);
   }, [initialEnabled]);
-
-  useEffect(() => {
-    setTemplate(initialTemplate);
-    setTiming(String(initialTiming));
-  }, [initialTemplate, initialTiming]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
@@ -172,6 +282,14 @@ function MessageCard({
     hasTemplateContent(template) &&
     template.length <= 1000 &&
     unknownVariables.length === 0;
+  const flush = useAutosave({
+    canSave: canEdit,
+    draftKey: JSON.stringify([template, timing]),
+    dirty,
+    valid: validTemplate,
+    pending,
+    onSave: () => save(),
+  });
 
   return (
     <Card className="space-y-5 px-6 py-5">
@@ -200,7 +318,7 @@ function MessageCard({
           {timingLabel}
         </SettingsLabel>
         <Select
-          disabled={!canEdit || pending}
+          disabled={!canEdit}
           onValueChange={(value) => {
             setTiming(value);
             setSaved(false);
@@ -229,9 +347,10 @@ function MessageCard({
           {ptBR.settings.automations.template}
         </SettingsLabel>
         <Textarea
-          disabled={!canEdit || pending}
+          disabled={!canEdit}
           id={`automation-${code}-template`}
           maxLength={1000}
+          onBlur={flush}
           onChange={(event) => {
             setTemplate(event.target.value);
             setSaved(false);
@@ -248,7 +367,7 @@ function MessageCard({
           {variables.map(([variable, label]) => (
             <Button
               size="sm"
-              disabled={!canEdit || pending}
+              disabled={!canEdit}
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
@@ -305,19 +424,14 @@ function MessageCard({
 
       <InfoStrip>{ptBR.settings.automations.m5Info}</InfoStrip>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={!canEdit || !dirty || !validTemplate || pending}
-          onClick={() => save()}
-          type="button"
-        >
-          {ptBR.settings.automations.save}
-        </Button>
-        <SettingsActionMessage
-          state={actionState}
-          successMessage={ptBR.settings.automations.saved}
-        />
-      </div>
+      <AutosaveStatus
+        canEdit={canEdit}
+        dirty={dirty}
+        error={error}
+        pending={pending}
+        saved={saved}
+        valid={validTemplate}
+      />
     </Card>
   );
 }
@@ -342,8 +456,14 @@ function SuggestedMessageCard({
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [template, setTemplate] = useState(initialTemplate);
-  const [at, setAt] = useState(initialAt ?? '');
+  const [template, setTemplate] = useDraft(
+    initialTemplate,
+    JSON.stringify(initialTemplate),
+  );
+  const [at, setAt] = useDraft(
+    initialAt ?? '',
+    JSON.stringify(initialAt ?? ''),
+  );
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -380,23 +500,22 @@ function SuggestedMessageCard({
       ptBR.settings.automations.m11Info
     );
   const dirty = template !== initialTemplate || at !== (initialAt ?? '');
-  const actionState = useMemo(
-    () => (saved ? { ok: true } : error ? { error } : null),
-    [error, saved],
-  );
   const validTemplate =
     hasTemplateContent(template) &&
     template.length <= 1000 &&
     unknownVariables.length === 0;
+  const flush = useAutosave({
+    canSave: canEdit,
+    draftKey: JSON.stringify([template, at]),
+    dirty,
+    valid: validTemplate,
+    pending,
+    onSave: () => save(),
+  });
 
   useEffect(() => {
     setEnabled(initialEnabled);
   }, [initialEnabled]);
-
-  useEffect(() => {
-    setTemplate(initialTemplate);
-    setAt(initialAt ?? '');
-  }, [initialTemplate, initialAt]);
 
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
@@ -471,7 +590,7 @@ function SuggestedMessageCard({
               : ptBR.settings.automations.time}
           </SettingsLabel>
           <Select
-            disabled={!canEdit || pending}
+            disabled={!canEdit}
             onValueChange={(value) => {
               setAt(value);
               setSaved(false);
@@ -505,9 +624,10 @@ function SuggestedMessageCard({
           {ptBR.settings.automations.template}
         </SettingsLabel>
         <Textarea
-          disabled={!canEdit || pending}
+          disabled={!canEdit}
           id={`automation-${code}-template`}
           maxLength={1000}
+          onBlur={flush}
           onChange={(event) => {
             setTemplate(event.target.value);
             setSaved(false);
@@ -524,7 +644,7 @@ function SuggestedMessageCard({
           {templateVariables.map(([variable, label]) => (
             <Button
               size="sm"
-              disabled={!canEdit || pending}
+              disabled={!canEdit}
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
@@ -583,19 +703,14 @@ function SuggestedMessageCard({
           {ptBR.settings.automations.readOnly}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={!canEdit || !dirty || !validTemplate || pending}
-          onClick={() => save()}
-          type="button"
-        >
-          {ptBR.settings.automations.save}
-        </Button>
-        <SettingsActionMessage
-          state={actionState}
-          successMessage={ptBR.settings.automations.saved}
-        />
-      </div>
+      <AutosaveStatus
+        canEdit={canEdit}
+        dirty={dirty}
+        error={error}
+        pending={pending}
+        saved={saved}
+        valid={validTemplate}
+      />
     </Card>
   );
 }
@@ -622,13 +737,23 @@ function FollowUpMessageCard({
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [template, setTemplate] = useState(initialTemplate);
-  const [days, setDays] = useState<[string, string, string]>([
+  const [template, setTemplate] = useDraft(
+    initialTemplate,
+    JSON.stringify(initialTemplate),
+  );
+  const initialDayValues: [string, string, string] = [
     String(initialDays[0] ?? 1),
     String(initialDays[1] ?? 3),
     String(initialDays[2] ?? 7),
-  ]);
-  const [autoLostDays, setAutoLostDays] = useState(String(initialAutoLostDays));
+  ];
+  const [days, setDays] = useDraft<[string, string, string]>(
+    initialDayValues,
+    JSON.stringify(initialDayValues),
+  );
+  const [autoLostDays, setAutoLostDays] = useDraft(
+    String(initialAutoLostDays),
+    JSON.stringify(String(initialAutoLostDays)),
+  );
   const [aiWritten, setAiWritten] = useState(initialAiWritten);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -656,24 +781,18 @@ function FollowUpMessageCard({
       (day, index) => day !== String(initialDays[index] ?? [1, 3, 7][index]),
     ) ||
     autoLostDays !== String(initialAutoLostDays);
-  const actionState = useMemo(
-    () => (saved ? { ok: true } : error ? { error } : null),
-    [error, saved],
-  );
+  const flush = useAutosave({
+    canSave: canEdit,
+    draftKey: JSON.stringify([template, days, autoLostDays]),
+    dirty,
+    valid: validDays && validAutoLostDays && validTemplate,
+    pending,
+    onSave: () => save(),
+  });
 
   useEffect(() => {
     setEnabled(initialEnabled);
   }, [initialEnabled]);
-
-  useEffect(() => {
-    setTemplate(initialTemplate);
-    setDays([
-      String(initialDays[0] ?? 1),
-      String(initialDays[1] ?? 3),
-      String(initialDays[2] ?? 7),
-    ]);
-    setAutoLostDays(String(initialAutoLostDays));
-  }, [initialTemplate, initialDays, initialAutoLostDays]);
 
   useEffect(() => {
     setAiWritten(initialAiWritten);
@@ -792,7 +911,8 @@ function FollowUpMessageCard({
               )}
             </SettingsLabel>
             <Input
-              disabled={!canEdit || pending}
+              disabled={!canEdit}
+              onBlur={flush}
               id={`automation-M9-day-${index + 1}`}
               max={30}
               min={1}
@@ -823,7 +943,8 @@ function FollowUpMessageCard({
           {ptBR.settings.automations.autoLostDays}
         </SettingsLabel>
         <Input
-          disabled={!canEdit || pending}
+          disabled={!canEdit}
+          onBlur={flush}
           id="automation-auto-lost-days"
           max={60}
           min={1}
@@ -847,9 +968,10 @@ function FollowUpMessageCard({
           {ptBR.settings.automations.template}
         </SettingsLabel>
         <Textarea
-          disabled={!canEdit || pending}
+          disabled={!canEdit}
           id="automation-M9-template"
           maxLength={1000}
+          onBlur={flush}
           onChange={(event) => {
             setTemplate(event.target.value);
             setSaved(false);
@@ -866,7 +988,7 @@ function FollowUpMessageCard({
           {variables.map(([variable, label]) => (
             <Button
               size="sm"
-              disabled={!canEdit || pending}
+              disabled={!canEdit}
               key={variable}
               onClick={() => insertVariable(variable)}
               type="button"
@@ -918,26 +1040,14 @@ function FollowUpMessageCard({
           {ptBR.settings.automations.readOnly}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          disabled={
-            !canEdit ||
-            !dirty ||
-            !validDays ||
-            !validAutoLostDays ||
-            !validTemplate ||
-            pending
-          }
-          onClick={() => save()}
-          type="button"
-        >
-          {ptBR.settings.automations.save}
-        </Button>
-        <SettingsActionMessage
-          state={actionState}
-          successMessage={ptBR.settings.automations.saved}
-        />
-      </div>
+      <AutosaveStatus
+        canEdit={canEdit}
+        dirty={dirty}
+        error={error}
+        pending={pending}
+        saved={saved}
+        valid={validDays && validAutoLostDays && validTemplate}
+      />
     </Card>
   );
 }

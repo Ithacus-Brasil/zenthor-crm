@@ -951,94 +951,102 @@ export function PipelineBoard({
           </section>
         ) : null}
 
-        {data.phase === 'pre-vendas' && firstSalesStage ? (
-          <section
-            aria-label={ptBR.pipeline.sendToSales.title}
-            className={cn(
-              'flex w-pipeline-lost-column shrink-0 flex-col gap-2.5 rounded-card border border-dashed border-marinho/40 bg-branco px-3.5 py-2.5',
-              dropTarget === firstSalesStage.id && 'ring-2 ring-marinho',
-            )}
-            {...dropTargetProps(firstSalesStage.id)}
-          >
-            <header className="flex min-h-6 shrink-0 items-start gap-2">
-              <ArrowRight
-                aria-hidden="true"
-                className="mt-0.5 shrink-0 text-marinho"
-                size={16}
-              />
-              <h2 className="min-w-0 text-size-body font-semibold leading-tight text-marinho">
-                {ptBR.pipeline.sendToSales.title}
-              </h2>
-            </header>
-            <p className="text-meta">
-              {ptBR.pipeline.sendToSales.hint.replace(
-                '{stage}',
-                firstSalesStage.name,
-              )}
-            </p>
-            <Link
-              className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
-              href={hrefFor('vendas')}
-            >
-              {ptBR.pipeline.sendToSales.open}
-              <ArrowRight aria-hidden="true" size={14} />
-            </Link>
-          </section>
-        ) : null}
-
-        {data.lostStageId ? (
-          <section
-            aria-label="Perdido"
-            className={cn(
-              'flex w-pipeline-lost-column shrink-0 flex-col gap-2.5 rounded-card border border-fio bg-branco px-3.5 py-2.5',
-              dropTarget === 'lost' && 'ring-2 ring-alerta',
-            )}
-            {...dropTargetProps('lost')}
-          >
-            <header className="flex h-6 shrink-0 items-center gap-2">
-              <XCircle
-                aria-hidden="true"
-                className="shrink-0 text-alerta"
-                size={16}
-              />
-              <h2 className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
-                <span className="truncate">Perdido</span>
-                <StageCount className="bg-fundo" count={lostTotal} />
-              </h2>
-            </header>
-            <p className="text-meta">Motivo é obrigatório ao marcar perdido.</p>
-            {reasonCounts.length > 0 ? (
-              <ul
-                aria-label="Perdas no mês por motivo"
-                className="flex flex-col gap-2.5"
+        {(data.phase === 'pre-vendas' && firstSalesStage) ||
+        data.lostStageId ? (
+          <div className="flex w-pipeline-lost-column shrink-0 flex-col gap-3.5">
+            {data.phase === 'pre-vendas' && firstSalesStage ? (
+              <section
+                aria-label={ptBR.pipeline.sendToSales.title}
+                className={cn(
+                  'flex flex-col gap-2.5 rounded-card border border-dashed border-marinho/40 bg-branco px-3.5 py-2.5',
+                  dropTarget === firstSalesStage.id && 'ring-2 ring-marinho',
+                )}
+                {...dropTargetProps(firstSalesStage.id)}
               >
-                {reasonCounts.map((reason) => (
-                  <li
-                    className="flex items-center gap-1.5 border-t border-fio py-1.5 text-size-label text-marinho"
-                    key={reason.id}
+                <header className="flex min-h-6 shrink-0 items-start gap-2">
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-marinho"
+                    size={16}
+                  />
+                  <h2 className="min-w-0 text-size-body font-semibold leading-tight text-marinho">
+                    {ptBR.pipeline.sendToSales.title}
+                  </h2>
+                </header>
+                <p className="text-meta">
+                  {ptBR.pipeline.sendToSales.hint.replace(
+                    '{stage}',
+                    firstSalesStage.name,
+                  )}
+                </p>
+                <Link
+                  className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                  href={hrefFor('vendas')}
+                >
+                  {ptBR.pipeline.sendToSales.open}
+                  <ArrowRight aria-hidden="true" size={14} />
+                </Link>
+              </section>
+            ) : null}
+
+            {data.lostStageId ? (
+              <section
+                aria-label="Perdido"
+                className={cn(
+                  'flex flex-col gap-2.5 rounded-card border border-fio bg-branco px-3.5 py-2.5',
+                  data.phase === 'vendas' && 'flex-1',
+                  dropTarget === 'lost' && 'ring-2 ring-alerta',
+                )}
+                {...dropTargetProps('lost')}
+              >
+                <header className="flex h-6 shrink-0 items-center gap-2">
+                  <XCircle
+                    aria-hidden="true"
+                    className="shrink-0 text-alerta"
+                    size={16}
+                  />
+                  <h2 className="flex min-w-0 items-center gap-2 text-size-body font-semibold text-marinho">
+                    <span className="truncate">Perdido</span>
+                    <StageCount className="bg-fundo" count={lostTotal} />
+                  </h2>
+                </header>
+                <p className="text-meta">
+                  Motivo é obrigatório ao marcar perdido.
+                </p>
+                {reasonCounts.length > 0 ? (
+                  <ul
+                    aria-label="Perdas no mês por motivo"
+                    className="flex flex-col gap-2.5"
                   >
-                    <span className="min-w-0 flex-1 break-words">
-                      {reason.label}
-                    </span>
-                    <span className="shrink-0 font-semibold">
-                      {reason.count}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="border-t border-fio py-1.5 text-meta">
-                Nenhuma perda neste mês
-              </p>
-            )}
-            <Link
-              className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
-              href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
-            >
-              Lista de retomada
-              <ArrowRight aria-hidden="true" size={14} />
-            </Link>
-          </section>
+                    {reasonCounts.map((reason) => (
+                      <li
+                        className="flex items-center gap-1.5 border-t border-fio py-1.5 text-size-label text-marinho"
+                        key={reason.id}
+                      >
+                        <span className="min-w-0 flex-1 break-words">
+                          {reason.label}
+                        </span>
+                        <span className="shrink-0 font-semibold">
+                          {reason.count}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="border-t border-fio py-1.5 text-meta">
+                    Nenhuma perda neste mês
+                  </p>
+                )}
+                <Link
+                  className="inline-flex items-center gap-1 self-start whitespace-nowrap rounded-control pt-1 text-size-label font-semibold text-marinho hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
+                  href={`/contatos?etapa=${encodeURIComponent(data.lostStageId)}`}
+                >
+                  Lista de retomada
+                  <ArrowRight aria-hidden="true" size={14} />
+                </Link>
+              </section>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
