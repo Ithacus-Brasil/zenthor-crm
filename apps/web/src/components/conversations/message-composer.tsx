@@ -113,6 +113,12 @@ type ReadyVoiceNote = {
 
 async function ignoreGallerySend() {}
 
+function attachmentKey(item: ConversationPickerSendItem) {
+  return item.selectionKind === 'photo'
+    ? `photo:${item.id}`
+    : `saved_file:${item.savedFileId}`;
+}
+
 const initialQuickReplyPopoverState = {
   open: false,
   highlightedIndex: 0,
@@ -157,6 +163,10 @@ export const MessageComposer = forwardRef<
   },
   ref,
 ) {
+  const initialAttachmentsKey = (initialAttachments ?? [])
+    .map(attachmentKey)
+    .join('|');
+  const initialAttachmentsRef = useRef(initialAttachments);
   const [value, setValue] = useState(initialDraft ?? '');
   const [preloadedAttachments, setPreloadedAttachments] = useState<
     ConversationPickerSendItem[]
@@ -408,9 +418,13 @@ export const MessageComposer = forwardRef<
   ]);
 
   useEffect(() => {
+    initialAttachmentsRef.current = initialAttachments;
+  }, [initialAttachments]);
+
+  useEffect(() => {
     recordingRequestRef.current += 1;
     setValue(initialDraft ?? '');
-    setPreloadedAttachments([...(initialAttachments ?? [])]);
+    setPreloadedAttachments([...(initialAttachmentsRef.current ?? [])]);
     setGalleryOpen(false);
     closeQuickReplies();
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -432,8 +446,8 @@ export const MessageComposer = forwardRef<
     clearTray,
     closeQuickReplies,
     conversationId,
+    initialAttachmentsKey,
     initialDraft,
-    initialAttachments,
   ]);
 
   useEffect(() => {
@@ -1010,10 +1024,7 @@ export const MessageComposer = forwardRef<
               </p>
               <div className="flex flex-wrap gap-2">
                 {preloadedAttachments.map((item) => {
-                  const key =
-                    item.selectionKind === 'photo'
-                      ? `photo:${item.id}`
-                      : `saved_file:${item.savedFileId}`;
+                  const key = attachmentKey(item);
                   const label =
                     item.selectionKind === 'photo'
                       ? `${item.productBrand} ${item.productModel}`
@@ -1041,13 +1052,9 @@ export const MessageComposer = forwardRef<
                         className="absolute -right-1 -top-1 inline-flex size-7 items-center justify-center rounded-control bg-marinho text-branco hover:bg-faixa hover:text-marinho"
                         onClick={() =>
                           setPreloadedAttachments((current) =>
-                            current.filter((attachment) => {
-                              const attachmentKey =
-                                attachment.selectionKind === 'photo'
-                                  ? `photo:${attachment.id}`
-                                  : `saved_file:${attachment.savedFileId}`;
-                              return attachmentKey !== key;
-                            }),
+                            current.filter(
+                              (attachment) => attachmentKey(attachment) !== key,
+                            ),
                           )
                         }
                         type="button"

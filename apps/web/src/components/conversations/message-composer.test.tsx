@@ -271,11 +271,10 @@ describe('MessageComposer', () => {
     expect(onSendGallery).not.toHaveBeenCalled();
   });
 
-  it('resets task text and images when their initial values change', () => {
+  it('preserves edits for equal image arrays and resets when images change', () => {
     const onSend = vi.fn().mockResolvedValue(true);
     const onSendGallery = vi.fn().mockResolvedValue(true);
-    const firstImage = photoItem('photo-1');
-    const nextImage = photoItem('photo-2');
+    const attachments = [photoItem('photo-1'), photoItem('photo-2')];
     const props = {
       conversationId: 'conversation-1',
       disabled: false,
@@ -287,28 +286,53 @@ describe('MessageComposer', () => {
       <MessageComposer
         {...props}
         initialDraft="Rascunho inicial"
-        initialAttachments={[firstImage]}
+        initialAttachments={attachments}
       />,
     );
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Texto editado' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Remover imagem' }));
+    const firstImageRemoveButton = screen.getAllByRole('button', {
+      name: 'Remover imagem',
+    })[0];
+    if (!firstImageRemoveButton) {
+      throw new Error('Expected an image removal button');
+    }
+    fireEvent.click(firstImageRemoveButton);
 
     rerender(
       <MessageComposer
         {...props}
-        initialDraft="Novo rascunho"
-        initialAttachments={[nextImage]}
+        initialDraft="Rascunho inicial"
+        initialAttachments={[photoItem('photo-1'), photoItem('photo-2')]}
       />,
     );
 
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
-      'Novo rascunho',
+      'Texto editado',
     );
     expect(
-      screen.getByRole('button', { name: 'Remover imagem' }),
-    ).not.toBeNull();
+      screen.getAllByRole('button', { name: 'Remover imagem' }),
+    ).toHaveLength(1);
+
+    rerender(
+      <MessageComposer
+        {...props}
+        initialDraft="Rascunho inicial"
+        initialAttachments={[
+          photoItem('photo-3'),
+          photoItem('photo-4'),
+          photoItem('photo-5'),
+        ]}
+      />,
+    );
+
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      'Rascunho inicial',
+    );
+    expect(
+      screen.getAllByRole('button', { name: 'Remover imagem' }),
+    ).toHaveLength(3);
   });
 
   it('sends task text first and then the remaining images without a quote', async () => {
