@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type {
   AgentConfig,
+  AgentPaymentMethod,
   AiSettingsRow,
   ReplySlots,
   ContactSnapshot,
@@ -73,12 +74,38 @@ const defaultSettings: AiSettingsRow = {
   max_installments: 12,
   payment_condition:
     'Entrada e o restante parcelado no cartão de crédito. Não trabalhamos com financiamento.',
-  payment_methods: ['credit_card', 'pix', 'cash', 'down_payment_card'],
   updated_at: '2026-12-14T12:00:00.000Z',
   updated_by: null,
   visit_cities: ['Goiânia'],
   workshop_user_id: null,
 };
+
+export const DEFAULT_PAYMENT_METHODS: AgentPaymentMethod[] = [
+  {
+    key: 'credit_card',
+    label: 'Cartão de crédito',
+    requires_down_payment: false,
+    allows_installments: true,
+  },
+  {
+    key: 'pix',
+    label: 'Pix',
+    requires_down_payment: false,
+    allows_installments: false,
+  },
+  {
+    key: 'cash',
+    label: 'Dinheiro',
+    requires_down_payment: false,
+    allows_installments: false,
+  },
+  {
+    key: 'down_payment_card',
+    label: 'Entrada + cartão',
+    requires_down_payment: true,
+    allows_installments: true,
+  },
+];
 
 function openingHours(): AgentConfig['openingHours'] {
   return Array.from({ length: 7 }, (_, weekday) => ({
@@ -95,6 +122,7 @@ export function makeConfig(
 ): AgentConfig {
   return {
     settings: { ...defaultSettings, ...overrides },
+    paymentMethods: DEFAULT_PAYMENT_METHODS.map((method) => ({ ...method })),
     faqs: [
       {
         question: 'Tem garantia?',

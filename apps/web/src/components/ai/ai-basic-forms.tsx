@@ -1,7 +1,14 @@
 'use client';
 
+import { useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  createPaymentMethodAction,
+  updatePaymentMethodLabelAction,
+  updatePaymentMethodSettingsAction,
+} from '@/app/(app)/ia/actions';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,34 +18,154 @@ import {
   AiSettingsShell,
   useAiSettingsSave,
 } from '@/components/ai/ai-settings-shell';
-import type { AiSettingsRow } from '@/lib/ai/data';
+import type { AiPaymentMethodRow, AiSettingsRow } from '@/lib/ai/data';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { notify } from '@/lib/notify';
 
 type SettingsProps = {
   settings: AiSettingsRow;
   updatedLabel: string;
 };
 
-type PaymentMethod = keyof typeof ptBR.aiSettings.paymentMethods;
+type AiPaymentFormProps = SettingsProps & {
+  methods: AiPaymentMethodRow[];
+};
 
-export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
+function PaymentMethodRow({ method }: { method: AiPaymentMethodRow }) {
+  const router = useRouter();
+  const [label, setLabel] = useState(method.label);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setLabel(method.label);
+  }, [method.label]);
+
+  async function saveLabel() {
+    if (label.trim() === method.label) return;
+
+    setSaving(true);
+    try {
+      const result = await updatePaymentMethodLabelAction({
+        key: method.key,
+        label,
+      });
+      if ('error' in result) {
+        notify.error(result.error);
+        setLabel(method.label);
+        return;
+      }
+      router.refresh();
+    } catch {
+      notify.error(ptBR.aiSettings.common.saveError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveSettings(
+    field: 'enabled' | 'requires_down_payment' | 'allows_installments',
+    value: boolean,
+  ) {
+    setSaving(true);
+    try {
+      const result = await updatePaymentMethodSettingsAction({
+        key: method.key,
+        field,
+        value,
+      });
+      if ('error' in result) {
+        notify.error(result.error);
+        return;
+      }
+      router.refresh();
+    } catch {
+      notify.error(ptBR.aiSettings.common.saveError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-3 border-t border-fio py-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Input
+        aria-label={`${ptBR.aiSettings.pages.payment.methodLabel}: ${method.label}`}
+        disabled={saving}
+        maxLength={60}
+        onBlur={saveLabel}
+        onChange={(event) => setLabel(event.target.value)}
+        value={label}
+      />
+      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+        <span className="min-w-0 flex-1">
+          {ptBR.aiSettings.pages.payment.active}
+        </span>
+        <Toggle
+          aria-label={`${ptBR.aiSettings.pages.payment.active}: ${method.label}`}
+          checked={method.enabled}
+          disabled={saving}
+          onCheckedChange={(value) => saveSettings('enabled', value)}
+        />
+      </label>
+      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+        <span className="min-w-0 flex-1">
+          {ptBR.aiSettings.pages.payment.requiresDownPayment}
+        </span>
+        <Toggle
+          aria-label={`${ptBR.aiSettings.pages.payment.requiresDownPayment}: ${method.label}`}
+          checked={method.requires_down_payment}
+          disabled={saving}
+          onCheckedChange={(value) =>
+            saveSettings('requires_down_payment', value)
+          }
+        />
+      </label>
+      <label className="flex min-h-10 items-center gap-2 text-size-label text-marinho">
+        <span className="min-w-0 flex-1">
+          {ptBR.aiSettings.pages.payment.allowsInstallments}
+        </span>
+        <Toggle
+          aria-label={`${ptBR.aiSettings.pages.payment.allowsInstallments}: ${method.label}`}
+          checked={method.allows_installments}
+          disabled={saving}
+          onCheckedChange={(value) =>
+            saveSettings('allows_installments', value)
+          }
+        />
+      </label>
+    </div>
+  );
+}
+
+export function AiPaymentForm({
+  methods,
+  settings,
+  updatedLabel,
+}: AiPaymentFormProps) {
   const form = useAiSettingsSave('payment', {
-    payment_methods: settings.payment_methods,
     payment_condition: settings.payment_condition,
     max_installments: settings.max_installments,
     can_state_prices: settings.can_state_prices,
   });
-  const methods = Object.keys(
-    ptBR.aiSettings.paymentMethods,
-  ) as PaymentMethod[];
+  const router = useRouter();
+  const [newLabel, setNewLabel] = useState('');
+  const [creating, setCreating] = useState(false);
 
-  function toggleMethod(method: PaymentMethod, checked: boolean) {
-    form.setValues((current) => ({
-      ...current,
-      payment_methods: checked
-        ? [...current.payment_methods, method]
-        : current.payment_methods.filter((value) => value !== method),
-    }));
+  async function addPaymentMethod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreating(true);
+    try {
+      const result = await createPaymentMethodAction({ label: newLabel });
+      if ('error' in result) {
+        notify.error(result.error);
+        return;
+      }
+      setNewLabel('');
+      router.refresh();
+    } catch {
+      notify.error(ptBR.aiSettings.common.saveError);
+    } finally {
+      setCreating(false);
+    }
   }
 
   return (
@@ -56,25 +183,31 @@ export function AiPaymentForm({ settings, updatedLabel }: SettingsProps) {
         title={ptBR.aiSettings.pages.payment.methods}
         titleId="ai-payment-methods-title"
       >
-        <div
-          aria-labelledby="ai-payment-methods-title"
-          className="mt-3 grid border-t border-fio pt-1 sm:grid-cols-2"
-          role="group"
-        >
+        <div aria-labelledby="ai-payment-methods-title" className="mt-3">
           {methods.map((method) => (
-            <label
-              className="flex min-h-11 items-center gap-2 text-size-label text-marinho"
-              key={method}
-            >
-              <Checkbox
-                checked={form.values.payment_methods.includes(method)}
-                onCheckedChange={(checked) =>
-                  toggleMethod(method, checked === true)
-                }
-              />
-              <span>{ptBR.aiSettings.paymentMethods[method]}</span>
-            </label>
+            <PaymentMethodRow key={method.key} method={method} />
           ))}
+          <form
+            className="grid gap-3 border-t border-fio py-3 sm:grid-cols-2"
+            onSubmit={addPaymentMethod}
+          >
+            <Input
+              aria-label={ptBR.aiSettings.pages.payment.addMethod}
+              disabled={creating}
+              maxLength={60}
+              onChange={(event) => setNewLabel(event.target.value)}
+              placeholder={ptBR.aiSettings.pages.payment.addMethodPlaceholder}
+              value={newLabel}
+            />
+            <Button
+              disabled={creating || newLabel.trim() === ''}
+              size="sm"
+              type="submit"
+              variant="secondary"
+            >
+              {ptBR.aiSettings.pages.payment.addMethod}
+            </Button>
+          </form>
         </div>
       </AiSection>
       <AiSection

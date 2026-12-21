@@ -24,10 +24,21 @@ describe('loadAgentInputs', () => {
               workshop_user_id: null,
               max_installments: null,
               payment_condition: '',
-              payment_methods: [],
               visit_cities: ['Goiânia'],
               updated_at: '2026-12-14T12:00:00.000Z',
               updated_by: null,
+            },
+          ],
+        };
+      }
+      if (text.includes('public.payment_methods')) {
+        return {
+          rows: [
+            {
+              key: 'custom_transfer',
+              label: 'Transferência personalizada',
+              requires_down_payment: false,
+              allows_installments: false,
             },
           ],
         };
@@ -152,6 +163,14 @@ describe('loadAgentInputs', () => {
       { productId: 'product-1', notes: 'Autonomia ampliada' },
     ]);
     expect(inputs.config.settings.enabled).toBe(false);
+    expect(inputs.config.paymentMethods).toEqual([
+      {
+        key: 'custom_transfer',
+        label: 'Transferência personalizada',
+        requires_down_payment: false,
+        allows_installments: false,
+      },
+    ]);
     expect(inputs.config.upcomingHolidays).toEqual([
       { date: '2026-12-25', label: 'Natal' },
     ]);

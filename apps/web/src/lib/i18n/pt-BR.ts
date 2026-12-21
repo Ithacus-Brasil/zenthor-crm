@@ -1262,7 +1262,15 @@ export const ptBR = {
         title: 'Pagamento',
         description: 'Formas de pagamento que a IA pode citar.',
         methods: 'Formas de pagamento',
-        methodsDescription: 'Marque as formas que a IA pode citar.',
+        methodsDescription:
+          'Adicione, renomeie e configure as formas de pagamento da loja.',
+        methodLabel: 'Nome da forma de pagamento',
+        active: 'Ativa',
+        requiresDownPayment: 'Pede entrada',
+        allowsInstallments: 'Permite parcelar',
+        addMethod: 'Adicionar forma de pagamento',
+        addMethodPlaceholder: 'Nome da nova forma de pagamento',
+        duplicateLabelError: 'Já existe uma forma de pagamento com esse nome.',
         condition: 'Condição de pagamento',
         conditionDescription:
           'Como funciona o pagamento. A IA só cita quando pode informar preços.',
@@ -1439,12 +1447,6 @@ export const ptBR = {
         transition: 'Passagem',
         close: 'Fechar',
       },
-    },
-    paymentMethods: {
-      credit_card: 'Cartão de crédito',
-      pix: 'Pix',
-      cash: 'Dinheiro',
-      down_payment_card: 'Entrada + cartão',
     },
   },
   inventory: {

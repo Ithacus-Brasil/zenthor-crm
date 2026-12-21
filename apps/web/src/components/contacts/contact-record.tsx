@@ -167,12 +167,12 @@ function activityPayload(value: unknown) {
     : {};
 }
 
-function paymentMethodLabel(value: SaleRow['payment_method'] | null) {
-  if (value === 'credit_card') return 'Cartão de crédito';
-  if (value === 'down_payment_card') return 'Entrada + cartão';
-  if (value === 'pix') return 'Pix';
-  if (value === 'cash') return 'Dinheiro';
-  return '—';
+function paymentMethodLabel(
+  value: SaleRow['payment_method'] | null,
+  lookup: ActivityLookups['paymentMethods'],
+) {
+  if (!value) return '—';
+  return lookup?.[value] ?? value;
 }
 
 function deliveryTypeLabel(value: SaleRow['delivery_type'] | null) {
@@ -716,12 +716,14 @@ function ContactBusinessCard({
   reason,
   variant,
   sale,
+  paymentMethods,
 }: {
   contact: ContactRow;
   stages: StageOption[];
   reason: Pick<PipelineLostReasonOption, 'label' | 'system_kind'> | null;
   variant: { productLabel: string; color: string } | null;
   sale: ContactSale | null;
+  paymentMethods: ActivityLookups['paymentMethods'];
 }) {
   const isWon =
     stages.find(({ id }) => id === contact.stage_id)?.system_kind === 'won';
@@ -746,7 +748,7 @@ function ContactBusinessCard({
               {formatCurrencyBRL(Number(sale.value))}
             </RecordRow>
             <RecordRow label="Forma de pagamento">
-              {paymentMethodLabel(sale.payment_method)}
+              {paymentMethodLabel(sale.payment_method, paymentMethods)}
             </RecordRow>
             <RecordRow label="Parcelas">
               {sale.installments ? `${sale.installments}x` : '—'}
@@ -1360,6 +1362,7 @@ export function ContactRecord({
             reason={lostReason}
             sale={latestSale}
             stages={stages}
+            paymentMethods={activityLookups.paymentMethods}
             variant={
               currentLostVariant
                 ? {

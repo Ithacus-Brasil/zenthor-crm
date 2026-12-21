@@ -4,10 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markWonAction } from '@/app/(app)/pipeline/actions';
+import { PaymentMethodsProvider } from '@/components/pipeline/payment-methods-provider';
 import type {
   PipelineCardData,
   PipelineProductOption,
 } from '@/lib/pipeline/page-data';
+import type { PipelinePaymentMethod } from '@/lib/pipeline/payment-methods';
 import { WonDialog } from './won-dialog';
 
 vi.mock('@/app/(app)/pipeline/actions', () => ({
@@ -45,6 +47,47 @@ const products: PipelineProductOption[] = [
   },
 ];
 
+const defaultPaymentMethods: PipelinePaymentMethod[] = [
+  {
+    key: 'credit_card',
+    label: 'Cartão de crédito',
+    requires_down_payment: false,
+    allows_installments: true,
+  },
+  {
+    key: 'pix',
+    label: 'Pix',
+    requires_down_payment: false,
+    allows_installments: false,
+  },
+  {
+    key: 'cash',
+    label: 'Dinheiro',
+    requires_down_payment: false,
+    allows_installments: false,
+  },
+  {
+    key: 'down_payment_card',
+    label: 'Entrada + cartão',
+    requires_down_payment: true,
+    allows_installments: true,
+  },
+];
+
+function renderWonDialog(methods = defaultPaymentMethods) {
+  return render(
+    <PaymentMethodsProvider methods={methods}>
+      <WonDialog
+        contact={contact}
+        onOpenChange={vi.fn()}
+        onSuccess={vi.fn()}
+        open
+        products={products}
+      />
+    </PaymentMethodsProvider>,
+  );
+}
+
 // The delivery date must not be in the past, so the test uses a date
 // relative to today instead of a fixed one.
 function futureDateInput(daysAhead: number) {
@@ -68,15 +111,7 @@ describe('WonDialog', () => {
     const user = userEvent.setup();
     const deliveryDate = futureDateInput(7);
     vi.mocked(markWonAction).mockClear();
-    render(
-      <WonDialog
-        contact={contact}
-        onOpenChange={vi.fn()}
-        onSuccess={vi.fn()}
-        open
-        products={products}
-      />,
-    );
+    renderWonDialog();
 
     await user.click(screen.getByRole('button', { name: 'Pix' }));
     fireEvent.change(screen.getByLabelText('Data da entrega'), {
@@ -107,5 +142,39 @@ describe('WonDialog', () => {
     }
     expect(submittedFormData?.get('delivery_date')).toBe(deliveryDate);
     expect(submittedFormData?.get('note')).toBe('Entrega combinada para 20/12');
+  });
+
+  it('shows custom methods and fields according to their flags', async () => {
+    const user = userEvent.setup();
+    const customMethods: PipelinePaymentMethod[] = [
+      {
+        key: 'custom_entry',
+        label: 'Transferência com entrada',
+        requires_down_payment: true,
+        allows_installments: false,
+      },
+      {
+        key: 'custom_installments',
+        label: 'Cartão personalizado',
+        requires_down_payment: false,
+        allows_installments: true,
+      },
+    ];
+    renderWonDialog(customMethods);
+
+    expect(
+      screen.getByRole('button', { name: 'Transferência com entrada' }),
+    ).not.toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Transferência com entrada' }),
+    );
+    expect(screen.getByLabelText('Entrada')).not.toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Parcelas' })).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Cartão personalizado' }),
+    );
+    expect(screen.queryByLabelText('Entrada')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Parcelas' })).not.toBeNull();
   });
 });

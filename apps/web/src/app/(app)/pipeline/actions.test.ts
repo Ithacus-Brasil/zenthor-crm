@@ -103,6 +103,37 @@ describe('pipeline server actions', () => {
     );
   });
 
+  it('passes custom payment method keys to mark_won', async () => {
+    const formData = wonFormData();
+    formData.set('payment_method', 'custom_bank_transfer');
+
+    await expect(markWonAction(contactId, null, formData)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'mark_won',
+      expect.objectContaining({
+        p_payment_method: 'custom_bank_transfer',
+      }),
+    );
+  });
+
+  it('maps a disabled payment method error to the existing copy', async () => {
+    mocks.rpc.mockResolvedValueOnce({
+      error: {
+        code: '22023',
+        message: 'Payment method is not available',
+      },
+    });
+
+    await expect(
+      markWonAction(contactId, null, wonFormData()),
+    ).resolves.toEqual({
+      error: 'Selecione a forma de pagamento.',
+    });
+  });
+
   it('maps unavailable-reason RPC errors to pt-BR', async () => {
     mocks.rpc.mockResolvedValueOnce({
       error: {

@@ -20,6 +20,9 @@ import {
   saoPauloToday,
   wonCardDateLabel,
 } from './board';
+import type { PipelinePaymentMethod } from './payment-methods';
+
+export type { PipelinePaymentMethod } from './payment-methods';
 
 type ContactRow = Database['public']['Tables']['contacts']['Row'];
 type ContactForCard = Pick<
@@ -113,6 +116,20 @@ export type PipelineLostReasonCount = {
   position: number;
   count: number;
 };
+
+export async function loadPipelinePaymentMethods(
+  supabase: SupabaseClient<Database>,
+): Promise<PipelinePaymentMethod[]> {
+  const { data, error } = await supabase
+    .from('payment_methods')
+    .select('key, label, requires_down_payment, allows_installments')
+    .eq('enabled', true)
+    .order('position');
+
+  if (error) throw error;
+
+  return data ?? [];
+}
 
 export type PipelineData = {
   header: {

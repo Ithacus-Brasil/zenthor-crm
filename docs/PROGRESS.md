@@ -145,3 +145,5 @@ Sellers can reply to CRM messages with a same-conversation WhatsApp quote; the e
 AI handoffs now route explicit disqualification reasons to a no-automation Desqualificado presales stage for seller review.
 
 Disqualified handoffs no longer send AI closings; sellers can insert and edit a per-reason farewell template from the conversation bar.
+
+Admins can manage payment methods and their labels and rules; sales keep historical keys, while AI prompts and contact history use catalog labels.

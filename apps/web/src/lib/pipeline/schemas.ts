@@ -1,6 +1,7 @@
 import { parseBRL } from '@zenthor/core';
 import { z } from 'zod';
 import { saoPauloToday } from './board';
+import type { PipelinePaymentMethod } from './payment-methods';
 
 const invalidValue = 'Informe um valor válido.';
 const invalidDate = 'Informe uma data válida.';
@@ -34,6 +35,10 @@ const optionalInstallments = z
   .trim()
   .refine((value) => value === '' || /^\d{1,2}$/.test(value), invalidValue)
   .transform((value) => (value === '' ? null : Number(value)));
+const paymentMethodKey = z
+  .string()
+  .min(1, 'Selecione a forma de pagamento.')
+  .max(40, 'Selecione uma forma de pagamento válida.');
 
 export const wonSaleSchema = z
   .object({
@@ -41,7 +46,7 @@ export const wonSaleSchema = z
     variant_id: uuidField,
     value: requiredCurrency,
     down_payment: optionalCurrency,
-    payment_method: z.enum(['credit_card', 'pix', 'cash', 'down_payment_card']),
+    payment_method: paymentMethodKey,
     installments: optionalInstallments,
     sale_date: z
       .string()
@@ -79,36 +84,6 @@ export const wonSaleSchema = z
       });
     }
     if (
-      value.payment_method === 'down_payment_card' &&
-      (value.down_payment === null || value.down_payment <= 0)
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['down_payment'],
-        message: 'Informe a entrada para Entrada + cartão.',
-      });
-    }
-    if (
-      value.installments === null &&
-      ['credit_card', 'down_payment_card'].includes(value.payment_method)
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['installments'],
-        message: 'Escolha de 1 a 24 parcelas.',
-      });
-    }
-    if (
-      value.installments !== null &&
-      !['credit_card', 'down_payment_card'].includes(value.payment_method)
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['installments'],
-        message: 'Parcelas estão disponíveis apenas para cartão.',
-      });
-    }
-    if (
       value.installments !== null &&
       (value.installments < 1 || value.installments > 24)
     ) {
@@ -133,6 +108,49 @@ export const wonSaleSchema = z
       });
     }
   });
+
+export function createWonSaleSchema(
+  paymentMethods: readonly PipelinePaymentMethod[],
+) {
+  return wonSaleSchema.superRefine((value, context) => {
+    const method = paymentMethods.find(
+      ({ key }) => key === value.payment_method,
+    );
+    if (!method) {
+      context.addIssue({
+        code: 'custom',
+        path: ['payment_method'],
+        message: 'Selecione uma forma de pagamento disponível.',
+      });
+      return;
+    }
+
+    if (
+      method.requires_down_payment &&
+      (value.down_payment === null || value.down_payment <= 0)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['down_payment'],
+        message: `Informe a entrada para ${method.label}.`,
+      });
+    }
+    if (method.allows_installments && value.installments === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['installments'],
+        message: 'Escolha de 1 a 24 parcelas.',
+      });
+    }
+    if (!method.allows_installments && value.installments !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['installments'],
+        message: 'Parcelas não estão disponíveis para esta forma de pagamento.',
+      });
+    }
+  });
+}
 
 export const lostContactSchema = z
   .object({

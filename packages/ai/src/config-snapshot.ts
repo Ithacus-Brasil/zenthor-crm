@@ -1,10 +1,18 @@
 import type { Tables } from '@zenthor/db';
 import { zonedDayKey } from '@zenthor/core';
 
-export type AiSettingsRow = Tables<'ai_settings'>;
+export const AGENT_SETTINGS_COLUMNS =
+  'id, enabled, handoff_alert_minutes, handoff_notes, handoff_on_qualified, handoff_on_visit_scheduled, payment_condition, max_installments, can_state_prices, updated_at, updated_by, visit_cities, workshop_user_id';
+
+export type AiSettingsRow = Omit<Tables<'ai_settings'>, 'payment_methods'>;
+export type AgentPaymentMethod = Pick<
+  Tables<'payment_methods'>,
+  'key' | 'label' | 'requires_down_payment' | 'allows_installments'
+>;
 export type OpeningHoursRow = Tables<'opening_hours'>;
 export type AgentConfigRows = {
-  settings: Tables<'ai_settings'>;
+  settings: AiSettingsRow;
+  paymentMethods: AgentPaymentMethod[];
   faqs: Tables<'ai_faqs'>[];
   store: Tables<'store_settings'>;
   openingHours: Tables<'opening_hours'>[];
@@ -46,6 +54,7 @@ export type ContactUpdate = {
 
 export type AgentConfig = {
   settings: AiSettingsRow;
+  paymentMethods: AgentPaymentMethod[];
   faqs: { question: string; answer: string; enabled: boolean }[];
   store: {
     name: string;
@@ -125,6 +134,7 @@ export function toAgentConfig(
 
   return {
     settings: rows.settings,
+    paymentMethods: rows.paymentMethods,
     faqs: rows.faqs.map(({ question, answer, enabled }) => ({
       question,
       answer,

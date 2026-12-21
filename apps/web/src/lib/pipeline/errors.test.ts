@@ -38,6 +38,33 @@ describe('mapPipelineRpcError', () => {
     ).toBe('Selecione o modelo e a cor desejados.');
   });
 
+  it('maps unavailable payment methods to the existing selection message', () => {
+    expect(
+      mapPipelineRpcError(
+        { code: '22023', message: 'Payment method is not available' },
+        'fallback',
+        'won',
+      ),
+    ).toBe('Selecione a forma de pagamento.');
+    expect(
+      mapPipelineRpcError(
+        {
+          code: '22023',
+          message: 'Down payment card requires a positive down payment',
+        },
+        'fallback',
+        'won',
+      ),
+    ).toBe('Informe a entrada para Entrada + cartão.');
+    expect(
+      mapPipelineRpcError(
+        { code: '22023', message: 'Installments require card payment' },
+        'fallback',
+        'won',
+      ),
+    ).toBe('Parcelas estão disponíveis apenas para cartão.');
+  });
+
   it('uses the fallback for unmapped errors', () => {
     expect(
       mapPipelineRpcError(

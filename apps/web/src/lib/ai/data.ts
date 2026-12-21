@@ -1,8 +1,21 @@
-import type { Database } from '@zenthor/db';
+import { AGENT_SETTINGS_COLUMNS } from '@zenthor/ai';
+import type { Database, Tables } from '@zenthor/db';
 import { createClient } from '@/lib/supabase/server';
 
-export type AiSettingsRow = Database['public']['Tables']['ai_settings']['Row'];
+export type AiSettingsRow = Omit<
+  Database['public']['Tables']['ai_settings']['Row'],
+  'payment_methods'
+>;
 export type AiFaqRow = Database['public']['Tables']['ai_faqs']['Row'];
+export type AiPaymentMethodRow = Pick<
+  Tables<'payment_methods'>,
+  | 'key'
+  | 'label'
+  | 'enabled'
+  | 'requires_down_payment'
+  | 'allows_installments'
+  | 'position'
+>;
 
 export type AiProfileRow = Pick<
   Database['public']['Tables']['profiles']['Row'],
@@ -68,7 +81,7 @@ export async function loadAiSettingsData() {
   const supabase = await createClient();
   const { data: settings, error } = await supabase
     .from('ai_settings')
-    .select('*')
+    .select(AGENT_SETTINGS_COLUMNS)
     .eq('id', 1)
     .single();
 
@@ -90,6 +103,20 @@ export async function loadAiSettingsData() {
     settings,
     updatedLabel: formatAiLastUpdated(settings.updated_at, author),
   };
+}
+
+export async function loadPaymentMethods(): Promise<AiPaymentMethodRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('payment_methods')
+    .select(
+      'key, label, enabled, requires_down_payment, allows_installments, position',
+    )
+    .order('position');
+
+  if (error) throw new Error('Could not load payment methods');
+
+  return data ?? [];
 }
 
 export async function loadAiFaqs() {

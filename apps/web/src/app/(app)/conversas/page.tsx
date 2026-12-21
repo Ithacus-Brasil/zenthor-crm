@@ -1,4 +1,5 @@
 import { ConversationsWorkspace } from '@/components/conversations/conversations-workspace';
+import { PaymentMethodsProvider } from '@/components/pipeline/payment-methods-provider';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { parseConversationFilters } from '@/lib/conversations/filters';
 import { loadConversationWorkspaceData } from '@/lib/conversations/page-data';
@@ -8,6 +9,7 @@ import {
   loadNextScheduledVisit,
   loadVisitDialogData,
 } from '@/lib/agenda/page-data';
+import { loadPipelinePaymentMethods } from '@/lib/pipeline/page-data';
 
 type ConversasPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -28,11 +30,12 @@ export default async function ConversasPage({
     user.id,
     requestedConversationId,
   );
-  const [visitDialogData, selectedVisit] = await Promise.all([
+  const [visitDialogData, selectedVisit, paymentMethods] = await Promise.all([
     loadVisitDialogData(supabase, user.id, user.permissions),
     data.selected?.contact
       ? loadNextScheduledVisit(supabase, data.selected.contact.id)
       : Promise.resolve(null),
+    loadPipelinePaymentMethods(supabase),
   ]);
   const [messagePage, storeSettings] = data.selected
     ? await Promise.all([
@@ -46,34 +49,36 @@ export default async function ConversasPage({
     : [null, null];
 
   return (
-    <ConversationsWorkspace
-      key="conversation-list"
-      currentUserId={user.id}
-      currentUserName={user.fullName}
-      currentUserRoleKey={user.roleKey}
-      canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
-      filters={filters}
-      hasMoreMessages={messagePage?.hasMore ?? false}
-      hasMoreRows={data.hasMore}
-      initialMessageCursor={messagePage?.cursor ?? null}
-      initialMessages={messagePage?.rows ?? []}
-      loadError={data.loadError}
-      messageLoadError={data.selected !== null && messagePage === null}
-      profiles={data.profiles}
-      products={data.products}
-      lostReasons={data.lostReasons}
-      rowCursor={data.cursor}
-      rows={data.rows}
-      selectedConversation={data.selected}
-      selectedOpenTasks={data.selectedOpenTasks}
-      selectedVisit={selectedVisit}
-      stages={data.stages}
-      storeName={storeSettings?.data?.store_name ?? null}
-      tags={data.tags}
-      unreadCount={data.unreadCount}
-      otherUnreadCount={data.otherUnreadCount}
-      canReassign={user.permissions.includes('contacts.reassign')}
-      visitDialogData={visitDialogData}
-    />
+    <PaymentMethodsProvider methods={paymentMethods}>
+      <ConversationsWorkspace
+        key="conversation-list"
+        currentUserId={user.id}
+        currentUserName={user.fullName}
+        currentUserRoleKey={user.roleKey}
+        canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
+        filters={filters}
+        hasMoreMessages={messagePage?.hasMore ?? false}
+        hasMoreRows={data.hasMore}
+        initialMessageCursor={messagePage?.cursor ?? null}
+        initialMessages={messagePage?.rows ?? []}
+        loadError={data.loadError}
+        messageLoadError={data.selected !== null && messagePage === null}
+        profiles={data.profiles}
+        products={data.products}
+        lostReasons={data.lostReasons}
+        rowCursor={data.cursor}
+        rows={data.rows}
+        selectedConversation={data.selected}
+        selectedOpenTasks={data.selectedOpenTasks}
+        selectedVisit={selectedVisit}
+        stages={data.stages}
+        storeName={storeSettings?.data?.store_name ?? null}
+        tags={data.tags}
+        unreadCount={data.unreadCount}
+        otherUnreadCount={data.otherUnreadCount}
+        canReassign={user.permissions.includes('contacts.reassign')}
+        visitDialogData={visitDialogData}
+      />
+    </PaymentMethodsProvider>
   );
 }

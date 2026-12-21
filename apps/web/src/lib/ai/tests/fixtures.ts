@@ -1,5 +1,4 @@
 import type { AgentConfig, InventoryItem, TurnResult } from '@zenthor/ai';
-import type { Tables } from '@zenthor/db';
 
 export const TEST_NOW = new Date('2026-12-14T12:00:00.000Z');
 export const PRODUCT_ID = '00000000-0000-4000-8000-000000000001';
@@ -7,7 +6,7 @@ export const VARIANT_RED_ID = '00000000-0000-4000-8000-000000000002';
 export const VARIANT_BLUE_ID = '00000000-0000-4000-8000-000000000003';
 
 export function makeAgentConfig(
-  settingsOverrides: Partial<Tables<'ai_settings'>> = {},
+  settingsOverrides: Partial<AgentConfig['settings']> = {},
 ): AgentConfig {
   const settings = {
     can_state_prices: false,
@@ -20,15 +19,40 @@ export function makeAgentConfig(
     id: 1,
     max_installments: null,
     payment_condition: '',
-    payment_methods: [],
     updated_at: '2026-12-14T12:00:00.000Z',
     updated_by: null,
     visit_cities: ['Goiânia'],
     ...settingsOverrides,
-  } as Tables<'ai_settings'>;
+  } as AgentConfig['settings'];
 
   return {
     settings,
+    paymentMethods: [
+      {
+        key: 'credit_card',
+        label: 'Cartão de crédito',
+        requires_down_payment: false,
+        allows_installments: true,
+      },
+      {
+        key: 'pix',
+        label: 'Pix',
+        requires_down_payment: false,
+        allows_installments: false,
+      },
+      {
+        key: 'cash',
+        label: 'Dinheiro',
+        requires_down_payment: false,
+        allows_installments: false,
+      },
+      {
+        key: 'down_payment_card',
+        label: 'Entrada + cartão',
+        requires_down_payment: true,
+        allows_installments: true,
+      },
+    ],
     faqs: [],
     store: {
       name: 'Zenthor EV',

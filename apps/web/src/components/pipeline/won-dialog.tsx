@@ -21,8 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { usePaymentMethods } from '@/components/pipeline/payment-methods-provider';
 import { saoPauloToday, wonCardDateLabel } from '@/lib/pipeline/board';
-import { wonSaleSchema } from '@/lib/pipeline/schemas';
+import { createWonSaleSchema } from '@/lib/pipeline/schemas';
 import type {
   PipelineCardData,
   PipelineProductOption,
@@ -80,24 +81,30 @@ export function WonDialog({
     null,
   );
   useActionToast(state, ptBR.contacts.activity.won);
+  const paymentMethods = usePaymentMethods();
+  const selectedPaymentMethod = paymentMethods.find(
+    ({ key }) => key === paymentMethod,
+  );
+  const requiresDownPayment =
+    selectedPaymentMethod?.requires_down_payment ?? false;
+  const allowsInstallments =
+    selectedPaymentMethod?.allows_installments ?? false;
   const selectedProduct = products.find(({ id }) => id === productId) ?? null;
   const selectedVariant =
     selectedProduct?.variants.find(({ id }) => id === variantId) ?? null;
-  const isCardPayment =
-    paymentMethod === 'credit_card' || paymentMethod === 'down_payment_card';
   const values = {
     product_id: productId,
     variant_id: variantId,
     value: saleValue,
-    down_payment: downPayment,
+    down_payment: requiresDownPayment ? downPayment : '',
     payment_method: paymentMethod,
-    installments: isCardPayment ? installments : '',
+    installments: allowsInstallments ? installments : '',
     sale_date: saleDate,
     delivery_type: deliveryType,
     delivery_date: deliveryDate,
     note,
   };
-  const validation = wonSaleSchema.safeParse(values);
+  const validation = createWonSaleSchema(paymentMethods).safeParse(values);
   const canSubmit =
     validation.success &&
     Boolean(selectedVariant && selectedVariant.quantity > 0);
@@ -121,7 +128,7 @@ export function WonDialog({
   }, [deliveryDate, onSuccess, saleDate, state]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    const result = wonSaleSchema.safeParse(values);
+    const result = createWonSaleSchema(paymentMethods).safeParse(values);
     if (!result.success || !selectedVariant || selectedVariant.quantity < 1) {
       event.preventDefault();
       setClientError(
@@ -145,6 +152,20 @@ export function WonDialog({
         ? ''
         : formatCurrencyBRL(nextProduct.price),
     );
+    setClientError(null);
+  }
+
+  function selectPaymentMethod(nextPaymentMethod: string) {
+    const nextMethod = paymentMethods.find(
+      ({ key }) => key === nextPaymentMethod,
+    );
+    setPaymentMethod(nextPaymentMethod);
+    if (!nextMethod?.requires_down_payment) setDownPayment('');
+    if (!nextMethod?.allows_installments) {
+      setInstallments('');
+    } else {
+      setInstallments((current) => current || '1');
+    }
     setClientError(null);
   }
 
@@ -173,12 +194,16 @@ export function WonDialog({
         <input name="product_id" type="hidden" value={productId} />
         <input name="variant_id" type="hidden" value={variantId} />
         <input name="value" type="hidden" value={saleValue} />
-        <input name="down_payment" type="hidden" value={downPayment} />
+        <input
+          name="down_payment"
+          type="hidden"
+          value={requiresDownPayment ? downPayment : ''}
+        />
         <input name="payment_method" type="hidden" value={paymentMethod} />
         <input
           name="installments"
           type="hidden"
-          value={isCardPayment ? installments : ''}
+          value={allowsInstallments ? installments : ''}
         />
         <input name="delivery_type" type="hidden" value={deliveryType} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -241,42 +266,36 @@ export function WonDialog({
               value={saleValue}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="won-down-payment">Entrada</Label>
-            <Input
-              autoComplete="off"
-              id="won-down-payment"
-              inputMode="decimal"
-              onChange={(event) => setDownPayment(event.target.value)}
-              placeholder="R$ 0,00"
-              value={downPayment}
-            />
-            <p className="text-meta text-texto2">
-              Deixe em branco se não houve entrada
-            </p>
-          </div>
+          {requiresDownPayment ? (
+            <div className="space-y-2">
+              <Label htmlFor="won-down-payment">Entrada</Label>
+              <Input
+                autoComplete="off"
+                id="won-down-payment"
+                inputMode="decimal"
+                onChange={(event) => setDownPayment(event.target.value)}
+                placeholder="R$ 0,00"
+                value={downPayment}
+              />
+              <p className="text-meta text-texto2">
+                Informe a entrada para {selectedPaymentMethod?.label}.
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-2">
           <Label>Forma de pagamento *</Label>
           <div
             aria-label="Forma de pagamento"
-            className="flex flex-nowrap gap-2"
+            className="flex flex-wrap gap-2"
             role="group"
           >
-            {[
-              { value: 'credit_card', label: 'Cartão de crédito' },
-              { value: 'pix', label: 'Pix' },
-              { value: 'cash', label: 'Dinheiro' },
-              { value: 'down_payment_card', label: 'Entrada + cartão' },
-            ].map(({ value, label }) => (
+            {paymentMethods.map(({ key, label }) => (
               <Chip
-                key={value}
-                onClick={() => {
-                  setPaymentMethod(value);
-                  setClientError(null);
-                }}
-                selected={paymentMethod === value}
+                key={key}
+                onClick={() => selectPaymentMethod(key)}
+                selected={paymentMethod === key}
               >
                 {label}
               </Chip>
@@ -285,32 +304,26 @@ export function WonDialog({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="won-installments">Parcelas no cartão</Label>
-            <Select
-              disabled={!isCardPayment}
-              onValueChange={setInstallments}
-              value={installments}
-            >
-              <SelectTrigger
-                aria-label="Parcelas no cartão"
-                disabled={!isCardPayment}
-                id="won-installments"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 24 }, (_, index) => {
-                  const value = String(index + 1);
-                  return (
-                    <SelectItem key={value} value={value}>
-                      {value}x
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          </div>
+          {allowsInstallments ? (
+            <div className="space-y-2">
+              <Label htmlFor="won-installments">Parcelas</Label>
+              <Select onValueChange={setInstallments} value={installments}>
+                <SelectTrigger aria-label="Parcelas" id="won-installments">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 24 }, (_, index) => {
+                    const value = String(index + 1);
+                    return (
+                      <SelectItem key={value} value={value}>
+                        {value}x
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="won-sale-date">Data da venda *</Label>
             <Input

@@ -5,11 +5,15 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import {
   aiFaqsSchema,
   aiSettingsSectionSchemas,
+  createPaymentMethodSchema,
+  paymentMethodLabelSchema,
+  paymentMethodSettingsSchema,
   productSellerNotesSchema,
   roundRobinPoolSchema,
   type AiSettingsSection,
 } from '@/lib/ai/schemas';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { paymentMethodKey } from '@/lib/ai/payment-methods';
 import { createClient } from '@/lib/supabase/server';
 
 type AiActionResult = { ok: true } | { error: string };
@@ -34,6 +38,8 @@ function errorMessage(
   if (code === '42501') return ptBR.aiSettings.common.permissionError;
   if (code === '23514') return ptBR.aiSettings.common.validationError;
   if (code === '22023') return ptBR.aiSettings.common.validationError;
+  if (code === '23505')
+    return ptBR.aiSettings.pages.payment.duplicateLabelError;
   return fallback;
 }
 
@@ -52,6 +58,112 @@ async function canSaveProductSellerNotes() {
 
 function revalidateAi() {
   revalidatePath('/ia', 'layout');
+}
+
+function revalidatePaymentMethods() {
+  revalidateAi();
+  revalidatePath('/pipeline');
+  revalidatePath('/contatos/[id]', 'page');
+}
+
+export async function updatePaymentMethodLabelAction(
+  values: unknown,
+): Promise<AiActionResult> {
+  if (!(await canConfigureAi())) {
+    return { error: ptBR.aiSettings.common.permissionError };
+  }
+
+  const parsed = paymentMethodLabelSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: ptBR.aiSettings.common.validationError };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('payment_methods')
+    .update({ label: parsed.data.label })
+    .eq('key', parsed.data.key)
+    .select('key')
+    .maybeSingle();
+
+  if (error) return { error: errorMessage(error.code) };
+  if (!data) return { error: ptBR.aiSettings.common.validationError };
+
+  revalidatePaymentMethods();
+  return { ok: true };
+}
+
+export async function updatePaymentMethodSettingsAction(
+  values: unknown,
+): Promise<AiActionResult> {
+  if (!(await canConfigureAi())) {
+    return { error: ptBR.aiSettings.common.permissionError };
+  }
+
+  const parsed = paymentMethodSettingsSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: ptBR.aiSettings.common.validationError };
+  }
+
+  const { key, field, value } = parsed.data;
+  const settings =
+    field === 'enabled'
+      ? { enabled: value }
+      : field === 'requires_down_payment'
+        ? { requires_down_payment: value }
+        : { allows_installments: value };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('payment_methods')
+    .update(settings)
+    .eq('key', key)
+    .select('key')
+    .maybeSingle();
+
+  if (error) return { error: errorMessage(error.code) };
+  if (!data) return { error: ptBR.aiSettings.common.validationError };
+
+  revalidatePaymentMethods();
+  return { ok: true };
+}
+
+export async function createPaymentMethodAction(
+  values: unknown,
+): Promise<AiActionResult> {
+  if (!(await canConfigureAi())) {
+    return { error: ptBR.aiSettings.common.permissionError };
+  }
+
+  const parsed = createPaymentMethodSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: ptBR.aiSettings.common.validationError };
+  }
+
+  const supabase = await createClient();
+  const { data: methods, error: methodsError } = await supabase
+    .from('payment_methods')
+    .select('key, position')
+    .order('position');
+
+  if (methodsError) return { error: errorMessage(methodsError.code) };
+
+  const position =
+    Math.max(0, ...(methods ?? []).map(({ position: value }) => value)) + 1;
+  const key = paymentMethodKey(
+    parsed.data.label,
+    (methods ?? []).map(({ key: value }) => value),
+  );
+  const { error } = await supabase.from('payment_methods').insert({
+    key,
+    label: parsed.data.label,
+    enabled: true,
+    position,
+  });
+
+  if (error) return { error: errorMessage(error.code) };
+
+  revalidatePaymentMethods();
+  return { ok: true };
 }
 
 export async function setAiEnabledAction(

@@ -17,6 +17,7 @@ export type ActivityLookups = {
   variants?: Readonly<Record<string, string>>;
   visits?: Readonly<Record<string, { startsAt: string }>>;
   sourceDetails?: Readonly<Record<string, string>>;
+  paymentMethods?: Readonly<Record<string, string>>;
   lostReasons?: Readonly<
     Record<string, { label: string; systemKind: string | null }>
   >;
@@ -116,12 +117,9 @@ function visitDateDetail(
   );
 }
 
-function paymentMethodLabel(value: unknown) {
-  if (value === 'credit_card') return 'Cartão de crédito';
-  if (value === 'down_payment_card') return 'Entrada + cartão';
-  if (value === 'pix') return 'Pix';
-  if (value === 'cash') return 'Dinheiro';
-  return undefined;
+function paymentMethodLabel(value: unknown, lookups: ActivityLookups) {
+  const key = asText(value);
+  return key ? (lookups.paymentMethods?.[key] ?? key) : undefined;
 }
 
 function lookupValue(
@@ -353,8 +351,8 @@ export function describeActivity(
         ? asNumber(payload.value)
         : (sale?.value ?? undefined);
       const paymentMethod = Object.hasOwn(payload, 'payment_method')
-        ? paymentMethodLabel(payload.payment_method)
-        : paymentMethodLabel(sale?.paymentMethod);
+        ? paymentMethodLabel(payload.payment_method, lookups)
+        : paymentMethodLabel(sale?.paymentMethod, lookups);
       const installments = Object.hasOwn(payload, 'installments')
         ? asNumber(payload.installments)
         : (sale?.installments ?? undefined);

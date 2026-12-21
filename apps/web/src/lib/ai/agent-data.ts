@@ -1,6 +1,11 @@
 import 'server-only';
 
-import { buildPhotoCounts, toAgentConfig, toInventoryItems } from '@zenthor/ai';
+import {
+  AGENT_SETTINGS_COLUMNS,
+  buildPhotoCounts,
+  toAgentConfig,
+  toInventoryItems,
+} from '@zenthor/ai';
 import type { Database, Tables } from '@zenthor/db';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { queryInBatches } from '@/lib/utils';
@@ -8,6 +13,7 @@ import { queryInBatches } from '@/lib/utils';
 export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   const [
     settingsResult,
+    paymentMethodsResult,
     faqsResult,
     storeResult,
     openingHoursResult,
@@ -16,7 +22,16 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
     sellerNotesResult,
     productsResult,
   ] = await Promise.all([
-    supabase.from('ai_settings').select('*').eq('id', 1).single(),
+    supabase
+      .from('ai_settings')
+      .select(AGENT_SETTINGS_COLUMNS)
+      .eq('id', 1)
+      .single(),
+    supabase
+      .from('payment_methods')
+      .select('key, label, requires_down_payment, allows_installments')
+      .eq('enabled', true)
+      .order('position'),
     supabase.from('ai_faqs').select('*').order('position'),
     supabase.from('store_settings').select('*').single(),
     supabase.from('opening_hours').select('*').order('weekday'),
@@ -36,6 +51,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
   if (
     settingsResult.error ||
     !settingsResult.data ||
+    paymentMethodsResult.error ||
     faqsResult.error ||
     storeResult.error ||
     !storeResult.data ||
@@ -80,6 +96,7 @@ export async function loadAgentInputs(supabase: SupabaseClient<Database>) {
 
   const config = toAgentConfig({
     settings: settingsResult.data,
+    paymentMethods: paymentMethodsResult.data,
     faqs: faqsResult.data,
     store: storeResult.data,
     openingHours: openingHoursResult.data,

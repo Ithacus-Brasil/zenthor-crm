@@ -212,6 +212,7 @@ describe('describeActivity', () => {
         },
       },
       {
+        paymentMethods: { credit_card: 'Cartão de crédito' },
         products: { 'product-id': 'Zenthor ZTX' },
         variants: { 'variant-id': 'Branco' },
       },
@@ -314,17 +315,20 @@ describe('describeActivity', () => {
   });
 
   it('includes payment, installments, and delivery in sale activity details', () => {
-    const description = describeActivity({
-      type: 'won',
-      payload: {
-        product_label: 'Zenthor ZTX Pro',
-        variant_color: 'Preto',
-        value: 18990,
-        payment_method: 'credit_card',
-        installments: 12,
-        delivery_date: '2026-12-20',
+    const description = describeActivity(
+      {
+        type: 'won',
+        payload: {
+          product_label: 'Zenthor ZTX Pro',
+          variant_color: 'Preto',
+          value: 18990,
+          payment_method: 'credit_card',
+          installments: 12,
+          delivery_date: '2026-12-20',
+        },
       },
-    });
+      { paymentMethods: { credit_card: 'Cartão de crédito' } },
+    );
 
     expect(description.detail?.replace(/\u00a0/g, ' ')).toBe(
       'Zenthor ZTX Pro · Preto · R$ 18.990,00 · Cartão de crédito · 12x · entrega 20/12/2026',
@@ -343,6 +347,7 @@ describe('describeActivity', () => {
         },
       },
       {
+        paymentMethods: { pix: 'Pix' },
         products: { 'product-1': 'Zenthor ZTX' },
         variants: { 'variant-1': 'Branco' },
         sales: {
@@ -357,6 +362,33 @@ describe('describeActivity', () => {
     expect(description.detail?.replace(/\u00a0/g, ' ')).toBe(
       'Zenthor ZTX · Branco · R$ 1.000,00 · Pix · entrega 22/12/2026',
     );
+  });
+
+  it('uses renamed method labels and falls back to an unknown key', () => {
+    const custom = describeActivity(
+      {
+        type: 'won',
+        payload: {
+          product_label: 'Zenthor ZTX',
+          variant_color: 'Branco',
+          value: 1000,
+          payment_method: 'bank_transfer',
+        },
+      },
+      { paymentMethods: { bank_transfer: 'Transferência personalizada' } },
+    );
+    const unknown = describeActivity({
+      type: 'won',
+      payload: {
+        product_label: 'Zenthor ZTX',
+        variant_color: 'Branco',
+        value: 1000,
+        payment_method: 'legacy_method',
+      },
+    });
+
+    expect(custom.detail).toContain('Transferência personalizada');
+    expect(unknown.detail).toContain('legacy_method');
   });
 
   it('describes notes and falls back when a lookup is missing', () => {
