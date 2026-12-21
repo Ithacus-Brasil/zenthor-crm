@@ -1236,7 +1236,7 @@ describe('runAgentTurn', () => {
         toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
       ]),
       v2Response([
-        'O Zenthor ZTX e o Zenthor ZWS têm 80 km.',
+        'O Zenthor ZTX e o Zenthor ZWS têm 80 km. O Zenthor ZTX faz 80 km por carga.',
         'Qual te interessou mais?',
       ]),
     ]);
@@ -1289,6 +1289,38 @@ describe('runAgentTurn', () => {
       attempt: 1,
       codes: ['grouped_models'],
     });
+  });
+
+  it('keeps spelled-out speed comparisons when described text is present', async () => {
+    const inventory = descriptionInventory().map((item) => ({
+      ...item,
+      colors: item.colors.map((color) => ({ ...color, quantity: 0 })),
+    }));
+    const describedText = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ].join('\n');
+    const speed =
+      'O Zenthor ZTX chega a 60 km por hora e o Zenthor ZWS a 50 km por hora.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
+      ]),
+      v2Response([speed, 'Qual te interessou mais?']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      describedText,
+      speed,
+      'Qual te interessou mais?',
+    ]);
   });
 
   it('keeps grouped speed-only sentences unchanged without the tool', async () => {
