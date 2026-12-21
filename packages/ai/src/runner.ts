@@ -698,8 +698,8 @@ const JSON_FORMAT = 'Responda no mesmo formato JSON.';
 
 function v2PriceFallbackMessage(contact: ContactSnapshot): string {
   return contact.modelInterest !== null
-    ? 'O valor depende da cor e da forma de pagamento. Como posso te chamar?'
-    : 'O valor depende do modelo e da cor. Qual modelo você viu?';
+    ? 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?'
+    : 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?';
 }
 
 function v2PriceFallbackPlan(

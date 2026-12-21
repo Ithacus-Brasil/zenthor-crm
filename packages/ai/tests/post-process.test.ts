@@ -24,6 +24,16 @@ describe('checkReply', () => {
     expect(result.violations).toEqual([]);
   });
 
+  it('preserves an internal newline in a short model description', () => {
+    const text =
+      'O {modelo A} faz cerca de {autonomia A} km por carga, aguenta até {carga A} kg e pode rodar na chuva. É bom pra cidade.\nO {modelo B} faz cerca de {autonomia B} km por carga, aguenta até {carga B} kg e pode rodar na chuva. É bom pra trabalho.';
+    const result = check([text]);
+
+    expect(text.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
+    expect(result.messages).toEqual([text]);
+    expect(result.violations).toEqual([]);
+  });
+
   it('splits long replies at sentence endings and respects the limit', () => {
     const text = Array.from({ length: 7 }, () => `${'a'.repeat(98)}.`).join(
       ' ',

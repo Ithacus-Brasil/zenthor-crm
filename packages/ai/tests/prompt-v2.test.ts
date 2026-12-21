@@ -6,6 +6,7 @@ import type {
 } from '../src/index.js';
 import { buildSystemPromptV2, naturalList } from '../src/prompt-v2.js';
 import { computeConversationState } from '../src/state.js';
+import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
   DEFAULT_PAYMENT_METHODS,
   makeConfig,
@@ -75,6 +76,73 @@ describe('buildSystemPromptV2', () => {
 
     expect(prompt({ state })).toMatchSnapshot();
   });
+
+  it.each([false, true])(
+    'uses the store welcome and avoids forbidden price phrases when can_state_prices is %s',
+    (canStatePrices) => {
+      const config = makeConfig({ can_state_prices: canStatePrices });
+      const result = prompt({ config });
+      const forbiddenRule =
+        '- Nunca diga que o preço muda, varia ou depende do modelo ou da cor, e nunca diga que todos os modelos custam exatamente o mesmo.';
+      const noDoubleQuestionRule =
+        '- Nunca faça duas perguntas seguidas e nunca pergunte "quer que eu envie fotos?": se o cliente escolheu um modelo, mande as fotos direto.';
+      const sendLineupRule =
+        '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.';
+      const descriptionRule =
+        '- Ao descrever vários modelos: escreva todos numa mensagem só, uma linha por modelo (quebra de linha, sem marcadores), nunca dois modelos na mesma frase. Dê para cada modelo os mesmos atributos, tirados das especificações: autonomia, carga máxima, se pode rodar na chuva e para que ele é bom. Não invente um dado que não está nas especificações.';
+      const qualityRule =
+        '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".';
+      const photosRule =
+        '- Mande as fotos de um modelo (send_product_photos) quando o cliente escolher esse modelo ou pedir fotos dele, a menos que o "Estado da conversa" mostre que já foram mostradas. Não mande fotos só porque o modelo foi citado. Não reenvie fotos já mostradas, a não ser que o cliente peça.';
+      const promptWithoutForbiddenRule = result
+        .split('\n')
+        .filter((line) => !line.startsWith('- Nunca diga que o preço'))
+        .join('\n');
+      const descriptionExample =
+        result
+          .split('Cliente: como é cada um deles?\n')[1]
+          ?.split('\n\nCliente:')[0] ?? '';
+      const exampleShopLines = descriptionExample
+        .split('\n')
+        .filter((line) => line.startsWith('Loja:'));
+      const modelDescriptionLines = descriptionExample
+        .split('\n')
+        .filter((line) => line.includes('faz cerca de'));
+      const photoQuestionOccurrences =
+        result.match(/quer que eu envie fotos/g) ?? [];
+
+      expect(result).toContain(
+        `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`,
+      );
+      expect(result).toContain(forbiddenRule);
+      expect(result).toContain(noDoubleQuestionRule);
+      expect(result).toContain(sendLineupRule);
+      expect(result).toContain(descriptionRule);
+      expect(result).toContain(qualityRule);
+      expect(result).toContain(photosRule);
+      expect(result).not.toContain(
+        'Quando um modelo aparecer pela primeira vez',
+      );
+      expect(photoQuestionOccurrences).toHaveLength(1);
+      expect(
+        result
+          .split('\n')
+          .find((line) => line.includes('quer que eu envie fotos')),
+      ).toBe(noDoubleQuestionRule);
+      expect(hasForbiddenPricePhrase(promptWithoutForbiddenRule)).toBe(false);
+      expect(descriptionExample).not.toContain('[send_lineup]');
+      expect(exampleShopLines.join('\n').match(/\?/g) ?? []).toHaveLength(1);
+      expect(modelDescriptionLines).toHaveLength(2);
+      expect(
+        modelDescriptionLines.every((line) => line.includes('chuva')),
+      ).toBe(true);
+      if (!canStatePrices) {
+        expect(result).toContain(
+          '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e puxe a conversa para o que o cliente precisa (uso, distância por dia, carga) para indicar o modelo certo.',
+        );
+      }
+    },
+  );
 
   it('renders each slot state line', () => {
     const result = prompt({

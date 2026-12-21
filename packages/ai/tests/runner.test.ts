@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_MESSAGE_CHARS } from '../src/constants.js';
 import { AiNotAllowedError, GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
+import { hasPriceMention, mentionsTransferText } from '../src/post-process.js';
 import { runAgentTurn } from '../src/runner.js';
 import type { HistoryMessage, ReplySlots } from '../src/config-snapshot.js';
 import type { ToolCall } from '../src/provider.js';
+import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
   ACTIVE_GUARD_STATE,
   chatResult,
@@ -1027,7 +1030,7 @@ describe('runAgentTurn', () => {
           question: null,
         }),
       ]),
-      v2Response(['O valor muda conforme o modelo e a cor.']),
+      v2Response(['Nossos modelos estão na mesma faixa de preço.']),
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
@@ -1038,14 +1041,15 @@ describe('runAgentTurn', () => {
 
     expect(result.handoff).toBeNull();
     expect(result.messages).toEqual([
-      'O valor muda conforme o modelo e a cor.',
+      'Nossos modelos estão na mesma faixa de preço.',
     ]);
   });
 
   it.each([
     {
       contact: makeContact(),
-      expected: 'O valor depende do modelo e da cor. Qual modelo você viu?',
+      expected:
+        'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?',
     },
     {
       contact: makeContact({
@@ -1055,7 +1059,7 @@ describe('runAgentTurn', () => {
         },
       }),
       expected:
-        'O valor depende da cor e da forma de pagamento. Como posso te chamar?',
+        'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?',
     },
   ])(
     'uses a deterministic v2 price fallback without handoff when required contact data is missing',
@@ -1073,6 +1077,10 @@ describe('runAgentTurn', () => {
       const result = await run;
 
       expect(result.messages).toEqual([expected]);
+      expect(hasForbiddenPricePhrase(expected)).toBe(false);
+      expect(hasPriceMention(expected)).toBe(false);
+      expect(mentionsTransferText(expected)).toBe(false);
+      expect(expected.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
       expect(result.handoff).toBeNull();
     },
   );
@@ -1301,7 +1309,7 @@ describe('runAgentTurn', () => {
 
     expect(result.handoff).toBeNull();
     expect(result.messages).toEqual([
-      'O valor depende do modelo e da cor. Qual modelo você viu?',
+      'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?',
     ]);
     expect(result.plan?.ask_slot).toBe('model');
   });

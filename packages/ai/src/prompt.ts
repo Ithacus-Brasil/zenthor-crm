@@ -278,7 +278,7 @@ export function buildSystemPrompt(
         '# Preço',
         '- Nunca informe preço, valor de parcela, número de parcelas nem faixa de valor, mesmo que o cliente insista, como em "só me fala o valor" ou "é mais de 10 mil?".',
         '- Se o cliente perguntar o preço sem ter dito o modelo: peça o nome e o modelo na mesma mensagem e ofereça mandar as opções.',
-        '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que o valor depende da cor e da forma de pagamento. Chame handoff com reason price_question.',
+        '- Se perguntar o preço e o modelo já for conhecido: mande as fotos do modelo com send_product_photos; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva do "Estoque disponível" e a frase de qualidade; depois diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Chame handoff com reason price_question.',
       ].join('\n');
 
   const negotiationInstruction = 'chame handoff com reason negotiation';
