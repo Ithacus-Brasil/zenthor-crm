@@ -401,6 +401,7 @@ export type Database = {
       };
       automation_messages: {
         Row: {
+          ai_written: boolean;
           code: Database['public']['Enums']['automation_code'];
           created_at: string;
           enabled: boolean;
@@ -413,6 +414,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          ai_written?: boolean;
           code: Database['public']['Enums']['automation_code'];
           created_at?: string;
           enabled: boolean;
@@ -424,6 +426,7 @@ export type Database = {
           updated_by?: string | null;
         };
         Update: {
+          ai_written?: boolean;
           code?: Database['public']['Enums']['automation_code'];
           created_at?: string;
           enabled?: boolean;
@@ -3146,6 +3149,13 @@ export type Database = {
         Returns: string;
       };
       seed_demo_data: { Args: { p_now?: string }; Returns: Json };
+      set_automation_ai_written: {
+        Args: {
+          p_code: Database['public']['Enums']['automation_code'];
+          p_enabled: boolean;
+        };
+        Returns: undefined;
+      };
       set_conversation_ai_paused: {
         Args: { p_conversation_id: string; p_paused: boolean };
         Returns: undefined;
@@ -3214,7 +3224,8 @@ export type Database = {
         | 'reply'
         | 'transcription_auto'
         | 'transcription_on_demand'
-        | 'test_reply';
+        | 'test_reply'
+        | 'follow_up';
       assignee_kind: 'none' | 'ai' | 'user';
       automation_code: 'M5' | 'M6' | 'M7' | 'M8' | 'M9' | 'M10' | 'M11';
       automation_send_mode: 'automatic' | 'assisted';
@@ -3468,6 +3479,7 @@ export const Constants = {
         'transcription_auto',
         'transcription_on_demand',
         'test_reply',
+        'follow_up',
       ],
       assignee_kind: ['none', 'ai', 'user'],
       automation_code: ['M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'],

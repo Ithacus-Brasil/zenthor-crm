@@ -135,3 +135,5 @@ Complete AI qualification now advances eligible contacts to Qualificado, while q
 Admins can permanently delete contacts with APAGAR confirmation; unreverted sales restore stock, contact media is queued for purge, and usage-cost aggregates are retained without contact links.
 
 Seller-authored product differentiators are stored separately from catalog copies and supplied to the AI only for models in its available-inventory context.
+
+M9 can opt into AI-written follow-up drafts from the sales conversation; template fallback and seller-edited task text are preserved.

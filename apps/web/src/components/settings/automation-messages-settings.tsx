@@ -43,7 +43,12 @@ export type AutomationMessageSettingsData = {
   m5: { enabled: boolean; template: string; at: string };
   m7: { enabled: boolean; template: string; at: string };
   m8: { enabled: boolean; template: string };
-  m9: { enabled: boolean; template: string; days: number[] };
+  m9: {
+    enabled: boolean;
+    template: string;
+    days: number[];
+    aiWritten: boolean;
+  };
   m10: { enabled: boolean; template: string; at: string };
   m11: { enabled: boolean; template: string };
   autoLostDays: number;
@@ -600,6 +605,7 @@ type FollowUpMessageCardProps = {
   days: number[];
   enabled: boolean;
   template: string;
+  aiWritten: boolean;
   autoLostDays: number;
   storeName: string;
 };
@@ -609,6 +615,7 @@ function FollowUpMessageCard({
   days: initialDays,
   enabled: initialEnabled,
   template: initialTemplate,
+  aiWritten: initialAiWritten,
   autoLostDays: initialAutoLostDays,
   storeName,
 }: FollowUpMessageCardProps) {
@@ -622,6 +629,7 @@ function FollowUpMessageCard({
     String(initialDays[2] ?? 7),
   ]);
   const [autoLostDays, setAutoLostDays] = useState(String(initialAutoLostDays));
+  const [aiWritten, setAiWritten] = useState(initialAiWritten);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -667,6 +675,10 @@ function FollowUpMessageCard({
     setAutoLostDays(String(initialAutoLostDays));
   }, [initialTemplate, initialDays, initialAutoLostDays]);
 
+  useEffect(() => {
+    setAiWritten(initialAiWritten);
+  }, [initialAiWritten]);
+
   function insertVariable(variable: (typeof variables)[number][0]) {
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? template.length;
@@ -682,12 +694,17 @@ function FollowUpMessageCard({
     });
   }
 
-  function save(toggleTo?: boolean) {
-    const toggling = toggleTo !== undefined;
+  function save(toggle?: { enabled?: boolean; aiWritten?: boolean }) {
+    const toggling = toggle !== undefined;
+    const revertToggle = () => {
+      if (toggle?.enabled !== undefined) setEnabled(!toggle.enabled);
+      if (toggle?.aiWritten !== undefined) setAiWritten(!toggle.aiWritten);
+    };
     const messageForm = new FormData();
     messageForm.set('code', 'M9');
-    messageForm.set('enabled', String(toggling ? toggleTo : enabled));
+    messageForm.set('enabled', String(toggle?.enabled ?? enabled));
     messageForm.set('template', toggling ? initialTemplate : template);
+    messageForm.set('aiWritten', String(toggle?.aiWritten ?? initialAiWritten));
     const savedDays = [1, 3, 7].map((fallback, index) =>
       String(initialDays[index] ?? fallback),
     );
@@ -702,7 +719,7 @@ function FollowUpMessageCard({
       try {
         const messageResult = await updateAutomationMessageAction(messageForm);
         if (messageResult?.error) {
-          if (toggling) setEnabled(!toggleTo);
+          revertToggle();
           setError(messageResult.error);
           return;
         }
@@ -717,7 +734,7 @@ function FollowUpMessageCard({
         setSaved(true);
         router.refresh();
       } catch {
-        if (toggling) setEnabled(!toggleTo);
+        revertToggle();
         setError(ptBR.settings.automations.saveError);
       }
     });
@@ -739,9 +756,29 @@ function FollowUpMessageCard({
             disabled={!canEdit || pending}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              save(checked);
+              save({ enabled: checked });
             }}
           />
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3">
+        <Toggle
+          aria-label={ptBR.settings.automations.aiWrittenLabel}
+          checked={aiWritten}
+          disabled={!canEdit || pending}
+          onCheckedChange={(checked) => {
+            setAiWritten(checked);
+            save({ aiWritten: checked });
+          }}
+        />
+        <div className="space-y-1">
+          <p className="text-size-label font-medium text-marinho">
+            {ptBR.settings.automations.aiWrittenLabel}
+          </p>
+          <p className="text-size-caption text-texto2">
+            {ptBR.settings.automations.aiWrittenHelper}
+          </p>
         </div>
       </div>
 
@@ -1044,6 +1081,7 @@ export function AutomationMessagesSettings({
           />
           <FollowUpMessageCard
             autoLostDays={autoLostDays}
+            aiWritten={m9.aiWritten}
             canEdit={canEditTemplates}
             days={m9.days}
             enabled={m9.enabled}
