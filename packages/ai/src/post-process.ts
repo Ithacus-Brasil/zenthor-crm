@@ -58,6 +58,8 @@ const transferPatterns = [
   /\b(um|uma|o|a|nosso|nossa)\s+(vendedor|vendedora|consultor|consultora|atendente|especialista)\s+(já\s+|ja\s+)?(vai|irá|ira)\s+(te\s+|lhe\s+)?(chamar|atender|falar|entrar em contato|continuar|assumir)\b/i,
   /\b(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
 ];
+const courtesyGreetingPattern =
+  /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
 
 function normalizeText(value: string): string {
   return value
@@ -90,6 +92,10 @@ export function mentionsTransferText(text: string): boolean {
 
 export function hasPriceMention(text: string): boolean {
   return pricePattern.test(text);
+}
+
+export function hasQuestion(message: string): boolean {
+  return message.replace(courtesyGreetingPattern, '').includes('?');
 }
 
 function stripMarkdown(message: string): string {
@@ -235,7 +241,7 @@ export function checkReply(
   if (processed.length > 3) {
     appendViolation(violations, 'too_many_messages');
   }
-  if (processed.filter((message) => message.includes('?')).length > 1) {
+  if (processed.filter((message) => hasQuestion(message)).length > 1) {
     appendViolation(violations, 'too_many_questions');
   }
 

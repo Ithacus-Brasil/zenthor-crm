@@ -1110,7 +1110,9 @@ describe('runAgentTurn', () => {
     );
   });
 
-  it('drops question messages on v2 handoff and appends the closing last', async () => {
+  it('keeps the v2 welcome and drops real questions on non-workshop handoff', async () => {
+    const config = makeConfig();
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('handoff', {
@@ -1119,23 +1121,22 @@ describe('runAgentTurn', () => {
           question: null,
         }),
       ]),
-      v2Response([
-        'Entendi. Vou te ajudar.',
-        'Posso esclarecer mais alguma dúvida?',
-      ]),
+      v2Response([welcome, 'Qual modelo você viu?'], { ask_slot: 'model' }),
     ]);
     const { run } = turn(provider, {
       agentVersion: 'v2',
+      config,
       history: [inbound('Quero falar com uma pessoa.')],
     });
 
     const result = await run;
 
     expect(result.messages).toEqual([
-      'Entendi. Vou te ajudar.',
+      welcome,
       'Um dos nossos vendedores já te chama aqui.',
     ]);
     expect(result.handoffClosingMessageIndex).toBe(1);
+    expect(result.plan?.ask_slot).toBeNull();
   });
 
   it('completes v2 qualification after the city was asked twice', async () => {

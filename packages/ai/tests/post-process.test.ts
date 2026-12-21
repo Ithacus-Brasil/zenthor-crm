@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '../src/constants.js';
-import { checkReply, mentionsTransferText } from '../src/post-process.js';
+import {
+  checkReply,
+  hasQuestion,
+  mentionsTransferText,
+} from '../src/post-process.js';
 
 function check(
   messages: string[],
@@ -72,6 +76,30 @@ describe('checkReply', () => {
 
     expect(result.violations).toEqual(['too_many_questions']);
   });
+
+  it('does not count a courtesy greeting as a separate question', () => {
+    const result = check([
+      'Olá, tudo bem? Seja bem-vindo à Loja!',
+      'Como posso te ajudar?',
+    ]);
+
+    expect(result.messages).toEqual([
+      'Olá, tudo bem? Seja bem-vindo à Loja!',
+      'Como posso te ajudar?',
+    ]);
+    expect(result.violations).toEqual([]);
+  });
+
+  it.each([
+    { message: 'Oi, tudo bem? Seja bem-vindo à X!', expected: false },
+    { message: 'Olá, tudo bem? Qual modelo?', expected: true },
+    { message: 'Tudo bem? Qual modelo?', expected: true },
+  ])(
+    'detects real questions after courtesy greetings',
+    ({ message, expected }) => {
+      expect(hasQuestion(message)).toBe(expected);
+    },
+  );
 
   it('drops waiting phrases anywhere in a message', () => {
     const text = `${'Olá. '.repeat(25)}Só um instante, já te retorno.`;
