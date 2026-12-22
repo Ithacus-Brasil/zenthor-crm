@@ -90,7 +90,7 @@ export type InventoryItem = {
   rangeKm?: number | null;
   maxLoadKg?: number | null;
   ipRating?: string | null;
-  chargeCostBrl?: number | null;
+  chargeCostBrl: number | null;
   colors: { variantId: string; color: string; quantity: number }[];
 };
 

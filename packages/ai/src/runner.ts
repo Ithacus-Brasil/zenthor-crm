@@ -4,7 +4,6 @@ import type {
   ContactSnapshot,
   AgentConfig,
   HistoryMessage,
-  InventoryItem,
   ReplySlots,
 } from './config-snapshot.js';
 import type { AgentVersion } from './config.js';
@@ -23,36 +22,27 @@ import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
-import { hasStock, offerableInventory } from './inventory.js';
+import { offerableInventory } from './inventory.js';
 import { buildSystemPrompt } from './prompt.js';
 import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
   hasQuestion,
+  mentionsTransferText,
   splitSentences,
   stripLeadingGreeting,
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
-import {
-  applySlots,
-  customerMentionedModel,
-  mentionedModelIds,
-} from './slots.js';
-import { describeModels, hasDescription } from './model-description.js';
+import { applySlots } from './slots.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState, nextQualificationSlot } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
-const softReplyViolations = new Set<ReplyViolationCode>(['unchosen_model']);
 const autoFixedReplyViolations = new Set<ReplyViolationCode>([
-  'grouped_models',
-  'redirected_question',
-  'missing_descriptions',
   'missing_question',
-  'out_of_stock_offer',
   'extra_questions',
   'premature_handoff',
 ]);
@@ -292,68 +282,23 @@ function currentTurnCustomerTexts(history: HistoryMessage[]): string[] {
     );
 }
 
-function modelSpecSentences(
-  message: string,
-  inventory: InventoryItem[],
-): { text: string; modelIds: Set<string>; isDescriptionSpec: boolean }[] {
-  return splitSentences(message).map((text) => {
-    const modelIds = mentionedModelIds([text], inventory);
-    const normalized = text
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLocaleLowerCase('pt-BR');
-    return {
-      text,
-      modelIds,
-      isDescriptionSpec:
-        modelIds.size >= 1 &&
-        /\bautonomia\b|km por carga|\bcarga\b|\d+\s?kg\b|\bchuva\b|\bip\s?[\dx]\d\b|\d+\s?km\b(?!\s*(?:\/\s*h|por hora|p\/h))/u.test(
-          normalized,
-        ),
-    };
-  });
+function firstCustomerText(history: HistoryMessage[]): string | null {
+  for (const message of history) {
+    if (message.direction !== 'in') continue;
+    const text = [message.body, message.caption, message.transcript].find(
+      (value) => value !== null && value.trim().length > 0,
+    );
+    if (text !== undefined) return text;
+  }
+  return null;
 }
 
-function missingDescriptionFallback(
-  messages: string[],
-  inventory: InventoryItem[],
-  customerTexts: string[],
-): string | null {
-  const normalizedCustomerText = normalizeQuestion(customerTexts.join(' '));
-  const mentionedIds = mentionedModelIds(customerTexts, inventory);
-  const asksForEachModel = /como (e|sao) cada um|cada um deles/.test(
-    normalizedCustomerText,
-  );
-  const asksForAComparison = /diferenca|compar(a|ar|acao)/.test(
-    normalizedCustomerText,
-  );
-  const comparisonHasModelContext =
-    mentionedIds.size >= 2 ||
-    /\b(modelos?|motos?|entre eles|entre elas|deles|delas)\b/.test(
-      normalizedCustomerText,
-    );
-  if (
-    (!asksForEachModel && !(asksForAComparison && comparisonHasModelContext)) ||
-    messages.some((message) =>
-      modelSpecSentences(message, inventory).some(
-        (sentence) => sentence.modelIds.size > 0,
-      ),
-    )
-  ) {
-    return null;
-  }
-
-  const offerable = offerableInventory(inventory);
-  const candidates =
-    mentionedIds.size >= 2
-      ? inventory.filter((item) => mentionedIds.has(item.productId))
-      : offerable.length > 0
-        ? offerable
-        : inventory;
-  const describable = candidates.filter((item) => hasDescription(item));
-  if (describable.length < 2) return null;
-
-  return describeModels(describable) || null;
+function greetingForFirstCustomerText(text: string | null): string {
+  const normalized = normalizeSearchText(text ?? '');
+  if (normalized.startsWith('bom dia')) return 'Bom dia';
+  if (normalized.startsWith('boa tarde')) return 'Boa tarde';
+  if (normalized.startsWith('boa noite')) return 'Boa noite';
+  return 'Olá';
 }
 
 type LocatedQuestionSentence = {
@@ -422,93 +367,14 @@ function missingQuestionSlot(
 function qualificationQuestion(
   slot: NonNullable<ConversationState['nextAskSlot']>,
   state: ConversationState,
-  contact: ContactSnapshot,
 ): string {
-  if (slot === 'name') {
-    return state.name.asked === 0
-      ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
-      : 'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.';
-  }
+  if (slot === 'name') return 'Qual o seu nome?';
   if (slot === 'model') {
-    return state.model.asked === 0
-      ? 'Qual modelo te interessou mais?'
-      : 'Algum desses modelos te chamou mais atenção?';
+    return state.modelsShown.length > 0
+      ? 'Qual você prefere?'
+      : 'Posso te mandar os nossos modelos?';
   }
-  if (state.city.asked === 0) {
-    return 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
-  }
-  const firstName = contact.name?.trim().split(/\s+/u, 1)[0];
-  return firstName
-    ? `E você é de Goiânia, ${firstName}? Pergunto pra ver se dá pra você vir conhecer na loja.`
-    : 'E você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
-}
-
-function outOfStockTarget(
-  customerTexts: string[],
-  contact: ContactSnapshot,
-  inventory: InventoryItem[],
-): InventoryItem | null {
-  const mentionedIds = mentionedModelIds(customerTexts, inventory);
-  const mentionedOutOfStock = inventory.find(
-    (item) => mentionedIds.has(item.productId) && !hasStock(item),
-  );
-  if (mentionedOutOfStock) return mentionedOutOfStock;
-
-  const contactModel = inventory.find(
-    (item) => item.productId === contact.modelInterest?.productId,
-  );
-  return contactModel && !hasStock(contactModel) ? contactModel : null;
-}
-
-function closestInStockModel(
-  target: InventoryItem,
-  offerable: InventoryItem[],
-): InventoryItem | null {
-  let closest: InventoryItem | null = null;
-  let closestDistance = Number.POSITIVE_INFINITY;
-  const fieldDifference = (
-    left: number | null | undefined,
-    right: number | null | undefined,
-  ) => (left == null || right == null ? 1000 : Math.abs(left - right));
-
-  for (const candidate of offerable) {
-    const distance =
-      fieldDifference(target.rangeKm, candidate.rangeKm) +
-      fieldDifference(target.maxLoadKg, candidate.maxLoadKg);
-    if (distance < closestDistance) {
-      closest = candidate;
-      closestDistance = distance;
-    }
-  }
-  return closest;
-}
-
-function addOutOfStockOffer(
-  messages: readonly string[],
-  model: InventoryItem,
-): string[] {
-  const updatedMessages = [...messages];
-  const question = lastQuestionSentence(updatedMessages);
-  if (question !== null) {
-    const remainingBeforeQuestion = question.sentences
-      .slice(0, question.sentenceIndex)
-      .join(' ');
-    if (remainingBeforeQuestion) {
-      updatedMessages[question.messageIndex] = remainingBeforeQuestion;
-    } else {
-      updatedMessages.splice(question.messageIndex, 1);
-    }
-  }
-
-  const offer = `O mais parecido que temos em estoque é o ${model.label}. Posso te mostrar?`;
-  if (updatedMessages.length < 3) {
-    updatedMessages.push(offer);
-  } else {
-    const lastMessageIndex = updatedMessages.length - 1;
-    updatedMessages[lastMessageIndex] =
-      `${updatedMessages[lastMessageIndex]} ${offer}`.trim();
-  }
-  return updatedMessages;
+  return 'E você é de qual cidade?';
 }
 
 function alignAskSlot(
@@ -540,221 +406,13 @@ function alignAskSlot(
   };
 }
 
-function redirectQualificationQuestion(
-  messages: readonly string[],
-  plan: AgentPlan | null,
-  state: ConversationState,
-  contact: ContactSnapshot,
-  describedText: string | undefined,
-  inventory: InventoryItem[],
-): {
-  messages: string[];
-  slot: 'name' | 'city' | null;
-  clearAskSlot: boolean;
-} | null {
-  const slot = state.nextAskSlot;
-  const locatedQuestion = lastQuestionSentence(messages);
-  if (locatedQuestion === null) return null;
-  const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
-  const questionSlot = nameQuestionPattern.test(sentence)
-    ? 'name'
-    : explicitCityQuestionPattern.test(sentence) ||
-        (goianiaQuestionPattern.test(sentence) && !state.city.known)
-      ? 'city'
-      : null;
-  const ignoredQuestion =
-    questionSlot !== null && state[questionSlot].ignoredLastTurn;
-  let redirectSlot: 'name' | 'city' | null = null;
-  let clearAskSlot = false;
-
-  if (ignoredQuestion) {
-    if (slot === 'model' && modelQuestionPattern.test(sentence)) {
-      return null;
-    }
-    if ((slot === 'name' || slot === 'city') && slot !== questionSlot) {
-      redirectSlot = slot;
-    } else {
-      clearAskSlot = true;
-    }
-  } else if (slot === 'name' || slot === 'city') {
-    const redirectsOtherSlot = questionSlot !== null && questionSlot !== slot;
-    const redirectsModelOrUsage =
-      questionSlot === null &&
-      (plan?.ask_slot === 'model' ||
-        modelOrUsageQuestionPattern.test(sentence));
-    if (!redirectsOtherSlot && !redirectsModelOrUsage) return null;
-    redirectSlot = slot;
-  } else {
-    return null;
-  }
-
-  const remainingBeforeQuestion = sentences.slice(0, sentenceIndex).join(' ');
-  const updatedMessages = [...messages];
-
-  if (remainingBeforeQuestion) {
-    updatedMessages[messageIndex] = remainingBeforeQuestion;
-  } else {
-    updatedMessages.splice(messageIndex, 1);
-  }
-  if (redirectSlot === null && updatedMessages.length === 0) {
-    return null;
-  }
-
-  if (redirectSlot !== null) {
-    const redirectedQuestion = qualificationQuestion(
-      redirectSlot,
-      state,
-      contact,
-    );
-    const lastMessage = updatedMessages.at(-1);
-    const lastMessageHasDescription =
-      lastMessage !== undefined &&
-      (lastMessage === describedText ||
-        modelSpecSentences(lastMessage, inventory).some(
-          (candidate) => candidate.isDescriptionSpec,
-        ));
-    const shouldUseSeparateMessage =
-      !remainingBeforeQuestion || lastMessageHasDescription;
-
-    if (shouldUseSeparateMessage && updatedMessages.length < 3) {
-      updatedMessages.push(redirectedQuestion);
-    } else if (updatedMessages.length === 0) {
-      updatedMessages.push(redirectedQuestion);
-    } else {
-      const lastMessageIndex = updatedMessages.length - 1;
-      updatedMessages[lastMessageIndex] =
-        `${updatedMessages[lastMessageIndex]} ${redirectedQuestion}`.trim();
-    }
-  }
-
-  return { messages: updatedMessages, slot: redirectSlot, clearAskSlot };
-}
-
-function replaceRepeatedQualificationQuestion(
-  messages: readonly string[],
-  history: readonly HistoryMessage[],
-  plan: AgentPlan | null,
-  state: ConversationState,
-  contact: ContactSnapshot,
-): {
-  messages: string[];
-  slot: NonNullable<ConversationState['nextAskSlot']>;
-} | null {
-  const question = lastQuestionSentence(messages);
-  if (question === null) return null;
-
-  const slot = nameQuestionPattern.test(question.sentence)
-    ? 'name'
-    : explicitCityQuestionPattern.test(question.sentence) ||
-        (goianiaQuestionPattern.test(question.sentence) && !state.city.known)
-      ? 'city'
-      : plan?.ask_slot === 'model'
-        ? 'model'
-        : null;
-  if (slot === null) return null;
-
-  const normalizedQuestion = normalizeQuestion(question.sentence);
-  const wasAskedBefore = history.some(
-    ({ direction, body }) =>
-      direction === 'out' &&
-      body !== null &&
-      splitSentences(body).some(
-        (sentence) =>
-          sentence.includes('?') &&
-          normalizeQuestion(sentence) === normalizedQuestion,
-      ),
-  );
-  if (!wasAskedBefore) return null;
-
-  const replacement = qualificationQuestion(slot, state, contact);
-  if (normalizeQuestion(replacement) === normalizedQuestion) return null;
-
-  const updatedMessages = [...messages];
-  const remainingBeforeQuestion = question.sentences
-    .slice(0, question.sentenceIndex)
-    .join(' ');
-  updatedMessages[question.messageIndex] = remainingBeforeQuestion
-    ? `${remainingBeforeQuestion} ${replacement}`
-    : replacement;
-  return { messages: updatedMessages, slot };
-}
-
-function applyModelDescriptions(
-  messages: string[],
-  inventory: InventoryItem[],
-  describedText?: string,
-): string[] {
-  if (describedText !== undefined) {
-    if (
-      !modelSpecSentences(describedText, inventory).some(
-        (sentence) => sentence.isDescriptionSpec,
-      )
-    ) {
-      const combined = [
-        describedText,
-        ...applyModelDescriptions(messages, inventory),
-      ];
-      return combined.length <= 3
-        ? combined
-        : [...combined.slice(0, 2), combined.slice(2).join(' ')];
-    }
-
-    const remaining = messages.flatMap((message) => {
-      const text = modelSpecSentences(message, inventory)
-        .filter((sentence) => !sentence.isDescriptionSpec)
-        .map((sentence) => sentence.text)
-        .join(' ');
-      return text ? [text] : [];
-    });
-    while (remaining.length > 2) remaining.shift();
-    return [describedText, ...remaining];
-  }
-
-  return messages.map((message) => {
-    const sentences = modelSpecSentences(message, inventory);
-    if (
-      !sentences.some(
-        (sentence) => sentence.isDescriptionSpec && sentence.modelIds.size >= 2,
-      )
-    ) {
-      return message;
-    }
-
-    const modelIds = new Set(
-      sentences
-        .filter((sentence) => sentence.isDescriptionSpec)
-        .flatMap((sentence) => [...sentence.modelIds]),
-    );
-    const description = describeModels(
-      inventory.filter((item) => modelIds.has(item.productId)),
-    );
-    if (!description) return message;
-
-    const remaining = sentences
-      .filter((sentence) => !sentence.isDescriptionSpec)
-      .map((sentence) => sentence.text)
-      .join(' ');
-    return remaining ? `${description}\n${remaining}` : description;
-  });
-}
-
 function applyV2Welcome(
   messages: string[],
   greeted: boolean,
   storeName: string,
+  greeting: string,
 ): string[] {
-  if (messages.length === 0) return messages;
-  const welcome = `Olá, tudo bem? Seja bem-vindo à ${storeName}!`;
-
-  if (!greeted && messages[0]!.startsWith(welcome)) {
-    return [
-      messages[0]!,
-      ...messages
-        .slice(1)
-        .map(stripLeadingGreeting)
-        .filter((message) => message.length > 0),
-    ];
-  }
+  const welcome = `${greeting}, tudo bem? Seja bem-vindo à ${storeName}!`;
 
   const remaining = messages
     .map(stripLeadingGreeting)
@@ -854,18 +512,21 @@ export async function runAgentTurn({
   let systemPrompt = initialPrompt.prompt;
   const turnStartState = initialPrompt.state;
   const greeted = initialPrompt.state?.greeted ?? false;
+  const firstCustomerMessage = firstCustomerText(history);
+  const greeting = greetingForFirstCustomerText(firstCustomerMessage);
+  const welcome = `${greeting}, tudo bem? Seja bem-vindo à ${config.store.name}!`;
+  const askNameFirst =
+    agentVersion === 'v2' &&
+    !greeted &&
+    initialContact.name === null &&
+    !nameIntroductionPattern.test(firstCustomerMessage ?? '');
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
     ...buildConversationMessages(history),
   ];
   const inputMessages = structuredClone(messages);
   const recordedToolCalls: RecordedToolCall[] = [];
-  const availableTools =
-    agentVersion === 'v2'
-      ? TOOL_DEFINITIONS
-      : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'describe_models');
-  let toolDescribedText: string | undefined;
-  let finalDescribedText: string | undefined;
+  const availableTools = TOOL_DEFINITIONS;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
   let rounds = 0;
@@ -936,15 +597,13 @@ export async function runAgentTurn({
           config,
           inventory,
           contact,
+          { askNameFirst },
         );
         recordedToolCalls.push({
           name: toolCall.name,
           arguments: parseArguments(toolCall.arguments),
           result: execution.result,
         });
-        if (execution.describedText !== undefined) {
-          toolDescribedText = execution.describedText;
-        }
         if (execution.contact) contact = execution.contact;
         if (execution.handoff) handoff = execution.handoff;
         if (execution.refreshInventory) {
@@ -1008,45 +667,18 @@ export async function runAgentTurn({
           ? [slotName]
           : []),
       ],
-      inventory: agentVersion === 'v2' ? inventory : undefined,
-      unchosenModel:
-        agentVersion === 'v2' &&
-        contact.modelInterest === null &&
-        !inventory.some((item) =>
-          customerMentionedModel(item, customerTexts, inventory),
-        ),
+      ignoreTimeOfDayGreeting: agentVersion === 'v2',
+      allowInstallments: agentVersion === 'v2',
     });
-    let fallbackForThisAttempt: string | undefined;
-    if (agentVersion === 'v2' && toolDescribedText === undefined) {
-      const fallbackDescription = missingDescriptionFallback(
-        checked.messages,
-        inventory,
-        turnCustomerTexts,
-      );
-      if (fallbackDescription !== null) {
-        fallbackForThisAttempt = fallbackDescription;
-        checked.violations.push('missing_descriptions');
-      }
-    }
-    const describedTextForAttempt = toolDescribedText ?? fallbackForThisAttempt;
-    finalDescribedText = describedTextForAttempt;
     const hardViolations = checked.violations.filter(
       (code) =>
         !autoFixedReplyViolations.has(code) &&
-        !softReplyViolations.has(code) &&
         !(agentVersion === 'v2' && code === 'too_many_questions'),
     );
     const retryViolations = checked.violations.filter(
       (code) => !autoFixedReplyViolations.has(code),
     );
-    const autoFixedMessages =
-      agentVersion === 'v2'
-        ? applyModelDescriptions(
-            checked.messages,
-            inventory,
-            describedTextForAttempt,
-          )
-        : checked.messages;
+    const autoFixedMessages = checked.messages;
     finalCheck = checked;
     if (
       hardViolations.length === 0 &&
@@ -1102,20 +734,10 @@ export async function runAgentTurn({
         financing: 'não ofereça financiamento',
         loan: 'não fale de consignado, empréstimo ou crédito',
         seller_name: 'não diga o nome de vendedores',
-        grouped_models:
-          'descreva cada modelo numa linha própria, com os mesmos atributos, nunca dois modelos na mesma frase, mesmo quando os números são iguais',
-        redirected_question:
-          'siga a próxima pergunta de qualificação, sem perguntar o modelo ou o uso antes da hora',
-        missing_descriptions:
-          'inclua as descrições disponíveis dos modelos comparados',
         missing_question:
           'termine com a próxima pergunta de qualificação, se ainda houver uma',
-        out_of_stock_offer:
-          'ofereça um modelo semelhante que esteja em estoque',
         premature_handoff:
           'só chame handoff qualified quando nome, modelo e cidade estiverem completos',
-        unchosen_model:
-          'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
       };
       messages.push({
@@ -1153,19 +775,6 @@ export async function runAgentTurn({
       if (!('error' in updatedContact)) contact = updatedContact;
     }
     recordedToolCalls.push({ name: 'slots', arguments: slots, result });
-  }
-
-  if (
-    agentVersion === 'v2' &&
-    priceFallback &&
-    (handoff === null || handoff.reason === 'price_question') &&
-    (contact.name === null || contact.modelInterest === null)
-  ) {
-    finalMessages = [v2PriceFallbackMessage(contact)];
-    finalPlan = v2PriceFallbackPlan(finalPlan, contact);
-    handoff = null;
-    priceFallback = false;
-    priceFallbackMessage = true;
   }
 
   const computedFinalState =
@@ -1308,15 +917,75 @@ export async function runAgentTurn({
   }
 
   if (handoff) {
-    handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
-    if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
-    else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
-      finalMessages = finalMessages.filter((message) => !hasQuestion(message));
+    if (visitQualifiedException) {
+      handoff = {
+        ...handoff,
+        qualificationComplete: contactQualified,
+        question: 'Qual horário você prefere?',
+      };
+      const filtered = filterMessagesBySentence(
+        finalMessages,
+        (sentence) =>
+          hasV2Question(sentence) &&
+          !/^qual horário você prefere\?$/iu.test(sentence.trim()),
+      );
+      finalMessages = filtered.messages;
+      if (
+        !finalMessages.some((message) =>
+          /^qual horário você prefere\?$/iu.test(message.trim()),
+        )
+      ) {
+        finalMessages.push('Qual horário você prefere?');
+      }
+    } else {
+      handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
+      if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
+      else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
+        const filtered = filterMessagesBySentence(
+          finalMessages,
+          (sentence) =>
+            hasV2Question(sentence) &&
+            !(
+              handoff?.reason === 'qualified' &&
+              usageQuestionPattern.test(sentence)
+            ),
+        );
+        finalMessages = filtered.messages;
+      }
     }
   }
 
-  if (agentVersion === 'v2') {
-    finalMessages = applyV2Welcome(finalMessages, greeted, config.store.name);
+  if (
+    agentVersion === 'v2' &&
+    error === null &&
+    (handoff === null || !isDisqualifyingReason(handoff.reason))
+  ) {
+    finalMessages = applyV2Welcome(
+      finalMessages,
+      greeted,
+      config.store.name,
+      greeting,
+    );
+  }
+
+  if (firstReplyNameCase && error === null) {
+    if (handoff !== null && !isDisqualifyingReason(handoff.reason)) {
+      handoff = null;
+    }
+    if (handoff === null) {
+      finalMessages = [welcome, 'Qual o seu nome?'];
+    }
+  }
+
+  if (forcedV2PriceMessage !== null) {
+    if (contact.name === null) {
+      finalMessages = [forcedV2PriceMessage];
+    } else if (finalMessages.length < 3) {
+      finalMessages.push(forcedV2PriceMessage);
+    } else {
+      finalMessages[finalMessages.length - 1] =
+        `${finalMessages.at(-1)} ${forcedV2PriceMessage}`;
+    }
   }
 
   if (
@@ -1352,7 +1021,6 @@ export async function runAgentTurn({
   }
 
   if (agentVersion === 'v2' && finalState !== null && error === null) {
-    let clearAskSlotAfterAlign = false;
     const offerable = offerableInventory(inventory);
     const recordExtraQuestions = () => {
       const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
@@ -1380,114 +1048,21 @@ export async function runAgentTurn({
           recordExtraQuestions();
         }
       }
-      const redirected = redirectQualificationQuestion(
-        finalMessages,
-        finalPlan,
-        finalState,
-        contact,
-        finalDescribedText,
-        inventory,
-      );
-      if (redirected !== null) {
-        clearAskSlotAfterAlign = redirected.clearAskSlot;
-        finalMessages = redirected.messages;
-        if (finalPlan !== null) {
-          finalPlan =
-            redirected.slot === null
-              ? { ...finalPlan, ask_slot: null, ask_style: null }
-              : {
-                  ...finalPlan,
-                  ask_slot: redirected.slot,
-                  ask_style:
-                    finalState[redirected.slot].asked === 0
-                      ? 'first'
-                      : 'rephrase',
-                };
-        }
-        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
-        const lastViolation = violations.at(-1);
-        if (lastViolation?.attempt === attempt) {
-          lastViolation.codes.push('redirected_question');
-        } else {
-          violations.push({
-            attempt,
-            codes: ['redirected_question'],
-          });
-        }
-      }
-      const repeatedQuestion = replaceRepeatedQualificationQuestion(
-        finalMessages,
-        history,
-        finalPlan,
-        finalState,
-        contact,
-      );
-      if (repeatedQuestion !== null) {
-        finalMessages = repeatedQuestion.messages;
-        clearAskSlotAfterAlign = false;
-        if (finalPlan !== null) {
-          finalPlan = {
-            ...finalPlan,
-            ask_slot: repeatedQuestion.slot,
-            ask_style:
-              finalState[repeatedQuestion.slot].asked === 0
-                ? 'first'
-                : 'rephrase',
-          };
-        }
-        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
-        const lastViolation = violations.at(-1);
-        if (lastViolation?.attempt === attempt) {
-          if (!lastViolation.codes.includes('redirected_question')) {
-            lastViolation.codes.push('redirected_question');
-          }
-        } else {
-          violations.push({ attempt, codes: ['redirected_question'] });
-        }
-      }
-      const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
-      const alternative =
-        target === null ? null : closestInStockModel(target, offerable);
-      const mentionedModelIdsInReply = mentionedModelIds(
-        finalMessages,
-        inventory,
-      );
-      if (
-        /esgotad/i.test(finalMessages.join(' ')) &&
-        offerable.length > 0 &&
-        !offerable.some(({ productId }) =>
-          mentionedModelIdsInReply.has(productId),
-        ) &&
-        alternative !== null
-      ) {
-        finalMessages = addOutOfStockOffer(finalMessages, alternative);
-        if (finalPlan !== null) {
-          finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
-        }
-        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
-        const lastViolation = violations.at(-1);
-        if (lastViolation?.attempt === attempt) {
-          lastViolation.codes.push('out_of_stock_offer');
-        } else {
-          violations.push({ attempt, codes: ['out_of_stock_offer'] });
-        }
-      }
       const slot = finalState ? missingQuestionSlot(finalState) : null;
       if (
         error === null &&
-        !finalMessages.some(hasQuestion) &&
+        !finalMessages.some(hasV2Question) &&
         hasUnsettledSlot &&
         slot !== null &&
         finalState !== null
       ) {
-        const question = qualificationQuestion(slot, finalState, contact);
+        const question = qualificationQuestion(slot, finalState);
         if (finalMessages.length < 3) {
           finalMessages.push(question);
         } else {
           finalMessages[finalMessages.length - 1] =
             `${finalMessages.at(-1)} ${question}`;
         }
-        clearAskSlotAfterAlign = false;
         if (finalPlan !== null) {
           finalPlan = {
             ...finalPlan,
@@ -1505,14 +1080,14 @@ export async function runAgentTurn({
       }
       const questionCount = finalMessages.reduce(
         (count, message) =>
-          count + splitSentences(message).filter(hasQuestion).length,
+          count + splitSentences(message).filter(hasV2Question).length,
         0,
       );
       if (questionCount > 1) {
         let questionIndex = 0;
         const lastQuestionIndex = questionCount - 1;
         const filtered = filterMessagesBySentence(finalMessages, (sentence) => {
-          if (!hasQuestion(sentence)) return false;
+          if (!hasV2Question(sentence)) return false;
           const keep = questionIndex === lastQuestionIndex;
           questionIndex += 1;
           return !keep;
@@ -1524,15 +1099,14 @@ export async function runAgentTurn({
       }
     }
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);
-    if (clearAskSlotAfterAlign && finalPlan !== null) {
-      finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
-    }
   }
 
   if (
     finalPlan !== null &&
     finalPlan.ask_slot !== null &&
-    !finalMessages.some((message) => hasQuestion(message))
+    !finalMessages.some((message) =>
+      agentVersion === 'v2' ? hasV2Question(message) : hasQuestion(message),
+    )
   ) {
     finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
   }
@@ -1561,30 +1135,6 @@ export async function runAgentTurn({
 }
 
 const JSON_FORMAT = 'Responda no mesmo formato JSON.';
-
-function v2PriceFallbackMessage(contact: ContactSnapshot): string {
-  if (contact.modelInterest !== null) {
-    return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?';
-  }
-  if (contact.name === null) {
-    return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar, e qual modelo você viu?';
-  }
-  return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?';
-}
-
-function v2PriceFallbackPlan(
-  plan: AgentPlan | null,
-  contact: ContactSnapshot,
-): AgentPlan | null {
-  if (plan === null) return null;
-  const askSlot =
-    contact.modelInterest !== null || contact.name === null ? 'name' : 'model';
-  return {
-    ...plan,
-    ask_slot: askSlot,
-    ask_style: plan.ask_slot === askSlot ? plan.ask_style : 'first',
-  };
-}
 
 function planConsistencyCorrection(
   plan: AgentPlan | null,

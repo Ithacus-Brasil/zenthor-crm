@@ -285,6 +285,7 @@ describe('loadConversationInputs', () => {
             price: null,
             acceptsFinancing: false,
             specs: '',
+            chargeCostBrl: null,
             colors: [{ variantId: 'variant-1', color: 'Branca', quantity: 0 }],
           },
         ],

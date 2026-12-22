@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(6);
 
 select has_column(
   'public',
@@ -20,6 +20,27 @@ select lives_ok(
     )
   $$,
   'charge cost may be null'
+);
+
+select lives_ok(
+  $$
+    update public.products
+    set charge_cost_brl = 2.00
+    where id = 'a1190000-0000-4000-8000-000000000011'
+  $$,
+  'charge-cost backfill does not interfere with product triggers'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_log
+    where table_name = 'products'
+      and record_id = 'a1190000-0000-4000-8000-000000000011'
+      and action = 'update'
+  ),
+  1,
+  'charge-cost backfill is recorded by the audit trigger'
 );
 
 select lives_ok(

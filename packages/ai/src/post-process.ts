@@ -1,18 +1,11 @@
-import type { InventoryItem } from './config-snapshot.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
-import { mentionedModelIds } from './slots.js';
 
 export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
   | 'extra_questions'
-  | 'grouped_models'
-  | 'redirected_question'
-  | 'missing_descriptions'
   | 'missing_question'
-  | 'out_of_stock_offer'
   | 'premature_handoff'
-  | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
   | 'financing'
@@ -73,12 +66,7 @@ const transferPatterns = [
 ];
 const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
 const leadingGreetingPattern =
-  /^\s*(?:ol[aá]|oi)(?![\p{L}\p{N}_])[,!.]?\s*(?:tudo\s+bem\s*\?\s*)?(?:seja\s+bem-vind[oa]s?\s+(?:à|a|ao|na|no)\s+[^!.?\n]*[!.]\s*)?/iu;
-export const groupedModelSpecPattern =
-  /\d|\b(autonomia|carga|bateria|chuva|velocidade|potencia|aguenta|aguentam|motor|tem|fazem|ambos|os dois|todos)\b/u;
-const unchosenModelSpecPattern =
-  /\d+\s?(v|ah|km|kg|w)\b|\bbateria\b|\bautonomia\b/u;
-
+  /^\s*(?:bom dia|boa tarde|boa noite|ol[aá]|oi)(?![\p{L}\p{N}_])[,!.]?\s*(?:tudo\s+bem\s*\?\s*)?(?:seja\s+bem-vind[oa]s?\s+(?:à|a|ao|na|no)\s+[^!.?\n]*[!.]\s*)?/iu;
 function normalizeText(value: string): string {
   return value
     .normalize('NFD')
@@ -276,38 +264,16 @@ export function checkReply(
   if (processed.length > 3) {
     appendViolation(violations, 'too_many_messages');
   }
+  const countsAsQuestion = options.ignoreTimeOfDayGreeting
+    ? (sentence: string) => hasQuestion(stripLeadingGreeting(sentence))
+    : hasQuestion;
   const questionCount = processed.reduce(
     (count, message) =>
-      count + splitSentences(message).filter(hasQuestion).length,
+      count + splitSentences(message).filter(countsAsQuestion).length,
     0,
   );
   if (questionCount > 1) {
     appendViolation(violations, 'too_many_questions');
-  }
-
-  const inventory = options.inventory;
-  if (inventory !== undefined) {
-    const groupedModels = processed.some((message) =>
-      splitSentences(message).some((sentence) => {
-        if (!groupedModelSpecPattern.test(normalizeText(sentence))) {
-          return false;
-        }
-        return mentionedModelIds([sentence], inventory).size >= 2;
-      }),
-    );
-    if (groupedModels) appendViolation(violations, 'grouped_models');
-
-    if (options.unchosenModel) {
-      const mentionedProductIds = mentionedModelIds(processed, inventory);
-      if (
-        mentionedProductIds.size <= 1 &&
-        processed.some((message) =>
-          unchosenModelSpecPattern.test(normalizeText(message)),
-        )
-      ) {
-        appendViolation(violations, 'unchosen_model');
-      }
-    }
   }
 
   return { messages: processed, violations, dropped, mentionsTransfer };
