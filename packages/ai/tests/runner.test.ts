@@ -445,6 +445,76 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual(['Perfeito, Pedro.']);
   });
 
+  it('keeps a qualified handoff when the unknown name slot is settled', async () => {
+    const contact = makeContact({
+      city: 'Rio Verde',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const transferMessage =
+      'Já estou encaminhando seu interesse no modelo Zenthor ZTX para o nosso time de vendas.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response([transferMessage], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: greetedHistory('E a garantia?'),
+      now: new Date('2026-12-20T15:00:00.000Z'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:58:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify' as const,
+            ask_slot: 'name' as const,
+            ask_style: 'first' as const,
+            faq_used: null,
+            why: 'Qualificar o contato.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify' as const,
+            ask_slot: 'name' as const,
+            ask_style: 'rephrase' as const,
+            faq_used: null,
+            why: 'Qualificar o contato.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: false,
+    });
+    expect(result.messages).toEqual([
+      'Nosso time te chama assim que a loja abrir.',
+    ]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'premature_handoff',
+    );
+  });
+
   it('does not mark a qualification complete on a provider error', async () => {
     const provider = new ScriptedLlmProvider([new Error('provider failed')]);
     const { run } = turn(provider, {

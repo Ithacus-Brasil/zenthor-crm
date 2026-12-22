@@ -1155,6 +1155,12 @@ export async function runAgentTurn({
             nextAskSlot: nextQualificationSlot({ name, model, city }),
           };
         })();
+  const hasUnsettledSlot =
+    finalState !== null &&
+    (['model', 'name', 'city'] as const).some(
+      (candidate) =>
+        !finalState[candidate].known && !finalState[candidate].settled,
+    );
   const contactQualified =
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
@@ -1162,7 +1168,8 @@ export async function runAgentTurn({
   const prematureQualified =
     agentVersion === 'v2' &&
     handoff?.reason === 'qualified' &&
-    !contactQualified;
+    !contactQualified &&
+    hasUnsettledSlot;
   const qualificationComplete = error === null && contactQualified;
 
   if (prematureQualified) {
@@ -1365,12 +1372,6 @@ export async function runAgentTurn({
         }
       }
       const slot = finalState ? missingQuestionSlot(finalState) : null;
-      const hasUnsettledSlot =
-        finalState !== null &&
-        (['model', 'name', 'city'] as const).some(
-          (candidate) =>
-            !finalState[candidate].known && !finalState[candidate].settled,
-        );
       if (
         (finalMessages.length > 0 || prematureQualified) &&
         !finalMessages.some(hasQuestion) &&
