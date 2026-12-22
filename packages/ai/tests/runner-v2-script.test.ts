@@ -210,6 +210,31 @@ describe('v2 approved script', () => {
     expect(result.handoffClosingMessageIndex).toBeNull();
   });
 
+  it('sends the first-turn lineup when the name introduction is lowercase', async () => {
+    const updatedContact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Aqui estão os nossos modelos.'], { name: 'Ana' }),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [inbound('oi, me chamo ana, quais modelos vocês têm?')],
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).toHaveBeenCalledWith(1);
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { sent: 1, models: [PRODUCT.label] },
+        }),
+      ]),
+    );
+  });
+
   it('sends the chosen model photo when the first turn establishes a model slot', async () => {
     const updatedContact = makeContact({
       name: 'Marcos',

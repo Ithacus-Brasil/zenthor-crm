@@ -63,7 +63,7 @@ const goianiaQuestionPattern = /goi[aâ]nia\?/i;
 const explicitCityQuestionPattern =
   /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
 const nameIntroductionPattern =
-  /\b(aqui [eé](?:\s+[oa])?|sou o|sou a|meu nome [eé]|me chamo|eu sou)\s+\p{Lu}/u;
+  /\b(aqui [eé](?:\s+[oa])?|sou o|sou a|meu nome [eé]|me chamo|eu sou)\s+\p{L}/iu;
 const usageQuestionPattern = /pra qu[eê] voc[eê] mais usaria/i;
 const modelPreferenceMessagePattern =
   /qual desses modelos voc[eê] mais gosta|qual (voc[eê] )?prefere/i;
