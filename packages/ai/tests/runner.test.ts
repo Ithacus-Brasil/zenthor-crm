@@ -1417,6 +1417,34 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('redirects an explicit city question to the next name slot', async () => {
+    const nameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Qual é a sua cidade?'], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([nameQuestion]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
   it('drops an ignored city question when no qualification slot remains', async () => {
     const reply =
       'Entendi sua dúvida sobre a garantia. Ah, e você está em Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';

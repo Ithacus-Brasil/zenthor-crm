@@ -53,8 +53,9 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'missing_descriptions',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
-const cityQuestionPattern =
-  /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
+const goianiaQuestionPattern = /goi[aâ]nia\?/i;
+const explicitCityQuestionPattern =
+  /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
 const modelOrUsageQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
 
@@ -373,7 +374,8 @@ function alignAskSlot(
 
   const askSlot = nameQuestionPattern.test(question)
     ? 'name'
-    : cityQuestionPattern.test(question)
+    : goianiaQuestionPattern.test(question) ||
+        explicitCityQuestionPattern.test(question)
       ? 'city'
       : plan.ask_slot;
   if (askSlot === plan.ask_slot) return plan;
@@ -407,7 +409,8 @@ function redirectQualificationQuestion(
   const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
   const questionSlot = nameQuestionPattern.test(sentence)
     ? 'name'
-    : cityQuestionPattern.test(sentence) && !state.city.known
+    : explicitCityQuestionPattern.test(sentence) ||
+        (goianiaQuestionPattern.test(sentence) && !state.city.known)
       ? 'city'
       : null;
   const ignoredQuestion =
