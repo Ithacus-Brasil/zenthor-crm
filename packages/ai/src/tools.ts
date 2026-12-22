@@ -39,6 +39,7 @@ export type HandoffRequest = {
     | 'forced_price'
     | 'forced_invalid_reply'
     | 'forced_qualified'
+    | 'forced_visit'
     | 'visit_scheduled';
 };
 
@@ -384,7 +385,12 @@ export async function executeToolCall(
     usage: null,
     dailyDistanceKm: null,
   },
-  options: { askNameFirst?: boolean } = {},
+  options: {
+    askNameFirst?: boolean;
+    notNow?: boolean;
+    shownModelLabels?: string[];
+    photoRequested?: boolean;
+  } = {},
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
   if (!parsed.success) return { result: { error: 'invalid_arguments' } };
@@ -412,10 +418,28 @@ export async function executeToolCall(
       };
     }
     case 'send_product_photos': {
+      if (options.notNow) {
+        return { result: { error: 'not_now' } };
+      }
       if (options.askNameFirst) {
         return { result: { error: 'ask_name_first' } };
       }
       const args = parsed.data as z.infer<typeof schemas.send_product_photos>;
+      const shownModel = resolveModel(args.model, inventory, {
+        includeOutOfStock: true,
+      });
+      if (
+        !options.photoRequested &&
+        shownModel !== null &&
+        !('error' in shownModel) &&
+        options.shownModelLabels?.some(
+          (label) =>
+            normalizeSearchText(label) ===
+            normalizeSearchText(shownModel.label),
+        )
+      ) {
+        return { result: { error: 'already_shown' } };
+      }
       const resolution = resolveModel(args.model, inventory);
       if (!resolution) return { result: { error: 'unknown_product' } };
       if ('error' in resolution) return { result: resolution };
@@ -453,6 +477,9 @@ export async function executeToolCall(
       };
     }
     case 'send_lineup': {
+      if (options.notNow) {
+        return { result: { error: 'not_now' } };
+      }
       if (options.askNameFirst) {
         return { result: { error: 'ask_name_first' } };
       }

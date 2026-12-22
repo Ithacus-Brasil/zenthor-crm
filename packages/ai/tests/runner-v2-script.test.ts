@@ -209,6 +209,265 @@ describe('v2 approved script', () => {
     expect(result.handoffClosingMessageIndex).toBeNull();
   });
 
+  it('sends the chosen model photo when the first turn establishes a model slot', async () => {
+    const updatedContact = makeContact({
+      name: 'Marcos',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: ZWS_PRODUCT.productId,
+        label: ZWS_PRODUCT.label,
+      },
+    });
+    const env = makeEnvironment([ZWS_PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Perfeito, Marcos.'], {
+        name: 'Marcos',
+        city: 'Goiânia',
+        model_interest: ZWS_PRODUCT.label,
+      }),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      contact: makeContact(),
+      history: [inbound('Oi, aqui é o Marcos, sou de Goiânia e quero a ZWS')],
+    });
+
+    const result = await run;
+
+    expect(env.sendProductPhotos).toHaveBeenCalledWith({
+      productId: ZWS_PRODUCT.productId,
+      variantId: ZWS_PRODUCT.colors[0]!.variantId,
+      max: 1,
+      caption: null,
+    });
+    expect(result.messages).toEqual([
+      welcome(),
+      'Perfeito, Marcos.',
+      'Pra que você mais usaria a moto?',
+    ]);
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+      source: 'forced_qualified',
+    });
+  });
+
+  it('sends a lineup when the customer accepts the model offer', async () => {
+    const contact = makeContact({
+      name: 'Juliana',
+      city: 'Anápolis',
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Claro, Juliana. Qual você prefere?',
+        `Esse é o ${PRODUCT.label}.`,
+      ]),
+    ]);
+    const { env, run } = turn(provider, {
+      contact,
+      history: [
+        inbound('Oi, quais modelos vocês têm?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Juliana. Sou de Anápolis, dá pra comprar daí?'),
+        outboundAi('Vendemos para todo o estado de Goiás.'),
+        outboundAi('Posso te mandar os nossos modelos?'),
+        inbound('Pode sim'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).toHaveBeenCalledWith(1);
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { sent: 1, models: [PRODUCT.label] },
+        }),
+      ]),
+    );
+    expect(result.messages).toEqual(['Claro, Juliana.', 'Qual você prefere?']);
+  });
+
+  it('does not send a lineup when the name answer sets an out-of-area city', async () => {
+    const updatedContact = makeContact({
+      name: 'Juliana',
+      city: 'Anápolis',
+    });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [
+          'Vendemos para todo o estado de Goiás. Posso te mandar os nossos modelos?',
+        ],
+        { name: 'Juliana', city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [
+        inbound('Oi, quais modelos vocês têm?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Juliana. Sou de Anápolis, dá pra comprar daí?'),
+      ],
+    });
+
+    await run;
+
+    expect(env.recordLineup).not.toHaveBeenCalled();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('sends a financing-triggered lineup without appending a duplicate preference question', async () => {
+    const updatedContact = makeContact({ name: 'Rafael' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [
+          'Rafael, não trabalhamos com financiamento, mas dá pra pagar com …',
+          'Me fala qual desses modelos você mais gosta.',
+        ],
+        { name: 'Rafael' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [
+        inbound('Oi, vocês trabalham com financiamento?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Rafael'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).toHaveBeenCalledWith(1);
+    expect(result.messages).toEqual([
+      'Rafael, não trabalhamos com financiamento, mas dá pra pagar com …',
+      'Me fala qual desses modelos você mais gosta.',
+    ]);
+  });
+
+  it('sends a lineup for the name-and-price answer after the name question', async () => {
+    const updatedContact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi, Carlos.'], { name: 'Carlos' }),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [
+        inbound('Oi, quanto tá a moto?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Carlos. Mas e o valor?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).toHaveBeenCalledWith(1);
+    expect(result.messages.at(-1)).toBe('Qual você prefere?');
+  });
+
+  it('blocks repeated model photos unless the customer asks for them', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_product_photos', {
+          model: PRODUCT.label,
+          color: null,
+          max: 1,
+        }),
+      ]),
+      v2Response(['Essa é uma boa opção.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi(`[Foto enviada pela loja] Esse é o ${PRODUCT.label}.`),
+        outboundAi('Qual você prefere?'),
+        inbound('Gostei da ZTX.'),
+      ],
+      previousTurns: previousLineup(),
+    });
+
+    const result = await run;
+
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_product_photos',
+          result: { error: 'already_shown' },
+        }),
+      ]),
+    );
+  });
+
+  it('allows repeated model photos when the customer asks for photos', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_product_photos', {
+          model: PRODUCT.label,
+          color: null,
+          max: 1,
+        }),
+      ]),
+      v2Response(['Claro, vou te mandar.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi(`[Foto enviada pela loja] Esse é o ${PRODUCT.label}.`),
+        outboundAi('Qual você prefere?'),
+        inbound('Pode me mandar fotos da ZTX?'),
+      ],
+      previousTurns: previousLineup(),
+    });
+
+    const result = await run;
+
+    expect(env.sendProductPhotos).toHaveBeenCalledWith({
+      productId: PRODUCT.productId,
+      variantId: null,
+      max: 1,
+      caption: null,
+    });
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_product_photos',
+          result: { sent: 1 },
+        }),
+      ]),
+    );
+  });
+
   it('recognizes the existing Oi welcome on an already greeted conversation', async () => {
     const oldWelcome = `Oi, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
     const provider = new ScriptedLlmProvider([
@@ -259,6 +518,62 @@ describe('v2 approved script', () => {
     expect(result.handoffClosingMessageIndex).toBeNull();
   });
 
+  it('recovers the one model mentioned before the name question for a price handoff', async () => {
+    const contactWithModel = makeContact({
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendo, você quer saber as condições.']),
+    ]);
+    const env = makeEnvironment([PRODUCT], contactWithModel);
+    const { run } = turn(provider, {
+      env,
+      history: [
+        inbound('Qual o preço da ZTX?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Só quero saber o valor mesmo'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T15:01:00.000Z',
+          plan: {
+            customer_wants: 'saber o preço',
+            open_customer_questions: ['preço da ZTX'],
+            goal_now: 'welcome',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Primeira resposta.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: PRODUCT.productId,
+    });
+    expect(result.contact.modelInterest).toEqual({
+      productId: PRODUCT.productId,
+      label: PRODUCT.label,
+    });
+    expect(result.handoff).toEqual({
+      reason: 'price_question',
+      qualificationComplete: false,
+      question: null,
+      source: 'forced_price',
+    });
+    expect(result.messages).toEqual([
+      'Vou te passar para um vendedor te falar melhor sobre preço e condições de pagamento. Consegue só passar o seu nome para eu passar para ele, por favor?',
+    ]);
+  });
+
   it('does not retry the handoff plan when slots establish a price handoff', async () => {
     const reply =
       'Boa, Carlos! Dá pra ver nessas fotos a diferença do padrão de qualidade, robustez e durabilidade das nossas motos em comparação com o resto do mercado, e a Zenthor ZTX tem chamado a atenção de muita gente recentemente.';
@@ -307,6 +622,55 @@ describe('v2 approved script', () => {
       reply,
       'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?',
     ]);
+  });
+
+  it('keeps the autonomy answer and configured charge cost before usage handoff', async () => {
+    const zws = { ...ZWS_PRODUCT, rangeKm: 80, chargeCostBrl: 2 };
+    const contact = makeContact({
+      name: 'Juliana',
+      city: 'Anápolis',
+      modelInterest: { productId: zws.productId, label: zws.label },
+    });
+    const reply =
+      'A Zenthor ZWS faz cerca de 80 km por carga, e o custo para andar tudo isso gira em torno de R$ 2.';
+    const provider = new ScriptedLlmProvider([v2Response([reply])]);
+    const { run } = turn(provider, {
+      contact,
+      env: makeEnvironment([zws], contact),
+      history: [
+        inbound('Oi, quais modelos vocês têm?'),
+        outboundAi(welcome()),
+        outboundAi(`[Foto enviada pela loja] Esse é o ${zws.label}.`),
+        outboundAi('Qual você prefere?'),
+        inbound('Gostei da ZWS. Ela anda quantos km com uma carga?'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T15:00:00.000Z',
+          plan: null,
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: { sent: 1, models: [zws.label] },
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(provider.requests).toHaveLength(1);
+    expect(result.dropped).toEqual([]);
+    expect(result.messages).toEqual([
+      reply,
+      'Pra que você mais usaria a moto?',
+    ]);
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+    });
   });
 
   it('uses the name-unknown price handoff when a model is known', async () => {
@@ -467,23 +831,35 @@ describe('v2 approved script', () => {
     },
   );
 
-  it('keeps the visit question and qualified handoff when the previous AI turn offered a visit', async () => {
+  it('forces an affirmative visit reply and blocks both photo tools', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
+        toolCall('send_lineup', {}),
+        toolCall('send_product_photos', {
+          model: PRODUCT.label,
+          color: null,
+          max: 1,
+        }),
         toolCall('handoff', {
           reason: 'qualified',
           qualification_complete: true,
           question: null,
         }),
       ]),
-      v2Response(['Qual horário você prefere?'], {}, { goal_now: 'handoff' }),
+      v2Response(['A visita pode ser marcada.']),
     ]);
-    const { run } = turn(provider, {
-      contact: makeContact({ name: 'Ana' }),
-      history: [
-        outboundAi('Podemos marcar uma visita para conhecer a moto.'),
-        inbound('Pode ser.'),
-      ],
+    const { env, run } = turn(provider, {
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: [outboundAi('Gostaria de marcar uma visita?'), inbound('Sim')],
     });
 
     const result = await run;
@@ -491,11 +867,124 @@ describe('v2 approved script', () => {
     expect(result.handoff).toEqual({
       reason: 'qualified',
       qualificationComplete: true,
-      question: 'Qual horário você prefere?',
-      source: 'tool',
+      question: null,
+      source: 'forced_visit',
     });
     expect(result.messages).toEqual(['Qual horário você prefere?']);
     expect(result.handoffClosingMessageIndex).toBeNull();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { error: 'not_now' },
+        }),
+        expect.objectContaining({
+          name: 'send_product_photos',
+          result: { error: 'not_now' },
+        }),
+      ]),
+    );
+  });
+
+  it('handles a negative visit reply without a handoff even when price is asked', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_lineup', {}),
+        toolCall('send_product_photos', {
+          model: PRODUCT.label,
+          color: null,
+          max: 1,
+        }),
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response(['Vou te passar para um vendedor.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: [
+        outboundAi('Gostaria de marcar uma visita?'),
+        inbound('Não, quanto custa a ZTX?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.error).toBeNull();
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([
+      'Sem problema! Pode vir quando quiser, dentro do nosso horário.',
+      'E você é de qual cidade?',
+    ]);
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(result.toolCalls).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { error: 'not_now' },
+        }),
+        expect.objectContaining({
+          name: 'send_product_photos',
+          result: { error: 'not_now' },
+        }),
+      ]),
+    );
+  });
+
+  it('offers the lineup after a negative visit reply when the model is unknown', async () => {
+    const provider = new ScriptedLlmProvider([v2Response(['Entendi.'])]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Ana', city: 'Goiânia' }),
+      history: [outboundAi('Gostaria de marcar uma visita?'), inbound('Não')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([
+      'Sem problema! Pode vir quando quiser, dentro do nosso horário.',
+      'Posso te mandar os nossos modelos?',
+    ]);
+  });
+
+  it('uses the qualification-complete flow after a negative visit reply', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      city: 'Goiânia',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([v2Response(['Entendi.'])]);
+    const { run } = turn(provider, {
+      contact,
+      history: [outboundAi('Gostaria de marcar uma visita?'), inbound('Não')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+      source: 'forced_qualified',
+    });
+    expect(result.messages).toEqual([
+      'Sem problema! Pode vir quando quiser, dentro do nosso horário.',
+      'Pra que você mais usaria a moto?',
+    ]);
   });
 
   it('ignores an ordinary qualified call while a qualification slot remains', async () => {

@@ -10,7 +10,12 @@ import type {
 import type { AgentVersion } from './config.js';
 import { AiNotAllowedError } from './guarded-llm.js';
 import type { CallContext, GuardedLlm } from './guarded-llm.js';
-import type { ChatMessage, ChatResult, TokenUsage } from './provider.js';
+import type {
+  ChatMessage,
+  ChatResult,
+  TokenUsage,
+  ToolCall,
+} from './provider.js';
 import {
   AGENT_RESPONSE_SCHEMA,
   AGENT_RESPONSE_SCHEMA_V2,
@@ -25,7 +30,7 @@ import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
 import { offerableInventory } from './inventory.js';
 import { buildSystemPrompt } from './prompt.js';
-import { buildSystemPromptV2 } from './prompt-v2.js';
+import { buildSystemPromptV2, formatChargeCost } from './prompt-v2.js';
 import {
   checkReply,
   customerMentionedFirstName,
@@ -40,6 +45,7 @@ import {
   applySlots,
   contactField,
   customerMentionedModel,
+  mentionedModelIds,
   resolveModel,
 } from './slots.js';
 import type { AgentPlan } from './tools.js';
@@ -66,6 +72,19 @@ const personRequestPattern =
 const customerPriceQuestionPattern =
   /\b(quanto (que )?(custa|ta|tá|fica|sai|e|é)|qual (e |é )?(o )?(preco|valor)|preco|valor)\b/;
 const customerPriceChargePattern = /carga|carregar|recarga/;
+const chargeCostContextPattern =
+  /\b(?:custo|custos)\b[^.!?]*\b(?:carga|carregar|recarga|andar)\b[^.!?]*$/u;
+const affirmativeReplyPattern =
+  /^(sim|s|pode|pode sim|claro|quero|gostaria|bora|vamos|ok|beleza|com certeza|uhum|isso)\b/u;
+const negativeReplyPattern = /^(nao|n|agora nao|depois)\b/u;
+const photoRequestPattern = /\b(foto|fotos|imagem|imagens|video)\b/u;
+const lineupTriggerPattern =
+  /\b(modelos?|quais (voces )?tem|que motos|fotos?|catalogo|diferenca|preco|valor|quanto (que )?(custa|ta|fica|sai|e)|financ\w*|parcel\w*|pagamento|pagar|cartao|pix)\b/u;
+const lineupExclusionPattern =
+  /\b(abre|abrem|aberto|aberta|horario|endereco|onde fica|visitar|visita|conhecer a loja)\b/u;
+const lineupPermissionPattern = /posso te mandar os nossos modelos\?$/iu;
+
+type VisitReplyKind = 'affirmative' | 'negative';
 
 function normalizeSearchText(value: string): string {
   return value
@@ -92,6 +111,76 @@ function customerAskedPrice(texts: string[]): boolean {
       );
     }),
   );
+}
+
+function affirmativeReply(texts: string[]): boolean {
+  return affirmativeReplyPattern.test(normalizeSearchText(texts.join(' ')));
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function visitReplyForTurn(
+  lastAiMessage: string | null,
+  customerTexts: string[],
+): VisitReplyKind | null {
+  if (
+    lastAiMessage === null ||
+    !/gostaria de marcar uma visita\?$/iu.test(lastAiMessage.trim())
+  ) {
+    return null;
+  }
+
+  const normalizedText = normalizeSearchText(customerTexts.join(' '));
+  if (affirmativeReplyPattern.test(normalizedText)) return 'affirmative';
+  if (negativeReplyPattern.test(normalizedText)) return 'negative';
+  return null;
+}
+
+function maskKnownChargeCost(
+  messages: string[],
+  model: InventoryItem | null,
+): { messages: string[]; restore: (message: string) => string } {
+  const chargeCost = model?.chargeCostBrl ?? null;
+  if (chargeCost === null) {
+    return { messages, restore: (message) => message };
+  }
+
+  const formattedChargeCost = formatChargeCost(chargeCost);
+  const amountPattern = new RegExp(
+    `(?<![\\p{L}\\d])${escapeRegExp(formattedChargeCost).replace(/ /gu, '\\s*')}(?![\\p{L}\\d]|[.,]\\d)`,
+    'giu',
+  );
+  const replacements = new Map<string, string>();
+  let replacementIndex = 0;
+  const maskedMessages = messages.map((message) =>
+    message.replace(amountPattern, (amount, offset: number) => {
+      const sentenceStart =
+        Math.max(
+          message.lastIndexOf('.', offset),
+          message.lastIndexOf('!', offset),
+          message.lastIndexOf('?', offset),
+        ) + 1;
+      const prefix = normalizeSearchText(message.slice(sentenceStart, offset));
+      if (!chargeCostContextPattern.test(prefix)) return amount;
+
+      const placeholder = `KNOWNCHARGECOSTTOKEN${replacementIndex++}END`;
+      replacements.set(placeholder, amount);
+      return placeholder;
+    }),
+  );
+
+  return {
+    messages: maskedMessages,
+    restore: (message) => {
+      let restored = message;
+      for (const [placeholder, amount] of replacements) {
+        restored = restored.replaceAll(placeholder, amount);
+      }
+      return restored;
+    },
+  };
 }
 
 export type RecordedToolCall = {
@@ -315,6 +404,31 @@ function firstCustomerText(history: HistoryMessage[]): string | null {
   return null;
 }
 
+function mostRecentSingleModelMention(
+  history: HistoryMessage[],
+  inventory: InventoryItem[],
+): InventoryItem | null {
+  for (const message of [...history].reverse()) {
+    if (message.direction !== 'in') continue;
+    const texts = [message.body, message.caption, message.transcript].filter(
+      (text): text is string => text !== null,
+    );
+    const mentioned = mentionedModelIds(texts, inventory);
+    if (mentioned.size !== 1) continue;
+
+    const productId = mentioned.values().next().value;
+    if (productId === undefined) continue;
+    const product = inventory.find((item) => item.productId === productId);
+    if (product === undefined) continue;
+    const resolved = resolveModel(product.label, inventory, {
+      includeOutOfStock: true,
+    });
+    if (resolved !== null && !('error' in resolved)) return resolved;
+  }
+
+  return null;
+}
+
 function greetingForFirstCustomerText(text: string | null): string {
   const normalized = normalizeSearchText(text ?? '');
   if (normalized.startsWith('bom dia')) return 'Bom dia';
@@ -421,6 +535,20 @@ function modelsShownThisTurn(
     }
   }
   return [...models];
+}
+
+function lineupSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
+  return toolCalls.some((toolCall) => {
+    if (
+      toolCall.name !== 'send_lineup' ||
+      typeof toolCall.result !== 'object' ||
+      toolCall.result === null ||
+      !('sent' in toolCall.result)
+    ) {
+      return false;
+    }
+    return typeof toolCall.result.sent === 'number' && toolCall.result.sent > 0;
+  });
 }
 
 function alignAskSlot(
@@ -561,6 +689,7 @@ export async function runAgentTurn({
   });
   let systemPrompt = initialPrompt.prompt;
   const turnStartState = initialPrompt.state;
+  const modelAtTurnStart = initialContact.modelInterest?.productId ?? null;
   const greeted = initialPrompt.state?.greeted ?? false;
   const firstCustomerMessage = firstCustomerText(history);
   const greeting = greetingForFirstCustomerText(firstCustomerMessage);
@@ -579,7 +708,6 @@ export async function runAgentTurn({
   const availableTools = TOOL_DEFINITIONS;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
-  let llmHandoff: HandoffRequest | null = null;
   let rounds = 0;
   let latencyMs = 0;
   let error: string | null = null;
@@ -604,15 +732,61 @@ export async function runAgentTurn({
   );
   const turnCustomerTexts = currentTurnCustomerTexts(history);
   const customerAskedForPrice = customerAskedPrice(turnCustomerTexts);
-  const lastAiHistoryMessage =
-    [...history]
-      .reverse()
-      .find(
-        (message) =>
-          message.direction === 'out' &&
-          message.senderKind === 'ai' &&
-          message.body !== null,
-      )?.body ?? null;
+  const lastAiHistoryEntry = [...history.entries()]
+    .reverse()
+    .find(
+      ([, message]) =>
+        message.direction === 'out' &&
+        message.senderKind === 'ai' &&
+        message.body !== null,
+    );
+  const lastAiHistoryMessage = lastAiHistoryEntry?.[1].body ?? null;
+  const lastAiHistoryIndex = lastAiHistoryEntry?.[0] ?? -1;
+  const visitReplyKind =
+    agentVersion === 'v2'
+      ? visitReplyForTurn(lastAiHistoryMessage, turnCustomerTexts)
+      : null;
+  const photoRequestedThisTurn = photoRequestPattern.test(
+    normalizeSearchText(turnCustomerTexts.join(' ')),
+  );
+  const executeRunnerTool = async (
+    name: string,
+    args: Record<string, unknown>,
+  ) => {
+    const call: ToolCall = {
+      id: `runner-${recordedToolCalls.length}`,
+      name,
+      arguments: JSON.stringify(args),
+    };
+    const execution = await executeToolCall(
+      call,
+      env,
+      config,
+      inventory,
+      contact,
+      {
+        askNameFirst,
+        notNow: visitReplyKind !== null,
+        shownModelLabels:
+          agentVersion === 'v2'
+            ? [
+                ...(turnStartState?.modelsShown ?? []),
+                ...modelsShownThisTurn(recordedToolCalls, inventory),
+              ]
+            : [],
+        photoRequested: agentVersion === 'v2' && photoRequestedThisTurn,
+      },
+    );
+    recordedToolCalls.push({
+      name,
+      arguments: args,
+      result: execution.result,
+    });
+    if (execution.contact) contact = execution.contact;
+    if (execution.handoff) handoff = execution.handoff;
+    if (execution.refreshInventory) inventory = await env.getInventory();
+    return execution;
+  };
 
   while (rounds < MAX_ROUNDS) {
     rounds += 1;
@@ -658,7 +832,18 @@ export async function runAgentTurn({
           config,
           inventory,
           contact,
-          { askNameFirst },
+          {
+            askNameFirst,
+            notNow: visitReplyKind !== null,
+            shownModelLabels:
+              agentVersion === 'v2'
+                ? [
+                    ...(turnStartState?.modelsShown ?? []),
+                    ...modelsShownThisTurn(recordedToolCalls, inventory),
+                  ]
+                : [],
+            photoRequested: agentVersion === 'v2' && photoRequestedThisTurn,
+          },
         );
         recordedToolCalls.push({
           name: toolCall.name,
@@ -666,10 +851,7 @@ export async function runAgentTurn({
           result: execution.result,
         });
         if (execution.contact) contact = execution.contact;
-        if (execution.handoff) {
-          handoff = execution.handoff;
-          if (toolCall.name === 'handoff') llmHandoff = execution.handoff;
-        }
+        if (execution.handoff) handoff = execution.handoff;
         if (execution.refreshInventory) {
           inventory = await env.getInventory();
         }
@@ -726,31 +908,49 @@ export async function runAgentTurn({
         : resolveModel(decoded.slots.model_interest, inventory, {
             includeOutOfStock: true,
           });
+    const selectedModelItem =
+      selectedModel !== null && !('error' in selectedModel)
+        ? selectedModel
+        : null;
+    const selectedModelWasMentioned =
+      selectedModelItem !== null &&
+      customerMentionedModel(selectedModelItem, customerTexts, inventory);
+    const modelMentionedInHistory =
+      agentVersion === 'v2' && contact.modelInterest === null
+        ? mostRecentSingleModelMention(history, inventory)
+        : null;
     const modelKnownAfterSlots =
       contact.modelInterest !== null ||
-      (selectedModel !== null &&
-        !('error' in selectedModel) &&
-        customerMentionedModel(selectedModel, customerTexts, inventory));
+      selectedModelWasMentioned ||
+      modelMentionedInHistory !== null;
+    const modelForChargeCost = selectedModelWasMentioned
+      ? selectedModelItem
+      : (inventory.find(
+          (item) => item.productId === contact.modelInterest?.productId,
+        ) ??
+        modelMentionedInHistory ??
+        null);
     const nameKnownAfterSlots =
       contact.name !== null ||
       contactField(decoded.slots.name, 80) !== undefined;
     const firstReplyNameCaseAfterSlots =
       agentVersion === 'v2' && !greeted && !nameKnownAfterSlots;
-    const visitAcceptedThisTurn =
-      agentVersion === 'v2' &&
-      lastAiHistoryMessage !== null &&
-      /marcar uma visita/i.test(lastAiHistoryMessage) &&
-      llmHandoff?.reason === 'qualified';
     const priceHandoffWillBeForced =
       agentVersion === 'v2' &&
       customerAskedForPrice &&
       modelKnownAfterSlots &&
       !firstReplyNameCaseAfterSlots &&
-      !visitAcceptedThisTurn &&
+      visitReplyKind === null &&
       (handoff === null || !isDisqualifyingReason(handoff.reason));
 
     const slotName = decoded.slots.name;
-    const checked = checkReply(decoded.messages, {
+    const maskedChargeCost = maskKnownChargeCost(
+      decoded.messages,
+      agentVersion === 'v2' && error === null && !firstReplyNameCaseAfterSlots
+        ? modelForChargeCost
+        : null,
+    );
+    const checkedWithMaskedChargeCost = checkReply(maskedChargeCost.messages, {
       can_state_prices: config.settings.can_state_prices,
       maxMessageChars: MAX_MESSAGE_CHARS,
       sellerFirstNames: config.sellerFirstNames,
@@ -763,23 +963,41 @@ export async function runAgentTurn({
       ignoreTimeOfDayGreeting: agentVersion === 'v2',
       allowInstallments: agentVersion === 'v2',
     });
-    const hardViolations = checked.violations.filter(
-      (code) =>
-        !autoFixedReplyViolations.has(code) &&
-        !(agentVersion === 'v2' && code === 'too_many_questions'),
-    );
-    const retryViolations = checked.violations.filter(
-      (code) =>
-        !autoFixedReplyViolations.has(code) &&
-        !(priceHandoffWillBeForced && code === 'too_many_questions'),
-    );
+    const checked = {
+      ...checkedWithMaskedChargeCost,
+      messages: checkedWithMaskedChargeCost.messages.map(
+        maskedChargeCost.restore,
+      ),
+      dropped: checkedWithMaskedChargeCost.dropped.map((message) => ({
+        ...message,
+        text: maskedChargeCost.restore(message.text),
+      })),
+    };
+    const deterministicVisitReply =
+      agentVersion === 'v2' &&
+      visitReplyKind !== null &&
+      !firstReplyNameCaseAfterSlots;
+    const hardViolations = deterministicVisitReply
+      ? []
+      : checked.violations.filter(
+          (code) =>
+            !autoFixedReplyViolations.has(code) &&
+            !(agentVersion === 'v2' && code === 'too_many_questions'),
+        );
+    const retryViolations = deterministicVisitReply
+      ? []
+      : checked.violations.filter(
+          (code) =>
+            !autoFixedReplyViolations.has(code) &&
+            !(priceHandoffWillBeForced && code === 'too_many_questions'),
+        );
     const autoFixedMessages = checked.messages;
     finalCheck = checked;
     if (
       hardViolations.length === 0 &&
       (retryViolations.length === 0 || replyAttempt >= 1 || isLastRound)
     ) {
-      if (checked.violations.length > 0) {
+      if (!deterministicVisitReply && checked.violations.length > 0) {
         violations.push({
           attempt: Math.min(replyAttempt + 1, 2) as 1 | 2,
           codes: checked.violations,
@@ -788,6 +1006,7 @@ export async function runAgentTurn({
       finalMessages = autoFixedMessages;
       const planCorrection =
         agentVersion === 'v2' &&
+        !deterministicVisitReply &&
         !planRetried &&
         !isLastRound &&
         !priceHandoffWillBeForced
@@ -875,6 +1094,28 @@ export async function runAgentTurn({
     recordedToolCalls.push({ name: 'slots', arguments: slots, result });
   }
 
+  const firstReplyNameCase =
+    agentVersion === 'v2' && !greeted && contact.name === null;
+  if (
+    agentVersion === 'v2' &&
+    error === null &&
+    !firstReplyNameCase &&
+    contact.modelInterest === null
+  ) {
+    const mentionedModel = mostRecentSingleModelMention(history, inventory);
+    if (mentionedModel !== null) {
+      const updatedContact = await env.updateContact({
+        modelInterestProductId: mentionedModel.productId,
+      });
+      recordedToolCalls.push({
+        name: 'model_from_text',
+        arguments: { model: mentionedModel.label },
+        result: updatedContact,
+      });
+      if (!('error' in updatedContact)) contact = updatedContact;
+    }
+  }
+
   const computedFinalState =
     agentVersion === 'v2'
       ? computeConversationState({
@@ -905,6 +1146,96 @@ export async function runAgentTurn({
             nextAskSlot: nextQualificationSlot({ name, model, city }),
           };
         })();
+  const nameQuestionPending =
+    lastAiHistoryMessage !== null &&
+    /^qual o seu nome\?$/iu.test(lastAiHistoryMessage.trim());
+  const priorCustomerTexts =
+    nameQuestionPending && lastAiHistoryIndex >= 0
+      ? history
+          .slice(0, lastAiHistoryIndex)
+          .flatMap((message) =>
+            message.direction === 'in'
+              ? [message.body, message.caption, message.transcript].filter(
+                  (text): text is string => text !== null,
+                )
+              : [],
+          )
+      : [];
+  const lineupTriggerText = normalizeSearchText(
+    [...priorCustomerTexts, ...turnCustomerTexts].join(' '),
+  );
+  const cityWasSetOutsideVisitCities =
+    initialContact.city === null &&
+    contact.city !== null &&
+    !config.settings.visit_cities.some(
+      (city) =>
+        normalizeSearchText(city) === normalizeSearchText(contact.city!),
+    );
+  const lineupDue =
+    agentVersion === 'v2' &&
+    error === null &&
+    !firstReplyNameCase &&
+    contact.name !== null &&
+    contact.modelInterest === null &&
+    finalState !== null &&
+    finalState.modelsShown.length === 0 &&
+    visitReplyKind === null &&
+    !lineupExclusionPattern.test(lineupTriggerText) &&
+    !cityWasSetOutsideVisitCities &&
+    (lineupTriggerPattern.test(lineupTriggerText) ||
+      (lastAiHistoryMessage !== null &&
+        lineupPermissionPattern.test(lastAiHistoryMessage.trim()) &&
+        affirmativeReply(turnCustomerTexts)));
+  if (lineupDue && !lineupSentThisTurn(recordedToolCalls)) {
+    await executeRunnerTool('send_lineup', {});
+    finalMessages = filterMessagesBySentence(
+      finalMessages,
+      (sentence) =>
+        hasV2Question(sentence) || /^esse [eé] o\b/iu.test(sentence.trim()),
+    ).messages;
+    if (!modelPreferenceMessagePattern.test(finalMessages.at(-1) ?? '')) {
+      finalMessages.push('Qual você prefere?');
+    }
+  }
+
+  const chosenModel =
+    contact.modelInterest === null
+      ? null
+      : (inventory.find(
+          (item) => item.productId === contact.modelInterest?.productId,
+        ) ?? null);
+  const chosenModelWasShown =
+    chosenModel !== null &&
+    finalState?.modelsShown.some(
+      (label) =>
+        normalizeSearchText(label) === normalizeSearchText(chosenModel.label),
+    );
+  const chosenModelPhotoWasSent =
+    chosenModel !== null &&
+    modelsShownThisTurn(recordedToolCalls, inventory).some(
+      (label) =>
+        normalizeSearchText(label) === normalizeSearchText(chosenModel.label),
+    );
+  if (
+    agentVersion === 'v2' &&
+    error === null &&
+    !firstReplyNameCase &&
+    visitReplyKind === null &&
+    chosenModel !== null &&
+    chosenModel.productId !== modelAtTurnStart &&
+    !chosenModelWasShown &&
+    !chosenModelPhotoWasSent
+  ) {
+    const firstInStockVariant = chosenModel.colors.find(
+      (variant) => variant.quantity > 0,
+    );
+    await executeRunnerTool('send_product_photos', {
+      model: chosenModel.label,
+      color: firstInStockVariant?.color ?? null,
+      max: 1,
+    });
+  }
+
   const hasUnsettledSlot =
     finalState !== null &&
     (['name', 'model', 'city'] as const).some(
@@ -915,14 +1246,12 @@ export async function runAgentTurn({
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
       : isQualificationComplete(contact);
-  const firstReplyNameCase =
-    agentVersion === 'v2' && !greeted && contact.name === null;
   const qualificationComplete = error === null && contactQualified;
-  const visitAccepted =
+  const visitReplyActive =
     agentVersion === 'v2' &&
-    lastAiHistoryMessage !== null &&
-    /marcar uma visita/i.test(lastAiHistoryMessage) &&
-    llmHandoff?.reason === 'qualified';
+    error === null &&
+    !firstReplyNameCase &&
+    visitReplyKind !== null;
   const recordPrematureHandoffViolation = () => {
     const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
     const lastViolation = violations.at(-1);
@@ -937,6 +1266,7 @@ export async function runAgentTurn({
 
   const prematureTransferText =
     agentVersion === 'v2' &&
+    !visitReplyActive &&
     !invalidReplyFallback &&
     finalCheck?.mentionsTransfer === true &&
     handoff === null &&
@@ -944,7 +1274,31 @@ export async function runAgentTurn({
     !customerAskedForPerson(turnCustomerTexts);
   if (prematureTransferText) recordPrematureHandoffViolation();
 
-  if (invalidReplyFallback) {
+  if (visitReplyActive && visitReplyKind === 'affirmative') {
+    handoff = {
+      reason: 'qualified',
+      qualificationComplete: true,
+      question: null,
+      source: 'forced_visit',
+    };
+    finalMessages = ['Qual horário você prefere?'];
+  } else if (visitReplyActive && visitReplyKind === 'negative') {
+    handoff = null;
+    finalMessages = [
+      'Sem problema! Pode vir quando quiser, dentro do nosso horário.',
+    ];
+    if (!contactQualified) {
+      const missingSlot =
+        missingQuestionSlot(finalState!) ?? nextQualificationSlot(finalState!);
+      const nextQuestion =
+        contact.modelInterest === null
+          ? 'Posso te mandar os nossos modelos?'
+          : missingSlot === null
+            ? 'E você é de qual cidade?'
+            : qualificationQuestion(missingSlot, finalState!);
+      finalMessages.push(nextQuestion);
+    }
+  } else if (invalidReplyFallback) {
     handoff = {
       reason: 'cannot_answer',
       qualificationComplete: contactQualified,
@@ -974,7 +1328,7 @@ export async function runAgentTurn({
   if (
     agentVersion === 'v2' &&
     handoff?.reason === 'qualified' &&
-    !visitAccepted
+    handoff.source !== 'forced_visit'
   ) {
     handoff = null;
     if (finalPlan?.goal_now === 'handoff') {
@@ -986,7 +1340,7 @@ export async function runAgentTurn({
     agentVersion === 'v2' &&
     error === null &&
     !firstReplyNameCase &&
-    !visitAccepted &&
+    !visitReplyActive &&
     customerAskedForPrice &&
     contact.modelInterest !== null;
   if (
@@ -1073,32 +1427,12 @@ export async function runAgentTurn({
     };
   }
 
-  if (handoff?.reason === 'qualified') {
+  if (handoff?.reason === 'qualified' && handoff.source !== 'forced_visit') {
     handoff = { ...handoff, qualificationComplete: contactQualified };
   }
 
   if (handoff) {
-    if (visitAccepted) {
-      handoff = {
-        ...handoff,
-        qualificationComplete: true,
-        question: 'Qual horário você prefere?',
-      };
-      const filtered = filterMessagesBySentence(
-        finalMessages,
-        (sentence) =>
-          hasV2Question(sentence) &&
-          !/^qual horário você prefere\?$/iu.test(sentence.trim()),
-      );
-      finalMessages = filtered.messages;
-      if (
-        !finalMessages.some((message) =>
-          /^qual horário você prefere\?$/iu.test(message.trim()),
-        )
-      ) {
-        finalMessages.push('Qual horário você prefere?');
-      }
-    } else {
+    if (handoff.source !== 'forced_visit') {
       handoff = handoffQuestionForTurn(handoff, turnCustomerTexts);
       if (isDisqualifyingReason(handoff.reason)) finalMessages = [];
       else if (agentVersion === 'v2' && handoff.reason !== 'workshop') {
@@ -1119,6 +1453,7 @@ export async function runAgentTurn({
   if (
     agentVersion === 'v2' &&
     error === null &&
+    !visitReplyActive &&
     (handoff === null || !isDisqualifyingReason(handoff.reason))
   ) {
     finalMessages = applyV2Welcome(

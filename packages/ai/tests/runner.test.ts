@@ -2130,63 +2130,6 @@ describe('runAgentTurn', () => {
     });
   });
 
-  it('marks an accepted visit handoff qualification-complete', async () => {
-    const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        toolCall('handoff', {
-          reason: 'qualified',
-          qualification_complete: false,
-          question: null,
-        }),
-      ]),
-      v2Response(['Qual horário você prefere?'], { goal_now: 'handoff' }),
-    ]);
-    const { run } = turn(provider, {
-      agentVersion: 'v2',
-      contact: makeContact({
-        name: 'Pedro',
-        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
-      }),
-      history: [
-        outboundAi('Gostaria de marcar uma visita?'),
-        inbound('Sim, quero marcar uma visita.'),
-      ],
-    });
-
-    const result = await run;
-
-    expect(result.handoff).toMatchObject({
-      reason: 'qualified',
-      qualificationComplete: true,
-      question: 'Qual horário você prefere?',
-    });
-    expect(result.messages).toEqual(['Qual horário você prefere?']);
-  });
-
-  it('forces a price handoff when a visit offer was declined', async () => {
-    const provider = new ScriptedLlmProvider([
-      v2Response(['Entendi, vou te explicar as condições.']),
-    ]);
-    const { run } = turn(provider, {
-      agentVersion: 'v2',
-      contact: makeContact({
-        name: 'Pedro',
-        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
-      }),
-      history: [
-        outboundAi('Gostaria de marcar uma visita?'),
-        inbound('Não, quanto custa a ZTX?'),
-      ],
-    });
-
-    const result = await run;
-
-    expect(result.handoff).toMatchObject({
-      reason: 'price_question',
-      source: 'forced_price',
-    });
-  });
-
   it('keeps the forced price handoff when v2 knows both name and model', async () => {
     const provider = new ScriptedLlmProvider([
       v2Response(['A scooter custa R$ 12.500.']),
