@@ -101,6 +101,7 @@ describe('loadAgentInputs', () => {
           active: true,
           position: 1,
           price: '12500',
+          charge_cost_brl: '2.00',
           battery_voltage_v: '72.0',
           battery_capacity_ah: '40.0',
           battery_type: 'Lítio',
@@ -160,6 +161,7 @@ describe('loadAgentInputs', () => {
       {
         productId: 'product-1',
         price: 12500,
+        chargeCostBrl: 2,
         label: 'Zenthor ZTX',
         acceptsFinancing: true,
         specs:

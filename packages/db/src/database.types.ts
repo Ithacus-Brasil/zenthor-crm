@@ -1791,6 +1791,7 @@ export type Database = {
           battery_voltage_v: number | null;
           brakes: string | null;
           brand: string;
+          charge_cost_brl: number | null;
           charge_time: string | null;
           created_at: string;
           dashboard: string | null;
@@ -1825,6 +1826,7 @@ export type Database = {
           battery_voltage_v?: number | null;
           brakes?: string | null;
           brand: string;
+          charge_cost_brl?: number | null;
           charge_time?: string | null;
           created_at?: string;
           dashboard?: string | null;
@@ -1858,6 +1860,7 @@ export type Database = {
           battery_voltage_v?: number | null;
           brakes?: string | null;
           brand?: string;
+          charge_cost_brl?: number | null;
           charge_time?: string | null;
           created_at?: string;
           dashboard?: string | null;

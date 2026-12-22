@@ -37,6 +37,7 @@ function makeProduct(
     description: null,
     video_url: null,
     price: null,
+    charge_cost_brl: null,
     default_payment_condition: null,
     active: true,
     position: 0,
@@ -237,6 +238,7 @@ describe('toInventoryItems', () => {
           battery_capacity_ah: 40,
           battery_type: 'Lítio',
           range_km: 80,
+          charge_cost_brl: 2,
           max_load_kg: 200,
           ip_rating: 'IP67',
           charge_time: 'Cerca de 6 h',
@@ -255,6 +257,7 @@ describe('toInventoryItems', () => {
     expect(product).toMatchObject({
       acceptsFinancing: true,
       rangeKm: 80,
+      chargeCostBrl: 2,
       maxLoadKg: 200,
       ipRating: 'IP67',
       specs:

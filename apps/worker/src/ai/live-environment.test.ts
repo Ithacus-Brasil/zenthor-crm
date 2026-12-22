@@ -14,6 +14,7 @@ const inventory: InventoryItem[] = [
     price: 12500,
     acceptsFinancing: false,
     specs: '',
+    chargeCostBrl: null,
     colors: [{ variantId, color: 'Branca', quantity: 1 }],
   },
 ];

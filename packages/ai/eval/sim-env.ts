@@ -78,7 +78,12 @@ export function createSimulationEnvironment({
     events,
     getContact: () => structuredClone(contact),
     async getInventory() {
-      return structuredClone(inventory);
+      return structuredClone(
+        inventory.map((item) => ({
+          ...item,
+          chargeCostBrl: item.chargeCostBrl ?? null,
+        })),
+      );
     },
     async sendProductPhotos({ productId, variantId, max }) {
       const product = products.find((item) => item.productId === productId);

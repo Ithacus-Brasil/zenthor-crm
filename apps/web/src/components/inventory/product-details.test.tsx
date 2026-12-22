@@ -68,6 +68,7 @@ const product = {
   battery_voltage_v: null,
   battery_capacity_ah: null,
   range_km: null,
+  charge_cost_brl: null,
   top_speed_kmh: null,
   charge_time: null,
   brakes: null,
@@ -158,6 +159,7 @@ describe('ProductDetails specification sheet', () => {
 
   it('shows the structured specs the AI uses', () => {
     renderProductDetails({
+      charge_cost_brl: 2,
       max_load_kg: 200,
       ip_rating: 'IP67',
       has_bluetooth: true,
@@ -166,6 +168,7 @@ describe('ProductDetails specification sheet', () => {
     });
 
     expect(specRow(ptBR.inventory.specifications.maxLoad)).toBe('200 kg');
+    expect(specRow(ptBR.inventory.specifications.chargeCost)).toBe('R$ 2,00');
     expect(specRow(ptBR.inventory.specifications.ipRating)).toBe('IP67');
     expect(specRow(ptBR.inventory.specifications.bluetooth)).toBe('sim');
     expect(specRow(ptBR.inventory.specifications.financing)).toBe('aceita');
