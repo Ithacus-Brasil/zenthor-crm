@@ -241,7 +241,9 @@ export function applySlots(
   }
 
   if (raw.model_interest !== null) {
-    const model = resolveModel(raw.model_interest, inventory);
+    const model = resolveModel(raw.model_interest, inventory, {
+      includeOutOfStock: true,
+    });
     if (
       model !== null &&
       !('error' in model) &&
