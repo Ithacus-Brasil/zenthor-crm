@@ -1262,6 +1262,20 @@ export async function runAgentTurn({
     finalMessages = applyV2Welcome(finalMessages, greeted, config.store.name);
   }
 
+  if (
+    agentVersion === 'v2' &&
+    handoff === null &&
+    finalMessages.length === 0 &&
+    !hasUnsettledSlot
+  ) {
+    handoff = {
+      reason: 'qualified',
+      qualificationComplete: contactQualified,
+      question: null,
+      source: 'forced_qualified',
+    };
+  }
+
   let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
     const closingMessage = handoffClosingMessage(
@@ -1410,7 +1424,6 @@ export async function runAgentTurn({
       }
       const slot = finalState ? missingQuestionSlot(finalState) : null;
       if (
-        (finalMessages.length > 0 || prematureQualified) &&
         !finalMessages.some(hasQuestion) &&
         hasUnsettledSlot &&
         slot !== null &&

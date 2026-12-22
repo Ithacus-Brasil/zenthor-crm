@@ -3175,6 +3175,63 @@ describe('runAgentTurn', () => {
       );
     });
 
+    it('forces a qualified handoff when all slots are known and the reply is empty', async () => {
+      const contact = makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response([], { goal_now: 'show' }),
+        v2Response([], { goal_now: 'show' }),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        now: new Date('2026-12-20T15:00:00.000Z'),
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toEqual({
+        reason: 'qualified',
+        qualificationComplete: true,
+        question: null,
+        source: 'forced_qualified',
+      });
+      expect(result.messages).toContain(
+        'Nosso time te chama assim que a loja abrir.',
+      );
+    });
+
+    it('asks the city instead of handing off when an empty reply has an askable slot', async () => {
+      const contact = makeContact({
+        name: 'Pedro',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response([], { goal_now: 'show' }),
+        v2Response([], { goal_now: 'show' }),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        history: [inbound('Gostei do ZTX')],
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toBeNull();
+      expect(result.messages).toEqual([
+        'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.',
+      ]);
+      expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+        'missing_question',
+      );
+    });
+
     it('keeps only the last question sentence', async () => {
       const messages = ['A loja abre hoje? Quer que eu confira?'];
       const contact = makeContact({
@@ -3906,7 +3963,8 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([]);
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Qual modelo te interessou mais?']);
     expect(provider.requests).toHaveLength(2);
   });
 
