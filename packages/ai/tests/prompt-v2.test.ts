@@ -103,6 +103,8 @@ describe('buildSystemPromptV2', () => {
         '- Se "Já cumprimentou o cliente" é sim, não cumprimente de novo: vá direto à resposta.';
       const nextQuestionRule =
         '- O "Estado da conversa" mostra a "Próxima pergunta de qualificação", calculada pelo sistema. Depois de responder o cliente, a única pergunta do turno é essa, com palavras naturais e, quando o motivo não for óbvio, um motivo curto. Exemplos: nome, "Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?"; cidade, "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."';
+      const nameReasonRule =
+        '- Use "Pra eu já deixar tudo anotado pro vendedor" só para pedir o nome, nunca junto com a pergunta da cidade.';
       const nextQuestionAvoidanceRule =
         '- Quando a próxima pergunta for nome ou cidade, não pergunte de novo qual modelo ele prefere ("Qual te interessou mais?", "Qual modelo você viu?") nem para que ele vai usar. Pergunte o uso só quando a próxima pergunta for "nenhuma".';
       const promptWithoutForbiddenRule = result
@@ -133,6 +135,10 @@ describe('buildSystemPromptV2', () => {
       expect(result).toContain(photosRule);
       expect(result).toContain(greetedRule);
       expect(result).toContain(nextQuestionRule);
+      expect(result).toContain(nameReasonRule);
+      expect(result.indexOf(nameReasonRule)).toBeGreaterThan(
+        result.indexOf(nextQuestionRule),
+      );
       expect(result).toContain(nextQuestionAvoidanceRule);
       expect(result).toContain('(primeira mensagem da conversa)');
       expect(result).not.toContain(

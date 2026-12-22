@@ -23,6 +23,7 @@ import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
+import { offerableInventory } from './inventory.js';
 import { buildSystemPrompt } from './prompt.js';
 import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
@@ -39,7 +40,7 @@ import {
   customerMentionedModel,
   mentionedModelIds,
 } from './slots.js';
-import { describeModels } from './model-description.js';
+import { describeModels, hasDescription } from './model-description.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
@@ -49,6 +50,7 @@ const softReplyViolations = new Set<ReplyViolationCode>(['unchosen_model']);
 const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'grouped_models',
   'redirected_question',
+  'missing_descriptions',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const cityQuestionPattern =
@@ -288,6 +290,39 @@ function modelSpecSentences(
   });
 }
 
+function missingDescriptionFallback(
+  messages: string[],
+  inventory: InventoryItem[],
+  customerTexts: string[],
+): string | null {
+  const normalizedCustomerText = normalizeQuestion(customerTexts.join(' '));
+  if (
+    !/como (e|sao) cada um|cada um deles|diferenca|compar(a|ar|acao)/.test(
+      normalizedCustomerText,
+    ) ||
+    messages.some((message) =>
+      modelSpecSentences(message, inventory).some(
+        (sentence) => sentence.isDescriptionSpec,
+      ),
+    )
+  ) {
+    return null;
+  }
+
+  const mentionedIds = mentionedModelIds(customerTexts, inventory);
+  const offerable = offerableInventory(inventory);
+  const candidates =
+    mentionedIds.size >= 2
+      ? inventory.filter((item) => mentionedIds.has(item.productId))
+      : offerable.length > 0
+        ? offerable
+        : inventory;
+  const describable = candidates.filter(hasDescription);
+  if (describable.length < 2) return null;
+
+  return describeModels(describable) || null;
+}
+
 type LocatedQuestionSentence = {
   messageIndex: number;
   sentenceIndex: number;
@@ -357,11 +392,16 @@ function redirectQualificationQuestion(
   const locatedQuestion = lastQuestionSentence(messages);
   if (locatedQuestion === null) return null;
   const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
-  if (
-    nameQuestionPattern.test(sentence) ||
-    cityQuestionPattern.test(sentence) ||
-    (plan?.ask_slot !== 'model' && !modelOrUsageQuestionPattern.test(sentence))
-  ) {
+  const questionSlot = nameQuestionPattern.test(sentence)
+    ? 'name'
+    : cityQuestionPattern.test(sentence)
+      ? 'city'
+      : null;
+  const redirectsOtherSlot = questionSlot !== null && questionSlot !== slot;
+  const redirectsModelOrUsage =
+    questionSlot === null &&
+    (plan?.ask_slot === 'model' || modelOrUsageQuestionPattern.test(sentence));
+  if (!redirectsOtherSlot && !redirectsModelOrUsage) {
     return null;
   }
 
@@ -710,6 +750,17 @@ export async function runAgentTurn({
           customerMentionedModel(item, customerTexts, inventory),
         ),
     });
+    if (agentVersion === 'v2' && describedText === undefined) {
+      const fallbackDescription = missingDescriptionFallback(
+        checked.messages,
+        inventory,
+        turnCustomerTexts,
+      );
+      if (fallbackDescription !== null) {
+        describedText = fallbackDescription;
+        checked.violations.push('missing_descriptions');
+      }
+    }
     const hardViolations = checked.violations.filter(
       (code) =>
         !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
@@ -779,6 +830,8 @@ export async function runAgentTurn({
           'descreva cada modelo numa linha própria, com os mesmos atributos, nunca dois modelos na mesma frase, mesmo quando os números são iguais',
         redirected_question:
           'siga a próxima pergunta de qualificação, sem perguntar o modelo ou o uso antes da hora',
+        missing_descriptions:
+          'inclua as descrições disponíveis dos modelos comparados',
         unchosen_model:
           'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',

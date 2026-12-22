@@ -1316,6 +1316,180 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('redirects a repeated name question to the next city slot', async () => {
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Como posso te chamar?'], { ask_slot: 'name' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: cidade',
+    );
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.plan?.ask_slot).toBe('city');
+    expect(result.plan?.ask_style).toBe('first');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
+  it('redirects a city question to the next name slot', async () => {
+    const nameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Você é de Goiânia?'], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([nameQuestion]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
+  it('uses the updated contact when aligning the qualification question', async () => {
+    const cityQuestion = 'Você é de Goiânia?';
+    const updatedContact = makeContact({
+      name: 'Pedro',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response([cityQuestion], { ask_slot: 'city' }, { name: 'Pedro' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment([PRODUCT], updatedContact),
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('Sou o Pedro.'),
+    });
+
+    const result = await run;
+
+    expect(result.contact.name).toBe('Pedro');
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.plan?.ask_slot).toBe('city');
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
+  it('keeps a combined name and model question when the next slot is name', async () => {
+    const combined = 'Como posso te chamar, e qual modelo você viu?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([combined], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [
+        inbound('oi'),
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+        inbound('Quais modelos vocês têm?'),
+        outboundAi('Como posso te chamar?'),
+        inbound('E a garantia?'),
+        outboundAi('Você é de Goiânia?'),
+        inbound('Qual a diferença entre eles?'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:58:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.messages).toEqual([combined]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
   it('does not redirect a model question during a handoff', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
@@ -1442,7 +1616,10 @@ describe('runAgentTurn', () => {
     ]);
     expect(provider.requests).toHaveLength(2);
     expect(result.violations).toEqual([
-      { attempt: 1, codes: ['too_many_messages'] },
+      {
+        attempt: 1,
+        codes: ['too_many_messages', 'missing_descriptions'],
+      },
       { attempt: 2, codes: ['grouped_models'] },
     ]);
   });
@@ -1502,6 +1679,137 @@ describe('runAgentTurn', () => {
     ]);
     expect(result.toolCalls[0]?.name).toBe('describe_models');
     expect(provider.requests).toHaveLength(2);
+  });
+
+  it('adds descriptions when a model comparison reply omits them', async () => {
+    const inventory = descriptionInventory();
+    const quality =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([quality], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: [
+        inbound('quais tem'),
+        outboundAi('Enviei as fotos dos modelos.'),
+        inbound('como é cada um?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      quality,
+    ]);
+    expect(result.toolCalls.map(({ name }) => name)).not.toContain(
+      'describe_models',
+    );
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_descriptions'],
+    });
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it('describes only the models named in a comparison question', async () => {
+    const inventory = descriptionInventory();
+    const reply = 'As especificações ajudam na comparação.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença entre a ZTR e a ZTX?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      [describeModelLine(inventory[0]!), describeModelLine(inventory[1]!)].join(
+        '\n',
+      ),
+      reply,
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_descriptions'],
+    });
+  });
+
+  it('does not add descriptions when the reply already contains a model spec', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'O Zenthor ZTX faz cerca de 80 km por carga. Como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'name' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: inventory[1]!.productId,
+          label: inventory[1]!.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('como é cada um?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
+  it('does not add descriptions for an unrelated customer question', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Vocês fazem entrega?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
+  it('does not add descriptions when fewer than two selected models have specs', async () => {
+    const inventory = descriptionInventory().map((item, index) =>
+      index === 1
+        ? { ...item, rangeKm: null, maxLoadKg: null, ipRating: 'IP20' }
+        : item,
+    );
+    const reply = 'As especificações ajudam na comparação.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença entre a ZTR e a ZTX?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
   });
 
   it('keeps grouped speed comparisons when described model text is present', async () => {

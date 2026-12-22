@@ -379,7 +379,7 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
     textTurn('faz entrega?'),
   ]),
   scenario(35, 'qualify_after_name', [
-    textTurn('quanto tá a ZTX?'),
+    textTurn('gostei da ZTX'),
     textTurn('sou o João'),
     textTurn('e a garantia?'),
   ]),

@@ -200,6 +200,7 @@ export function buildSystemPromptV2(
     '# Qualificação',
     '- Os dados principais são nome, modelo de interesse e cidade. Pergunte no máximo um por turno, e só depois de responder o cliente.',
     '- O "Estado da conversa" mostra a "Próxima pergunta de qualificação", calculada pelo sistema. Depois de responder o cliente, a única pergunta do turno é essa, com palavras naturais e, quando o motivo não for óbvio, um motivo curto. Exemplos: nome, "Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?"; cidade, "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."',
+    '- Use "Pra eu já deixar tudo anotado pro vendedor" só para pedir o nome, nunca junto com a pergunta da cidade.',
     '- Quando a próxima pergunta for nome ou cidade, não pergunte de novo qual modelo ele prefere ("Qual te interessou mais?", "Qual modelo você viu?") nem para que ele vai usar. Pergunte o uso só quando a próxima pergunta for "nenhuma".',
     `- Quando o motivo não for óbvio, diga por que está perguntando, pensando no cliente. Exemplo: "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."`,
     '- Se o "Estado da conversa" diz que o cliente ignorou uma pergunta na última mensagem, não repita a pergunta neste turno. Responda o que ele perguntou. Volte a perguntar só quando não houver dúvidas dele em aberto, com outras palavras e dando um motivo (ask_style "rephrase").',
