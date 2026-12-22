@@ -64,6 +64,23 @@ const modelOrUsageQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
 const modelQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
+const personRequestPattern =
+  /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me passar|me passa|me transfere|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function customerAskedForPerson(texts: string[]): boolean {
+  return texts.some((text) =>
+    personRequestPattern.test(normalizeSearchText(text)),
+  );
+}
 
 export type RecordedToolCall = {
   name: string;
@@ -1197,12 +1214,7 @@ export async function runAgentTurn({
     !contactQualified &&
     hasUnsettledSlot;
   const qualificationComplete = error === null && contactQualified;
-
-  if (prematureQualified) {
-    handoff = null;
-    if (finalPlan?.goal_now === 'handoff') {
-      finalPlan = { ...finalPlan, goal_now: 'qualify' };
-    }
+  const recordPrematureHandoffViolation = () => {
     const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
     const lastViolation = violations.at(-1);
     if (lastViolation?.attempt === attempt) {
@@ -1212,6 +1224,14 @@ export async function runAgentTurn({
     } else {
       violations.push({ attempt, codes: ['premature_handoff'] });
     }
+  };
+
+  if (prematureQualified) {
+    handoff = null;
+    if (finalPlan?.goal_now === 'handoff') {
+      finalPlan = { ...finalPlan, goal_now: 'qualify' };
+    }
+    recordPrematureHandoffViolation();
   }
 
   if (priceFallbackMessage) {
@@ -1225,12 +1245,20 @@ export async function runAgentTurn({
     };
   } else if (!prematureQualified && finalCheck?.mentionsTransfer) {
     if (!handoff) {
-      handoff = {
-        reason: 'other',
-        qualificationComplete: contactQualified,
-        question: null,
-        source: 'forced_transfer_text',
-      };
+      if (
+        agentVersion === 'v2' &&
+        hasUnsettledSlot &&
+        !customerAskedForPerson(turnCustomerTexts)
+      ) {
+        recordPrematureHandoffViolation();
+      } else {
+        handoff = {
+          reason: 'other',
+          qualificationComplete: contactQualified,
+          question: null,
+          source: 'forced_transfer_text',
+        };
+      }
     }
   } else if (priceFallback) {
     if (!handoff) {

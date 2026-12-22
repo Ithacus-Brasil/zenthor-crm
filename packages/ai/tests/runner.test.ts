@@ -115,6 +115,27 @@ function outboundAi(body: string): HistoryMessage {
   return makeHistoryMessage({ direction: 'out', senderKind: 'ai', body });
 }
 
+function transferStagingContact() {
+  return makeContact({
+    name: 'Pedro',
+    modelInterest: {
+      productId: PRODUCT.productId,
+      label: PRODUCT.label,
+    },
+  });
+}
+
+function transferStagingHistory(lastInbound: string): HistoryMessage[] {
+  return [
+    inbound('oi'),
+    outboundAi(`Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`),
+    outboundAi(
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+    ),
+    inbound(lastInbound),
+  ];
+}
+
 function descriptionInventory(): InventoryItem[] {
   return [
     {
@@ -1101,7 +1122,7 @@ describe('runAgentTurn', () => {
     });
   });
 
-  it('drops a v2 transfer announcement and does not ask the known city afterward', async () => {
+  it('drops a v2 transfer announcement and forces handoff when all slots are known', async () => {
     const transferMessage =
       'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
     const provider = new ScriptedLlmProvider([
@@ -1118,7 +1139,7 @@ describe('runAgentTurn', () => {
           label: PRODUCT.label,
         },
       }),
-      history: [inbound('Quero que um vendedor continue o atendimento.')],
+      history: transferStagingHistory('Pedro'),
       now: new Date('2026-12-20T15:30:00.000Z'),
     });
 
@@ -1138,6 +1159,114 @@ describe('runAgentTurn', () => {
     ]);
     expect(result.messages.flatMap(splitSentences).filter(hasQuestion)).toEqual(
       [],
+    );
+  });
+
+  it('asks the city instead of forcing a v2 transfer before qualification is complete', async () => {
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([transferMessage]),
+      v2Response([transferMessage]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: transferStagingContact(),
+      history: transferStagingHistory('Pedro'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.dropped).toContainEqual({
+      text: transferMessage,
+      reason: 'transfer',
+    });
+    expect(result.violations.flatMap(({ codes }) => codes)).toEqual(
+      expect.arrayContaining(['premature_handoff', 'missing_question']),
+    );
+  });
+
+  it('keeps a v2 transfer handoff when the customer asked for a seller', async () => {
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([transferMessage]),
+      v2Response([transferMessage]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: transferStagingContact(),
+      history: transferStagingHistory('Quero falar com um vendedor'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'other',
+      source: 'forced_transfer_text',
+    });
+  });
+
+  it.each([
+    ['pode me passar pra um atendente?', true],
+    ['falar com alguém', true],
+    ['Sou de Goiânia sim', false],
+    ['Quanto custa o modelo?', false],
+  ] as const)(
+    'classifies person requests from the current customer text: %s',
+    async (customerText, askedForPerson) => {
+      const transferMessage =
+        'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+      const cityQuestion =
+        'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+      const provider = new ScriptedLlmProvider([
+        v2Response([transferMessage]),
+        v2Response([transferMessage]),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact: transferStagingContact(),
+        history: transferStagingHistory(customerText),
+      });
+
+      const result = await run;
+
+      if (askedForPerson) {
+        expect(result.handoff).toMatchObject({
+          reason: 'other',
+          source: 'forced_transfer_text',
+        });
+      } else {
+        expect(result.handoff).toBeNull();
+        expect(result.messages).toEqual([cityQuestion]);
+      }
+    },
+  );
+
+  it('keeps a v1 transfer handoff while city qualification is incomplete', async () => {
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+    const provider = new ScriptedLlmProvider([
+      finalResponse([transferMessage]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v1',
+      contact: transferStagingContact(),
+      history: transferStagingHistory('Pedro'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'other',
+      source: 'forced_transfer_text',
+    });
+    expect(result.messages).not.toContain(
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.',
     );
   });
 
