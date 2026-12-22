@@ -331,9 +331,7 @@ function missingDescriptionFallback(
       : offerable.length > 0
         ? offerable
         : inventory;
-  const describable = candidates.filter(
-    (item) => hasDescription(item) || !hasStock(item),
-  );
+  const describable = candidates.filter((item) => hasDescription(item));
   if (describable.length < 2) return null;
 
   return describeModels(describable) || null;
@@ -361,7 +359,7 @@ function lastQuestionSentence(
       sentenceIndex -= 1
     ) {
       const sentence = sentences[sentenceIndex]!;
-      if (sentence.includes('?')) {
+      if (hasQuestion(sentence)) {
         return { messageIndex, sentenceIndex, sentence, sentences };
       }
     }
@@ -606,8 +604,8 @@ function replaceRepeatedQualificationQuestion(
 
   const slot = nameQuestionPattern.test(question.sentence)
     ? 'name'
-    : goianiaQuestionPattern.test(question.sentence) ||
-        explicitCityQuestionPattern.test(question.sentence)
+    : explicitCityQuestionPattern.test(question.sentence) ||
+        (goianiaQuestionPattern.test(question.sentence) && !state.city.known)
       ? 'city'
       : plan?.ask_slot === 'model'
         ? 'model'
@@ -646,6 +644,17 @@ function applyModelDescriptions(
   describedText?: string,
 ): string[] {
   if (describedText !== undefined) {
+    if (
+      !modelSpecSentences(describedText, inventory).some(
+        (sentence) => sentence.isDescriptionSpec,
+      )
+    ) {
+      const combined = [describedText, ...messages];
+      return combined.length <= 3
+        ? combined
+        : [...combined.slice(0, 2), combined.slice(2).join(' ')];
+    }
+
     const remaining = messages.flatMap((message) => {
       const text = modelSpecSentences(message, inventory)
         .filter((sentence) => !sentence.isDescriptionSpec)
@@ -1305,10 +1314,16 @@ export async function runAgentTurn({
       const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
       const alternative =
         target === null ? null : closestInStockModel(target, offerable);
+      const mentionedModelIdsInReply = mentionedModelIds(
+        finalMessages,
+        inventory,
+      );
       if (
         /esgotad/i.test(finalMessages.join(' ')) &&
         offerable.length > 0 &&
-        mentionedModelIds(finalMessages, offerable).size === 0 &&
+        !offerable.some(({ productId }) =>
+          mentionedModelIdsInReply.has(productId),
+        ) &&
         alternative !== null
       ) {
         finalMessages = addOutOfStockOffer(finalMessages, alternative);

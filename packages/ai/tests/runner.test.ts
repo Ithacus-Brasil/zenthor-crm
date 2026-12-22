@@ -1869,6 +1869,31 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('keeps a repeated visit question when the city is known', async () => {
+    const visitQuestion = 'Você consegue vir até Goiânia?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([visitQuestion], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [outboundAi(visitQuestion), inbound('E qual é a garantia?')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([visitQuestion]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
   it('does not append a qualification question during handoff', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
@@ -2230,6 +2255,53 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(2);
   });
 
+  it('keeps comparison text when model descriptions only contain stock status', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-zws-no-specs',
+      label: 'Zenthor ZWS',
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 1 })),
+    };
+    const inventory = [outOfStock, inStock];
+    const describedText = describeModelLine(outOfStock);
+    const comparison =
+      'Qual a diferença de autonomia entre o Zenthor ZTX Pro e o Zenthor ZWS?';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', {
+          models: [outOfStock.label, inStock.label],
+        }),
+      ]),
+      v2Response([comparison]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: inStock.productId,
+          label: inStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, comparison]);
+    expect(result.toolCalls[0]?.name).toBe('describe_models');
+  });
+
   it('places a redirected name question in its own message after descriptions', async () => {
     const inventory = descriptionInventory();
     const describedText = inventory.map(describeModelLine).join('\n');
@@ -2483,6 +2555,45 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('does not use stock-only lines as a missing-description fallback', async () => {
+    const inventory = setStock(
+      [
+        {
+          ...PRODUCT,
+          rangeKm: null,
+          maxLoadKg: null,
+          ipRating: 'IPX0',
+        },
+        {
+          ...PRODUCT,
+          productId: 'product-zws-no-specs',
+          label: 'Zenthor ZWS',
+          rangeKm: null,
+          maxLoadKg: null,
+          ipRating: 'IPX0',
+        },
+      ],
+      [],
+    );
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
   it('offers the closest in-stock model after an out-of-stock reply', async () => {
     const inventory = setStock(descriptionInventory(), [
       'description-ztr',
@@ -2513,6 +2624,79 @@ describe('runAgentTurn', () => {
       'O mais parecido que temos em estoque é o Zenthor ZWS. Posso te mostrar?',
     ]);
     expect(result.plan?.ask_slot).toBeNull();
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['out_of_stock_offer'],
+    });
+  });
+
+  it('offers an alternative when a shared model name only names the out-of-stock model', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-ztx-max',
+      label: 'Zenthor ZTX Max',
+    };
+    const inventory = [outOfStock, inStock];
+    const outOfStockReply =
+      'O modelo Zenthor ZTX Pro está esgotado no momento.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([outOfStockReply], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: outOfStock.productId,
+          label: outOfStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Gostei do ZTX Pro'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      outOfStockReply,
+      'O mais parecido que temos em estoque é o Zenthor ZTX Max. Posso te mostrar?',
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['out_of_stock_offer'],
+    });
+  });
+
+  it('keeps the welcome when adding an out-of-stock offer on the first reply', async () => {
+    const inventory = setStock(descriptionInventory(), [
+      'description-ztr',
+      'description-zws',
+    ]);
+    const target = inventory[1]!;
+    const contact = makeContact({
+      modelInterest: { productId: target.productId, label: target.label },
+    });
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
+    const outOfStockReply = `${welcome} O Zenthor ZTX está esgotado no momento.`;
+    const provider = new ScriptedLlmProvider([
+      v2Response([outOfStockReply], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment(inventory),
+      history: [inbound('Gostei do ZTX')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      outOfStockReply,
+      'O mais parecido que temos em estoque é o Zenthor ZWS. Posso te mostrar?',
+    ]);
     expect(result.violations).toContainEqual({
       attempt: 1,
       codes: ['out_of_stock_offer'],
