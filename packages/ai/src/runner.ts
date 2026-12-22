@@ -53,6 +53,7 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'missing_descriptions',
   'missing_question',
   'out_of_stock_offer',
+  'premature_handoff',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
@@ -649,7 +650,10 @@ function applyModelDescriptions(
         (sentence) => sentence.isDescriptionSpec,
       )
     ) {
-      const combined = [describedText, ...messages];
+      const combined = [
+        describedText,
+        ...applyModelDescriptions(messages, inventory),
+      ];
       return combined.length <= 3
         ? combined
         : [...combined.slice(0, 2), combined.slice(2).join(' ')];
@@ -1065,6 +1069,8 @@ export async function runAgentTurn({
           'termine com a próxima pergunta de qualificação, se ainda houver uma',
         out_of_stock_offer:
           'ofereça um modelo semelhante que esteja em estoque',
+        premature_handoff:
+          'só chame handoff qualified quando nome, modelo e cidade estiverem completos',
         unchosen_model:
           'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
@@ -1153,7 +1159,27 @@ export async function runAgentTurn({
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
       : isQualificationComplete(contact);
+  const prematureQualified =
+    agentVersion === 'v2' &&
+    handoff?.reason === 'qualified' &&
+    !contactQualified;
   const qualificationComplete = error === null && contactQualified;
+
+  if (prematureQualified) {
+    handoff = null;
+    if (finalPlan?.goal_now === 'handoff') {
+      finalPlan = { ...finalPlan, goal_now: 'qualify' };
+    }
+    const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+    const lastViolation = violations.at(-1);
+    if (lastViolation?.attempt === attempt) {
+      if (!lastViolation.codes.includes('premature_handoff')) {
+        lastViolation.codes.push('premature_handoff');
+      }
+    } else {
+      violations.push({ attempt, codes: ['premature_handoff'] });
+    }
+  }
 
   if (priceFallbackMessage) {
     handoff = null;
@@ -1164,7 +1190,7 @@ export async function runAgentTurn({
       question: null,
       source: 'forced_invalid_reply',
     };
-  } else if (finalCheck?.mentionsTransfer) {
+  } else if (!prematureQualified && finalCheck?.mentionsTransfer) {
     if (!handoff) {
       handoff = {
         reason: 'other',
@@ -1346,7 +1372,7 @@ export async function runAgentTurn({
             !finalState[candidate].known && !finalState[candidate].settled,
         );
       if (
-        finalMessages.length > 0 &&
+        (finalMessages.length > 0 || prematureQualified) &&
         !finalMessages.some(hasQuestion) &&
         hasUnsettledSlot &&
         slot !== null &&

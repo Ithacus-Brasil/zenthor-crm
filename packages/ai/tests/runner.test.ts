@@ -352,6 +352,99 @@ describe('runAgentTurn', () => {
     expect(result.qualificationComplete).toBe(false);
   });
 
+  it('cancels a premature qualified handoff and asks the city', async () => {
+    const updatedContact = makeContact({
+      name: 'Pedro',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando seu interesse no modelo Zenthor ZTX para o nosso time de vendas.';
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response([transferMessage], { goal_now: 'handoff' }, { name: 'Pedro' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      env: makeEnvironment([PRODUCT], updatedContact),
+      history: [
+        inbound('oi'),
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+        outboundAi(
+          'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+        ),
+        inbound('Pedro'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.messages.some(mentionsTransferText)).toBe(false);
+    expect(result.plan).toMatchObject({
+      goal_now: 'qualify',
+      ask_slot: 'city',
+    });
+    expect(result.violations.flatMap(({ codes }) => codes)).toEqual(
+      expect.arrayContaining(['premature_handoff', 'missing_question']),
+    );
+  });
+
+  it('keeps a qualified handoff when name, model, and city are known', async () => {
+    const contact = makeContact({
+      name: 'Pedro',
+      city: 'Rio Verde',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response(['Perfeito, Pedro.'], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: greetedHistory('E a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+    });
+    expect(result.qualificationComplete).toBe(true);
+    expect(result.messages).toEqual(['Perfeito, Pedro.']);
+  });
+
   it('does not mark a qualification complete on a provider error', async () => {
     const provider = new ScriptedLlmProvider([new Error('provider failed')]);
     const { run } = turn(provider, {
@@ -2275,7 +2368,7 @@ describe('runAgentTurn', () => {
     const inventory = [outOfStock, inStock];
     const describedText = describeModelLine(outOfStock);
     const comparison =
-      'Qual a diferença de autonomia entre o Zenthor ZTX Pro e o Zenthor ZWS?';
+      'Qual a diferença de autonomia do Zenthor ZTX Pro em relação aos outros modelos?';
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('describe_models', {
@@ -2300,6 +2393,59 @@ describe('runAgentTurn', () => {
 
     expect(result.messages).toEqual([describedText, comparison]);
     expect(result.toolCalls[0]?.name).toBe('describe_models');
+  });
+
+  it('rewrites grouped specs with stock-only described text', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-zws-specs',
+      label: 'Zenthor ZWS',
+      rangeKm: 70,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
+    };
+    const inventory = [outOfStock, inStock];
+    const describedText = describeModelLine(outOfStock);
+    const grouped = 'O Zenthor ZTX Pro e o Zenthor ZWS fazem 70 km por carga.';
+    const rewritten = [
+      describeModelLine(outOfStock),
+      describeModelLine(inStock),
+    ].join('\n');
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: [outOfStock.label] }),
+      ]),
+      v2Response([grouped]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: inStock.productId,
+          label: inStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, rewritten]);
+    expect(result.messages.join(' ')).not.toContain(grouped);
+    expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+      'grouped_models',
+    );
   });
 
   it('places a redirected name question in its own message after descriptions', async () => {
