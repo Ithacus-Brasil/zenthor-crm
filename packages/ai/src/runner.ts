@@ -4,6 +4,7 @@ import type {
   ContactSnapshot,
   AgentConfig,
   HistoryMessage,
+  InventoryItem,
   ReplySlots,
 } from './config-snapshot.js';
 import type { AgentVersion } from './config.js';
@@ -35,7 +36,7 @@ import {
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
-import { applySlots } from './slots.js';
+import { applySlots, resolveModel } from './slots.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState, nextQualificationSlot } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
@@ -53,6 +54,8 @@ const explicitCityQuestionPattern =
 const nameIntroductionPattern =
   /\b(aqui [eé](?:\s+[oa])?|sou o|sou a|meu nome [eé]|me chamo|eu sou)\s+\p{Lu}/u;
 const usageQuestionPattern = /pra qu[eê] voc[eê] mais usaria/i;
+const modelPreferenceMessagePattern =
+  /qual desses modelos voc[eê] mais gosta|qual (voc[eê] )?prefere/i;
 const personRequestPattern =
   /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me (passar|transferir|encaminhar)|me (passa|transfere|encaminha)|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
 const customerPriceQuestionPattern =
@@ -391,6 +394,30 @@ function qualificationQuestion(
   return 'E você é de qual cidade?';
 }
 
+function modelsShownThisTurn(
+  toolCalls: RecordedToolCall[],
+  inventory: InventoryItem[],
+): string[] {
+  const models = new Set<string>();
+  for (const call of toolCalls) {
+    const result = call.result as { sent?: unknown; models?: unknown } | null;
+    if (!result || typeof result.sent !== 'number' || result.sent <= 0) {
+      continue;
+    }
+    if (call.name === 'send_lineup' && Array.isArray(result.models)) {
+      for (const model of result.models) {
+        if (typeof model === 'string') models.add(model);
+      }
+    } else if (call.name === 'send_product_photos') {
+      const args = call.arguments as { model?: unknown } | null;
+      if (typeof args?.model !== 'string') continue;
+      const model = resolveModel(args.model, inventory);
+      if (model && !('error' in model)) models.add(model.label);
+    }
+  }
+  return [...models];
+}
+
 function alignAskSlot(
   plan: AgentPlan | null,
   messages: readonly string[],
@@ -547,6 +574,7 @@ export async function runAgentTurn({
   const availableTools = TOOL_DEFINITIONS;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
+  let llmHandoff: HandoffRequest | null = null;
   let rounds = 0;
   let latencyMs = 0;
   let error: string | null = null;
@@ -624,7 +652,10 @@ export async function runAgentTurn({
           result: execution.result,
         });
         if (execution.contact) contact = execution.contact;
-        if (execution.handoff) handoff = execution.handoff;
+        if (execution.handoff) {
+          handoff = execution.handoff;
+          if (toolCall.name === 'handoff') llmHandoff = execution.handoff;
+        }
         if (execution.refreshInventory) {
           inventory = await env.getInventory();
         }
@@ -848,11 +879,11 @@ export async function runAgentTurn({
           message.senderKind === 'ai' &&
           message.body !== null,
       )?.body ?? null;
-  const visitQualifiedException =
+  const visitAccepted =
     agentVersion === 'v2' &&
-    handoff?.reason === 'qualified' &&
     lastAiHistoryMessage !== null &&
-    /marcar uma visita/i.test(lastAiHistoryMessage);
+    /marcar uma visita/i.test(lastAiHistoryMessage) &&
+    llmHandoff?.reason === 'qualified';
   const recordPrematureHandoffViolation = () => {
     const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
     const lastViolation = violations.at(-1);
@@ -904,7 +935,7 @@ export async function runAgentTurn({
   if (
     agentVersion === 'v2' &&
     handoff?.reason === 'qualified' &&
-    !visitQualifiedException
+    !visitAccepted
   ) {
     handoff = null;
     if (finalPlan?.goal_now === 'handoff') {
@@ -916,7 +947,7 @@ export async function runAgentTurn({
     agentVersion === 'v2' &&
     error === null &&
     !firstReplyNameCase &&
-    !visitQualifiedException &&
+    !visitAccepted &&
     customerAskedForPrice &&
     contact.modelInterest !== null;
   if (
@@ -951,32 +982,27 @@ export async function runAgentTurn({
     }
   }
 
+  const askedUsageBefore = history.some(
+    (message) =>
+      message.direction === 'out' &&
+      message.senderKind === 'ai' &&
+      message.body !== null &&
+      usageQuestionPattern.test(message.body),
+  );
   if (
     agentVersion === 'v2' &&
     qualificationComplete &&
     !firstReplyNameCase &&
-    handoff === null
+    handoff === null &&
+    (config.settings.handoff_on_qualified || !askedUsageBefore)
   ) {
-    const askedUsageBefore = history.some(
-      (message) =>
-        message.direction === 'out' &&
-        message.senderKind === 'ai' &&
-        message.body !== null &&
-        usageQuestionPattern.test(message.body),
-    );
-    const keepCurrentUsage =
-      config.settings.handoff_on_qualified || !askedUsageBefore;
     const filtered = filterMessagesBySentence(
       finalMessages,
       (sentence) =>
-        hasV2Question(sentence) &&
-        !(keepCurrentUsage && usageQuestionPattern.test(sentence)),
+        hasV2Question(sentence) && !usageQuestionPattern.test(sentence),
     );
     finalMessages = filtered.messages;
-    if (
-      !finalMessages.some((message) => usageQuestionPattern.test(message)) &&
-      keepCurrentUsage
-    ) {
+    if (!finalMessages.some((message) => usageQuestionPattern.test(message))) {
       if (finalMessages.length < 3) {
         finalMessages.push('Pra que você mais usaria a moto?');
       } else {
@@ -1013,10 +1039,10 @@ export async function runAgentTurn({
   }
 
   if (handoff) {
-    if (visitQualifiedException) {
+    if (visitAccepted) {
       handoff = {
         ...handoff,
-        qualificationComplete: contactQualified,
+        qualificationComplete: true,
         question: 'Qual horário você prefere?',
       };
       const filtered = filterMessagesBySentence(
@@ -1146,15 +1172,30 @@ export async function runAgentTurn({
           recordExtraQuestions();
         }
       }
-      const slot = finalState ? missingQuestionSlot(finalState) : null;
+      const stateForMissingQuestion =
+        finalState === null
+          ? null
+          : {
+              ...finalState,
+              modelsShown: [
+                ...new Set([
+                  ...finalState.modelsShown,
+                  ...modelsShownThisTurn(recordedToolCalls, inventory),
+                ]),
+              ],
+            };
+      const slot = stateForMissingQuestion
+        ? missingQuestionSlot(stateForMissingQuestion)
+        : null;
       if (
         error === null &&
         !finalMessages.some(hasV2Question) &&
         hasUnsettledSlot &&
         slot !== null &&
-        finalState !== null
+        stateForMissingQuestion !== null &&
+        !modelPreferenceMessagePattern.test(finalMessages.at(-1) ?? '')
       ) {
-        const question = qualificationQuestion(slot, finalState);
+        const question = qualificationQuestion(slot, stateForMissingQuestion);
         if (finalMessages.length < 3) {
           finalMessages.push(question);
         } else {
@@ -1165,7 +1206,8 @@ export async function runAgentTurn({
           finalPlan = {
             ...finalPlan,
             ask_slot: slot,
-            ask_style: finalState[slot].asked === 0 ? 'first' : 'rephrase',
+            ask_style:
+              stateForMissingQuestion[slot].asked === 0 ? 'first' : 'rephrase',
           };
         }
         const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;

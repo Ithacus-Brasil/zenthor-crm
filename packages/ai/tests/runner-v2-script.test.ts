@@ -402,7 +402,11 @@ describe('v2 approved script', () => {
       } else {
         expect(result.handoff).toBeNull();
       }
-      expect(result.messages).toContain('Perfeito.');
+      if (!handoffOnQualified && earlierUsageQuestion) {
+        expect(result.messages).toEqual(['Perfeito. Você é de Goiânia?']);
+      } else {
+        expect(result.messages).toContain('Perfeito.');
+      }
       if (earlierUsageQuestion) {
         expect(result.messages).not.toContain(
           'Pra que você mais usaria a moto?',
@@ -436,7 +440,7 @@ describe('v2 approved script', () => {
 
     expect(result.handoff).toEqual({
       reason: 'qualified',
-      qualificationComplete: false,
+      qualificationComplete: true,
       question: 'Qual horário você prefere?',
       source: 'tool',
     });

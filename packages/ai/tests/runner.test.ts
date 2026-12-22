@@ -1988,6 +1988,30 @@ describe('runAgentTurn', () => {
       expect(result.messages).toContain('Pra que você mais usaria a moto?');
     });
 
+    it('keeps the AI question when usage was already asked and qualified handoff is disabled', async () => {
+      const contact = makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const question = 'Quer saber mais sobre a moto?';
+      const provider = new ScriptedLlmProvider([v2Response([question])]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        history: [
+          outboundAi('Pra que você mais usaria a moto?'),
+          inbound('Para trabalhar.'),
+        ],
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toBeNull();
+      expect(result.messages).toEqual([question]);
+    });
+
     it('asks the city instead of handing off when an empty reply has an askable slot', async () => {
       const contact = makeContact({
         name: 'Pedro',
@@ -2009,6 +2033,71 @@ describe('runAgentTurn', () => {
       expect(result.handoff).toBeNull();
       expect(result.messages).toContain('E você é de qual cidade?');
       expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+        'missing_question',
+      );
+    });
+
+    it.each([
+      ['lineup', 'send_lineup', {}],
+      [
+        'product photos',
+        'send_product_photos',
+        { model: PRODUCT.label, color: null, max: 1 },
+      ],
+    ] as const)(
+      'uses %s photos sent this turn for the model fallback',
+      async (_kind, toolName, args) => {
+        const provider = new ScriptedLlmProvider([
+          chatResult(null, [toolCall(toolName, args)]),
+          v2Response(['Boa escolha.']),
+        ]);
+        const { run } = turn(provider, {
+          agentVersion: 'v2',
+          contact: makeContact({ name: 'Rafael' }),
+          history: [
+            outboundAi(
+              `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+            ),
+            inbound('Quero ver os modelos.'),
+          ],
+        });
+
+        const result = await run;
+
+        expect(result.toolCalls.some((call) => call.name === toolName)).toBe(
+          true,
+        );
+        expect(result.messages).toEqual(['Boa escolha.', 'Qual você prefere?']);
+      },
+    );
+
+    it('does not append a missing question after a model-preference prompt', async () => {
+      const messages = [
+        'Rafael, não trabalhamos com financiamento, mas dá pra pagar com Pix.',
+        'Me fala qual desses modelos você mais gosta.',
+      ];
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [toolCall('send_lineup', {})]),
+        v2Response(messages),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact: makeContact({ name: 'Rafael' }),
+        history: [
+          outboundAi(
+            `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+          ),
+          inbound('Vocês fazem financiamento?'),
+        ],
+      });
+
+      const result = await run;
+
+      expect(result.toolCalls.some((call) => call.name === 'send_lineup')).toBe(
+        true,
+      );
+      expect(result.messages).toEqual(messages);
+      expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
         'missing_question',
       );
     });
@@ -2038,6 +2127,63 @@ describe('runAgentTurn', () => {
       const result = await run;
 
       expect(result.messages).toEqual(['Pra que você mais usaria a moto?']);
+    });
+  });
+
+  it('marks an accepted visit handoff qualification-complete', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Qual horário você prefere?'], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Pedro',
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+      history: [
+        outboundAi('Gostaria de marcar uma visita?'),
+        inbound('Sim, quero marcar uma visita.'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+      question: 'Qual horário você prefere?',
+    });
+    expect(result.messages).toEqual(['Qual horário você prefere?']);
+  });
+
+  it('forces a price handoff when a visit offer was declined', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi, vou te explicar as condições.']),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Pedro',
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+      history: [
+        outboundAi('Gostaria de marcar uma visita?'),
+        inbound('Não, quanto custa a ZTX?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'price_question',
+      source: 'forced_price',
     });
   });
 
