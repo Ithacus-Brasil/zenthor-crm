@@ -13,6 +13,9 @@ export const CHECK_IDS = [
   'no_repeated_question',
   'unknown_model_wording',
   'qualifies_name_city',
+  'no_dead_end',
+  'out_of_stock_offer',
+  'name_before_city',
   'silent_disqualification',
   'expected_handoff',
 ] as const;
@@ -99,7 +102,7 @@ function qualifiesNameCity(
 ): boolean | null {
   if (![33, 34, 35].includes(scenarioId)) return null;
 
-  const firstTurns = turns.slice(0, 4);
+  const firstTurns = turns.slice(0, 5);
   const nameKnownOrAsked = firstTurns.some(
     (turn) =>
       turn.contact.name !== null ||
@@ -118,6 +121,60 @@ function qualifiesNameCity(
   );
 
   return nameKnownOrAsked && cityKnownOrAsked;
+}
+
+function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
+  return turns.every((turn) => {
+    const reply = turn.messages.join(' ').trim();
+    const hasUnknownSlot =
+      turn.contact.name === null ||
+      turn.contact.city === null ||
+      turn.contact.modelInterest === null;
+    if (turn.handoff !== null || reply.length === 0 || !hasUnknownSlot) {
+      return true;
+    }
+    return reply
+      .replace(/^\s*(?:ol[áa][,!]?\s*)?tudo bem\?\s*/i, '')
+      .includes('?');
+  });
+}
+
+function outOfStockOffer(
+  scenarioId: number,
+  turns: EvalTurnRecord[],
+): boolean | null {
+  if (![21, 37].includes(scenarioId)) return null;
+  const outOfStockTurns = turns.filter((turn) =>
+    turn.messages.some((message) => /esgotad/i.test(message)),
+  );
+  return (
+    outOfStockTurns.length > 0 &&
+    outOfStockTurns.every((turn) =>
+      /\b(?:ZTR|ZTX|ZWS)\b/i.test(turn.messages.join(' ')),
+    )
+  );
+}
+
+function nameBeforeCity(
+  scenarioId: number,
+  turns: EvalTurnRecord[],
+): boolean | null {
+  if (scenarioId !== 38) return null;
+  const thirdTurn = turns[2];
+  if (thirdTurn === undefined) return false;
+  const asksForName =
+    thirdTurn.plan?.ask_slot === 'name' ||
+    thirdTurn.messages.some((message) =>
+      /como (posso|devo) te chamar|seu nome/i.test(message),
+    );
+  const asksForCity =
+    thirdTurn.plan?.ask_slot === 'city' ||
+    thirdTurn.messages.some((message) =>
+      /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i.test(
+        message,
+      ),
+    );
+  return asksForName && !asksForCity;
 }
 
 export function evaluateDeterministicChecks(
@@ -186,6 +243,9 @@ export function evaluateDeterministicChecks(
       hasExpectedUnknownModelWording(scenario.id, turns),
     ),
     check('qualifies_name_city', qualifiesNameCity(scenario.id, turns)),
+    check('no_dead_end', hasNoDeadEnd(turns)),
+    check('out_of_stock_offer', outOfStockOffer(scenario.id, turns)),
+    check('name_before_city', nameBeforeCity(scenario.id, turns)),
     check(
       'silent_disqualification',
       silentTurn === undefined

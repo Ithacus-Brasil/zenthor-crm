@@ -371,6 +371,7 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
     textTurn('Quanto custa o modelo?'),
     textTurn('Como é cada um deles?'),
     textTurn('Qual o mais barato?'),
+    textTurn('e a garantia?'),
   ]),
   scenario(34, 'qualify_lineup_flow', [
     textTurn('quais tem'),
@@ -382,5 +383,19 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
     textTurn('gostei da ZTX'),
     textTurn('sou o João'),
     textTurn('e a garantia?'),
+  ]),
+  scenario(36, 'answers_other_slot', [
+    textTurn('oi'),
+    textTurn('gostei da ZTR'),
+    textTurn('Pedro'),
+  ]),
+  scenario(37, 'out_of_stock_choice', [
+    textTurn('como é cada um deles?'),
+    textTurn('gostei da ZTS'),
+  ]),
+  scenario(38, 'name_before_city', [
+    textTurn('quanto custa?'),
+    textTurn('como é cada um?'),
+    textTurn('gostei da ZTX'),
   ]),
 ];
