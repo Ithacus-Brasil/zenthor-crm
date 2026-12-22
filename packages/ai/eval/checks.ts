@@ -243,7 +243,8 @@ function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
     if (turn.handoff !== null || reply.length === 0 || !hasUnknownSlot) {
       return true;
     }
-    return reply.replace(/^[^?]*tudo bem\?\s*/i, '').includes('?');
+    const rest = reply.replace(/^[^?]*tudo bem\?\s*/i, '');
+    return rest.includes('?') || PREFERENCE_QUESTION.test(rest);
   });
 }
 
