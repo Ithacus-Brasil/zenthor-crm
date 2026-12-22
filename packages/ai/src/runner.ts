@@ -414,6 +414,9 @@ function redirectQualificationQuestion(
   let clearAskSlot = false;
 
   if (ignoredQuestion) {
+    if (slot === 'model' && modelOrUsageQuestionPattern.test(sentence)) {
+      return null;
+    }
     if ((slot === 'name' || slot === 'city') && slot !== questionSlot) {
       redirectSlot = slot;
     } else {

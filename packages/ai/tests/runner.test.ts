@@ -1517,6 +1517,44 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('keeps an ignored name combined with the next model question', async () => {
+    const reply =
+      'Nossos modelos estão na mesma faixa de preço. Como posso te chamar, e qual modelo você viu?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'name' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({ city: 'Goiânia' }),
+      history: greetedHistory('Quanto custa?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: modelo de interesse',
+    );
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
   it('uses the updated contact when aligning the qualification question', async () => {
     const cityQuestion = 'Você é de Goiânia?';
     const updatedContact = makeContact({
