@@ -31,8 +31,8 @@ export type ReplyCheckOptions = {
   maxMessageChars?: number;
   sellerFirstNames: string[];
   contactNames: (string | null)[];
-  inventory?: InventoryItem[];
-  unchosenModel?: boolean;
+  ignoreTimeOfDayGreeting?: boolean;
+  allowInstallments?: boolean;
 };
 
 export type ReplyCheckResult = {

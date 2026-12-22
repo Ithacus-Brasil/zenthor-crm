@@ -384,6 +384,7 @@ export async function executeToolCall(
     usage: null,
     dailyDistanceKm: null,
   },
+  options: { askNameFirst?: boolean } = {},
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
   if (!parsed.success) return { result: { error: 'invalid_arguments' } };
@@ -452,6 +453,9 @@ export async function executeToolCall(
       };
     }
     case 'send_lineup': {
+      if (options.askNameFirst) {
+        return { result: { error: 'ask_name_first' } };
+      }
       const offerable = offerableInventory(inventory);
       if (offerable.length === 0) {
         return { result: { error: 'no_models' } };

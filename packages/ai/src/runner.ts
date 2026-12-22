@@ -50,12 +50,14 @@ const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
 const explicitCityQuestionPattern =
   /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
-const modelOrUsageQuestionPattern =
-  /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
-const modelQuestionPattern =
-  /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
+const nameIntroductionPattern =
+  /\b(aqui [eé](?:\s+[oa])?|sou o|sou a|meu nome [eé]|me chamo|eu sou)\s+\p{Lu}/u;
+const usageQuestionPattern = /pra qu[eê] voc[eê] mais usaria/i;
 const personRequestPattern =
   /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me (passar|transferir|encaminhar)|me (passa|transfere|encaminha)|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
+const customerPriceQuestionPattern =
+  /\b(quanto (que )?(custa|ta|tá|fica|sai|e|é)|qual (e |é )?(o )?(preco|valor)|preco|valor)\b/;
+const customerPriceChargePattern = /carga|carregar|recarga/;
 
 function normalizeSearchText(value: string): string {
   return value
@@ -422,6 +424,10 @@ function applyV2Welcome(
   return remaining.length < 3
     ? [welcome, ...remaining]
     : [`${welcome} ${remaining[0]}`, ...remaining.slice(1)];
+}
+
+function hasV2Question(message: string): boolean {
+  return hasQuestion(stripLeadingGreeting(message));
 }
 
 function normalizeQuestion(value: string): string {
@@ -817,12 +823,23 @@ export async function runAgentTurn({
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
       : isQualificationComplete(contact);
-  const prematureQualified =
+  const firstReplyNameCase =
+    agentVersion === 'v2' && !greeted && contact.name === null;
+  const qualificationComplete = error === null && contactQualified;
+  const lastAiHistoryMessage =
+    [...history]
+      .reverse()
+      .find(
+        (message) =>
+          message.direction === 'out' &&
+          message.senderKind === 'ai' &&
+          message.body !== null,
+      )?.body ?? null;
+  const visitQualifiedException =
     agentVersion === 'v2' &&
     handoff?.reason === 'qualified' &&
-    !contactQualified &&
-    hasUnsettledSlot;
-  const qualificationComplete = error === null && contactQualified;
+    lastAiHistoryMessage !== null &&
+    /marcar uma visita/i.test(lastAiHistoryMessage);
   const recordPrematureHandoffViolation = () => {
     const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
     const lastViolation = violations.at(-1);
@@ -1040,7 +1057,7 @@ export async function runAgentTurn({
         const filtered = filterMessagesBySentence(
           finalMessages,
           (sentence) =>
-            hasQuestion(sentence) &&
+            hasV2Question(sentence) &&
             stockAvailabilityQuestionPattern.test(sentence),
         );
         if (filtered.removed) {
