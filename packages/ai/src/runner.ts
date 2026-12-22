@@ -369,6 +369,28 @@ function lastQuestionSentence(
   return null;
 }
 
+function filterMessagesBySentence(
+  messages: string[],
+  shouldRemoveSentence: (sentence: string) => boolean,
+): { messages: string[]; removed: boolean } {
+  let removed = false;
+  const filteredMessages = messages
+    .map((message) => {
+      const sentences = splitSentences(message);
+      const keptSentences = sentences.filter((sentence) => {
+        if (!shouldRemoveSentence(sentence)) return true;
+        removed = true;
+        return false;
+      });
+      return keptSentences.length === sentences.length
+        ? message
+        : keptSentences.join(' ');
+    })
+    .filter(Boolean);
+
+  return { messages: filteredMessages, removed };
+}
+
 function missingQuestionSlot(
   state: ConversationState,
 ): NonNullable<ConversationState['nextAskSlot']> | null {
@@ -1309,24 +1331,16 @@ export async function runAgentTurn({
     };
     if (handoff === null) {
       if (offerable.length === 0) {
-        let removedStockQuestion = false;
         const stockAvailabilityQuestionPattern =
           /\b(em estoque|dispon[ií]ve(l|is))\b/i;
-        const filteredMessages = finalMessages
-          .map((message) =>
-            splitSentences(message)
-              .filter((sentence) => {
-                const shouldRemove =
-                  hasQuestion(sentence) &&
-                  stockAvailabilityQuestionPattern.test(sentence);
-                if (shouldRemove) removedStockQuestion = true;
-                return !shouldRemove;
-              })
-              .join(' '),
-          )
-          .filter(Boolean);
-        if (removedStockQuestion) {
-          finalMessages = filteredMessages;
+        const filtered = filterMessagesBySentence(
+          finalMessages,
+          (sentence) =>
+            hasQuestion(sentence) &&
+            stockAvailabilityQuestionPattern.test(sentence),
+        );
+        if (filtered.removed) {
+          finalMessages = filtered.messages;
           recordExtraQuestions();
         }
       }
@@ -1460,19 +1474,16 @@ export async function runAgentTurn({
       if (questionCount > 1) {
         let questionIndex = 0;
         const lastQuestionIndex = questionCount - 1;
-        finalMessages = finalMessages
-          .map((message) =>
-            splitSentences(message)
-              .filter((sentence) => {
-                if (!hasQuestion(sentence)) return true;
-                const keep = questionIndex === lastQuestionIndex;
-                questionIndex += 1;
-                return keep;
-              })
-              .join(' '),
-          )
-          .filter(Boolean);
-        recordExtraQuestions();
+        const filtered = filterMessagesBySentence(finalMessages, (sentence) => {
+          if (!hasQuestion(sentence)) return false;
+          const keep = questionIndex === lastQuestionIndex;
+          questionIndex += 1;
+          return !keep;
+        });
+        if (filtered.removed) {
+          finalMessages = filtered.messages;
+          recordExtraQuestions();
+        }
       }
     }
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);

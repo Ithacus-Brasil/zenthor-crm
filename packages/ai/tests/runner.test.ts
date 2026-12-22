@@ -2439,6 +2439,53 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(2);
   });
 
+  it('preserves described model line breaks when trimming extra questions', async () => {
+    const inventory = setStock(descriptionInventory(), []);
+    const describedText = inventory.map(describeModelLine).join('\n');
+    const reply =
+      'A qualidade destes modelos é muito boa. Qual te interessou mais? Quer comparar os modelos?';
+    const product = inventory[1]!;
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', {
+          models: inventory.map((item) => item.label),
+        }),
+      ]),
+      v2Response([reply]),
+      v2Response([reply]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: product.productId,
+          label: product.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: [
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+      ],
+    });
+
+    const result = await run;
+    const questions = result.messages.flatMap((message) =>
+      splitSentences(message).filter(hasQuestion),
+    );
+
+    expect(describedText.split('\n')).toHaveLength(3);
+    expect(result.messages[0]).toBe(describedText);
+    expect(result.messages).toContain(
+      'A qualidade destes modelos é muito boa. Quer comparar os modelos?',
+    );
+    expect(questions).toEqual(['Quer comparar os modelos?']);
+  });
+
   it('keeps comparison text when model descriptions only contain stock status', async () => {
     const outOfStock = {
       ...PRODUCT,
