@@ -597,10 +597,13 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(result.rounds).toBe(5);
-    expect(result.messages).toEqual([grouped]);
+    expect(result.messages).toEqual([
+      grouped,
+      'Qual modelo te interessou mais?',
+    ]);
     expect(result.handoff).toBeNull();
     expect(result.violations).toEqual([
-      { attempt: 1, codes: ['grouped_models'] },
+      { attempt: 1, codes: ['grouped_models', 'missing_question'] },
     ]);
   });
 
@@ -1134,6 +1137,7 @@ describe('runAgentTurn', () => {
     expect(result.handoff).toBeNull();
     expect(result.messages).toEqual([
       'Nossos modelos estão na mesma faixa de preço.',
+      'Qual modelo te interessou mais?',
     ]);
   });
 
@@ -1149,10 +1153,13 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([grouped]);
+    expect(result.messages).toEqual([
+      grouped,
+      'Qual modelo te interessou mais?',
+    ]);
     expect(provider.requests).toHaveLength(1);
     expect(result.violations).toEqual([
-      { attempt: 1, codes: ['grouped_models'] },
+      { attempt: 1, codes: ['grouped_models', 'missing_question'] },
     ]);
   });
 
@@ -1501,12 +1508,15 @@ describe('runAgentTurn', () => {
     expect(result.systemPrompt).toContain(
       '- Próxima pergunta de qualificação: nenhuma',
     );
-    expect(result.messages).toEqual(['Entendi sua dúvida sobre a garantia.']);
-    expect(result.plan?.ask_slot).toBeNull();
-    expect(result.plan?.ask_style).toBeNull();
+    expect(result.messages).toEqual([
+      'Entendi sua dúvida sobre a garantia.',
+      'E você é de Goiânia, Ana? Pergunto pra ver se dá pra você vir conhecer na loja.',
+    ]);
+    expect(result.plan?.ask_slot).toBe('city');
+    expect(result.plan?.ask_style).toBe('rephrase');
     expect(result.violations).toContainEqual({
       attempt: 1,
-      codes: ['redirected_question'],
+      codes: ['redirected_question', 'missing_question'],
     });
   });
 
@@ -2053,10 +2063,11 @@ describe('runAgentTurn', () => {
       [describeModelLine(inventory[1]!), describeModelLine(inventory[2]!)].join(
         '\n',
       ),
+      'Qual modelo te interessou mais?',
     ]);
     expect(result.violations).toContainEqual({
       attempt: 1,
-      codes: ['grouped_models'],
+      codes: ['grouped_models', 'missing_question'],
     });
   });
 
@@ -2194,7 +2205,10 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual(messages);
+    expect(result.messages).toEqual([
+      ...messages,
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+    ]);
     expect(provider.requests).toHaveLength(2);
   });
 
@@ -2217,11 +2231,11 @@ describe('runAgentTurn', () => {
         '\n',
       ),
       reply,
+      'Qual modelo te interessou mais?',
     ]);
-    expect(result.violations).toContainEqual({
-      attempt: 1,
-      codes: ['missing_descriptions'],
-    });
+    expect(result.violations.flatMap(({ codes }) => codes)).toEqual(
+      expect.arrayContaining(['missing_descriptions', 'missing_question']),
+    );
   });
 
   it('does not add descriptions when the reply already contains a model spec', async () => {
@@ -2459,7 +2473,11 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual(messages);
+    expect(result.messages).toEqual([
+      messages[0],
+      messages[1],
+      'O Zenthor ZWS chega a 50 km/h. Qual modelo te interessou mais?',
+    ]);
     expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
       'missing_descriptions',
     );
@@ -2483,7 +2501,7 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([reply]);
+    expect(result.messages).toEqual([reply, 'Qual modelo te interessou mais?']);
     expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
       'missing_descriptions',
     );
@@ -2567,10 +2585,10 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([speed]);
+    expect(result.messages).toEqual([speed, 'Qual modelo te interessou mais?']);
     expect(result.violations).toContainEqual({
       attempt: 1,
-      codes: ['grouped_models'],
+      codes: ['grouped_models', 'missing_question'],
     });
   });
 
@@ -2625,8 +2643,14 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(provider.requests).toHaveLength(1);
-    expect(result.messages).toEqual([assumedModel]);
-    expect(result.violations).toEqual([]);
+    expect(result.messages).toEqual([
+      assumedModel,
+      'Qual modelo te interessou mais?',
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_question'],
+    });
   });
 
   it.each([
@@ -2744,7 +2768,10 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([welcome]);
+    expect(result.messages).toEqual([
+      welcome,
+      'Qual modelo te interessou mais?',
+    ]);
   });
 
   it('adds the first welcome before described text and strips it from the reply', async () => {
@@ -2890,7 +2917,7 @@ describe('runAgentTurn', () => {
     expect(result.messages).toEqual([
       `${welcome} Primeira resposta.`,
       'Segunda resposta.',
-      'Terceira resposta.',
+      'Terceira resposta. Qual modelo te interessou mais?',
     ]);
   });
 
@@ -3012,7 +3039,10 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(result.handoff).toBeNull();
-    expect(result.messages).toEqual(['Entregamos em todo o estado de Goiás.']);
+    expect(result.messages).toEqual([
+      'Entregamos em todo o estado de Goiás.',
+      'Qual modelo te interessou mais?',
+    ]);
   });
 
   it('checks plan consistency after an auto-fixed grouped reply', async () => {
@@ -3057,10 +3087,13 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(result.handoff).toBeNull();
-    expect(result.messages).toEqual([grouped]);
+    expect(result.messages).toEqual([
+      grouped,
+      'Qual modelo te interessou mais?',
+    ]);
     expect(result.violations).toEqual([
       { attempt: 1, codes: ['grouped_models'] },
-      { attempt: 1, codes: ['grouped_models'] },
+      { attempt: 1, codes: ['grouped_models', 'missing_question'] },
     ]);
     expect(provider.requests).toHaveLength(3);
     expect(provider.requests[2]?.messages.at(-1)?.content).toContain(
@@ -3104,7 +3137,10 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(result.handoff).toBeNull();
-    expect(result.messages).toEqual(['Temos o ZTR, o ZTX e o ZWS.']);
+    expect(result.messages).toEqual([
+      'Temos o ZTR, o ZTX e o ZWS.',
+      'Qual modelo te interessou mais?',
+    ]);
   });
 
   it('corrects a v2 plan mismatch only once', async () => {
