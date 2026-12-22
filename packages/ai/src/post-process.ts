@@ -5,6 +5,7 @@ import { mentionedModelIds } from './slots.js';
 export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
+  | 'extra_questions'
   | 'grouped_models'
   | 'redirected_question'
   | 'missing_descriptions'
@@ -275,7 +276,12 @@ export function checkReply(
   if (processed.length > 3) {
     appendViolation(violations, 'too_many_messages');
   }
-  if (processed.filter((message) => hasQuestion(message)).length > 1) {
+  const questionCount = processed.reduce(
+    (count, message) =>
+      count + splitSentences(message).filter(hasQuestion).length,
+    0,
+  );
+  if (questionCount > 1) {
     appendViolation(violations, 'too_many_questions');
   }
 

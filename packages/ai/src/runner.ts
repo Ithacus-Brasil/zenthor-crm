@@ -53,6 +53,7 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'missing_descriptions',
   'missing_question',
   'out_of_stock_offer',
+  'extra_questions',
   'premature_handoff',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
@@ -366,6 +367,28 @@ function lastQuestionSentence(
     }
   }
   return null;
+}
+
+function filterMessagesBySentence(
+  messages: string[],
+  shouldRemoveSentence: (sentence: string) => boolean,
+): { messages: string[]; removed: boolean } {
+  let removed = false;
+  const filteredMessages = messages
+    .map((message) => {
+      const sentences = splitSentences(message);
+      const keptSentences = sentences.filter((sentence) => {
+        if (!shouldRemoveSentence(sentence)) return true;
+        removed = true;
+        return false;
+      });
+      return keptSentences.length === sentences.length
+        ? message
+        : keptSentences.join(' ');
+    })
+    .filter(Boolean);
+
+  return { messages: filteredMessages, removed };
 }
 
 function missingQuestionSlot(
@@ -992,7 +1015,9 @@ export async function runAgentTurn({
     finalDescribedText = describedTextForAttempt;
     const hardViolations = checked.violations.filter(
       (code) =>
-        !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
+        !autoFixedReplyViolations.has(code) &&
+        !softReplyViolations.has(code) &&
+        !(agentVersion === 'v2' && code === 'too_many_questions'),
     );
     const retryViolations = checked.violations.filter(
       (code) => !autoFixedReplyViolations.has(code),
@@ -1052,7 +1077,8 @@ export async function runAgentTurn({
       });
       const corrections: Record<ReplyViolationCode, string> = {
         too_many_messages: 'use no máximo 3 mensagens curtas',
-        too_many_questions: 'só uma mensagem pode ter pergunta',
+        too_many_questions: 'faça uma pergunta só',
+        extra_questions: 'faça uma pergunta só',
         waiting_phrase: 'não use frases de espera',
         price:
           'não informe preço, valor de parcela, número de parcelas nem faixa de valor',
@@ -1258,6 +1284,20 @@ export async function runAgentTurn({
     finalMessages = applyV2Welcome(finalMessages, greeted, config.store.name);
   }
 
+  if (
+    agentVersion === 'v2' &&
+    handoff === null &&
+    finalMessages.length === 0 &&
+    !hasUnsettledSlot
+  ) {
+    handoff = {
+      reason: 'qualified',
+      qualificationComplete: contactQualified,
+      question: null,
+      source: 'forced_qualified',
+    };
+  }
+
   let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
     const closingMessage = handoffClosingMessage(
@@ -1277,7 +1317,33 @@ export async function runAgentTurn({
 
   if (agentVersion === 'v2' && finalState !== null) {
     let clearAskSlotAfterAlign = false;
+    const offerable = offerableInventory(inventory);
+    const recordExtraQuestions = () => {
+      const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+      const lastViolation = violations.at(-1);
+      if (lastViolation?.attempt === attempt) {
+        if (!lastViolation.codes.includes('extra_questions')) {
+          lastViolation.codes.push('extra_questions');
+        }
+      } else {
+        violations.push({ attempt, codes: ['extra_questions'] });
+      }
+    };
     if (handoff === null) {
+      if (offerable.length === 0) {
+        const stockAvailabilityQuestionPattern =
+          /\b(em estoque|dispon[ií]ve(l|is))\b/i;
+        const filtered = filterMessagesBySentence(
+          finalMessages,
+          (sentence) =>
+            hasQuestion(sentence) &&
+            stockAvailabilityQuestionPattern.test(sentence),
+        );
+        if (filtered.removed) {
+          finalMessages = filtered.messages;
+          recordExtraQuestions();
+        }
+      }
       const redirected = redirectQualificationQuestion(
         finalMessages,
         finalPlan,
@@ -1343,7 +1409,6 @@ export async function runAgentTurn({
           violations.push({ attempt, codes: ['redirected_question'] });
         }
       }
-      const offerable = offerableInventory(inventory);
       const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
       const alternative =
         target === null ? null : closestInStockModel(target, offerable);
@@ -1373,7 +1438,6 @@ export async function runAgentTurn({
       }
       const slot = finalState ? missingQuestionSlot(finalState) : null;
       if (
-        (finalMessages.length > 0 || prematureQualified) &&
         !finalMessages.some(hasQuestion) &&
         hasUnsettledSlot &&
         slot !== null &&
@@ -1400,6 +1464,25 @@ export async function runAgentTurn({
           lastViolation.codes.push('missing_question');
         } else {
           violations.push({ attempt, codes: ['missing_question'] });
+        }
+      }
+      const questionCount = finalMessages.reduce(
+        (count, message) =>
+          count + splitSentences(message).filter(hasQuestion).length,
+        0,
+      );
+      if (questionCount > 1) {
+        let questionIndex = 0;
+        const lastQuestionIndex = questionCount - 1;
+        const filtered = filterMessagesBySentence(finalMessages, (sentence) => {
+          if (!hasQuestion(sentence)) return false;
+          const keep = questionIndex === lastQuestionIndex;
+          questionIndex += 1;
+          return !keep;
+        });
+        if (filtered.removed) {
+          finalMessages = filtered.messages;
+          recordExtraQuestions();
         }
       }
     }

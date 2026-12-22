@@ -6,6 +6,7 @@ import {
   hasPriceMention,
   hasQuestion,
   mentionsTransferText,
+  splitSentences,
 } from '../src/post-process.js';
 import { describeModelLine } from '../src/model-description.js';
 import { runAgentTurn } from '../src/runner.js';
@@ -15,6 +16,7 @@ import type {
   ReplySlots,
 } from '../src/config-snapshot.js';
 import type { ToolCall } from '../src/provider.js';
+import type { PreviousTurn } from '../src/state.js';
 import { hasForbiddenPricePhrase } from './forbidden-price-phrases.js';
 import {
   ACTIVE_GUARD_STATE,
@@ -164,6 +166,25 @@ function greetedHistory(message: string): HistoryMessage[] {
     outboundAi('Como posso te ajudar?'),
     inbound(message),
   ];
+}
+
+function qualificationTurn(
+  askSlot: 'name' | 'model' | 'city',
+  createdAt: string,
+): PreviousTurn {
+  return {
+    createdAt,
+    plan: {
+      customer_wants: 'qualificar',
+      open_customer_questions: [],
+      goal_now: 'answer',
+      ask_slot: askSlot,
+      ask_style: 'first',
+      faq_used: null,
+      why: 'Perguntar a próxima informação de qualificação.',
+    },
+    toolCalls: [],
+  };
 }
 
 describe('runAgentTurn', () => {
@@ -2418,6 +2439,53 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(2);
   });
 
+  it('preserves described model line breaks when trimming extra questions', async () => {
+    const inventory = setStock(descriptionInventory(), []);
+    const describedText = inventory.map(describeModelLine).join('\n');
+    const reply =
+      'A qualidade destes modelos é muito boa. Qual te interessou mais? Quer comparar os modelos?';
+    const product = inventory[1]!;
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', {
+          models: inventory.map((item) => item.label),
+        }),
+      ]),
+      v2Response([reply]),
+      v2Response([reply]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: product.productId,
+          label: product.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: [
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+      ],
+    });
+
+    const result = await run;
+    const questions = result.messages.flatMap((message) =>
+      splitSentences(message).filter(hasQuestion),
+    );
+
+    expect(describedText.split('\n')).toHaveLength(3);
+    expect(result.messages[0]).toBe(describedText);
+    expect(result.messages).toContain(
+      'A qualidade destes modelos é muito boa. Quer comparar os modelos?',
+    );
+    expect(questions).toEqual(['Quer comparar os modelos?']);
+  });
+
   it('keeps comparison text when model descriptions only contain stock status', async () => {
     const outOfStock = {
       ...PRODUCT,
@@ -2978,6 +3046,268 @@ describe('runAgentTurn', () => {
     expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
       'out_of_stock_offer',
     );
+  });
+
+  describe('sold-out model qualification turns', () => {
+    const inventory = setStock(descriptionInventory(), []);
+    const ztx = inventory.find((item) => item.label === 'Zenthor ZTX')!;
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
+    const earlierHistory = [
+      inbound('oi'),
+      outboundAi(welcome),
+      inbound('Quanto custa o modelo?'),
+      outboundAi('Como posso te chamar, e qual modelo você viu?'),
+      inbound('Como é cada um deles?'),
+      outboundAi(
+        'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?',
+      ),
+    ];
+    const earlierTurns = [
+      qualificationTurn('model', '2026-12-15T14:58:00.000Z'),
+      qualificationTurn('model', '2026-12-15T14:59:00.000Z'),
+    ];
+    const turn4NameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const turn4Message = `O modelo Zenthor ZTX está esgotado no momento. Posso te mostrar os que temos em estoque? ${turn4NameQuestion}`;
+    const turn4History = [...earlierHistory, inbound('Gostei do ZTX')];
+    const turn5History = [
+      ...turn4History,
+      outboundAi(turn4Message),
+      inbound('Sou de Goiânia sim'),
+    ];
+    const turn5NameQuestion =
+      'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.';
+    const turn6History = [
+      ...turn5History,
+      outboundAi(turn5NameQuestion),
+      inbound('Pedro'),
+    ];
+    const turn5PreviousTurns = [
+      ...earlierTurns,
+      qualificationTurn('name', '2026-12-15T14:59:30.000Z'),
+    ];
+
+    it('keeps the sold-out notice and asks one qualification question', async () => {
+      const updatedContact = makeContact({
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const env = makeEnvironment(inventory, updatedContact);
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [
+          toolCall('send_product_photos', {
+            model: ztx.label,
+            color: 'Vermelha',
+            max: 2,
+          }),
+        ]),
+        v2Response(
+          [turn4Message],
+          { ask_slot: 'name' },
+          { model_interest: ztx.label },
+        ),
+        v2Response(
+          [turn4Message],
+          { ask_slot: 'name' },
+          { model_interest: ztx.label },
+        ),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact: makeContact(),
+        env,
+        history: turn4History,
+        previousTurns: earlierTurns,
+      });
+
+      const result = await run;
+      const questions = result.messages.flatMap((message) =>
+        splitSentences(message).filter(hasQuestion),
+      );
+
+      expect(result.messages.join(' ')).toContain(
+        'O modelo Zenthor ZTX está esgotado no momento.',
+      );
+      expect(result.messages.join(' ')).not.toContain('em estoque');
+      expect(questions).toEqual([turn4NameQuestion]);
+      expect(result.contact.modelInterest).toEqual({
+        productId: ztx.productId,
+        label: ztx.label,
+      });
+      expect(env.updateContact).toHaveBeenCalledWith({
+        modelInterestProductId: ztx.productId,
+      });
+      expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+        'extra_questions',
+      );
+    });
+
+    it('redirects a model question to the rephrased name question after city is saved', async () => {
+      const contact = makeContact({
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const updatedContact = makeContact({
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+        city: 'Goiânia',
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response(
+          ['Algum desses modelos te chamou mais atenção?'],
+          { ask_slot: 'model' },
+          { city: 'Goiânia' },
+        ),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact,
+        env: makeEnvironment(inventory, updatedContact),
+        history: turn5History,
+        previousTurns: turn5PreviousTurns,
+      });
+
+      const result = await run;
+
+      expect(result.contact.city).toBe('Goiânia');
+      expect(result.messages).toEqual([turn5NameQuestion]);
+      expect(result.plan?.ask_slot).toBe('name');
+      expect(result.plan?.ask_style).toBe('rephrase');
+    });
+
+    it('keeps the qualified handoff after the customer provides their name', async () => {
+      const contact = makeContact({
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+        city: 'Goiânia',
+      });
+      const updatedContact = makeContact({
+        name: 'Pedro',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+        city: 'Goiânia',
+      });
+      const provider = new ScriptedLlmProvider([
+        chatResult(null, [
+          toolCall('handoff', {
+            reason: 'qualified',
+            qualification_complete: true,
+            question: null,
+          }),
+        ]),
+        v2Response(
+          [
+            'Obrigado, Pedro. Vou encaminhar seu contato para o vendedor continuar o atendimento.',
+          ],
+          { goal_now: 'handoff' },
+          { name: 'Pedro' },
+        ),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        contact,
+        env: makeEnvironment(inventory, updatedContact),
+        history: turn6History,
+        now: new Date('2026-12-20T15:00:00.000Z'),
+        previousTurns: [
+          ...turn5PreviousTurns,
+          qualificationTurn('name', '2026-12-15T14:59:45.000Z'),
+        ],
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toMatchObject({
+        reason: 'qualified',
+        qualificationComplete: true,
+      });
+      expect(result.qualificationComplete).toBe(true);
+      expect(result.messages).toContain(
+        'Nosso time te chama assim que a loja abrir.',
+      );
+    });
+
+    it('forces a qualified handoff when all slots are known and the reply is empty', async () => {
+      const contact = makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response([], { goal_now: 'show' }),
+        v2Response([], { goal_now: 'show' }),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        now: new Date('2026-12-20T15:00:00.000Z'),
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toEqual({
+        reason: 'qualified',
+        qualificationComplete: true,
+        question: null,
+        source: 'forced_qualified',
+      });
+      expect(result.messages).toContain(
+        'Nosso time te chama assim que a loja abrir.',
+      );
+    });
+
+    it('asks the city instead of handing off when an empty reply has an askable slot', async () => {
+      const contact = makeContact({
+        name: 'Pedro',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response([], { goal_now: 'show' }),
+        v2Response([], { goal_now: 'show' }),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        history: [inbound('Gostei do ZTX')],
+      });
+
+      const result = await run;
+
+      expect(result.handoff).toBeNull();
+      expect(result.messages).toEqual([
+        'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.',
+      ]);
+      expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+        'missing_question',
+      );
+    });
+
+    it('keeps only the last question sentence', async () => {
+      const messages = ['A loja abre hoje? Quer que eu confira?'];
+      const contact = makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: { productId: ztx.productId, label: ztx.label },
+      });
+      const provider = new ScriptedLlmProvider([
+        v2Response(messages),
+        v2Response(messages),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        config: makeConfig({ handoff_on_qualified: false }),
+        contact,
+        history: [
+          outboundAi(
+            `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+          ),
+        ],
+      });
+
+      const result = await run;
+
+      expect(result.messages).toEqual(['Quer que eu confira?']);
+      expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+        'extra_questions',
+      );
+    });
   });
 
   it('keeps speed comparisons that already name the compared models', async () => {
@@ -3680,7 +4010,8 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([]);
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual(['Qual modelo te interessou mais?']);
     expect(provider.requests).toHaveLength(2);
   });
 

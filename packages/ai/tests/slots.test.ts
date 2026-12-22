@@ -33,6 +33,23 @@ describe('applySlots', () => {
     ).toEqual({});
   });
 
+  it('stores a customer-selected model when it is out of stock', () => {
+    const outOfStock = {
+      ...PRODUCT,
+      productId: 'product-ztx',
+      label: 'Zenthor ZTX',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+
+    expect(
+      applySlots(slots({ model_interest: 'Zenthor ZTX' }), {
+        contact: EMPTY_CONTACT,
+        inventory: [outOfStock],
+        customerTexts: ['Gostei do ZTX'],
+      }),
+    ).toEqual({ modelInterestProductId: 'product-ztx' });
+  });
+
   it('unions and deduplicates valid payment interests, dropping invalid values', () => {
     const raw = slots({
       payment_interest: [
