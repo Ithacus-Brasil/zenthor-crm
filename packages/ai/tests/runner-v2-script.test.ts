@@ -686,6 +686,40 @@ describe('v2 approved script', () => {
     });
   });
 
+  it('recovers a model mentioned outside a negation and forces its price handoff', async () => {
+    const contactAfterRecovery = makeContact({
+      name: 'Ana',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const env = makeEnvironment([PRODUCT], contactAfterRecovery);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendo, você quer saber o preço.']),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      contact: makeContact({ name: 'Ana' }),
+      history: [
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Não quero financiamento, quanto custa a ZTX?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({
+      modelInterestProductId: PRODUCT.productId,
+    });
+    expect(result.contact.modelInterest).toEqual({
+      productId: PRODUCT.productId,
+      label: PRODUCT.label,
+    });
+    expect(result.handoff).toMatchObject({ reason: 'price_question' });
+  });
+
   it('carries a first-turn price question through the name reply', async () => {
     const contactAfterName = makeContact({ name: 'Marcos' });
     const env = makeEnvironment([PRODUCT], contactAfterName);

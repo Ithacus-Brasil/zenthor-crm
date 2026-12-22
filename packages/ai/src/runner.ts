@@ -84,7 +84,7 @@ const lineupExclusionPattern =
   /\b(abre|abrem|aberto|aberta|horario|endereco|onde fica|visitar|visita|conhecer a loja)\b/u;
 const lineupPermissionPattern = /posso te mandar os nossos modelos\?$/iu;
 const negatedModelMentionPattern =
-  /\bnao (quero|gostei|gosto|curti|curto|vou querer|me interess\w*)\b/u;
+  /\bnao (quero|gostei|gosto|curti|curto|vou querer|me interess\w*)\b/gu;
 
 type VisitReplyKind = 'affirmative' | 'negative';
 
@@ -409,6 +409,40 @@ function firstCustomerText(history: HistoryMessage[]): string | null {
   return null;
 }
 
+function mentionedModelIdsOutsideNegation(
+  texts: string[],
+  inventory: InventoryItem[],
+): Set<string> {
+  const mentioned = mentionedModelIds(texts, inventory);
+  for (const text of texts) {
+    const normalized = normalizeSearchText(text);
+    for (const negation of normalized.matchAll(negatedModelMentionPattern)) {
+      if (negation.index === undefined) continue;
+      const followingText = normalized.slice(
+        negation.index + negation[0].length,
+      );
+      const followingWords = [...followingText.matchAll(/[\p{L}\d]+/gu)].slice(
+        0,
+        3,
+      );
+      const lastFollowingWord = followingWords[followingWords.length - 1];
+      if (lastFollowingWord?.index === undefined) continue;
+
+      const negatedModels = mentionedModelIds(
+        [
+          followingText.slice(
+            0,
+            lastFollowingWord.index + lastFollowingWord[0].length,
+          ),
+        ],
+        inventory,
+      );
+      for (const productId of negatedModels) mentioned.delete(productId);
+    }
+  }
+  return mentioned;
+}
+
 function mostRecentSingleModelMention(
   history: HistoryMessage[],
   inventory: InventoryItem[],
@@ -418,10 +452,7 @@ function mostRecentSingleModelMention(
     const texts = [message.body, message.caption, message.transcript].filter(
       (text): text is string => text !== null,
     );
-    if (negatedModelMentionPattern.test(normalizeSearchText(texts.join(' ')))) {
-      continue;
-    }
-    const mentioned = mentionedModelIds(texts, inventory);
+    const mentioned = mentionedModelIdsOutsideNegation(texts, inventory);
     if (mentioned.size !== 1) continue;
 
     const productId = mentioned.values().next().value;
