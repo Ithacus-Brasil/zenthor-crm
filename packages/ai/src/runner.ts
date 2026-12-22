@@ -1205,6 +1205,7 @@ export async function runAgentTurn({
     finalState !== null &&
     finalState.modelsShown.length === 0 &&
     visitReplyKind === null &&
+    !isDisqualifyingReason(handoff?.reason) &&
     !lineupExclusionPattern.test(lineupTriggerText) &&
     !cityWasSetOutsideVisitCities &&
     (lineupTriggerPattern.test(lineupTriggerText) ||
@@ -1268,6 +1269,7 @@ export async function runAgentTurn({
     error === null &&
     !firstReplyNameCase &&
     visitReplyKind === null &&
+    !isDisqualifyingReason(handoff?.reason) &&
     chosenModel !== null &&
     chosenModel.productId !== modelAtTurnStart &&
     !chosenModelWasShown &&

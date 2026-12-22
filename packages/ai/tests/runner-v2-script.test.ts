@@ -796,6 +796,62 @@ describe('v2 approved script', () => {
     expect(result.handoff).toBeNull();
   });
 
+  it('does not send a lineup after a disqualifying financing handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'financing',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Entendi.']),
+    ]);
+    const env = makeEnvironment([PRODUCT], makeContact({ name: 'Rafael' }));
+    const { run } = turn(provider, {
+      env,
+      contact: makeContact({ name: 'Rafael' }),
+      history: greetedHistory('Só compro se for financiado'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({ reason: 'financing' });
+    expect(env.recordLineup).not.toHaveBeenCalled();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('does not send a chosen-model photo after a disqualifying financing handoff', async () => {
+    const updatedContact = makeContact({
+      name: 'Ana',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'financing',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Entendi.'], { model_interest: PRODUCT.label }),
+    ]);
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      env,
+      history: greetedHistory('Quero a ZTX, mas só compro se for financiado.'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({ reason: 'financing' });
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
   it('excludes charge-cost questions from price handoffs', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
