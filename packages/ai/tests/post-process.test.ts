@@ -374,7 +374,15 @@ describe('checkReply', () => {
       ),
     ).toBe(true);
     expect(
+      mentionsTransferText(
+        'Estou agora encaminhando seu interesse para o nosso time de vendas.',
+      ),
+    ).toBe(true);
+    expect(
       mentionsTransferText('Vou passar suas informações pro vendedor.'),
+    ).toBe(true);
+    expect(
+      mentionsTransferText('Vou já passar você pro vendedor.'),
     ).toBe(true);
     expect(mentionsTransferText('Posso passar seu contato pro vendedor?')).toBe(
       false,

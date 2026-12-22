@@ -67,8 +67,8 @@ const waitingPhrasePattern =
 const transferPatterns = [
   /\b(vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?(passar|transferir|encaminhar)\s+(você\s+|voce\s+|o senhor\s+|a senhora\s+|a conversa\s+|seu contato\s+|seu atendimento\s+|o seu contato\s+|o seu atendimento\s+)?(para|pro|pra)\s+(o\s+|a\s+|um\s+|uma\s+|nosso\s+|nossa\s+)?(vendedor|vendedora|consultor|consultora|atendente|equipe|time|especialista|setor de vendas|vendas)\b/i,
   /\b(um|uma|o|a|nosso|nossa)\s+(vendedor|vendedora|consultor|consultora|atendente|especialista)\s+(já\s+|ja\s+)?(vai|irá|ira)\s+(te\s+|lhe\s+)?(chamar|atender|falar|entrar em contato|continuar|assumir)\b/i,
-  /\b(estou|vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?(j[aá]\s+)?(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
-  /\b(estou|vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?(j[aá]\s+)?(passar|transferir|encaminhar|passando|transferindo|encaminhando)\b[^.!?]{0,80}\b(para|pro|pra)\s+(o\s+nosso\s+|a\s+nossa\s+|o\s+|a\s+|um\s+|uma\s+|nosso\s+|nossa\s+)?(vendedor|vendedora|consultor|consultora|atendente|equipe|time|especialista|setor de vendas|vendas)\b/i,
+  /\b(estou|vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?((j[aá]|agora|tamb[eé]m|mesmo)\s+){0,2}(passar|transferir|encaminhar)\s+(você|voce|seu contato|a conversa|seu atendimento)\s+(para|pro|pra)\b/i,
+  /\b(estou|vou|vamos|irei|iremos)\s+(te\s+|lhe\s+)?((j[aá]|agora|tamb[eé]m|mesmo)\s+){0,2}(passar|transferir|encaminhar|passando|transferindo|encaminhando)\b[^.!?]{0,80}\b(para|pro|pra)\s+(o\s+nosso\s+|a\s+nossa\s+|o\s+|a\s+|um\s+|uma\s+|nosso\s+|nossa\s+)?(vendedor|vendedora|consultor|consultora|atendente|equipe|time|especialista|setor de vendas|vendas)\b/i,
 ];
 const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
 const leadingGreetingPattern =
