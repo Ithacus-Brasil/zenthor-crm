@@ -114,6 +114,7 @@ function customerAskedPrice(texts: string[]): boolean {
 }
 
 function affirmativeReply(texts: string[]): boolean {
+  if (texts.some((text) => text.includes('?'))) return false;
   return affirmativeReplyPattern.test(normalizeSearchText(texts.join(' ')));
 }
 
@@ -125,6 +126,7 @@ function visitReplyForTurn(
   lastAiMessage: string | null,
   customerTexts: string[],
 ): VisitReplyKind | null {
+  if (customerTexts.some((text) => text.includes('?'))) return null;
   if (
     lastAiMessage === null ||
     !/gostaria de marcar uma visita\?$/iu.test(lastAiMessage.trim())
@@ -133,7 +135,7 @@ function visitReplyForTurn(
   }
 
   const normalizedText = normalizeSearchText(customerTexts.join(' '));
-  if (affirmativeReplyPattern.test(normalizedText)) return 'affirmative';
+  if (affirmativeReply(customerTexts)) return 'affirmative';
   if (negativeReplyPattern.test(normalizedText)) return 'negative';
   return null;
 }

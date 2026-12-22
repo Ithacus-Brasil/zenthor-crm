@@ -894,7 +894,7 @@ describe('v2 approved script', () => {
     );
   });
 
-  it('handles a negative visit reply without a handoff even when price is asked', async () => {
+  it('routes a question after a visit offer through the normal price handoff', async () => {
     const contact = makeContact({
       name: 'Ana',
       modelInterest: {
@@ -903,20 +903,7 @@ describe('v2 approved script', () => {
       },
     });
     const provider = new ScriptedLlmProvider([
-      chatResult(null, [
-        toolCall('send_lineup', {}),
-        toolCall('send_product_photos', {
-          model: PRODUCT.label,
-          color: null,
-          max: 1,
-        }),
-        toolCall('handoff', {
-          reason: 'qualified',
-          qualification_complete: true,
-          question: null,
-        }),
-      ]),
-      v2Response(['Vou te passar para um vendedor.']),
+      v2Response(['Vou confirmar o valor da ZTX.']),
     ]);
     const { env, run } = turn(provider, {
       contact,
@@ -930,24 +917,54 @@ describe('v2 approved script', () => {
     const result = await run;
 
     expect(result.error).toBeNull();
-    expect(result.handoff).toBeNull();
+    expect(result.handoff).toMatchObject({
+      reason: 'price_question',
+      source: 'forced_price',
+    });
     expect(result.messages).toEqual([
-      'Sem problema! Pode vir quando quiser, dentro do nosso horário.',
-      'E você é de qual cidade?',
+      'Vou confirmar o valor da ZTX.',
+      'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?',
     ]);
     expect(env.sendProductPhotos).not.toHaveBeenCalled();
-    expect(result.toolCalls).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'send_lineup',
-          result: { error: 'not_now' },
-        }),
-        expect.objectContaining({
-          name: 'send_product_photos',
-          result: { error: 'not_now' },
-        }),
-      ]),
-    );
+  });
+
+  it('does not treat a location question as an affirmative visit reply', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Claro, posso te mandar a localização.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      history: [
+        outboundAi('Gostaria de marcar uma visita?'),
+        inbound('Pode me mandar a localização?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toContain('Claro, posso te mandar a localização.');
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a location question as permission to send the lineup', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['A loja fica na Rua das Scooters, 10.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      history: [
+        outboundAi('Posso te mandar os nossos modelos?'),
+        inbound('Pode me mandar a localização?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toContain('A loja fica na Rua das Scooters, 10.');
+    expect(result.handoff).toBeNull();
+    expect(env.recordLineup).not.toHaveBeenCalled();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
   });
 
   it('offers the lineup after a negative visit reply when the model is unknown', async () => {
