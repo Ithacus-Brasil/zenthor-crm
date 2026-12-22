@@ -388,6 +388,49 @@ describe('checkReply', () => {
       mentionsTransferText('Vou passar suas informações pro vendedor.'),
     ).toBe(true);
     expect(mentionsTransferText('Vou já passar você pro vendedor.')).toBe(true);
+    expect(
+      mentionsTransferText(
+        'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.',
+      ),
+    ).toBe(true);
+    expect(
+      mentionsTransferText(
+        'Vou encaminhar seu interesse no Zenthor ZTX para um de nossos vendedores.',
+      ),
+    ).toBe(true);
+    expect(
+      mentionsTransferText('Vou passar seu contato para nossos vendedores.'),
+    ).toBe(true);
+    expect(
+      mentionsTransferText(
+        'Vou encaminhar seu interesse para nossa equipe de vendas.',
+      ),
+    ).toBe(true);
+    expect(
+      mentionsTransferText(
+        'Vou passar seu contato para um dos nossos vendedores.',
+      ),
+    ).toBe(true);
+    expect(
+      mentionsTransferText('Vou encaminhar você para um vendedor da equipe.'),
+    ).toBe(true);
+    expect(mentionsTransferText('Um de nossos vendedores vai te chamar.')).toBe(
+      true,
+    );
+    expect(mentionsTransferText('Um dos vendedores vai te chamar.')).toBe(true);
+    expect(mentionsTransferText('Uma das consultoras vai te atender.')).toBe(
+      true,
+    );
+    expect(
+      mentionsTransferText(
+        'Posso passar seu contato para um de nossos vendedores?',
+      ),
+    ).toBe(false);
+    expect(
+      mentionsTransferText(
+        'Quer que eu encaminhe seu interesse para nossa equipe de vendas?',
+      ),
+    ).toBe(false);
     expect(mentionsTransferText('Posso passar seu contato pro vendedor?')).toBe(
       false,
     );
@@ -411,6 +454,11 @@ describe('checkReply', () => {
     ).toBe(false);
     expect(
       mentionsTransferText('O vendedor passa as condições de pagamento.'),
+    ).toBe(false);
+    expect(
+      mentionsTransferText(
+        'Nossos vendedores passam as condições de pagamento.',
+      ),
     ).toBe(false);
   });
 });

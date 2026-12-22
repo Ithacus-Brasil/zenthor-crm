@@ -64,6 +64,23 @@ const modelOrUsageQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
 const modelQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
+const personRequestPattern =
+  /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me (passar|transferir|encaminhar)|me (passa|transfere|encaminha)|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function customerAskedForPerson(texts: string[]): boolean {
+  return texts.some((text) =>
+    personRequestPattern.test(normalizeSearchText(text)),
+  );
+}
 
 export type RecordedToolCall = {
   name: string;
@@ -1197,12 +1214,7 @@ export async function runAgentTurn({
     !contactQualified &&
     hasUnsettledSlot;
   const qualificationComplete = error === null && contactQualified;
-
-  if (prematureQualified) {
-    handoff = null;
-    if (finalPlan?.goal_now === 'handoff') {
-      finalPlan = { ...finalPlan, goal_now: 'qualify' };
-    }
+  const recordPrematureHandoffViolation = () => {
     const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
     const lastViolation = violations.at(-1);
     if (lastViolation?.attempt === attempt) {
@@ -1212,7 +1224,26 @@ export async function runAgentTurn({
     } else {
       violations.push({ attempt, codes: ['premature_handoff'] });
     }
+  };
+
+  if (prematureQualified) {
+    handoff = null;
+    if (finalPlan?.goal_now === 'handoff') {
+      finalPlan = { ...finalPlan, goal_now: 'qualify' };
+    }
+    recordPrematureHandoffViolation();
   }
+
+  const prematureTransferText =
+    agentVersion === 'v2' &&
+    !prematureQualified &&
+    !priceFallbackMessage &&
+    !invalidReplyFallback &&
+    finalCheck?.mentionsTransfer === true &&
+    handoff === null &&
+    hasUnsettledSlot &&
+    !customerAskedForPerson(turnCustomerTexts);
+  if (prematureTransferText) recordPrematureHandoffViolation();
 
   if (priceFallbackMessage) {
     handoff = null;
@@ -1223,7 +1254,11 @@ export async function runAgentTurn({
       question: null,
       source: 'forced_invalid_reply',
     };
-  } else if (!prematureQualified && finalCheck?.mentionsTransfer) {
+  } else if (
+    !prematureQualified &&
+    !prematureTransferText &&
+    finalCheck?.mentionsTransfer
+  ) {
     if (!handoff) {
       handoff = {
         reason: 'other',
