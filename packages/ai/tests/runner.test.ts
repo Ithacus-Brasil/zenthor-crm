@@ -1583,6 +1583,42 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('drops an ignored name combined only with a usage question', async () => {
+    const reply = 'Como posso te chamar e pra que você vai usar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({ city: 'Goiânia' }),
+      history: greetedHistory('Quanto custa?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([]);
+    expect(result.plan?.ask_slot).toBeNull();
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
   it('uses the updated contact when aligning the qualification question', async () => {
     const cityQuestion = 'Você é de Goiânia?';
     const updatedContact = makeContact({

@@ -58,6 +58,8 @@ const explicitCityQuestionPattern =
   /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
 const modelOrUsageQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
+const modelQuestionPattern =
+  /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
 
 export type RecordedToolCall = {
   name: string;
@@ -415,11 +417,17 @@ function redirectQualificationQuestion(
       : null;
   const ignoredQuestion =
     questionSlot !== null && state[questionSlot].ignoredLastTurn;
+  const dropIgnoredNameUsageQuestion =
+    ignoredQuestion &&
+    questionSlot === 'name' &&
+    slot === 'model' &&
+    modelOrUsageQuestionPattern.test(sentence) &&
+    !modelQuestionPattern.test(sentence);
   let redirectSlot: 'name' | 'city' | null = null;
   let clearAskSlot = false;
 
   if (ignoredQuestion) {
-    if (slot === 'model' && modelOrUsageQuestionPattern.test(sentence)) {
+    if (slot === 'model' && modelQuestionPattern.test(sentence)) {
       return null;
     }
     if ((slot === 'name' || slot === 'city') && slot !== questionSlot) {
@@ -447,7 +455,13 @@ function redirectQualificationQuestion(
   } else {
     updatedMessages.splice(messageIndex, 1);
   }
-  if (redirectSlot === null && updatedMessages.length === 0) return null;
+  if (
+    redirectSlot === null &&
+    updatedMessages.length === 0 &&
+    !dropIgnoredNameUsageQuestion
+  ) {
+    return null;
+  }
 
   if (redirectSlot !== null) {
     const redirectedQuestion =
