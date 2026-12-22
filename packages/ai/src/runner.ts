@@ -591,6 +591,55 @@ function redirectQualificationQuestion(
   return { messages: updatedMessages, slot: redirectSlot, clearAskSlot };
 }
 
+function replaceRepeatedQualificationQuestion(
+  messages: readonly string[],
+  history: readonly HistoryMessage[],
+  plan: AgentPlan | null,
+  state: ConversationState,
+  contact: ContactSnapshot,
+): {
+  messages: string[];
+  slot: NonNullable<ConversationState['nextAskSlot']>;
+} | null {
+  const question = lastQuestionSentence(messages);
+  if (question === null) return null;
+
+  const slot = nameQuestionPattern.test(question.sentence)
+    ? 'name'
+    : goianiaQuestionPattern.test(question.sentence) ||
+        explicitCityQuestionPattern.test(question.sentence)
+      ? 'city'
+      : plan?.ask_slot === 'model'
+        ? 'model'
+        : null;
+  if (slot === null) return null;
+
+  const normalizedQuestion = normalizeQuestion(question.sentence);
+  const wasAskedBefore = history.some(
+    ({ direction, body }) =>
+      direction === 'out' &&
+      body !== null &&
+      splitSentences(body).some(
+        (sentence) =>
+          sentence.includes('?') &&
+          normalizeQuestion(sentence) === normalizedQuestion,
+      ),
+  );
+  if (!wasAskedBefore) return null;
+
+  const replacement = qualificationQuestion(slot, state, contact);
+  if (normalizeQuestion(replacement) === normalizedQuestion) return null;
+
+  const updatedMessages = [...messages];
+  const remainingBeforeQuestion = question.sentences
+    .slice(0, question.sentenceIndex)
+    .join(' ');
+  updatedMessages[question.messageIndex] = remainingBeforeQuestion
+    ? `${remainingBeforeQuestion} ${replacement}`
+    : replacement;
+  return { messages: updatedMessages, slot };
+}
+
 function applyModelDescriptions(
   messages: string[],
   inventory: InventoryItem[],
@@ -1220,6 +1269,36 @@ export async function runAgentTurn({
             attempt,
             codes: ['redirected_question'],
           });
+        }
+      }
+      const repeatedQuestion = replaceRepeatedQualificationQuestion(
+        finalMessages,
+        history,
+        finalPlan,
+        finalState,
+        contact,
+      );
+      if (repeatedQuestion !== null) {
+        finalMessages = repeatedQuestion.messages;
+        clearAskSlotAfterAlign = false;
+        if (finalPlan !== null) {
+          finalPlan = {
+            ...finalPlan,
+            ask_slot: repeatedQuestion.slot,
+            ask_style:
+              finalState[repeatedQuestion.slot].asked === 0
+                ? 'first'
+                : 'rephrase',
+          };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          if (!lastViolation.codes.includes('redirected_question')) {
+            lastViolation.codes.push('redirected_question');
+          }
+        } else {
+          violations.push({ attempt, codes: ['redirected_question'] });
         }
       }
       const offerable = offerableInventory(inventory);

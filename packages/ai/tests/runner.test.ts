@@ -1811,6 +1811,64 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('rephrases a repeated name question from outbound history', async () => {
+    const firstNameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([firstNameQuestion], { ask_slot: 'name' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [outboundAi(firstNameQuestion), inbound('E qual é a garantia?')],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:58:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Perguntar o nome.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'responder à garantia',
+            open_customer_questions: [],
+            goal_now: 'answer',
+            ask_slot: null,
+            ask_style: null,
+            faq_used: null,
+            why: 'Responder à dúvida.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.',
+    ]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.plan?.ask_style).toBe('rephrase');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
   it('does not append a qualification question during handoff', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
