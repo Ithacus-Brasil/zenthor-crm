@@ -108,6 +108,9 @@ export function createLiveEnvironment({
       const { rows: media } = await pool.query<ProductMediaRow>(
         `select media.id
          from public.product_media as media
+         left join public.product_variants as variant
+           on variant.id = media.variant_id
+          and variant.product_id = media.product_id
          where media.product_id = $1
            and media.kind = 'image'::public.media_kind
            and (
@@ -117,6 +120,10 @@ export function createLiveEnvironment({
            )
          order by
            case when media.variant_id = $2::uuid then 0 else 1 end,
+           case
+             when media.variant_id is null or variant.quantity > 0 then 0
+             else 1
+           end,
            media.position,
            media.id
          limit $3`,
