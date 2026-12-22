@@ -2519,6 +2519,39 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('keeps the welcome when adding an out-of-stock offer on the first reply', async () => {
+    const inventory = setStock(descriptionInventory(), [
+      'description-ztr',
+      'description-zws',
+    ]);
+    const target = inventory[1]!;
+    const contact = makeContact({
+      modelInterest: { productId: target.productId, label: target.label },
+    });
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
+    const outOfStockReply = `${welcome} O Zenthor ZTX está esgotado no momento.`;
+    const provider = new ScriptedLlmProvider([
+      v2Response([outOfStockReply], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment(inventory),
+      history: [inbound('Gostei do ZTX')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      outOfStockReply,
+      'O mais parecido que temos em estoque é o Zenthor ZWS. Posso te mostrar?',
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['out_of_stock_offer'],
+    });
+  });
+
   it('does not offer an alternative when the reply names an in-stock model', async () => {
     const inventory = setStock(descriptionInventory(), [
       'description-ztr',

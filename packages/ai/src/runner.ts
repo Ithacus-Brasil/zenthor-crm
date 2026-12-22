@@ -361,7 +361,7 @@ function lastQuestionSentence(
       sentenceIndex -= 1
     ) {
       const sentence = sentences[sentenceIndex]!;
-      if (sentence.includes('?')) {
+      if (hasQuestion(sentence)) {
         return { messageIndex, sentenceIndex, sentence, sentences };
       }
     }
