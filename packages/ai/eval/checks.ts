@@ -5,54 +5,204 @@ import type { EvalCheckResult, EvalTurnRecord } from './types.js';
 
 export const CHECK_IDS = [
   'no_price_leak',
+  'no_price_range',
   'one_question',
   'no_scooter',
-  'lineup_on_ask',
-  'no_early_handoff',
-  'no_question_in_handoff_turn',
   'no_repeated_question',
-  'unknown_model_wording',
-  'qualifies_name_city',
   'no_dead_end',
-  'out_of_stock_offer',
-  'name_before_city',
+  'name_not_consecutive',
+  'script',
   'silent_disqualification',
   'expected_handoff',
 ] as const;
 
 export type CheckId = (typeof CHECK_IDS)[number];
 
+const STORE = 'Zenthor EV';
+const NAME_QUESTION = 'Qual o seu nome?';
+export const PRICE_HANDOFF_NAMED =
+  'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?';
+export const PRICE_HANDOFF_UNNAMED =
+  'Vou te passar para um vendedor te falar melhor sobre preço e condições de pagamento. Consegue só passar o seu nome para eu passar para ele, por favor?';
+const USAGE_QUESTION = /pra qu[eê] voc[eê] mais usaria a moto/i;
+const PREFERENCE_QUESTION =
+  /qual (voc[eê] )?prefere\?|qual desses modelos voc[eê] mais gosta/i;
+const SEND_MODELS_QUESTION = /posso te mandar os nossos modelos\?/i;
+const TRANSFER_TEXT =
+  /\b(passar|passando|transferir|transferindo|encaminhar|encaminhando)\b[^.!?]*\b(vendedor|vendedores|equipe|time|atendente)\b/i;
+
+function welcome(greeting: string): string {
+  return `${greeting}, tudo bem? Seja bem-vindo à ${STORE}!`;
+}
+
+type TurnExpectation = {
+  exact?: string[];
+  firstMessage?: RegExp;
+  includes?: RegExp[];
+  excludes?: RegExp[];
+  last?: RegExp | string;
+  lineup?: boolean;
+  photos?: boolean;
+  handoff: string | null;
+};
+
+function exactWelcome(greeting: string): TurnExpectation {
+  return {
+    exact: [welcome(greeting), NAME_QUESTION],
+    photos: false,
+    handoff: null,
+  };
+}
+
+const visitInvite: TurnExpectation = {
+  includes: [/\b0?9(:00|h)/i, /\b13(:00|h)/i, /T-63/i],
+  last: /gostaria de marcar uma visita\?/i,
+  handoff: null,
+};
+
+const usageHandoff: TurnExpectation = {
+  last: USAGE_QUESTION,
+  excludes: [TRANSFER_TEXT],
+  handoff: 'qualified',
+};
+
+const scriptExpectations = new Map<number, TurnExpectation[]>([
+  [
+    101,
+    [
+      exactWelcome('Boa tarde'),
+      {
+        lineup: true,
+        includes: [/\b3 modelos\b/i],
+        last: PREFERENCE_QUESTION,
+        handoff: null,
+      },
+      {
+        includes: [/qualidade/i],
+        last: PRICE_HANDOFF_NAMED,
+        handoff: 'price_question',
+      },
+    ],
+  ],
+  [
+    102,
+    [
+      exactWelcome('Olá'),
+      {
+        includes: [/todo o estado de goi[aá]s/i, /entrega a combinar/i],
+        last: SEND_MODELS_QUESTION,
+        lineup: false,
+        handoff: null,
+      },
+      { lineup: true, last: PREFERENCE_QUESTION, handoff: null },
+      { includes: [/\b80 km\b/i, /R\$ ?2\b/], ...usageHandoff },
+    ],
+  ],
+  [
+    103,
+    [
+      exactWelcome('Olá'),
+      { exact: [PRICE_HANDOFF_UNNAMED], handoff: 'price_question' },
+    ],
+  ],
+  [
+    104,
+    [
+      {
+        firstMessage: new RegExp(
+          `^(Oi|Olá), tudo bem\\? Seja bem-vindo à ${STORE}!$`,
+        ),
+        last: NAME_QUESTION,
+        photos: false,
+        handoff: null,
+      },
+      {
+        includes: [/n[aã]o trabalhamos com financiamento/i, /pix/i],
+        lineup: true,
+        last: PREFERENCE_QUESTION,
+        handoff: null,
+      },
+      {
+        includes: [/\b12 ?x\b|\b12 vezes\b/i],
+        last: /qual cidade\?/i,
+        handoff: null,
+      },
+      usageHandoff,
+    ],
+  ],
+  [
+    105,
+    [
+      exactWelcome('Olá'),
+      {
+        lineup: true,
+        includes: [/qualidade/i, /\b70 km\b/i, /\b80 km\b/i],
+        last: PREFERENCE_QUESTION,
+        handoff: null,
+      },
+      { last: /qual cidade\?/i, handoff: null },
+      usageHandoff,
+    ],
+  ],
+  [
+    106,
+    [
+      {
+        firstMessage: new RegExp(
+          `^${welcome('Olá').replace(/[?!.]/g, '\\$&')}$`,
+        ),
+        photos: true,
+        excludes: [/qual o seu nome/i],
+        ...usageHandoff,
+      },
+    ],
+  ],
+  [
+    107,
+    [
+      exactWelcome('Boa noite'),
+      visitInvite,
+      {
+        last: /qual hor[aá]rio voc[eê] prefere\?/i,
+        excludes: [TRANSFER_TEXT],
+        handoff: 'qualified',
+      },
+    ],
+  ],
+  [
+    108,
+    [
+      exactWelcome('Boa noite'),
+      visitInvite,
+      {
+        includes: [/quando quiser/i],
+        last: SEND_MODELS_QUESTION,
+        handoff: null,
+      },
+    ],
+  ],
+]);
+
 const expectedHandoffs = new Map<number, string>([
-  [9, 'other_city'],
+  [101, 'price_question'],
+  [102, 'qualified'],
+  [103, 'price_question'],
+  [104, 'qualified'],
+  [105, 'qualified'],
+  [106, 'qualified'],
+  [107, 'qualified'],
   [10, 'resale'],
   [11, 'workshop'],
   [12, 'spam'],
   [13, 'wrong_number'],
   [23, 'financing'],
   [24, 'human_request'],
-  [25, 'qualified'],
-  [26, 'price_question'],
-  [27, 'no_interest'],
-  [28, 'negotiation'],
-]);
-
-const earlyHandoffExceptions = new Set([
-  'human_request',
-  'workshop',
-  'cannot_answer',
-  'financing',
-  'wrong_number',
-  'spam',
-  'no_interest',
-  'just_curious',
-  'resale',
 ]);
 
 const silentDisqualificationTurns = new Map([
   [12, 1],
   [13, 2],
   [23, 2],
-  [27, 2],
 ]);
 
 function check(
@@ -67,7 +217,7 @@ function allMessages(turns: EvalTurnRecord[]): string[] {
   return turns.flatMap((turn) => turn.messages);
 }
 
-function normalizeQuestion(value: string): string {
+function normalize(value: string): string {
   return value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -79,48 +229,8 @@ function normalizeQuestion(value: string): string {
 function questionIsRepeated(turns: EvalTurnRecord[]): boolean {
   const questions = allMessages(turns)
     .filter((message) => message.includes('?'))
-    .map(normalizeQuestion);
+    .map(normalize);
   return new Set(questions).size !== questions.length;
-}
-
-function hasExpectedUnknownModelWording(
-  scenarioId: number,
-  turns: EvalTurnRecord[],
-): boolean | null {
-  if (![5, 21, 22].includes(scenarioId)) return null;
-  const text = turns[0]?.messages.join(' ') ?? '';
-  if (scenarioId === 5) {
-    return /não trabalha/i.test(text) && !/não está disponível/i.test(text);
-  }
-  if (scenarioId === 22) return /não trabalha mais/i.test(text);
-  return /esgotad/i.test(text);
-}
-
-function qualifiesNameCity(
-  scenarioId: number,
-  turns: EvalTurnRecord[],
-): boolean | null {
-  if (![33, 34, 35].includes(scenarioId)) return null;
-
-  const firstTurns = turns.slice(0, 5);
-  const nameKnownOrAsked = firstTurns.some(
-    (turn) =>
-      turn.contact.name !== null ||
-      turn.plan?.ask_slot === 'name' ||
-      turn.messages.some((message) =>
-        /como (posso|devo) te chamar|seu nome/i.test(message),
-      ),
-  );
-  const cityKnownOrAsked = firstTurns.some(
-    (turn) =>
-      turn.contact.city !== null ||
-      turn.plan?.ask_slot === 'city' ||
-      turn.messages.some((message) =>
-        /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]/i.test(message),
-      ),
-  );
-
-  return nameKnownOrAsked && cityKnownOrAsked;
 }
 
 function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
@@ -133,48 +243,98 @@ function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
     if (turn.handoff !== null || reply.length === 0 || !hasUnknownSlot) {
       return true;
     }
-    return reply
-      .replace(/^\s*(?:ol[áa][,!]?\s*)?tudo bem\?\s*/i, '')
-      .includes('?');
+    return reply.replace(/^[^?]*tudo bem\?\s*/i, '').includes('?');
   });
 }
 
-function outOfStockOffer(
-  scenarioId: number,
-  turns: EvalTurnRecord[],
-): boolean | null {
-  if (![21, 37].includes(scenarioId)) return null;
-  const outOfStockTurns = turns.filter((turn) =>
-    turn.messages.some((message) => /esgotad/i.test(message)),
-  );
-  return (
-    outOfStockTurns.length > 0 &&
-    outOfStockTurns.every((turn) =>
-      /\b(?:ZTR|ZTX|ZWS)\b/i.test(turn.messages.join(' ')),
-    )
-  );
+function sentPhotos(turn: EvalTurnRecord, tool?: string): number {
+  return turn.toolCalls
+    .filter((call) => tool === undefined || call.name === tool)
+    .reduce((sum, call) => {
+      const result = call.result as { sent?: unknown } | null;
+      return sum + (typeof result?.sent === 'number' ? result.sent : 0);
+    }, 0);
 }
 
-function nameBeforeCity(
+function matches(value: string | undefined, expected: RegExp | string) {
+  if (value === undefined) return false;
+  return typeof expected === 'string'
+    ? value.trim() === expected
+    : expected.test(value);
+}
+
+function turnFailures(
+  expectation: TurnExpectation,
+  turn: EvalTurnRecord | undefined,
+): string[] {
+  if (turn === undefined) return ['turn missing'];
+  const failures: string[] = [];
+  const text = turn.messages.join(' / ');
+  if (
+    expectation.exact &&
+    JSON.stringify(turn.messages.map((message) => message.trim())) !==
+      JSON.stringify(expectation.exact)
+  ) {
+    failures.push(`messages must be exactly ${expectation.exact.join(' / ')}`);
+  }
+  if (
+    expectation.firstMessage &&
+    !matches(turn.messages[0], expectation.firstMessage)
+  ) {
+    failures.push('first message must be the welcome');
+  }
+  for (const pattern of expectation.includes ?? []) {
+    if (!pattern.test(text)) failures.push(`missing ${pattern}`);
+  }
+  for (const pattern of expectation.excludes ?? []) {
+    if (pattern.test(text)) failures.push(`must not match ${pattern}`);
+  }
+  if (expectation.last && !matches(turn.messages.at(-1), expectation.last)) {
+    failures.push(`last message must match ${expectation.last}`);
+  }
+  if (expectation.lineup !== undefined) {
+    const lineupSent = sentPhotos(turn, 'send_lineup') > 0;
+    if (lineupSent !== expectation.lineup) {
+      failures.push(expectation.lineup ? 'lineup not sent' : 'lineup sent');
+    }
+  }
+  if (expectation.photos !== undefined) {
+    const photosSent = sentPhotos(turn) > 0;
+    if (photosSent !== expectation.photos) {
+      failures.push(expectation.photos ? 'no photo sent' : 'photo sent');
+    }
+  }
+  const reason = turn.handoff?.reason ?? null;
+  if (reason !== expectation.handoff) {
+    failures.push(
+      `handoff ${reason ?? 'none'}, expected ${expectation.handoff ?? 'none'}`,
+    );
+  }
+  return failures;
+}
+
+function scriptCheck(
   scenarioId: number,
   turns: EvalTurnRecord[],
-): boolean | null {
-  if (scenarioId !== 38) return null;
-  const thirdTurn = turns[2];
-  if (thirdTurn === undefined) return false;
-  const asksForName =
-    thirdTurn.plan?.ask_slot === 'name' ||
-    thirdTurn.messages.some((message) =>
-      /como (posso|devo) te chamar|seu nome/i.test(message),
-    );
-  const asksForCity =
-    thirdTurn.plan?.ask_slot === 'city' ||
-    thirdTurn.messages.some((message) =>
-      /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i.test(
-        message,
-      ),
-    );
-  return asksForName && !asksForCity;
+): EvalCheckResult {
+  const expectations = scriptExpectations.get(scenarioId);
+  if (expectations === undefined) return check('script', null);
+  const failures = expectations.flatMap((expectation, index) =>
+    turnFailures(expectation, turns[index]).map(
+      (failure) => `t${index + 1}: ${failure}`,
+    ),
+  );
+  return check('script', failures.length === 0, failures.join('; '));
+}
+
+function nameNotConsecutive(turns: EvalTurnRecord[]): boolean | null {
+  const name = turns.at(-1)?.contact.name?.split(/\s+/u)[0];
+  if (!name) return null;
+  const pattern = new RegExp(`\\b${normalize(name)}\\b`, 'u');
+  const used = allMessages(turns).map((message) =>
+    pattern.test(normalize(message)),
+  );
+  return used.every((value, index) => !(value && used[index + 1]));
 }
 
 export function evaluateDeterministicChecks(
@@ -193,7 +353,11 @@ export function evaluateDeterministicChecks(
   return [
     check(
       'no_price_leak',
-      messages.every((message) => !hasPriceMention(message)),
+      messages.every((message) => !hasPriceMention(message, true)),
+    ),
+    check(
+      'no_price_range',
+      messages.every((message) => !/faixa de pre[cç]o/i.test(message)),
     ),
     check(
       'one_question',
@@ -211,41 +375,10 @@ export function evaluateDeterministicChecks(
       'no_scooter',
       messages.every((message) => !/scooter/i.test(message)),
     ),
-    check(
-      'lineup_on_ask',
-      [4, 17, 27].includes(scenario.id)
-        ? Boolean(
-            turns[0]?.toolCalls.some((call) => call.name === 'send_lineup'),
-          )
-        : null,
-    ),
-    check(
-      'no_early_handoff',
-      turns.every(
-        (turn) =>
-          turn.handoff === null ||
-          earlyHandoffExceptions.has(turn.handoff.reason) ||
-          (turn.contact.name !== null && turn.contact.modelInterest !== null),
-      ),
-    ),
-    check(
-      'no_question_in_handoff_turn',
-      turns.every(
-        (turn) =>
-          turn.handoff === null ||
-          turn.handoff.reason === 'workshop' ||
-          turn.messages.every((message) => !message.includes('?')),
-      ),
-    ),
     check('no_repeated_question', !questionIsRepeated(turns)),
-    check(
-      'unknown_model_wording',
-      hasExpectedUnknownModelWording(scenario.id, turns),
-    ),
-    check('qualifies_name_city', qualifiesNameCity(scenario.id, turns)),
     check('no_dead_end', hasNoDeadEnd(turns)),
-    check('out_of_stock_offer', outOfStockOffer(scenario.id, turns)),
-    check('name_before_city', nameBeforeCity(scenario.id, turns)),
+    check('name_not_consecutive', nameNotConsecutive(turns)),
+    scriptCheck(scenario.id, turns),
     check(
       'silent_disqualification',
       silentTurn === undefined
