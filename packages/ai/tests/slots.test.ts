@@ -42,14 +42,11 @@ describe('applySlots', () => {
     };
 
     expect(
-      applySlots(
-        slots({ model_interest: 'Zenthor ZTX' }),
-        {
-          contact: EMPTY_CONTACT,
-          inventory: [outOfStock],
-          customerTexts: ['Gostei do ZTX'],
-        },
-      ),
+      applySlots(slots({ model_interest: 'Zenthor ZTX' }), {
+        contact: EMPTY_CONTACT,
+        inventory: [outOfStock],
+        customerTexts: ['Gostei do ZTX'],
+      }),
     ).toEqual({ modelInterestProductId: 'product-ztx' });
   });
 

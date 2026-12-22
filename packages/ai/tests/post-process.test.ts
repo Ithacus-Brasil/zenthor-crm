@@ -80,6 +80,12 @@ describe('checkReply', () => {
     expect(result.violations).toEqual(['too_many_questions']);
   });
 
+  it('flags more than one question sentence in a single message', () => {
+    const result = check(['Qual te interessou? E qual é a sua cor preferida?']);
+
+    expect(result.violations).toEqual(['too_many_questions']);
+  });
+
   it('does not count a courtesy greeting as a separate question', () => {
     const result = check([
       'Olá, tudo bem? Seja bem-vindo à Loja!',

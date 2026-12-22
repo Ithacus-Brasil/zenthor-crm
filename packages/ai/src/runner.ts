@@ -53,6 +53,7 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'missing_descriptions',
   'missing_question',
   'out_of_stock_offer',
+  'extra_questions',
   'premature_handoff',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
@@ -992,7 +993,9 @@ export async function runAgentTurn({
     finalDescribedText = describedTextForAttempt;
     const hardViolations = checked.violations.filter(
       (code) =>
-        !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
+        !autoFixedReplyViolations.has(code) &&
+        !softReplyViolations.has(code) &&
+        !(agentVersion === 'v2' && code === 'too_many_questions'),
     );
     const retryViolations = checked.violations.filter(
       (code) => !autoFixedReplyViolations.has(code),
@@ -1052,7 +1055,8 @@ export async function runAgentTurn({
       });
       const corrections: Record<ReplyViolationCode, string> = {
         too_many_messages: 'use no máximo 3 mensagens curtas',
-        too_many_questions: 'só uma mensagem pode ter pergunta',
+        too_many_questions: 'faça uma pergunta só',
+        extra_questions: 'faça uma pergunta só',
         waiting_phrase: 'não use frases de espera',
         price:
           'não informe preço, valor de parcela, número de parcelas nem faixa de valor',
@@ -1277,7 +1281,41 @@ export async function runAgentTurn({
 
   if (agentVersion === 'v2' && finalState !== null) {
     let clearAskSlotAfterAlign = false;
+    const offerable = offerableInventory(inventory);
+    const recordExtraQuestions = () => {
+      const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+      const lastViolation = violations.at(-1);
+      if (lastViolation?.attempt === attempt) {
+        if (!lastViolation.codes.includes('extra_questions')) {
+          lastViolation.codes.push('extra_questions');
+        }
+      } else {
+        violations.push({ attempt, codes: ['extra_questions'] });
+      }
+    };
     if (handoff === null) {
+      if (offerable.length === 0) {
+        let removedStockQuestion = false;
+        const stockAvailabilityQuestionPattern =
+          /\b(em estoque|dispon[ií]ve(l|is))\b/i;
+        const filteredMessages = finalMessages
+          .map((message) =>
+            splitSentences(message)
+              .filter((sentence) => {
+                const shouldRemove =
+                  hasQuestion(sentence) &&
+                  stockAvailabilityQuestionPattern.test(sentence);
+                if (shouldRemove) removedStockQuestion = true;
+                return !shouldRemove;
+              })
+              .join(' '),
+          )
+          .filter(Boolean);
+        if (removedStockQuestion) {
+          finalMessages = filteredMessages;
+          recordExtraQuestions();
+        }
+      }
       const redirected = redirectQualificationQuestion(
         finalMessages,
         finalPlan,
@@ -1343,7 +1381,6 @@ export async function runAgentTurn({
           violations.push({ attempt, codes: ['redirected_question'] });
         }
       }
-      const offerable = offerableInventory(inventory);
       const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
       const alternative =
         target === null ? null : closestInStockModel(target, offerable);
@@ -1401,6 +1438,28 @@ export async function runAgentTurn({
         } else {
           violations.push({ attempt, codes: ['missing_question'] });
         }
+      }
+      const questionCount = finalMessages.reduce(
+        (count, message) =>
+          count + splitSentences(message).filter(hasQuestion).length,
+        0,
+      );
+      if (questionCount > 1) {
+        let questionIndex = 0;
+        const lastQuestionIndex = questionCount - 1;
+        finalMessages = finalMessages
+          .map((message) =>
+            splitSentences(message)
+              .filter((sentence) => {
+                if (!hasQuestion(sentence)) return true;
+                const keep = questionIndex === lastQuestionIndex;
+                questionIndex += 1;
+                return keep;
+              })
+              .join(' '),
+          )
+          .filter(Boolean);
+        recordExtraQuestions();
       }
     }
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);
