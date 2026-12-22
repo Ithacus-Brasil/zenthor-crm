@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppSidebar } from './app-sidebar';
 
 const mocks = vi.hoisted(() => ({
+  appUserMenu: vi.fn(),
   usePathname: vi.fn(),
 }));
 
@@ -14,17 +15,21 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('./app-user-menu', () => ({
-  AppUserMenu: () => (
-    <button aria-label="Menu do usuário" type="button">
-      Avatar
-    </button>
-  ),
+  AppUserMenu: (props: Record<string, unknown>) => {
+    mocks.appUserMenu(props);
+    return (
+      <button aria-label="Menu do usuário" type="button">
+        Avatar
+      </button>
+    );
+  },
 }));
 
 afterEach(cleanup);
 
 beforeEach(() => {
   mocks.usePathname.mockReturnValue('/conversas');
+  mocks.appUserMenu.mockClear();
 });
 
 const user: CurrentUser = {
@@ -37,6 +42,17 @@ const user: CurrentUser = {
 };
 
 describe('AppSidebar', () => {
+  it('passes the qualified stage id to the account menu', () => {
+    render(<AppSidebar qualifiedStageId="qualified-stage-1" user={user} />);
+
+    expect(mocks.appUserMenu).toHaveBeenCalledWith(
+      expect.objectContaining({
+        qualifiedStageId: 'qualified-stage-1',
+        user,
+      }),
+    );
+  });
+
   it('labels the navigation and keeps its route order and bottom group', () => {
     render(<AppSidebar user={user} />);
 

@@ -161,3 +161,5 @@ New-contact and AI-start presales destinations must remain before the active qua
 Pipeline cards show configurable time alerts for idle qualified leads and unanswered customer messages in sales, measured continuously over 24 hours.
 
 Automatic messages can use ordered product and saved-file images; M5 queues them after its text, while task drafts preload M7–M11 images for seller review before sending.
+
+The app shell now plays a seller-scoped Web Audio chime for recent moves into Qualificado, deduped by contact and stage-entry time.

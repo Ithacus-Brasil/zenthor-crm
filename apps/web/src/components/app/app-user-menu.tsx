@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import type { CurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { useQualifiedLeadSound } from '@/lib/notifications/use-qualified-lead-sound';
 import { createClient } from '@/lib/supabase/client';
 import {
   parseNotificationItem,
@@ -19,12 +20,14 @@ import { ChangePasswordModal } from './change-password-modal';
 type AppUserMenuProps = {
   initialNotifications?: NotificationItem[];
   initialUnreadCount?: number;
+  qualifiedStageId?: string | null;
   user: CurrentUser;
 };
 
 export function AppUserMenu({
   initialNotifications = [],
   initialUnreadCount = 0,
+  qualifiedStageId = null,
   user,
 }: AppUserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -39,6 +42,8 @@ export function AppUserMenu({
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const fullName = user.fullName.trim();
+
+  useQualifiedLeadSound(user.id, qualifiedStageId);
 
   useEffect(() => {
     if (!isOpen) return;

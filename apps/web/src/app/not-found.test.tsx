@@ -68,6 +68,7 @@ describe('NotFound', () => {
       initialNotifications: [],
       initialUnreadCount: 0,
       initialWhatsAppStatus: 'disconnected',
+      qualifiedStageId: null,
       user,
     });
 
