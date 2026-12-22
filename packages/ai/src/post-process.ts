@@ -10,6 +10,7 @@ export type ReplyViolation =
   | 'missing_descriptions'
   | 'missing_question'
   | 'out_of_stock_offer'
+  | 'premature_handoff'
   | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'

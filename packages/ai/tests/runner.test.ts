@@ -352,6 +352,99 @@ describe('runAgentTurn', () => {
     expect(result.qualificationComplete).toBe(false);
   });
 
+  it('cancels a premature qualified handoff and asks the city', async () => {
+    const updatedContact = makeContact({
+      name: 'Pedro',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando seu interesse no modelo Zenthor ZTX para o nosso time de vendas.';
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response([transferMessage], { goal_now: 'handoff' }, { name: 'Pedro' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      env: makeEnvironment([PRODUCT], updatedContact),
+      history: [
+        inbound('oi'),
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+        outboundAi(
+          'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+        ),
+        inbound('Pedro'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.messages.some(mentionsTransferText)).toBe(false);
+    expect(result.plan).toMatchObject({
+      goal_now: 'qualify',
+      ask_slot: 'city',
+    });
+    expect(result.violations.flatMap(({ codes }) => codes)).toEqual(
+      expect.arrayContaining(['premature_handoff', 'missing_question']),
+    );
+  });
+
+  it('keeps a qualified handoff when name, model, and city are known', async () => {
+    const contact = makeContact({
+      name: 'Pedro',
+      city: 'Rio Verde',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'qualified',
+          qualification_complete: true,
+          question: null,
+        }),
+      ]),
+      v2Response(['Perfeito, Pedro.'], { goal_now: 'handoff' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: greetedHistory('E a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'qualified',
+      qualificationComplete: true,
+    });
+    expect(result.qualificationComplete).toBe(true);
+    expect(result.messages).toEqual(['Perfeito, Pedro.']);
+  });
+
   it('does not mark a qualification complete on a provider error', async () => {
     const provider = new ScriptedLlmProvider([new Error('provider failed')]);
     const { run } = turn(provider, {
