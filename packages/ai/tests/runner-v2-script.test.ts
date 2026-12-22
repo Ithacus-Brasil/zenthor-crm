@@ -581,6 +581,29 @@ describe('v2 approved script', () => {
     ]);
   });
 
+  it('does not recover a model from a negated customer mention', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Tudo bem, vamos ver outras opções.']),
+    ]);
+    const env = makeEnvironment([PRODUCT]);
+    const { run } = turn(provider, {
+      env,
+      contact: makeContact({ name: 'Ana' }),
+      history: [
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Não quero a ZTX'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.contact.modelInterest).toBeNull();
+    expect(env.updateContact).not.toHaveBeenCalledWith({
+      modelInterestProductId: PRODUCT.productId,
+    });
+  });
+
   it('does not retry the handoff plan when slots establish a price handoff', async () => {
     const reply =
       'Boa, Carlos! Dá pra ver nessas fotos a diferença do padrão de qualidade, robustez e durabilidade das nossas motos em comparação com o resto do mercado, e a Zenthor ZTX tem chamado a atenção de muita gente recentemente.';

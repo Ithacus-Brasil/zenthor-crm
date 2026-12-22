@@ -83,6 +83,8 @@ const lineupTriggerPattern =
 const lineupExclusionPattern =
   /\b(abre|abrem|aberto|aberta|horario|endereco|onde fica|visitar|visita|conhecer a loja)\b/u;
 const lineupPermissionPattern = /posso te mandar os nossos modelos\?$/iu;
+const negatedModelMentionPattern =
+  /\bnao (quero|gostei|gosto|curti|curto|vou querer|me interess\w*)\b/u;
 
 type VisitReplyKind = 'affirmative' | 'negative';
 
@@ -415,6 +417,9 @@ function mostRecentSingleModelMention(
     const texts = [message.body, message.caption, message.transcript].filter(
       (text): text is string => text !== null,
     );
+    if (negatedModelMentionPattern.test(normalizeSearchText(texts.join(' ')))) {
+      continue;
+    }
     const mentioned = mentionedModelIds(texts, inventory);
     if (mentioned.size !== 1) continue;
 
