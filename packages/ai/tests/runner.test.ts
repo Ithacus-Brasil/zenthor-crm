@@ -1869,6 +1869,34 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('keeps a repeated visit question when the city is known', async () => {
+    const visitQuestion = 'Você consegue vir até Goiânia?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([visitQuestion], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [
+        outboundAi(visitQuestion),
+        inbound('E qual é a garantia?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([visitQuestion]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
   it('does not append a qualification question during handoff', async () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [

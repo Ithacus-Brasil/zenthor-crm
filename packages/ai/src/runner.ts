@@ -606,8 +606,8 @@ function replaceRepeatedQualificationQuestion(
 
   const slot = nameQuestionPattern.test(question.sentence)
     ? 'name'
-    : goianiaQuestionPattern.test(question.sentence) ||
-        explicitCityQuestionPattern.test(question.sentence)
+    : explicitCityQuestionPattern.test(question.sentence) ||
+        (goianiaQuestionPattern.test(question.sentence) && !state.city.known)
       ? 'city'
       : plan?.ask_slot === 'model'
         ? 'model'
