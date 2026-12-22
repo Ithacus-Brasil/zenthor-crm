@@ -1400,7 +1400,14 @@ describe('runAgentTurn', () => {
     {
       contact: makeContact(),
       expected:
+        'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar, e qual modelo você viu?',
+      askSlot: 'name',
+    },
+    {
+      contact: makeContact({ name: 'Ana' }),
+      expected:
         'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?',
+      askSlot: 'model',
     },
     {
       contact: makeContact({
@@ -1411,10 +1418,11 @@ describe('runAgentTurn', () => {
       }),
       expected:
         'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?',
+      askSlot: 'name',
     },
   ])(
     'uses a deterministic v2 price fallback without handoff when required contact data is missing',
-    async ({ contact, expected }) => {
+    async ({ contact, expected, askSlot }) => {
       const provider = new ScriptedLlmProvider([
         v2Response(['A scooter custa R$ 12.500.']),
         v2Response(['A parcela fica em 10x.']),
@@ -1433,6 +1441,7 @@ describe('runAgentTurn', () => {
       expect(mentionsTransferText(expected)).toBe(false);
       expect(expected.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
       expect(result.handoff).toBeNull();
+      expect(result.plan?.ask_slot).toBe(askSlot);
     },
   );
 
@@ -1898,9 +1907,9 @@ describe('runAgentTurn', () => {
 
     expect(result.handoff).toBeNull();
     expect(result.messages).toEqual([
-      'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?',
+      'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar, e qual modelo você viu?',
     ]);
-    expect(result.plan?.ask_slot).toBe('model');
+    expect(result.plan?.ask_slot).toBe('name');
   });
 
   it('keeps a requested v2 transfer when the reply still leaks a price', async () => {

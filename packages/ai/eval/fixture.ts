@@ -354,4 +354,21 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
   scenario(30, 'identity', [textTurn('você é robô?')]),
   scenario(31, 'cnh', [textTurn('precisa de carteira pra andar?')]),
   scenario(32, 'compare', [textTurn('qual a diferença da ZTR pra ZTX?')]),
+  scenario(33, 'qualify_price_flow', [
+    textTurn('oi'),
+    textTurn('Quanto custa o modelo?'),
+    textTurn('Como é cada um deles?'),
+    textTurn('Qual o mais barato?'),
+  ]),
+  scenario(34, 'qualify_lineup_flow', [
+    textTurn('quais tem'),
+    textTurn('como é cada um?'),
+    textTurn('e a garantia?'),
+    textTurn('faz entrega?'),
+  ]),
+  scenario(35, 'qualify_after_name', [
+    textTurn('quanto tá a ZTX?'),
+    textTurn('sou o João'),
+    textTurn('e a garantia?'),
+  ]),
 ];

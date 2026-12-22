@@ -175,6 +175,14 @@ export function buildSystemPromptV2(
     '- Nunca diga que vai passar a conversa para alguém sem chamar a ferramenta handoff na mesma resposta.',
   ].join('\n');
 
+  const nextAskSlotLabel =
+    state.nextAskSlot === null
+      ? 'nenhuma'
+      : {
+          name: 'nome',
+          model: 'modelo de interesse',
+          city: 'cidade',
+        }[state.nextAskSlot];
   const stateSection = [
     '# Estado da conversa',
     'O sistema calcula isto a partir do histórico. Confie nestes dados mais do que na sua memória.',
@@ -184,13 +192,15 @@ export function buildSystemPromptV2(
     `- Nome: ${slotLine(state.name)}`,
     `- Modelo de interesse: ${slotLine(state.model)}`,
     `- Cidade: ${slotLine(state.city)}`,
+    `- Próxima pergunta de qualificação: ${nextAskSlotLabel}`,
     `- Dúvidas do cliente ainda sem resposta: ${state.openQuestions.join('; ') || 'nenhuma'}`,
   ].join('\n');
 
   const qualification = [
     '# Qualificação',
     '- Os dados principais são nome, modelo de interesse e cidade. Pergunte no máximo um por turno, e só depois de responder o cliente.',
-    '- Ordem natural: primeiro o modelo (ajuda você a responder melhor), depois o nome, depois a cidade. Siga o que fizer sentido na conversa.',
+    '- O "Estado da conversa" mostra a "Próxima pergunta de qualificação", calculada pelo sistema. Depois de responder o cliente, a única pergunta do turno é essa, com palavras naturais e, quando o motivo não for óbvio, um motivo curto. Exemplos: nome, "Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?"; cidade, "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."',
+    '- Quando a próxima pergunta for nome ou cidade, não pergunte de novo qual modelo ele prefere ("Qual te interessou mais?", "Qual modelo você viu?") nem para que ele vai usar. Pergunte o uso só quando a próxima pergunta for "nenhuma".',
     `- Quando o motivo não for óbvio, diga por que está perguntando, pensando no cliente. Exemplo: "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."`,
     '- Se o "Estado da conversa" diz que o cliente ignorou uma pergunta na última mensagem, não repita a pergunta neste turno. Responda o que ele perguntou. Volte a perguntar só quando não houver dúvidas dele em aberto, com outras palavras e dando um motivo (ask_style "rephrase").',
     '- Nunca pergunte algo que já está em "Dados do cliente" ou que o "Estado da conversa" marca como "não pergunte mais".',
@@ -206,9 +216,9 @@ export function buildSystemPromptV2(
     '- Modelo que a loja não trabalha mais: "Esse modelo a gente não trabalha mais." e ofereça os que estão em estoque.',
     '- Modelo que não está em nenhuma das listas acima: "Esse modelo a gente não trabalha. Posso te mostrar os que temos?" e, se o cliente quiser, chame send_lineup. Nunca diga "não está disponível" nesses casos.',
     '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.',
-    '- Para descrever ou comparar dois ou mais modelos, chame describe_models (com os modelos, ou sem argumentos para todos os em estoque). O sistema envia uma linha por modelo com os dados das especificações. Não repita esses dados nas suas mensagens: escreva só a frase de qualidade (se ainda não foi usada) e uma única pergunta.',
-    '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.',
-    '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".',
+    '- Para descrever ou comparar dois ou mais modelos, chame describe_models (com os modelos, ou sem argumentos para todos os em estoque). O sistema envia uma linha por modelo com os dados das especificações. Não repita esses dados nas suas mensagens: escreva só a frase de qualidade (se ainda não foi usada) e a pergunta da "Próxima pergunta de qualificação".',
+    '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e siga a regra "Preço sem modelo definido".',
+    '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com a pergunta da "Próxima pergunta de qualificação" ("Qual te interessou mais?" só quando ela for o modelo de interesse).',
     '- Mande as fotos de um modelo (send_product_photos) quando o cliente escolher esse modelo ou pedir fotos dele, a menos que o "Estado da conversa" mostre que já foram mostradas. Não mande fotos só porque o modelo foi citado. Não reenvie fotos já mostradas, a não ser que o cliente peça.',
     '- Para comparar modelos, use só os números das especificações de "Em estoque". Nunca diga que um modelo é mais leve, aguenta mais carga, anda mais ou serve mais para cidade ou para trabalho se as especificações não mostram essa diferença. Se os números são iguais, diga que são iguais. Fale de velocidade máxima e potência só se o cliente perguntar.',
     '- Use get_inventory para detalhes de um modelo.',
@@ -223,9 +233,9 @@ export function buildSystemPromptV2(
     : [
         '# Preço',
         '- Nunca informe preço, valor de parcela, número de parcelas nem faixa de valor em números, mesmo que o cliente insista ("só me fala o valor", "é mais de 10 mil?").',
-        '- Preço sem modelo definido: diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Pergunte qual modelo ele viu e, se ele pedir, mostre os modelos (send_lineup). Não chame handoff só por isso.',
+        '- Preço sem modelo definido: diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Se o nome ainda não é conhecido, pergunte o nome e o modelo numa pergunta só: "Como posso te chamar, e qual modelo você viu?" (ask_slot "name"). Se o nome já é conhecido, pergunte qual modelo ele viu. Se ele pedir, mostre os modelos (send_lineup). Não chame handoff só por isso.',
         '- Preço com modelo definido: mande as fotos do modelo (send_product_photos) se ainda não foram mostradas; numa mensagem, diga bateria, autonomia, carga máxima e resistência à chuva; depois diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Se o nome do cliente já é conhecido, chame handoff com reason price_question. Se ainda não é, pergunte o nome (só o nome) e chame handoff no turno seguinte.',
-        '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e puxe a conversa para o que o cliente precisa (uso, distância por dia, carga) para indicar o modelo certo.',
+        '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e faça a pergunta da "Próxima pergunta de qualificação". Se ela for "nenhuma", pergunte o uso para indicar o modelo certo.',
         '- Se o cliente insistir no valor depois disso, não repita a mesma explicação: diga que quem passa o valor é o time de vendas e siga a regra acima.',
         '- Nunca diga que o preço muda, varia ou depende do modelo ou da cor, e nunca diga que todos os modelos custam exatamente o mesmo.',
       ].join('\n');
@@ -315,7 +325,7 @@ export function buildSystemPromptV2(
     '(modelo desconhecido)',
     '(primeira mensagem da conversa)',
     `Loja: Olá, tudo bem? Seja bem-vindo à ${config.store.name}! Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor.`,
-    'Loja: Qual modelo você viu?',
+    'Loja: Como posso te chamar, e qual modelo você viu?',
     '',
     'Cliente: quais as formas de pagar',
     `Loja: Olá, tudo bem? Seja bem-vindo à ${config.store.name}! Aqui dá pra pagar no Pix, no cartão de crédito, em dinheiro ou com uma entrada e o resto no cartão. Você já tem algum modelo em mente?`,
@@ -326,15 +336,21 @@ export function buildSystemPromptV2(
     '',
     'Cliente: como é cada um deles?',
     '[describe_models]',
+    '(próxima pergunta: modelo de interesse)',
     'Loja: Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta. Qual te interessou mais?',
     '',
     'Cliente: gostei do {modelo B}',
     '[send_product_photos {modelo B}]',
     'Loja: Esse é o {modelo B}. Como posso te chamar?',
     '',
+    'Cliente: sou o {nome}',
+    '(próxima pergunta: cidade)',
+    'Loja: Prazer, {nome}! Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.',
+    '',
     'Cliente: qual o mais barato?',
+    '(próxima pergunta: nome)',
     'Loja: Nossos modelos estão na mesma faixa de preço.',
-    'Loja: Você vai usar mais pra quê? Assim te indico o modelo certo.',
+    'Loja: Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
     '',
     'Cliente: tem o {modelo que não existe}?',
     'Loja: Esse modelo a gente não trabalha. Posso te mostrar os que temos?',

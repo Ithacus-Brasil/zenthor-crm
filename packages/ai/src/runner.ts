@@ -674,7 +674,7 @@ export async function runAgentTurn({
         grouped_models:
           'descreva cada modelo numa linha própria, com os mesmos atributos, nunca dois modelos na mesma frase, mesmo quando os números são iguais',
         unchosen_model:
-          'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais',
+          'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
       };
       messages.push({
@@ -863,9 +863,13 @@ export async function runAgentTurn({
 const JSON_FORMAT = 'Responda no mesmo formato JSON.';
 
 function v2PriceFallbackMessage(contact: ContactSnapshot): string {
-  return contact.modelInterest !== null
-    ? 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?'
-    : 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?';
+  if (contact.modelInterest !== null) {
+    return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar?';
+  }
+  if (contact.name === null) {
+    return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Como posso te chamar, e qual modelo você viu?';
+  }
+  return 'Nossos modelos estão na mesma faixa de preço, e o valor exato com as condições de pagamento quem passa é o vendedor. Qual modelo você viu?';
 }
 
 function v2PriceFallbackPlan(
@@ -873,7 +877,8 @@ function v2PriceFallbackPlan(
   contact: ContactSnapshot,
 ): AgentPlan | null {
   if (plan === null) return null;
-  const askSlot = contact.modelInterest !== null ? 'name' : 'model';
+  const askSlot =
+    contact.modelInterest !== null || contact.name === null ? 'name' : 'model';
   return {
     ...plan,
     ask_slot: askSlot,
