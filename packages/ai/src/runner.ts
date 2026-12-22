@@ -310,7 +310,7 @@ function missingDescriptionFallback(
     (!asksForEachModel && !(asksForAComparison && comparisonHasModelContext)) ||
     messages.some((message) =>
       modelSpecSentences(message, inventory).some(
-        (sentence) => sentence.isDescriptionSpec,
+        (sentence) => sentence.modelIds.size > 0,
       ),
     )
   ) {

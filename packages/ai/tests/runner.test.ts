@@ -1949,6 +1949,30 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('keeps speed comparisons that already name the compared models', async () => {
+    const inventory = descriptionInventory();
+    const messages = [
+      'O Zenthor ZTR chega a 45 km/h.',
+      'O Zenthor ZTX chega a 60 km/h.',
+      'O Zenthor ZWS chega a 50 km/h.',
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(messages, { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença de velocidade dos modelos?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
   it('does not add descriptions when fewer than two selected models have specs', async () => {
     const inventory = descriptionInventory().map((item, index) =>
       index === 1
