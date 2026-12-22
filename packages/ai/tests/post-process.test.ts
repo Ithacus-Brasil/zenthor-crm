@@ -376,6 +376,14 @@ describe('checkReply', () => {
     expect(
       mentionsTransferText('Vou passar suas informações pro vendedor.'),
     ).toBe(true);
+    expect(mentionsTransferText('Posso passar seu contato pro vendedor?')).toBe(
+      false,
+    );
+    expect(
+      mentionsTransferText(
+        'Quer que eu encaminhe seu contato para o vendedor?',
+      ),
+    ).toBe(false);
     expect(
       mentionsTransferText('Vou te passar as opções de cores da ZTX.'),
     ).toBe(false);
