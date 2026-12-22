@@ -2519,6 +2519,46 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('offers an alternative when a shared model name only names the out-of-stock model', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-ztx-max',
+      label: 'Zenthor ZTX Max',
+    };
+    const inventory = [outOfStock, inStock];
+    const outOfStockReply =
+      'O modelo Zenthor ZTX Pro está esgotado no momento.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([outOfStockReply], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: outOfStock.productId,
+          label: outOfStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Gostei do ZTX Pro'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      outOfStockReply,
+      'O mais parecido que temos em estoque é o Zenthor ZTX Max. Posso te mostrar?',
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['out_of_stock_offer'],
+    });
+  });
+
   it('keeps the welcome when adding an out-of-stock offer on the first reply', async () => {
     const inventory = setStock(descriptionInventory(), [
       'description-ztr',

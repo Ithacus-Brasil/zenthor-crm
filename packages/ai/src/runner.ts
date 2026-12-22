@@ -1305,10 +1305,16 @@ export async function runAgentTurn({
       const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
       const alternative =
         target === null ? null : closestInStockModel(target, offerable);
+      const mentionedModelIdsInReply = mentionedModelIds(
+        finalMessages,
+        inventory,
+      );
       if (
         /esgotad/i.test(finalMessages.join(' ')) &&
         offerable.length > 0 &&
-        mentionedModelIds(finalMessages, offerable).size === 0 &&
+        !offerable.some(({ productId }) =>
+          mentionedModelIdsInReply.has(productId),
+        ) &&
         alternative !== null
       ) {
         finalMessages = addOutOfStockOffer(finalMessages, alternative);
