@@ -5,7 +5,7 @@ import type {
   ContactSnapshot,
   InventoryItem,
 } from './config-snapshot.js';
-import { offerableInventory } from './inventory.js';
+import { hasStock, offerableInventory } from './inventory.js';
 import { describeModels, hasDescription } from './model-description.js';
 import type { ToolCall, ToolDefinition } from './provider.js';
 import { contactField, resolveModel } from './slots.js';
@@ -450,7 +450,9 @@ export async function executeToolCall(
         selected = offerable.length > 0 ? offerable : inventory;
       }
 
-      const describable = selected.filter(hasDescription);
+      const describable = selected.filter(
+        (item) => hasDescription(item) || !hasStock(item),
+      );
       const describedText = describeModels(describable);
       if (!describedText) return { result: { error: 'no_models' } };
 

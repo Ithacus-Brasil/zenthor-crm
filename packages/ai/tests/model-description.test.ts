@@ -13,7 +13,7 @@ const baseItem: InventoryItem = {
   price: null,
   acceptsFinancing: false,
   specs: '',
-  colors: [],
+  colors: [{ variantId: 'ztr-preto', color: 'Preto', quantity: 1 }],
 };
 
 describe('describeModelLine', () => {
@@ -61,6 +61,29 @@ describe('describeModelLine', () => {
 
   it('uses an in-stock line when no structured field is present', () => {
     expect(describeModelLine(baseItem)).toBe('O Zenthor ZTR está em estoque.');
+  });
+
+  it('marks an out-of-stock model without specs', () => {
+    const item = {
+      ...baseItem,
+      colors: baseItem.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+
+    expect(describeModelLine(item)).toBe(
+      'O Zenthor ZTR está esgotado no momento.',
+    );
+  });
+
+  it('marks an out-of-stock model after its available specs', () => {
+    const item = {
+      ...baseItem,
+      rangeKm: 70,
+      colors: baseItem.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+
+    expect(describeModelLine(item)).toBe(
+      'O Zenthor ZTR faz cerca de 70 km por carga, mas está esgotado no momento.',
+    );
   });
 });
 

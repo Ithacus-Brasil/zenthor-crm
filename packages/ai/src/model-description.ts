@@ -1,4 +1,5 @@
 import type { InventoryItem } from './config-snapshot.js';
+import { hasStock } from './inventory.js';
 
 function isRainResistant(ip: string | null | undefined): boolean {
   const match = ip?.match(/ip\s?[\dx](\d)/i);
@@ -28,11 +29,19 @@ function naturalList(parts: string[]): string {
 
 export function describeModelLine(item: InventoryItem): string {
   const parts = descriptionParts(item);
-  return parts.length > 0
-    ? `O ${item.label} ${naturalList(parts)}.`
-    : `O ${item.label} está em estoque.`;
+  if (parts.length > 0) {
+    return hasStock(item)
+      ? `O ${item.label} ${naturalList(parts)}.`
+      : `O ${item.label} ${naturalList(parts)}, mas está esgotado no momento.`;
+  }
+  return hasStock(item)
+    ? `O ${item.label} está em estoque.`
+    : `O ${item.label} está esgotado no momento.`;
 }
 
 export function describeModels(items: InventoryItem[]): string {
-  return items.filter(hasDescription).map(describeModelLine).join('\n');
+  return items
+    .filter((item) => hasDescription(item) || !hasStock(item))
+    .map(describeModelLine)
+    .join('\n');
 }

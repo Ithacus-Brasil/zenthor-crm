@@ -222,11 +222,11 @@ describe('AI tools', () => {
       sent_by_system: true,
     });
     expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro faz cerca de 80 km por carga, aguenta até 200 kg e pode rodar na chuva.\nO Zenthor ZWS faz cerca de 70 km por carga, aguenta até 200 kg e pode rodar na chuva.',
+      'O Zenthor ZTX Pro faz cerca de 80 km por carga, aguenta até 200 kg e pode rodar na chuva, mas está esgotado no momento.\nO Zenthor ZWS faz cerca de 70 km por carga, aguenta até 200 kg e pode rodar na chuva, mas está esgotado no momento.',
     );
   });
 
-  it('uses all active models when none are offerable and omits models without specs', async () => {
+  it('uses all active models when none are offerable and marks them out of stock', async () => {
     const inventory = [
       {
         ...PRODUCT,
@@ -251,11 +251,11 @@ describe('AI tools', () => {
     );
 
     expect(result.result).toEqual({
-      described: ['Zenthor ZTX Pro'],
+      described: ['Zenthor ZTX Pro', 'Zenthor ZWS'],
       sent_by_system: true,
     });
     expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro faz cerca de 80 km por carga.',
+      'O Zenthor ZTX Pro faz cerca de 80 km por carga, mas está esgotado no momento.\nO Zenthor ZWS está esgotado no momento.',
     );
   });
 
@@ -306,6 +306,30 @@ describe('AI tools', () => {
 
     expect(result.result).toEqual({ error: 'no_models' });
     expect(result.describedText).toBeUndefined();
+  });
+
+  it('describes an explicitly selected out-of-stock model without specs', async () => {
+    const item = {
+      ...PRODUCT,
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const result = await executeToolCall(
+      toolCall('describe_models', { models: ['ZTX'] }),
+      makeEnvironment([item]),
+      makeConfig(),
+      [item],
+    );
+
+    expect(result.result).toEqual({
+      described: [item.label],
+      sent_by_system: true,
+    });
+    expect(result.describedText).toBe(
+      'O Zenthor ZTX Pro está esgotado no momento.',
+    );
   });
 
   it('does not refresh inventory when a lineup sends no photos', async () => {

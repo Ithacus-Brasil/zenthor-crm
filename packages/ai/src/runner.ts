@@ -23,7 +23,7 @@ import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
-import { offerableInventory } from './inventory.js';
+import { hasStock, offerableInventory } from './inventory.js';
 import { buildSystemPrompt } from './prompt.js';
 import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
@@ -42,7 +42,7 @@ import {
 } from './slots.js';
 import { describeModels, hasDescription } from './model-description.js';
 import type { AgentPlan } from './tools.js';
-import { computeConversationState } from './state.js';
+import { computeConversationState, nextQualificationSlot } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
@@ -51,6 +51,8 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'grouped_models',
   'redirected_question',
   'missing_descriptions',
+  'missing_question',
+  'out_of_stock_offer',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
@@ -329,7 +331,9 @@ function missingDescriptionFallback(
       : offerable.length > 0
         ? offerable
         : inventory;
-  const describable = candidates.filter(hasDescription);
+  const describable = candidates.filter(
+    (item) => hasDescription(item) || !hasStock(item),
+  );
   if (describable.length < 2) return null;
 
   return describeModels(describable) || null;
@@ -365,6 +369,109 @@ function lastQuestionSentence(
   return null;
 }
 
+function missingQuestionSlot(
+  state: ConversationState,
+): NonNullable<ConversationState['nextAskSlot']> | null {
+  if (state.nextAskSlot !== null) return state.nextAskSlot;
+  return (
+    (['model', 'name', 'city'] as const).find(
+      (slot) => !state[slot].known && !state[slot].settled,
+    ) ?? null
+  );
+}
+
+function qualificationQuestion(
+  slot: NonNullable<ConversationState['nextAskSlot']>,
+  state: ConversationState,
+  contact: ContactSnapshot,
+): string {
+  if (slot === 'name') {
+    return state.name.asked === 0
+      ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
+      : 'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.';
+  }
+  if (slot === 'model') {
+    return state.model.asked === 0
+      ? 'Qual modelo te interessou mais?'
+      : 'Algum desses modelos te chamou mais atenção?';
+  }
+  if (state.city.asked === 0) {
+    return 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+  }
+  const firstName = contact.name?.trim().split(/\s+/u, 1)[0];
+  return firstName
+    ? `E você é de Goiânia, ${firstName}? Pergunto pra ver se dá pra você vir conhecer na loja.`
+    : 'E você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+}
+
+function outOfStockTarget(
+  customerTexts: string[],
+  contact: ContactSnapshot,
+  inventory: InventoryItem[],
+): InventoryItem | null {
+  const mentionedIds = mentionedModelIds(customerTexts, inventory);
+  const mentionedOutOfStock = inventory.find(
+    (item) => mentionedIds.has(item.productId) && !hasStock(item),
+  );
+  if (mentionedOutOfStock) return mentionedOutOfStock;
+
+  const contactModel = inventory.find(
+    (item) => item.productId === contact.modelInterest?.productId,
+  );
+  return contactModel && !hasStock(contactModel) ? contactModel : null;
+}
+
+function closestInStockModel(
+  target: InventoryItem,
+  offerable: InventoryItem[],
+): InventoryItem | null {
+  let closest: InventoryItem | null = null;
+  let closestDistance = Number.POSITIVE_INFINITY;
+  const fieldDifference = (
+    left: number | null | undefined,
+    right: number | null | undefined,
+  ) => (left == null || right == null ? 1000 : Math.abs(left - right));
+
+  for (const candidate of offerable) {
+    const distance =
+      fieldDifference(target.rangeKm, candidate.rangeKm) +
+      fieldDifference(target.maxLoadKg, candidate.maxLoadKg);
+    if (distance < closestDistance) {
+      closest = candidate;
+      closestDistance = distance;
+    }
+  }
+  return closest;
+}
+
+function addOutOfStockOffer(
+  messages: readonly string[],
+  model: InventoryItem,
+): string[] {
+  const updatedMessages = [...messages];
+  const question = lastQuestionSentence(updatedMessages);
+  if (question !== null) {
+    const remainingBeforeQuestion = question.sentences
+      .slice(0, question.sentenceIndex)
+      .join(' ');
+    if (remainingBeforeQuestion) {
+      updatedMessages[question.messageIndex] = remainingBeforeQuestion;
+    } else {
+      updatedMessages.splice(question.messageIndex, 1);
+    }
+  }
+
+  const offer = `O mais parecido que temos em estoque é o ${model.label}. Posso te mostrar?`;
+  if (updatedMessages.length < 3) {
+    updatedMessages.push(offer);
+  } else {
+    const lastMessageIndex = updatedMessages.length - 1;
+    updatedMessages[lastMessageIndex] =
+      `${updatedMessages[lastMessageIndex]} ${offer}`.trim();
+  }
+  return updatedMessages;
+}
+
 function alignAskSlot(
   plan: AgentPlan | null,
   messages: readonly string[],
@@ -398,6 +505,7 @@ function redirectQualificationQuestion(
   messages: readonly string[],
   plan: AgentPlan | null,
   state: ConversationState,
+  contact: ContactSnapshot,
   describedText: string | undefined,
   inventory: InventoryItem[],
 ): {
@@ -417,12 +525,6 @@ function redirectQualificationQuestion(
       : null;
   const ignoredQuestion =
     questionSlot !== null && state[questionSlot].ignoredLastTurn;
-  const dropIgnoredNameUsageQuestion =
-    ignoredQuestion &&
-    questionSlot === 'name' &&
-    slot === 'model' &&
-    modelOrUsageQuestionPattern.test(sentence) &&
-    !modelQuestionPattern.test(sentence);
   let redirectSlot: 'name' | 'city' | null = null;
   let clearAskSlot = false;
 
@@ -455,19 +557,16 @@ function redirectQualificationQuestion(
   } else {
     updatedMessages.splice(messageIndex, 1);
   }
-  if (
-    redirectSlot === null &&
-    updatedMessages.length === 0 &&
-    !dropIgnoredNameUsageQuestion
-  ) {
+  if (redirectSlot === null && updatedMessages.length === 0) {
     return null;
   }
 
   if (redirectSlot !== null) {
-    const redirectedQuestion =
-      redirectSlot === 'name'
-        ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
-        : 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const redirectedQuestion = qualificationQuestion(
+      redirectSlot,
+      state,
+      contact,
+    );
     const lastMessage = updatedMessages.at(-1);
     const lastMessageHasDescription =
       lastMessage !== undefined &&
@@ -490,6 +589,55 @@ function redirectQualificationQuestion(
   }
 
   return { messages: updatedMessages, slot: redirectSlot, clearAskSlot };
+}
+
+function replaceRepeatedQualificationQuestion(
+  messages: readonly string[],
+  history: readonly HistoryMessage[],
+  plan: AgentPlan | null,
+  state: ConversationState,
+  contact: ContactSnapshot,
+): {
+  messages: string[];
+  slot: NonNullable<ConversationState['nextAskSlot']>;
+} | null {
+  const question = lastQuestionSentence(messages);
+  if (question === null) return null;
+
+  const slot = nameQuestionPattern.test(question.sentence)
+    ? 'name'
+    : goianiaQuestionPattern.test(question.sentence) ||
+        explicitCityQuestionPattern.test(question.sentence)
+      ? 'city'
+      : plan?.ask_slot === 'model'
+        ? 'model'
+        : null;
+  if (slot === null) return null;
+
+  const normalizedQuestion = normalizeQuestion(question.sentence);
+  const wasAskedBefore = history.some(
+    ({ direction, body }) =>
+      direction === 'out' &&
+      body !== null &&
+      splitSentences(body).some(
+        (sentence) =>
+          sentence.includes('?') &&
+          normalizeQuestion(sentence) === normalizedQuestion,
+      ),
+  );
+  if (!wasAskedBefore) return null;
+
+  const replacement = qualificationQuestion(slot, state, contact);
+  if (normalizeQuestion(replacement) === normalizedQuestion) return null;
+
+  const updatedMessages = [...messages];
+  const remainingBeforeQuestion = question.sentences
+    .slice(0, question.sentenceIndex)
+    .join(' ');
+  updatedMessages[question.messageIndex] = remainingBeforeQuestion
+    ? `${remainingBeforeQuestion} ${replacement}`
+    : replacement;
+  return { messages: updatedMessages, slot };
 }
 
 function applyModelDescriptions(
@@ -651,6 +799,7 @@ export async function runAgentTurn({
     now,
   });
   let systemPrompt = initialPrompt.prompt;
+  const turnStartState = initialPrompt.state;
   const greeted = initialPrompt.state?.greeted ?? false;
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
@@ -903,6 +1052,10 @@ export async function runAgentTurn({
           'siga a próxima pergunta de qualificação, sem perguntar o modelo ou o uso antes da hora',
         missing_descriptions:
           'inclua as descrições disponíveis dos modelos comparados',
+        missing_question:
+          'termine com a próxima pergunta de qualificação, se ainda houver uma',
+        out_of_stock_offer:
+          'ofereça um modelo semelhante que esteja em estoque',
         unchosen_model:
           'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
@@ -957,7 +1110,7 @@ export async function runAgentTurn({
     priceFallbackMessage = true;
   }
 
-  const finalState =
+  const computedFinalState =
     agentVersion === 'v2'
       ? computeConversationState({
           history,
@@ -966,6 +1119,27 @@ export async function runAgentTurn({
           inventory,
         })
       : null;
+  const slotBecameKnown =
+    turnStartState !== null &&
+    computedFinalState !== null &&
+    (['name', 'model', 'city'] as const).some(
+      (slot) => !turnStartState[slot].known && computedFinalState[slot].known,
+    );
+  const finalState =
+    computedFinalState === null || !slotBecameKnown
+      ? computedFinalState
+      : (() => {
+          const name = { ...computedFinalState.name, ignoredLastTurn: false };
+          const model = { ...computedFinalState.model, ignoredLastTurn: false };
+          const city = { ...computedFinalState.city, ignoredLastTurn: false };
+          return {
+            ...computedFinalState,
+            name,
+            model,
+            city,
+            nextAskSlot: nextQualificationSlot({ name, model, city }),
+          };
+        })();
   const contactQualified =
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
@@ -1066,6 +1240,7 @@ export async function runAgentTurn({
         finalMessages,
         finalPlan,
         finalState,
+        contact,
         finalDescribedText,
         inventory,
       );
@@ -1094,6 +1269,95 @@ export async function runAgentTurn({
             attempt,
             codes: ['redirected_question'],
           });
+        }
+      }
+      const repeatedQuestion = replaceRepeatedQualificationQuestion(
+        finalMessages,
+        history,
+        finalPlan,
+        finalState,
+        contact,
+      );
+      if (repeatedQuestion !== null) {
+        finalMessages = repeatedQuestion.messages;
+        clearAskSlotAfterAlign = false;
+        if (finalPlan !== null) {
+          finalPlan = {
+            ...finalPlan,
+            ask_slot: repeatedQuestion.slot,
+            ask_style:
+              finalState[repeatedQuestion.slot].asked === 0
+                ? 'first'
+                : 'rephrase',
+          };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          if (!lastViolation.codes.includes('redirected_question')) {
+            lastViolation.codes.push('redirected_question');
+          }
+        } else {
+          violations.push({ attempt, codes: ['redirected_question'] });
+        }
+      }
+      const offerable = offerableInventory(inventory);
+      const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
+      const alternative =
+        target === null ? null : closestInStockModel(target, offerable);
+      if (
+        /esgotad/i.test(finalMessages.join(' ')) &&
+        offerable.length > 0 &&
+        mentionedModelIds(finalMessages, offerable).size === 0 &&
+        alternative !== null
+      ) {
+        finalMessages = addOutOfStockOffer(finalMessages, alternative);
+        if (finalPlan !== null) {
+          finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          lastViolation.codes.push('out_of_stock_offer');
+        } else {
+          violations.push({ attempt, codes: ['out_of_stock_offer'] });
+        }
+      }
+      const slot = finalState ? missingQuestionSlot(finalState) : null;
+      const hasUnsettledSlot =
+        finalState !== null &&
+        (['model', 'name', 'city'] as const).some(
+          (candidate) =>
+            !finalState[candidate].known && !finalState[candidate].settled,
+        );
+      if (
+        finalMessages.length > 0 &&
+        !finalMessages.some(hasQuestion) &&
+        hasUnsettledSlot &&
+        slot !== null &&
+        finalState !== null
+      ) {
+        const question = qualificationQuestion(slot, finalState, contact);
+        if (finalMessages.length < 3) {
+          finalMessages.push(question);
+        } else {
+          finalMessages[finalMessages.length - 1] =
+            `${finalMessages.at(-1)} ${question}`;
+        }
+        clearAskSlotAfterAlign = false;
+        if (finalPlan !== null) {
+          finalPlan = {
+            ...finalPlan,
+            ask_slot: slot,
+            ask_style: finalState[slot].asked === 0 ? 'first' : 'rephrase',
+          };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          lastViolation.codes.push('missing_question');
+        } else {
+          violations.push({ attempt, codes: ['missing_question'] });
         }
       }
     }

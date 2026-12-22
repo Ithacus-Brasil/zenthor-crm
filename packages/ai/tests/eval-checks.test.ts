@@ -178,7 +178,7 @@ describe('eval deterministic checks', () => {
     ).toBe(true);
   });
 
-  it('checks name and city qualification within the first four turns', () => {
+  it('checks name and city qualification within the first five turns', () => {
     expect(
       outcome(
         33,
@@ -208,8 +208,104 @@ describe('eval deterministic checks', () => {
         ],
         'qualifies_name_city',
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(outcome(1, [turn()], 'qualifies_name_city')).toBeNull();
+  });
+
+  it('flags dead-end replies only when a slot is unknown and no handoff occurs', () => {
+    expect(
+      outcome(
+        1,
+        [turn({ messages: ['Qual modelo você gostou?'] })],
+        'no_dead_end',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(1, [turn({ messages: ['Olá, tudo bem?'] })], 'no_dead_end'),
+    ).toBe(false);
+    expect(
+      outcome(
+        1,
+        [turn({ messages: ['Tudo bem? Qual modelo você gostou?'] })],
+        'no_dead_end',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        1,
+        [turn({ messages: ['Entendi.'], handoff: handoff('other') })],
+        'no_dead_end',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        1,
+        [
+          turn({
+            messages: ['Entendi.'],
+            contact: {
+              ...emptyContact,
+              name: 'Ana',
+              city: 'Goiânia',
+              modelInterest: { productId: 'ztr', label: 'Zenthor ZTR' },
+            },
+          }),
+        ],
+        'no_dead_end',
+      ),
+    ).toBe(true);
+  });
+
+  it('requires an in-stock model name in out-of-stock eval replies', () => {
+    expect(
+      outcome(
+        21,
+        [turn({ messages: ['A ZTS está esgotada; temos a ZTR em estoque.'] })],
+        'out_of_stock_offer',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        37,
+        [turn({ messages: ['A Zenthor ZTS está esgotada.'] })],
+        'out_of_stock_offer',
+      ),
+    ).toBe(false);
+    expect(outcome(1, [turn()], 'out_of_stock_offer')).toBeNull();
+  });
+
+  it('checks that scenario 38 asks for the name rather than the city on turn 3', () => {
+    expect(
+      outcome(
+        38,
+        [
+          turn(),
+          turn({ turn: 2 }),
+          turn({
+            turn: 3,
+            plan: plan('name'),
+            messages: ['Pra eu já deixar tudo anotado, como posso te chamar?'],
+          }),
+        ],
+        'name_before_city',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        38,
+        [
+          turn(),
+          turn({ turn: 2 }),
+          turn({
+            turn: 3,
+            plan: plan('name'),
+            messages: ['Você é de Goiânia?'],
+          }),
+        ],
+        'name_before_city',
+      ),
+    ).toBe(false);
+    expect(outcome(1, [turn()], 'name_before_city')).toBeNull();
   });
 
   it('checks silent disqualification and the expected handoff reason', () => {

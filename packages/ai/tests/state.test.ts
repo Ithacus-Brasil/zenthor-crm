@@ -219,6 +219,34 @@ describe('computeConversationState', () => {
     expect(nextQualificationSlot(result)).toBe('name');
   });
 
+  it('prefers an asked name over an unasked city when model is known', () => {
+    const result = state({
+      previousTurns: [previousTurn({ plan: plan({ ask_slot: 'name' }) })],
+      contact: makeContact({
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+    });
+
+    expect(result.name.asked).toBe(1);
+    expect(result.city.asked).toBe(0);
+    expect(nextQualificationSlot(result)).toBe('name');
+  });
+
+  it('chooses city when name is settled', () => {
+    const result = state({
+      previousTurns: [
+        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
+        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
+      ],
+      contact: makeContact({
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+    });
+
+    expect(result.name.settled).toBe(true);
+    expect(nextQualificationSlot(result)).toBe('city');
+  });
+
   it('chooses city when model and name are known', () => {
     const result = state({
       contact: makeContact({
@@ -242,16 +270,18 @@ describe('computeConversationState', () => {
     expect(nextQualificationSlot(result)).toBeNull();
   });
 
-  it('chooses the only unsettled, unknown slot', () => {
+  it('chooses model after name and city are done', () => {
     const result = state({
-      previousTurns: [
-        previousTurn({ plan: plan({ ask_slot: 'model' }) }),
-        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
-        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
-      ],
-      contact: makeContact({ city: 'Goiânia' }),
+      previousTurns: [previousTurn({ plan: plan({ ask_slot: 'model' }) })],
+      contact: makeContact({
+        name: 'Ana',
+        city: 'Goiânia',
+      }),
     });
 
+    expect(result.model.asked).toBe(1);
+    expect(result.name.known).toBe(true);
+    expect(result.city.known).toBe(true);
     expect(nextQualificationSlot(result)).toBe('model');
   });
 
