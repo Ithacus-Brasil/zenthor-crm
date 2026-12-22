@@ -296,10 +296,18 @@ function missingDescriptionFallback(
   customerTexts: string[],
 ): string | null {
   const normalizedCustomerText = normalizeQuestion(customerTexts.join(' '));
+  const mentionedIds = mentionedModelIds(customerTexts, inventory);
+  const asksForEachModel = /como (e|sao) cada um|cada um deles/.test(
+    normalizedCustomerText,
+  );
+  const asksForAComparison = /diferenca|compar(a|ar|acao)/.test(
+    normalizedCustomerText,
+  );
+  const comparisonHasModelContext =
+    mentionedIds.size >= 2 ||
+    /\b(modelos?|motos?)\b/.test(normalizedCustomerText);
   if (
-    !/como (e|sao) cada um|cada um deles|diferenca|compar(a|ar|acao)/.test(
-      normalizedCustomerText,
-    ) ||
+    (!asksForEachModel && !(asksForAComparison && comparisonHasModelContext)) ||
     messages.some((message) =>
       modelSpecSentences(message, inventory).some(
         (sentence) => sentence.isDescriptionSpec,
@@ -309,7 +317,6 @@ function missingDescriptionFallback(
     return null;
   }
 
-  const mentionedIds = mentionedModelIds(customerTexts, inventory);
   const offerable = offerableInventory(inventory);
   const candidates =
     mentionedIds.size >= 2

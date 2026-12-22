@@ -1928,6 +1928,27 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('does not add model descriptions for payment method comparisons', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'Posso explicar as diferenças entre essas formas de pagamento. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença do Pix pro cartão?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
   it('does not add descriptions when fewer than two selected models have specs', async () => {
     const inventory = descriptionInventory().map((item, index) =>
       index === 1
