@@ -108,8 +108,7 @@ export function useQualifiedLeadSound(
           const age = Date.now() - Date.parse(contact.stage_entered_at);
           if (
             !Number.isFinite(age) ||
-            age < 0 ||
-            age > QUALIFIED_STAGE_MAX_AGE_MS
+            Math.abs(age) > QUALIFIED_STAGE_MAX_AGE_MS
           ) {
             return;
           }
