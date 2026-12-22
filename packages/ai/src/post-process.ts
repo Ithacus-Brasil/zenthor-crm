@@ -6,6 +6,7 @@ export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
   | 'grouped_models'
+  | 'redirected_question'
   | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
@@ -107,6 +108,13 @@ export function hasPriceMention(text: string): boolean {
 
 export function hasQuestion(message: string): boolean {
   return message.replace(courtesyGreetingPattern, '').includes('?');
+}
+
+export function splitSentences(message: string): string[] {
+  return message
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
 }
 
 export function stripLeadingGreeting(message: string): string {
@@ -269,7 +277,7 @@ export function checkReply(
   const inventory = options.inventory;
   if (inventory !== undefined) {
     const groupedModels = processed.some((message) =>
-      message.split(/[.!?\n]+/u).some((sentence) => {
+      splitSentences(message).some((sentence) => {
         if (!groupedModelSpecPattern.test(normalizeText(sentence))) {
           return false;
         }

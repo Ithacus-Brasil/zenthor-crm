@@ -1164,6 +1164,254 @@ describe('runAgentTurn', () => {
     ]);
   });
 
+  it('redirects a model question to the next name slot', async () => {
+    const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
+    const quality =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([quality], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: [
+        inbound('oi'),
+        outboundAi(welcome),
+        outboundAi('Como posso te ajudar?'),
+        inbound('Quanto custa o modelo?'),
+        outboundAi('Nossos modelos estão na mesma faixa de preço.'),
+        inbound('Como é cada um deles?'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'saber o preço',
+            open_customer_questions: [],
+            goal_now: 'answer',
+            ask_slot: 'model',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Perguntar o modelo de interesse.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.messages).toEqual([
+      'Nossa qualidade é muito superior à média do mercado. Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+    ]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.plan?.ask_style).toBe('first');
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['redirected_question'] },
+    ]);
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it('redirects a usage question to the next city slot', async () => {
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['Você vai usar mais pra quê? Assim te indico o modelo certo.'],
+        { ask_slot: null },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: cidade',
+    );
+    expect(result.messages).toEqual([cityQuestion]);
+    expect(result.plan?.ask_slot).toBe('city');
+    expect(result.plan?.ask_style).toBe('first');
+    expect(result.violations).toEqual([
+      { attempt: 1, codes: ['redirected_question'] },
+    ]);
+  });
+
+  it.each([
+    {
+      message: 'Como posso te chamar, e qual modelo você viu?',
+      askSlot: 'name',
+      askStyle: 'first',
+    },
+    {
+      message: 'Você é de Goiânia?',
+      askSlot: 'city',
+      askStyle: 'first',
+    },
+    {
+      message: 'Como posso te chamar quando você é de Goiânia?',
+      askSlot: 'name',
+      askStyle: 'first',
+    },
+    {
+      message: 'Qual te interessou mais?',
+      askSlot: 'model',
+      askStyle: null,
+    },
+  ] as const)(
+    'aligns ask_slot with the last question: $message',
+    async ({ message, askSlot, askStyle }) => {
+      const provider = new ScriptedLlmProvider([
+        v2Response([message], { ask_slot: 'model' }),
+      ]);
+      const { run } = turn(provider, {
+        agentVersion: 'v2',
+        history: greetedHistory('Quais modelos vocês têm?'),
+      });
+
+      const result = await run;
+
+      expect(result.messages).toEqual([message]);
+      expect(result.plan?.ask_slot).toBe(askSlot);
+      expect(result.plan?.ask_style).toBe(askStyle);
+      expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+        'redirected_question',
+      );
+    },
+  );
+
+  it('does not redirect a question that already asks for the name', async () => {
+    const message = 'Como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([message], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([message]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
+  it('does not redirect a model question during a handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Qual te interessou mais?'], {
+        goal_now: 'handoff',
+        ask_slot: 'model',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('Quero falar com uma pessoa.'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('human_request');
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
+  it('uses rephrase when redirecting a slot that was asked before', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Qual te interessou mais?'], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [
+        inbound('oi'),
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+        inbound('Quais modelos vocês têm?'),
+        outboundAi('Como posso te chamar?'),
+        inbound('E a garantia?'),
+        outboundAi('Você é de Goiânia?'),
+        inbound('Quais modelos são mais indicados?'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:58:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.plan?.ask_style).toBe('rephrase');
+  });
+
   it('rebuilds grouped descriptions after a too-many-messages retry', async () => {
     const inventory = descriptionInventory();
     const grouped =

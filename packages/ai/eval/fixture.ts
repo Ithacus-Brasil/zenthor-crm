@@ -52,6 +52,9 @@ export const EVAL_INVENTORY: InventoryItem[] = [
     acceptsFinancing: false,
     specs:
       '72V 32Ah lítio · autonomia ~70 km · carga máx. 200 kg · IP67 · recarga 6 a 8 h · 1500 W · 60 km/h',
+    rangeKm: 70,
+    maxLoadKg: 200,
+    ipRating: 'IP67',
     colors: [
       { variantId: 'eval-ztr-preto', color: 'Preto', quantity: 3 },
       { variantId: 'eval-ztr-branco', color: 'Branco', quantity: 2 },
@@ -65,6 +68,9 @@ export const EVAL_INVENTORY: InventoryItem[] = [
     acceptsFinancing: false,
     specs:
       '72V 40Ah lítio · autonomia ~80 km · carga máx. 220 kg · IP67 · recarga 7 a 9 h · 2000 W · 70 km/h',
+    rangeKm: 80,
+    maxLoadKg: 220,
+    ipRating: 'IP67',
     colors: [
       { variantId: 'eval-ztx-cinza', color: 'Cinza', quantity: 2 },
       { variantId: 'eval-ztx-azul', color: 'Azul', quantity: 1 },
@@ -78,6 +84,9 @@ export const EVAL_INVENTORY: InventoryItem[] = [
     acceptsFinancing: false,
     specs:
       '60V 30Ah lítio · autonomia ~60 km · carga máx. 150 kg · IP65 · recarga 5 a 7 h · 1000 W · 50 km/h',
+    rangeKm: 60,
+    maxLoadKg: 150,
+    ipRating: 'IP65',
     colors: [
       { variantId: 'eval-zws-vermelho', color: 'Vermelho', quantity: 4 },
     ],
@@ -89,6 +98,9 @@ export const EVAL_INVENTORY: InventoryItem[] = [
     price: null,
     acceptsFinancing: false,
     specs: '72V 45Ah · autonomia ~90 km · carga máx. 220 kg · IP67',
+    rangeKm: 90,
+    maxLoadKg: 220,
+    ipRating: 'IP67',
     colors: [{ variantId: 'eval-zts-preto', color: 'Preto', quantity: 0 }],
   },
 ];
