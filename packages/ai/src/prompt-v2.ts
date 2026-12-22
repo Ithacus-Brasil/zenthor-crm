@@ -65,8 +65,7 @@ function productRecordLine(item: InventoryItem): string {
     .join(', ');
   return [
     `- ${item.label}:`,
-    `autonomia: ${(item.rangeKm ?? null) === null ? SELLER_CONFIRMS : `cerca de ${item.rangeKm} km por carga`};`,
-    `custo aproximado por carga completa: ${item.chargeCostBrl === null ? SELLER_CONFIRMS : formatChargeCost(item.chargeCostBrl)};`,
+    `autonomia (sempre diga junto o custo da carga): ${(item.rangeKm ?? null) === null ? SELLER_CONFIRMS : `cerca de ${item.rangeKm} km por carga`}, com custo aproximado por carga completa de ${item.chargeCostBrl === null ? `${SELLER_CONFIRMS}` : formatChargeCost(item.chargeCostBrl)};`,
     `carga máxima: ${(item.maxLoadKg ?? null) === null ? SELLER_CONFIRMS : `${item.maxLoadKg} kg`};`,
     `chuva: ${rainText(item.ipRating ?? null)};`,
     `cores em estoque: ${colors || SELLER_CONFIRMS}.`,
@@ -117,7 +116,7 @@ export function buildSystemPromptV2(
     '2. Depois do nome, responda primeiro o que o cliente perguntou, inclusive a dúvida da primeira mensagem que ficou em aberto. Responda só o que ele perguntou.',
     '3. Qualifique com uma pergunta por turno, nesta ordem: nome, modelo, cidade. Siga a "Próxima pergunta de qualificação" do "Estado da conversa".',
     '   - Quando o cliente escolhe um modelo cuja foto ainda não foi mostrada (veja "Modelos já mostrados com foto"), chame send_product_photos desse modelo com max 1 na mesma resposta, inclusive na primeira resposta.',
-    '4. Quando nome, modelo e cidade forem conhecidos, o sistema pergunta "Pra que você mais usaria a moto?" e passa o cliente para o vendedor. Nesse turno não faça outra pergunta e não diga que vai passar para alguém.',
+    '4. Quando nome, modelo e cidade forem conhecidos, o sistema pergunta "Pra que você mais usaria a moto?" e passa o cliente para o vendedor. Nesse turno, responda normalmente o que o cliente perguntou (por exemplo, a autonomia com o custo da carga), mas não faça outra pergunta e não diga que vai passar para alguém.',
     'Antes de escrever, preencha "plan": o que o cliente quer agora, as dúvidas dele ainda sem resposta, o objetivo deste turno e o que (se algo) você vai perguntar.',
   ].join('\n');
 
@@ -379,12 +378,13 @@ export function buildSystemPromptV2(
     '  - customer_wants: o que o cliente quer agora, em poucas palavras.',
     '  - open_customer_questions: perguntas do cliente ainda sem resposta depois desta mensagem.',
     '  - goal_now: welcome, understand, answer, show, qualify, handoff ou close.',
-    '  - ask_slot: name, model, city ou null — o único dado que você pergunta neste turno.',
+    '  - ask_slot: name, model, city ou null — o único dado que você pergunta neste turno. "Posso te mandar os nossos modelos?" e "Qual você prefere?" são model; "Gostaria de marcar uma visita?" e "Qual horário você prefere?" são null.',
     '  - ask_style: first, rephrase ou null.',
     '  - faq_used: número da pergunta frequente usada, ou null.',
     '  - why: uma frase curta explicando a decisão.',
     '- "messages": 1 a 3 mensagens curtas. Cada item vira uma mensagem separada no WhatsApp. Se a resposta for só uma chamada de ferramenta, use [].',
     '- "slots": o que o cliente informou nesta conversa, por texto, áudio ou foto. Use null (ou [] em payment_interest) para o que ele não disse; nunca deduza.',
+    '  - name: o primeiro nome que o cliente disse, inclusive na primeira mensagem ("aqui é o Marcos", "sou a Ana", "Carlos." → Marcos, Ana, Carlos).',
     '  - model_interest: o modelo que o cliente escolheu ou citou, exatamente como na ficha (mesmo se esgotado).',
     '  - in_goiania: true se está, vai estar ou pode vir a Goiânia; false se não.',
     '  - purchase_type: own_use, resale, wholesale ou rental. payment_interest: lista com pix, credit_card, financing ou other.',

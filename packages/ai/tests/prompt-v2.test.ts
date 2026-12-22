@@ -97,11 +97,13 @@ describe('buildSystemPromptV2', () => {
     };
     const result = prompt({ inventory: [withData, withoutData] });
 
-    expect(result).toContain('custo aproximado por carga completa: R$ 2;');
+    expect(result).toContain('custo aproximado por carga completa de R$ 2;');
     expect(result).toContain(
-      'custo aproximado por carga completa: o vendedor confirma;',
+      'custo aproximado por carga completa de o vendedor confirma;',
     );
-    expect(result).toContain('autonomia: o vendedor confirma;');
+    expect(result).toContain(
+      'autonomia (sempre diga junto o custo da carga): o vendedor confirma,',
+    );
   });
 
   it.each([
