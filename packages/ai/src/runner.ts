@@ -649,7 +649,10 @@ function applyModelDescriptions(
         (sentence) => sentence.isDescriptionSpec,
       )
     ) {
-      const combined = [describedText, ...messages];
+      const combined = [
+        describedText,
+        ...applyModelDescriptions(messages, inventory),
+      ];
       return combined.length <= 3
         ? combined
         : [...combined.slice(0, 2), combined.slice(2).join(' ')];

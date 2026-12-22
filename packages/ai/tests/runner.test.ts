@@ -2275,7 +2275,7 @@ describe('runAgentTurn', () => {
     const inventory = [outOfStock, inStock];
     const describedText = describeModelLine(outOfStock);
     const comparison =
-      'Qual a diferença de autonomia entre o Zenthor ZTX Pro e o Zenthor ZWS?';
+      'Qual a diferença de autonomia do Zenthor ZTX Pro em relação aos outros modelos?';
     const provider = new ScriptedLlmProvider([
       chatResult(null, [
         toolCall('describe_models', {
@@ -2300,6 +2300,59 @@ describe('runAgentTurn', () => {
 
     expect(result.messages).toEqual([describedText, comparison]);
     expect(result.toolCalls[0]?.name).toBe('describe_models');
+  });
+
+  it('rewrites grouped specs with stock-only described text', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-zws-specs',
+      label: 'Zenthor ZWS',
+      rangeKm: 70,
+      maxLoadKg: 200,
+      ipRating: 'IP67',
+    };
+    const inventory = [outOfStock, inStock];
+    const describedText = describeModelLine(outOfStock);
+    const grouped = 'O Zenthor ZTX Pro e o Zenthor ZWS fazem 70 km por carga.';
+    const rewritten = [
+      describeModelLine(outOfStock),
+      describeModelLine(inStock),
+    ].join('\n');
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', { models: [outOfStock.label] }),
+      ]),
+      v2Response([grouped]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: inStock.productId,
+          label: inStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, rewritten]);
+    expect(result.messages.join(' ')).not.toContain(grouped);
+    expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+      'grouped_models',
+    );
   });
 
   it('places a redirected name question in its own message after descriptions', async () => {
