@@ -142,6 +142,20 @@ function descriptionInventory(): InventoryItem[] {
   ];
 }
 
+function setStock(
+  inventory: InventoryItem[],
+  inStockProductIds: string[],
+): InventoryItem[] {
+  const inStockIds = new Set(inStockProductIds);
+  return inventory.map((item) => ({
+    ...item,
+    colors: item.colors.map((color) => ({
+      ...color,
+      quantity: inStockIds.has(item.productId) ? 1 : 0,
+    })),
+  }));
+}
+
 function greetedHistory(message: string): HistoryMessage[] {
   const welcome = `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`;
   return [
@@ -2306,6 +2320,129 @@ describe('runAgentTurn', () => {
       attempt: 1,
       codes: ['missing_descriptions'],
     });
+  });
+
+  it('marks out-of-stock models in the missing-description fallback', async () => {
+    const inventory = setStock(descriptionInventory(), []);
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      reply,
+    ]);
+    expect(result.messages[0]).toContain('está esgotado no momento');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_descriptions'],
+    });
+  });
+
+  it('offers the closest in-stock model after an out-of-stock reply', async () => {
+    const inventory = setStock(descriptionInventory(), [
+      'description-ztr',
+      'description-zws',
+    ]);
+    const target = inventory[1]!;
+    const contact = makeContact({
+      name: 'Pedro',
+      modelInterest: { productId: target.productId, label: target.label },
+    });
+    const outOfStockReply = 'O modelo Zenthor ZTX está esgotado no momento.';
+    const cityQuestion =
+      'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([outOfStockReply, cityQuestion], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Gostei do ZTX'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      outOfStockReply,
+      'O mais parecido que temos em estoque é o Zenthor ZWS. Posso te mostrar?',
+    ]);
+    expect(result.plan?.ask_slot).toBeNull();
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['out_of_stock_offer'],
+    });
+  });
+
+  it('does not offer an alternative when the reply names an in-stock model', async () => {
+    const inventory = setStock(descriptionInventory(), [
+      'description-ztr',
+      'description-zws',
+    ]);
+    const target = inventory[1]!;
+    const contact = makeContact({
+      name: 'Pedro',
+      modelInterest: { productId: target.productId, label: target.label },
+    });
+    const messages = [
+      'O modelo Zenthor ZTX está esgotado no momento.',
+      'O Zenthor ZTR está em estoque. Você é de Goiânia?',
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(messages, { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Gostei do ZTX'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'out_of_stock_offer',
+    );
+  });
+
+  it('does not offer an alternative when no models are in stock', async () => {
+    const inventory = setStock(descriptionInventory(), []);
+    const target = inventory[1]!;
+    const contact = makeContact({
+      name: 'Pedro',
+      modelInterest: { productId: target.productId, label: target.label },
+    });
+    const messages = [
+      'O modelo Zenthor ZTX está esgotado no momento.',
+      'Você é de Goiânia?',
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(messages, { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact,
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Gostei do ZTX'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'out_of_stock_offer',
+    );
   });
 
   it('keeps speed comparisons that already name the compared models', async () => {

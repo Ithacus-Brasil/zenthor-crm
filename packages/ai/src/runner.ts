@@ -23,7 +23,7 @@ import type { AgentEnvironment, HandoffRequest } from './tools.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
 import { handoffClosingMessage, isDisqualifyingReason } from './handoff.js';
 import { buildConversationMessages } from './history.js';
-import { offerableInventory } from './inventory.js';
+import { hasStock, offerableInventory } from './inventory.js';
 import { buildSystemPrompt } from './prompt.js';
 import { buildSystemPromptV2 } from './prompt-v2.js';
 import {
@@ -52,6 +52,7 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'redirected_question',
   'missing_descriptions',
   'missing_question',
+  'out_of_stock_offer',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
@@ -330,7 +331,9 @@ function missingDescriptionFallback(
       : offerable.length > 0
         ? offerable
         : inventory;
-  const describable = candidates.filter(hasDescription);
+  const describable = candidates.filter(
+    (item) => hasDescription(item) || !hasStock(item),
+  );
   if (describable.length < 2) return null;
 
   return describeModels(describable) || null;
@@ -393,6 +396,74 @@ function qualificationQuestion(
   return firstName
     ? `E você é de Goiânia, ${firstName}? Pergunto pra ver se dá pra você vir conhecer na loja.`
     : 'E você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+}
+
+function outOfStockTarget(
+  customerTexts: string[],
+  contact: ContactSnapshot,
+  inventory: InventoryItem[],
+): InventoryItem | null {
+  const mentionedIds = mentionedModelIds(customerTexts, inventory);
+  const mentionedOutOfStock = inventory.find(
+    (item) => mentionedIds.has(item.productId) && !hasStock(item),
+  );
+  if (mentionedOutOfStock) return mentionedOutOfStock;
+
+  const contactModel = inventory.find(
+    (item) => item.productId === contact.modelInterest?.productId,
+  );
+  return contactModel && !hasStock(contactModel) ? contactModel : null;
+}
+
+function closestInStockModel(
+  target: InventoryItem,
+  offerable: InventoryItem[],
+): InventoryItem | null {
+  let closest: InventoryItem | null = null;
+  let closestDistance = Number.POSITIVE_INFINITY;
+  const fieldDifference = (
+    left: number | null | undefined,
+    right: number | null | undefined,
+  ) => (left == null || right == null ? 1000 : Math.abs(left - right));
+
+  for (const candidate of offerable) {
+    const distance =
+      fieldDifference(target.rangeKm, candidate.rangeKm) +
+      fieldDifference(target.maxLoadKg, candidate.maxLoadKg);
+    if (distance < closestDistance) {
+      closest = candidate;
+      closestDistance = distance;
+    }
+  }
+  return closest;
+}
+
+function addOutOfStockOffer(
+  messages: readonly string[],
+  model: InventoryItem,
+): string[] {
+  const updatedMessages = [...messages];
+  const question = lastQuestionSentence(updatedMessages);
+  if (question !== null) {
+    const remainingBeforeQuestion = question.sentences
+      .slice(0, question.sentenceIndex)
+      .join(' ');
+    if (remainingBeforeQuestion) {
+      updatedMessages[question.messageIndex] = remainingBeforeQuestion;
+    } else {
+      updatedMessages.splice(question.messageIndex, 1);
+    }
+  }
+
+  const offer = `O mais parecido que temos em estoque é o ${model.label}. Posso te mostrar?`;
+  if (updatedMessages.length < 3) {
+    updatedMessages.push(offer);
+  } else {
+    const lastMessageIndex = updatedMessages.length - 1;
+    updatedMessages[lastMessageIndex] =
+      `${updatedMessages[lastMessageIndex]} ${offer}`.trim();
+  }
+  return updatedMessages;
 }
 
 function alignAskSlot(
@@ -936,6 +1007,8 @@ export async function runAgentTurn({
           'inclua as descrições disponíveis dos modelos comparados',
         missing_question:
           'termine com a próxima pergunta de qualificação, se ainda houver uma',
+        out_of_stock_offer:
+          'ofereça um modelo semelhante que esteja em estoque',
         unchosen_model:
           'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
@@ -1148,6 +1221,28 @@ export async function runAgentTurn({
             attempt,
             codes: ['redirected_question'],
           });
+        }
+      }
+      const offerable = offerableInventory(inventory);
+      const target = outOfStockTarget(turnCustomerTexts, contact, inventory);
+      const alternative =
+        target === null ? null : closestInStockModel(target, offerable);
+      if (
+        /esgotad/i.test(finalMessages.join(' ')) &&
+        offerable.length > 0 &&
+        mentionedModelIds(finalMessages, offerable).size === 0 &&
+        alternative !== null
+      ) {
+        finalMessages = addOutOfStockOffer(finalMessages, alternative);
+        if (finalPlan !== null) {
+          finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          lastViolation.codes.push('out_of_stock_offer');
+        } else {
+          violations.push({ attempt, codes: ['out_of_stock_offer'] });
         }
       }
       const slot = finalState ? missingQuestionSlot(finalState) : null;

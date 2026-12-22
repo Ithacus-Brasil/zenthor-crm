@@ -9,6 +9,7 @@ export type ReplyViolation =
   | 'redirected_question'
   | 'missing_descriptions'
   | 'missing_question'
+  | 'out_of_stock_offer'
   | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
