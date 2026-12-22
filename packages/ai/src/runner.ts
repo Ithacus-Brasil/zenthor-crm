@@ -518,12 +518,6 @@ function redirectQualificationQuestion(
       : null;
   const ignoredQuestion =
     questionSlot !== null && state[questionSlot].ignoredLastTurn;
-  const dropIgnoredNameUsageQuestion =
-    ignoredQuestion &&
-    questionSlot === 'name' &&
-    slot === 'model' &&
-    modelOrUsageQuestionPattern.test(sentence) &&
-    !modelQuestionPattern.test(sentence);
   let redirectSlot: 'name' | 'city' | null = null;
   let clearAskSlot = false;
 
@@ -556,11 +550,7 @@ function redirectQualificationQuestion(
   } else {
     updatedMessages.splice(messageIndex, 1);
   }
-  if (
-    redirectSlot === null &&
-    updatedMessages.length === 0 &&
-    !dropIgnoredNameUsageQuestion
-  ) {
+  if (redirectSlot === null && updatedMessages.length === 0) {
     return null;
   }
 

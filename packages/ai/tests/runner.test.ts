@@ -1601,7 +1601,7 @@ describe('runAgentTurn', () => {
     );
   });
 
-  it('drops an ignored name combined only with a usage question', async () => {
+  it('keeps an ignored name and usage question when dropping it would empty the reply', async () => {
     const reply = 'Como posso te chamar e pra que você vai usar?';
     const provider = new ScriptedLlmProvider([
       v2Response([reply], { ask_slot: 'model' }),
@@ -1629,12 +1629,8 @@ describe('runAgentTurn', () => {
 
     const result = await run;
 
-    expect(result.messages).toEqual([]);
-    expect(result.plan?.ask_slot).toBeNull();
-    expect(result.violations).toContainEqual({
-      attempt: 1,
-      codes: ['redirected_question'],
-    });
+    expect(result.messages).toEqual([reply]);
+    expect(result.messages).not.toHaveLength(0);
   });
 
   it('uses the updated contact when aligning the qualification question', async () => {
