@@ -1390,6 +1390,106 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('drops an ignored city question when no qualification slot remains', async () => {
+    const reply =
+      'Entendi sua dúvida sobre a garantia. Ah, e você está em Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E a garantia?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nenhuma',
+    );
+    expect(result.messages).toEqual(['Entendi sua dúvida sobre a garantia.']);
+    expect(result.plan?.ask_slot).toBeNull();
+    expect(result.plan?.ask_style).toBeNull();
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
+  it('replaces an ignored city question with the next name question', async () => {
+    const nameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [
+          `Entendi sua dúvida sobre a garantia. Ah, e você está em Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.`,
+        ],
+        { ask_slot: 'city' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E a garantia?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.messages).toEqual([
+      `Entendi sua dúvida sobre a garantia. ${nameQuestion}`,
+    ]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.plan?.ask_style).toBe('first');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
   it('uses the updated contact when aligning the qualification question', async () => {
     const cityQuestion = 'Você é de Goiânia?';
     const updatedContact = makeContact({
@@ -1679,6 +1779,46 @@ describe('runAgentTurn', () => {
     ]);
     expect(result.toolCalls[0]?.name).toBe('describe_models');
     expect(provider.requests).toHaveLength(2);
+  });
+
+  it('places a redirected name question in its own message after descriptions', async () => {
+    const inventory = descriptionInventory();
+    const describedText = inventory.map(describeModelLine).join('\n');
+    const nameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('describe_models', { models: null })]),
+      v2Response(['Qual te interessou mais?'], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Goiânia',
+        modelInterest: {
+          productId: inventory[1]!.productId,
+          label: inventory[1]!.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: [
+        inbound('oi'),
+        outboundAi(
+          `Olá, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+        ),
+        inbound('quais tem'),
+        outboundAi('Enviei as fotos dos modelos.'),
+        inbound('como é cada um?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, nameQuestion]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
   });
 
   it('adds descriptions when a model comparison reply omits them', async () => {

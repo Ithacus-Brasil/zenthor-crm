@@ -385,10 +385,14 @@ function redirectQualificationQuestion(
   messages: readonly string[],
   plan: AgentPlan | null,
   state: ConversationState,
-): { messages: string[]; slot: 'name' | 'city' } | null {
+  describedText: string | undefined,
+  inventory: InventoryItem[],
+): {
+  messages: string[];
+  slot: 'name' | 'city' | null;
+  clearAskSlot: boolean;
+} | null {
   const slot = state.nextAskSlot;
-  if (slot !== 'name' && slot !== 'city') return null;
-
   const locatedQuestion = lastQuestionSentence(messages);
   if (locatedQuestion === null) return null;
   const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
@@ -397,19 +401,30 @@ function redirectQualificationQuestion(
     : cityQuestionPattern.test(sentence)
       ? 'city'
       : null;
-  const redirectsOtherSlot = questionSlot !== null && questionSlot !== slot;
-  const redirectsModelOrUsage =
-    questionSlot === null &&
-    (plan?.ask_slot === 'model' || modelOrUsageQuestionPattern.test(sentence));
-  if (!redirectsOtherSlot && !redirectsModelOrUsage) {
+  const ignoredQuestion =
+    questionSlot !== null && state[questionSlot].ignoredLastTurn;
+  let redirectSlot: 'name' | 'city' | null = null;
+  let clearAskSlot = false;
+
+  if (ignoredQuestion) {
+    if ((slot === 'name' || slot === 'city') && slot !== questionSlot) {
+      redirectSlot = slot;
+    } else {
+      clearAskSlot = true;
+    }
+  } else if (slot === 'name' || slot === 'city') {
+    const redirectsOtherSlot = questionSlot !== null && questionSlot !== slot;
+    const redirectsModelOrUsage =
+      questionSlot === null &&
+      (plan?.ask_slot === 'model' ||
+        modelOrUsageQuestionPattern.test(sentence));
+    if (!redirectsOtherSlot && !redirectsModelOrUsage) return null;
+    redirectSlot = slot;
+  } else {
     return null;
   }
 
   const remainingBeforeQuestion = sentences.slice(0, sentenceIndex).join(' ');
-  const redirectedQuestion =
-    slot === 'name'
-      ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
-      : 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
   const updatedMessages = [...messages];
 
   if (remainingBeforeQuestion) {
@@ -418,15 +433,33 @@ function redirectQualificationQuestion(
     updatedMessages.splice(messageIndex, 1);
   }
 
-  const lastMessageIndex = updatedMessages.length - 1;
-  if (lastMessageIndex < 0) {
-    updatedMessages.push(redirectedQuestion);
-  } else {
-    updatedMessages[lastMessageIndex] =
-      `${updatedMessages[lastMessageIndex]} ${redirectedQuestion}`.trim();
+  if (redirectSlot !== null) {
+    const redirectedQuestion =
+      redirectSlot === 'name'
+        ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
+        : 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const lastMessage = updatedMessages.at(-1);
+    const lastMessageHasDescription =
+      lastMessage !== undefined &&
+      (lastMessage === describedText ||
+        modelSpecSentences(lastMessage, inventory).some(
+          (candidate) => candidate.isDescriptionSpec,
+        ));
+    const shouldUseSeparateMessage =
+      !remainingBeforeQuestion || lastMessageHasDescription;
+
+    if (shouldUseSeparateMessage && updatedMessages.length < 3) {
+      updatedMessages.push(redirectedQuestion);
+    } else if (updatedMessages.length === 0) {
+      updatedMessages.push(redirectedQuestion);
+    } else {
+      const lastMessageIndex = updatedMessages.length - 1;
+      updatedMessages[lastMessageIndex] =
+        `${updatedMessages[lastMessageIndex]} ${redirectedQuestion}`.trim();
+    }
   }
 
-  return { messages: updatedMessages, slot };
+  return { messages: updatedMessages, slot: redirectSlot, clearAskSlot };
 }
 
 function applyModelDescriptions(
@@ -989,21 +1022,30 @@ export async function runAgentTurn({
   }
 
   if (agentVersion === 'v2' && finalState !== null) {
+    let clearAskSlotAfterAlign = false;
     if (handoff === null) {
       const redirected = redirectQualificationQuestion(
         finalMessages,
         finalPlan,
         finalState,
+        describedText,
+        inventory,
       );
       if (redirected !== null) {
+        clearAskSlotAfterAlign = redirected.clearAskSlot;
         finalMessages = redirected.messages;
         if (finalPlan !== null) {
-          finalPlan = {
-            ...finalPlan,
-            ask_slot: redirected.slot,
-            ask_style:
-              finalState[redirected.slot].asked === 0 ? 'first' : 'rephrase',
-          };
+          finalPlan =
+            redirected.slot === null
+              ? { ...finalPlan, ask_slot: null, ask_style: null }
+              : {
+                  ...finalPlan,
+                  ask_slot: redirected.slot,
+                  ask_style:
+                    finalState[redirected.slot].asked === 0
+                      ? 'first'
+                      : 'rephrase',
+                };
         }
         const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
         const lastViolation = violations.at(-1);
@@ -1018,6 +1060,9 @@ export async function runAgentTurn({
       }
     }
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);
+    if (clearAskSlotAfterAlign && finalPlan !== null) {
+      finalPlan = { ...finalPlan, ask_slot: null, ask_style: null };
+    }
   }
 
   if (
