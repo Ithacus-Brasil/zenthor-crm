@@ -1371,7 +1371,62 @@ describe('runAgentTurn', () => {
     const { run } = turn(provider, {
       agentVersion: 'v2',
       contact: makeContact({
-        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E qual é a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([nameQuestion]);
+    expect(result.plan?.ask_slot).toBe('name');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
+  it('keeps a visit-eligibility question when the city is already known', async () => {
+    const question = 'Você consegue vir até Goiânia?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([question], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('Vocês atendem clientes de Rio Verde?'),
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.messages).toEqual([question]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
+  it('redirects an explicit city question to the next name slot', async () => {
+    const nameQuestion =
+      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Qual é a sua cidade?'], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
         modelInterest: {
           productId: PRODUCT.productId,
           label: PRODUCT.label,
@@ -1484,6 +1539,80 @@ describe('runAgentTurn', () => {
     ]);
     expect(result.plan?.ask_slot).toBe('name');
     expect(result.plan?.ask_style).toBe('first');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['redirected_question'],
+    });
+  });
+
+  it('keeps an ignored name combined with the next model question', async () => {
+    const reply =
+      'Nossos modelos estão na mesma faixa de preço. Como posso te chamar, e qual modelo você viu?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'name' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({ city: 'Goiânia' }),
+      history: greetedHistory('Quanto custa?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: modelo de interesse',
+    );
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
+  });
+
+  it('drops an ignored name combined only with a usage question', async () => {
+    const reply = 'Como posso te chamar e pra que você vai usar?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({ city: 'Goiânia' }),
+      history: greetedHistory('Quanto custa?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Registrar o nome.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([]);
+    expect(result.plan?.ask_slot).toBeNull();
     expect(result.violations).toContainEqual({
       attempt: 1,
       codes: ['redirected_question'],
@@ -1854,6 +1983,37 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(1);
   });
 
+  it('does not reuse fallback descriptions from a rejected reply attempt', async () => {
+    const inventory = descriptionInventory();
+    const messages = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['A Zenthor ZTX custa R$ 12.500.', 'Nossa qualidade é muito superior.'],
+        { ask_slot: 'model' },
+      ),
+      v2Response(messages, { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: inventory[1]!.productId,
+          label: inventory[1]!.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
+    expect(provider.requests).toHaveLength(2);
+  });
+
   it('describes only the models named in a comparison question', async () => {
     const inventory = descriptionInventory();
     const reply = 'As especificações ajudam na comparação.';
@@ -1923,6 +2083,76 @@ describe('runAgentTurn', () => {
     const result = await run;
 
     expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
+  it('does not add model descriptions for payment method comparisons', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'Posso explicar as diferenças entre essas formas de pagamento. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença do Pix pro cartão?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
+  });
+
+  it('adds descriptions when a comparison refers to the models as them', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença entre eles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      reply,
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_descriptions'],
+    });
+  });
+
+  it('keeps speed comparisons that already name the compared models', async () => {
+    const inventory = descriptionInventory();
+    const messages = [
+      'O Zenthor ZTR chega a 45 km/h.',
+      'O Zenthor ZTX chega a 60 km/h.',
+      'O Zenthor ZWS chega a 50 km/h.',
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(messages, { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença de velocidade dos modelos?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
     expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
       'missing_descriptions',
     );

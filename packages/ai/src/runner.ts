@@ -53,10 +53,13 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'missing_descriptions',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
-const cityQuestionPattern =
-  /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
+const goianiaQuestionPattern = /goi[aâ]nia\?/i;
+const explicitCityQuestionPattern =
+  /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
 const modelOrUsageQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|você gostou|voc[eê] prefere)|pra qu[eê]|para qu[eê]|vai usar/i;
+const modelQuestionPattern =
+  /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
 
 export type RecordedToolCall = {
   name: string;
@@ -296,20 +299,29 @@ function missingDescriptionFallback(
   customerTexts: string[],
 ): string | null {
   const normalizedCustomerText = normalizeQuestion(customerTexts.join(' '));
-  if (
-    !/como (e|sao) cada um|cada um deles|diferenca|compar(a|ar|acao)/.test(
+  const mentionedIds = mentionedModelIds(customerTexts, inventory);
+  const asksForEachModel = /como (e|sao) cada um|cada um deles/.test(
+    normalizedCustomerText,
+  );
+  const asksForAComparison = /diferenca|compar(a|ar|acao)/.test(
+    normalizedCustomerText,
+  );
+  const comparisonHasModelContext =
+    mentionedIds.size >= 2 ||
+    /\b(modelos?|motos?|entre eles|entre elas|deles|delas)\b/.test(
       normalizedCustomerText,
-    ) ||
+    );
+  if (
+    (!asksForEachModel && !(asksForAComparison && comparisonHasModelContext)) ||
     messages.some((message) =>
       modelSpecSentences(message, inventory).some(
-        (sentence) => sentence.isDescriptionSpec,
+        (sentence) => sentence.modelIds.size > 0,
       ),
     )
   ) {
     return null;
   }
 
-  const mentionedIds = mentionedModelIds(customerTexts, inventory);
   const offerable = offerableInventory(inventory);
   const candidates =
     mentionedIds.size >= 2
@@ -364,7 +376,8 @@ function alignAskSlot(
 
   const askSlot = nameQuestionPattern.test(question)
     ? 'name'
-    : cityQuestionPattern.test(question)
+    : goianiaQuestionPattern.test(question) ||
+        explicitCityQuestionPattern.test(question)
       ? 'city'
       : plan.ask_slot;
   if (askSlot === plan.ask_slot) return plan;
@@ -398,15 +411,25 @@ function redirectQualificationQuestion(
   const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
   const questionSlot = nameQuestionPattern.test(sentence)
     ? 'name'
-    : cityQuestionPattern.test(sentence)
+    : explicitCityQuestionPattern.test(sentence) ||
+        (goianiaQuestionPattern.test(sentence) && !state.city.known)
       ? 'city'
       : null;
   const ignoredQuestion =
     questionSlot !== null && state[questionSlot].ignoredLastTurn;
+  const dropIgnoredNameUsageQuestion =
+    ignoredQuestion &&
+    questionSlot === 'name' &&
+    slot === 'model' &&
+    modelOrUsageQuestionPattern.test(sentence) &&
+    !modelQuestionPattern.test(sentence);
   let redirectSlot: 'name' | 'city' | null = null;
   let clearAskSlot = false;
 
   if (ignoredQuestion) {
+    if (slot === 'model' && modelQuestionPattern.test(sentence)) {
+      return null;
+    }
     if ((slot === 'name' || slot === 'city') && slot !== questionSlot) {
       redirectSlot = slot;
     } else {
@@ -432,7 +455,13 @@ function redirectQualificationQuestion(
   } else {
     updatedMessages.splice(messageIndex, 1);
   }
-  if (redirectSlot === null && updatedMessages.length === 0) return null;
+  if (
+    redirectSlot === null &&
+    updatedMessages.length === 0 &&
+    !dropIgnoredNameUsageQuestion
+  ) {
+    return null;
+  }
 
   if (redirectSlot !== null) {
     const redirectedQuestion =
@@ -633,7 +662,8 @@ export async function runAgentTurn({
     agentVersion === 'v2'
       ? TOOL_DEFINITIONS
       : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'describe_models');
-  let describedText: string | undefined;
+  let toolDescribedText: string | undefined;
+  let finalDescribedText: string | undefined;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
   let rounds = 0;
@@ -711,7 +741,7 @@ export async function runAgentTurn({
           result: execution.result,
         });
         if (execution.describedText !== undefined) {
-          describedText = execution.describedText;
+          toolDescribedText = execution.describedText;
         }
         if (execution.contact) contact = execution.contact;
         if (execution.handoff) handoff = execution.handoff;
@@ -784,17 +814,20 @@ export async function runAgentTurn({
           customerMentionedModel(item, customerTexts, inventory),
         ),
     });
-    if (agentVersion === 'v2' && describedText === undefined) {
+    let fallbackForThisAttempt: string | undefined;
+    if (agentVersion === 'v2' && toolDescribedText === undefined) {
       const fallbackDescription = missingDescriptionFallback(
         checked.messages,
         inventory,
         turnCustomerTexts,
       );
       if (fallbackDescription !== null) {
-        describedText = fallbackDescription;
+        fallbackForThisAttempt = fallbackDescription;
         checked.violations.push('missing_descriptions');
       }
     }
+    const describedTextForAttempt = toolDescribedText ?? fallbackForThisAttempt;
+    finalDescribedText = describedTextForAttempt;
     const hardViolations = checked.violations.filter(
       (code) =>
         !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
@@ -804,7 +837,11 @@ export async function runAgentTurn({
     );
     const autoFixedMessages =
       agentVersion === 'v2'
-        ? applyModelDescriptions(checked.messages, inventory, describedText)
+        ? applyModelDescriptions(
+            checked.messages,
+            inventory,
+            describedTextForAttempt,
+          )
         : checked.messages;
     finalCheck = checked;
     if (
@@ -1029,7 +1066,7 @@ export async function runAgentTurn({
         finalMessages,
         finalPlan,
         finalState,
-        describedText,
+        finalDescribedText,
         inventory,
       );
       if (redirected !== null) {
