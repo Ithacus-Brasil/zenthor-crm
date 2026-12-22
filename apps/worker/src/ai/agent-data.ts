@@ -154,9 +154,7 @@ export async function loadAgentInputs(
     ...product,
     price: product.price === null ? null : Number(product.price),
     charge_cost_brl:
-      product.charge_cost_brl === null
-        ? null
-        : Number(product.charge_cost_brl),
+      product.charge_cost_brl === null ? null : Number(product.charge_cost_brl),
   }));
   const rows: AgentConfigRows = {
     settings,

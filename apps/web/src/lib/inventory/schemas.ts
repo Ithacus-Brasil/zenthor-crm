@@ -77,9 +77,7 @@ const optionalChargeCost = textInput(validation.invalidChargeCost)
   .refine((value) => value === '' || /^\d+(?:[.,]\d{1,2})?$/.test(value), {
     message: validation.invalidChargeCost,
   })
-  .transform((value) =>
-    value === '' ? null : Number(value.replace(',', '.')),
-  )
+  .transform((value) => (value === '' ? null : Number(value.replace(',', '.'))))
   .pipe(
     z.union([
       z.null(),
