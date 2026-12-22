@@ -74,6 +74,18 @@ function customerAskedForPerson(texts: string[]): boolean {
   );
 }
 
+function customerAskedPrice(texts: string[]): boolean {
+  return texts.some((text) =>
+    splitSentences(text).some((sentence) => {
+      const normalized = normalizeSearchText(sentence);
+      return (
+        customerPriceQuestionPattern.test(normalized) &&
+        !customerPriceChargePattern.test(normalized)
+      );
+    }),
+  );
+}
+
 export type RecordedToolCall = {
   name: string;
   arguments: unknown;
@@ -325,7 +337,7 @@ function lastQuestionSentence(
       sentenceIndex -= 1
     ) {
       const sentence = sentences[sentenceIndex]!;
-      if (hasQuestion(sentence)) {
+      if (hasV2Question(sentence)) {
         return { messageIndex, sentenceIndex, sentence, sentences };
       }
     }
@@ -546,7 +558,7 @@ export async function runAgentTurn({
   let slots: ReplySlots | null = null;
   let invalidReplyFallback = false;
   let priceFallback = false;
-  let priceFallbackMessage = false;
+  let forcedV2PriceMessage: string | null = null;
   let finalPlan: AgentPlan | null = null;
   let planRetried = false;
   const violations: TurnResult['violations'] = [];
@@ -558,6 +570,7 @@ export async function runAgentTurn({
       : [],
   );
   const turnCustomerTexts = currentTurnCustomerTexts(history);
+  const customerAskedForPrice = customerAskedPrice(turnCustomerTexts);
 
   while (rounds < MAX_ROUNDS) {
     rounds += 1;
@@ -760,7 +773,7 @@ export async function runAgentTurn({
       hardViolations.every((code) => code === 'price')
     ) {
       finalMessages = checked.messages.slice(0, 3);
-      priceFallback = true;
+      priceFallback = agentVersion === 'v1';
     } else {
       finalMessages = [];
       invalidReplyFallback = true;
@@ -852,18 +865,8 @@ export async function runAgentTurn({
     }
   };
 
-  if (prematureQualified) {
-    handoff = null;
-    if (finalPlan?.goal_now === 'handoff') {
-      finalPlan = { ...finalPlan, goal_now: 'qualify' };
-    }
-    recordPrematureHandoffViolation();
-  }
-
   const prematureTransferText =
     agentVersion === 'v2' &&
-    !prematureQualified &&
-    !priceFallbackMessage &&
     !invalidReplyFallback &&
     finalCheck?.mentionsTransfer === true &&
     handoff === null &&
@@ -871,20 +874,14 @@ export async function runAgentTurn({
     !customerAskedForPerson(turnCustomerTexts);
   if (prematureTransferText) recordPrematureHandoffViolation();
 
-  if (priceFallbackMessage) {
-    handoff = null;
-  } else if (invalidReplyFallback) {
+  if (invalidReplyFallback) {
     handoff = {
       reason: 'cannot_answer',
       qualificationComplete: contactQualified,
       question: null,
       source: 'forced_invalid_reply',
     };
-  } else if (
-    !prematureQualified &&
-    !prematureTransferText &&
-    finalCheck?.mentionsTransfer
-  ) {
+  } else if (!prematureTransferText && finalCheck?.mentionsTransfer) {
     if (!handoff) {
       handoff = {
         reason: 'other',
@@ -906,17 +903,99 @@ export async function runAgentTurn({
 
   if (
     agentVersion === 'v2' &&
-    handoff?.reason === 'price_question' &&
-    (contact.name === null || contact.modelInterest === null)
+    handoff?.reason === 'qualified' &&
+    !visitQualifiedException
   ) {
     handoff = null;
-    if (finalMessages.length === 0) {
-      finalMessages = [v2PriceFallbackMessage(contact)];
-      finalPlan = v2PriceFallbackPlan(finalPlan, contact);
+    if (finalPlan?.goal_now === 'handoff') {
+      finalPlan = { ...finalPlan, goal_now: 'qualify' };
+    }
+  }
+
+  const shouldForcePriceHandoff =
+    agentVersion === 'v2' &&
+    error === null &&
+    !firstReplyNameCase &&
+    !visitQualifiedException &&
+    customerAskedForPrice &&
+    contact.modelInterest !== null;
+  if (
+    agentVersion === 'v2' &&
+    handoff?.reason === 'price_question' &&
+    !shouldForcePriceHandoff
+  ) {
+    handoff = null;
+  }
+  if (
+    shouldForcePriceHandoff &&
+    (handoff === null || !isDisqualifyingReason(handoff.reason))
+  ) {
+    handoff = {
+      reason: 'price_question',
+      qualificationComplete: contactQualified,
+      question: null,
+      source: 'forced_price',
+    };
+    const filtered = filterMessagesBySentence(
+      finalMessages,
+      (sentence) => hasV2Question(sentence) || mentionsTransferText(sentence),
+    );
+    finalMessages = filtered.messages;
+    if (contact.name === null) {
+      finalMessages = [];
+      forcedV2PriceMessage =
+        'Vou te passar para um vendedor te falar melhor sobre preço e condições de pagamento. Consegue só passar o seu nome para eu passar para ele, por favor?';
+    } else {
+      forcedV2PriceMessage =
+        'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?';
     }
   }
 
   if (
+    agentVersion === 'v2' &&
+    qualificationComplete &&
+    !firstReplyNameCase &&
+    handoff === null
+  ) {
+    const askedUsageBefore = history.some(
+      (message) =>
+        message.direction === 'out' &&
+        message.senderKind === 'ai' &&
+        message.body !== null &&
+        usageQuestionPattern.test(message.body),
+    );
+    const keepCurrentUsage =
+      config.settings.handoff_on_qualified || !askedUsageBefore;
+    const filtered = filterMessagesBySentence(
+      finalMessages,
+      (sentence) =>
+        hasV2Question(sentence) &&
+        !(keepCurrentUsage && usageQuestionPattern.test(sentence)),
+    );
+    finalMessages = filtered.messages;
+    if (
+      !finalMessages.some((message) => usageQuestionPattern.test(message)) &&
+      keepCurrentUsage
+    ) {
+      if (finalMessages.length < 3) {
+        finalMessages.push('Pra que você mais usaria a moto?');
+      } else {
+        finalMessages[finalMessages.length - 1] =
+          `${finalMessages.at(-1)} Pra que você mais usaria a moto?`;
+      }
+    }
+    if (config.settings.handoff_on_qualified) {
+      handoff = {
+        reason: 'qualified',
+        qualificationComplete: true,
+        question: null,
+        source: 'forced_qualified',
+      };
+    }
+  }
+
+  if (
+    agentVersion === 'v1' &&
     !handoff &&
     config.settings.handoff_on_qualified &&
     qualificationComplete
@@ -1022,10 +1101,12 @@ export async function runAgentTurn({
 
   let handoffClosingMessageIndex: number | null = null;
   if (handoff) {
-    const closingMessage = handoffClosingMessage(
-      handoff.reason,
-      storeIsOpen(config, now),
-    );
+    const silentQualified =
+      agentVersion === 'v2' &&
+      (handoff.reason === 'qualified' || handoff.reason === 'price_question');
+    const closingMessage = silentQualified
+      ? null
+      : handoffClosingMessage(handoff.reason, storeIsOpen(config, now));
     if (closingMessage !== null) {
       handoffClosingMessageIndex =
         agentVersion === 'v2' && handoff.reason !== 'workshop'
