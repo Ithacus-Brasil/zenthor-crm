@@ -305,7 +305,9 @@ function missingDescriptionFallback(
   );
   const comparisonHasModelContext =
     mentionedIds.size >= 2 ||
-    /\b(modelos?|motos?)\b/.test(normalizedCustomerText);
+    /\b(modelos?|motos?|entre eles|entre elas|deles|delas)\b/.test(
+      normalizedCustomerText,
+    );
   if (
     (!asksForEachModel && !(asksForAComparison && comparisonHasModelContext)) ||
     messages.some((message) =>

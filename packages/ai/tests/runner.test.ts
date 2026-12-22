@@ -2045,6 +2045,31 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('adds descriptions when a comparison refers to the models as them', async () => {
+    const inventory = descriptionInventory();
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Qual a diferença entre eles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      inventory.map(describeModelLine).join('\n'),
+      reply,
+    ]);
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_descriptions'],
+    });
+  });
+
   it('keeps speed comparisons that already name the compared models', async () => {
     const inventory = descriptionInventory();
     const messages = [
