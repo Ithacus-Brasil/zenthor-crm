@@ -643,7 +643,8 @@ export async function runAgentTurn({
     agentVersion === 'v2'
       ? TOOL_DEFINITIONS
       : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'describe_models');
-  let describedText: string | undefined;
+  let toolDescribedText: string | undefined;
+  let finalDescribedText: string | undefined;
   const usage = emptyUsage();
   let handoff: HandoffRequest | null = null;
   let rounds = 0;
@@ -721,7 +722,7 @@ export async function runAgentTurn({
           result: execution.result,
         });
         if (execution.describedText !== undefined) {
-          describedText = execution.describedText;
+          toolDescribedText = execution.describedText;
         }
         if (execution.contact) contact = execution.contact;
         if (execution.handoff) handoff = execution.handoff;
@@ -794,17 +795,20 @@ export async function runAgentTurn({
           customerMentionedModel(item, customerTexts, inventory),
         ),
     });
-    if (agentVersion === 'v2' && describedText === undefined) {
+    let fallbackForThisAttempt: string | undefined;
+    if (agentVersion === 'v2' && toolDescribedText === undefined) {
       const fallbackDescription = missingDescriptionFallback(
         checked.messages,
         inventory,
         turnCustomerTexts,
       );
       if (fallbackDescription !== null) {
-        describedText = fallbackDescription;
+        fallbackForThisAttempt = fallbackDescription;
         checked.violations.push('missing_descriptions');
       }
     }
+    const describedTextForAttempt = toolDescribedText ?? fallbackForThisAttempt;
+    finalDescribedText = describedTextForAttempt;
     const hardViolations = checked.violations.filter(
       (code) =>
         !autoFixedReplyViolations.has(code) && !softReplyViolations.has(code),
@@ -814,7 +818,11 @@ export async function runAgentTurn({
     );
     const autoFixedMessages =
       agentVersion === 'v2'
-        ? applyModelDescriptions(checked.messages, inventory, describedText)
+        ? applyModelDescriptions(
+            checked.messages,
+            inventory,
+            describedTextForAttempt,
+          )
         : checked.messages;
     finalCheck = checked;
     if (
@@ -1039,7 +1047,7 @@ export async function runAgentTurn({
         finalMessages,
         finalPlan,
         finalState,
-        describedText,
+        finalDescribedText,
         inventory,
       );
       if (redirected !== null) {

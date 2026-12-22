@@ -1919,6 +1919,37 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(1);
   });
 
+  it('does not reuse fallback descriptions from a rejected reply attempt', async () => {
+    const inventory = descriptionInventory();
+    const messages = [
+      describeModelLine(inventory[1]!),
+      describeModelLine(inventory[2]!),
+    ];
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['A Zenthor ZTX custa R$ 12.500.', 'Nossa qualidade é muito superior.'],
+        { ask_slot: 'model' },
+      ),
+      v2Response(messages, { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: inventory[1]!.productId,
+          label: inventory[1]!.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(messages);
+    expect(provider.requests).toHaveLength(2);
+  });
+
   it('describes only the models named in a comparison question', async () => {
     const inventory = descriptionInventory();
     const reply = 'As especificações ajudam na comparação.';
