@@ -43,6 +43,7 @@ function emptyState(
       settled: false,
     },
     openQuestions: [],
+    nextAskSlot: null,
     ...overrides,
   };
 }
@@ -89,17 +90,23 @@ describe('buildSystemPromptV2', () => {
       const sendLineupRule =
         '- Chame send_lineup só quando o cliente pedir fotos ou o catálogo ("tem foto", "catálogo", "quais modelos tem", "quais tem") ou mandar a foto de uma moto perguntando se vocês têm. Quando ele perguntar como é cada um ou a diferença entre eles, não chame send_lineup: responda em texto. Nunca diga que não há catálogo.';
       const descriptionRule =
-        '- Para descrever ou comparar dois ou mais modelos, chame describe_models (com os modelos, ou sem argumentos para todos os em estoque). O sistema envia uma linha por modelo com os dados das especificações. Não repita esses dados nas suas mensagens: escreva só a frase de qualidade (se ainda não foi usada) e uma única pergunta.';
+        '- Para descrever ou comparar dois ou mais modelos, chame describe_models (com os modelos, ou sem argumentos para todos os em estoque). O sistema envia uma linha por modelo com os dados das especificações. Não repita esses dados nas suas mensagens: escreva só a frase de qualidade (se ainda não foi usada) e a pergunta da "Próxima pergunta de qualificação".';
       const unchosenModelRule =
-        '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e pergunte qual ele gostou mais.';
+        '- Se "Modelo de interesse" está vazio no "Estado da conversa" e o cliente não citou nenhum modelo na conversa, ele ainda não escolheu: nunca suponha o modelo pelo contexto ("o modelo", "esse", "ele") e nunca descreva um modelo só. Se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e siga a regra "Preço sem modelo definido".';
       const comparisonRule =
         '- Para comparar modelos, use só os números das especificações de "Em estoque". Nunca diga que um modelo é mais leve, aguenta mais carga, anda mais ou serve mais para cidade ou para trabalho se as especificações não mostram essa diferença. Se os números são iguais, diga que são iguais. Fale de velocidade máxima e potência só se o cliente perguntar.';
       const qualityRule =
-        '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com uma única pergunta, como "Qual te interessou mais?".';
+        '- Na mensagem seguinte, se a frase de posicionamento ainda não foi usada na conversa, escreva uma frase curta sobre o padrão de qualidade, como "Nossa qualidade é muito superior à média do mercado, com peças de primeira linha e estrutura mais robusta." Termine com a pergunta da "Próxima pergunta de qualificação" ("Qual te interessou mais?" só quando ela for o modelo de interesse).';
       const photosRule =
         '- Mande as fotos de um modelo (send_product_photos) quando o cliente escolher esse modelo ou pedir fotos dele, a menos que o "Estado da conversa" mostre que já foram mostradas. Não mande fotos só porque o modelo foi citado. Não reenvie fotos já mostradas, a não ser que o cliente peça.';
       const greetedRule =
         '- Se "Já cumprimentou o cliente" é sim, não cumprimente de novo: vá direto à resposta.';
+      const nextQuestionRule =
+        '- O "Estado da conversa" mostra a "Próxima pergunta de qualificação", calculada pelo sistema. Depois de responder o cliente, a única pergunta do turno é essa, com palavras naturais e, quando o motivo não for óbvio, um motivo curto. Exemplos: nome, "Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?"; cidade, "Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja."';
+      const nameReasonRule =
+        '- Use "Pra eu já deixar tudo anotado pro vendedor" só para pedir o nome, nunca junto com a pergunta da cidade.';
+      const nextQuestionAvoidanceRule =
+        '- Quando a próxima pergunta for nome ou cidade, não pergunte de novo qual modelo ele prefere ("Qual te interessou mais?", "Qual modelo você viu?") nem para que ele vai usar. Pergunte o uso só quando a próxima pergunta for "nenhuma".';
       const promptWithoutForbiddenRule = result
         .split('\n')
         .filter((line) => !line.startsWith('- Nunca diga que o preço'))
@@ -127,6 +134,12 @@ describe('buildSystemPromptV2', () => {
       expect(result).toContain(qualityRule);
       expect(result).toContain(photosRule);
       expect(result).toContain(greetedRule);
+      expect(result).toContain(nextQuestionRule);
+      expect(result).toContain(nameReasonRule);
+      expect(result.indexOf(nameReasonRule)).toBeGreaterThan(
+        result.indexOf(nextQuestionRule),
+      );
+      expect(result).toContain(nextQuestionAvoidanceRule);
       expect(result).toContain('(primeira mensagem da conversa)');
       expect(result).not.toContain(
         'Quando um modelo aparecer pela primeira vez',
@@ -141,13 +154,17 @@ describe('buildSystemPromptV2', () => {
       expect(descriptionExample).not.toContain('[send_lineup]');
       expect(descriptionExample).toContain('[describe_models]');
       expect(descriptionExample).not.toContain('faz cerca de');
+      expect(examplesBlock).not.toContain('Você vai usar mais pra quê');
       expect(examplesBlock).not.toMatch(/\d/u);
       expect(examplesBlock.toLocaleLowerCase('pt-BR')).not.toMatch(
         /mais leve|mais carga|pra cidade|pra trabalho|é bom pra/u,
       );
       if (!canStatePrices) {
         expect(result).toContain(
-          '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e puxe a conversa para o que o cliente precisa (uso, distância por dia, carga) para indicar o modelo certo.',
+          '- "Qual o mais barato?" ou "qual o mais em conta?": diga que nossos modelos estão na mesma faixa de preço e faça a pergunta da "Próxima pergunta de qualificação". Se ela for "nenhuma", pergunte o uso para indicar o modelo certo.',
+        );
+        expect(result).toContain(
+          '- Preço sem modelo definido: diga que nossos modelos estão na mesma faixa de preço e que o valor exato e as condições de pagamento quem passa é o vendedor. Se o nome ainda não é conhecido, pergunte o nome e o modelo numa pergunta só: "Como posso te chamar, e qual modelo você viu?" (ask_slot "name"). Se o nome já é conhecido, pergunte qual modelo ele viu. Se ele pedir, mostre os modelos (send_lineup). Não chame handoff só por isso.',
         );
       }
     },
@@ -201,6 +218,18 @@ describe('buildSystemPromptV2', () => {
       }),
     ).toContain('- Nome: perguntado 1x, ainda sem resposta');
     expect(prompt()).toContain('- Nome: ainda não perguntado');
+
+    const nextNameState = computeConversationState({
+      history: [],
+      previousTurns: [],
+      contact: makeContact({
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+      inventory: [PRODUCT],
+    });
+    expect(prompt({ state: nextNameState })).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
   });
 
   it('renders all three catalog lists and their empty labels', () => {

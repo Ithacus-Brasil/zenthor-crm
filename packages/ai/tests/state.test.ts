@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentPlan } from '../src/tools.js';
-import { computeConversationState, toPreviousTurn } from '../src/state.js';
+import {
+  computeConversationState,
+  nextQualificationSlot,
+  toPreviousTurn,
+} from '../src/state.js';
 import { makeContact, makeHistoryMessage, PRODUCT } from './fixtures.js';
 import type { PreviousTurn } from '../src/state.js';
 
@@ -173,6 +177,82 @@ describe('computeConversationState', () => {
     expect(result.name).toMatchObject({ asked: 2, settled: true });
     expect(result.city).toMatchObject({ asked: 1, settled: false });
     expect(result.model).toMatchObject({ asked: 0, settled: false });
+  });
+
+  it('chooses the model when all slots are unknown and unasked', () => {
+    expect(nextQualificationSlot(state())).toBe('model');
+  });
+
+  it('chooses the name after the model has been asked once', () => {
+    const result = state({
+      previousTurns: [previousTurn({ plan: plan({ ask_slot: 'model' }) })],
+    });
+
+    expect(nextQualificationSlot(result)).toBe('name');
+  });
+
+  it('skips a name ignored on the last turn when choosing the next slot', () => {
+    const result = state({
+      previousTurns: [
+        previousTurn({ plan: plan({ ask_slot: 'model' }) }),
+        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
+      ],
+      history: [
+        makeHistoryMessage({
+          createdAt: '2026-12-15T15:02:00.000Z',
+          direction: 'in',
+        }),
+      ],
+    });
+
+    expect(result.name.ignoredLastTurn).toBe(true);
+    expect(nextQualificationSlot(result)).toBe('city');
+  });
+
+  it('chooses name when model is known', () => {
+    const result = state({
+      contact: makeContact({
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+    });
+
+    expect(nextQualificationSlot(result)).toBe('name');
+  });
+
+  it('chooses city when model and name are known', () => {
+    const result = state({
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+      }),
+    });
+
+    expect(nextQualificationSlot(result)).toBe('city');
+  });
+
+  it('returns null when all slots are known', () => {
+    const result = state({
+      contact: makeContact({
+        name: 'Ana',
+        modelInterest: { productId: PRODUCT.productId, label: PRODUCT.label },
+        city: 'Goiânia',
+      }),
+    });
+
+    expect(nextQualificationSlot(result)).toBeNull();
+  });
+
+  it('chooses the only unsettled, unknown slot', () => {
+    const result = state({
+      previousTurns: [
+        previousTurn({ plan: plan({ ask_slot: 'model' }) }),
+        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
+        previousTurn({ plan: plan({ ask_slot: 'name' }) }),
+      ],
+      contact: makeContact({ city: 'Goiânia' }),
+    });
+
+    expect(nextQualificationSlot(result)).toBe('model');
   });
 
   it('marks the latest asked slot ignored when an inbound message follows', () => {

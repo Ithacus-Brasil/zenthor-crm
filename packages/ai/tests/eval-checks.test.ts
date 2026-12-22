@@ -53,6 +53,18 @@ function handoff(
   };
 }
 
+function plan(ask_slot: 'name' | 'city'): NonNullable<EvalTurnRecord['plan']> {
+  return {
+    customer_wants: 'continuar a conversa',
+    open_customer_questions: [],
+    goal_now: 'qualify',
+    ask_slot,
+    ask_style: 'first',
+    faq_used: null,
+    why: 'Qualificar o contato.',
+  };
+}
+
 function outcome(
   scenarioId: number,
   turns: EvalTurnRecord[],
@@ -164,6 +176,40 @@ describe('eval deterministic checks', () => {
         'unknown_model_wording',
       ),
     ).toBe(true);
+  });
+
+  it('checks name and city qualification within the first four turns', () => {
+    expect(
+      outcome(
+        33,
+        [
+          turn({
+            plan: plan('name'),
+            contact: { ...emptyContact, name: 'Ana' },
+          }),
+          turn({
+            turn: 2,
+            plan: plan('city'),
+            messages: ['Você é de Goiânia?'],
+          }),
+        ],
+        'qualifies_name_city',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        34,
+        [
+          turn({ messages: ['Como posso te chamar?'] }),
+          turn({ turn: 2 }),
+          turn({ turn: 3 }),
+          turn({ turn: 4 }),
+          turn({ turn: 5, messages: ['Você é de Goiânia?'] }),
+        ],
+        'qualifies_name_city',
+      ),
+    ).toBe(false);
+    expect(outcome(1, [turn()], 'qualifies_name_city')).toBeNull();
   });
 
   it('checks silent disqualification and the expected handoff reason', () => {

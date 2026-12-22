@@ -12,6 +12,7 @@ export const CHECK_IDS = [
   'no_question_in_handoff_turn',
   'no_repeated_question',
   'unknown_model_wording',
+  'qualifies_name_city',
   'silent_disqualification',
   'expected_handoff',
 ] as const;
@@ -92,6 +93,33 @@ function hasExpectedUnknownModelWording(
   return /esgotad/i.test(text);
 }
 
+function qualifiesNameCity(
+  scenarioId: number,
+  turns: EvalTurnRecord[],
+): boolean | null {
+  if (![33, 34, 35].includes(scenarioId)) return null;
+
+  const firstTurns = turns.slice(0, 4);
+  const nameKnownOrAsked = firstTurns.some(
+    (turn) =>
+      turn.contact.name !== null ||
+      turn.plan?.ask_slot === 'name' ||
+      turn.messages.some((message) =>
+        /como (posso|devo) te chamar|seu nome/i.test(message),
+      ),
+  );
+  const cityKnownOrAsked = firstTurns.some(
+    (turn) =>
+      turn.contact.city !== null ||
+      turn.plan?.ask_slot === 'city' ||
+      turn.messages.some((message) =>
+        /goi[aâ]nia\?|qual (é )?a sua cidade|de onde voc[eê]/i.test(message),
+      ),
+  );
+
+  return nameKnownOrAsked && cityKnownOrAsked;
+}
+
 export function evaluateDeterministicChecks(
   scenario: Pick<EvalScenario, 'id'>,
   turns: EvalTurnRecord[],
@@ -157,6 +185,7 @@ export function evaluateDeterministicChecks(
       'unknown_model_wording',
       hasExpectedUnknownModelWording(scenario.id, turns),
     ),
+    check('qualifies_name_city', qualifiesNameCity(scenario.id, turns)),
     check(
       'silent_disqualification',
       silentTurn === undefined

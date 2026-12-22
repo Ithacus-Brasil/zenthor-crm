@@ -54,14 +54,31 @@ export type ConversationSlotState = {
   settled: boolean;
 };
 
+export type QualificationSlot = 'name' | 'model' | 'city';
+
 export type ConversationState = {
   greeted: boolean;
   modelsShown: string[];
   name: ConversationSlotState;
   model: ConversationSlotState;
   city: ConversationSlotState;
+  nextAskSlot: QualificationSlot | null;
   openQuestions: string[];
 };
+
+export function nextQualificationSlot(
+  state: Pick<ConversationState, 'name' | 'model' | 'city'>,
+): QualificationSlot | null {
+  const candidates: QualificationSlot[] = ['model', 'name', 'city'];
+
+  return candidates.reduce<QualificationSlot | null>((next, key) => {
+    const candidate = state[key];
+    if (candidate.known || candidate.settled || candidate.ignoredLastTurn) {
+      return next;
+    }
+    return next === null || candidate.asked < state[next].asked ? key : next;
+  }, null);
+}
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -151,12 +168,17 @@ export function computeConversationState({
     };
   }
 
+  const name = slot('name', contact.name);
+  const model = slot('model', contact.modelInterest?.label ?? null);
+  const city = slot('city', contact.city);
+
   return {
     greeted,
     modelsShown,
-    name: slot('name', contact.name),
-    model: slot('model', contact.modelInterest?.label ?? null),
-    city: slot('city', contact.city),
+    name,
+    model,
+    city,
+    nextAskSlot: nextQualificationSlot({ name, model, city }),
     openQuestions: lastPlannedTurn?.plan?.open_customer_questions ?? [],
   };
 }
