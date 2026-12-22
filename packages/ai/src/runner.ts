@@ -1286,6 +1286,7 @@ export async function runAgentTurn({
 
   if (
     agentVersion === 'v2' &&
+    error === null &&
     handoff === null &&
     finalMessages.length === 0 &&
     !hasUnsettledSlot
@@ -1315,7 +1316,7 @@ export async function runAgentTurn({
     }
   }
 
-  if (agentVersion === 'v2' && finalState !== null) {
+  if (agentVersion === 'v2' && finalState !== null && error === null) {
     let clearAskSlotAfterAlign = false;
     const offerable = offerableInventory(inventory);
     const recordExtraQuestions = () => {
@@ -1438,6 +1439,7 @@ export async function runAgentTurn({
       }
       const slot = finalState ? missingQuestionSlot(finalState) : null;
       if (
+        error === null &&
         !finalMessages.some(hasQuestion) &&
         hasUnsettledSlot &&
         slot !== null &&

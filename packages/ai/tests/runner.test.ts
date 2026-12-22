@@ -414,6 +414,7 @@ describe('runAgentTurn', () => {
         ),
         inbound('Pedro'),
       ],
+      now: new Date('2026-12-20T15:00:00.000Z'),
     });
 
     const result = await run;
@@ -553,6 +554,51 @@ describe('runAgentTurn', () => {
 
     expect(result.error).toBe('provider_error');
     expect(result.qualificationComplete).toBe(false);
+  });
+
+  it('does not force a qualified v2 handoff on a provider error when slots are complete', async () => {
+    const provider = new ScriptedLlmProvider([new Error('provider failed')]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Marina',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+
+    const result = await run;
+
+    expect(result.error).toBe('provider_error');
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([]);
+    expect(result.qualificationComplete).toBe(false);
+  });
+
+  it('does not add a qualification question after a v2 provider error', async () => {
+    const provider = new ScriptedLlmProvider([new Error('provider failed')]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Marina',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+    });
+
+    const result = await run;
+
+    expect(result.error).toBe('provider_error');
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toEqual([]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_question',
+    );
   });
 
   it('keeps a cannot-answer handoff qualified when a later provider call fails', async () => {
