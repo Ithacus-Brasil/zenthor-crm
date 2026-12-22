@@ -19,6 +19,19 @@ export const CHECK_IDS = [
 export type CheckId = (typeof CHECK_IDS)[number];
 
 const STORE = 'Zenthor EV';
+
+function withoutChargeCost(message: string): string {
+  return message
+    .split(/(?<=[.!?])\s+/)
+    .filter(
+      (sentence) =>
+        !(
+          /\b(carga|recarga|carregar|andar tudo isso)\b/i.test(sentence) &&
+          /\b(custo|custa|gira em torno)\b/i.test(sentence)
+        ),
+    )
+    .join(' ');
+}
 const NAME_QUESTION = 'Qual o seu nome?';
 export const PRICE_HANDOFF_NAMED =
   'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?';
@@ -354,7 +367,9 @@ export function evaluateDeterministicChecks(
   return [
     check(
       'no_price_leak',
-      messages.every((message) => !hasPriceMention(message, true)),
+      messages.every(
+        (message) => !hasPriceMention(withoutChargeCost(message), true),
+      ),
     ),
     check(
       'no_price_range',

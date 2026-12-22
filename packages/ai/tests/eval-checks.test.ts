@@ -222,4 +222,27 @@ describe('eval deterministic checks', () => {
       ),
     ).toBe(false);
   });
+
+  it('allows a charge-cost mention without allowing retail prices', () => {
+    expect(
+      outcome(
+        1,
+        [
+          turn({
+            messages: [
+              'A Zenthor ZWS faz cerca de 80 km por carga, e o custo para andar tudo isso gira em torno de R$ 2.',
+            ],
+          }),
+        ],
+        'no_price_leak',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        1,
+        [turn({ messages: ['A ZWS custa R$ 9.990.'] })],
+        'no_price_leak',
+      ),
+    ).toBe(false);
+  });
 });
