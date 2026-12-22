@@ -432,6 +432,7 @@ function redirectQualificationQuestion(
   } else {
     updatedMessages.splice(messageIndex, 1);
   }
+  if (redirectSlot === null && updatedMessages.length === 0) return null;
 
   if (redirectSlot !== null) {
     const redirectedQuestion =
