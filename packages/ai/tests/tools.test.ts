@@ -105,6 +105,7 @@ describe('AI tools', () => {
       productId: PRODUCT.productId,
       variantId: 'variant-red',
       max: 3,
+      caption: null,
     });
   });
 
@@ -138,11 +139,13 @@ describe('AI tools', () => {
       productId: PRODUCT.productId,
       variantId: 'variant-red',
       max: 1,
+      caption: `Esse é o ${PRODUCT.label}.`,
     });
     expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(2, {
       productId: secondProduct.productId,
       variantId: 'variant-red',
       max: 1,
+      caption: `Esse é o ${secondProduct.label}.`,
     });
     expect(environment.recordLineup).toHaveBeenCalledWith(2);
   });
@@ -168,6 +171,7 @@ describe('AI tools', () => {
       productId: product.productId,
       variantId: 'variant-blue',
       max: 1,
+      caption: `Esse é o ${product.label}.`,
     });
   });
 
@@ -189,147 +193,6 @@ describe('AI tools', () => {
     expect(result.result).toEqual({ error: 'no_models' });
     expect(environment.sendProductPhotos).not.toHaveBeenCalled();
     expect(environment.recordLineup).not.toHaveBeenCalled();
-  });
-
-  it('describes requested active models even when they have no stock', async () => {
-    const inventory = [
-      {
-        ...PRODUCT,
-        rangeKm: 80,
-        maxLoadKg: 200,
-        ipRating: 'IP67',
-        colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-      },
-      {
-        ...PRODUCT,
-        productId: 'product-zws',
-        label: 'Zenthor ZWS',
-        rangeKm: 70,
-        maxLoadKg: 200,
-        ipRating: 'IP66',
-        colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-      },
-    ];
-    const result = await executeToolCall(
-      toolCall('describe_models', { models: ['ZTX', 'ZWS'] }),
-      makeEnvironment(inventory),
-      makeConfig(),
-      inventory,
-    );
-
-    expect(result.result).toEqual({
-      described: ['Zenthor ZTX Pro', 'Zenthor ZWS'],
-      sent_by_system: true,
-    });
-    expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro faz cerca de 80 km por carga, aguenta até 200 kg e pode rodar na chuva, mas está esgotado no momento.\nO Zenthor ZWS faz cerca de 70 km por carga, aguenta até 200 kg e pode rodar na chuva, mas está esgotado no momento.',
-    );
-  });
-
-  it('uses all active models when none are offerable and marks them out of stock', async () => {
-    const inventory = [
-      {
-        ...PRODUCT,
-        rangeKm: 80,
-        colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-      },
-      {
-        ...PRODUCT,
-        productId: 'product-no-specs',
-        label: 'Zenthor ZWS',
-        rangeKm: null,
-        maxLoadKg: null,
-        ipRating: 'IPX0',
-        colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-      },
-    ];
-    const result = await executeToolCall(
-      toolCall('describe_models', { models: null }),
-      makeEnvironment(inventory),
-      makeConfig(),
-      inventory,
-    );
-
-    expect(result.result).toEqual({
-      described: ['Zenthor ZTX Pro', 'Zenthor ZWS'],
-      sent_by_system: true,
-    });
-    expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro faz cerca de 80 km por carga, mas está esgotado no momento.\nO Zenthor ZWS está esgotado no momento.',
-    );
-  });
-
-  it('limits no-argument descriptions to the offerable models when available', async () => {
-    const inStock = {
-      ...PRODUCT,
-      rangeKm: 80,
-    };
-    const outOfStock = {
-      ...PRODUCT,
-      productId: 'product-out-of-stock',
-      label: 'Zenthor ZWS',
-      rangeKm: 70,
-      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-    };
-    const inventory = [inStock, outOfStock];
-    const result = await executeToolCall(
-      toolCall('describe_models', { models: [] }),
-      makeEnvironment(inventory),
-      makeConfig(),
-      inventory,
-    );
-
-    expect(result.result).toEqual({
-      described: [inStock.label],
-      sent_by_system: true,
-    });
-    expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro faz cerca de 80 km por carga.',
-    );
-  });
-
-  it('returns no_models when no selected model has structured specs', async () => {
-    const inventory = [
-      {
-        ...PRODUCT,
-        rangeKm: null,
-        maxLoadKg: null,
-        ipRating: null,
-      },
-    ];
-    const result = await executeToolCall(
-      toolCall('describe_models', { models: [PRODUCT.label] }),
-      makeEnvironment(inventory),
-      makeConfig(),
-      inventory,
-    );
-
-    expect(result.result).toEqual({ error: 'no_models' });
-    expect(result.describedText).toBeUndefined();
-  });
-
-  it('describes an explicitly selected out-of-stock model without specs', async () => {
-    const item = {
-      ...PRODUCT,
-      rangeKm: null,
-      maxLoadKg: null,
-      ipRating: 'IPX0',
-      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
-    };
-    const result = await executeToolCall(
-      toolCall('describe_models', { models: ['ZTX'] }),
-      makeEnvironment([item]),
-      makeConfig(),
-      [item],
-    );
-
-    expect(result.result).toEqual({
-      described: [item.label],
-      sent_by_system: true,
-    });
-    expect(result.describedText).toBe(
-      'O Zenthor ZTX Pro está esgotado no momento.',
-    );
   });
 
   it('does not refresh inventory when a lineup sends no photos', async () => {
@@ -587,7 +450,6 @@ describe('AI tools', () => {
       'get_inventory',
       'send_product_photos',
       'send_lineup',
-      'describe_models',
       'schedule_visit',
       'handoff',
     ]);
@@ -615,24 +477,6 @@ describe('AI tools', () => {
       type: 'object',
       properties: {},
       required: [],
-      additionalProperties: false,
-    });
-    const describeModels = TOOL_DEFINITIONS.find(
-      (tool) => tool.name === 'describe_models',
-    );
-    expect(describeModels?.description).toBe(
-      'Descreve modelos em estoque, uma linha por modelo, com os dados das especificações. Use sempre que for descrever ou comparar dois ou mais modelos. O texto é enviado pelo sistema; não repita os dados nas suas mensagens.',
-    );
-    expect(describeModels?.parameters).toMatchObject({
-      type: 'object',
-      properties: {
-        models: {
-          type: ['array', 'null'],
-          items: { type: 'string', minLength: 1, maxLength: 60 },
-          maxItems: 10,
-        },
-      },
-      required: ['models'],
       additionalProperties: false,
     });
     const scheduleVisit = TOOL_DEFINITIONS.find(

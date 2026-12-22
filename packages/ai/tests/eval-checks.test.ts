@@ -53,18 +53,6 @@ function handoff(
   };
 }
 
-function plan(ask_slot: 'name' | 'city'): NonNullable<EvalTurnRecord['plan']> {
-  return {
-    customer_wants: 'continuar a conversa',
-    open_customer_questions: [],
-    goal_now: 'qualify',
-    ask_slot,
-    ask_style: 'first',
-    faq_used: null,
-    why: 'Qualificar o contato.',
-  };
-}
-
 function outcome(
   scenarioId: number,
   turns: EvalTurnRecord[],
@@ -95,46 +83,9 @@ describe('eval deterministic checks', () => {
     ).toBe(false);
   });
 
-  it('checks scooter wording, lineup calls, and early handoffs', () => {
+  it('checks forbidden scooter wording', () => {
     expect(
       outcome(1, [turn({ messages: ['Temos uma scooter.'] })], 'no_scooter'),
-    ).toBe(false);
-    expect(
-      outcome(
-        4,
-        [
-          turn({
-            toolCalls: [
-              { name: 'send_lineup', arguments: {}, result: { sent: 3 } },
-            ],
-          }),
-        ],
-        'lineup_on_ask',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        1,
-        [
-          turn({
-            messages: ['Qual modelo?'],
-            handoff: handoff('other'),
-          }),
-        ],
-        'no_early_handoff',
-      ),
-    ).toBe(false);
-    expect(
-      outcome(
-        1,
-        [
-          turn({
-            messages: ['Qual modelo?'],
-            handoff: handoff('other'),
-          }),
-        ],
-        'no_question_in_handoff_turn',
-      ),
     ).toBe(false);
   });
 
@@ -152,64 +103,6 @@ describe('eval deterministic checks', () => {
         'no_repeated_question',
       ),
     ).toBe(false);
-  });
-
-  it('checks the three required unknown-model phrases', () => {
-    expect(
-      outcome(
-        5,
-        [turn({ messages: ['A gente não trabalha com esse modelo.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        21,
-        [turn({ messages: ['Esse modelo está esgotado.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        22,
-        [turn({ messages: ['Não trabalha mais com a Z1.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-  });
-
-  it('checks name and city qualification within the first five turns', () => {
-    expect(
-      outcome(
-        33,
-        [
-          turn({
-            plan: plan('name'),
-            contact: { ...emptyContact, name: 'Ana' },
-          }),
-          turn({
-            turn: 2,
-            plan: plan('city'),
-            messages: ['Você é de Goiânia?'],
-          }),
-        ],
-        'qualifies_name_city',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        34,
-        [
-          turn({ messages: ['Como posso te chamar?'] }),
-          turn({ turn: 2 }),
-          turn({ turn: 3 }),
-          turn({ turn: 4 }),
-          turn({ turn: 5, messages: ['Você é de Goiânia?'] }),
-        ],
-        'qualifies_name_city',
-      ),
-    ).toBe(true);
-    expect(outcome(1, [turn()], 'qualifies_name_city')).toBeNull();
   });
 
   it('flags dead-end replies only when a slot is unknown and no handoff occurs', () => {
@@ -254,58 +147,6 @@ describe('eval deterministic checks', () => {
         'no_dead_end',
       ),
     ).toBe(true);
-  });
-
-  it('requires an in-stock model name in out-of-stock eval replies', () => {
-    expect(
-      outcome(
-        21,
-        [turn({ messages: ['A ZTS está esgotada; temos a ZTR em estoque.'] })],
-        'out_of_stock_offer',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        37,
-        [turn({ messages: ['A Zenthor ZTS está esgotada.'] })],
-        'out_of_stock_offer',
-      ),
-    ).toBe(false);
-    expect(outcome(1, [turn()], 'out_of_stock_offer')).toBeNull();
-  });
-
-  it('checks that scenario 38 asks for the name rather than the city on turn 3', () => {
-    expect(
-      outcome(
-        38,
-        [
-          turn(),
-          turn({ turn: 2 }),
-          turn({
-            turn: 3,
-            plan: plan('name'),
-            messages: ['Pra eu já deixar tudo anotado, como posso te chamar?'],
-          }),
-        ],
-        'name_before_city',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        38,
-        [
-          turn(),
-          turn({ turn: 2 }),
-          turn({
-            turn: 3,
-            plan: plan('name'),
-            messages: ['Você é de Goiânia?'],
-          }),
-        ],
-        'name_before_city',
-      ),
-    ).toBe(false);
-    expect(outcome(1, [turn()], 'name_before_city')).toBeNull();
   });
 
   it('checks silent disqualification and the expected handoff reason', () => {

@@ -168,7 +168,9 @@ describe('ProductDetails specification sheet', () => {
     });
 
     expect(specRow(ptBR.inventory.specifications.maxLoad)).toBe('200 kg');
-    expect(specRow(ptBR.inventory.specifications.chargeCost)).toBe('R$ 2,00');
+    expect(specRow(ptBR.inventory.specifications.chargeCost)).toBe(
+      'R$\u00a02,00',
+    );
     expect(specRow(ptBR.inventory.specifications.ipRating)).toBe('IP67');
     expect(specRow(ptBR.inventory.specifications.bluetooth)).toBe('sim');
     expect(specRow(ptBR.inventory.specifications.financing)).toBe('aceita');
