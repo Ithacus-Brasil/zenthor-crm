@@ -71,7 +71,7 @@ const personRequestPattern =
   /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me (passar|transferir|encaminhar)|me (passa|transfere|encaminha)|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
 const customerPriceQuestionPattern =
   /\b(quanto (que )?(custa|ta|tá|fica|sai|e|é)|qual (e |é )?(o )?(preco|valor)|preco|valor)\b/;
-const customerPriceChargePattern = /carga|carregar|recarga/;
+const customerPriceChargePattern = /carga|carregar|recarga|entrega|frete/;
 const chargeCostContextPattern =
   /\b(?:custo|custos)\b[^.!?]*\b(?:carga|carregar|recarga|andar)\b[^.!?]*$/u;
 const affirmativeReplyPattern =

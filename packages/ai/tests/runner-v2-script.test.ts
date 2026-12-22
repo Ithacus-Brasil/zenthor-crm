@@ -826,6 +826,30 @@ describe('v2 approved script', () => {
     );
   });
 
+  it('does not force a price handoff for a delivery-value question', async () => {
+    const contact = makeContact({
+      name: 'Ana',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['O vendedor confirma o valor da entrega.']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      history: greetedHistory('Qual o valor da entrega?'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toBeNull();
+    expect(result.messages).toContain(
+      'O vendedor confirma o valor da entrega.',
+    );
+  });
+
   it.each([
     { handoffOnQualified: true, earlierUsageQuestion: false },
     { handoffOnQualified: false, earlierUsageQuestion: false },
