@@ -13,6 +13,7 @@ import {
   makeContext,
   makeEnvironment,
   makeHistoryMessage,
+  MODEL_INVENTORY,
   PRODUCT,
   TEST_NOW,
   ZWS_PRODUCT,
@@ -351,11 +352,13 @@ describe('v2 approved script', () => {
     ]);
   });
 
-  it('sends a lineup for the name-and-price answer after the name question', async () => {
+  it('states the model count for a price-triggered lineup after the name question', async () => {
     const updatedContact = makeContact({ name: 'Carlos' });
-    const env = makeEnvironment([PRODUCT], updatedContact);
+    const env = makeEnvironment(MODEL_INVENTORY, updatedContact);
+    const reply =
+      'Boa, Carlos! Dá pra ver nessas fotos a diferença do padrão de qualidade, robustez e durabilidade das nossas motos em comparação com o resto do mercado, e a Zenthor ZTX tem chamado a atenção de muita gente recentemente.';
     const provider = new ScriptedLlmProvider([
-      v2Response(['Entendi, Carlos.'], { name: 'Carlos' }),
+      v2Response([reply], { name: 'Carlos' }),
     ]);
     const { run } = turn(provider, {
       env,
@@ -369,8 +372,12 @@ describe('v2 approved script', () => {
 
     const result = await run;
 
-    expect(env.recordLineup).toHaveBeenCalledWith(1);
-    expect(result.messages.at(-1)).toBe('Qual você prefere?');
+    expect(env.recordLineup).toHaveBeenCalledWith(3);
+    expect(result.messages).toEqual([
+      reply,
+      'Trabalhamos atualmente com 3 modelos.',
+      'Qual você prefere?',
+    ]);
   });
 
   it('blocks repeated model photos unless the customer asks for them', async () => {

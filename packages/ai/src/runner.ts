@@ -551,6 +551,23 @@ function lineupSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
   });
 }
 
+function lineupModelCount(
+  toolCalls: RecordedToolCall[],
+  inventory: InventoryItem[],
+): number {
+  const result = [...toolCalls]
+    .reverse()
+    .find((toolCall) => toolCall.name === 'send_lineup')?.result as
+    { models?: unknown; sent?: unknown } | undefined;
+  if (Array.isArray(result?.models) && result.models.length > 0) {
+    return result.models.length;
+  }
+  if (typeof result?.sent === 'number' && result.sent > 0) {
+    return result.sent;
+  }
+  return offerableInventory(inventory).length;
+}
+
 function alignAskSlot(
   plan: AgentPlan | null,
   messages: readonly string[],
@@ -1161,9 +1178,9 @@ export async function runAgentTurn({
               : [],
           )
       : [];
-  const lineupTriggerText = normalizeSearchText(
-    [...priorCustomerTexts, ...turnCustomerTexts].join(' '),
-  );
+  const lineupTriggerTexts = [...priorCustomerTexts, ...turnCustomerTexts];
+  const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
+  const priceTriggeredLineup = customerAskedPrice(lineupTriggerTexts);
   const cityWasSetOutsideVisitCities =
     initialContact.city === null &&
     contact.city !== null &&
@@ -1195,6 +1212,24 @@ export async function runAgentTurn({
     ).messages;
     if (!modelPreferenceMessagePattern.test(finalMessages.at(-1) ?? '')) {
       finalMessages.push('Qual você prefere?');
+    }
+    if (
+      priceTriggeredLineup &&
+      !finalMessages.some((message) =>
+        /\btrabalhamos\b[^.!?]*\bmodelos?\b/i.test(message),
+      )
+    ) {
+      const preferenceIndex = finalMessages.findLastIndex((message) =>
+        modelPreferenceMessagePattern.test(message),
+      );
+      if (preferenceIndex !== -1) {
+        const modelCount = lineupModelCount(recordedToolCalls, inventory);
+        finalMessages.splice(
+          preferenceIndex,
+          0,
+          `Trabalhamos atualmente com ${modelCount} ${modelCount === 1 ? 'modelo' : 'modelos'}.`,
+        );
+      }
     }
   }
 
