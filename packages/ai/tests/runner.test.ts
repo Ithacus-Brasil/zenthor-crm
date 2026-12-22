@@ -1371,7 +1371,6 @@ describe('runAgentTurn', () => {
     const { run } = turn(provider, {
       agentVersion: 'v2',
       contact: makeContact({
-        city: 'Goiânia',
         modelInterest: {
           productId: PRODUCT.productId,
           label: PRODUCT.label,
@@ -1388,6 +1387,34 @@ describe('runAgentTurn', () => {
       attempt: 1,
       codes: ['redirected_question'],
     });
+  });
+
+  it('keeps a visit-eligibility question when the city is already known', async () => {
+    const question = 'Você consegue vir até Goiânia?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([question], { ask_slot: 'city' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        city: 'Rio Verde',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('Vocês atendem clientes de Rio Verde?'),
+    });
+
+    const result = await run;
+
+    expect(result.systemPrompt).toContain(
+      '- Próxima pergunta de qualificação: nome',
+    );
+    expect(result.messages).toEqual([question]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'redirected_question',
+    );
   });
 
   it('drops an ignored city question when no qualification slot remains', async () => {

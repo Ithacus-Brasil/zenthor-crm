@@ -405,7 +405,7 @@ function redirectQualificationQuestion(
   const { messageIndex, sentenceIndex, sentence, sentences } = locatedQuestion;
   const questionSlot = nameQuestionPattern.test(sentence)
     ? 'name'
-    : cityQuestionPattern.test(sentence)
+    : cityQuestionPattern.test(sentence) && !state.city.known
       ? 'city'
       : null;
   const ignoredQuestion =
