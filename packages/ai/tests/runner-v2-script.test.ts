@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
 import { runAgentTurn } from '../src/runner.js';
@@ -262,7 +262,7 @@ describe('v2 approved script', () => {
 
     expect(env.sendProductPhotos).toHaveBeenCalledWith({
       productId: ZWS_PRODUCT.productId,
-      variantId: ZWS_PRODUCT.colors[0]!.variantId,
+      variantId: null,
       max: 1,
       caption: null,
     });
@@ -276,6 +276,63 @@ describe('v2 approved script', () => {
       qualificationComplete: true,
       source: 'forced_qualified',
     });
+  });
+
+  it('lets the photo tool select media when the first in-stock color has none', async () => {
+    const product = {
+      ...PRODUCT,
+      colors: [
+        { variantId: 'variant-no-media', color: 'Vermelha', quantity: 1 },
+        { variantId: 'variant-with-media', color: 'Azul', quantity: 1 },
+      ],
+    };
+    const updatedContact = makeContact({
+      name: 'Ana',
+      modelInterest: {
+        productId: product.productId,
+        label: product.label,
+      },
+    });
+    const env = makeEnvironment([product], updatedContact);
+    const mediaByVariant = new Map([
+      ['variant-no-media', false],
+      ['variant-with-media', true],
+    ]);
+    vi.mocked(env.sendProductPhotos).mockImplementation(
+      async ({ variantId }) =>
+        variantId === null || mediaByVariant.get(variantId)
+          ? { sent: 1 }
+          : { error: 'no_photos' },
+    );
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Perfeito, Ana.'], { model_interest: product.label }),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      env,
+      history: greetedHistory('Quero a ZTX.'),
+    });
+
+    const result = await run;
+
+    expect(env.sendProductPhotos).toHaveBeenCalledTimes(1);
+    expect(env.sendProductPhotos).toHaveBeenCalledWith({
+      productId: product.productId,
+      variantId: null,
+      max: 1,
+      caption: null,
+    });
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_product_photos',
+        arguments: {
+          model: product.label,
+          color: null,
+          max: 1,
+        },
+        result: { sent: 1 },
+      }),
+    );
   });
 
   it('sends a lineup when the customer accepts the model offer', async () => {

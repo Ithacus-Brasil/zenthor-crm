@@ -1274,12 +1274,9 @@ export async function runAgentTurn({
     !chosenModelWasShown &&
     !chosenModelPhotoWasSent
   ) {
-    const firstInStockVariant = chosenModel.colors.find(
-      (variant) => variant.quantity > 0,
-    );
     await executeRunnerTool('send_product_photos', {
       model: chosenModel.label,
-      color: firstInStockVariant?.color ?? null,
+      color: null,
       max: 1,
     });
   }
