@@ -43,16 +43,21 @@ export type ReplyCheckResult = {
 };
 
 const comparativeWordGroup = String.raw`barat|car[oa]s?\b|econ|rap|lent|fort|potent|leve|pesad|autonom|alcance|dur|rend|eficien`;
-const pricePattern = new RegExp(
+const priceAmountPattern = new RegExp(
   [
     String.raw`R\$\s?\d`,
     String.raw`(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])`,
     String.raw`(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])`,
+    String.raw`\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))`,
+  ].join('|'),
+  'iu',
+);
+const installmentPattern = new RegExp(
+  [
     String.raw`\b\d{1,2}\s?x\b(?!\s*(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
     String.raw`\b\d{1,2}\s+vezes\s+no\s+cart[aã]o\b`,
     String.raw`\b\d{1,2}\s+vezes\b(?!\s+(?:por|ao|na|no)\b|\s+(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
     String.raw`\b\d{1,2}\s+parcelas\b`,
-    String.raw`\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))`,
   ].join('|'),
   'iu',
 );
@@ -96,8 +101,14 @@ export function mentionsTransferText(text: string): boolean {
   return transferPatterns.some((pattern) => pattern.test(text));
 }
 
-export function hasPriceMention(text: string): boolean {
-  return pricePattern.test(text);
+export function hasPriceMention(
+  text: string,
+  allowInstallments = false,
+): boolean {
+  return (
+    priceAmountPattern.test(text) ||
+    (!allowInstallments && installmentPattern.test(text))
+  );
 }
 
 export function hasQuestion(message: string): boolean {
@@ -211,7 +222,12 @@ function contentViolation(
   if (!text) return 'empty';
   const normalized = normalizeText(text);
   if (waitingPhrasePattern.test(normalized)) return 'waiting_phrase';
-  if (!options.can_state_prices && hasPriceMention(text)) return 'price';
+  if (
+    !options.can_state_prices &&
+    hasPriceMention(text, options.allowInstallments)
+  ) {
+    return 'price';
+  }
   if (sentenceHasUnnegatedFinancing(text)) return 'financing';
   if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
     return 'loan';
