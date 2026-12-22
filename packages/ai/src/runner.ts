@@ -144,16 +144,17 @@ function visitReplyForTurn(
 
 function maskKnownChargeCost(
   messages: string[],
-  model: InventoryItem | null,
+  chargeCosts: ReadonlySet<number>,
 ): { messages: string[]; restore: (message: string) => string } {
-  const chargeCost = model?.chargeCostBrl ?? null;
-  if (chargeCost === null) {
+  const formattedChargeCosts = [...chargeCosts].map(formatChargeCost);
+  if (formattedChargeCosts.length === 0) {
     return { messages, restore: (message) => message };
   }
 
-  const formattedChargeCost = formatChargeCost(chargeCost);
   const amountPattern = new RegExp(
-    `(?<![\\p{L}\\d])${escapeRegExp(formattedChargeCost).replace(/ /gu, '\\s*')}(?![\\p{L}\\d]|[.,]\\d)`,
+    `(?<![\\p{L}\\d])(?:${formattedChargeCosts
+      .map((amount) => escapeRegExp(amount).replace(/ /gu, '\\s*'))
+      .join('|')})(?![\\p{L}\\d]|[.,]\\d)`,
     'giu',
   );
   const replacements = new Map<string, string>();
@@ -963,13 +964,6 @@ export async function runAgentTurn({
       contact.modelInterest !== null ||
       selectedModelWasMentioned ||
       modelMentionedInHistory !== null;
-    const modelForChargeCost = selectedModelWasMentioned
-      ? selectedModelItem
-      : (inventory.find(
-          (item) => item.productId === contact.modelInterest?.productId,
-        ) ??
-        modelMentionedInHistory ??
-        null);
     const nameKnownAfterSlots =
       contact.name !== null ||
       contactField(decoded.slots.name, 80) !== undefined;
@@ -984,11 +978,16 @@ export async function runAgentTurn({
       (handoff === null || !isDisqualifyingReason(handoff.reason));
 
     const slotName = decoded.slots.name;
+    const knownChargeCosts = new Set(
+      inventory.flatMap((item) =>
+        item.chargeCostBrl === null ? [] : [item.chargeCostBrl],
+      ),
+    );
     const maskedChargeCost = maskKnownChargeCost(
       decoded.messages,
       agentVersion === 'v2' && error === null && !firstReplyNameCaseAfterSlots
-        ? modelForChargeCost
-        : null,
+        ? knownChargeCosts
+        : new Set(),
     );
     const checkedWithMaskedChargeCost = checkReply(maskedChargeCost.messages, {
       can_state_prices: config.settings.can_state_prices,

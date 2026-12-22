@@ -749,6 +749,26 @@ describe('v2 approved script', () => {
     });
   });
 
+  it('keeps charge-cost statements for multiple models when retail prices are disabled', async () => {
+    const ztx = { ...PRODUCT, chargeCostBrl: 2 };
+    const zws = { ...ZWS_PRODUCT, chargeCostBrl: 2 };
+    const reply =
+      'O custo da carga completa da Zenthor ZTX Pro fica em R$ 2. O custo da carga completa da Zenthor ZWS fica em R$ 2.';
+    const provider = new ScriptedLlmProvider([v2Response([reply])]);
+    const { run } = turn(provider, {
+      config: makeConfig({ can_state_prices: false }),
+      contact: makeContact({ name: 'Ana' }),
+      env: makeEnvironment([ztx, zws]),
+      history: greetedHistory('Qual a diferença entre a ZTX e a ZWS?'),
+    });
+
+    const result = await run;
+
+    expect(result.error).toBeNull();
+    expect(result.dropped).toEqual([]);
+    expect(result.messages).toContain(reply);
+  });
+
   it('uses the name-unknown price handoff when a model is known', async () => {
     const contact = makeContact({
       modelInterest: {
