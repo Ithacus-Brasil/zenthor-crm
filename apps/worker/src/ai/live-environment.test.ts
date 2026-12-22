@@ -85,6 +85,7 @@ describe('createLiveEnvironment', () => {
         productId,
         variantId,
         max: 5,
+        caption: 'Esse é o Zenthor ZTX.',
       }),
     ).resolves.toEqual({ sent: 2 });
 
@@ -102,10 +103,17 @@ describe('createLiveEnvironment', () => {
     expect(inserts[0]?.[1]).toMatchObject([
       options.conversationId,
       options.channelId,
+      'Esse é o Zenthor ZTX.',
       'variant-photo',
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     ]);
-    expect(inserts[1]?.[1]?.[2]).toBe('product-photo');
+    expect(inserts[1]?.[1]).toMatchObject([
+      options.conversationId,
+      options.channelId,
+      null,
+      'product-photo',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ]);
     expect(events).toEqual(['commit', 'visible']);
   });
 

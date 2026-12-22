@@ -17,6 +17,7 @@ export interface AgentEnvironment {
     productId: string;
     variantId: string | null;
     max: number;
+    caption: string | null;
   }): Promise<{ sent: number } | { error: string }>;
   recordLineup?(sent: number): void;
   updateContact(
@@ -443,6 +444,7 @@ export async function executeToolCall(
         productId: product.productId,
         variantId,
         max: args.max,
+        caption: null,
       });
       return {
         result,
@@ -464,6 +466,7 @@ export async function executeToolCall(
             productId: item.productId,
             variantId: color.variantId,
             max: 1,
+            caption: `Esse é o ${item.label}.`,
           });
           if (isToolError(result) || result.sent === 0) continue;
           sent += result.sent;
