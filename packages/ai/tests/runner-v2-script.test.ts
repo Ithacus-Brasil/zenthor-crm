@@ -259,6 +259,56 @@ describe('v2 approved script', () => {
     expect(result.handoffClosingMessageIndex).toBeNull();
   });
 
+  it('does not retry the handoff plan when slots establish a price handoff', async () => {
+    const reply =
+      'Boa, Carlos! Dá pra ver nessas fotos a diferença do padrão de qualidade, robustez e durabilidade das nossas motos em comparação com o resto do mercado, e a Zenthor ZTX tem chamado a atenção de muita gente recentemente.';
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [reply],
+        { model_interest: PRODUCT.label },
+        { goal_now: 'handoff' },
+      ),
+      chatResult('not json', [], 'gpt-4.1-mini', false),
+      chatResult('still not json', [], 'gpt-4.1-mini', false),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Carlos' }),
+      env: makeEnvironment(
+        [PRODUCT],
+        makeContact({
+          name: 'Carlos',
+          modelInterest: {
+            productId: PRODUCT.productId,
+            label: PRODUCT.label,
+          },
+        }),
+      ),
+      history: [
+        inbound('oi'),
+        outboundAi(welcome()),
+        outboundAi(`[Foto enviada pela loja] Esse é o ${PRODUCT.label}.`),
+        outboundAi('Qual você prefere?'),
+        inbound('Gostei desse ZTX. Quanto que é ele?'),
+      ],
+      previousTurns: previousLineup(),
+    });
+
+    const result = await run;
+
+    expect(result.error).toBeNull();
+    expect(provider.requests).toHaveLength(1);
+    expect(result.handoff).toEqual({
+      reason: 'price_question',
+      qualificationComplete: false,
+      question: null,
+      source: 'forced_price',
+    });
+    expect(result.messages).toEqual([
+      reply,
+      'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?',
+    ]);
+  });
+
   it('uses the name-unknown price handoff when a model is known', async () => {
     const contact = makeContact({
       modelInterest: {

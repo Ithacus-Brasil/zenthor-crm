@@ -36,7 +36,12 @@ import {
   type ReplyCheckResult,
   type ReplyViolationCode,
 } from './post-process.js';
-import { applySlots, resolveModel } from './slots.js';
+import {
+  applySlots,
+  contactField,
+  customerMentionedModel,
+  resolveModel,
+} from './slots.js';
 import type { AgentPlan } from './tools.js';
 import { computeConversationState, nextQualificationSlot } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
@@ -599,6 +604,15 @@ export async function runAgentTurn({
   );
   const turnCustomerTexts = currentTurnCustomerTexts(history);
   const customerAskedForPrice = customerAskedPrice(turnCustomerTexts);
+  const lastAiHistoryMessage =
+    [...history]
+      .reverse()
+      .find(
+        (message) =>
+          message.direction === 'out' &&
+          message.senderKind === 'ai' &&
+          message.body !== null,
+      )?.body ?? null;
 
   while (rounds < MAX_ROUNDS) {
     rounds += 1;
@@ -706,6 +720,35 @@ export async function runAgentTurn({
     finalPlan = decoded.plan;
     slots = decoded.slots;
 
+    const selectedModel =
+      decoded.slots.model_interest === null
+        ? null
+        : resolveModel(decoded.slots.model_interest, inventory, {
+            includeOutOfStock: true,
+          });
+    const modelKnownAfterSlots =
+      contact.modelInterest !== null ||
+      (selectedModel !== null &&
+        !('error' in selectedModel) &&
+        customerMentionedModel(selectedModel, customerTexts, inventory));
+    const nameKnownAfterSlots =
+      contact.name !== null ||
+      contactField(decoded.slots.name, 80) !== undefined;
+    const firstReplyNameCaseAfterSlots =
+      agentVersion === 'v2' && !greeted && !nameKnownAfterSlots;
+    const visitAcceptedThisTurn =
+      agentVersion === 'v2' &&
+      lastAiHistoryMessage !== null &&
+      /marcar uma visita/i.test(lastAiHistoryMessage) &&
+      llmHandoff?.reason === 'qualified';
+    const priceHandoffWillBeForced =
+      agentVersion === 'v2' &&
+      customerAskedForPrice &&
+      modelKnownAfterSlots &&
+      !firstReplyNameCaseAfterSlots &&
+      !visitAcceptedThisTurn &&
+      (handoff === null || !isDisqualifyingReason(handoff.reason));
+
     const slotName = decoded.slots.name;
     const checked = checkReply(decoded.messages, {
       can_state_prices: config.settings.can_state_prices,
@@ -726,7 +769,9 @@ export async function runAgentTurn({
         !(agentVersion === 'v2' && code === 'too_many_questions'),
     );
     const retryViolations = checked.violations.filter(
-      (code) => !autoFixedReplyViolations.has(code),
+      (code) =>
+        !autoFixedReplyViolations.has(code) &&
+        !(priceHandoffWillBeForced && code === 'too_many_questions'),
     );
     const autoFixedMessages = checked.messages;
     finalCheck = checked;
@@ -742,7 +787,10 @@ export async function runAgentTurn({
       }
       finalMessages = autoFixedMessages;
       const planCorrection =
-        agentVersion === 'v2' && !planRetried && !isLastRound
+        agentVersion === 'v2' &&
+        !planRetried &&
+        !isLastRound &&
+        !priceHandoffWillBeForced
           ? planConsistencyCorrection(
               decoded.plan,
               finalMessages,
@@ -870,15 +918,6 @@ export async function runAgentTurn({
   const firstReplyNameCase =
     agentVersion === 'v2' && !greeted && contact.name === null;
   const qualificationComplete = error === null && contactQualified;
-  const lastAiHistoryMessage =
-    [...history]
-      .reverse()
-      .find(
-        (message) =>
-          message.direction === 'out' &&
-          message.senderKind === 'ai' &&
-          message.body !== null,
-      )?.body ?? null;
   const visitAccepted =
     agentVersion === 'v2' &&
     lastAiHistoryMessage !== null &&
