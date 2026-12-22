@@ -604,6 +604,52 @@ describe('v2 approved script', () => {
     });
   });
 
+  it('carries a first-turn price question through the name reply', async () => {
+    const contactAfterName = makeContact({ name: 'Marcos' });
+    const env = makeEnvironment([PRODUCT], contactAfterName);
+    vi.mocked(env.updateContact).mockImplementation(async (update) =>
+      update.modelInterestProductId === PRODUCT.productId
+        ? {
+            ...contactAfterName,
+            modelInterest: {
+              productId: PRODUCT.productId,
+              label: PRODUCT.label,
+            },
+          }
+        : contactAfterName,
+    );
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi.'], { name: 'Marcos' }),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact(),
+      env,
+      history: [
+        inbound('Qual o preço da ZTX?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Marcos'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.contact.modelInterest).toEqual({
+      productId: PRODUCT.productId,
+      label: PRODUCT.label,
+    });
+    expect(result.handoff).toEqual({
+      reason: 'price_question',
+      qualificationComplete: false,
+      question: null,
+      source: 'forced_price',
+    });
+    expect(result.messages).toEqual([
+      'Entendi.',
+      'Vou te passar pra um vendedor e ele já te manda mensagem por aqui pra te falar sobre preço e condições de pagamento, ok?',
+    ]);
+  });
+
   it('does not retry the handoff plan when slots establish a price handoff', async () => {
     const reply =
       'Boa, Carlos! Dá pra ver nessas fotos a diferença do padrão de qualidade, robustez e durabilidade das nossas motos em comparação com o resto do mercado, e a Zenthor ZTX tem chamado a atenção de muita gente recentemente.';

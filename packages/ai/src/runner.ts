@@ -755,7 +755,6 @@ export async function runAgentTurn({
       : [],
   );
   const turnCustomerTexts = currentTurnCustomerTexts(history);
-  const customerAskedForPrice = customerAskedPrice(turnCustomerTexts);
   const lastAiHistoryEntry = [...history.entries()]
     .reverse()
     .find(
@@ -766,6 +765,23 @@ export async function runAgentTurn({
     );
   const lastAiHistoryMessage = lastAiHistoryEntry?.[1].body ?? null;
   const lastAiHistoryIndex = lastAiHistoryEntry?.[0] ?? -1;
+  const nameQuestionPending =
+    lastAiHistoryMessage !== null &&
+    /^qual o seu nome\?$/iu.test(lastAiHistoryMessage.trim());
+  const priorCustomerTexts =
+    nameQuestionPending && lastAiHistoryIndex >= 0
+      ? history
+          .slice(0, lastAiHistoryIndex)
+          .flatMap((message) =>
+            message.direction === 'in'
+              ? [message.body, message.caption, message.transcript].filter(
+                  (text): text is string => text !== null,
+                )
+              : [],
+          )
+      : [];
+  const priceTriggerTexts = [...priorCustomerTexts, ...turnCustomerTexts];
+  const customerAskedForPrice = customerAskedPrice(priceTriggerTexts);
   const visitReplyKind =
     agentVersion === 'v2'
       ? visitReplyForTurn(lastAiHistoryMessage, turnCustomerTexts)
@@ -1170,24 +1186,9 @@ export async function runAgentTurn({
             nextAskSlot: nextQualificationSlot({ name, model, city }),
           };
         })();
-  const nameQuestionPending =
-    lastAiHistoryMessage !== null &&
-    /^qual o seu nome\?$/iu.test(lastAiHistoryMessage.trim());
-  const priorCustomerTexts =
-    nameQuestionPending && lastAiHistoryIndex >= 0
-      ? history
-          .slice(0, lastAiHistoryIndex)
-          .flatMap((message) =>
-            message.direction === 'in'
-              ? [message.body, message.caption, message.transcript].filter(
-                  (text): text is string => text !== null,
-                )
-              : [],
-          )
-      : [];
-  const lineupTriggerTexts = [...priorCustomerTexts, ...turnCustomerTexts];
+  const lineupTriggerTexts = priceTriggerTexts;
   const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
-  const priceTriggeredLineup = customerAskedPrice(lineupTriggerTexts);
+  const priceTriggeredLineup = customerAskedForPrice;
   const cityWasSetOutsideVisitCities =
     initialContact.city === null &&
     contact.city !== null &&
@@ -1226,9 +1227,13 @@ export async function runAgentTurn({
         /\btrabalhamos\b[^.!?]*\bmodelos?\b/i.test(message),
       )
     ) {
-      const preferenceIndex = finalMessages.findLastIndex((message) =>
-        modelPreferenceMessagePattern.test(message),
-      );
+      let preferenceIndex = -1;
+      for (let index = finalMessages.length - 1; index >= 0; index -= 1) {
+        if (modelPreferenceMessagePattern.test(finalMessages[index] ?? '')) {
+          preferenceIndex = index;
+          break;
+        }
+      }
       if (preferenceIndex !== -1) {
         const modelCount = lineupModelCount(recordedToolCalls, inventory);
         finalMessages.splice(
