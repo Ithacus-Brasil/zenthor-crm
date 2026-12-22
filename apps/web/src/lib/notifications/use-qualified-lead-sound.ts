@@ -51,16 +51,21 @@ export function useQualifiedLeadSound(
     const AudioContextConstructor = globalThis.AudioContext;
     if (typeof AudioContextConstructor !== 'function') return;
 
-    const resumeAudio = () => {
-      window.removeEventListener('pointerdown', resumeAudio);
-      window.removeEventListener('keydown', resumeAudio);
-
+    const unlockEvents = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+    const removeListeners = () => {
+      for (const event of unlockEvents) {
+        window.removeEventListener(event, resumeAudio);
+      }
+    };
+    function resumeAudio() {
       try {
         const context = audioContext.current ?? new AudioContextConstructor();
         audioContext.current = context;
         void context
           .resume()
           .then(() => {
+            if (context.state === 'suspended') return;
+            removeListeners();
             audioReady.current = true;
             if (pendingChime.current) {
               pendingChime.current = false;
@@ -69,17 +74,15 @@ export function useQualifiedLeadSound(
           })
           .catch(() => {});
       } catch {
-        return;
+        removeListeners();
       }
-    };
+    }
 
-    window.addEventListener('pointerdown', resumeAudio, { once: true });
-    window.addEventListener('keydown', resumeAudio, { once: true });
+    for (const event of unlockEvents) {
+      window.addEventListener(event, resumeAudio);
+    }
 
-    return () => {
-      window.removeEventListener('pointerdown', resumeAudio);
-      window.removeEventListener('keydown', resumeAudio);
-    };
+    return removeListeners;
   }, []);
 
   useEffect(() => {

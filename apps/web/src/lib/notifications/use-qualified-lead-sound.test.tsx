@@ -109,7 +109,7 @@ function emitContactUpdate(
 
 async function unlockAudio() {
   await act(async () => {
-    window.dispatchEvent(new Event('pointerdown'));
+    window.dispatchEvent(new Event('pointerup'));
     await Promise.resolve();
   });
 }
