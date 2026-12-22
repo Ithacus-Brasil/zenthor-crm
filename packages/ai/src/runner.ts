@@ -386,9 +386,15 @@ function qualificationQuestion(
   contact: ContactSnapshot,
 ): string {
   if (slot === 'name') {
-    return 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+    return state.name.asked === 0
+      ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
+      : 'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.';
   }
-  if (slot === 'model') return 'Qual modelo te interessou mais?';
+  if (slot === 'model') {
+    return state.model.asked === 0
+      ? 'Qual modelo te interessou mais?'
+      : 'Algum desses modelos te chamou mais atenção?';
+  }
   if (state.city.asked === 0) {
     return 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
   }
@@ -499,6 +505,7 @@ function redirectQualificationQuestion(
   messages: readonly string[],
   plan: AgentPlan | null,
   state: ConversationState,
+  contact: ContactSnapshot,
   describedText: string | undefined,
   inventory: InventoryItem[],
 ): {
@@ -555,10 +562,11 @@ function redirectQualificationQuestion(
   }
 
   if (redirectSlot !== null) {
-    const redirectedQuestion =
-      redirectSlot === 'name'
-        ? 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?'
-        : 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+    const redirectedQuestion = qualificationQuestion(
+      redirectSlot,
+      state,
+      contact,
+    );
     const lastMessage = updatedMessages.at(-1);
     const lastMessageHasDescription =
       lastMessage !== undefined &&
@@ -1183,6 +1191,7 @@ export async function runAgentTurn({
         finalMessages,
         finalPlan,
         finalState,
+        contact,
         finalDescribedText,
         inventory,
       );

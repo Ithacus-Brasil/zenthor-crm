@@ -1444,7 +1444,7 @@ describe('runAgentTurn', () => {
 
   it('redirects an explicit city question to the next name slot', async () => {
     const nameQuestion =
-      'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+      'E qual é o seu nome? Assim o vendedor já sabe com quem vai falar.';
     const provider = new ScriptedLlmProvider([
       v2Response(['Qual é a sua cidade?'], { ask_slot: 'city' }),
     ]);
@@ -1458,6 +1458,34 @@ describe('runAgentTurn', () => {
         },
       }),
       history: greetedHistory('E qual é a garantia?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:58:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Perguntar o nome.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'responder à garantia',
+            open_customer_questions: [],
+            goal_now: 'answer',
+            ask_slot: null,
+            ask_style: null,
+            faq_used: null,
+            why: 'Responder à dúvida.',
+          },
+          toolCalls: [],
+        },
+      ],
     });
 
     const result = await run;
@@ -1737,6 +1765,45 @@ describe('runAgentTurn', () => {
       'E você é de Goiânia, Pedro? Pergunto pra ver se dá pra você vir conhecer na loja.',
     ]);
     expect(result.plan?.ask_slot).toBe('city');
+    expect(result.plan?.ask_style).toBe('rephrase');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_question'],
+    });
+  });
+
+  it('uses the rephrased model question when the model was already asked', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Temos algumas opções para você.'], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({ name: 'Ana', city: 'Goiânia' }),
+      history: greetedHistory('E a garantia?'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'model',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Perguntar o modelo.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Temos algumas opções para você.',
+      'Algum desses modelos te chamou mais atenção?',
+    ]);
+    expect(result.plan?.ask_slot).toBe('model');
     expect(result.plan?.ask_style).toBe('rephrase');
     expect(result.violations).toContainEqual({
       attempt: 1,
