@@ -3799,6 +3799,36 @@ describe('runAgentTurn', () => {
     );
   });
 
+  it('keeps the v2 price handoff when transfer text also appears', async () => {
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+    const provider = new ScriptedLlmProvider([
+      v2Response(['A scooter custa R$ 12.500.', transferMessage]),
+      v2Response(['A parcela fica em 10x.', transferMessage]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Pedro',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [inbound('Quanto custa o modelo?')],
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({
+      reason: 'price_question',
+      source: 'forced_price',
+    });
+    expect(result.violations.flatMap(({ codes }) => codes)).toContain(
+      'premature_handoff',
+    );
+  });
+
   it('keeps the v2 welcome and drops real questions on non-workshop handoff', async () => {
     const config = makeConfig();
     const welcome = `Olá, tudo bem? Seja bem-vindo à ${config.store.name}!`;

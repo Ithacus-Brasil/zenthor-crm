@@ -1234,6 +1234,17 @@ export async function runAgentTurn({
     recordPrematureHandoffViolation();
   }
 
+  const prematureTransferText =
+    agentVersion === 'v2' &&
+    !prematureQualified &&
+    !priceFallbackMessage &&
+    !invalidReplyFallback &&
+    finalCheck?.mentionsTransfer === true &&
+    handoff === null &&
+    hasUnsettledSlot &&
+    !customerAskedForPerson(turnCustomerTexts);
+  if (prematureTransferText) recordPrematureHandoffViolation();
+
   if (priceFallbackMessage) {
     handoff = null;
   } else if (invalidReplyFallback) {
@@ -1243,22 +1254,18 @@ export async function runAgentTurn({
       question: null,
       source: 'forced_invalid_reply',
     };
-  } else if (!prematureQualified && finalCheck?.mentionsTransfer) {
+  } else if (
+    !prematureQualified &&
+    !prematureTransferText &&
+    finalCheck?.mentionsTransfer
+  ) {
     if (!handoff) {
-      if (
-        agentVersion === 'v2' &&
-        hasUnsettledSlot &&
-        !customerAskedForPerson(turnCustomerTexts)
-      ) {
-        recordPrematureHandoffViolation();
-      } else {
-        handoff = {
-          reason: 'other',
-          qualificationComplete: contactQualified,
-          question: null,
-          source: 'forced_transfer_text',
-        };
-      }
+      handoff = {
+        reason: 'other',
+        qualificationComplete: contactQualified,
+        question: null,
+        source: 'forced_transfer_text',
+      };
     }
   } else if (priceFallback) {
     if (!handoff) {
