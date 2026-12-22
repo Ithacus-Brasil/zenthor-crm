@@ -1213,6 +1213,8 @@ describe('runAgentTurn', () => {
 
   it.each([
     ['pode me passar pra um atendente?', true],
+    ['Pode me transferir para um vendedor?', true],
+    ['me encaminha pra um atendente', true],
     ['falar com alguém', true],
     ['Sou de Goiânia sim', false],
     ['Quanto custa o modelo?', false],

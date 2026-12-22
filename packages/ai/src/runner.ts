@@ -65,7 +65,7 @@ const modelOrUsageQuestionPattern =
 const modelQuestionPattern =
   /qual (modelo|deles|dos modelos|te interessou|te chamou|voc[eê] gostou|voc[eê] prefere)/i;
 const personRequestPattern =
-  /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me passar|me passa|me transfere|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
+  /\b(falar|conversar|atendimento|atender)\s+(com\s+)?(um|uma|o|a|algum|alguma|alguem)?\s*(vendedor|vendedora|atendente|pessoa|humano|consultor|consultora|gerente|alguem)\b|\b(quero|prefiro|pode me (passar|transferir|encaminhar)|me (passa|transfere|encaminha)|chama|chame)\b[^.!?]{0,40}\b(vendedor|vendedora|atendente|humano|pessoa|consultor|consultora|gerente)\b/;
 
 function normalizeSearchText(value: string): string {
   return value
