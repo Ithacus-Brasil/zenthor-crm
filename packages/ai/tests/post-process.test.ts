@@ -417,6 +417,10 @@ describe('checkReply', () => {
     expect(mentionsTransferText('Um de nossos vendedores vai te chamar.')).toBe(
       true,
     );
+    expect(mentionsTransferText('Um dos vendedores vai te chamar.')).toBe(true);
+    expect(mentionsTransferText('Uma das consultoras vai te atender.')).toBe(
+      true,
+    );
     expect(
       mentionsTransferText(
         'Posso passar seu contato para um de nossos vendedores?',
