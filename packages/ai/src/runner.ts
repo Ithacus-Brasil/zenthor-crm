@@ -360,7 +360,7 @@ function missingQuestionSlot(
 ): NonNullable<ConversationState['nextAskSlot']> | null {
   if (state.nextAskSlot !== null) return state.nextAskSlot;
   return (
-    (['model', 'name', 'city'] as const).find(
+    (['name', 'model', 'city'] as const).find(
       (slot) => !state[slot].known && !state[slot].settled,
     ) ?? null
   );
@@ -815,7 +815,7 @@ export async function runAgentTurn({
         })();
   const hasUnsettledSlot =
     finalState !== null &&
-    (['model', 'name', 'city'] as const).some(
+    (['name', 'model', 'city'] as const).some(
       (candidate) =>
         !finalState[candidate].known && !finalState[candidate].settled,
     );
