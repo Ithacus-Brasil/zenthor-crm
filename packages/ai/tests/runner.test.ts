@@ -1101,6 +1101,46 @@ describe('runAgentTurn', () => {
     });
   });
 
+  it('drops a v2 transfer announcement and does not ask the known city afterward', async () => {
+    const transferMessage =
+      'Obrigado, Pedro. Já estou encaminhando sua solicitação para um de nossos vendedores.';
+    const provider = new ScriptedLlmProvider([
+      v2Response([transferMessage]),
+      v2Response([transferMessage]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        name: 'Pedro',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: [inbound('Quero que um vendedor continue o atendimento.')],
+      now: new Date('2026-12-20T15:30:00.000Z'),
+    });
+
+    const result = await run;
+
+    expect(provider.requests).toHaveLength(2);
+    expect(result.dropped).toContainEqual({
+      text: transferMessage,
+      reason: 'transfer',
+    });
+    expect(result.handoff).toMatchObject({
+      reason: 'other',
+      source: 'forced_transfer_text',
+    });
+    expect(result.messages).toEqual([
+      'Nosso time te chama assim que a loja abrir.',
+    ]);
+    expect(result.messages.flatMap(splitSentences).filter(hasQuestion)).toEqual(
+      [],
+    );
+  });
+
   it('passes the lineup tool through the runner and refreshes inventory', async () => {
     const secondProduct = {
       ...PRODUCT,
