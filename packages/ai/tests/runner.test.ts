@@ -1883,10 +1883,7 @@ describe('runAgentTurn', () => {
           label: PRODUCT.label,
         },
       }),
-      history: [
-        outboundAi(visitQuestion),
-        inbound('E qual é a garantia?'),
-      ],
+      history: [outboundAi(visitQuestion), inbound('E qual é a garantia?')],
     });
 
     const result = await run;
@@ -2258,6 +2255,53 @@ describe('runAgentTurn', () => {
     expect(provider.requests).toHaveLength(2);
   });
 
+  it('keeps comparison text when model descriptions only contain stock status', async () => {
+    const outOfStock = {
+      ...PRODUCT,
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 0 })),
+    };
+    const inStock = {
+      ...PRODUCT,
+      productId: 'product-zws-no-specs',
+      label: 'Zenthor ZWS',
+      rangeKm: null,
+      maxLoadKg: null,
+      ipRating: 'IPX0',
+      colors: PRODUCT.colors.map((color) => ({ ...color, quantity: 1 })),
+    };
+    const inventory = [outOfStock, inStock];
+    const describedText = describeModelLine(outOfStock);
+    const comparison =
+      'Qual a diferença de autonomia entre o Zenthor ZTX Pro e o Zenthor ZWS?';
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('describe_models', {
+          models: [outOfStock.label, inStock.label],
+        }),
+      ]),
+      v2Response([comparison]),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: inStock.productId,
+          label: inStock.label,
+        },
+      }),
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([describedText, comparison]);
+    expect(result.toolCalls[0]?.name).toBe('describe_models');
+  });
+
   it('places a redirected name question in its own message after descriptions', async () => {
     const inventory = descriptionInventory();
     const describedText = inventory.map(describeModelLine).join('\n');
@@ -2509,6 +2553,45 @@ describe('runAgentTurn', () => {
       attempt: 1,
       codes: ['missing_descriptions'],
     });
+  });
+
+  it('does not use stock-only lines as a missing-description fallback', async () => {
+    const inventory = setStock(
+      [
+        {
+          ...PRODUCT,
+          rangeKm: null,
+          maxLoadKg: null,
+          ipRating: 'IPX0',
+        },
+        {
+          ...PRODUCT,
+          productId: 'product-zws-no-specs',
+          label: 'Zenthor ZWS',
+          rangeKm: null,
+          maxLoadKg: null,
+          ipRating: 'IPX0',
+        },
+      ],
+      [],
+    );
+    const reply =
+      'Nossa qualidade é muito superior à média do mercado. Qual te interessou mais?';
+    const provider = new ScriptedLlmProvider([
+      v2Response([reply], { ask_slot: 'model' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      env: makeEnvironment(inventory),
+      history: greetedHistory('Como é cada um deles?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([reply]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_descriptions',
+    );
   });
 
   it('offers the closest in-stock model after an out-of-stock reply', async () => {

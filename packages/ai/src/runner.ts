@@ -331,9 +331,7 @@ function missingDescriptionFallback(
       : offerable.length > 0
         ? offerable
         : inventory;
-  const describable = candidates.filter(
-    (item) => hasDescription(item) || !hasStock(item),
-  );
+  const describable = candidates.filter((item) => hasDescription(item));
   if (describable.length < 2) return null;
 
   return describeModels(describable) || null;
@@ -646,6 +644,17 @@ function applyModelDescriptions(
   describedText?: string,
 ): string[] {
   if (describedText !== undefined) {
+    if (
+      !modelSpecSentences(describedText, inventory).some(
+        (sentence) => sentence.isDescriptionSpec,
+      )
+    ) {
+      const combined = [describedText, ...messages];
+      return combined.length <= 3
+        ? combined
+        : [...combined.slice(0, 2), combined.slice(2).join(' ')];
+    }
+
     const remaining = messages.flatMap((message) => {
       const text = modelSpecSentences(message, inventory)
         .filter((sentence) => !sentence.isDescriptionSpec)
