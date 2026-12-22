@@ -369,7 +369,28 @@ describe('checkReply', () => {
       true,
     );
     expect(
+      mentionsTransferText(
+        'Obrigado, Pedro. Já estou encaminhando seu interesse no modelo Zenthor ZTX para o nosso time de vendas.',
+      ),
+    ).toBe(true);
+    expect(
+      mentionsTransferText('Vou passar suas informações pro vendedor.'),
+    ).toBe(true);
+    expect(
       mentionsTransferText('Vou te passar as opções de cores da ZTX.'),
+    ).toBe(false);
+    expect(
+      mentionsTransferText(
+        'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?',
+      ),
+    ).toBe(false);
+    expect(
+      mentionsTransferText(
+        'O valor exato com as condições de pagamento quem passa é o vendedor.',
+      ),
+    ).toBe(false);
+    expect(
+      mentionsTransferText('O vendedor passa as condições de pagamento.'),
     ).toBe(false);
   });
 });
