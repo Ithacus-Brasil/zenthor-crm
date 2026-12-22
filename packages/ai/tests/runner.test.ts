@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '../src/constants.js';
 import { AiNotAllowedError, GuardedLlm } from '../src/guarded-llm.js';
 import { ScriptedLlmProvider } from '../src/fake-provider.js';
-import { hasPriceMention, mentionsTransferText } from '../src/post-process.js';
+import {
+  hasPriceMention,
+  hasQuestion,
+  mentionsTransferText,
+} from '../src/post-process.js';
 import { describeModelLine } from '../src/model-description.js';
 import { runAgentTurn } from '../src/runner.js';
 import type {
@@ -1641,6 +1645,21 @@ describe('runAgentTurn', () => {
         },
       }),
       history: greetedHistory('Sou o Pedro.'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
     });
 
     const result = await run;
@@ -1650,6 +1669,161 @@ describe('runAgentTurn', () => {
     expect(result.plan?.ask_slot).toBe('city');
     expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
       'redirected_question',
+    );
+  });
+
+  it('asks the city after the customer gives their name without asking a question', async () => {
+    const updatedContact = makeContact({
+      name: 'Pedro',
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Prazer, Pedro!'], { ask_slot: null }, { name: 'Pedro' }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      contact: makeContact({
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      env: makeEnvironment([PRODUCT], updatedContact),
+      history: greetedHistory('Sou o Pedro.'),
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:59:00.000Z',
+          plan: {
+            customer_wants: 'qualificar',
+            open_customer_questions: [],
+            goal_now: 'qualify',
+            ask_slot: 'city',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Confirmar a cidade.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Prazer, Pedro!',
+      'E você é de Goiânia, Pedro? Pergunto pra ver se dá pra você vir conhecer na loja.',
+    ]);
+    expect(result.plan?.ask_slot).toBe('city');
+    expect(result.plan?.ask_style).toBe('rephrase');
+    expect(result.violations).toContainEqual({
+      attempt: 1,
+      codes: ['missing_question'],
+    });
+  });
+
+  it('does not append a qualification question during handoff', async () => {
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('handoff', {
+          reason: 'human_request',
+          qualification_complete: false,
+          question: null,
+        }),
+      ]),
+      v2Response(['Entendi.'], {
+        goal_now: 'handoff',
+        ask_slot: 'name',
+      }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: greetedHistory('Quero falar com uma pessoa.'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff?.reason).toBe('human_request');
+    expect(result.messages.every((message) => !hasQuestion(message))).toBe(
+      true,
+    );
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_question',
+    );
+  });
+
+  it('does not append a qualification question when all slots are settled', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi.'], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      history: greetedHistory('E a garantia?'),
+      previousTurns: [
+        ...(['model', 'name', 'city'] as const).flatMap((slot) => [
+          {
+            createdAt: '2026-12-15T14:58:00.000Z',
+            plan: {
+              customer_wants: 'qualificar',
+              open_customer_questions: [],
+              goal_now: 'qualify' as const,
+              ask_slot: slot,
+              ask_style: 'first' as const,
+              faq_used: null,
+              why: 'Qualificar o contato.',
+            },
+            toolCalls: [],
+          },
+          {
+            createdAt: '2026-12-15T14:59:00.000Z',
+            plan: {
+              customer_wants: 'qualificar',
+              open_customer_questions: [],
+              goal_now: 'qualify' as const,
+              ask_slot: slot,
+              ask_style: 'rephrase' as const,
+              faq_used: null,
+              why: 'Qualificar o contato.',
+            },
+            toolCalls: [],
+          },
+        ]),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(['Entendi.']);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_question',
+    );
+  });
+
+  it('does not append a qualification question when all slots are known', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi.'], { ask_slot: null }),
+    ]);
+    const { run } = turn(provider, {
+      agentVersion: 'v2',
+      config: makeConfig({ handoff_on_qualified: false }),
+      contact: makeContact({
+        name: 'Ana',
+        city: 'Goiânia',
+        modelInterest: {
+          productId: PRODUCT.productId,
+          label: PRODUCT.label,
+        },
+      }),
+      history: greetedHistory('E a garantia?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(['Entendi.']);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_question',
     );
   });
 
@@ -2607,6 +2781,9 @@ describe('runAgentTurn', () => {
 
     expect(result.handoff?.reason).toBe('financing');
     expect(result.messages).toEqual([]);
+    expect(result.violations.flatMap(({ codes }) => codes)).not.toContain(
+      'missing_question',
+    );
   });
 
   it('completes v2 qualification after the city was asked twice', async () => {

@@ -42,7 +42,7 @@ import {
 } from './slots.js';
 import { describeModels, hasDescription } from './model-description.js';
 import type { AgentPlan } from './tools.js';
-import { computeConversationState } from './state.js';
+import { computeConversationState, nextQualificationSlot } from './state.js';
 import type { ConversationState, PreviousTurn } from './state.js';
 
 const MAX_ROUNDS = 5;
@@ -51,6 +51,7 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'grouped_models',
   'redirected_question',
   'missing_descriptions',
+  'missing_question',
 ]);
 const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
@@ -365,6 +366,35 @@ function lastQuestionSentence(
   return null;
 }
 
+function missingQuestionSlot(
+  state: ConversationState,
+): NonNullable<ConversationState['nextAskSlot']> | null {
+  if (state.nextAskSlot !== null) return state.nextAskSlot;
+  return (
+    (['model', 'name', 'city'] as const).find(
+      (slot) => !state[slot].known && !state[slot].settled,
+    ) ?? null
+  );
+}
+
+function qualificationQuestion(
+  slot: NonNullable<ConversationState['nextAskSlot']>,
+  state: ConversationState,
+  contact: ContactSnapshot,
+): string {
+  if (slot === 'name') {
+    return 'Pra eu já deixar tudo anotado pro vendedor, como posso te chamar?';
+  }
+  if (slot === 'model') return 'Qual modelo te interessou mais?';
+  if (state.city.asked === 0) {
+    return 'Você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+  }
+  const firstName = contact.name?.trim().split(/\s+/u, 1)[0];
+  return firstName
+    ? `E você é de Goiânia, ${firstName}? Pergunto pra ver se dá pra você vir conhecer na loja.`
+    : 'E você é de Goiânia? Pergunto pra ver se dá pra você vir conhecer na loja.';
+}
+
 function alignAskSlot(
   plan: AgentPlan | null,
   messages: readonly string[],
@@ -651,6 +681,7 @@ export async function runAgentTurn({
     now,
   });
   let systemPrompt = initialPrompt.prompt;
+  const turnStartState = initialPrompt.state;
   const greeted = initialPrompt.state?.greeted ?? false;
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
@@ -903,6 +934,8 @@ export async function runAgentTurn({
           'siga a próxima pergunta de qualificação, sem perguntar o modelo ou o uso antes da hora',
         missing_descriptions:
           'inclua as descrições disponíveis dos modelos comparados',
+        missing_question:
+          'termine com a próxima pergunta de qualificação, se ainda houver uma',
         unchosen_model:
           'o cliente ainda não escolheu um modelo: não descreva um modelo só nem suponha qual é; se ele perguntou o preço, diga que nossos modelos estão na mesma faixa de preço e, se o nome não é conhecido, pergunte o nome e qual modelo ele gostou mais numa pergunta só',
         empty: 'não envie mensagens vazias',
@@ -957,7 +990,7 @@ export async function runAgentTurn({
     priceFallbackMessage = true;
   }
 
-  const finalState =
+  const computedFinalState =
     agentVersion === 'v2'
       ? computeConversationState({
           history,
@@ -966,6 +999,27 @@ export async function runAgentTurn({
           inventory,
         })
       : null;
+  const slotBecameKnown =
+    turnStartState !== null &&
+    computedFinalState !== null &&
+    (['name', 'model', 'city'] as const).some(
+      (slot) => !turnStartState[slot].known && computedFinalState[slot].known,
+    );
+  const finalState =
+    computedFinalState === null || !slotBecameKnown
+      ? computedFinalState
+      : (() => {
+          const name = { ...computedFinalState.name, ignoredLastTurn: false };
+          const model = { ...computedFinalState.model, ignoredLastTurn: false };
+          const city = { ...computedFinalState.city, ignoredLastTurn: false };
+          return {
+            ...computedFinalState,
+            name,
+            model,
+            city,
+            nextAskSlot: nextQualificationSlot({ name, model, city }),
+          };
+        })();
   const contactQualified =
     agentVersion === 'v2'
       ? isQualificationCompleteV2(contact, finalState!.city.asked)
@@ -1094,6 +1148,43 @@ export async function runAgentTurn({
             attempt,
             codes: ['redirected_question'],
           });
+        }
+      }
+      const slot = finalState ? missingQuestionSlot(finalState) : null;
+      const hasUnsettledSlot =
+        finalState !== null &&
+        (['model', 'name', 'city'] as const).some(
+          (candidate) =>
+            !finalState[candidate].known && !finalState[candidate].settled,
+        );
+      if (
+        finalMessages.length > 0 &&
+        !finalMessages.some(hasQuestion) &&
+        hasUnsettledSlot &&
+        slot !== null &&
+        finalState !== null
+      ) {
+        const question = qualificationQuestion(slot, finalState, contact);
+        if (finalMessages.length < 3) {
+          finalMessages.push(question);
+        } else {
+          finalMessages[finalMessages.length - 1] =
+            `${finalMessages.at(-1)} ${question}`;
+        }
+        clearAskSlotAfterAlign = false;
+        if (finalPlan !== null) {
+          finalPlan = {
+            ...finalPlan,
+            ask_slot: slot,
+            ask_style: finalState[slot].asked === 0 ? 'first' : 'rephrase',
+          };
+        }
+        const attempt = Math.min(replyAttempt + 1, 2) as 1 | 2;
+        const lastViolation = violations.at(-1);
+        if (lastViolation?.attempt === attempt) {
+          lastViolation.codes.push('missing_question');
+        } else {
+          violations.push({ attempt, codes: ['missing_question'] });
         }
       }
     }

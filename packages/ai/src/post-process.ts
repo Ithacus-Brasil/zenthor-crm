@@ -8,6 +8,7 @@ export type ReplyViolation =
   | 'grouped_models'
   | 'redirected_question'
   | 'missing_descriptions'
+  | 'missing_question'
   | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
