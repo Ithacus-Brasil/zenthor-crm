@@ -83,6 +83,8 @@
   --spacing-pipeline-column: 200px;
   --spacing-pipeline-lost-column: 144px;
   --spacing-pipeline-board-min: 448px;
+  /* Phone board: one column plus a peek of the next. */
+  --spacing-pipeline-mobile-peek: 40px;
   --spacing-agenda-day-cell-height: 118px;
   --spacing-agenda-week: 720px;
   --spacing-agenda-day: 700px;
@@ -113,6 +115,10 @@
   --spacing-lead-card-border: 3px;
   --spacing-lead-card-menu-inset: 14px;
   --spacing-lead-card-menu-top: 13px;
+  /* Touch screens: actions stay visible and the avatar moves beside them. */
+  --spacing-lead-card-avatar-touch-1: 60px;
+  --spacing-lead-card-avatar-touch-2: 96px;
+  --spacing-lead-card-touch-clearance: 116px;
   --spacing-task-panel-min: 240px;
   --spacing-modal-gutter: 32px;
   --spacing-viewport-gutter: 24px;
@@ -436,6 +442,20 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   padding-bottom: calc(
     var(--spacing-mobile-tabbar) + env(safe-area-inset-bottom)
   );
+}
+
+@utility pipeline-column-mobile {
+  flex: 0 0 calc(100% - var(--spacing-pipeline-mobile-peek));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @utility mobile-sheet-safe-bottom {

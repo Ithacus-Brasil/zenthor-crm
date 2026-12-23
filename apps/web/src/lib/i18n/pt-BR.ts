@@ -96,6 +96,7 @@ export const ptBR = {
       open: 'Ver Vendas',
       success: 'Lead enviado para {stage}.',
     },
+    mobileStages: 'Etapas do pipeline',
     boardPhases: {
       ariaLabel: 'Fase do pipeline',
       preSales: 'Pré-vendas',
