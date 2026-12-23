@@ -19,6 +19,9 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('ai_logs_viewer', 'Leitura de IA', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -36,8 +39,8 @@ values
   (
     '00000000-0000-0000-0000-000000008093',
     't8-ai-logs-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"T8 AI Logs Seller"}'
+    '{"role":"ai_logs_viewer"}',
+    '{"full_name":"T8 AI Logs Viewer"}'
   );
 
 insert into public.ai_turns (
@@ -208,13 +211,13 @@ select set_config(
 select is(
   (select count(*)::integer from public.ai_turns),
   0,
-  'seller cannot read AI turns'
+  'profile without ai.configure cannot read AI turns'
 );
 
 select is(
   (select count(*)::integer from public.ai_usage_events),
   0,
-  'seller cannot read AI usage events'
+  'profile without ai.configure cannot read AI usage events'
 );
 
 select ok(
@@ -224,7 +227,7 @@ select ok(
     ) values ('live', '{}'::jsonb, '{}'::jsonb, 'gpt-4.1-mini')$sql$,
     '42501'
   ),
-  'seller cannot insert an AI turn'
+  'profile without ai.configure cannot insert an AI turn'
 );
 
 select ok(
@@ -234,7 +237,7 @@ select ok(
     ) values ('reply', 'live', 'gpt-4.1-mini', '2026-12-13')$sql$,
     '42501'
   ),
-  'seller cannot insert an AI usage event'
+  'profile without ai.configure cannot insert an AI usage event'
 );
 
 reset role;

@@ -17,11 +17,10 @@ export default async function SystemSettingsPage() {
   }
 
   const supabase = await createClient();
+  const canManageSystem = user.permissions.includes('system.manage');
   const [statusResult, demoCountsResult] = await Promise.all([
     supabase.rpc('system_status'),
-    user.roleKey === 'admin'
-      ? supabase.rpc('demo_data_counts')
-      : Promise.resolve(null),
+    canManageSystem ? supabase.rpc('demo_data_counts') : Promise.resolve(null),
   ]);
   const status = statusResult.error
     ? null
@@ -38,7 +37,7 @@ export default async function SystemSettingsPage() {
         subtitle={ptBR.settings.system.description}
         title={ptBR.settings.system.title}
       />
-      {user.roleKey === 'admin' ? (
+      {canManageSystem ? (
         <DemoDataCard counts={demoCounts} loadError={demoCounts === null} />
       ) : null}
       {status ? (

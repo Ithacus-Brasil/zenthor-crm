@@ -120,7 +120,7 @@ describe('settings schemas', () => {
     ).toBe(false);
   });
 
-  it('validates new user fields and supported roles', () => {
+  it('validates new user fields and non-empty role keys', () => {
     expect(
       createUserSchema.safeParse({
         email: 'ana@example.test',
@@ -130,9 +130,16 @@ describe('settings schemas', () => {
     ).toBe(true);
     expect(
       createUserSchema.safeParse({
-        email: 'not-an-email',
-        full_name: '',
-        role: 'owner',
+        email: 'ana@example.test',
+        full_name: 'Ana Custom',
+        role: 'custom_profile',
+      }).success,
+    ).toBe(true);
+    expect(
+      createUserSchema.safeParse({
+        email: 'ana@example.test',
+        full_name: 'Ana Admin',
+        role: '   ',
       }).success,
     ).toBe(false);
   });

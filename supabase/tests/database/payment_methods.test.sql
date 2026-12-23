@@ -19,6 +19,9 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('payment_method_viewer', 'Leitura de pagamentos', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -30,8 +33,8 @@ values
   (
     '00000000-0000-0000-0000-00000000b002',
     'payment-method-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"Payment Method Seller"}'
+    '{"role":"payment_method_viewer"}',
+    '{"full_name":"Payment Method Viewer"}'
   );
 
 insert into public.products (id, brand, model, price)
@@ -97,7 +100,7 @@ select set_config(
 select is(
   (select count(*)::integer from public.payment_methods),
   4,
-  'active sellers can read all payment methods'
+  'active profiles can read all payment methods'
 );
 select ok(
   pg_temp.sqlstate_is(
@@ -105,23 +108,23 @@ select ok(
       values ('seller_added', 'Seller Added', 5)$$,
     '42501'
   ),
-  'sellers cannot insert payment methods'
+  'profiles without ai.configure cannot insert payment methods'
 );
 select lives_ok(
   $$update public.payment_methods set label = 'Não deve mudar' where key = 'pix'$$,
-  'seller updates are blocked by row-level security'
+  'updates by profiles without ai.configure are filtered by row-level security'
 );
 select is(
   (select label from public.payment_methods where key = 'pix'),
   'Pix',
-  'seller updates leave payment methods unchanged'
+  'profile without ai.configure leaves payment methods unchanged'
 );
 select ok(
   pg_temp.sqlstate_is(
     $$delete from public.payment_methods where key = 'pix'$$,
     '42501'
   ),
-  'sellers cannot delete payment methods'
+  'profiles without ai.configure cannot delete payment methods'
 );
 
 select set_config(

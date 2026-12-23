@@ -226,7 +226,7 @@ type PanelRenderOptions = {
   conversation?: ConversationListRow;
   openTasks?: ConversationWorkspaceData['selectedOpenTasks'] | null;
   scheduledVisit?: AgendaVisit | null;
-  currentUserRoleKey?: string;
+  canClaim?: boolean;
   canReassign?: boolean;
   stages?: ConversationStageOption[];
   products?: ConversationProductOption[];
@@ -237,7 +237,7 @@ type PanelRenderOptions = {
 function panelElement({
   conversation = row,
   openTasks = null,
-  currentUserRoleKey = 'manager',
+  canClaim = false,
   scheduledVisit = null,
   canReassign = true,
   stages = panelStages,
@@ -247,10 +247,10 @@ function panelElement({
 }: PanelRenderOptions = {}) {
   return (
     <ContactPanel
+      canClaim={canClaim}
       canReassign={canReassign}
       conversation={conversation}
       currentUserId={data.currentUserId}
-      currentUserRoleKey={currentUserRoleKey}
       openTasks={openTasks}
       scheduledVisit={scheduledVisit}
       visitDialogData={data}
@@ -489,11 +489,11 @@ describe('ContactPanel', () => {
     });
   });
 
-  it('lets an unassigned seller claim the contact', async () => {
+  it('lets a user with contacts.claim claim an unassigned contact', async () => {
     updateAssignee.mockResolvedValue({ ok: true });
     const onContactUpdated = renderPanel({
       canReassign: false,
-      currentUserRoleKey: 'seller',
+      canClaim: true,
     });
     const user = userEvent.setup();
 
@@ -745,7 +745,7 @@ describe('ContactPanel', () => {
     renderPanel({
       conversation: assignedConversation,
       canReassign: false,
-      currentUserRoleKey: 'seller',
+      canClaim: true,
     });
 
     expect(screen.queryByRole('combobox', { name: 'Responsável' })).toBeNull();

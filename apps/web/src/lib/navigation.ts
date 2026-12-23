@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { settingsNavGroups } from '@/lib/settings/navigation-data';
 
 export type NavItem = {
   href: string;
@@ -58,13 +59,11 @@ export const navItems: NavItem[] = [
     label: ptBR.nav.ajustes,
     icon: SlidersHorizontal,
     anyOf: [
-      'settings.edit',
-      'users.manage',
-      'stages.edit',
-      'templates.edit',
-      'targets.edit',
-      'whatsapp.manage',
-      'costs.manage',
+      ...new Set(
+        settingsNavGroups.flatMap(({ items }) =>
+          items.flatMap(({ anyOf }) => anyOf ?? []),
+        ),
+      ),
     ],
   },
 ];

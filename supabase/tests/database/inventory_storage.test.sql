@@ -2,6 +2,9 @@ begin;
 
 select plan(6);
 
+insert into public.roles (key, name_pt, is_system)
+values ('inventory_storage_viewer', 'Leitura de estoque', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -13,8 +16,8 @@ values
   (
     '00000000-0000-0000-0000-000000000602',
     'inventory-storage-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"Inventory Storage Seller"}'
+    '{"role":"inventory_storage_viewer"}',
+    '{"full_name":"Inventory Storage Viewer"}'
   );
 
 select ok(
@@ -69,7 +72,7 @@ select throws_ok(
   $$,
   '42501',
   'new row violates row-level security policy for table "objects"',
-  'seller cannot insert inventory objects'
+  'profile without inventory.edit cannot insert inventory objects'
 );
 select is(
   (
@@ -78,7 +81,7 @@ select is(
     where bucket_id = 'inventory'
   ),
   1,
-  'seller can select inventory objects'
+  'profile without inventory.edit can select inventory objects'
 );
 
 set local role anon;

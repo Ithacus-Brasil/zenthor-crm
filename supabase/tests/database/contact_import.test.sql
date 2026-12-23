@@ -22,6 +22,9 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('contact_import_custom', 'Perfil Personalizado de Importação', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -41,6 +44,12 @@ values
     'manager-import@example.test',
     '{"role":"manager"}',
     '{"full_name":"Manager Import Fixture"}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000015004',
+    'custom-import@example.test',
+    '{"role":"contact_import_custom"}',
+    '{"full_name":"Custom Role Import"}'
   );
 
 insert into public.pipeline_stages (
@@ -1219,6 +1228,22 @@ select is(
   ),
   '{"created":1,"updated":0,"errors":[{"row":33,"field":"name","message":"Nome com mais de 160 caracteres."}]}'::jsonb,
   'an over-limit name is a field error and the rest of the row imports'
+);
+select is(
+  public.import_contacts(
+    '[{"row":40,"phone":"+5511990000999","seller":"custom role import"}]'::jsonb
+  ),
+  '{"created":1,"updated":0,"errors":[]}'::jsonb,
+  'imports can assign contacts to active users with custom roles'
+);
+select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where phone_e164 = '+5511990000999'
+  ),
+  '00000000-0000-0000-0000-000000015004'::uuid,
+  'custom-role users can be selected as imported sellers'
 );
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);

@@ -52,8 +52,8 @@ async function canConfigureAi(allowUserManagement = false) {
 }
 
 async function canSaveProductSellerNotes() {
-  const user = await getCurrentUser();
-  return ['seller', 'manager', 'admin'].includes(user.roleKey);
+  await getCurrentUser();
+  return true;
 }
 
 function revalidateAi() {

@@ -54,7 +54,7 @@ export default async function ConversasPage({
         key="conversation-list"
         currentUserId={user.id}
         currentUserName={user.fullName}
-        currentUserRoleKey={user.roleKey}
+        canClaim={user.permissions.includes('contacts.claim')}
         canManageWhatsApp={user.permissions.includes('whatsapp.manage')}
         filters={filters}
         hasMoreMessages={messagePage?.hasMore ?? false}

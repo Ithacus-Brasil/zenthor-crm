@@ -172,3 +172,5 @@ AI replies are superseded when a newer inbound arrives during generation; supers
 WhatsApp profile names are display-only for AI qualification; only customer-provided or seller-edited names satisfy the name slot.
 Quick-reply shortcuts allow lowercase Portuguese accents and ç, with accent-insensitive lookup.
 Price- or catalogue-triggered lineups send the offerable-model count before photos; no-photo lineups retain the model-list fallback.
+
+Editable permission profiles support custom roles, metadata-backed permission cards, and permission-based gates; active admins receive every current and future permission.

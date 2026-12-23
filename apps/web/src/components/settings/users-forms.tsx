@@ -37,7 +37,11 @@ import { TemporaryPasswordRevealModal } from '@/components/settings/temporary-pa
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 import type { FormActionState } from '@/lib/forms';
-import type { UserRole } from '@/lib/settings/schemas';
+import {
+  defaultRoleKey,
+  sortRoleOptions,
+  type RoleOption,
+} from '@/lib/settings/roles';
 
 type Profile = {
   id: string;
@@ -52,17 +56,17 @@ type PasswordReveal = {
   password: string;
 };
 
-function roleLabel(role: string) {
-  const roleLabels: Record<UserRole, string> = {
-    admin: ptBR.settings.users.roles.admin,
-    manager: ptBR.settings.users.roles.manager,
-    seller: ptBR.settings.users.roles.seller,
-  };
-
-  return roleLabels[role as UserRole] ?? role;
+function roleLabel(roleKey: string, roles: RoleOption[]) {
+  return roles.find(({ key }) => key === roleKey)?.name_pt ?? roleKey;
 }
 
-function RoleSelectForm({ profile }: { profile: Profile }) {
+function RoleSelectForm({
+  profile,
+  roles,
+}: {
+  profile: Profile;
+  roles: RoleOption[];
+}) {
   const router = useRouter();
   const [role, setRole] = useState(profile.role_key);
   const [pending, startTransition] = useTransition();
@@ -100,15 +104,11 @@ function RoleSelectForm({ profile }: { profile: Profile }) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="admin">
-            {ptBR.settings.users.roles.admin}
-          </SelectItem>
-          <SelectItem value="manager">
-            {ptBR.settings.users.roles.manager}
-          </SelectItem>
-          <SelectItem value="seller">
-            {ptBR.settings.users.roles.seller}
-          </SelectItem>
+          {roles.map(({ key, name_pt }) => (
+            <SelectItem key={key} value={key}>
+              {name_pt}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </div>
@@ -260,9 +260,11 @@ function UserActionsMenu({ profile }: { profile: Profile }) {
 export function UsersTable({
   profiles,
   currentUserId,
+  roles,
 }: {
   profiles: Profile[];
   currentUserId: string;
+  roles: RoleOption[];
 }) {
   return (
     <Card>
@@ -307,11 +309,12 @@ export function UsersTable({
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {isCurrentUser ? (
-                        roleLabel(profile.role_key)
+                        roleLabel(profile.role_key, roles)
                       ) : (
                         <RoleSelectForm
                           key={`${profile.id}-${profile.role_key}`}
                           profile={profile}
+                          roles={roles}
                         />
                       )}
                     </TableCell>
@@ -351,10 +354,12 @@ function CreateUserModal({
   onCreated,
   onOpenChange,
   open,
+  roles,
 }: {
   onCreated: (passwordReveal: PasswordReveal) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  roles: RoleOption[];
 }) {
   const [state, setState] = useState<FormActionState>(null);
   const [formKey, setFormKey] = useState(0);
@@ -426,7 +431,7 @@ function CreateUserModal({
           >
             <Input autoComplete="email" name="email" type="email" />
           </Field>
-          <Select defaultValue="seller" name="role">
+          <Select defaultValue={defaultRoleKey(roles)} name="role">
             <Field
               error={fieldErrors?.role?.[0]}
               label={ptBR.settings.users.role}
@@ -437,15 +442,11 @@ function CreateUserModal({
               </SelectTrigger>
             </Field>
             <SelectContent>
-              <SelectItem value="admin">
-                {ptBR.settings.users.roles.admin}
-              </SelectItem>
-              <SelectItem value="manager">
-                {ptBR.settings.users.roles.manager}
-              </SelectItem>
-              <SelectItem value="seller">
-                {ptBR.settings.users.roles.seller}
-              </SelectItem>
+              {sortRoleOptions(roles).map(({ key, name_pt }) => (
+                <SelectItem key={key} value={key}>
+                  {name_pt}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -459,7 +460,7 @@ function CreateUserModal({
   );
 }
 
-export function NewUserAction() {
+export function NewUserAction({ roles }: { roles: RoleOption[] }) {
   const [open, setOpen] = useState(false);
   const [passwordReveal, setPasswordReveal] = useState<PasswordReveal | null>(
     null,
@@ -467,13 +468,19 @@ export function NewUserAction() {
 
   return (
     <>
-      <Button iconLeft={UserPlus} onClick={() => setOpen(true)} type="button">
+      <Button
+        disabled={roles.length === 0}
+        iconLeft={UserPlus}
+        onClick={() => setOpen(true)}
+        type="button"
+      >
         {ptBR.settings.users.newUser}
       </Button>
       <CreateUserModal
         onCreated={setPasswordReveal}
         onOpenChange={setOpen}
         open={open}
+        roles={roles}
       />
       {passwordReveal ? (
         <TemporaryPasswordRevealModal

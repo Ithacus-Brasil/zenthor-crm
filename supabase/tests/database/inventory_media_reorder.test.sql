@@ -2,6 +2,9 @@ begin;
 
 select plan(7);
 
+insert into public.roles (key, name_pt, is_system)
+values ('inventory_media_viewer', 'Leitura de mídia', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -13,8 +16,8 @@ values
   (
     '10000000-0000-4000-8000-000000000702',
     'inventory-reorder-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"Inventory Reorder Seller"}'
+    '{"role":"inventory_media_viewer"}',
+    '{"full_name":"Inventory Reorder Viewer"}'
   );
 
 set local role authenticated;
@@ -245,7 +248,7 @@ select throws_ok(
   $$,
   '42501',
   'inventory edit permission required',
-  'seller without inventory.edit cannot reorder media'
+  'profile without inventory.edit cannot reorder media'
 );
 
 select * from finish();

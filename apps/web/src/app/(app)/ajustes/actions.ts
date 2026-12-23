@@ -8,8 +8,8 @@ import {
   holidayIdSchema,
   holidaySchema,
   openingHoursSchema,
+  roleKeySchema,
   storeInfoSchema,
-  userRoleSchema,
 } from '@/lib/settings/schemas';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -253,6 +253,20 @@ export async function createUserAction(
     };
   }
 
+  const supabase = await createClient();
+  const { data: role, error: roleError } = await supabase
+    .from('roles')
+    .select('key')
+    .eq('key', result.data.role)
+    .maybeSingle();
+
+  if (roleError || !role) {
+    return {
+      error: ptBR.settings.users.createError,
+      fieldErrors: { role: [ptBR.settings.validation.invalidRole] },
+    };
+  }
+
   const temporaryPassword = generateTemporaryPassword();
 
   try {
@@ -385,7 +399,7 @@ export async function updateUserRoleAction(
     return { error: ptBR.settings.users.ownRoleError };
   }
 
-  const result = userRoleSchema.safeParse(formData.get('role'));
+  const result = roleKeySchema.safeParse(formData.get('role'));
 
   if (!result.success) {
     return {
@@ -394,6 +408,16 @@ export async function updateUserRoleAction(
   }
 
   const supabase = await createClient();
+  const { data: role, error: roleError } = await supabase
+    .from('roles')
+    .select('key')
+    .eq('key', result.data)
+    .maybeSingle();
+
+  if (roleError || !role) {
+    return { error: ptBR.settings.users.roleError };
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .update({ role_key: result.data })

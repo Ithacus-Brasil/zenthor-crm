@@ -2,6 +2,9 @@ begin;
 
 select plan(8);
 
+insert into public.roles (key, name_pt, is_system)
+values ('ai_summary_viewer', 'Leitura do resumo de IA', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -13,8 +16,8 @@ values
   (
     '00000000-0000-0000-0000-000000009002',
     't8-ai-summary-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"T8 AI Summary Seller"}'
+    '{"role":"ai_summary_viewer"}',
+    '{"full_name":"T8 AI Summary Viewer"}'
   );
 
 insert into public.ai_turns (
@@ -108,17 +111,17 @@ select set_config(
 select is(
   (select live_turns from public.ai_log_summary('2026-12-01 00:00:00+00')),
   0::bigint,
-  'seller sees no live AI turns'
+  'profile without ai.configure sees no live AI turns'
 );
 select is(
   (select test_turns from public.ai_log_summary('2026-12-01 00:00:00+00')),
   0::bigint,
-  'seller sees no test AI turns'
+  'profile without ai.configure sees no test AI turns'
 );
 select is(
   (select cost_usd from public.ai_log_summary('2026-12-01 00:00:00+00')),
   0::numeric,
-  'seller sees no usage cost'
+  'profile without ai.configure sees no usage cost'
 );
 select is(
   (
@@ -126,7 +129,7 @@ select is(
     from public.ai_log_summary('2026-12-01 00:00:00+00')
   ),
   0::bigint,
-  'seller sees no unpriced calls'
+  'profile without ai.configure sees no unpriced calls'
 );
 
 select * from finish();

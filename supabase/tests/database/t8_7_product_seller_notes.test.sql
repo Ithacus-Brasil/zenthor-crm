@@ -19,6 +19,9 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('seller_notes_custom', 'Perfil Personalizado de Notas', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -43,6 +46,12 @@ values
     '00000000-0000-0000-0000-000000008704',
     'seller-notes-inactive@example.test',
     '{"role":"seller"}',
+    '{}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000008705',
+    'seller-notes-custom@example.test',
+    '{"role":"seller_notes_custom"}',
     '{}'
   );
 
@@ -193,6 +202,31 @@ select is(
   ),
   'Nota do gestor',
   'active managers can save seller notes'
+);
+
+reset role;
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000008705","role":"authenticated"}',
+  true
+);
+select is(
+  (select pg_catalog.count(*)::integer from public.product_seller_notes),
+  2,
+  'active custom roles can read seller notes'
+);
+select public.save_product_seller_notes(
+  '[{"product_id":"00000000-0000-0000-0000-000000008711","notes":"Nota personalizada"}]'::jsonb
+);
+select is(
+  (
+    select notes
+    from public.product_seller_notes
+    where product_id = '00000000-0000-0000-0000-000000008711'
+  ),
+  'Nota personalizada',
+  'active custom roles can save seller notes'
 );
 
 reset role;

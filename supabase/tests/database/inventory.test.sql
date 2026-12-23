@@ -3,7 +3,9 @@ begin;
 select plan(34);
 
 insert into public.roles (key, name_pt, is_system)
-values ('stock_clerk', 'Estoquista', false);
+values
+  ('stock_clerk', 'Estoquista', false),
+  ('inventory_viewer', 'Leitura de estoque', false);
 
 insert into public.role_permissions (role_key, permission_key)
 values ('stock_clerk', 'inventory.edit');
@@ -13,8 +15,8 @@ values
   (
     '00000000-0000-0000-0000-000000000301',
     'inventory-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"Inventory Seller"}'
+    '{"role":"inventory_viewer"}',
+    '{"full_name":"Inventory Viewer"}'
   ),
   (
     '00000000-0000-0000-0000-000000000302',
@@ -331,7 +333,7 @@ select set_config(
 select is(
   (select count(*)::integer from public.products),
   2,
-  'seller can read products'
+  'profiles without inventory.edit can read products'
 );
 select throws_ok(
   $$
@@ -340,7 +342,7 @@ select throws_ok(
   $$,
   '42501',
   'new row violates row-level security policy for table "products"',
-  'seller cannot insert a product'
+  'profiles without inventory.edit cannot insert a product'
 );
 select lives_ok(
   $$
@@ -348,7 +350,7 @@ select lives_ok(
     set price = 9999
     where id = '00000000-0000-0000-0000-000000000401'
   $$,
-  'seller price update is filtered by RLS'
+  'profile without inventory.edit cannot update a product price'
 );
 select is(
   (
@@ -357,7 +359,7 @@ select is(
     where id = '00000000-0000-0000-0000-000000000401'
   ),
   1000::numeric,
-  'seller cannot change the product price'
+  'profile without inventory.edit cannot change the product price'
 );
 select lives_ok(
   $$
@@ -365,7 +367,7 @@ select lives_ok(
     set quantity = 99
     where id = '00000000-0000-0000-0000-000000000501'
   $$,
-  'seller quantity update is filtered by RLS'
+  'profile without inventory.edit cannot update stock'
 );
 select is(
   (
@@ -374,12 +376,12 @@ select is(
     where id = '00000000-0000-0000-0000-000000000501'
   ),
   2,
-  'seller cannot change the variant quantity'
+  'profile without inventory.edit cannot change the variant quantity'
 );
 select is(
   (select count(*)::integer from public.stock_movements),
   0,
-  'seller cannot read stock movements'
+  'profile without inventory.edit cannot read stock movements'
 );
 select throws_ok(
   $$select * from public.jobs$$,

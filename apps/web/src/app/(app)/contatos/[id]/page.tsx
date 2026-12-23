@@ -6,6 +6,7 @@ import { updateContactAction } from '@/app/(app)/contatos/actions';
 import { notFound } from 'next/navigation';
 import { contactRecordIdSchema } from '@/lib/contacts/schemas';
 import { getCurrentUser } from '@/lib/auth/current-user';
+import { canClaimContact } from '@/lib/contacts/can-claim';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/server';
 import {
@@ -395,11 +396,7 @@ export default async function ContactPage({
           activities={activitiesResult.data ?? []}
           activityLookups={activityLookups}
           availableTags={allTags.filter((tag) => !currentTagIds.has(tag.id))}
-          canClaim={
-            user.roleKey === 'seller' &&
-            contact.assignee_kind === 'none' &&
-            contact.assignee_user_id === null
-          }
+          canClaim={canClaimContact(user.permissions, contact)}
           canAnonymize={user.permissions.includes('contacts.anonymize')}
           canDelete={user.permissions.includes('contacts.delete')}
           canReassign={user.permissions.includes('contacts.reassign')}

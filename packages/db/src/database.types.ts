@@ -1608,17 +1608,29 @@ export type Database = {
       };
       permissions: {
         Row: {
+          area: string;
           description: string | null;
+          description_pt: string;
           key: string;
+          label_pt: string;
+          position: number;
         };
         ComputedFields: never;
         Insert: {
+          area?: string;
           description?: string | null;
+          description_pt: string;
           key: string;
+          label_pt: string;
+          position?: number;
         };
         Update: {
+          area?: string;
           description?: string | null;
+          description_pt?: string;
           key?: string;
+          label_pt?: string;
+          position?: number;
         };
         Relationships: [];
       };
@@ -2986,6 +2998,7 @@ export type Database = {
       complete_job: { Args: { p_id: string }; Returns: undefined };
       complete_outbound: { Args: { p_id: string }; Returns: undefined };
       confirm_visit: { Args: { p_visit_id: string }; Returns: undefined };
+      create_role: { Args: { p_name: string }; Returns: string };
       crm_costs_summary: {
         Args: { p_include_demo?: boolean; p_month: string };
         Returns: Json;
@@ -3000,6 +3013,7 @@ export type Database = {
         Returns: Json;
       };
       delete_contact: { Args: { p_contact_id: string }; Returns: Json };
+      delete_role: { Args: { p_key: string }; Returns: undefined };
       demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       edit_outbound_message: {
         Args: { p_body: string; p_message_id: string };
@@ -3242,6 +3256,10 @@ export type Database = {
       process_recovery: { Args: { p_now?: string }; Returns: Json };
       release_job: { Args: { p_id: string }; Returns: undefined };
       remove_demo_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      rename_role: {
+        Args: { p_key: string; p_name: string };
+        Returns: undefined;
+      };
       reorder_pipeline_stages: {
         Args: {
           p_ids: string[];
@@ -3277,6 +3295,10 @@ export type Database = {
         Returns: undefined;
       };
       revert_sale: { Args: { p_sale_id: string }; Returns: undefined };
+      role_has_permission: {
+        Args: { p: string; p_role: string };
+        Returns: boolean;
+      };
       save_ai_faqs: { Args: { p_faqs: Json }; Returns: undefined };
       save_product_seller_notes: {
         Args: { p_notes: Json };
@@ -3326,6 +3348,10 @@ export type Database = {
           p_conversation_id: string;
           p_inbox: Database['public']['Enums']['inbox_kind'];
         };
+        Returns: undefined;
+      };
+      set_role_permission: {
+        Args: { p_enabled: boolean; p_permission: string; p_role: string };
         Returns: undefined;
       };
       set_round_robin_pool: {

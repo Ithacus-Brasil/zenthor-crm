@@ -85,7 +85,7 @@ type ConversationsWorkspaceProps = {
   filters: ConversationFilters;
   currentUserId: string;
   currentUserName: string;
-  currentUserRoleKey: string;
+  canClaim: boolean;
   canReassign: boolean;
   canManageWhatsApp: boolean;
   storeName: string | null;
@@ -392,7 +392,7 @@ export function ConversationsWorkspace({
   filters,
   currentUserId,
   currentUserName,
-  currentUserRoleKey,
+  canClaim,
   canReassign,
   canManageWhatsApp,
   storeName,
@@ -1904,9 +1904,9 @@ export function ConversationsWorkspace({
 
       {activeConversation ? (
         <ContactPanel
+          canClaim={canClaim}
           canReassign={canReassign}
           conversation={activeConversation}
-          currentUserRoleKey={currentUserRoleKey}
           currentUserId={visitDialogData.currentUserId}
           openTasks={
             activeConversation.contact &&

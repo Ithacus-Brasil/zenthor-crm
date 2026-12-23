@@ -36,13 +36,19 @@ const counts = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getCurrentUser.mockResolvedValue({ roleKey: 'admin' });
+  mocks.getCurrentUser.mockResolvedValue({
+    roleKey: 'custom_system',
+    permissions: ['system.manage'],
+  });
   mocks.rpc.mockResolvedValue({ data: counts, error: null });
 });
 
 describe('removeDemoDataAction', () => {
-  it('requires an administrator before calling the database function', async () => {
-    mocks.getCurrentUser.mockResolvedValueOnce({ roleKey: 'seller' });
+  it('requires system.manage rather than a built-in role', async () => {
+    mocks.getCurrentUser.mockResolvedValueOnce({
+      roleKey: 'admin',
+      permissions: [],
+    });
 
     const result = await removeDemoDataAction('REMOVER');
 
