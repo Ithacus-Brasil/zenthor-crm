@@ -82,6 +82,9 @@ export function MobileTabBar() {
     setIsMoreOpen(false);
   }, [pathname]);
 
+  // An open conversation (/conversas/<id>) uses the whole phone screen.
+  if (/^\/conversas\/[^/]+/.test(pathname)) return null;
+
   return (
     <>
       <nav

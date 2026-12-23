@@ -518,14 +518,39 @@ describe('ConversationsWorkspace assisted task send', () => {
   });
 
   it('shows the right panel when a conversation is selected', () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    try {
+      const { container } = renderWorkspace(null);
+
+      expect(
+        screen.getByRole('complementary', { name: 'Dados do contato' }),
+      ).not.toBeNull();
+      expect(container.firstElementChild?.className).toContain(
+        'grid-cols-conversation-thread',
+      );
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('keeps the contact panel in a sheet and hides the list below xl', () => {
     const { container } = renderWorkspace(null);
 
     expect(
-      screen.getByRole('complementary', { name: 'Dados do contato' }),
-    ).not.toBeNull();
-    expect(container.firstElementChild?.className).toContain(
-      'grid-cols-conversation-thread',
-    );
+      screen.queryByRole('complementary', { name: 'Dados do contato' }),
+    ).toBeNull();
+    const list = container.querySelector(
+      'aside[aria-label="Conversas"]',
+    ) as HTMLElement | null;
+    expect(list?.className).toContain('max-md:hidden');
+    expect(
+      document.documentElement.hasAttribute('data-conversation-open'),
+    ).toBe(true);
   });
 
   it('marks a run item sent only after persistence and advances on a click', async () => {
