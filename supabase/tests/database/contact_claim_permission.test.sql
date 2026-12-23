@@ -64,6 +64,17 @@ select throws_ok(
   'Claiming unassigned contacts requires contacts.claim',
   'a seller without contacts.claim cannot claim an unassigned contact'
 );
+select throws_ok(
+  $$
+    update public.contacts
+    set assignee_kind = 'none',
+        assignee_user_id = null
+    where id = '00000000-0000-4000-8000-000000015612'
+  $$,
+  '42501',
+  'Reassigning contacts requires contacts.reassign',
+  'a seller without contacts.reassign cannot clear an AI assignment without a stage move'
+);
 select lives_ok(
   $$
     update public.contacts

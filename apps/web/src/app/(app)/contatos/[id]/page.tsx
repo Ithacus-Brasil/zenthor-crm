@@ -400,6 +400,7 @@ export default async function ContactPage({
           canAnonymize={user.permissions.includes('contacts.anonymize')}
           canDelete={user.permissions.includes('contacts.delete')}
           canReassign={user.permissions.includes('contacts.reassign')}
+          canScheduleUnassigned={user.permissions.includes('contacts.claim')}
           contact={contact}
           currentLostReason={
             currentLostReason

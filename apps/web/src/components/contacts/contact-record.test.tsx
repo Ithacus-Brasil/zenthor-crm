@@ -678,6 +678,40 @@ describe('ContactRecord header actions', () => {
     ).not.toBeNull();
   });
 
+  it('hides visit scheduling for an unassigned contact without claim access', () => {
+    renderRecord({
+      canClaim: false,
+      canReassign: false,
+      contact: {
+        ...contact,
+        assignee_kind: 'none',
+        assignee_user_id: null,
+      },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
+  });
+
+  it('allows scheduling an unassigned AI contact without offering to claim it', () => {
+    renderRecord({
+      canClaim: false,
+      canReassign: false,
+      canScheduleUnassigned: true,
+      contact: {
+        ...contact,
+        assignee_kind: 'ai',
+        assignee_user_id: null,
+      },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Assumir contato' }),
+    ).toBeNull();
+  });
+
   it('opens visit details from Registrar visita', async () => {
     const nextVisit = {
       id: 'visit-1',

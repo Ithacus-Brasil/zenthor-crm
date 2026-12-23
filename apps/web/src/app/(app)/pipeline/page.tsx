@@ -26,7 +26,11 @@ export default async function PipelinePage({
 
   return (
     <PaymentMethodsProvider methods={paymentMethods}>
-      <PipelineBoard data={data} visitDialogData={visitDialogData} />
+      <PipelineBoard
+        canClaim={user.permissions.includes('contacts.claim')}
+        data={data}
+        visitDialogData={visitDialogData}
+      />
     </PaymentMethodsProvider>
   );
 }

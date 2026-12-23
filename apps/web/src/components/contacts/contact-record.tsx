@@ -152,6 +152,7 @@ type ContactRecordProps = {
   contactTasks: ContactTaskSummary;
   canReassign: boolean;
   canClaim: boolean;
+  canScheduleUnassigned?: boolean;
   canAnonymize: boolean;
   canDelete: boolean;
   updateAction: ContactFormAction;
@@ -864,6 +865,7 @@ export function ContactRecord({
   contactTasks,
   canReassign,
   canClaim,
+  canScheduleUnassigned = false,
   canAnonymize,
   canDelete,
   updateAction,
@@ -1362,7 +1364,15 @@ export function ContactRecord({
 
         <div className="space-y-4">
           <ContactNextVisitCard
-            canSchedule={!isWon}
+            canSchedule={
+              !isWon &&
+              (contact.assignee_kind === 'user' ||
+                canClaim ||
+                canReassign ||
+                (contact.assignee_kind === 'ai' &&
+                  contact.assignee_user_id === null &&
+                  canScheduleUnassigned))
+            }
             contact={{
               id: contact.id,
               name: contact.name,
