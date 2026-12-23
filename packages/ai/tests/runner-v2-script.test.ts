@@ -757,6 +757,41 @@ describe('v2 approved script', () => {
     expect(result.messages).not.toContain('Qual o seu nome?');
   });
 
+  it('asks about model preference instead of repeating the name after a shown lineup', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['Vendemos para todo o estado de Goiás, com entrega a combinar.'],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Sou de Anápolis'),
+      ],
+      previousTurns: previousLineup(),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Qual você prefere?',
+    ]);
+  });
+
   it('removes copied model counts when no lineup was successfully sent', async () => {
     const provider = new ScriptedLlmProvider([
       v2Response([

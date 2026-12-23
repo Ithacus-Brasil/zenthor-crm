@@ -1689,10 +1689,20 @@ export async function runAgentTurn({
         ]),
       ],
     };
-    const fallbackQuestion =
-      contact.modelInterest === null &&
-      !stateForCityReply.lineupShown &&
-      stateForCityReply.modelsShown.length === 0
+    const nameWasAskedLastTurn =
+      lastAiHistoryMessage === null
+        ? stateForCityReply.name.ignoredLastTurn ||
+          (turnStartState?.name.ignoredLastTurn ?? false)
+        : nameQuestionPattern.test(normalizeSearchText(lastAiHistoryMessage));
+    const fallbackQuestion = nameWasAskedLastTurn
+      ? !stateForCityReply.model.known
+        ? qualificationQuestion('model', stateForCityReply)
+        : !stateForCityReply.city.known
+          ? qualificationQuestion('city', stateForCityReply)
+          : null
+      : contact.modelInterest === null &&
+          !stateForCityReply.lineupShown &&
+          stateForCityReply.modelsShown.length === 0
         ? 'Posso te mandar os nossos modelos?'
         : (() => {
             const slot =
@@ -1702,11 +1712,6 @@ export async function runAgentTurn({
               ? null
               : qualificationQuestion(slot, stateForCityReply);
           })();
-    const nameWasAskedLastTurn =
-      lastAiHistoryMessage === null
-        ? stateForCityReply.name.ignoredLastTurn ||
-          (turnStartState?.name.ignoredLastTurn ?? false)
-        : nameQuestionPattern.test(normalizeSearchText(lastAiHistoryMessage));
     const askName = !stateForCityReply.name.known && !nameWasAskedLastTurn;
     const existingQuestion = finalMessages
       .flatMap((message) => splitSentences(message))
