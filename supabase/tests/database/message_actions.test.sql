@@ -328,6 +328,29 @@ values (
   pg_catalog.now()
 );
 
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  location,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098790',
+  '00000000-0000-4000-8000-000000098721',
+  'in',
+  'contact',
+  'location',
+  '{"lat":-16.6869,"lng":-49.2648,"name":"Loja","address":"Rua Central, 10"}'::jsonb,
+  'received',
+  'msg-forward-location',
+  pg_catalog.now()
+);
+
 insert into public.products (id, brand, model)
 values (
   '00000000-0000-4000-8000-000000098761',
@@ -1315,6 +1338,26 @@ select lives_ok(
     '00000000-0000-4000-8000-000000098721'
   )$$,
   'visible source messages can be forwarded'
+);
+select lives_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098790',
+    '00000000-0000-4000-8000-000000098722'
+  )$$,
+  'inbound locations can be forwarded'
+);
+select is(
+  (
+    select message.location
+    from public.messages as message
+    where message.conversation_id = '00000000-0000-4000-8000-000000098722'
+      and message.type = 'location'
+      and message.sender_kind = 'user'
+    order by message.created_at desc, message.seq desc
+    limit 1
+  ),
+  '{"latitude":-16.6869,"longitude":-49.2648,"name":"Loja","address":"Rua Central, 10"}'::jsonb,
+  'forwarded inbound locations use outbound coordinate keys'
 );
 select is(
   (

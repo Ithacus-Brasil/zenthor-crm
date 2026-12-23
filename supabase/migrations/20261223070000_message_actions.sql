@@ -1186,7 +1186,27 @@ begin
     source_message.type,
     source_message.body,
     source_message.caption,
-    source_message.location,
+    case
+      when source_message.location is null then null
+      else pg_catalog.jsonb_strip_nulls(
+        pg_catalog.jsonb_build_object(
+          'latitude',
+          coalesce(
+            source_message.location -> 'latitude',
+            source_message.location -> 'lat'
+          ),
+          'longitude',
+          coalesce(
+            source_message.location -> 'longitude',
+            source_message.location -> 'lng'
+          ),
+          'name',
+          source_message.location -> 'name',
+          'address',
+          source_message.location -> 'address'
+        )
+      )
+    end,
     source_message.media_path,
     source_message.media_mime,
     source_message.media_file_name,
