@@ -78,6 +78,8 @@ const affirmativeReplyPattern =
   /^(sim|s|pode|pode sim|claro|quero|gostaria|bora|vamos|ok|beleza|com certeza|uhum|isso)\b/u;
 const negativeReplyPattern = /^(nao|n|agora nao|depois)\b/u;
 const photoRequestPattern = /\b(foto|fotos|imagem|imagens|video)\b/u;
+const lineupRequestPattern =
+  /\b(modelos?|fotos?|catalogo|quais (voces )?tem|que motos)\b/u;
 const lineupTriggerPattern =
   /\b(modelos?|quais (voces )?tem|que motos|fotos?|catalogo|diferenca|preco|valor|quanto (que )?(custa|ta|fica|sai|e)|financ\w*|parcel\w*|pagamento|pagar|cartao|pix)\b/u;
 const lineupExclusionPattern =
@@ -545,7 +547,7 @@ function qualificationQuestion(
 ): string {
   if (slot === 'name') return 'Qual o seu nome?';
   if (slot === 'model') {
-    return state.modelsShown.length > 0
+    return state.lineupShown || state.modelsShown.length > 0
       ? 'Qual você prefere?'
       : 'Posso te mandar os nossos modelos?';
   }
@@ -578,15 +580,12 @@ function modelsShownThisTurn(
 
 function lineupSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
   return toolCalls.some((toolCall) => {
-    if (
-      toolCall.name !== 'send_lineup' ||
-      typeof toolCall.result !== 'object' ||
-      toolCall.result === null ||
-      !('sent' in toolCall.result)
-    ) {
-      return false;
-    }
-    return typeof toolCall.result.sent === 'number' && toolCall.result.sent > 0;
+    return (
+      toolCall.name === 'send_lineup' &&
+      typeof toolCall.result === 'object' &&
+      toolCall.result !== null &&
+      !('error' in toolCall.result)
+    );
   });
 }
 
@@ -821,6 +820,9 @@ export async function runAgentTurn({
   const photoRequestedThisTurn = photoRequestPattern.test(
     normalizeSearchText(turnCustomerTexts.join(' ')),
   );
+  const lineupRequestedThisTurn = lineupRequestPattern.test(
+    normalizeSearchText(turnCustomerTexts.join(' ')),
+  );
   const executeRunnerTool = async (
     name: string,
     args: Record<string, unknown>,
@@ -847,6 +849,12 @@ export async function runAgentTurn({
               ]
             : [],
         photoRequested: agentVersion === 'v2' && photoRequestedThisTurn,
+        lineupShown:
+          agentVersion === 'v2' &&
+          ((turnStartState?.lineupShown ?? false) ||
+            lineupSentThisTurn(recordedToolCalls)),
+        lineupRequested:
+          agentVersion === 'v2' && lineupRequestedThisTurn,
       },
     );
     recordedToolCalls.push({
@@ -915,6 +923,12 @@ export async function runAgentTurn({
                   ]
                 : [],
             photoRequested: agentVersion === 'v2' && photoRequestedThisTurn,
+            lineupShown:
+              agentVersion === 'v2' &&
+              ((turnStartState?.lineupShown ?? false) ||
+                lineupSentThisTurn(recordedToolCalls)),
+            lineupRequested:
+              agentVersion === 'v2' && lineupRequestedThisTurn,
           },
         );
         recordedToolCalls.push({
@@ -1226,6 +1240,9 @@ export async function runAgentTurn({
       (city) =>
         normalizeSearchText(city) === normalizeSearchText(contact.city!),
     );
+  const alreadyShown =
+    (turnStartState?.lineupShown ?? false) ||
+    (finalState?.modelsShown.length ?? 0) > 0;
   const lineupDue =
     agentVersion === 'v2' &&
     error === null &&
@@ -1233,15 +1250,16 @@ export async function runAgentTurn({
     contact.name !== null &&
     contact.modelInterest === null &&
     finalState !== null &&
-    finalState.modelsShown.length === 0 &&
     visitReplyKind === null &&
     !isDisqualifyingReason(handoff?.reason) &&
-    !lineupExclusionPattern.test(lineupTriggerText) &&
-    !cityWasSetOutsideVisitCities &&
-    (lineupTriggerPattern.test(lineupTriggerText) ||
-      (lastAiHistoryMessage !== null &&
-        lineupPermissionPattern.test(lastAiHistoryMessage.trim()) &&
-        affirmativeReply(turnCustomerTexts)));
+    (alreadyShown
+      ? lineupRequestedThisTurn
+      : !lineupExclusionPattern.test(lineupTriggerText) &&
+        !cityWasSetOutsideVisitCities &&
+        (lineupTriggerPattern.test(lineupTriggerText) ||
+          (lastAiHistoryMessage !== null &&
+            lineupPermissionPattern.test(lastAiHistoryMessage.trim()) &&
+            affirmativeReply(turnCustomerTexts))));
   if (lineupDue && !lineupSentThisTurn(recordedToolCalls)) {
     await executeRunnerTool('send_lineup', {});
     finalMessages = filterMessagesBySentence(
@@ -1627,6 +1645,9 @@ export async function runAgentTurn({
           ? null
           : {
               ...finalState,
+              lineupShown:
+                finalState.lineupShown ||
+                lineupSentThisTurn(recordedToolCalls),
               modelsShown: [
                 ...new Set([
                   ...finalState.modelsShown,

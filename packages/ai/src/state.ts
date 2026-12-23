@@ -58,6 +58,7 @@ export type QualificationSlot = 'name' | 'model' | 'city';
 
 export type ConversationState = {
   greeted: boolean;
+  lineupShown: boolean;
   modelsShown: string[];
   name: ConversationSlotState;
   model: ConversationSlotState;
@@ -113,10 +114,19 @@ export function computeConversationState({
       message.direction === 'out' &&
       ['ai', 'user', 'automation'].includes(message.senderKind),
   );
+  let lineupShown = false;
   const modelsShown: string[] = [];
 
   for (const turn of previousTurns) {
     for (const call of turn.toolCalls) {
+      if (
+        call.name === 'send_lineup' &&
+        typeof call.result === 'object' &&
+        call.result !== null &&
+        !('error' in call.result)
+      ) {
+        lineupShown = true;
+      }
       if (sentCount(call.result) === 0) continue;
 
       if (call.name === 'send_lineup') {
@@ -170,6 +180,7 @@ export function computeConversationState({
 
   return {
     greeted,
+    lineupShown,
     modelsShown,
     name,
     model,

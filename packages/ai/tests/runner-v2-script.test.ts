@@ -102,6 +102,22 @@ function previousLineup(): PreviousTurn[] {
   ];
 }
 
+function previousNoPhotoLineup(): PreviousTurn[] {
+  return [
+    {
+      createdAt: '2026-12-15T15:00:00.000Z',
+      plan: null,
+      toolCalls: [
+        {
+          name: 'send_lineup',
+          arguments: {},
+          result: { sent: 0, models: [] },
+        },
+      ],
+    },
+  ];
+}
+
 describe('v2 approved script', () => {
   it('uses the first-turn greeting and blocks photo tools until the name is given', async () => {
     const provider = new ScriptedLlmProvider([
@@ -371,6 +387,71 @@ describe('v2 approved script', () => {
       ]),
     );
     expect(result.messages).toEqual(['Claro, Juliana.', 'Qual você prefere?']);
+  });
+
+  it('does not send a code-driven lineup twice when the LLM already sent one without photos', async () => {
+    const contact = makeContact({ name: 'ATHOS' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos.',
+        'Qual você prefere?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        inbound('Consegue me mandar um catálogo com os valores?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls.filter(({ name }) => name === 'send_lineup'))
+      .toHaveLength(1);
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { sent: 0, models: [] },
+      }),
+    );
+  });
+
+  it('allows a requested lineup after a prior no-photo lineup', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Claro, vou mandar as fotos.']),
+    ]);
+    const { env, run } = turn(provider, {
+      contact,
+      env: makeEnvironment([PRODUCT], contact),
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Ana'),
+        outboundAi('Trabalhamos atualmente com 1 modelo.'),
+        outboundAi('Qual você prefere?'),
+        inbound('Me manda as fotos dos modelos'),
+      ],
+      previousTurns: previousNoPhotoLineup(),
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).toHaveBeenCalledWith(1);
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { sent: 1, models: [PRODUCT.label] },
+      }),
+    );
   });
 
   it('does not send a lineup when the name answer sets an out-of-area city', async () => {

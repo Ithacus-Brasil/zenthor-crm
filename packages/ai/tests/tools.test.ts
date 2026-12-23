@@ -175,6 +175,21 @@ describe('AI tools', () => {
     });
   });
 
+  it('blocks a repeated lineup unless the customer requested it this turn', async () => {
+    const environment = makeEnvironment([PRODUCT]);
+    const result = await executeToolCall(
+      toolCall('send_lineup', {}),
+      environment,
+      makeConfig(),
+      [PRODUCT],
+      makeContact(),
+      { lineupShown: true, lineupRequested: false },
+    );
+
+    expect(result.result).toEqual({ error: 'already_shown' });
+    expect(environment.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
   it('returns no_models when no model can be offered', async () => {
     const inventory = [
       {

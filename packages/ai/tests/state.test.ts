@@ -138,6 +138,24 @@ describe('computeConversationState', () => {
     ]);
   });
 
+  it.each([
+    [{ sent: 0, models: [] }, true],
+    [{ error: 'no_photos' }, false],
+  ])('tracks whether a prior lineup was presented: %s', (result, expected) => {
+    const stateResult = state({
+      previousTurns: [
+        previousTurn({
+          toolCalls: [
+            { name: 'send_lineup', arguments: {}, result },
+          ],
+        }),
+      ],
+    });
+
+    expect(stateResult.lineupShown).toBe(expected);
+    expect(stateResult.modelsShown).toEqual([]);
+  });
+
   it('sets known slot values and settles known slots', () => {
     const result = state({
       contact: makeContact({
