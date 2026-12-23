@@ -49,6 +49,8 @@ const GALLERY_LIBRARY_TTL_MS = 50 * 60 * 1000;
 
 type InventoryGalleryPickerProps = {
   disabled: boolean;
+  /** Hide the folder button when another control (the composer "+" menu) opens the picker. */
+  hideTrigger?: boolean;
   onSend: (items: readonly ConversationPickerSendItem[]) => Promise<void>;
   onToast: (message: string) => void;
   onOpenChange?: (open: boolean) => void;
@@ -70,6 +72,7 @@ function groupMeta(itemCount: number, quantity: number | null) {
 
 export function InventoryGalleryPicker({
   disabled,
+  hideTrigger = false,
   onSend,
   onToast,
   onOpenChange,
@@ -321,14 +324,16 @@ export function InventoryGalleryPicker({
 
   return (
     <>
-      <ComposerIconButton
-        active={open}
-        aria-expanded={open}
-        disabled={disabled}
-        icon={Folder}
-        label={ptBR.conversations.gallery.open}
-        onClick={open ? closePicker : openPicker}
-      />
+      {hideTrigger ? null : (
+        <ComposerIconButton
+          active={open}
+          aria-expanded={open}
+          disabled={disabled}
+          icon={Folder}
+          label={ptBR.conversations.gallery.open}
+          onClick={open ? closePicker : openPicker}
+        />
+      )}
 
       {open ? (
         <section

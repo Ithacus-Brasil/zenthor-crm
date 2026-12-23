@@ -1277,3 +1277,38 @@ describe('MessageComposer hold-to-record', () => {
     expect(onSendMedia).not.toHaveBeenCalled();
   });
 });
+
+describe('MessageComposer actions menu', () => {
+  it('keeps files and quick replies behind the round + button', () => {
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onSendMedia={noopSendMedia}
+      />,
+    );
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Anexos e atalhos' }));
+    const menu = screen.getByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Foto ou arquivo do aparelho',
+      'Arquivos salvos',
+      'Respostas rápidas',
+    ]);
+
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Respostas rápidas' }),
+    );
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+      '/',
+    );
+  });
+});
