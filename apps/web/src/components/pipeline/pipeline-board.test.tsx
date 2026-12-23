@@ -474,7 +474,13 @@ describe('PipelineBoard', () => {
     await waitFor(() =>
       expect(screen.getByTestId('pipeline-inline-filters')).not.toBeNull(),
     );
-    expect(screen.queryByRole('button', { name: /Filtros/ })).toBeNull();
+    // Only the phone-sized menu remains, hidden from sm up.
+    expect(
+      screen.getByRole('button', { name: /Filtros/ }).parentElement?.className,
+    ).toContain('sm:hidden');
+    expect(screen.getByTestId('pipeline-inline-filters').className).toContain(
+      'max-sm:hidden',
+    );
   });
 
   it('hides the responsible filter without contacts.view_all', async () => {

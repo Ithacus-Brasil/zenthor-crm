@@ -711,6 +711,50 @@ export function PipelineBoard({
     );
   }
 
+  const filtersMenu = (
+    <div
+      className={cn(
+        'relative shrink-0',
+        // Phones always use the compact menu, even before measuring.
+        !filtersCollapsed && 'sm:hidden',
+      )}
+    >
+      <Button
+        aria-controls="pipeline-filters-popover"
+        aria-expanded={filtersOpen}
+        aria-haspopup="dialog"
+        iconLeft={SlidersHorizontal}
+        onClick={() => setFiltersOpen((open) => !open)}
+        size="md"
+        variant="secondary"
+      >
+        <span className="max-sm:sr-only">{ptBR.pipeline.filtersButton}</span>
+        {activeFilterCount > 0 ? (
+          <span
+            aria-label={ptBR.pipeline.activeFiltersCount}
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
+            data-testid="pipeline-active-filter-count"
+          >
+            {activeFilterCount}
+          </span>
+        ) : null}
+      </Button>
+      {filtersOpen ? (
+        <div
+          aria-label={ptBR.pipeline.filtersPopoverTitle}
+          className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
+          id="pipeline-filters-popover"
+          role="dialog"
+        >
+          <h2 className="text-label font-semibold text-marinho">
+            {ptBR.pipeline.filtersPopoverTitle}
+          </h2>
+          <div className="flex flex-col gap-2">{renderFilterSelects(true)}</div>
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex min-h-full flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
@@ -758,56 +802,21 @@ export function PipelineBoard({
             />
           </form>
           {filtersCollapsed ? (
-            <div className="relative shrink-0">
-              <Button
-                aria-controls="pipeline-filters-popover"
-                aria-expanded={filtersOpen}
-                aria-haspopup="dialog"
-                iconLeft={SlidersHorizontal}
-                onClick={() => setFiltersOpen((open) => !open)}
-                size="md"
-                variant="secondary"
-              >
-                <span className="max-sm:sr-only">
-                  {ptBR.pipeline.filtersButton}
-                </span>
-                {activeFilterCount > 0 ? (
-                  <span
-                    aria-label={ptBR.pipeline.activeFiltersCount}
-                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
-                    data-testid="pipeline-active-filter-count"
-                  >
-                    {activeFilterCount}
-                  </span>
-                ) : null}
-              </Button>
-              {filtersOpen ? (
-                <div
-                  aria-label={ptBR.pipeline.filtersPopoverTitle}
-                  className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
-                  id="pipeline-filters-popover"
-                  role="dialog"
-                >
-                  <h2 className="text-label font-semibold text-marinho">
-                    {ptBR.pipeline.filtersPopoverTitle}
-                  </h2>
-                  <div className="flex flex-col gap-2">
-                    {renderFilterSelects(true)}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            filtersMenu
           ) : (
-            <div
-              className="flex shrink-0 items-center gap-4"
-              data-testid="pipeline-inline-filters"
-              ref={inlineFiltersRef}
-            >
-              {renderFilterSelects(false)}
-              <Button asChild className="shrink-0">
-                <Link href="/contatos/novo">Novo lead</Link>
-              </Button>
-            </div>
+            <>
+              {filtersMenu}
+              <div
+                className="flex shrink-0 items-center gap-4 max-sm:hidden"
+                data-testid="pipeline-inline-filters"
+                ref={inlineFiltersRef}
+              >
+                {renderFilterSelects(false)}
+                <Button asChild className="shrink-0">
+                  <Link href="/contatos/novo">Novo lead</Link>
+                </Button>
+              </div>
+            </>
           )}
           {filtersCollapsed ? (
             <Button asChild className="shrink-0 max-sm:hidden">
