@@ -1884,6 +1884,13 @@ export async function runAgentTurn({
           modelPreferenceMessagePattern.test(sentence.trim()),
       ),
     );
+    const hasOtherQuestion = finalMessages.some((message) =>
+      splitSentences(message).some(
+        (sentence) =>
+          !lineupCountSentencePattern.test(sentence.trim()) &&
+          sentence.includes('?'),
+      ),
+    );
     finalMessages = finalMessages.flatMap((message) => {
       const sentences = splitSentences(message);
       let changed = false;
@@ -1896,7 +1903,8 @@ export async function runAgentTurn({
           (sentence.includes('?') ||
             modelPreferenceMessagePattern.test(sentence.trim())) &&
           handoff === null &&
-          !hasOtherModelPreferenceSentence
+          !hasOtherModelPreferenceSentence &&
+          !hasOtherQuestion
         ) {
           return ['Qual você prefere?'];
         }
