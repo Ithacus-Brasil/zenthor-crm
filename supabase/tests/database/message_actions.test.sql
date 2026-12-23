@@ -303,6 +303,31 @@ values (
   pg_catalog.now()
 );
 
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098799',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  null,
+  'text',
+  'Message from linked phone',
+  'sent',
+  'msg-linked-phone',
+  pg_catalog.now()
+);
+
 insert into public.products (id, brand, model)
 values (
   '00000000-0000-4000-8000-000000098761',
@@ -519,6 +544,14 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098799'
+  )$$,
+  '42501',
+  'You cannot delete this message',
+  'a seller cannot delete a linked-phone message without manage_all'
+);
+select throws_ok(
+  $$select public.delete_message_for_everyone(
     '00000000-0000-4000-8000-000000098734'
   )$$,
   '22023',
@@ -648,6 +681,15 @@ select lives_ok(
     p_caption => 'New caption'
   )$$,
   'a seller can edit their own image caption'
+);
+select throws_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098799',
+    'Changed linked-phone text'
+  )$$,
+  '42501',
+  'Only the message author can edit this message',
+  'a seller cannot edit a linked-phone message without manage_all'
 );
 select is(
   (

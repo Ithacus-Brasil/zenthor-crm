@@ -491,9 +491,10 @@ begin
   end if;
 
   if not (
-    (
+    coalesce(
       message_record.sender_kind = 'user'
-      and message_record.sender_user_id = auth.uid()
+        and message_record.sender_user_id = auth.uid(),
+      false
     )
     or public.has_permission('messages.manage_all')
   ) then
@@ -618,9 +619,10 @@ begin
   end if;
 
   if not (
-    (
+    coalesce(
       message_record.sender_kind = 'user'
-      and message_record.sender_user_id = auth.uid()
+        and message_record.sender_user_id = auth.uid(),
+      false
     )
     or public.has_permission('messages.manage_all')
   ) then
