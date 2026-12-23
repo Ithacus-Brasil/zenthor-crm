@@ -1888,7 +1888,7 @@ export async function runAgentTurn({
       splitSentences(message).some(
         (sentence) =>
           !lineupCountSentencePattern.test(sentence.trim()) &&
-          sentence.includes('?'),
+          hasV2Question(sentence),
       ),
     );
     finalMessages = finalMessages.flatMap((message) => {
