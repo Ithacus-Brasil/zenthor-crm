@@ -1880,6 +1880,9 @@ export async function runAgentTurn({
     finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
       lineupCountSentencePattern.test(sentence.trim()),
     ).messages;
+    if (!finalMessages.some((message) => message.includes('?'))) {
+      finalMessages.push('Qual você prefere?');
+    }
   }
 
   if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {
