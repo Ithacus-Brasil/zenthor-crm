@@ -20,6 +20,10 @@ describe('mapVisitRpcError', () => {
       'Scheduling for another seller requires contacts.reassign',
       'Você não tem permissão para agendar para outro vendedor.',
     ],
+    [
+      'Scheduling a visit for an unassigned contact requires contacts.claim',
+      'Você não tem permissão para assumir contatos sem responsável.',
+    ],
     ['Contact is not visible', 'Você não tem acesso a este contato.'],
   ])('maps %s', (message, expected) => {
     expect(mapVisitRpcError({ message })).toBe(expected);

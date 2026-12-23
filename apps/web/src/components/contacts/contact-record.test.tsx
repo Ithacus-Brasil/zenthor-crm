@@ -678,6 +678,20 @@ describe('ContactRecord header actions', () => {
     ).not.toBeNull();
   });
 
+  it('hides visit scheduling for an unassigned contact without claim access', () => {
+    renderRecord({
+      canClaim: false,
+      canReassign: false,
+      contact: {
+        ...contact,
+        assignee_kind: 'none',
+        assignee_user_id: null,
+      },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
+  });
+
   it('opens visit details from Registrar visita', async () => {
     const nextVisit = {
       id: 'visit-1',

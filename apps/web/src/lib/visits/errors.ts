@@ -1,3 +1,5 @@
+import { ptBR } from '@/lib/i18n/pt-BR';
+
 type RpcError = {
   code?: string;
   message?: string;
@@ -24,6 +26,10 @@ const errors: Array<[string, string]> = [
   [
     'Scheduling for another seller requires contacts.reassign',
     'Você não tem permissão para agendar para outro vendedor.',
+  ],
+  [
+    'Scheduling a visit for an unassigned contact requires contacts.claim',
+    ptBR.contacts.errors.claimPermission,
   ],
   ['Seller must be active', 'Selecione um vendedor ativo.'],
   ['Visit is not scheduled', 'Esta visita não está mais agendada.'],

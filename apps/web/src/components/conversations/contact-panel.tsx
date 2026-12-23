@@ -729,7 +729,9 @@ export function ContactPanel({
           </div>
         </PanelSection>
 
-        {selectedVisit || !isWon ? (
+        {selectedVisit ||
+        (!isWon &&
+          (contact.assignee_kind === 'user' || canClaim || canReassign)) ? (
           <PanelSection title={ptBR.conversations.contactPanel.nextAction}>
             {selectedVisit ? (
               <NextVisitCard

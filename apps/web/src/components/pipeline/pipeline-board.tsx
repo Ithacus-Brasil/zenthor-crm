@@ -129,9 +129,11 @@ function leadCardNextAction(card: PipelineCardData): {
 }
 
 export function PipelineBoard({
+  canClaim,
   data,
   visitDialogData,
 }: {
+  canClaim: boolean;
   data: PipelineData;
   visitDialogData: VisitDialogData;
 }) {
@@ -849,6 +851,10 @@ export function PipelineBoard({
                           : 'unanswered'
                       ].replace('{time}', formatElapsed(alert.minutes))
                     : undefined;
+                  const canScheduleVisit =
+                    card.assigneeKind === 'user' ||
+                    canClaim ||
+                    visitDialogData.canReassign;
 
                   return (
                     <LeadCard
@@ -877,7 +883,7 @@ export function PipelineBoard({
                       onMoveStage={(stageId) => void moveCard(card.id, stageId)}
                       onScheduleVisit={
                         data.stages.find(({ id }) => id === card.stageId)
-                          ?.system_kind === 'won'
+                          ?.system_kind === 'won' || !canScheduleVisit
                           ? undefined
                           : () => openDialog('schedule', card)
                       }

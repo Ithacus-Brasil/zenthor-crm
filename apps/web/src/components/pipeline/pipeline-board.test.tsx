@@ -175,12 +175,18 @@ const visitDialogData: VisitDialogData = {
   products: [],
 };
 
-function boardElement(boardData: PipelineData = data) {
-  return <PipelineBoard data={boardData} visitDialogData={visitDialogData} />;
+function boardElement(boardData: PipelineData = data, canClaim = false) {
+  return (
+    <PipelineBoard
+      canClaim={canClaim}
+      data={boardData}
+      visitDialogData={visitDialogData}
+    />
+  );
 }
 
-function renderBoard(boardData: PipelineData = data) {
-  return render(boardElement(boardData));
+function renderBoard(boardData: PipelineData = data, canClaim = false) {
+  return render(boardElement(boardData, canClaim));
 }
 
 afterEach(() => {
@@ -496,7 +502,7 @@ describe('PipelineBoard', () => {
 
   it('opens a fixed-contact visit dialog from the lead card menu', async () => {
     const user = userEvent.setup();
-    renderBoard();
+    renderBoard(data, true);
 
     await user.click(screen.getByLabelText('Mover para'));
     await user.click(screen.getByRole('button', { name: 'Agendar visita' }));
@@ -505,6 +511,15 @@ describe('PipelineBoard', () => {
       screen.getByRole('heading', { name: 'Agendar visita' }),
     ).not.toBeNull();
     expect(screen.getByRole('dialog').textContent).toContain('Ana Costa');
+  });
+
+  it('hides visit scheduling for an unassigned card without claim access', async () => {
+    const user = userEvent.setup();
+    renderBoard();
+
+    await user.click(screen.getByLabelText('Mover para'));
+
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
   });
 
   it('keeps a Won card without the visit scheduling menu', () => {

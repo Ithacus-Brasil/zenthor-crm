@@ -17,6 +17,15 @@ describe('canClaimContact', () => {
     );
   });
 
+  it('allows a user with contacts.claim to claim an unassigned AI contact', () => {
+    expect(
+      canClaimContact(['contacts.claim'], {
+        assignee_kind: 'ai',
+        assignee_user_id: null,
+      }),
+    ).toBe(true);
+  });
+
   it('does not grant claim access based on a built-in role', () => {
     expect(canClaimContact([], unassignedContact)).toBe(false);
   });

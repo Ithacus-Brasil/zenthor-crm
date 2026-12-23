@@ -1362,7 +1362,10 @@ export function ContactRecord({
 
         <div className="space-y-4">
           <ContactNextVisitCard
-            canSchedule={!isWon}
+            canSchedule={
+              !isWon &&
+              (contact.assignee_kind === 'user' || canClaim || canReassign)
+            }
             contact={{
               id: contact.id,
               name: contact.name,

@@ -328,6 +328,28 @@ describe('ContactPanel', () => {
     ).toBeNull();
   });
 
+  it('hides visit scheduling for an unassigned contact without claim access', () => {
+    renderPanel({ canClaim: false, canReassign: false });
+
+    expect(screen.queryByRole('button', { name: 'Agendar visita' })).toBeNull();
+  });
+
+  it('allows visit scheduling for an unassigned AI contact with claim access', () => {
+    const conversation = {
+      ...row,
+      contact: {
+        ...row.contact,
+        assignee_kind: 'ai',
+        assignee_user_id: null,
+      },
+    } as unknown as ConversationListRow;
+    renderPanel({ canClaim: true, canReassign: false, conversation });
+
+    expect(
+      screen.getByRole('button', { name: 'Agendar visita' }),
+    ).not.toBeNull();
+  });
+
   it('opens visit details from the scheduled-visit line', async () => {
     const visit = {
       id: 'visit-1',

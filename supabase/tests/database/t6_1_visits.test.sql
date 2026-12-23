@@ -276,6 +276,14 @@ values
     (select id from public.pipeline_stages where system_kind = 'negotiating'),
     'none',
     null
+  ),
+  (
+    '00000000-0000-0000-0000-000000006121',
+    'Claimless AI Visit Contact',
+    '+5511987654399',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'ai',
+    null
   );
 
 insert into public.holidays (date, label)
@@ -913,7 +921,7 @@ select ok(
     and not public.has_permission('contacts.reassign'),
   'the visit booker has neither contacts.claim nor contacts.reassign'
 );
-select lives_ok(
+select throws_ok(
   $$
     select public.schedule_visit(
       '00000000-0000-0000-0000-000000006120',
@@ -925,27 +933,65 @@ select lives_ok(
       )
     )
   $$,
-  'a user without claim can schedule a visit for an unassigned contact'
+  '42501',
+  'Scheduling a visit for an unassigned contact requires contacts.claim',
+  'a user without claim cannot schedule a visit for an unassigned contact'
 );
-select is(
+select throws_ok(
+  $$
+    select public.schedule_visit(
+      '00000000-0000-0000-0000-000000006121',
+      (
+        (
+          (current_setting('test.t6_1.weekday')::date + 2)::timestamp
+          + time '10:00'
+        ) at time zone 'America/Sao_Paulo'
+      )
+    )
+  $$,
+  '42501',
+  'Scheduling a visit for an unassigned contact requires contacts.claim',
+  'a user without claim cannot schedule a visit for an unassigned AI contact'
+);
+select ok(
   (
-    select assignee_kind
-    from public.contacts
-    where id = '00000000-0000-0000-0000-000000006120'
+    select contact.assignee_kind = 'none'::public.assignee_kind
+      and contact.assignee_user_id is null
+      and contact.stage_id = (
+        select stage.id
+        from public.pipeline_stages as stage
+        where stage.system_kind = 'negotiating'
+      )
+    from public.contacts as contact
+    where contact.id = '00000000-0000-0000-0000-000000006120'
   ),
-  'none'::public.assignee_kind,
-  'scheduling the visit leaves the contact unassigned'
+  'the denied visit leaves a none-assigned contact unchanged'
+);
+select ok(
+  (
+    select contact.assignee_kind = 'ai'::public.assignee_kind
+      and contact.assignee_user_id is null
+      and contact.stage_id = (
+        select stage.id
+        from public.pipeline_stages as stage
+        where stage.system_kind = 'negotiating'
+      )
+    from public.contacts as contact
+    where contact.id = '00000000-0000-0000-0000-000000006121'
+  ),
+  'the denied visit leaves an AI-assigned contact unchanged'
 );
 select is(
   (
     select count(*)::integer
     from public.visits
-    where contact_id = '00000000-0000-0000-0000-000000006120'
-      and seller_id = '00000000-0000-0000-0000-000000006004'
-      and status = 'scheduled'::public.visit_status
+    where contact_id in (
+      '00000000-0000-0000-0000-000000006120',
+      '00000000-0000-0000-0000-000000006121'
+    )
   ),
-  1,
-  'the visit is saved under the booker without assigning the contact'
+  0,
+  'neither denied visit is saved'
 );
 
 reset role;
