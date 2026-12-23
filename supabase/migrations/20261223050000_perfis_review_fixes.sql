@@ -783,11 +783,7 @@ as $$
 declare
   requested_role text;
 begin
-  requested_role := coalesce(
-    new.raw_user_meta_data ->> 'role_key',
-    new.raw_app_meta_data ->> 'role',
-    'seller'
-  );
+  requested_role := coalesce(new.raw_app_meta_data ->> 'role', 'seller');
 
   if not exists (
     select 1
