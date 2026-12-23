@@ -162,4 +162,7 @@ Pipeline cards show configurable time alerts for idle qualified leads and unansw
 
 Automatic messages can use ordered product and saved-file images; M5 queues them after its text, while task drafts preload M7–M11 images for seller review before sending.
 
+AI v2 follows the owner-approved script `roteiro-ia-zenthor.md`: welcome plus name first, then name, model, city and a silent qualified handoff with the usage question; price with a known model hands off right away; lineups, chosen-model photos and visit replies are driven in code; products gain "Custo aproximado por carga (R$)" (seeded R$ 2).
+
 The app shell now plays a seller-scoped Web Audio chime for recent moves into Qualificado, deduped by contact and stage-entry time.
+||||||| 28d4ff4

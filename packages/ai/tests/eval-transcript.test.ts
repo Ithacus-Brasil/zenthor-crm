@@ -14,7 +14,16 @@ function turn(overrides: Partial<EvalTurnRecord> = {}): EvalTurnRecord {
     },
     customerText: 'Quais tem?',
     messages: ['Vou te mostrar os modelos.'],
-    toolCalls: [{ name: 'send_lineup', arguments: {}, result: { sent: 3 } }],
+    toolCalls: [
+      {
+        name: 'send_lineup',
+        arguments: {},
+        result: {
+          sent: 3,
+          models: ['Zenthor ZTR', 'Zenthor ZTX', 'Zenthor ZWS'],
+        },
+      },
+    ],
     handoff: {
       reason: 'qualified',
       qualificationComplete: true,
@@ -69,8 +78,9 @@ describe('eval transcript formatting', () => {
     expect(formatTranscript([turn()])).toBe(
       [
         'Cliente: Quais tem?',
-        '[ferramenta: send_lineup]',
-        '[Foto enviada pela loja]',
+        '[Foto enviada pela loja] Esse é o Zenthor ZTR.',
+        '[Foto enviada pela loja] Esse é o Zenthor ZTX.',
+        '[Foto enviada pela loja] Esse é o Zenthor ZWS.',
         'Loja: Vou te mostrar os modelos.',
         '[handoff: qualified]',
       ].join('\n'),

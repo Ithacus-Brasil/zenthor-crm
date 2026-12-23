@@ -90,6 +90,7 @@ export type InventoryItem = {
   rangeKm?: number | null;
   maxLoadKg?: number | null;
   ipRating?: string | null;
+  chargeCostBrl: number | null;
   colors: { variantId: string; color: string; quantity: number }[];
 };
 
@@ -238,6 +239,7 @@ export function toInventoryItems(
         acceptsFinancing: product.accepts_financing,
         specs,
         rangeKm: product.range_km,
+        chargeCostBrl: product.charge_cost_brl,
         maxLoadKg: product.max_load_kg,
         ipRating: product.ip_rating?.trim() || null,
         colors: variants

@@ -483,6 +483,18 @@ export function ProductForm({
           type="number"
         />
         <Field
+          defaultValue={product?.charge_cost_brl}
+          disabled={fieldsDisabled}
+          error={fieldErrors?.charge_cost_brl?.[0]}
+          inputMode="decimal"
+          label={ptBR.inventory.fields.chargeCost}
+          max={999999.99}
+          min={0}
+          name="charge_cost_brl"
+          step={0.01}
+          type="number"
+        />
+        <Field
           defaultValue={product?.max_load_kg}
           disabled={fieldsDisabled}
           error={fieldErrors?.max_load_kg?.[0]}

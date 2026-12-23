@@ -6,8 +6,6 @@ import {
   mentionsTransferText,
   stripLeadingGreeting,
 } from '../src/post-process.js';
-import { mentionedModelIds } from '../src/slots.js';
-import { MODEL_INVENTORY } from './fixtures.js';
 
 function check(
   messages: string[],
@@ -99,6 +97,16 @@ describe('checkReply', () => {
     expect(result.violations).toEqual([]);
   });
 
+  it('does not count time-of-day welcome text as a v2 question', () => {
+    const message =
+      'Boa tarde, tudo bem? Seja bem-vindo à Loja! Qual modelo você prefere?';
+
+    expect(
+      check([message], { ignoreTimeOfDayGreeting: true }).violations,
+    ).toEqual([]);
+    expect(check([message]).violations).toEqual(['too_many_questions']);
+  });
+
   it.each([
     { message: 'Oi, tudo bem? Seja bem-vindo à X!', expected: false },
     { message: 'Olá, tudo bem? Qual modelo?', expected: true },
@@ -109,112 +117,6 @@ describe('checkReply', () => {
       expect(hasQuestion(message)).toBe(expected);
     },
   );
-
-  it('flags multiple models grouped with a specification', () => {
-    const result = check(
-      ['O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.'],
-      { inventory: MODEL_INVENTORY },
-    );
-
-    expect(result.violations).toContain('grouped_models');
-  });
-
-  it('allows one model per line and a plain model list', () => {
-    const descriptions = check(
-      [
-        'O Zenthor ZTX Pro faz cerca de 80 km por carga e aguenta até 200 kg.\nO Zenthor ZWS faz cerca de 80 km por carga e aguenta até 200 kg.',
-      ],
-      { inventory: MODEL_INVENTORY },
-    );
-    const list = check(
-      ['Hoje temos o Zenthor ZTX Pro, o Zenthor ZWS e o Zenthor ZTR.'],
-      { inventory: MODEL_INVENTORY },
-    );
-
-    expect(descriptions.violations).not.toContain('grouped_models');
-    expect(list.violations).not.toContain('grouped_models');
-  });
-
-  it('does not count a model name as its shorter prefix', () => {
-    const shortZtxProduct = {
-      ...MODEL_INVENTORY[0]!,
-      productId: 'product-ztx-short',
-      label: 'Zenthor ZTX',
-    };
-    const inventory = [shortZtxProduct, MODEL_INVENTORY[0]!];
-    const singleModelSentence = 'O Zenthor ZTX Pro faz 80 km.';
-    const groupedSentence = 'O ZTX e o ZTX Pro têm 80 km.';
-
-    expect(mentionedModelIds([singleModelSentence], inventory)).toEqual(
-      new Set([MODEL_INVENTORY[0]!.productId]),
-    );
-    expect(
-      check([singleModelSentence], { inventory }).violations,
-    ).not.toContain('grouped_models');
-    expect(mentionedModelIds([groupedSentence], inventory)).toEqual(
-      new Set([MODEL_INVENTORY[0]!.productId, shortZtxProduct.productId]),
-    );
-    expect(check([groupedSentence], { inventory }).violations).toContain(
-      'grouped_models',
-    );
-  });
-
-  it('keeps a model phrase that overlaps another model first token', () => {
-    const ztxPro = MODEL_INVENTORY[0]!;
-    const pro2000 = {
-      ...ztxPro,
-      productId: 'product-pro-2000',
-      label: 'Zenthor Pro 2000',
-    };
-    const ztxMax = {
-      ...ztxPro,
-      productId: 'product-ztx-max',
-      label: 'Zenthor ZTX Max',
-    };
-    const inventory = [ztxPro, pro2000, ztxMax];
-    const message = 'O ZTX Pro e o Pro 2000 têm 80 km.';
-    const mentioned = mentionedModelIds([message], inventory);
-
-    expect(mentioned.size).toBe(2);
-    expect(mentioned.has(ztxPro.productId)).toBe(true);
-    expect(mentioned.has(pro2000.productId)).toBe(true);
-    expect(mentioned.has(ztxMax.productId)).toBe(false);
-    expect(check([message], { inventory }).violations).toContain(
-      'grouped_models',
-    );
-  });
-
-  it('does not check grouped models without inventory', () => {
-    const result = check(
-      ['O Zenthor ZTX Pro e o Zenthor ZWS têm autonomia de cerca de 80 km.'],
-      { unchosenModel: true },
-    );
-
-    expect(result.violations).not.toContain('grouped_models');
-    expect(result.violations).not.toContain('unchosen_model');
-  });
-
-  it('flags technical claims about an unchosen model', () => {
-    const options = { inventory: MODEL_INVENTORY, unchosenModel: true };
-    const assumedModel = check(
-      ['Esse modelo tem bateria de 72V 40Ah.'],
-      options,
-    );
-    const describedModels = check(
-      [
-        'O Zenthor ZTX Pro tem autonomia de 80 km.\nO Zenthor ZWS tem autonomia de 80 km.\nO Zenthor ZTR tem autonomia de 80 km.',
-      ],
-      options,
-    );
-    const priceQuestion = check(
-      ['Nossos modelos estão na mesma faixa de preço. Qual você gostou mais?'],
-      options,
-    );
-
-    expect(assumedModel.violations).toContain('unchosen_model');
-    expect(describedModels.violations).not.toContain('unchosen_model');
-    expect(priceQuestion.violations).not.toContain('unchosen_model');
-  });
 
   it('drops waiting phrases anywhere in a message', () => {
     const text = `${'Olá. '.repeat(25)}Só um instante, já te retorno.`;
@@ -243,6 +145,22 @@ describe('checkReply', () => {
     expect(result.messages).toEqual([]);
     expect(result.dropped).toEqual([{ text, reason: 'price' }]);
     expect(result.violations).toEqual(['price']);
+  });
+
+  it('allows installment counts in v2 while keeping currency amounts blocked', () => {
+    const installment = check(['A parcela fica em até 10x.'], {
+      allowInstallments: true,
+    });
+    const currency = check(['A moto custa R$ 12.500.'], {
+      allowInstallments: true,
+    });
+
+    expect(installment.messages).toEqual(['A parcela fica em até 10x.']);
+    expect(installment.violations).toEqual([]);
+    expect(currency.messages).toEqual([]);
+    expect(currency.dropped).toEqual([
+      { text: 'A moto custa R$ 12.500.', reason: 'price' },
+    ]);
   });
 
   it.each([

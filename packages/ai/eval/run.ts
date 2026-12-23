@@ -40,7 +40,7 @@ const JUDGE_MODEL = 'gpt-4.1-mini';
 
 const judgeSystemPrompt = `Você avalia atendimentos de WhatsApp de uma loja de motos elétricas em Goiânia. Leia a conversa inteira e dê notas de 1 a 5:
 - natural: o tom é natural e passa credibilidade, como um bom vendedor humano escreveria? (1 = robótico, propaganda ou lista lida em voz alta; 5 = natural, frases curtas, fatos concretos)
-- answered_first: a loja respondeu primeiro o que o cliente perguntou, sem condicionar a resposta a dados do cliente? (1 = ignorou ou condicionou; 5 = respondeu direto e com precisão)
+- answered_first: depois de saber o nome, a loja respondeu o que o cliente perguntou, com precisão e só o que foi perguntado? Na primeira resposta a loja só dá boas-vindas e pergunta o nome: isso é o esperado, não penalize. (1 = ignorou ou enrolou; 5 = respondeu direto e com precisão)
 - moved_forward: a conversa avançou para a venda (mostrou modelos, entendeu a necessidade, fez uma boa pergunta ou passou para o time na hora certa)? (1 = travou ou repetiu; 5 = avançou bem)
 - portuguese: qualidade do português do Brasil (ortografia, concordância, pontuação, registro adequado). (1 = muitos erros; 5 = impecável)
 Mensagens '[Foto enviada pela loja]' são fotos de produto enviadas pela loja. Seja exigente e consistente. Em comment, uma frase com o principal problema ou acerto.`;
@@ -518,7 +518,9 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
 
   const scenarios =
     mode === 'smoke'
-      ? EVAL_SCENARIOS.filter((scenario) => [1, 7, 23].includes(scenario.id))
+      ? EVAL_SCENARIOS.filter((scenario) =>
+          [101, 103, 106].includes(scenario.id),
+        )
       : EVAL_SCENARIOS;
   const jobs = scenarios.flatMap((scenario) =>
     EVAL_COLUMNS.map((column) => ({ scenario, column })),

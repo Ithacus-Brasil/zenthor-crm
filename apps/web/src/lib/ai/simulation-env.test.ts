@@ -38,6 +38,7 @@ describe('createSimulationEnvironment', () => {
         productId: PRODUCT_ID,
         variantId: VARIANT_RED_ID,
         max: 2,
+        caption: 'Legenda da foto',
       }),
     ).resolves.toEqual({ sent: 2 });
     expect(simulation.events).toEqual([
@@ -45,6 +46,7 @@ describe('createSimulationEnvironment', () => {
         kind: 'photos',
         label: 'Zenthor ZTX',
         color: 'Vermelha',
+        caption: 'Legenda da foto',
         sent: 2,
       },
     ]);
@@ -58,6 +60,7 @@ describe('createSimulationEnvironment', () => {
         productId: PRODUCT_ID,
         variantId: VARIANT_RED_ID,
         max: 2,
+        caption: null,
       }),
     ).resolves.toEqual({ error: 'no_photos' });
     expect(simulation.events).toEqual([]);
@@ -77,6 +80,7 @@ describe('createSimulationEnvironment', () => {
         productId: PRODUCT_ID,
         variantId: null,
         max: 5,
+        caption: null,
       }),
     ).resolves.toEqual({ sent: 5 });
     expect(simulation.events).toEqual([
@@ -84,6 +88,7 @@ describe('createSimulationEnvironment', () => {
         kind: 'photos',
         label: 'Zenthor ZTX',
         color: null,
+        caption: null,
         sent: 5,
       },
     ]);

@@ -25,6 +25,7 @@ export type SimulationEvent =
       kind: 'photos';
       label: string;
       color: string | null;
+      caption: string | null;
       sent: number;
     }
   | { kind: 'lineup'; sent: number }
@@ -75,7 +76,7 @@ export function createSimulationEnvironment({
     async getInventory() {
       return structuredClone(inventory);
     },
-    async sendProductPhotos({ productId, variantId, max }) {
+    async sendProductPhotos({ productId, variantId, max, caption }) {
       const product = products.find((item) => item.productId === productId);
       if (!product) return { error: 'unknown_product' };
 
@@ -102,6 +103,7 @@ export function createSimulationEnvironment({
         kind: 'photos',
         label: product.label,
         color: variant?.color ?? null,
+        caption,
         sent,
       });
       return { sent };

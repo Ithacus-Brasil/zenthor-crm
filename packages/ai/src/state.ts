@@ -69,16 +69,11 @@ export type ConversationState = {
 export function nextQualificationSlot(
   state: Pick<ConversationState, 'name' | 'model' | 'city'>,
 ): QualificationSlot | null {
-  const candidates = (['model', 'name', 'city'] as const).filter((key) => {
+  const candidates = (['name', 'model', 'city'] as const).filter((key) => {
     const candidate = state[key];
     return !candidate.known && !candidate.settled && !candidate.ignoredLastTurn;
   });
-
-  if (candidates.includes('model') && state.model.asked === 0) return 'model';
-  if (candidates.includes('name')) return 'name';
-  if (candidates.includes('city')) return 'city';
-  if (candidates.includes('model')) return 'model';
-  return null;
+  return candidates[0] ?? null;
 }
 
 function record(value: unknown): Record<string, unknown> {

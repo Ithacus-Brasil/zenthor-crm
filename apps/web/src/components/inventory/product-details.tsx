@@ -523,6 +523,13 @@ function specificationRows(product: Product) {
       value: product.range_km === null ? null : `${product.range_km} km`,
     },
     {
+      label: ptBR.inventory.specifications.chargeCost,
+      value:
+        product.charge_cost_brl === null
+          ? null
+          : formatInventoryPrice(Number(product.charge_cost_brl)),
+    },
+    {
       label: ptBR.inventory.specifications.speed,
       value:
         product.top_speed_kmh === null ? null : `${product.top_speed_kmh} km/h`,

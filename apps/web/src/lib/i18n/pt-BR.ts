@@ -1748,6 +1748,7 @@ export const ptBR = {
     },
     specifications: {
       range: 'Autonomia média',
+      chargeCost: 'Custo aproximado por carga (R$)',
       speed: 'Velocidade',
       battery: 'Bateria',
       removable: 'removível',
@@ -1792,6 +1793,7 @@ export const ptBR = {
       power: 'Potência',
       topSpeed: 'Velocidade máxima',
       range: 'Autonomia',
+      chargeCost: 'Custo aproximado por carga (R$)',
       batteryVoltage: 'Voltagem da bateria',
       batteryCapacity: 'Capacidade da bateria',
       batteryType: 'Tipo de bateria',
@@ -1947,6 +1949,8 @@ export const ptBR = {
       invalidYear: 'Informe um ano entre 2000 e 2100.',
       invalidPositiveInteger: 'Informe um número inteiro maior que zero.',
       invalidPositiveNumber: 'Informe um número maior que zero.',
+      invalidChargeCost:
+        'Informe um custo não negativo com até duas casas decimais.',
       invalidIpRating: 'Informe uma classificação IP de até 20 caracteres.',
       invalidVideoUrl: 'Informe um link de vídeo HTTP ou HTTPS válido.',
       invalidPrice: 'Informe um preço válido em reais, sem valores negativos.',
