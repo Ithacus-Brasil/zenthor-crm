@@ -1712,6 +1712,16 @@ export async function runAgentTurn({
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);
   }
 
+  if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {
+    finalMessages = filterMessagesBySentence(
+      finalMessages,
+      (sentence) =>
+        !/^trabalhamos atualmente com \d+ modelos?\.?$/iu.test(
+          sentence.trim(),
+        ),
+    ).messages;
+  }
+
   if (
     finalPlan !== null &&
     finalPlan.ask_slot !== null &&

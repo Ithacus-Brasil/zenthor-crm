@@ -454,6 +454,26 @@ describe('v2 approved script', () => {
     );
   });
 
+  it('removes copied model counts when no lineup was successfully sent', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos. Temos ótimas opções.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      history: greetedHistory('Tudo certo?'),
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(reply).not.toMatch(
+      /trabalhamos atualmente com \d+ modelos?\.?/iu,
+    );
+    expect(reply).toContain('Temos ótimas opções.');
+  });
+
   it('does not send a lineup when the name answer sets an out-of-area city', async () => {
     const updatedContact = makeContact({
       name: 'Juliana',
