@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@/test-utils';
+import { act, cleanup, fireEvent, render, screen } from '@/test-utils';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VisitDialog } from './visit-dialog';
@@ -66,6 +66,18 @@ const contact: VisitContactOption = {
   name: 'Mariana Costa',
   phone: '+5511999001008',
 };
+const unassignedContact: VisitContactOption = {
+  ...contact,
+  assigneeUserId: null,
+  id: 'contact-unassigned',
+  name: 'Lead sem responsável',
+};
+const assignedContact: VisitContactOption = {
+  ...contact,
+  assigneeUserId: 'user-2',
+  id: 'contact-assigned',
+  name: 'Lead atribuído',
+};
 
 const profiles: AgendaProfileOption[] = [
   { id: 'user-1', fullName: 'Ana Costa' },
@@ -87,6 +99,7 @@ function renderDialog(
   return render(
     <VisitDialog
       canReassign
+      canScheduleUnassigned={false}
       contact={contact}
       currentUserId="user-1"
       holidays={[]}
@@ -122,6 +135,55 @@ describe('VisitDialog', () => {
       ),
     ).not.toBeNull();
     expect(screen.getByText('O lead vai para Visita agendada.')).not.toBeNull();
+  });
+
+  it('does not offer unassigned contacts when the user cannot claim them', async () => {
+    searchContacts.mockResolvedValueOnce({
+      contacts: [unassignedContact, assignedContact],
+    });
+    renderDialog({
+      canReassign: false,
+      canScheduleUnassigned: false,
+      contact: undefined,
+    });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Contato *' }), {
+      target: { value: 'Lead' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(searchContacts).toHaveBeenCalledWith('Lead');
+
+    expect(
+      screen.queryByRole('option', { name: /Lead sem responsável/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('option', { name: /Lead atribuído/ }),
+    ).not.toBeNull();
+  });
+
+  it('offers unassigned contacts when the user can claim them', async () => {
+    searchContacts.mockResolvedValueOnce({
+      contacts: [unassignedContact, assignedContact],
+    });
+    renderDialog({
+      canReassign: false,
+      canScheduleUnassigned: true,
+      contact: undefined,
+    });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Contato *' }), {
+      target: { value: 'Lead' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(searchContacts).toHaveBeenCalledWith('Lead');
+
+    expect(
+      screen.getByRole('option', { name: /Lead sem responsável/ }),
+    ).not.toBeNull();
   });
 
   it.each(['', '2026-02-31'])(

@@ -845,6 +845,7 @@ export function ContactPanel({
       {visitDialogOpen ? (
         <VisitDialog
           canReassign={visitDialogData.canReassign}
+          canScheduleUnassigned={visitDialogData.canScheduleUnassigned}
           contact={visitContact}
           currentUserId={currentUserId}
           holidays={visitDialogData.holidays}

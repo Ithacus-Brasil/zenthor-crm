@@ -208,6 +208,7 @@ const visitHours: OpeningHours = [
 
 const visitDialogData: VisitDialogData = {
   canReassign: true,
+  canScheduleUnassigned: true,
   currentUserId: 'user-1',
   holidays: [],
   hours: visitHours,

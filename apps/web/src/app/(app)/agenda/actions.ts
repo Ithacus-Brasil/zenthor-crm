@@ -47,6 +47,9 @@ export async function searchVisitContactsAction(
     createClient(),
     getCurrentUser(),
   ]);
+  const canScheduleUnassigned =
+    user.permissions.includes('contacts.claim') ||
+    user.permissions.includes('contacts.reassign');
   const { data: wonStage, error: stageError } = await supabase
     .from('pipeline_stages')
     .select('id')
@@ -60,11 +63,18 @@ export async function searchVisitContactsAction(
   const pageSize = 100;
   let offset = 0;
   for (let page = 0; page < 50 && contacts.length < 20; page += 1) {
-    const { data, error } = await buildContactsQuery(supabase, {
+    let contactsQuery = buildContactsQuery(supabase, {
       currentUserId: user.id,
       q: search,
       excludeAnonymized: true,
-    }).range(offset, offset + pageSize - 1);
+    });
+    if (!canScheduleUnassigned) {
+      contactsQuery = contactsQuery.not('assignee_user_id', 'is', null);
+    }
+    const { data, error } = await contactsQuery.range(
+      offset,
+      offset + pageSize - 1,
+    );
     if (error) {
       return { contacts: [], error: 'Não foi possível buscar contatos.' };
     }

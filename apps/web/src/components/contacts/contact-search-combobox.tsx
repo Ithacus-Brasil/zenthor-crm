@@ -13,6 +13,7 @@ type SearchAction = (
 ) => Promise<{ contacts: VisitContactOption[]; error?: string }>;
 
 type ContactSearchComboboxProps = {
+  allowUnassigned?: boolean;
   contact: VisitContactOption | null;
   disabled?: boolean;
   id: string;
@@ -29,6 +30,7 @@ function contactLabel(contact: VisitContactOption) {
 }
 
 export function ContactSearchCombobox({
+  allowUnassigned = true,
   contact,
   disabled = false,
   id,
@@ -67,6 +69,10 @@ export function ContactSearchCombobox({
       window.clearTimeout(timer);
     };
   }, [searchAction, searchValue]);
+
+  const visibleSearchResults = allowUnassigned
+    ? searchResults
+    : searchResults.filter(({ assigneeUserId }) => assigneeUserId !== null);
 
   return (
     <div className="space-y-2">
@@ -130,8 +136,8 @@ export function ContactSearchCombobox({
                 <p className="px-3 py-2 text-size-label text-alerta">
                   {searchError}
                 </p>
-              ) : searchResults.length > 0 ? (
-                searchResults.map((result) => (
+              ) : visibleSearchResults.length > 0 ? (
+                visibleSearchResults.map((result) => (
                   <button
                     aria-selected={false}
                     className="flex w-full flex-col items-start rounded-control px-3 py-2 text-left hover:bg-faixa focus-visible:bg-faixa focus-visible:shadow-focus focus-visible:outline-none"

@@ -71,6 +71,7 @@ function pageData(
 ) {
   return {
     canReassign: true,
+    canScheduleUnassigned: true,
     currentUserId: 'seller-1',
     holidays: [],
     hours,

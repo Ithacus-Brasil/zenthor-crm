@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
     createClient: vi.fn(),
     from: vi.fn(),
     getCurrentUser: vi.fn(),
-    pickerQuery: { range: vi.fn() },
+    pickerQuery: { not: vi.fn(), range: vi.fn() },
     query,
     revalidatePath: vi.fn(),
     rpc: vi.fn(),
@@ -40,6 +40,7 @@ describe('searchVisitContactsAction', () => {
     vi.clearAllMocks();
     mocks.query.maybeSingle.mockResolvedValue({ data: null, error: null });
     mocks.pickerQuery.range.mockResolvedValue({ data: [], error: null });
+    mocks.pickerQuery.not.mockReturnValue(mocks.pickerQuery);
     mocks.buildContactsQuery.mockReturnValue(mocks.pickerQuery);
     mocks.from.mockReturnValue(mocks.query);
     mocks.rpc.mockResolvedValue({ data: null, error: null });
@@ -63,6 +64,33 @@ describe('searchVisitContactsAction', () => {
       q: 'Maria',
       excludeAnonymized: true,
     });
+    expect(mocks.pickerQuery.not).toHaveBeenCalledWith(
+      'assignee_user_id',
+      'is',
+      null,
+    );
+  });
+
+  it('does not filter unassigned contacts when the user can claim', async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 'seller-1',
+      permissions: ['contacts.claim'],
+    });
+
+    await searchVisitContactsAction('Maria');
+
+    expect(mocks.pickerQuery.not).not.toHaveBeenCalled();
+  });
+
+  it('does not filter unassigned contacts when the user can reassign', async () => {
+    mocks.getCurrentUser.mockResolvedValue({
+      id: 'seller-1',
+      permissions: ['contacts.reassign'],
+    });
+
+    await searchVisitContactsAction('Maria');
+
+    expect(mocks.pickerQuery.not).not.toHaveBeenCalled();
   });
 
   it('treats a no-show without a task as a successful result', async () => {
