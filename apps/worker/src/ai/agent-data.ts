@@ -209,10 +209,12 @@ export async function loadConversationInputs(
       [conversationId],
     ),
     pool.query<PreviousTurnRow>(
-      `select created_at, output, tool_calls
+      `select created_at,
+              case when error is null then output else null end as output,
+              tool_calls
        from public.ai_turns
        where conversation_id = $1
-         and error is null
+         and (error is null or error = 'superseded')
        order by created_at desc
        limit 20`,
       [conversationId],

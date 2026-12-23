@@ -187,7 +187,7 @@ async function loadGuardState(
 }
 
 async function hasNewerInbound(
-  pool: Pool,
+  pool: Pool | PoolClient,
   conversationId: string,
   messageId: string,
 ): Promise<boolean> {
@@ -580,6 +580,10 @@ async function insertTurnMessages({
       ? aiMayAct('reply', transactionGuardState)
       : { allowed: false };
     if (!transactionDecision.allowed) {
+      await client.query('rollback');
+      return { visible: false, superseded: true };
+    }
+    if (await hasNewerInbound(client, conversationId, messageId)) {
       await client.query('rollback');
       return { visible: false, superseded: true };
     }
