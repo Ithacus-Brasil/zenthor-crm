@@ -1102,6 +1102,62 @@ from public, anon, authenticated;
 grant execute on function private.can_delete_unreferenced_message_media_path(text)
 to authenticated;
 
+create or replace function private.can_update_own_retryable_media_path(
+  p_name text,
+  p_owner_id text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_owner_id = auth.uid()::text
+    and case
+      when (storage.foldername(p_name))[1]
+        ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        then public.can_see_conversation(
+          ((storage.foldername(p_name))[1])::uuid
+        )
+      else false
+    end
+    and not exists (
+      select 1
+      from public.messages as message
+      where message.media_path = p_name
+        and (
+          message.direction is distinct from 'out'
+          or message.sender_kind is distinct from 'user'
+          or message.status is distinct from 'failed'
+        )
+    )
+    and not exists (
+      select 1
+      from public.message_deleted_contents as deleted_content
+      where deleted_content.media_path = p_name
+    );
+$$;
+
+revoke all on function private.can_update_own_retryable_media_path(text, text)
+from public, anon, authenticated;
+grant execute on function private.can_update_own_retryable_media_path(text, text)
+to authenticated;
+
+drop policy if exists media_update_own_retryable on storage.objects;
+
+create policy media_update_own_retryable
+on storage.objects
+for update
+to authenticated
+using (
+  bucket_id = 'media'
+  and private.can_update_own_retryable_media_path(name, owner_id)
+)
+with check (
+  bucket_id = 'media'
+  and private.can_update_own_retryable_media_path(name, owner_id)
+);
+
 drop policy if exists media_select_authenticated on storage.objects;
 
 create policy media_select_authenticated
