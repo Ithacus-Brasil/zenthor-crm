@@ -68,6 +68,7 @@ type ContactRow = {
 
 type PreviousTurnRow = {
   created_at: Date | string;
+  superseded: boolean | null;
   output: unknown;
   tool_calls: unknown;
 };
@@ -212,6 +213,7 @@ export async function loadConversationInputs(
     ),
     pool.query<PreviousTurnRow>(
       `select created_at,
+              (error = 'superseded') as superseded,
               case when error is null then output else null end as output,
               tool_calls
        from public.ai_turns
@@ -234,6 +236,7 @@ export async function loadConversationInputs(
           ? turn.created_at.toISOString()
           : new Date(turn.created_at).toISOString(),
       plan: output.plan,
+      superseded: turn.superseded === true,
       toolCalls: turn.tool_calls,
     });
   });

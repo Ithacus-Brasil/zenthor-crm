@@ -250,6 +250,7 @@ describe('loadConversationInputs', () => {
           rows: [
             {
               created_at: new Date('2026-12-14T15:01:00.000Z'),
+              superseded: false,
               error: null,
               output: { plan: previousPlan },
               tool_calls: [
@@ -262,6 +263,7 @@ describe('loadConversationInputs', () => {
             },
             {
               created_at: new Date('2026-12-14T15:00:00.000Z'),
+              superseded: true,
               error: 'superseded',
               output: null,
               tool_calls: [
@@ -328,13 +330,22 @@ describe('loadConversationInputs', () => {
       expect(inputs.history[3]?.imageUrl).toBe('data:image/png;base64,AQID');
       expect(inputs.history[4]?.imageUrl).toBeNull();
       expect(
-        inputs.previousTurns.map(({ createdAt, plan }) => ({
+        inputs.previousTurns.map(({ createdAt, plan, superseded }) => ({
           createdAt,
           plan,
+          superseded,
         })),
       ).toEqual([
-        { createdAt: '2026-12-14T15:00:00.000Z', plan: null },
-        { createdAt: '2026-12-14T15:01:00.000Z', plan: previousPlan },
+        {
+          createdAt: '2026-12-14T15:00:00.000Z',
+          plan: null,
+          superseded: true,
+        },
+        {
+          createdAt: '2026-12-14T15:01:00.000Z',
+          plan: previousPlan,
+          superseded: false,
+        },
       ]);
       expect(inputs.previousTurns[0]?.toolCalls).toEqual([
         {
@@ -348,6 +359,9 @@ describe('loadConversationInputs', () => {
       );
       expect(previousTurnsQuery).toContain(
         "and (error is null or error = 'superseded')",
+      );
+      expect(previousTurnsQuery).toContain(
+        "(error = 'superseded') as superseded",
       );
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(fetchMock.mock.calls[0]?.[0]).toBe(

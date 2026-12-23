@@ -10,6 +10,7 @@ import type { AgentPlan } from './tools.js';
 export type PreviousTurn = {
   createdAt: string;
   plan: AgentPlan | null;
+  superseded?: boolean;
   toolCalls: {
     name: string;
     arguments: unknown;
@@ -24,11 +25,13 @@ export function toPreviousTurn({
 }: {
   createdAt: string;
   plan: unknown;
+  superseded?: boolean;
   toolCalls: unknown;
 }): PreviousTurn {
   return {
     createdAt,
     plan: parseAgentPlan(plan),
+    ...(superseded === undefined ? {} : { superseded }),
     toolCalls: Array.isArray(toolCalls)
       ? toolCalls.flatMap((value) => {
           const call = record(value);
@@ -123,7 +126,8 @@ export function computeConversationState({
         call.name === 'send_lineup' &&
         typeof call.result === 'object' &&
         call.result !== null &&
-        !('error' in call.result)
+        !('error' in call.result) &&
+        (!turn.superseded || sentCount(call.result) > 0)
       ) {
         lineupShown = true;
       }
