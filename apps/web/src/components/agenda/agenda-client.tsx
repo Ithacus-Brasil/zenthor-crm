@@ -293,7 +293,11 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
         </ul>
         {data.visits.length === 0 ? (
           <p
-            className="inline-flex items-center gap-1.5 text-meta"
+            className={cn(
+              'inline-flex items-center gap-1.5 text-meta',
+              // The phone list already says so under each day.
+              data.state.view !== 'month' && 'max-md:hidden',
+            )}
             role="status"
           >
             <CalendarDays aria-hidden="true" size={14} />
