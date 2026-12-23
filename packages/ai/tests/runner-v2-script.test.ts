@@ -589,12 +589,28 @@ describe('v2 approved script', () => {
       previousTurns: [
         {
           createdAt: '2026-12-15T14:25:35.000Z',
-          plan: null,
+          plan: {
+            customer_wants: 'saber sobre a moto',
+            open_customer_questions: [],
+            goal_now: 'welcome',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Primeira resposta.',
+          },
           toolCalls: [],
         },
         {
           createdAt: '2026-12-15T14:25:47.000Z',
-          plan: null,
+          plan: {
+            customer_wants: 'ver o catálogo',
+            open_customer_questions: [],
+            goal_now: 'answer',
+            ask_slot: 'model',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'O cliente pediu os modelos.',
+          },
           toolCalls: [
             {
               name: 'send_lineup',
@@ -630,6 +646,50 @@ describe('v2 approved script', () => {
     expect(result.systemPrompt).not.toContain('ATHOS');
     expect(reply).not.toContain('ATHOS');
     expect(result.handoff).toBeNull();
+  });
+
+  it('offers models instead of repeating a name question after an ignored name ask', async () => {
+    const contact = makeContact();
+    const env = makeEnvironment([PRODUCT], makeContact({ city: 'Anápolis' }));
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['Vendemos para todo o estado de Goiás, com entrega a combinar.'],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia', '2026-12-15T14:25:21.000Z'),
+        outboundAi(welcome(), '2026-12-15T14:25:35.000Z'),
+        outboundAi('Qual o seu nome?', '2026-12-15T14:25:35.000Z'),
+        inbound('Sou de Anápolis', '2026-12-15T14:25:45.000Z'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:25:35.000Z',
+          plan: {
+            customer_wants: 'saber sobre a moto',
+            open_customer_questions: [],
+            goal_now: 'welcome',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Primeira resposta.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Posso te mandar os nossos modelos?',
+    ]);
+    expect(result.messages).not.toContain('Qual o seu nome?');
   });
 
   it('removes copied model counts when no lineup was successfully sent', async () => {

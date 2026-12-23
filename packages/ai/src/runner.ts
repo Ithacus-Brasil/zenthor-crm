@@ -58,7 +58,8 @@ const autoFixedReplyViolations = new Set<ReplyViolationCode>([
   'extra_questions',
   'premature_handoff',
 ]);
-const nameQuestionPattern = /como (posso|devo) te chamar|seu nome/i;
+const nameQuestionPattern =
+  /\b(?:como (?:posso|devo) te chamar|seu nome|voc[eê] se chama)\b/iu;
 const goianiaQuestionPattern = /goi[aâ]nia\?/i;
 const explicitCityQuestionPattern =
   /qual (é )?a sua cidade|de onde voc[eê]|em que cidade/i;
@@ -1690,12 +1691,25 @@ export async function runAgentTurn({
               ? null
               : qualificationQuestion(slot, stateForCityReply);
           })();
+    const nameWasAskedLastTurn =
+      lastAiHistoryMessage === null
+        ? stateForCityReply.name.ignoredLastTurn ||
+          (turnStartState?.name.ignoredLastTurn ?? false)
+        : nameQuestionPattern.test(normalizeSearchText(lastAiHistoryMessage));
+    const askName = !stateForCityReply.name.known && !nameWasAskedLastTurn;
     const existingQuestion = finalMessages
       .flatMap((message) => splitSentences(message))
-      .find(hasV2Question);
-    const questionToKeep = stateForCityReply.name.known
-      ? (existingQuestion ?? fallbackQuestion)
-      : qualificationQuestion('name', stateForCityReply);
+      .find(
+        (sentence) =>
+          hasV2Question(sentence) &&
+          !(
+            nameWasAskedLastTurn &&
+            nameQuestionPattern.test(normalizeSearchText(sentence))
+          ),
+      );
+    const questionToKeep = askName
+      ? qualificationQuestion('name', stateForCityReply)
+      : (existingQuestion ?? fallbackQuestion);
     finalMessages = filterMessagesBySentence(
       finalMessages,
       (sentence) =>
