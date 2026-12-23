@@ -962,6 +962,13 @@ begin
       from public.message_deleted_contents as deleted_content
       where deleted_content.media_path = new.media_path
     )
+    and not exists (
+      select 1
+      from public.messages as live_message
+      where live_message.media_path = new.media_path
+        and live_message.deleted_at is null
+        and public.can_see_conversation(live_message.conversation_id)
+    )
   then
     raise exception using
       errcode = '42501',

@@ -98,6 +98,19 @@ values
       from public.pipeline_stages as stage
       where stage.system_kind = 'new_lead'
     )
+  ),
+  (
+    '00000000-0000-4000-8000-000000098715',
+    'Shared Media Contact',
+    '5511990987155@s.whatsapp.net',
+    '+5511990987155',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    (
+      select stage.id
+      from public.pipeline_stages as stage
+      where stage.system_kind = 'new_lead'
+    )
   );
 
 update public.contacts
@@ -125,6 +138,11 @@ values
     '00000000-0000-4000-8000-000000098724',
     '00000000-0000-4000-8000-000000098701',
     '00000000-0000-4000-8000-000000098714'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098725',
+    '00000000-0000-4000-8000-000000098701',
+    '00000000-0000-4000-8000-000000098715'
   );
 
 insert into public.messages (
@@ -1704,6 +1722,142 @@ select is(
   ),
   0,
   'hard-deleting a message cleans up its revoke job'
+);
+
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  caption,
+  media_path,
+  media_mime,
+  media_file_name,
+  media_size,
+  media_status,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098797',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'image',
+  'Shared forward image',
+  '00000000-0000-4000-8000-000000098721/shared-forward.jpg',
+  'image/jpeg',
+  'shared-forward.jpg',
+  100,
+  'ready',
+  'sent',
+  'msg-shared-forward-source',
+  pg_catalog.now()
+);
+insert into storage.objects (bucket_id, name, owner_id, owner, metadata)
+values (
+  'media',
+  '00000000-0000-4000-8000-000000098721/shared-forward.jpg',
+  '00000000-0000-4000-8000-000000098701',
+  '00000000-0000-4000-8000-000000098701',
+  '{}'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select set_config(
+  'test.message_actions.shared_media_copy',
+  (
+    public.forward_message(
+      '00000000-0000-4000-8000-000000098797',
+      '00000000-0000-4000-8000-000000098725'
+    )
+  ).id::text,
+  true
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098797'
+  )$$,
+  'deleting one copy preserves the other live forward copy'
+);
+select lives_ok(
+  $$select public.forward_message(
+    current_setting('test.message_actions.shared_media_copy')::uuid,
+    '00000000-0000-4000-8000-000000098721'
+  )$$,
+  'the remaining copy can be forwarded after the original is deleted'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+delete from public.message_deleted_contents
+where message_id = '00000000-0000-4000-8000-000000098797';
+select is(
+  (
+    select count(*)::integer
+    from public.jobs as job
+    where job.type = 'media.purge'
+      and job.payload -> 'paths'
+        @> '["00000000-0000-4000-8000-000000098721/shared-forward.jpg"]'::jsonb
+  ),
+  0,
+  'shared live media is not queued for purge when deleted contents expire'
+);
+select is(
+  public.is_message_media_path_referenced(
+    '00000000-0000-4000-8000-000000098721/shared-forward.jpg'
+  ),
+  true,
+  'live forward copies keep the media path referenced'
+);
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'media'
+      and name = '00000000-0000-4000-8000-000000098721/shared-forward.jpg'
+  ),
+  1,
+  'the forwarded media object survives deletion and retention cleanup'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.messages as message
+    where message.id =
+      current_setting('test.message_actions.shared_media_copy')::uuid
+      and message.deleted_at is null
+      and message.media_path =
+        '00000000-0000-4000-8000-000000098721/shared-forward.jpg'
+  ),
+  1,
+  'the remaining copy stays live after the original is deleted'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.messages as message
+    where message.conversation_id =
+      '00000000-0000-4000-8000-000000098721'
+      and message.deleted_at is null
+      and message.media_path =
+        '00000000-0000-4000-8000-000000098721/shared-forward.jpg'
+  ),
+  1,
+  'the second forward creates a live copy in the original conversation'
 );
 
 select * from finish();
