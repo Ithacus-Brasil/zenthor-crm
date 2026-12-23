@@ -553,6 +553,8 @@ describe('v2 approved script', () => {
 
   it.each([
     'Não precisa mandar as fotos',
+    'Não me mande as fotos',
+    'não me manda os modelos',
     'não quero ver os modelos',
     'sem fotos',
   ])('does not re-request a lineup for a refusal: %s', async (refusalText) => {
