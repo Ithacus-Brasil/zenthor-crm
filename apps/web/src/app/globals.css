@@ -843,7 +843,8 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
     display: none;
   }
 
-  :root[data-conversation-open] .mobile-tabbar-offset {
+  :root[data-conversation-open] .mobile-tabbar-offset,
+  .mobile-tabbar-offset:not(:has(~ .mobile-tabbar)) {
     padding-bottom: 0;
   }
 

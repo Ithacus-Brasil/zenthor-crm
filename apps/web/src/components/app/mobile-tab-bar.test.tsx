@@ -111,6 +111,15 @@ describe('MobileTabBar', () => {
     expect(within(nav).getByRole('button', { name: 'Mais' })).toBeTruthy();
   });
 
+  it('steps aside while a conversation is open', () => {
+    mocks.pathname = '/conversas/650b62e7-5579-4ba4-9d9d-a645f8af78ca';
+    renderBar();
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegação principal' }),
+    ).toBeNull();
+  });
+
   it('opens "Mais" with the other screens the user can open and the account actions', async () => {
     renderBar({ ...seller, permissions: ['ai.configure'] });
 

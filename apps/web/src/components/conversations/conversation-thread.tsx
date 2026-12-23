@@ -1239,17 +1239,17 @@ export function ConversationThread({
             {typing ? ptBR.conversations.typing : phoneAndOrigin}
           </p>
         </div>
-        {stage ? <Tag className="shrink-0 max-sm:hidden">{stage}</Tag> : null}
+        {stage ? <Tag className="shrink-0 max-lg:hidden">{stage}</Tag> : null}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
           {conversation.inbox === 'other' ? (
-            <Tag className="inline-flex items-center gap-1">
+            <Tag className="inline-flex items-center gap-1 max-lg:hidden">
               <TagIcon aria-hidden="true" size={14} />
               {ptBR.conversations.inboxOther}
             </Tag>
           ) : null}
           {conversation.ai_paused ? (
             <>
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fundo px-2.5 text-size-caption font-medium text-marinho max-sm:hidden">
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fundo px-2.5 text-size-caption font-medium text-marinho max-lg:hidden">
                 <Pause aria-hidden="true" size={14} />
                 {ptBR.conversations.aiPaused}
               </span>
