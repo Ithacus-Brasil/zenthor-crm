@@ -1064,6 +1064,39 @@ describe('v2 approved script', () => {
     expect(result.messages).toEqual(['Qual você prefere?']);
   });
 
+  it('carries a deferred catalogue intro into the name turn', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia, me manda o catálogo com os valores'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Carlos'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: expect.objectContaining({ sent: 3, intro: true }),
+      }),
+    );
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        intro: 'Trabalhamos atualmente com 3 modelos.',
+      }),
+    );
+  });
+
   it('adds the count intro when the LLM initiates a catalogue lineup', async () => {
     const contact = makeContact({ name: 'Carlos' });
     const env = makeEnvironment(MODEL_INVENTORY, contact);

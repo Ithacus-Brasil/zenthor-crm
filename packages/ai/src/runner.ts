@@ -851,6 +851,9 @@ export async function runAgentTurn({
           )
       : [];
   const priceTriggerTexts = [...priorCustomerTexts, ...turnCustomerTexts];
+  const normalizedPriceTriggerText = normalizeSearchText(
+    priceTriggerTexts.join(' '),
+  );
   const customerAskedForPrice = customerAskedPrice(priceTriggerTexts);
   const visitReplyKind =
     agentVersion === 'v2'
@@ -864,8 +867,7 @@ export async function runAgentTurn({
   );
   const lineupNeedsCountIntro =
     agentVersion === 'v2' &&
-    (customerAskedForPrice ||
-      /\bcatalogo\b/u.test(normalizedLineupRequestText));
+    (customerAskedForPrice || /\bcatalogo\b/u.test(normalizedPriceTriggerText));
   const lineupIntroSentence = lineupNeedsCountIntro
     ? (() => {
         const offerableModelCount = offerableInventory(inventory).length;
@@ -1290,8 +1292,7 @@ export async function runAgentTurn({
             nextAskSlot: nextQualificationSlot({ name, model, city }),
           };
         })();
-  const lineupTriggerTexts = priceTriggerTexts;
-  const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
+  const lineupTriggerText = normalizedPriceTriggerText;
   const cityWasSetOutsideVisitCities =
     initialContactForAgent.city === null &&
     contact.city !== null &&
