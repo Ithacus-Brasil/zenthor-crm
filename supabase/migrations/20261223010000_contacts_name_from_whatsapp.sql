@@ -36,9 +36,7 @@ where contact.name is not null
       on message.conversation_id = conversation.id
     where conversation.contact_id = contact.id
       and message.direction = 'in'::public.message_direction
-      and message.created_at between
-          contact.created_at - interval '1 minute'
-          and contact.created_at + interval '1 minute'
+      and message.created_at <= contact.created_at + interval '1 minute'
   )
   and not exists (
     select 1

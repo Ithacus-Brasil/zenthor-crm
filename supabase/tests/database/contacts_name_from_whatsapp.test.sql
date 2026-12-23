@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(7);
 
 insert into public.channels (id, provider, label)
 values (
@@ -58,9 +58,35 @@ select is(
 insert into public.contacts (name, wa_jid)
 values ('Manual Backfill Contact', '5511991111003@s.whatsapp.net');
 
+select public.ingest_inbound_message(
+  'f7220000-0000-4000-8000-000000000001',
+  pg_catalog.jsonb_build_object(
+    'providerMessageId',
+    'name-profile-imported-003',
+    'chatJid',
+    '5511991111004@s.whatsapp.net',
+    'phoneE164',
+    '+5511991111004',
+    'fromMe',
+    false,
+    'timestamp',
+    (pg_catalog.now() - interval '3 days')::text,
+    'pushName',
+    'Imported profile',
+    'type',
+    'text',
+    'body',
+    'Oi!'
+  ),
+  true
+);
+
 update public.contacts
 set name_from_whatsapp = false
-where wa_jid = '5511991111001@s.whatsapp.net';
+where wa_jid in (
+  '5511991111001@s.whatsapp.net',
+  '5511991111004@s.whatsapp.net'
+);
 
 update public.contacts as contact
 set name_from_whatsapp = true
@@ -73,9 +99,7 @@ where contact.name is not null
       on message.conversation_id = conversation.id
     where conversation.contact_id = contact.id
       and message.direction = 'in'::public.message_direction
-      and message.created_at between
-          contact.created_at - interval '1 minute'
-          and contact.created_at + interval '1 minute'
+      and message.created_at <= contact.created_at + interval '1 minute'
   )
   and not exists (
     select 1
@@ -109,6 +133,16 @@ select is(
   ),
   true,
   'a contact created near an inbound is included in the backfill'
+);
+
+select is(
+  (
+    select name_from_whatsapp
+    from public.contacts
+    where wa_jid = '5511991111004@s.whatsapp.net'
+  ),
+  true,
+  'a contact with imported inbound history before creation is backfilled'
 );
 
 select set_config('app.actor_kind', 'system', true);
