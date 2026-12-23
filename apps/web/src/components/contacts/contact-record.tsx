@@ -20,7 +20,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { formatCurrencyBRL, formatDateBR, formatPhoneBR } from '@zenthor/core';
 import type { Database } from '@zenthor/db';
 import { LostDialog } from '@/components/pipeline/lost-dialog';
@@ -290,6 +296,25 @@ export function ContactStageStepper({
 }) {
   const steps = orderedStages(stages);
   const currentIndex = steps.findIndex(({ id }) => id === selectedStageId);
+  const stepsScrollRef = useRef<HTMLDivElement>(null);
+
+  // Keep the current step in view when the row scrolls on a phone.
+  useEffect(() => {
+    const scroller = stepsScrollRef.current;
+    const current = scroller?.querySelector<HTMLElement>(
+      '[aria-current="step"]',
+    );
+    if (!scroller || !current) return;
+    if (scroller.scrollWidth <= scroller.clientWidth) return;
+    const offset =
+      current.getBoundingClientRect().left -
+      scroller.getBoundingClientRect().left +
+      scroller.scrollLeft;
+    scroller.scrollLeft = Math.max(
+      0,
+      offset - (scroller.clientWidth - current.offsetWidth) / 2,
+    );
+  }, [currentIndex]);
   const realStageId =
     currentStageId === undefined ? selectedStageId : currentStageId;
   const handoffLabel = handoffAt
@@ -321,107 +346,115 @@ export function ContactStageStepper({
           ) : null}
         </div>
       </div>
-      <ol
-        aria-label={ptBR.contacts.record.stageSteps}
-        className="mt-3 flex items-center"
+      {/* On narrow screens the steps scroll sideways instead of overlapping;
+          the row runs to the card edges so the next step peeks out. */}
+      <div
+        className="-mx-6 mt-3 overflow-x-auto px-6 pb-1"
+        data-slot="stage-steps-scroll"
+        ref={stepsScrollRef}
       >
-        {steps.map((stage, index) => {
-          const state =
-            index < currentIndex
-              ? 'done'
-              : index === currentIndex
-                ? 'current'
-                : 'upcoming';
-          const isLast = index === steps.length - 1;
-          const interactive =
-            onSelectStage !== undefined && stage.id !== realStageId;
-          const content = (
-            <>
-              <span
-                aria-label={
-                  interactive
-                    ? undefined
-                    : state === 'done'
-                      ? 'Concluída'
-                      : state === 'current'
-                        ? 'Etapa atual'
-                        : `${index + 1}`
-                }
-                aria-hidden={interactive ? true : undefined}
-                className={cn(
-                  'inline-flex size-5.5 shrink-0 items-center justify-center rounded-full border text-size-caption',
-                  state === 'done'
-                    ? 'border-marinho bg-marinho text-branco'
-                    : state === 'current'
-                      ? 'border-2 border-marinho bg-branco'
-                      : 'border-fio bg-branco text-texto2',
-                )}
-              >
-                {state === 'done' ? (
-                  <Check aria-hidden="true" size={12} strokeWidth={3} />
-                ) : state === 'current' ? (
-                  <span className="size-2 rounded-full bg-verde" />
-                ) : (
-                  index + 1
-                )}
-              </span>
-              <span
-                className={cn(
-                  'min-w-0 text-size-label font-medium leading-tight',
-                  state === 'current'
-                    ? 'font-semibold text-marinho'
-                    : state === 'upcoming'
-                      ? 'text-texto2'
-                      : 'text-marinho',
-                )}
-              >
-                {stage.name}
-              </span>
-            </>
-          );
-
-          return (
-            <li
-              aria-current={state === 'current' ? 'step' : undefined}
-              className={cn(
-                'flex min-w-0 items-center',
-                isLast ? 'shrink-0' : 'flex-1',
-              )}
-              key={stage.id}
-            >
-              {interactive ? (
-                <button
-                  aria-label={ptBR.contacts.record.moveToStage(stage.name)}
-                  className="-mx-1.5 -my-1 flex min-w-0 items-center gap-1.5 rounded-control px-1.5 py-1 transition-colors hover:bg-fundo focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60"
-                  data-step-state={state}
-                  disabled={disabled}
-                  onClick={() => onSelectStage(stage)}
-                  title={ptBR.contacts.record.moveToStage(stage.name)}
-                  type="button"
-                >
-                  {content}
-                </button>
-              ) : (
-                <div
-                  className="flex min-w-0 items-center gap-1.5"
-                  data-step-state={state}
-                >
-                  {content}
-                </div>
-              )}
-              {isLast ? null : (
+        <ol
+          aria-label={ptBR.contacts.record.stageSteps}
+          className="flex w-max min-w-full items-center"
+        >
+          {steps.map((stage, index) => {
+            const state =
+              index < currentIndex
+                ? 'done'
+                : index === currentIndex
+                  ? 'current'
+                  : 'upcoming';
+            const isLast = index === steps.length - 1;
+            const interactive =
+              onSelectStage !== undefined && stage.id !== realStageId;
+            const content = (
+              <>
                 <span
-                  aria-hidden="true"
+                  aria-label={
+                    interactive
+                      ? undefined
+                      : state === 'done'
+                        ? 'Concluída'
+                        : state === 'current'
+                          ? 'Etapa atual'
+                          : `${index + 1}`
+                  }
+                  aria-hidden={interactive ? true : undefined}
                   className={cn(
-                    'mx-3 min-w-2 flex-1 rounded-full',
-                    index < currentIndex ? 'h-0.5 bg-marinho' : 'h-px bg-fio',
+                    'inline-flex size-5.5 shrink-0 items-center justify-center rounded-full border text-size-caption',
+                    state === 'done'
+                      ? 'border-marinho bg-marinho text-branco'
+                      : state === 'current'
+                        ? 'border-2 border-marinho bg-branco'
+                        : 'border-fio bg-branco text-texto2',
                   )}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                >
+                  {state === 'done' ? (
+                    <Check aria-hidden="true" size={12} strokeWidth={3} />
+                  ) : state === 'current' ? (
+                    <span className="size-2 rounded-full bg-verde" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    'min-w-0 whitespace-nowrap text-size-label font-medium leading-tight',
+                    state === 'current'
+                      ? 'font-semibold text-marinho'
+                      : state === 'upcoming'
+                        ? 'text-texto2'
+                        : 'text-marinho',
+                  )}
+                >
+                  {stage.name}
+                </span>
+              </>
+            );
+
+            return (
+              <li
+                aria-current={state === 'current' ? 'step' : undefined}
+                className={cn(
+                  'flex min-w-0 items-center',
+                  isLast ? 'shrink-0' : 'flex-1',
+                )}
+                key={stage.id}
+              >
+                {interactive ? (
+                  <button
+                    aria-label={ptBR.contacts.record.moveToStage(stage.name)}
+                    className="-mx-1.5 -my-1 flex min-w-0 items-center gap-1.5 rounded-control px-1.5 py-1 transition-colors hover:bg-fundo focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-60"
+                    data-step-state={state}
+                    disabled={disabled}
+                    onClick={() => onSelectStage(stage)}
+                    title={ptBR.contacts.record.moveToStage(stage.name)}
+                    type="button"
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div
+                    className="flex min-w-0 items-center gap-1.5"
+                    data-step-state={state}
+                  >
+                    {content}
+                  </div>
+                )}
+                {isLast ? null : (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'mx-3 min-w-2 flex-1 rounded-full',
+                      index < currentIndex ? 'h-0.5 bg-marinho' : 'h-px bg-fio',
+                    )}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </Card>
   );
 }

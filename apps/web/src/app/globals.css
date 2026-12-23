@@ -1,6 +1,17 @@
 @import 'tailwindcss';
 
-@custom-variant hover (&:hover, :where([data-force-state=hover]) &);
+/* Hover styles only on devices that can hover, so a tap on a phone does not
+ * leave a button stuck in its hover state. The dev gallery still forces it. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  :where([data-force-state='hover']) & {
+    @slot;
+  }
+}
 @custom-variant active (&:active, :where([data-force-state=active]) &);
 @custom-variant focus (&:focus, :where([data-force-state=focus]) &);
 @custom-variant focus-visible (&:focus-visible, :where([data-force-state=focus]) &);
@@ -253,6 +264,43 @@ body {
 body {
   font-size: var(--text-size-body);
   line-height: var(--text-size-body--line-height);
+}
+
+/*
+ * Phone and tablet browsers (iPhone Safari, Android Chrome).
+ * - No gray flash on tap and no font inflation in landscape.
+ * - Taps fire at once (no double-tap-zoom wait) and long presses on controls
+ *   do not select their label.
+ * - Text fields use 16px on touch screens: iOS zooms the page into any field
+ *   smaller than that. Unlayered on purpose so it wins over text-size
+ *   utilities; desktop keeps the 14px body size.
+ */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@layer base {
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role='button'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {

@@ -65,7 +65,7 @@ export function WhatsappDisconnectedBanner({
 
   return (
     <div
-      className="flex h-10 w-full shrink-0 items-center gap-2 border-b border-alerta-borda bg-alerta-fundo px-8 text-alerta"
+      className="flex min-h-10 w-full shrink-0 items-center gap-2 border-b border-alerta-borda bg-alerta-fundo px-4 py-1.5 text-alerta sm:px-8"
       data-slot="whatsapp-banner"
       role="status"
     >
@@ -74,7 +74,7 @@ export function WhatsappDisconnectedBanner({
         className="shrink-0 text-alerta"
         size={16}
       />
-      <span className="text-label text-alerta">
+      <span className="min-w-0 text-label text-alerta">
         {ptBR.shell.whatsappDisconnectedMessage}
       </span>
       {canManageWhatsapp ? (
