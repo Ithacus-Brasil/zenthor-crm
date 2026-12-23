@@ -85,6 +85,31 @@ declare
   old_stage_kind public.stage_system_kind;
   new_stage_kind public.stage_system_kind;
 begin
+  if new.anonymized_at is distinct from old.anonymized_at
+    and coalesce(
+      pg_catalog.current_setting('app.anonymizing_contact', true),
+      ''
+    ) <> old.id::text
+  then
+    raise exception using
+      errcode = '23514',
+      message = 'Anonymized timestamp is managed by anonymize_contact';
+  end if;
+
+  if old.anonymized_at is not null
+    and (
+      new.name is distinct from old.name
+      or new.phone_e164 is distinct from old.phone_e164
+      or new.wa_jid is distinct from old.wa_jid
+      or new.city is distinct from old.city
+      or new.notes is distinct from old.notes
+    )
+  then
+    raise exception using
+      errcode = '23514',
+      message = 'Anonymized contact identity cannot be changed';
+  end if;
+
   if (
       new.assignee_user_id is distinct from old.assignee_user_id
       or new.assignee_kind is distinct from old.assignee_kind
