@@ -31,6 +31,20 @@ values (
   'none',
   null
 );
+insert into public.contacts (
+  id,
+  name,
+  stage_id,
+  assignee_kind,
+  assignee_user_id
+)
+values (
+  '00000000-0000-4000-8000-000000015612',
+  'AI assignment clearing fixture',
+  (select id from public.pipeline_stages where system_kind = 'ai_handling'),
+  'ai',
+  null
+);
 
 select set_config(
   'request.jwt.claims',
@@ -49,6 +63,31 @@ select throws_ok(
   '42501',
   'Claiming unassigned contacts requires contacts.claim',
   'a seller without contacts.claim cannot claim an unassigned contact'
+);
+select lives_ok(
+  $$
+    update public.contacts
+    set stage_id = (
+          select id
+          from public.pipeline_stages
+          where system_kind = 'disqualified'
+        ),
+        assignee_kind = 'none',
+        assignee_user_id = null
+    where id = '00000000-0000-4000-8000-000000015612'
+  $$,
+  'a seller without contacts.reassign can disqualify a contact and clear its AI assignment'
+);
+select ok(
+  (
+    select stage.system_kind = 'disqualified'::public.stage_system_kind
+      and contact.assignee_kind = 'none'::public.assignee_kind
+      and contact.assignee_user_id is null
+    from public.contacts as contact
+    join public.pipeline_stages as stage on stage.id = contact.stage_id
+    where contact.id = '00000000-0000-4000-8000-000000015612'
+  ),
+  'clearing the AI assignment leaves the contact unassigned in Desqualificado'
 );
 
 reset role;

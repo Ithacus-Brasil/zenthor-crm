@@ -3,6 +3,11 @@ begin;
 select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+insert into public.roles (key, name_pt, is_system)
+values ('t6_visit_claimless', 'Agendamento sem claim', false);
+insert into public.role_permissions (role_key, permission_key)
+values ('t6_visit_claimless', 'contacts.view_all');
+
 select set_config(
   'test.t6_1.today',
   (pg_catalog.now() at time zone 'America/Sao_Paulo')::date::text,
@@ -70,6 +75,12 @@ values
     't6-visits-manager@example.test',
     '{"role":"manager"}',
     '{"full_name":"T6 Visits Manager"}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006004',
+    't6-visits-claimless@example.test',
+    '{"role":"t6_visit_claimless"}',
+    '{"full_name":"T6 Visits Claimless"}'
   );
 
 insert into public.products (id, brand, model, price, active)
@@ -257,6 +268,14 @@ values
     (select id from public.pipeline_stages where system_kind = 'negotiating'),
     'user',
     '00000000-0000-0000-0000-000000006002'
+  ),
+  (
+    '00000000-0000-0000-0000-000000006120',
+    'Claimless Visit Contact',
+    '+5511987654320',
+    (select id from public.pipeline_stages where system_kind = 'negotiating'),
+    'none',
+    null
   );
 
 insert into public.holidays (date, label)
@@ -876,6 +895,71 @@ select is(
   '00000000-0000-0000-0000-000000006001'::uuid,
   'schedule_visit uses the existing self-claim update path'
 );
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006004',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+select ok(
+  not public.has_permission('contacts.claim')
+    and not public.has_permission('contacts.reassign'),
+  'the visit booker has neither contacts.claim nor contacts.reassign'
+);
+select lives_ok(
+  $$
+    select public.schedule_visit(
+      '00000000-0000-0000-0000-000000006120',
+      (
+        (
+          (current_setting('test.t6_1.weekday')::date + 2)::timestamp
+          + time '10:00'
+        ) at time zone 'America/Sao_Paulo'
+      )
+    )
+  $$,
+  'a user without claim can schedule a visit for an unassigned contact'
+);
+select is(
+  (
+    select assignee_kind
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000006120'
+  ),
+  'none'::public.assignee_kind,
+  'scheduling the visit leaves the contact unassigned'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.visits
+    where contact_id = '00000000-0000-0000-0000-000000006120'
+      and seller_id = '00000000-0000-0000-0000-000000006004'
+      and status = 'scheduled'::public.visit_status
+  ),
+  1,
+  'the visit is saved under the booker without assigning the contact'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub',
+    '00000000-0000-0000-0000-000000006001',
+    'role',
+    'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
 
 select throws_ok(
   $$
