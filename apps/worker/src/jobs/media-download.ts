@@ -125,21 +125,33 @@ export const handleMediaDownload: JobHandler = async (
       `update public.messages
        set media_path = $2, media_size = $3, media_status = 'ready',
            error = null, updated_at = pg_catalog.now()
-       where id = $1`,
+       where id = $1 and deleted_at is null`,
       [messageId, path, result.buffer.length],
     );
     if (messageUpdate.rowCount === 0) {
-      const cleanupResponse = await fetch(storageUrl, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`,
-          apikey: config.SUPABASE_SERVICE_ROLE_KEY,
-        },
-      });
-      if (!cleanupResponse.ok) {
-        throw new Error(`Storage cleanup failed (${cleanupResponse.status}).`);
+      const deletedContentUpdate = await pool.query(
+        `update public.message_deleted_contents as deleted_content
+         set media_path = $2, media_mime = $3, media_size = $4
+         from public.messages as message
+         where deleted_content.message_id = $1
+           and message.id = deleted_content.message_id
+           and message.deleted_at is not null`,
+        [messageId, path, mime, result.buffer.length],
+      );
+      if (deletedContentUpdate.rowCount !== 1) {
+        const cleanupResponse = await fetch(storageUrl, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}`,
+            apikey: config.SUPABASE_SERVICE_ROLE_KEY,
+          },
+        });
+        if (!cleanupResponse.ok) {
+          throw new Error(
+            `Storage cleanup failed (${cleanupResponse.status}).`,
+          );
+        }
       }
-      return;
     }
   } catch (error) {
     if (error instanceof NonRetryableError) {
