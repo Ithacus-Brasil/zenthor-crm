@@ -108,7 +108,16 @@ describe('quick reply slash tokens', () => {
       end: 4,
       query: 'pre',
     });
-    expect(detectSlashToken('Olá, /pré')).toBeNull();
+    expect(detectSlashToken('/preç')).toEqual({
+      start: 0,
+      end: 5,
+      query: 'preç',
+    });
+    expect(detectSlashToken('Olá, /pré')).toEqual({
+      start: 5,
+      end: 9,
+      query: 'pré',
+    });
     expect(detectSlashToken('Olá, /pre')).toEqual({
       start: 5,
       end: 9,
@@ -166,6 +175,22 @@ describe('quick reply popover reducer', () => {
 });
 
 describe('quick reply filtering and shortcuts', () => {
+  it('matches shortcuts without accents and ranks the raw NFC match first', () => {
+    const replies = [
+      quickReply('accented', 'preço', 'Preço', 1),
+      quickReply('plain', 'preco', 'Preco', 0),
+    ];
+
+    expect(filterQuickReplies(replies, 'preco').map(({ id }) => id)).toEqual([
+      'plain',
+      'accented',
+    ]);
+    expect(filterQuickReplies(replies, 'preço').map(({ id }) => id)).toEqual([
+      'accented',
+      'plain',
+    ]);
+  });
+
   it('matches shortcut prefixes and accent-insensitive titles by position', () => {
     const replies = [
       quickReply('title', 'condicoes', 'Preço e condições', 0),
@@ -224,10 +249,15 @@ describe('quick reply filtering and shortcuts', () => {
 
   it('normalizes shortcut case and validates the allowed format', () => {
     expect(normalizeQuickReplyShortcut('/PRECO')).toBe('preco');
+    expect(normalizeQuickReplyShortcut('/PREÇO')).toBe('preço');
+    expect(normalizeQuickReplyShortcut('cafe\u0301')).toBe('café');
     expect(isValidQuickReplyShortcut('PreCo')).toBe(true);
+    expect(isValidQuickReplyShortcut('preço')).toBe(true);
+    expect(isValidQuickReplyShortcut('promoção')).toBe(true);
+    expect(isValidQuickReplyShortcut('café-1')).toBe(true);
     expect(isValidQuickReplyShortcut('quick_reply-1')).toBe(true);
     expect(isValidQuickReplyShortcut('pre venda')).toBe(false);
-    expect(isValidQuickReplyShortcut('pré-venda')).toBe(false);
+    expect(isValidQuickReplyShortcut('preço!')).toBe(false);
     expect(isValidQuickReplyShortcut('atalho!')).toBe(false);
     expect(isValidQuickReplyShortcut('x'.repeat(33))).toBe(false);
   });

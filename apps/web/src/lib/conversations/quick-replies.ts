@@ -36,8 +36,8 @@ export type QuickReplyPopoverAction =
   | { type: 'close' }
   | { type: 'move'; delta: -1 | 1; count: number };
 
-const shortcutPattern = /^[a-z0-9_-]{1,32}$/;
-const tokenCharacters = /^[a-z0-9_-]$/i;
+const shortcutPattern = /^[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]{1,32}$/u;
+const tokenCharacters = /^[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]$/iu;
 
 function normalizeSearch(value: string) {
   return value
@@ -68,16 +68,22 @@ export function filterQuickReplies(
   limit = 8,
 ) {
   const sorted = sortedQuickReplies(replies);
-  const normalizedQuery = normalizeSearch(query.trim());
+  const rawQuery = query.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
+  const normalizedQuery = normalizeSearch(rawQuery);
   if (!normalizedQuery) return sorted.slice(0, limit);
 
   return sorted
     .flatMap((reply) => {
       const shortcut = normalizeSearch(reply.shortcut);
-      if (shortcut === normalizedQuery) return [{ reply, rank: 0 }];
-      if (shortcut.startsWith(normalizedQuery)) return [{ reply, rank: 1 }];
+      if (shortcut === normalizedQuery) {
+        const rawShortcut = reply.shortcut
+          .normalize('NFC')
+          .toLocaleLowerCase('pt-BR');
+        return [{ reply, rank: rawShortcut === rawQuery ? 0 : 1 }];
+      }
+      if (shortcut.startsWith(normalizedQuery)) return [{ reply, rank: 2 }];
       if (normalizeSearch(reply.title).includes(normalizedQuery)) {
-        return [{ reply, rank: 2 }];
+        return [{ reply, rank: 3 }];
       }
       return [];
     })
@@ -96,7 +102,9 @@ export function detectSlashToken(
 ): SlashToken | null {
   const position = Math.max(0, Math.min(caret, value.length));
   const prefix = value.slice(0, position);
-  const match = /(?:^|\s)\/[a-z0-9_-]*$/i.exec(prefix);
+  const match = /(?:^|\s)\/[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]*$/iu.exec(
+    prefix,
+  );
   if (!match) return null;
 
   const start = match.index + match[0].lastIndexOf('/');
@@ -148,7 +156,11 @@ export function unknownQuickReplyVariables(body: string) {
 }
 
 export function normalizeQuickReplyShortcut(value: string) {
-  return value.trim().replace(/^\/+/, '').toLocaleLowerCase('pt-BR');
+  return value
+    .trim()
+    .replace(/^\/+/u, '')
+    .normalize('NFC')
+    .toLocaleLowerCase('pt-BR');
 }
 
 export function isValidQuickReplyShortcut(value: string) {

@@ -532,7 +532,7 @@ describe('MessageComposer', () => {
     );
     const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, {
-      target: { selectionStart: 4, value: '/pre' },
+      target: { selectionStart: 5, value: '/preç' },
     });
 
     await screen.findByRole('option', { name: /\/preco/ });

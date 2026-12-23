@@ -87,7 +87,7 @@ describe('AiPaymentForm', () => {
       name: 'Nome da forma de pagamento: Pix',
     });
 
-    fireEvent.change(input, { target: { value: 'Transferência' } });
+    fireEvent.change(input, { target: { value: 'Ação amanhã é fácil' } });
     await act(async () => {
       fireEvent.blur(input);
       await Promise.resolve();
@@ -95,9 +95,29 @@ describe('AiPaymentForm', () => {
 
     expect(mocks.updatePaymentMethodLabel).toHaveBeenCalledWith({
       key: 'pix',
-      label: 'Transferência',
+      label: 'Ação amanhã é fácil',
     });
     expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it('saves accented payment conditions', async () => {
+    renderForm();
+    const paymentCondition = 'Ação para amanhã é simples.';
+
+    fireEvent.change(document.getElementById('ai-payment-condition')!, {
+      target: { value: paymentCondition },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salvar alterações' }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateAiSettings).toHaveBeenCalledWith(
+      'payment',
+      expect.objectContaining({ payment_condition: paymentCondition }),
+    );
   });
 
   it('saves the selected payment method flag', async () => {

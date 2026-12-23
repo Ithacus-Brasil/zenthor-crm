@@ -1,6 +1,6 @@
 begin;
 
-select plan(71);
+select plan(78);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -380,7 +380,71 @@ select throws_ok(
   $$,
   '23514',
   'new row for relation "quick_replies" violates check constraint "quick_replies_shortcut_format"',
-  'quick reply shortcut must use lowercase letters, digits, underscore, or hyphen'
+  'quick reply shortcut rejects punctuation'
+);
+
+select lives_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('preço', 'Preço', 'Ação para amanhã é às 10h.')
+  $$,
+  'quick reply shortcut accepts preço'
+);
+
+select lives_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('promoção', 'Promoção', 'Ação para amanhã é às 10h.')
+  $$,
+  'quick reply shortcut accepts promoção'
+);
+
+select lives_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('café-1', 'Café', 'Ação para amanhã é às 10h.')
+  $$,
+  'quick reply shortcut accepts café-1'
+);
+
+select throws_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('Preço', 'Invalid case', 'Ação para amanhã é às 10h.')
+  $$,
+  '23514',
+  'new row for relation "quick_replies" violates check constraint "quick_replies_shortcut_format"',
+  'quick reply shortcut rejects uppercase'
+);
+
+select throws_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('pre ço', 'Invalid space', 'Ação para amanhã é às 10h.')
+  $$,
+  '23514',
+  'new row for relation "quick_replies" violates check constraint "quick_replies_shortcut_format"',
+  'quick reply shortcut rejects spaces'
+);
+
+select throws_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values ('preço!', 'Invalid punctuation', 'Ação para amanhã é às 10h.')
+  $$,
+  '23514',
+  'new row for relation "quick_replies" violates check constraint "quick_replies_shortcut_format"',
+  'quick reply shortcut rejects punctuation'
+);
+
+select throws_ok(
+  $$
+    insert into public.quick_replies (shortcut, title, body)
+    values (U&'cafe\0301', 'Non-NFC', 'Ação para amanhã é às 10h.')
+  $$,
+  '23514',
+  'new row for relation "quick_replies" violates check constraint "quick_replies_shortcut_format"',
+  'quick reply shortcut rejects decomposed accent sequences'
 );
 
 select set_config(

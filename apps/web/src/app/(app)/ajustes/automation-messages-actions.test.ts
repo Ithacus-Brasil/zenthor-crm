@@ -131,6 +131,21 @@ describe('automation message settings actions', () => {
     );
   });
 
+  it('saves accented automatic-message templates through the RPC', async () => {
+    const template = 'Bom dia, {name}! Sua ação para amanhã é às {time}.';
+
+    await expect(
+      updateAutomationMessageAction(messageForm({ template })),
+    ).resolves.toEqual({ ok: true });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('update_automation_message', {
+      p_code: 'M5',
+      p_enabled: true,
+      p_template: template,
+      p_timing: { at: '09:00' },
+    });
+  });
+
   it('rejects updates for the removed M6 code', async () => {
     const result = await updateAutomationMessageAction(
       messageForm({
