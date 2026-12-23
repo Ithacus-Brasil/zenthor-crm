@@ -2013,6 +2013,7 @@ export const ptBR = {
     createSubmit: 'Criar contato',
     description: 'Gerencie os contatos e acompanhe o histórico de atendimento.',
     created: 'Contato criado.',
+    mobileListLabel: 'Lista de contatos',
     allContacts: 'Todos os contatos',
     myContacts: 'Meus contatos',
     subnavLabel: 'Navegação de contatos',

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Avatar } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DemoBadge } from '@/components/ui/demo-badge';
 import { LinkRow } from '@/components/ui/link-row';
@@ -112,9 +113,42 @@ export function ContactsListTable({
       ) : null}
 
       <div className="overflow-hidden rounded-card border border-fio bg-branco">
+        {/* Phones: one compact row per contact instead of the wide table. */}
+        <ul aria-label={ptBR.contacts.mobileListLabel} className="md:hidden">
+          {rows.map((contact) => (
+            <li
+              className="border-b border-fio last:border-b-0"
+              key={contact.id}
+            >
+              <Link
+                className="flex min-h-14 items-center gap-3 px-3 py-2 hover:bg-faixa/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marinho"
+                href={`/contatos/${contact.id}`}
+              >
+                <Avatar name={contact.name} size={36} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-2 text-body font-semibold text-marinho">
+                    <span className="truncate">{contact.name}</span>
+                    {contact.isDemo ? <DemoBadge /> : null}
+                  </span>
+                  <span className="block truncate text-meta">
+                    {[contact.phone, contact.assignee]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                <Tag
+                  className={`max-w-32 shrink-0 truncate ${contact.stageClass}`}
+                  title={contact.stage}
+                >
+                  {contact.stage}
+                </Tag>
+              </Link>
+            </li>
+          ))}
+        </ul>
         <Table
           className="table-fixed"
-          containerClassName="rounded-none border-0 bg-branco"
+          containerClassName="rounded-none border-0 bg-branco max-md:hidden"
         >
           <TableHeader className="[&_tr]:h-9">
             <TableRow>

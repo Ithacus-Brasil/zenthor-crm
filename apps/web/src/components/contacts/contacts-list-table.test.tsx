@@ -179,3 +179,17 @@ describe('ContactsListTable selection', () => {
     });
   });
 });
+
+describe('ContactsListTable phone list', () => {
+  it('renders one compact row per contact linking to the record', () => {
+    renderTable();
+    const list = screen.getByRole('list', { name: 'Lista de contatos' });
+    const links = list.querySelectorAll('a');
+
+    expect(links).toHaveLength(rows.length);
+    expect(links[0]?.getAttribute('href')).toBe(`/contatos/${rows[0]?.id}`);
+    expect(links[0]?.textContent).toContain('Ana');
+    expect(links[0]?.textContent).toContain('(62) 99999-9999 · João');
+    expect(links[0]?.textContent).toContain('Novo lead');
+  });
+});
