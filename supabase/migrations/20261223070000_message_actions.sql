@@ -241,6 +241,24 @@ from public, anon, authenticated;
 grant execute on function public.is_message_media_path_referenced(text)
 to service_role;
 
+create or replace function public.can_see_message_media_folder(p_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.conversations as conversation
+    where conversation.id::text = pg_catalog.split_part(p_name, '/', 1)
+      and public.can_see_conversation(conversation.id)
+  );
+$$;
+
+revoke all on function public.can_see_message_media_folder(text)
+from public, anon, authenticated;
+
 create or replace function public.can_read_message_media_path(p_name text)
 returns boolean
 language sql
@@ -1013,24 +1031,6 @@ begin
   return new;
 end;
 $$;
-
-create or replace function public.can_see_message_media_folder(p_name text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.conversations as conversation
-    where conversation.id::text = pg_catalog.split_part(p_name, '/', 1)
-      and public.can_see_conversation(conversation.id)
-  );
-$$;
-
-revoke all on function public.can_see_message_media_folder(text)
-from public, anon, authenticated;
 
 create or replace function private.can_delete_unreferenced_message_media_path(
   p_name text
