@@ -68,7 +68,7 @@ describe('SubNavLayout', () => {
     const content = container.querySelector('[data-slot="subnav-content"]');
 
     expect(shell.className).toContain('flex-col');
-    expect(shell.className).toContain('sm:flex-row');
+    expect(shell.className).toContain('lg:flex-row');
     expect(aside?.className).toContain('overflow-x-auto');
     expect(navigation?.className).toContain('w-max');
     expect(link.className).toContain('whitespace-nowrap');
@@ -228,11 +228,11 @@ describe('SubNavLayout', () => {
 
     const link = screen.getByRole('link', { name: 'Perdidos por preço 4' });
     expect(link.querySelector('svg')).not.toBeNull();
-    expect(link.classList.contains('sm:items-start')).toBe(true);
+    expect(link.classList.contains('lg:items-start')).toBe(true);
     const label = screen.getByText('Perdidos por preço');
-    expect(label.classList.contains('sm:line-clamp-2')).toBe(true);
-    expect(label.classList.contains('sm:break-words')).toBe(true);
-    expect(screen.getByText('4').classList.contains('sm:self-start')).toBe(
+    expect(label.classList.contains('lg:line-clamp-2')).toBe(true);
+    expect(label.classList.contains('lg:break-words')).toBe(true);
+    expect(screen.getByText('4').classList.contains('lg:self-start')).toBe(
       true,
     );
   });

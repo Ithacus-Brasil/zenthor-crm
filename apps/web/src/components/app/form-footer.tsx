@@ -60,8 +60,8 @@ export function FormFooter({
     <div
       className={cn(
         pinned
-          ? 'z-10 -mx-8 -mb-10 flex h-16 shrink-0 items-center border-t border-fio bg-branco px-8'
-          : 'sticky -bottom-10 z-10 -mx-8 -mb-10 flex h-16 items-center border-t border-fio bg-branco px-8',
+          ? 'z-10 -mx-4 -mb-8 flex h-16 shrink-0 items-center border-t border-fio bg-branco px-4 sm:-mx-8 sm:-mb-10 sm:px-8'
+          : 'sticky -bottom-8 z-10 -mx-4 -mb-8 flex h-16 items-center border-t border-fio bg-branco px-4 sm:-bottom-10 sm:-mx-8 sm:-mb-10 sm:px-8',
         className,
       )}
       data-slot="form-footer"

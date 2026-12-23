@@ -34,21 +34,21 @@ export function SubNavLayout({
   const isContactCreate = pathname === '/contatos/novo';
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
+    <div className="flex h-full min-h-0 min-w-0 flex-col lg:flex-row">
       <aside
         className={cn(
-          'max-h-16 min-h-0 w-full min-w-0 shrink-0 overflow-x-auto overflow-y-hidden border-b border-fio bg-branco px-3 py-2 sm:h-full sm:max-h-none sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r sm:px-3 sm:py-6',
+          'max-h-16 min-h-0 w-full min-w-0 shrink-0 overflow-x-auto overflow-y-hidden border-b border-fio bg-branco px-3 py-2 lg:h-full lg:max-h-none lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-3 lg:py-6',
           width === 'wide'
-            ? 'sm:subnav-wide'
+            ? 'lg:subnav-wide'
             : width === 'ai'
-              ? 'sm:subnav-ai'
-              : 'sm:subnav-default',
+              ? 'lg:subnav-ai'
+              : 'lg:subnav-default',
         )}
       >
         <h1
           className={cn(
-            'hidden px-3 text-xl font-bold text-marinho sm:block',
-            Icon && 'sm:flex sm:items-center sm:gap-2',
+            'hidden px-3 text-xl font-bold text-marinho lg:block',
+            Icon && 'lg:flex lg:items-center lg:gap-2',
           )}
         >
           {Icon ? (
@@ -58,23 +58,23 @@ export function SubNavLayout({
         </h1>
         <nav
           aria-label={navigationLabel}
-          className="flex w-max items-center gap-2 sm:mt-7 sm:block sm:w-auto sm:space-y-6"
+          className="flex w-max items-center gap-2 lg:mt-7 lg:block lg:w-auto lg:space-y-6"
         >
           {groups.map((group) => (
             <section
-              className="flex shrink-0 items-center gap-2 sm:block"
+              className="flex shrink-0 items-center gap-2 lg:block"
               key={group.label}
             >
               {group.label ? (
-                <h2 className="hidden px-3 text-meta font-semibold uppercase tracking-wide text-texto2 sm:block">
+                <h2 className="hidden px-3 text-meta font-semibold uppercase tracking-wide text-texto2 lg:block">
                   {group.label}
                 </h2>
               ) : null}
               {group.items.length > 0 ? (
                 <ul
                   className={cn(
-                    'flex items-center gap-1 sm:block sm:space-y-1',
-                    group.label && 'sm:mt-2',
+                    'flex items-center gap-1 lg:block lg:space-y-1',
+                    group.label && 'lg:mt-2',
                   )}
                 >
                   {group.items.map((item) => {
@@ -93,7 +93,7 @@ export function SubNavLayout({
                       pathMatches && queryMatches && !excludedQueryMatches;
 
                     return (
-                      <li className="shrink-0 sm:shrink" key={item.href}>
+                      <li className="shrink-0 lg:shrink" key={item.href}>
                         <Link
                           aria-label={
                             item.count !== undefined
@@ -102,8 +102,8 @@ export function SubNavLayout({
                           }
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
-                            'flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-control px-2.5 py-2 text-label font-medium text-marinho transition-colors sm:shrink sm:whitespace-normal',
-                            item.wrap ? 'sm:items-start' : 'sm:items-center',
+                            'flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-control px-2.5 py-2 text-label font-medium text-marinho transition-colors lg:shrink lg:whitespace-normal',
+                            item.wrap ? 'lg:items-start' : 'lg:items-center',
                             isActive
                               ? 'bg-faixa font-semibold'
                               : 'hover:bg-linha-hover',
@@ -114,7 +114,7 @@ export function SubNavLayout({
                             className={cn(
                               'flex min-w-0 gap-2',
                               item.wrap
-                                ? 'items-center sm:items-start'
+                                ? 'items-center lg:items-start'
                                 : 'items-center',
                             )}
                           >
@@ -122,7 +122,7 @@ export function SubNavLayout({
                             <span
                               className={cn(
                                 item.wrap
-                                  ? 'sm:line-clamp-2 sm:break-words'
+                                  ? 'lg:line-clamp-2 lg:break-words'
                                   : 'truncate',
                               )}
                             >
@@ -133,7 +133,7 @@ export function SubNavLayout({
                             <span
                               className={cn(
                                 'text-meta font-normal text-texto2',
-                                item.wrap && 'sm:self-start',
+                                item.wrap && 'lg:self-start',
                               )}
                             >
                               {numberFormatter.format(item.count)}
@@ -146,12 +146,12 @@ export function SubNavLayout({
                 </ul>
               ) : null}
               {group.description ? (
-                <p className="mt-2 hidden px-3 text-meta sm:block">
+                <p className="mt-2 hidden px-3 text-meta lg:block">
                   {group.description}
                 </p>
               ) : null}
               {group.action ? (
-                <div className="shrink-0 sm:mt-2">{group.action}</div>
+                <div className="shrink-0 lg:mt-2">{group.action}</div>
               ) : null}
             </section>
           ))}
@@ -159,7 +159,7 @@ export function SubNavLayout({
       </aside>
       <div
         className={cn(
-          'min-h-0 min-w-0 w-full flex-1 bg-fundo px-4 pt-4 pb-8 sm:h-full sm:w-auto sm:px-8 sm:pt-6 sm:pb-10',
+          'min-h-0 min-w-0 w-full flex-1 bg-fundo px-4 pt-4 pb-8 lg:h-full lg:w-auto sm:px-8 sm:pt-6 sm:pb-10',
           isContactCreate ? 'overflow-hidden' : 'overflow-y-auto',
           contentClassName,
         )}

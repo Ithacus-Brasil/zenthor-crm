@@ -384,7 +384,7 @@ export function AiTestChatPanel({
           {visible ? (
             <SheetTrigger asChild>
               <Button
-                className="fixed bottom-4 right-4 z-30 shadow-floating"
+                className="fixed bottom-4 right-4 z-30 shadow-floating max-md:mobile-fab-offset"
                 variant="primary"
               >
                 {copy.title}

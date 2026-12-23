@@ -36,7 +36,7 @@ export function AiLayoutClient({
     >
       <div className="flex h-full min-h-0 min-w-0">
         <main
-          className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-8 pt-6 pb-10"
+          className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto bg-fundo px-4 pt-4 pb-8 sm:px-8 sm:pt-6 sm:pb-10"
           data-layout-origin
           data-layout-scroll
         >
