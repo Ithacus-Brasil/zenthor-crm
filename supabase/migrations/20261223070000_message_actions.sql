@@ -119,6 +119,10 @@ after delete on public.message_deleted_contents
 for each row
 execute function public.purge_deleted_message_media();
 
+create index jobs_message_revoke_payload_message_id_idx
+on public.jobs ((payload ->> 'message_id'))
+where type = 'message.revoke';
+
 create or replace function public.cleanup_message_revoke_job_before_delete()
 returns trigger
 language plpgsql
