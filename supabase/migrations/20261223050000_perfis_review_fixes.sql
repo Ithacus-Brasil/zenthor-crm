@@ -283,3 +283,155 @@ begin
   end if;
 end;
 $$;
+
+create or replace function public.system_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_now timestamptz := pg_catalog.now();
+begin
+  if not (
+    public.has_permission('whatsapp.manage')
+    or public.has_permission('system.manage')
+  ) then
+    raise exception using
+      errcode = '42501',
+      message = 'Permission denied';
+  end if;
+
+  return jsonb_build_object(
+    'now', v_now,
+    'workers', coalesce(
+      (
+        select pg_catalog.jsonb_agg(
+          pg_catalog.jsonb_build_object(
+            'worker_id', worker.worker_id,
+            'app_env', worker.app_env,
+            'started_at', worker.started_at,
+            'last_beat_at', worker.last_beat_at,
+            'has_lock', worker.has_lock,
+            'queue_depth', worker.queue_depth,
+            'loop_lag_ms', worker.loop_lag_ms,
+            'channel_status', worker.channel_status
+          )
+          order by worker.has_lock desc, worker.last_beat_at desc
+        )
+        from (
+          select
+            heartbeat.worker_id,
+            heartbeat.app_env,
+            heartbeat.started_at,
+            heartbeat.last_beat_at,
+            heartbeat.has_lock,
+            heartbeat.queue_depth,
+            heartbeat.loop_lag_ms,
+            heartbeat.channel_status
+          from public.worker_heartbeats as heartbeat
+          where heartbeat.last_beat_at >= v_now - interval '24 hours'
+          order by heartbeat.has_lock desc, heartbeat.last_beat_at desc
+          limit 10
+        ) as worker
+      ),
+      '[]'::jsonb
+    ),
+    'channel', coalesce(
+      (
+        select pg_catalog.jsonb_build_object(
+          'label', channel.label,
+          'phone_e164', channel.phone_e164,
+          'status', channel.status,
+          'last_connected_at', channel.last_connected_at,
+          'disconnected_since', channel.disconnected_since,
+          'last_error', channel.last_error
+        )
+        from public.channels as channel
+        order by channel.created_at
+        limit 1
+      ),
+      pg_catalog.jsonb_build_object(
+        'label', null,
+        'phone_e164', null,
+        'status', null,
+        'last_connected_at', null,
+        'disconnected_since', null,
+        'last_error', null
+      )
+    ),
+    'jobs', jsonb_build_object(
+      'pending', (
+        select count(*)::integer
+        from public.jobs as job
+        where job.status = 'pending'::public.job_status
+      ),
+      'due', (
+        select count(*)::integer
+        from public.jobs as job
+        where job.status = 'pending'::public.job_status
+          and job.run_at <= v_now
+      ),
+      'running', (
+        select count(*)::integer
+        from public.jobs as job
+        where job.status = 'running'::public.job_status
+      ),
+      'failed_24h', (
+        select count(*)::integer
+        from public.jobs as job
+        where job.status = 'failed'::public.job_status
+          and job.updated_at >= v_now - interval '24 hours'
+      ),
+      'recent_failures', coalesce(
+        (
+          select pg_catalog.jsonb_agg(
+            pg_catalog.jsonb_build_object(
+              'type', failure.type,
+              'last_error', case
+                when failure.last_error is null then null
+                else pg_catalog.left(failure.last_error, 300)
+              end,
+              'attempts', failure.attempts,
+              'updated_at', failure.updated_at
+            )
+            order by failure.updated_at desc
+          )
+          from (
+            select
+              job.type,
+              job.last_error,
+              job.attempts,
+              job.updated_at
+            from public.jobs as job
+            where job.status = 'failed'::public.job_status
+              and job.updated_at >= v_now - interval '24 hours'
+            order by job.updated_at desc
+            limit 10
+          ) as failure
+        ),
+        '[]'::jsonb
+      )
+    ),
+    'alerts', coalesce(
+      (
+        select pg_catalog.jsonb_agg(
+          pg_catalog.jsonb_build_object(
+            'kind', alert.kind,
+            'active_since', alert.active_since,
+            'notified_at', alert.notified_at,
+            'resolved_at', alert.resolved_at
+          )
+          order by alert.kind
+        )
+        from public.system_alerts as alert
+      ),
+      '[]'::jsonb
+    )
+  );
+end;
+$$;
+
+comment on function public.system_status() is
+  'Security-definer status RPC; whatsapp.manage or system.manage is checked before reading worker jobs.';

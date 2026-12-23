@@ -19,6 +19,11 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('system_status_test', 'Acesso de sistema de teste', false);
+insert into public.role_permissions (role_key, permission_key)
+values ('system_status_test', 'system.manage');
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -44,6 +49,12 @@ values
     't11-1-inactive-admin@example.test',
     '{"role":"admin"}',
     '{"full_name":"T11.1 Inactive Admin"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000011105',
+    't11-1-system-manager@example.test',
+    '{"role":"system_status_test"}',
+    '{"full_name":"T11.1 System Manager"}'
   );
 
 update public.profiles
@@ -559,6 +570,17 @@ select set_config(
 select ok(
   pg_temp.sqlstate_is('select public.system_status()', '42501'),
   'sellers cannot call system_status'
+);
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000011105","role":"authenticated"}',
+  true
+);
+
+select ok(
+  jsonb_typeof(public.system_status() -> 'now') = 'string',
+  'a custom role with system.manage can call system_status'
 );
 
 select is(
