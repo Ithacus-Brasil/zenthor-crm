@@ -1216,11 +1216,21 @@ select is(
 select ok(
   public.can_read_message_media_path(
     '00000000-0000-4000-8000-000000098721/caption.jpg'
-  )
-    and public.is_message_media_path_referenced(
-      '00000000-0000-4000-8000-000000098721/caption.jpg'
-    ),
+  ),
   'authorized deleted-media viewers can read retained objects'
+);
+select ok(
+  not pg_catalog.has_function_privilege(
+    'authenticated',
+    'public.is_message_media_path_referenced(text)',
+    'execute'
+  )
+    and not pg_catalog.has_function_privilege(
+      'authenticated',
+      'public.can_see_message_media_folder(text)',
+      'execute'
+    ),
+  'authenticated users cannot query media path references or folder visibility'
 );
 reset role;
 select set_config(

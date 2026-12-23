@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(6);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -106,6 +106,28 @@ select set_config(
   true
 );
 select set_config('storage.allow_update_query', 'true', true);
+
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'media'
+      and name = 'f7510000-0000-4000-8000-000000000001/unreferenced.png'
+  ),
+  1,
+  'uploader can read their own unreferenced media object'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'media'
+      and name = 'f7510000-0000-4000-8000-000000000001/other-user.png'
+  ),
+  0,
+  'uploader cannot read a colleague’s unreferenced media object'
+);
 
 update storage.objects
 set metadata = metadata || '{"retry":"true"}'::jsonb

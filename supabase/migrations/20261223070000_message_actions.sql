@@ -239,7 +239,7 @@ $$;
 revoke all on function public.is_message_media_path_referenced(text)
 from public, anon, authenticated;
 grant execute on function public.is_message_media_path_referenced(text)
-to authenticated, service_role;
+to service_role;
 
 create or replace function public.can_read_message_media_path(p_name text)
 returns boolean
@@ -263,6 +263,17 @@ as $$
     where deleted_content.media_path = p_name
       and public.has_permission('messages.view_deleted')
       and public.can_see_conversation(message.conversation_id)
+  )
+  or (
+    exists (
+      select 1
+      from storage.objects as storage_object
+      where storage_object.bucket_id = 'media'
+        and storage_object.name = p_name
+        and storage_object.owner_id = auth.uid()::text
+    )
+    and public.can_see_message_media_folder(p_name)
+    and not public.is_message_media_path_referenced(p_name)
   );
 $$;
 
@@ -1020,7 +1031,30 @@ $$;
 
 revoke all on function public.can_see_message_media_folder(text)
 from public, anon, authenticated;
-grant execute on function public.can_see_message_media_folder(text)
+
+create or replace function private.can_delete_unreferenced_message_media_path(
+  p_name text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from storage.objects as storage_object
+    where storage_object.bucket_id = 'media'
+      and storage_object.name = p_name
+      and storage_object.owner_id = auth.uid()::text
+  )
+  and public.can_see_message_media_folder(p_name)
+  and not public.is_message_media_path_referenced(p_name);
+$$;
+
+revoke all on function private.can_delete_unreferenced_message_media_path(text)
+from public, anon, authenticated;
+grant execute on function private.can_delete_unreferenced_message_media_path(text)
 to authenticated;
 
 drop policy if exists media_select_authenticated on storage.objects;
@@ -1029,16 +1063,17 @@ create policy media_select_authenticated
 on storage.objects
 for select
 to authenticated
+using (bucket_id = 'media' and public.can_read_message_media_path(name));
+
+drop policy if exists media_delete_own_unreferenced on storage.objects;
+
+create policy media_delete_own_unreferenced
+on storage.objects
+for delete
+to authenticated
 using (
   bucket_id = 'media'
-  and (
-    public.can_read_message_media_path(name)
-    or (
-      owner_id = (select auth.uid())::text
-      and public.can_see_message_media_folder(name)
-      and not public.is_message_media_path_referenced(name)
-    )
-  )
+  and private.can_delete_unreferenced_message_media_path(name)
 );
 
 create or replace function public.forward_message(
