@@ -13,6 +13,7 @@ export default async function AppLayout({
     initialNotifications,
     initialUnreadCount,
     initialWhatsAppStatus,
+    qualifiedStageId,
     user,
   } = await loadAppShellData();
 
@@ -21,6 +22,7 @@ export default async function AppLayout({
       <AppSidebar
         initialNotifications={initialNotifications}
         initialUnreadCount={initialUnreadCount}
+        qualifiedStageId={qualifiedStageId}
         user={user}
       />
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-fundo">

@@ -9,17 +9,29 @@ export async function loadAppShellData(user?: CurrentUser) {
     loadNotifications(currentUser.id),
     createClient(),
   ]);
-  const { data: channel } = await supabase
-    .from('channels_public')
-    .select('status')
-    .order('id')
-    .limit(1)
-    .maybeSingle();
+  const [{ data: channel }, { data: qualifiedStage }] = await Promise.all([
+    supabase
+      .from('channels_public')
+      .select('status')
+      .order('id')
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('pipeline_stages')
+      .select('id')
+      .eq('system_kind', 'qualified')
+      .eq('active', true)
+      .order('position')
+      .order('id')
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   return {
     user: currentUser,
     initialNotifications: notifications.notifications,
     initialUnreadCount: notifications.unreadCount,
     initialWhatsAppStatus: channel?.status ?? 'disconnected',
+    qualifiedStageId: qualifiedStage?.id ?? null,
   };
 }

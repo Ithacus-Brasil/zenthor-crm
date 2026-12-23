@@ -356,7 +356,8 @@ describe('AppUserMenu', () => {
 
     expect(mocks.client.channel).toHaveBeenCalledWith('notifications:user-1');
     const insertSubscription = mocks.channel.on.mock.calls.find(
-      ([event]) => event === 'postgres_changes',
+      ([event, filter]) =>
+        event === 'postgres_changes' && filter.table === 'notifications',
     );
     expect(insertSubscription?.[1]).toEqual({
       event: 'INSERT',

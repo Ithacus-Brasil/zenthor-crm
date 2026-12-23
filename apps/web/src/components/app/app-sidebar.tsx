@@ -13,12 +13,14 @@ import { AppUserMenu } from './app-user-menu';
 type AppSidebarProps = {
   initialNotifications?: NotificationItem[];
   initialUnreadCount?: number;
+  qualifiedStageId?: string | null;
   user: CurrentUser;
 };
 
 export function AppSidebar({
   initialNotifications,
   initialUnreadCount,
+  qualifiedStageId,
   user,
 }: AppSidebarProps) {
   const pathname = usePathname();
@@ -69,6 +71,7 @@ export function AppSidebar({
         <AppUserMenu
           initialNotifications={initialNotifications}
           initialUnreadCount={initialUnreadCount}
+          qualifiedStageId={qualifiedStageId ?? null}
           user={user}
         />
       </div>

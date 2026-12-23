@@ -30,14 +30,19 @@ export default async function NotFound() {
     );
   }
 
-  const { initialNotifications, initialUnreadCount, initialWhatsAppStatus } =
-    await loadAppShellData(user);
+  const {
+    initialNotifications,
+    initialUnreadCount,
+    initialWhatsAppStatus,
+    qualifiedStageId,
+  } = await loadAppShellData(user);
 
   return (
     <div className="flex min-h-dvh min-w-0 bg-fundo">
       <AppSidebar
         initialNotifications={initialNotifications}
         initialUnreadCount={initialUnreadCount}
+        qualifiedStageId={qualifiedStageId}
         user={user}
       />
       <main className="flex min-w-0 flex-1 flex-col bg-fundo">
