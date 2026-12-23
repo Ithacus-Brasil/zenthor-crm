@@ -268,3 +268,18 @@ begin
   return processed_count;
 end;
 $$;
+
+create or replace function private.require_demo_admin()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.has_permission('system.manage') then
+    raise exception using
+      errcode = '42501',
+      message = 'demo_admin_only';
+  end if;
+end;
+$$;

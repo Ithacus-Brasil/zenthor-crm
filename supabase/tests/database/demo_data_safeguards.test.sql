@@ -84,6 +84,11 @@ select throws_ok(
   'seed refuses to run in local'
 );
 
+insert into public.roles (key, name_pt, is_system)
+values ('demo_system_manage_test', 'Gerência do sistema de teste', false);
+insert into public.role_permissions (role_key, permission_key)
+values ('demo_system_manage_test', 'system.manage');
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -97,6 +102,12 @@ values
     'demo-seed-admin@example.test',
     '{"role":"admin"}',
     '{"full_name":"DEMO Seed Admin"}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000009903',
+    'demo-seed-system-manager@example.test',
+    '{"role":"demo_system_manage_test"}',
+    '{"full_name":"DEMO System Manager"}'
   );
 
 insert into public.products (
@@ -977,6 +988,18 @@ select throws_ok(
   '42501',
   'demo_admin_only',
   'non-admin cannot remove demo data'
+);
+reset role;
+
+select set_config(
+  'request.jwt.claims',
+  '{"role":"authenticated","sub":"00000000-0000-0000-0000-000000009903"}',
+  true
+);
+set local role authenticated;
+select ok(
+  (public.demo_data_counts() ->> 'total')::integer > 0,
+  'a custom role with system.manage can read demo counts'
 );
 reset role;
 
