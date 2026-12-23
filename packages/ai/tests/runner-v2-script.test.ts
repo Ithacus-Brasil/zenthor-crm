@@ -517,38 +517,45 @@ describe('v2 approved script', () => {
     );
   });
 
-  it('allows a requested lineup after a prior no-photo lineup', async () => {
-    const contact = makeContact({ name: 'Ana' });
-    const provider = new ScriptedLlmProvider([
-      v2Response(['Claro, vou mandar as fotos.']),
-    ]);
-    const { env, run } = turn(provider, {
-      contact,
-      env: makeEnvironment([PRODUCT], contact),
-      history: [
-        inbound('Oi'),
-        outboundAi(welcome()),
-        outboundAi('Qual o seu nome?'),
-        inbound('Ana'),
-        outboundAi('Trabalhamos atualmente com 1 modelo.'),
-        outboundAi('Qual você prefere?'),
-        inbound('Me manda as fotos'),
-      ],
-      previousTurns: previousNoPhotoLineup(),
-    });
+  it.each(['Me manda as fotos', 'Não recebi as fotos, pode mandar novamente?'])(
+    'allows a requested lineup after a prior no-photo lineup: %s',
+    async (requestText) => {
+      const contact = makeContact({ name: 'Ana' });
+      const provider = new ScriptedLlmProvider([
+        v2Response(['Claro, vou mandar as fotos.']),
+      ]);
+      const { env, run } = turn(provider, {
+        contact,
+        env: makeEnvironment([PRODUCT], contact),
+        history: [
+          inbound('Oi'),
+          outboundAi(welcome()),
+          outboundAi('Qual o seu nome?'),
+          inbound('Ana'),
+          outboundAi('Trabalhamos atualmente com 1 modelo.'),
+          outboundAi('Qual você prefere?'),
+          inbound(requestText),
+        ],
+        previousTurns: previousNoPhotoLineup(),
+      });
 
-    const result = await run;
+      const result = await run;
 
-    expect(env.recordLineup).toHaveBeenCalledWith(1);
-    expect(result.toolCalls).toContainEqual(
-      expect.objectContaining({
-        name: 'send_lineup',
-        result: { sent: 1, models: [PRODUCT.label] },
-      }),
-    );
-  });
+      expect(env.recordLineup).toHaveBeenCalledWith(1);
+      expect(result.toolCalls).toContainEqual(
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { sent: 1, models: [PRODUCT.label] },
+        }),
+      );
+    },
+  );
 
-  it('does not re-request a lineup when the customer refuses photos', async () => {
+  it.each([
+    'Não precisa mandar as fotos',
+    'não quero ver os modelos',
+    'sem fotos',
+  ])('does not re-request a lineup for a refusal: %s', async (refusalText) => {
     const contact = makeContact({ name: 'Ana' });
     const env = makeEnvironment([PRODUCT], contact);
     const provider = new ScriptedLlmProvider([
@@ -565,7 +572,7 @@ describe('v2 approved script', () => {
         inbound('Ana'),
         outboundAi('Trabalhamos atualmente com 1 modelo.'),
         outboundAi('Qual você prefere?'),
-        inbound('Não precisa mandar as fotos'),
+        inbound(refusalText),
       ],
       previousTurns: previousNoPhotoLineup(),
     });
