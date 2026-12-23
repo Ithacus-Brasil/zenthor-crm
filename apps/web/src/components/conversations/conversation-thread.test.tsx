@@ -662,7 +662,9 @@ describe('ConversationThread message editing', () => {
     renderThread([target], undefined, undefined, { onReply });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Responder' }));
+    const replyItem = screen.getByRole('menuitem', { name: 'Responder' });
+    expect(replyItem.querySelector('svg')).not.toBeNull();
+    fireEvent.click(replyItem);
 
     expect(onReply).toHaveBeenCalledWith({
       id: 'inbound-quoted',
@@ -752,7 +754,9 @@ describe('ConversationThread message editing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
     expect(screen.getByRole('menuitem', { name: 'Responder' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editItem = screen.getByRole('menuitem', { name: 'Editar' });
+    expect(editItem.querySelector('svg')).not.toBeNull();
+    fireEvent.click(editItem);
     const editor = screen.getByRole('textbox', { name: 'Editar' });
     fireEvent.change(editor, { target: { value: 'Olá, tudo bem?' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
@@ -916,6 +920,19 @@ describe('ConversationThread message actions', () => {
     fireEvent.click(screen.getByRole('button', { name: '👍 1' }));
     expect(onReactToMessage).toHaveBeenCalledWith(target, '👍');
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    const reactionGroup = screen.getByRole('group', { name: 'Reações' });
+    expect(reactionGroup.className).toContain('flex-nowrap');
+    expect(reactionGroup.className).toContain('justify-between');
+    expect(reactionGroup.className).not.toContain('flex-wrap');
+    const reactionItems = screen
+      .getAllByRole('menuitem')
+      .filter((item) =>
+        item.getAttribute('aria-label')?.startsWith('Reagir com'),
+      );
+    expect(reactionItems).toHaveLength(6);
+    expect(
+      reactionItems.every((item) => item.className.includes('size-10')),
+    ).toBe(true);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copiar' }));
     await waitFor(() =>
       expect(clipboard).toHaveBeenCalledWith('Texto para copiar'),

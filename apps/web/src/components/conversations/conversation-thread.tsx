@@ -28,7 +28,9 @@ import {
   Mic,
   MoreVertical,
   Pause,
+  Pencil,
   Play,
+  Reply,
   Smile,
   Tag as TagIcon,
   Trash2,
@@ -1547,13 +1549,13 @@ export function ConversationThread({
                                 <>
                                   <div
                                     aria-label="Reações"
-                                    className="flex flex-wrap justify-center gap-compact p-1"
+                                    className="flex w-full flex-nowrap justify-between p-1"
                                     role="group"
                                   >
                                     {reactionEmojis.map((emoji) => (
                                       <button
                                         aria-label={`Reagir com ${emoji}`}
-                                        className="inline-flex size-10 items-center justify-center rounded-control text-size-body hover:bg-faixa focus-visible:outline-none focus-visible:shadow-focus"
+                                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-size-body hover:bg-faixa focus-visible:outline-none focus-visible:shadow-focus"
                                         key={emoji}
                                         onClick={() => {
                                           setMessageMenuId(null);
@@ -1620,6 +1622,7 @@ export function ConversationThread({
                                   role="menuitem"
                                   type="button"
                                 >
+                                  <Reply aria-hidden="true" size={15} />
                                   {ptBR.conversations.message.reply}
                                 </button>
                               ) : null}
@@ -1660,6 +1663,7 @@ export function ConversationThread({
                                   role="menuitem"
                                   type="button"
                                 >
+                                  <Pencil aria-hidden="true" size={15} />
                                   {ptBR.conversations.message.edit}
                                 </button>
                               ) : null}

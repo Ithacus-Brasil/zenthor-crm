@@ -505,7 +505,7 @@ select throws_ok(
   $$select public.delete_message_for_everyone(
     '00000000-0000-4000-8000-000000098732'
   )$$,
-  '22023',
+  '42501',
   'You cannot delete this message',
   'a seller cannot delete a colleague message without manage_all'
 );
@@ -513,7 +513,7 @@ select throws_ok(
   $$select public.delete_message_for_everyone(
     '00000000-0000-4000-8000-000000098733'
   )$$,
-  '22023',
+  '42501',
   'You cannot delete this message',
   'a seller cannot delete an AI message without manage_all'
 );

@@ -498,7 +498,7 @@ begin
     or public.has_permission('messages.manage_all')
   ) then
     raise exception using
-      errcode = '22023',
+      errcode = '42501',
       message = 'You cannot delete this message';
   end if;
 

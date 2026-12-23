@@ -822,11 +822,12 @@ input[type='number']::-webkit-outer-spin-button {
 
 @media (max-width: 639px) {
   .message-action-menu {
+    min-width: max-content;
     position: fixed;
     inset-inline-start: calc(
-      var(--spacing-sidebar-width) + var(--spacing-viewport-gutter)
+      var(--spacing-sidebar-width) + var(--spacing-viewport-gutter) / 3
     );
-    inset-inline-end: var(--spacing-viewport-gutter);
+    inset-inline-end: calc(var(--spacing-viewport-gutter) / 3);
     inset-block: auto var(--spacing-viewport-gutter);
     width: auto;
     z-index: 30;
