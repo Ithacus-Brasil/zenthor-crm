@@ -1116,8 +1116,8 @@ values (
   '00000000-0000-4000-8000-000000029199',
   'Custom handoff recipient test',
   (select id from public.pipeline_stages where system_kind = 'new_lead'),
-  'none',
-  null,
+  'user',
+  '00000000-0000-4000-8000-000000029001',
   false,
   'lead',
   false,
@@ -1128,6 +1128,17 @@ values (
 select lives_ok(
   $$select public.process_handoff_alerts(pg_catalog.now())$$,
   'handoff alerts process contacts for custom permission roles'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.notifications
+    where contact_id = '00000000-0000-4000-8000-000000029199'
+      and type = 'handoff_no_reply'::public.notification_type
+      and user_id = '00000000-0000-4000-8000-000000029001'
+  ),
+  1,
+  'handoff alerts go to the active assigned seller without contacts.reassign'
 );
 select is(
   (

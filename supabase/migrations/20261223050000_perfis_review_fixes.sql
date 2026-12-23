@@ -505,12 +505,21 @@ begin
         end,
         contact_record.id,
         p_now
-      from public.profiles as profile
-      where profile.active
-        and public.role_has_permission(
-          profile.role_key,
-          'contacts.reassign'
-        );
+      from (
+        select contact_record.assignee_user_id as user_id
+        where contact_record.assignee_user_id is not null
+        union
+        select profile.id
+        from public.profiles as profile
+        where profile.active
+          and public.role_has_permission(
+            profile.role_key,
+            'contacts.reassign'
+          )
+      ) as recipient
+      join public.profiles as profile
+        on profile.id = recipient.user_id
+        and profile.active;
     end if;
   end loop;
 
