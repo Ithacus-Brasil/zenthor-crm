@@ -831,7 +831,7 @@ export function DashboardPanel({
 
       <section
         aria-label={ptBR.dashboard.kpis.sectionLabel}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3"
       >
         <KpiCard
           className="min-h-dashboard-kpi-card"
@@ -905,7 +905,7 @@ export function DashboardPanel({
         />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-dashboard-main">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-dashboard-main">
         <ForecastCard
           canEditTarget={canEditTarget}
           data={data}
@@ -917,8 +917,8 @@ export function DashboardPanel({
       <section
         className={
           data.canManageCosts
-            ? 'grid gap-4 xl:grid-cols-dashboard-forecast'
-            : 'grid gap-4 xl:grid-cols-dashboard-reports'
+            ? 'grid grid-cols-1 gap-4 xl:grid-cols-dashboard-forecast'
+            : 'grid grid-cols-1 gap-4 xl:grid-cols-dashboard-reports'
         }
       >
         <LossesCard data={data} />
