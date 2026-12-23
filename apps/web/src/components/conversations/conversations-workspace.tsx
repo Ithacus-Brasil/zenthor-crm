@@ -1,7 +1,14 @@
 'use client';
 
 import { MessageSquare } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { completeTaskFromConversationAction } from '@/app/(app)/tarefas/actions';
 import { ConversationFiltersToolbar } from '@/components/conversations/conversation-filters';
@@ -10,6 +17,7 @@ import { ContactPanel } from '@/components/conversations/contact-panel';
 import { NewConversationDialog } from '@/components/conversations/new-conversation-dialog';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import {
   ConversationThread,
   type ConversationMessageView,
@@ -69,6 +77,7 @@ import type {
 } from '@/lib/inventory/gallery';
 import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
+import { cn } from '@/lib/utils';
 import { notify } from '@/lib/notify';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import {
@@ -391,6 +400,26 @@ function localPickerMessage(
       : undefined,
     optimistic: true,
   };
+}
+
+const WIDE_PANEL_QUERY = '(min-width: 1280px)';
+
+function subscribeWidePanel(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(WIDE_PANEL_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/** True when the contact panel fits beside the thread (xl and up). */
+function useWidePanel() {
+  return useSyncExternalStore(
+    subscribeWidePanel,
+    () =>
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia(WIDE_PANEL_QUERY).matches,
+    () => true,
+  );
 }
 
 export function ConversationsWorkspace({
@@ -1893,6 +1922,49 @@ export function ConversationsWorkspace({
       ? Number(latestMessage.media_duration_s)
       : null;
 
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const widePanel = useWidePanel();
+  const listQuery = searchParams.toString();
+  const backHref = listQuery ? `/conversas?${listQuery}` : '/conversas';
+
+  useEffect(() => {
+    setDetailsOpen(false);
+  }, [selectedId]);
+
+  useEffect(() => {
+    // Phones show one pane at a time; an open conversation hides the tab bar.
+    const root = document.documentElement;
+    root.toggleAttribute('data-conversation-open', Boolean(activeConversation));
+    return () => root.removeAttribute('data-conversation-open');
+  }, [activeConversation]);
+
+  const contactPanel = activeConversation ? (
+    <ContactPanel
+      canClaim={canClaim}
+      canReassign={canReassign}
+      conversation={activeConversation}
+      currentUserId={visitDialogData.currentUserId}
+      openTasks={
+        activeConversation.contact &&
+        selectedConversation?.contact?.id === activeConversation.contact.id
+          ? selectedOpenTasks
+          : null
+      }
+      scheduledVisit={selectedVisit}
+      visitDialogData={visitDialogData}
+      onContactUpdated={() =>
+        void refreshConversation(activeConversation.id).catch(() =>
+          setLoadError(true),
+        )
+      }
+      profiles={profiles}
+      products={products}
+      lostReasons={lostReasons}
+      stages={stages}
+      tags={tags}
+    />
+  ) : null;
+
   return (
     <div
       className={`grid h-full min-h-0 min-w-0 overflow-hidden bg-fundo ${
@@ -1903,7 +1975,10 @@ export function ConversationsWorkspace({
     >
       <aside
         aria-label={ptBR.conversations.title}
-        className="flex h-full min-h-0 min-w-0 flex-col border-r border-fio bg-branco"
+        className={cn(
+          'flex h-full min-h-0 min-w-0 flex-col border-r border-fio bg-branco',
+          activeConversation && 'max-md:hidden',
+        )}
       >
         <ConversationFiltersToolbar
           action={
@@ -1955,9 +2030,16 @@ export function ConversationsWorkspace({
         </div>
       </aside>
 
-      <div className="min-h-0 min-w-0 overflow-hidden">
+      <div
+        className={cn(
+          'min-h-0 min-w-0 overflow-hidden',
+          !activeConversation && 'max-md:hidden',
+        )}
+      >
         {activeConversation ? (
           <ConversationThread
+            backHref={backHref}
+            onOpenDetails={() => setDetailsOpen(true)}
             currentUserName={currentUserName}
             currentUserId={currentUserId}
             canViewDeletedMessages={canViewDeletedMessages}
@@ -2033,31 +2115,24 @@ export function ConversationsWorkspace({
         ) : null}
       </div>
 
-      {activeConversation ? (
-        <ContactPanel
-          canClaim={canClaim}
-          canReassign={canReassign}
-          conversation={activeConversation}
-          currentUserId={visitDialogData.currentUserId}
-          openTasks={
-            activeConversation.contact &&
-            selectedConversation?.contact?.id === activeConversation.contact.id
-              ? selectedOpenTasks
-              : null
-          }
-          scheduledVisit={selectedVisit}
-          visitDialogData={visitDialogData}
-          onContactUpdated={() =>
-            void refreshConversation(activeConversation.id).catch(() =>
-              setLoadError(true),
-            )
-          }
-          profiles={profiles}
-          products={products}
-          lostReasons={lostReasons}
-          stages={stages}
-          tags={tags}
-        />
+      {activeConversation && widePanel ? (
+        <div className="hidden min-h-0 min-w-0 overflow-hidden xl:block">
+          {contactPanel}
+        </div>
+      ) : null}
+      {activeConversation && !widePanel ? (
+        <Sheet onOpenChange={setDetailsOpen} open={detailsOpen}>
+          <SheetContent
+            className="w-conversation-panel p-0 max-md:w-full xl:hidden"
+            closeLabel={ptBR.conversations.closeDetails}
+            side="right"
+          >
+            <SheetTitle className="sr-only">
+              {ptBR.conversations.contactDetails}
+            </SheetTitle>
+            {contactPanel}
+          </SheetContent>
+        </Sheet>
       ) : null}
       {newConversationOpen ? (
         <NewConversationDialog onOpenChange={setNewConversationOpen} open />

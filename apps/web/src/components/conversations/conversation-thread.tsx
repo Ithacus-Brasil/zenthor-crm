@@ -16,6 +16,7 @@ import {
   CornerUpLeft,
   CheckCheck,
   ChevronDown,
+  ChevronLeft,
   CircleAlert,
   Clock,
   ClipboardCopy,
@@ -128,6 +129,10 @@ export type ConversationMessageView = Pick<
   };
 
 type ConversationThreadProps = {
+  /** Phones: where the header's back arrow goes (the conversation list). */
+  backHref?: string;
+  /** Below xl the contact panel opens in a sheet from the header. */
+  onOpenDetails?: () => void;
   conversation: ConversationListRow;
   currentUserId: string;
   canViewDeletedMessages: boolean;
@@ -822,6 +827,8 @@ function ConversationMediaContent({
 }
 
 export function ConversationThread({
+  backHref,
+  onOpenDetails,
   conversation,
   currentUserId,
   canViewDeletedMessages,
@@ -1208,7 +1215,16 @@ export function ConversationThread({
         composerRef.current?.addFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <header className="relative flex shrink-0 items-center gap-2.5 border-b border-fio bg-branco py-3 pl-5 pr-4">
+      <header className="relative flex shrink-0 items-center gap-2.5 border-b border-fio bg-branco py-3 pl-2 pr-2 md:pl-5 md:pr-4">
+        {backHref ? (
+          <Link
+            aria-label={ptBR.conversations.back}
+            className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-control text-marinho hover:bg-fundo focus-visible:outline-none focus-visible:shadow-focus md:hidden"
+            href={backHref}
+          >
+            <ChevronLeft aria-hidden="true" size={22} />
+          </Link>
+        ) : null}
         <Avatar className="text-size-label" name={name} size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="flex min-w-0 items-center gap-2 text-size-card-subtitle font-semibold text-marinho">
@@ -1223,8 +1239,8 @@ export function ConversationThread({
             {typing ? ptBR.conversations.typing : phoneAndOrigin}
           </p>
         </div>
-        {stage ? <Tag className="shrink-0">{stage}</Tag> : null}
-        <div className="flex shrink-0 items-center gap-2.5">
+        {stage ? <Tag className="shrink-0 max-sm:hidden">{stage}</Tag> : null}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
           {conversation.inbox === 'other' ? (
             <Tag className="inline-flex items-center gap-1">
               <TagIcon aria-hidden="true" size={14} />
@@ -1233,7 +1249,7 @@ export function ConversationThread({
           ) : null}
           {conversation.ai_paused ? (
             <>
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fundo px-2.5 text-size-caption font-medium text-marinho">
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fundo px-2.5 text-size-caption font-medium text-marinho max-sm:hidden">
                 <Pause aria-hidden="true" size={14} />
                 {ptBR.conversations.aiPaused}
               </span>
@@ -1250,6 +1266,16 @@ export function ConversationThread({
                 {ptBR.conversations.resumeAi}
               </Button>
             </>
+          ) : null}
+          {onOpenDetails ? (
+            <button
+              aria-label={ptBR.conversations.contactDetails}
+              className="inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:bg-fundo hover:text-marinho focus-visible:outline-none focus-visible:shadow-focus xl:hidden"
+              onClick={onOpenDetails}
+              type="button"
+            >
+              <Info aria-hidden="true" size={20} />
+            </button>
           ) : null}
           <div className="relative">
             <button

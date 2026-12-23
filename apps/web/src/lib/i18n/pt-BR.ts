@@ -359,6 +359,9 @@ export const ptBR = {
     },
   },
   conversations: {
+    back: 'Voltar para as conversas',
+    contactDetails: 'Dados do contato',
+    closeDetails: 'Fechar dados do contato',
     title: 'Conversas',
     newConversation: {
       open: 'Nova conversa',
