@@ -85,9 +85,38 @@ describe('createSimulationEnvironment', () => {
         variantId: VARIANT_RED_ID,
         max: 2,
         caption: null,
+        intro: 'Trabalhamos atualmente com 1 modelo.',
       }),
     ).resolves.toEqual({ error: 'no_photos' });
     expect(simulation.events).toEqual([]);
+  });
+
+  it('records an intro before the photos', async () => {
+    const simulation = environment({
+      photoCounts: new Map([[photoCountKey(PRODUCT_ID, VARIANT_RED_ID), 2]]),
+    });
+    const intro = 'Trabalhamos atualmente com 1 modelo.';
+
+    await expect(
+      simulation.sendProductPhotos({
+        productId: PRODUCT_ID,
+        variantId: VARIANT_RED_ID,
+        max: 1,
+        caption: 'Esse é o Zenthor ZTX.',
+        intro,
+      }),
+    ).resolves.toEqual({ sent: 1 });
+
+    expect(simulation.events).toEqual([
+      { kind: 'intro', text: intro },
+      {
+        kind: 'photos',
+        label: 'Zenthor ZTX',
+        color: 'Vermelha',
+        caption: 'Esse é o Zenthor ZTX.',
+        sent: 1,
+      },
+    ]);
   });
 
   it('counts product-level and variant photos when no variant is selected', async () => {

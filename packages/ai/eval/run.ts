@@ -206,8 +206,24 @@ function appendPhotosToHistory(
   events: ReturnType<typeof createSimulationEnvironment>['events'],
   timestamp: number,
 ): void {
-  let photoIndex = 0;
+  let messageIndex = 0;
   for (const event of events) {
+    if (event.kind === 'intro') {
+      history.push({
+        direction: 'out',
+        senderKind: 'ai',
+        type: 'text',
+        body: event.text,
+        caption: null,
+        transcript: null,
+        imageUrl: null,
+        createdAt: new Date(
+          timestamp + 30_000 + messageIndex * 100,
+        ).toISOString(),
+      });
+      messageIndex += 1;
+      continue;
+    }
     if (event.kind !== 'photos' && event.kind !== 'lineup') continue;
     for (let index = 0; index < event.sent; index += 1) {
       history.push({
@@ -219,10 +235,10 @@ function appendPhotosToHistory(
         transcript: null,
         imageUrl: null,
         createdAt: new Date(
-          timestamp + 30_000 + photoIndex * 100,
+          timestamp + 30_000 + messageIndex * 100,
         ).toISOString(),
       });
-      photoIndex += 1;
+      messageIndex += 1;
     }
   }
 }
@@ -390,6 +406,8 @@ async function runColumn(
       error: turnError,
       contact: result.contact,
       photosSent,
+      lineupIntro:
+        turnEvents.find((event) => event.kind === 'intro')?.text ?? null,
       createdAt: turnCompletedAt,
     };
     turns.push(turn);

@@ -89,7 +89,7 @@ const lineupExclusionPattern =
   /\b(abre|abrem|aberto|aberta|horario|endereco|onde fica|visitar|visita|conhecer a loja)\b/u;
 const lineupPermissionPattern = /posso te mandar os nossos modelos\?$/iu;
 const lineupCountSentencePattern =
-  /^trabalhamos atualmente com \d+ modelos?\b.*$/iu;
+  /\btrabalhamos atualmente com \d+ modelos?\b/iu;
 const negatedModelMentionPattern =
   /\bnao (quero|gostei|gosto|curti|curto|vou querer|me interess\w*)\b/gu;
 
@@ -594,6 +594,18 @@ function lineupSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
   });
 }
 
+function lineupIntroSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
+  return toolCalls.some((toolCall) => {
+    return (
+      toolCall.name === 'send_lineup' &&
+      typeof toolCall.result === 'object' &&
+      toolCall.result !== null &&
+      'intro' in toolCall.result &&
+      toolCall.result.intro === true
+    );
+  });
+}
+
 function noPhotoLineupThisTurn(toolCalls: RecordedToolCall[]): boolean {
   return toolCalls.some((toolCall) => {
     if (
@@ -611,23 +623,6 @@ function noPhotoLineupThisTurn(toolCalls: RecordedToolCall[]): boolean {
 function naturalModelList(labels: string[]): string {
   if (labels.length < 2) return labels[0] ?? '';
   return `${labels.slice(0, -1).join(', ')} e ${labels.at(-1)}`;
-}
-
-function lineupModelCount(
-  toolCalls: RecordedToolCall[],
-  inventory: InventoryItem[],
-): number {
-  const result = [...toolCalls]
-    .reverse()
-    .find((toolCall) => toolCall.name === 'send_lineup')?.result as
-    { models?: unknown; sent?: unknown } | undefined;
-  if (Array.isArray(result?.models) && result.models.length > 0) {
-    return result.models.length;
-  }
-  if (typeof result?.sent === 'number' && result.sent > 0) {
-    return result.sent;
-  }
-  return offerableInventory(inventory).length;
 }
 
 function alignAskSlot(
@@ -867,6 +862,18 @@ export async function runAgentTurn({
   const normalizedLineupRequestText = normalizeSearchText(
     turnCustomerTexts.join(' '),
   );
+  const lineupNeedsCountIntro =
+    agentVersion === 'v2' &&
+    (customerAskedForPrice ||
+      /\bcatalogo\b/u.test(normalizedLineupRequestText));
+  const lineupIntroSentence = lineupNeedsCountIntro
+    ? (() => {
+        const offerableModelCount = offerableInventory(inventory).length;
+        return `Trabalhamos atualmente com ${offerableModelCount} ${
+          offerableModelCount === 1 ? 'modelo' : 'modelos'
+        }.`;
+      })()
+    : null;
   const lineupRequestedThisTurn =
     lineupRequestPattern.test(normalizedLineupRequestText) &&
     !lineupRefusalPattern.test(normalizedLineupRequestText);
@@ -904,6 +911,7 @@ export async function runAgentTurn({
           agentVersion === 'v2' &&
           lineupRequestedThisTurn &&
           !lineupSentThisTurn(recordedToolCalls),
+        lineupIntro: lineupIntroSentence,
       },
     );
     recordedToolCalls.push({
@@ -980,6 +988,7 @@ export async function runAgentTurn({
               agentVersion === 'v2' &&
               lineupRequestedThisTurn &&
               !lineupSentThisTurn(recordedToolCalls),
+            lineupIntro: lineupIntroSentence,
           },
         );
         recordedToolCalls.push({
@@ -1283,7 +1292,6 @@ export async function runAgentTurn({
         })();
   const lineupTriggerTexts = priceTriggerTexts;
   const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
-  const priceTriggeredLineup = customerAskedForPrice;
   const cityWasSetOutsideVisitCities =
     initialContactForAgent.city === null &&
     contact.city !== null &&
@@ -1320,28 +1328,6 @@ export async function runAgentTurn({
     ).messages;
     if (!modelPreferenceMessagePattern.test(finalMessages.at(-1) ?? '')) {
       finalMessages.push('Qual você prefere?');
-    }
-    if (
-      priceTriggeredLineup &&
-      !finalMessages.some((message) =>
-        /\btrabalhamos\b[^.!?]*\bmodelos?\b/i.test(message),
-      )
-    ) {
-      let preferenceIndex = -1;
-      for (let index = finalMessages.length - 1; index >= 0; index -= 1) {
-        if (modelPreferenceMessagePattern.test(finalMessages[index] ?? '')) {
-          preferenceIndex = index;
-          break;
-        }
-      }
-      if (preferenceIndex !== -1) {
-        const modelCount = lineupModelCount(recordedToolCalls, inventory);
-        finalMessages.splice(
-          preferenceIndex,
-          0,
-          `Trabalhamos atualmente com ${modelCount} ${modelCount === 1 ? 'modelo' : 'modelos'}.`,
-        );
-      }
     }
   }
 
@@ -1887,6 +1873,12 @@ export async function runAgentTurn({
       }
     }
     finalPlan = alignAskSlot(finalPlan, finalMessages, finalState);
+  }
+
+  if (agentVersion === 'v2' && lineupIntroSentThisTurn(recordedToolCalls)) {
+    finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
+      lineupCountSentencePattern.test(sentence.trim()),
+    ).messages;
   }
 
   if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {

@@ -59,6 +59,8 @@ type TurnExpectation = {
   lineup?: boolean;
   photos?: boolean;
   successfulLineup?: boolean;
+  lineupIntro?: string;
+  lineupPhotos?: number;
   questionCount?: number;
   handoff: string | null;
 };
@@ -90,7 +92,9 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
       exactWelcome('Boa tarde'),
       {
         lineup: true,
-        includes: [/\b3 modelos\b/i],
+        exact: ['Qual você prefere?'],
+        lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
+        lineupPhotos: 3,
         last: PREFERENCE_QUESTION,
         handoff: null,
       },
@@ -202,7 +206,13 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
     109,
     [
       { ...exactWelcome('Bom dia'), successfulLineup: false },
-      { successfulLineup: true, handoff: null },
+      {
+        successfulLineup: true,
+        exact: ['Qual você prefere?'],
+        lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
+        lineupPhotos: 3,
+        handoff: null,
+      },
       {
         successfulLineup: false,
         excludes: [/trabalhamos atualmente/i],
@@ -385,6 +395,28 @@ function turnFailures(
         expectation.successfulLineup
           ? 'successful lineup not called'
           : 'successful lineup called',
+      );
+    }
+  }
+  if (expectation.lineupIntro !== undefined) {
+    if (turn.lineupIntro !== expectation.lineupIntro) {
+      failures.push(`lineup intro must be ${expectation.lineupIntro}`);
+    }
+    const introSent = turn.toolCalls.some(
+      (call) =>
+        call.name === 'send_lineup' &&
+        typeof call.result === 'object' &&
+        call.result !== null &&
+        'intro' in call.result &&
+        call.result.intro === true,
+    );
+    if (!introSent) failures.push('lineup intro was not sent with photos');
+  }
+  if (expectation.lineupPhotos !== undefined) {
+    const photoCount = sentPhotos(turn, 'send_lineup');
+    if (photoCount !== expectation.lineupPhotos) {
+      failures.push(
+        `lineup photos ${photoCount}, expected ${expectation.lineupPhotos}`,
       );
     }
   }

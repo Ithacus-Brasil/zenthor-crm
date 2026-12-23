@@ -30,6 +30,7 @@ export type EvalTurnRecord = {
   error: string | null;
   contact: ContactSnapshot;
   photosSent: number;
+  lineupIntro?: string | null;
   createdAt: string;
 };
 

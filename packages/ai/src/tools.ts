@@ -18,6 +18,7 @@ export interface AgentEnvironment {
     variantId: string | null;
     max: number;
     caption: string | null;
+    intro?: string | null;
   }): Promise<{ sent: number } | { error: string }>;
   recordLineup?(sent: number): void;
   updateContact(
@@ -393,6 +394,7 @@ export async function executeToolCall(
     photoRequested?: boolean;
     lineupShown?: boolean;
     lineupRequested?: boolean;
+    lineupIntro?: string | null;
   } = {},
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
@@ -495,6 +497,7 @@ export async function executeToolCall(
       }
       const models: string[] = [];
       let sent = 0;
+      let introSent = false;
       for (const item of offerable) {
         for (const color of item.colors.filter(
           ({ quantity }) => quantity > 0,
@@ -504,16 +507,26 @@ export async function executeToolCall(
             variantId: color.variantId,
             max: 1,
             caption: `Esse é o ${item.label}.`,
+            ...(options.lineupIntro === undefined ||
+            options.lineupIntro === null
+              ? {}
+              : { intro: introSent ? null : options.lineupIntro }),
           });
           if (isToolError(result) || result.sent === 0) continue;
           sent += result.sent;
           models.push(item.label);
+          if (
+            options.lineupIntro !== undefined &&
+            options.lineupIntro !== null
+          ) {
+            introSent = true;
+          }
           break;
         }
       }
       if (sent > 0) environment.recordLineup?.(sent);
       return {
-        result: { sent, models },
+        result: { sent, models, ...(introSent ? { intro: true } : {}) },
         ...(sent > 0 ? { refreshInventory: true } : {}),
       };
     }

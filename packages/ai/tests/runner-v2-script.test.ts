@@ -489,7 +489,7 @@ describe('v2 approved script', () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [toolCall('send_lineup', {})]),
       v2Response([
-        'Trabalhamos atualmente com 3 modelos.',
+        'Carlos, trabalhamos atualmente com 3 modelos.',
         'Qual você prefere?',
       ]),
     ]);
@@ -1023,7 +1023,127 @@ describe('v2 approved script', () => {
     ]);
   });
 
-  it('states the model count for a price-triggered lineup after the name question', async () => {
+  it('adds the count intro to a code-driven catalogue lineup', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        inbound('Consegue me mandar um catálogo com os valores?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: {
+          sent: 3,
+          models: MODEL_INVENTORY.map(({ label }) => label),
+          intro: true,
+        },
+      }),
+    );
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        intro: 'Trabalhamos atualmente com 3 modelos.',
+      }),
+    );
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ intro: null }),
+    );
+    expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
+  it('adds the count intro when the LLM initiates a catalogue lineup', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: expect.objectContaining({ sent: 3, intro: true }),
+      }),
+    );
+    expect(env.sendProductPhotos).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        intro: 'Trabalhamos atualmente com 3 modelos.',
+      }),
+    );
+    expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
+  it('strips the LLM count sentence when the lineup intro was sent', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos.',
+        'Qual você prefere?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
+  it('does not add the count intro for a models-only lineup', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: greetedHistory('Quais modelos vocês têm?'),
+    });
+
+    const result = await run;
+
+    const lineupCall = result.toolCalls.find(
+      ({ name }) => name === 'send_lineup',
+    );
+    expect(lineupCall?.result).toEqual({
+      sent: 3,
+      models: MODEL_INVENTORY.map(({ label }) => label),
+    });
+    expect(
+      vi.mocked(env.sendProductPhotos).mock.calls[0]?.[0],
+    ).not.toHaveProperty('intro');
+    expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
+  it('does not repeat the count intro in messages after sending a price lineup', async () => {
     const updatedContact = makeContact({ name: 'Carlos' });
     const env = makeEnvironment(MODEL_INVENTORY, updatedContact);
     const reply =
@@ -1044,11 +1164,7 @@ describe('v2 approved script', () => {
     const result = await run;
 
     expect(env.recordLineup).toHaveBeenCalledWith(3);
-    expect(result.messages).toEqual([
-      reply,
-      'Trabalhamos atualmente com 3 modelos.',
-      'Qual você prefere?',
-    ]);
+    expect(result.messages).toEqual([reply, 'Qual você prefere?']);
   });
 
   it('blocks repeated model photos unless the customer asks for them', async () => {
