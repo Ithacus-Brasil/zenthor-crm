@@ -1117,3 +1117,163 @@ describe('MessageComposer', () => {
     }
   });
 });
+
+describe('MessageComposer hold-to-record', () => {
+  const mediaDevicesDescriptor = Object.getOwnPropertyDescriptor(
+    navigator,
+    'mediaDevices',
+  );
+  const stopTrack = vi.fn();
+
+  function installRecorder() {
+    stopTrack.mockClear();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: stopTrack }],
+        }),
+      },
+    });
+    class TestMediaRecorder {
+      static isTypeSupported = vi.fn(() => false);
+      state: RecordingState = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({
+          data: new Blob(['voice'], { type: this.mimeType }),
+        } as BlobEvent);
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', TestMediaRecorder);
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    if (mediaDevicesDescriptor) {
+      Object.defineProperty(navigator, 'mediaDevices', mediaDevicesDescriptor);
+    } else {
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  function renderComposer(onSendMedia = vi.fn().mockResolvedValue(undefined)) {
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={vi.fn().mockResolvedValue(undefined)}
+        onSendMedia={onSendMedia}
+      />,
+    );
+    return onSendMedia;
+  }
+
+  const touch = {
+    pointerId: 7,
+    pointerType: 'touch',
+    clientX: 300,
+    clientY: 700,
+  };
+
+  async function holdMic() {
+    const mic = screen.getByRole('button', { name: 'Gravar áudio' });
+    fireEvent.pointerDown(mic, touch);
+    await screen.findByText('Deslize para cancelar');
+    await act(async () => {});
+    return mic;
+  }
+
+  it('swaps the microphone for the send button once there is text', () => {
+    renderComposer();
+    expect(screen.getByRole('button', { name: 'Gravar áudio' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar mensagem' }),
+    ).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Oi' },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Gravar áudio' })).toBeNull();
+  });
+
+  it('records while the mic is held and sends on release', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    installRecorder();
+    const onSendMedia = renderComposer();
+
+    const mic = await holdMic();
+    vi.setSystemTime(Date.now() + 1500);
+    fireEvent.pointerUp(mic, touch);
+
+    await waitFor(() => expect(onSendMedia).toHaveBeenCalledOnce());
+    const [attachments] = onSendMedia.mock.calls[0] as [{ type: string }[]];
+    expect(attachments[0]?.type).toBe('audio');
+  });
+
+  it('cancels with the trash animation when the finger slides left', async () => {
+    installRecorder();
+    const onSendMedia = renderComposer();
+
+    const mic = await holdMic();
+    fireEvent.pointerMove(mic, { ...touch, clientX: touch.clientX - 150 });
+
+    expect(screen.queryByText('Deslize para cancelar')).toBeNull();
+    expect(stopTrack).toHaveBeenCalled();
+    await waitFor(
+      () =>
+        expect(
+          screen.getByRole('button', { name: 'Gravar áudio' }),
+        ).toBeTruthy(),
+      { timeout: 2000 },
+    );
+    expect(onSendMedia).not.toHaveBeenCalled();
+  });
+
+  it('locks when the finger slides up and keeps recording after release', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    installRecorder();
+    const onSendMedia = renderComposer();
+
+    const mic = await holdMic();
+    fireEvent.pointerMove(mic, { ...touch, clientY: touch.clientY - 100 });
+    fireEvent.pointerUp(mic, { ...touch, clientY: touch.clientY - 100 });
+
+    expect(screen.getByText('Gravando áudio')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
+    expect(onSendMedia).not.toHaveBeenCalled();
+
+    vi.setSystemTime(Date.now() + 2000);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar áudio' }));
+    await waitFor(() => expect(onSendMedia).toHaveBeenCalledOnce());
+  });
+
+  it('treats a quick tap as a tap and explains how to record', async () => {
+    installRecorder();
+    const onSendMedia = renderComposer();
+
+    const mic = screen.getByRole('button', { name: 'Gravar áudio' });
+    fireEvent.pointerDown(mic, touch);
+    fireEvent.pointerUp(mic, touch);
+    fireEvent.click(mic);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Segure para gravar e solte para enviar.',
+    );
+    await act(async () => {});
+    expect(screen.queryByText('Gravando áudio')).toBeNull();
+    expect(onSendMedia).not.toHaveBeenCalled();
+  });
+});

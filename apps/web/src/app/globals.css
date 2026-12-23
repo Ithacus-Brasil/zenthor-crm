@@ -201,6 +201,81 @@
   --shadow-floating: 0 10px 28px rgb(0 29 61 / 0.18);
   --shadow-focus: 0 0 0 3px rgb(0 29 61 / 0.2);
   --shadow-focus-input: 0 0 0 3px rgb(0 29 61 / 0.12);
+
+  /* Voice-note recording, modelled on WhatsApp's hold-to-record. */
+  --animate-voice-bar: voice-bar 0.9s ease-in-out infinite;
+  --animate-voice-hint: voice-hint 1.4s ease-in-out infinite;
+  --animate-voice-lock-in: voice-lock-in 0.22s ease-out both;
+  --animate-voice-chevron: voice-chevron 1.2s ease-in-out infinite;
+  --animate-voice-mic-drop: voice-mic-drop 0.7s ease-in both;
+  --animate-voice-trash: voice-trash 0.8s ease-out both;
+
+  @keyframes voice-bar {
+    0%,
+    100% {
+      scale: 1 0.3;
+    }
+    50% {
+      scale: 1 1;
+    }
+  }
+  @keyframes voice-hint {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    50% {
+      transform: translateX(-6px);
+    }
+  }
+  @keyframes voice-lock-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes voice-chevron {
+    0%,
+    100% {
+      transform: translateY(2px);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes voice-mic-drop {
+    0% {
+      transform: translateY(0) rotate(0);
+      opacity: 1;
+    }
+    45% {
+      transform: translateY(-28px) rotate(-180deg);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(14px) rotate(-360deg) scale(0.4);
+      opacity: 0;
+    }
+  }
+  @keyframes voice-trash {
+    0% {
+      transform: translateY(18px) scale(0.6);
+      opacity: 0;
+    }
+    30%,
+    75% {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(18px) scale(0.6);
+      opacity: 0;
+    }
+  }
 }
 
 @theme inline {
@@ -423,6 +498,11 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   @media (width >= 40rem) {
     width: calc(100cqw + 4rem);
   }
+}
+
+/* Long-pressing the mic must not open iOS's link/image callout. */
+@utility touch-callout-none {
+  -webkit-touch-callout: none;
 }
 
 @utility text-nav {

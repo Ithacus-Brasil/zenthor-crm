@@ -19,7 +19,6 @@ import {
   Paperclip,
   Plus,
   Send,
-  Trash2,
   Video,
   X,
   Zap,
@@ -31,10 +30,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ComposerIconButton } from '@/components/conversations/composer-icon-button';
 import { InventoryGalleryPicker } from '@/components/conversations/inventory-gallery-picker';
+import { useHoldToRecord } from '@/components/conversations/use-hold-to-record';
+import {
+  VoiceLockHint,
+  VoiceRecordingBar,
+  type VoiceBarMode,
+} from '@/components/conversations/voice-recording-bar';
 import { QuickReplyPreview } from '@/components/quick-reply-preview';
 import {
   classifyMediaFile,
-  formatMediaDuration,
   mediaTrayCapacity,
   mediaTrayReducer,
   preferredVoiceMimeType,
@@ -60,6 +64,7 @@ import {
 } from '@/lib/conversations/quick-replies';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/utils';
 
 export type MessageComposerHandle = {
   addFiles: (files: readonly File[]) => void;
@@ -110,6 +115,9 @@ type ReadyVoiceNote = {
   file: File;
   durationS: number;
 };
+
+/** How long the slide-to-cancel trash animation plays. */
+const CANCEL_ANIMATION_MS = 800;
 
 async function ignoreGallerySend() {}
 
@@ -176,6 +184,7 @@ export const MessageComposer = forwardRef<
   const [recording, setRecording] = useState(false);
   const [recordingMs, setRecordingMs] = useState(0);
   const [readyVoice, setReadyVoice] = useState<ReadyVoiceNote | null>(null);
+  const [cancelAnimating, setCancelAnimating] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [quickReplies, setQuickReplies] = useState<QuickReplyRow[]>([]);
   const [quickRepliesLoading, setQuickRepliesLoading] = useState(false);
@@ -201,6 +210,7 @@ export const MessageComposer = forwardRef<
   const mediaBatchControllersRef = useRef(new Map<string, AbortController>());
   const mediaBatchIdsByKindRef = useRef(new Map<MediaSendKind, string>());
   const recordingRef = useRef<ActiveRecording | null>(null);
+  const cancelAnimationTimerRef = useRef<number | null>(null);
   const recordingRequestRef = useRef(0);
   const mountedRef = useRef(false);
   const conversationIdRef = useRef(conversationId);
@@ -472,6 +482,9 @@ export const MessageComposer = forwardRef<
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (cancelAnimationTimerRef.current !== null) {
+        window.clearTimeout(cancelAnimationTimerRef.current);
+      }
     };
   }, []);
 
@@ -731,6 +744,87 @@ export const MessageComposer = forwardRef<
     setRecordingMs(0);
   }
 
+  function playCancelAnimation() {
+    setCancelAnimating(true);
+    if (cancelAnimationTimerRef.current !== null) {
+      window.clearTimeout(cancelAnimationTimerRef.current);
+    }
+    cancelAnimationTimerRef.current = window.setTimeout(() => {
+      cancelAnimationTimerRef.current = null;
+      setCancelAnimating(false);
+    }, CANCEL_ANIMATION_MS);
+  }
+
+  const {
+    gesture,
+    handlers: holdHandlers,
+    isGestureClick,
+  } = useHoldToRecord({
+    disabled: disabled || sendingVoice,
+    onClickStart: () => void startRecording(),
+    onHoldStart: () => void startRecording(),
+    onLock: () => {},
+    onRelease: () => {
+      // Released before the microphone opened (permission prompt, slow
+      // device): there is nothing to send, so drop the pending start.
+      if (!recordingRef.current && !readyVoice) {
+        cancelRecording();
+        return;
+      }
+      sendRecording();
+    },
+    onSlideCancel: () => {
+      cancelRecording();
+      playCancelAnimation();
+    },
+    onTooShort: () => {
+      cancelRecording();
+      showToast(ptBR.conversations.message.holdToRecord);
+    },
+  });
+
+  function handleSendAudioClick() {
+    if (isGestureClick()) return;
+    sendRecording();
+  }
+
+  const hasDraft = value.trim().length > 0 || preloadedAttachments.length > 0;
+  const voiceMode: VoiceBarMode | null = cancelAnimating
+    ? 'cancelling'
+    : gesture
+      ? 'holding'
+      : recording
+        ? 'locked'
+        : readyVoice
+          ? 'ready'
+          : sendingVoice
+            ? 'sending'
+            : null;
+  const actionMode: 'mic' | 'send' | 'send-audio' | 'busy' =
+    voiceMode === 'holding'
+      ? 'mic'
+      : voiceMode === 'locked' || voiceMode === 'ready'
+        ? 'send-audio'
+        : voiceMode
+          ? 'busy'
+          : hasDraft
+            ? 'send'
+            : 'mic';
+  const actionLabel =
+    actionMode === 'send'
+      ? ptBR.conversations.message.send
+      : actionMode === 'mic'
+        ? ptBR.conversations.message.recordAudio
+        : ptBR.conversations.message.sendAudio;
+  const actionDisabled =
+    actionMode === 'send'
+      ? disabled || sendingText
+      : actionMode === 'mic'
+        ? disabled || sendingVoice
+        : actionMode === 'send-audio'
+          ? disabled || (!recording && !readyVoice)
+          : true;
+
   return (
     <div className="relative shrink-0 bg-branco">
       {taskTitle && !taskOptedOut ? (
@@ -929,52 +1023,9 @@ export const MessageComposer = forwardRef<
             {taskActionPending ? 'Concluindo…' : 'Concluir tarefa'}
           </Button>
         </div>
-      ) : recording || sendingVoice || readyVoice ? (
-        <div className="flex min-h-16 items-center gap-3 px-4 py-3">
-          <span
-            aria-hidden="true"
-            className={`size-2.5 shrink-0 rounded-full bg-alerta ${
-              recording ? 'animate-pulse' : ''
-            }`}
-          />
-          <span
-            aria-label="Duração da gravação"
-            className="min-w-10 font-mono text-size-label text-marinho"
-          >
-            {formatMediaDuration(recordingMs / 1000)}
-          </span>
-          {readyVoice ? (
-            <span className="flex-1 text-size-label text-texto2">
-              Limite de 5 min atingido
-            </span>
-          ) : sendingVoice ? (
-            <span className="flex-1 text-size-label text-texto2">
-              Enviando…
-            </span>
-          ) : (
-            <span className="flex-1 text-size-label text-texto2">
-              Gravando áudio
-            </span>
-          )}
-          <Button
-            aria-label={ptBR.conversations.message.cancel}
-            className="size-10 shrink-0 rounded-full p-0"
-            onClick={cancelRecording}
-            iconOnly={Trash2}
-            type="button"
-            variant="ghost"
-          />
-          <Button
-            disabled={disabled || (!recording && !readyVoice)}
-            onClick={sendRecording}
-            type="button"
-          >
-            {ptBR.conversations.message.sendAudio}
-          </Button>
-        </div>
       ) : (
         <form
-          className="flex flex-col gap-2 py-3 pl-3.5 pr-5"
+          className="flex flex-col gap-2 py-3 pl-3.5 pr-3.5 sm:pr-5"
           onSubmit={handleSubmit}
         >
           <input
@@ -1072,155 +1123,194 @@ export const MessageComposer = forwardRef<
             </div>
           ) : null}
           <div className="flex items-end gap-2">
-            <div className="flex h-10 shrink-0 items-center gap-0.5">
-              <ComposerIconButton
-                active={quickReplyPopover.open}
-                aria-expanded={quickReplyPopover.open}
+            {voiceMode ? (
+              <VoiceRecordingBar
                 disabled={disabled}
-                icon={Zap}
-                label={ptBR.conversations.quickReplies.open}
-                onClick={openQuickReplies}
+                gesture={gesture}
+                mode={voiceMode}
+                onCancel={cancelRecording}
+                recordingMs={recordingMs}
               />
-              <ComposerIconButton
-                disabled={disabled || sendingMedia}
-                icon={Paperclip}
-                label={ptBR.conversations.message.attach}
-                onClick={() => fileInputRef.current?.click()}
-              />
-              <InventoryGalleryPicker
-                disabled={disabled}
-                onSend={async (items) => {
-                  const sent = replyTarget
-                    ? await onSendGallery(items, replyTarget)
-                    : await onSendGallery(items);
-                  if (sent !== false && replyTarget) {
-                    onClearReply?.(replyTarget.id);
-                  }
-                }}
-                onOpenChange={(open) => {
-                  setGalleryOpen(open);
-                  if (open) closeQuickReplies();
-                }}
-                onToast={showToast}
-                open={galleryOpen}
-              />
-            </div>
-            <textarea
-              aria-label={ptBR.conversations.message.placeholder}
-              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-3xl border-0 bg-fundo px-3.5 py-2.5 text-body text-marinho outline-none transition-shadow placeholder:text-texto2 focus:shadow-focus-input disabled:cursor-not-allowed disabled:text-texto2"
-              data-slot="textarea"
-              disabled={disabled || sendingText}
-              onChange={(event) => {
-                const nextValue = event.target.value;
-                setValue(nextValue);
-                updateSlashToken(
-                  nextValue,
-                  event.target.selectionStart ?? nextValue.length,
-                );
-                resizeTextarea(event.target);
-              }}
-              onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  (event.nativeEvent.isComposing || event.keyCode === 229)
-                ) {
-                  return;
-                }
-                if (
-                  quickReplyPopover.open &&
-                  event.key === 'Enter' &&
-                  event.shiftKey
-                ) {
-                  closeQuickReplies();
-                  return;
-                }
-                if (quickReplyPopover.open) {
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    dispatchQuickReplyPopover({
-                      type: 'move',
-                      delta: event.key === 'ArrowDown' ? 1 : -1,
-                      count: matchingQuickReplies.length,
-                    });
-                    return;
-                  }
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closeQuickReplies();
-                    return;
-                  }
-                  if (event.key === 'Enter' || event.key === 'Tab') {
-                    const reply =
-                      matchingQuickReplies[quickReplyPopover.highlightedIndex];
-                    if (reply) {
-                      event.preventDefault();
-                      selectQuickReply(reply);
-                    } else if (event.key === 'Enter') {
-                      event.preventDefault();
-                    } else {
-                      closeQuickReplies();
+            ) : (
+              <div className="flex min-w-0 flex-1 items-end rounded-3xl bg-fundo px-1 transition-shadow focus-within:shadow-focus-input">
+                <div className="flex h-10 shrink-0 items-center">
+                  <ComposerIconButton
+                    active={quickReplyPopover.open}
+                    aria-expanded={quickReplyPopover.open}
+                    className="hover:bg-branco"
+                    disabled={disabled}
+                    icon={Zap}
+                    label={ptBR.conversations.quickReplies.open}
+                    onClick={openQuickReplies}
+                  />
+                </div>
+                <textarea
+                  aria-label={ptBR.conversations.message.placeholder}
+                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-2.5 text-body text-marinho outline-none placeholder:text-texto2 disabled:cursor-not-allowed disabled:text-texto2"
+                  data-slot="textarea"
+                  disabled={disabled || sendingText}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    setValue(nextValue);
+                    updateSlashToken(
+                      nextValue,
+                      event.target.selectionStart ?? nextValue.length,
+                    );
+                    resizeTextarea(event.target);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      (event.nativeEvent.isComposing || event.keyCode === 229)
+                    ) {
+                      return;
                     }
-                    return;
+                    if (
+                      quickReplyPopover.open &&
+                      event.key === 'Enter' &&
+                      event.shiftKey
+                    ) {
+                      closeQuickReplies();
+                      return;
+                    }
+                    if (quickReplyPopover.open) {
+                      if (
+                        event.key === 'ArrowDown' ||
+                        event.key === 'ArrowUp'
+                      ) {
+                        event.preventDefault();
+                        dispatchQuickReplyPopover({
+                          type: 'move',
+                          delta: event.key === 'ArrowDown' ? 1 : -1,
+                          count: matchingQuickReplies.length,
+                        });
+                        return;
+                      }
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closeQuickReplies();
+                        return;
+                      }
+                      if (event.key === 'Enter' || event.key === 'Tab') {
+                        const reply =
+                          matchingQuickReplies[
+                            quickReplyPopover.highlightedIndex
+                          ];
+                        if (reply) {
+                          event.preventDefault();
+                          selectQuickReply(reply);
+                        } else if (event.key === 'Enter') {
+                          event.preventDefault();
+                        } else {
+                          closeQuickReplies();
+                        }
+                        return;
+                      }
+                    }
+                    if (event.key === 'Escape' && replyTarget) {
+                      event.preventDefault();
+                      onClearReply?.(replyTarget.id);
+                      return;
+                    }
+                    if (
+                      event.key === 'Enter' &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing &&
+                      event.keyCode !== 229
+                    ) {
+                      event.preventDefault();
+                      void submitMessage();
+                    }
+                  }}
+                  onSelect={(event) =>
+                    updateSlashToken(
+                      value,
+                      event.currentTarget.selectionStart ?? value.length,
+                    )
                   }
-                }
-                if (event.key === 'Escape' && replyTarget) {
-                  event.preventDefault();
-                  onClearReply?.(replyTarget.id);
-                  return;
-                }
-                if (
-                  event.key === 'Enter' &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing &&
-                  event.keyCode !== 229
-                ) {
-                  event.preventDefault();
-                  void submitMessage();
-                }
-              }}
-              onSelect={(event) =>
-                updateSlashToken(
-                  value,
-                  event.currentTarget.selectionStart ?? value.length,
-                )
-              }
-              onPaste={(event) => {
-                const itemFiles = Array.from(event.clipboardData.items)
-                  .filter((item) => item.kind === 'file')
-                  .map((item) => item.getAsFile())
-                  .filter((file): file is File => file !== null);
-                const files =
-                  itemFiles.length > 0
-                    ? itemFiles
-                    : Array.from(event.clipboardData.files);
-                if (files.length > 0) {
-                  event.preventDefault();
-                  addFiles(files);
-                }
-              }}
-              placeholder={ptBR.conversations.message.placeholder}
-              ref={textareaRef}
-              rows={1}
-              value={value}
-            />
-            <div className="flex h-10 shrink-0 items-center">
-              <ComposerIconButton
-                disabled={disabled || sendingVoice}
-                icon={Mic}
-                label={ptBR.conversations.message.recordAudio}
-                onClick={() => void startRecording()}
-              />
+                  onPaste={(event) => {
+                    const itemFiles = Array.from(event.clipboardData.items)
+                      .filter((item) => item.kind === 'file')
+                      .map((item) => item.getAsFile())
+                      .filter((file): file is File => file !== null);
+                    const files =
+                      itemFiles.length > 0
+                        ? itemFiles
+                        : Array.from(event.clipboardData.files);
+                    if (files.length > 0) {
+                      event.preventDefault();
+                      addFiles(files);
+                    }
+                  }}
+                  placeholder={ptBR.conversations.message.placeholder}
+                  ref={textareaRef}
+                  rows={1}
+                  value={value}
+                />
+                <div className="flex h-10 shrink-0 items-center gap-0.5">
+                  <ComposerIconButton
+                    className="hover:bg-branco"
+                    disabled={disabled || sendingMedia}
+                    icon={Paperclip}
+                    label={ptBR.conversations.message.attach}
+                    onClick={() => fileInputRef.current?.click()}
+                  />
+                  {/* On a phone the gallery steps aside while typing, like
+                      WhatsApp's camera icon, so the text keeps its width. */}
+                  <span className={cn('contents', hasDraft && 'max-sm:hidden')}>
+                    <InventoryGalleryPicker
+                      disabled={disabled}
+                      onSend={async (items) => {
+                        const sent = replyTarget
+                          ? await onSendGallery(items, replyTarget)
+                          : await onSendGallery(items);
+                        if (sent !== false && replyTarget) {
+                          onClearReply?.(replyTarget.id);
+                        }
+                      }}
+                      onOpenChange={(open) => {
+                        setGalleryOpen(open);
+                        if (open) closeQuickReplies();
+                      }}
+                      onToast={showToast}
+                      open={galleryOpen}
+                    />
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="relative flex shrink-0">
+              {gesture ? <VoiceLockHint gesture={gesture} /> : null}
+              <Tooltip content={actionLabel}>
+                <Button
+                  aria-label={actionLabel}
+                  className={cn(
+                    'relative z-10 size-10 shrink-0 touch-none select-none rounded-full p-0 touch-callout-none pointer-coarse:size-11',
+                    !gesture && 'transition-transform',
+                  )}
+                  disabled={actionDisabled}
+                  style={
+                    gesture
+                      ? {
+                          transform: `translate(${gesture.dx}px, ${gesture.dy}px) scale(1.6)`,
+                        }
+                      : undefined
+                  }
+                  type={actionMode === 'send' ? 'submit' : 'button'}
+                  {...(actionMode === 'mic'
+                    ? holdHandlers
+                    : actionMode === 'send-audio'
+                      ? { onClick: handleSendAudioClick }
+                      : {})}
+                >
+                  {actionMode === 'send' || actionMode === 'send-audio' ? (
+                    <Send aria-hidden="true" size={18} />
+                  ) : (
+                    <Mic aria-hidden="true" size={20} />
+                  )}
+                </Button>
+              </Tooltip>
             </div>
-            <Tooltip content={ptBR.conversations.message.send}>
-              <Button
-                aria-label={ptBR.conversations.message.send}
-                className="size-10 shrink-0 rounded-full p-0"
-                disabled={disabled || sendingText}
-                type="submit"
-              >
-                <Send aria-hidden="true" size={18} />
-              </Button>
-            </Tooltip>
           </div>
         </form>
       )}
