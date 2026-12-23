@@ -1123,6 +1123,7 @@ export function PipelineBoard({
       {dialog?.type === 'schedule' ? (
         <VisitDialog
           canReassign={visitDialogData.canReassign}
+          canScheduleUnassigned={visitDialogData.canScheduleUnassigned}
           contact={{
             id: dialog.contact.id,
             name: dialog.contact.name,

@@ -47,6 +47,7 @@ const contact: VisitContactOption = {
 
 const data: VisitDialogData = {
   canReassign: true,
+  canScheduleUnassigned: true,
   currentUserId: 'seller-1',
   holidays: [],
   hours: [],

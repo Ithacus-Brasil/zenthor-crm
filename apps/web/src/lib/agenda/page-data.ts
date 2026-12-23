@@ -62,6 +62,7 @@ export type AgendaProfileOption = {
 
 export type AgendaPageData = {
   canReassign: boolean;
+  canScheduleUnassigned: boolean;
   currentUserId: string;
   holidays: AgendaHoliday[];
   hours: OpeningHours;
@@ -152,6 +153,9 @@ export async function loadVisitDialogData(
 
   return {
     canReassign: permissions.includes('contacts.reassign'),
+    canScheduleUnassigned:
+      permissions.includes('contacts.claim') ||
+      permissions.includes('contacts.reassign'),
     currentUserId,
     holidays,
     hours,
@@ -352,6 +356,9 @@ export async function loadAgendaPageData(
 
   return {
     canReassign: permissions.includes('contacts.reassign'),
+    canScheduleUnassigned:
+      permissions.includes('contacts.claim') ||
+      permissions.includes('contacts.reassign'),
     currentUserId,
     holidays,
     hours,

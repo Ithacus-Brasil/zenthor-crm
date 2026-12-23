@@ -300,6 +300,7 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
       {visitDialog ? (
         <VisitDialog
           canReassign={data.canReassign}
+          canScheduleUnassigned={data.canScheduleUnassigned}
           currentUserId={data.currentUserId}
           holidays={data.holidays}
           hours={data.hours}

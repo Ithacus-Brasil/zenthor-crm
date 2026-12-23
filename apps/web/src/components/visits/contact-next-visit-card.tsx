@@ -192,6 +192,7 @@ export function ContactNextVisitCard({
       {dialogOpen ? (
         <VisitDialog
           canReassign={data.canReassign}
+          canScheduleUnassigned={data.canScheduleUnassigned}
           contact={contact}
           currentUserId={data.currentUserId}
           holidays={data.holidays}

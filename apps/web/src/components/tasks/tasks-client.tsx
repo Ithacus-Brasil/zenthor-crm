@@ -1432,6 +1432,7 @@ export function TasksClient({ data }: { data: TaskPageData }) {
       {visitDialog ? (
         <VisitDialog
           canReassign={data.visitDialogData.canReassign}
+          canScheduleUnassigned={data.visitDialogData.canScheduleUnassigned}
           currentUserId={data.visitDialogData.currentUserId}
           holidays={data.visitDialogData.holidays}
           hours={data.visitDialogData.hours}

@@ -46,6 +46,7 @@ const durationOptions = [30, 45, 60, 90, 120] as const;
 
 type VisitDialogProps = {
   canReassign: boolean;
+  canScheduleUnassigned: boolean;
   contact?: VisitContactOption;
   currentUserId: string;
   holidays: AgendaHoliday[];
@@ -127,6 +128,7 @@ function defaultSellerSelection({
 
 export function VisitDialog({
   canReassign,
+  canScheduleUnassigned = false,
   contact,
   currentUserId,
   holidays,
@@ -356,6 +358,7 @@ export function VisitDialog({
       >
         {fixedContact && selectedContact ? null : (
           <ContactSearchCombobox
+            allowUnassigned={canScheduleUnassigned}
             contact={selectedContact}
             id="visit-contact"
             label="Contato *"
