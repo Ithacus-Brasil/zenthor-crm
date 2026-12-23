@@ -1660,6 +1660,8 @@ export async function runAgentTurn({
     error === null &&
     handoff === null &&
     !visitReplyActive &&
+    !firstReplyNameCase &&
+    !askNameFirst &&
     cityWasSetOutsideVisitCities &&
     finalState !== null
   ) {
@@ -1676,7 +1678,11 @@ export async function runAgentTurn({
       finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
         normalizeSearchText(sentence).includes('todo o estado de goias'),
       ).messages;
-      finalMessages.unshift(deliveryMessage);
+      if (/seja bem-vindo/iu.test(finalMessages[0] ?? '')) {
+        finalMessages.splice(1, 0, deliveryMessage);
+      } else {
+        finalMessages.unshift(deliveryMessage);
+      }
     }
     const stateForCityReply = {
       ...finalState,

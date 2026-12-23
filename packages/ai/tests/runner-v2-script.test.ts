@@ -897,6 +897,42 @@ describe('v2 approved script', () => {
     expect(env.sendProductPhotos).not.toHaveBeenCalled();
   });
 
+  it('keeps the welcome and name question as the only first reply for an unnamed out-of-area customer', async () => {
+    const contact = makeContact();
+    const env = makeEnvironment([PRODUCT], makeContact({ city: 'Anápolis' }));
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi.'], { city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [inbound('Oi, sou de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([welcome(), 'Qual o seu nome?']);
+  });
+
+  it('places the other-city delivery sentence after the welcome for a named first message', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Ana, tudo bem?'], { name: 'Ana', city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [inbound('Oi, sou a Ana de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages.slice(0, 2)).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+    ]);
+  });
+
   it('sends a financing-triggered lineup without appending a duplicate preference question', async () => {
     const updatedContact = makeContact({ name: 'Rafael' });
     const env = makeEnvironment([PRODUCT], updatedContact);
