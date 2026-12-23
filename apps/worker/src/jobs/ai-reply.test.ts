@@ -466,8 +466,9 @@ describe('ai.reply job handler', () => {
       { conversationId: 'conversation-1', messageId: 'message-1' },
       'Skipping AI reply job for deleted trigger message',
     );
-    expect(poolQuery.mock.calls.some(([query]) => query.includes('enqueue_job')))
-      .toBe(false);
+    expect(
+      poolQuery.mock.calls.some(([query]) => query.includes('enqueue_job')),
+    ).toBe(false);
     expect(provider.chat).not.toHaveBeenCalled();
     expect(clientQuery.mock.calls.map(([query]) => query)).toEqual([
       expect.stringContaining('pg_try_advisory_lock'),

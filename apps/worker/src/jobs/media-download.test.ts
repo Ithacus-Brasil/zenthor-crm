@@ -190,9 +190,7 @@ describe('handleMediaDownload', () => {
       );
     }
 
-    expect(requests).toEqual([
-      `POST /storage/v1/object/media/${objectPath}`,
-    ]);
+    expect(requests).toEqual([`POST /storage/v1/object/media/${objectPath}`]);
     expect(query).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining('where id = $1 and deleted_at is null'),
