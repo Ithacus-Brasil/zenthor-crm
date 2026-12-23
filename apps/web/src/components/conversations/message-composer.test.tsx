@@ -1296,11 +1296,7 @@ describe('MessageComposer actions menu', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      'Foto ou arquivo',
-      'Arquivos salvos',
-      'Respostas rápidas',
-    ]);
+    ).toEqual(['Foto ou arquivo', 'Arquivos salvos', 'Respostas rápidas']);
 
     fireEvent.click(
       within(menu).getByRole('menuitem', { name: 'Respostas rápidas' }),
