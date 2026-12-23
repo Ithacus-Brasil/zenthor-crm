@@ -1614,6 +1614,7 @@ export type Database = {
           key: string;
           label_pt: string;
           position: number;
+          requires: string[];
         };
         ComputedFields: never;
         Insert: {
@@ -1623,6 +1624,7 @@ export type Database = {
           key: string;
           label_pt: string;
           position?: number;
+          requires?: string[];
         };
         Update: {
           area?: string;
@@ -1631,6 +1633,7 @@ export type Database = {
           key?: string;
           label_pt?: string;
           position?: number;
+          requires?: string[];
         };
         Relationships: [];
       };

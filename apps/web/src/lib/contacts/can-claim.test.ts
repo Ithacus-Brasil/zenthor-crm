@@ -11,6 +11,12 @@ describe('canClaimContact', () => {
     expect(canClaimContact(['contacts.claim'], unassignedContact)).toBe(true);
   });
 
+  it('allows a user with contacts.reassign to claim an unassigned contact', () => {
+    expect(canClaimContact(['contacts.reassign'], unassignedContact)).toBe(
+      true,
+    );
+  });
+
   it('does not grant claim access based on a built-in role', () => {
     expect(canClaimContact([], unassignedContact)).toBe(false);
   });

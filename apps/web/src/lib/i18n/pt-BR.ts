@@ -1193,6 +1193,7 @@ export const ptBR = {
       create: 'Criar usuário',
       creating: 'Criando...',
       createError: 'Não foi possível criar o usuário.',
+      profileNotFound: 'Perfil não encontrado.',
       duplicateEmail: 'Já existe um usuário com este e-mail.',
       roleError: 'Não foi possível alterar o perfil.',
       activeError: 'Não foi possível atualizar o status do usuário.',
@@ -1250,6 +1251,7 @@ export const ptBR = {
       roleInUse: 'Há usuários com este perfil.',
       permissionSaveError: 'Não foi possível atualizar a permissão.',
       permissionSaved: 'Permissão atualizada.',
+      includes: 'Inclui',
       created: 'Perfil criado.',
       renamed: 'Perfil renomeado.',
       deleted: 'Perfil excluído.',
@@ -2454,6 +2456,8 @@ export const ptBR = {
       export: 'Não foi possível exportar os contatos.',
       assignedElsewhere:
         'Este contato já foi assumido por outra pessoa. Recarregue a página.',
+      claimPermission:
+        'Você não tem permissão para assumir contatos sem responsável.',
       exportPermission: 'Você não tem permissão para exportar contatos.',
     },
     activity: {

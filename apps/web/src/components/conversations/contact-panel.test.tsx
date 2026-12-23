@@ -509,6 +509,14 @@ describe('ContactPanel', () => {
     });
   });
 
+  it('hides the claim control when the user lacks claim permission', () => {
+    renderPanel({ canReassign: false, canClaim: false });
+
+    expect(
+      screen.queryByRole('button', { name: 'Assumir contato' }),
+    ).toBeNull();
+  });
+
   it('updates model interest and refreshes the conversation workspace', async () => {
     updateModel.mockResolvedValue({ ok: true });
     const onContactUpdated = renderPanel();

@@ -1655,9 +1655,37 @@ select lives_ok(
 );
 
 select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where id = '00000000-0000-4000-8000-000000008528'
+  ),
+  '00000000-0000-0000-0000-000000008504'::uuid,
+  'sales handoff assigns the alert contact to the active seller'
+);
+
+select is(
   public.process_handoff_alerts(pg_catalog.now()),
   1,
   'due response alert is processed'
+);
+
+select results_eq(
+  $$
+    select notification.user_id
+    from public.notifications as notification
+    where notification.contact_id = '00000000-0000-4000-8000-000000008528'
+      and notification.type = 'handoff_no_reply'
+      and notification.body = 'Lead da IA sem resposta há 10 min'
+    order by notification.user_id
+  $$,
+  $$
+    values
+      ('00000000-0000-0000-0000-000000008501'::uuid),
+      ('00000000-0000-0000-0000-000000008502'::uuid),
+      ('00000000-0000-0000-0000-000000008504'::uuid)
+  $$,
+  'no-reply alert reaches the active assignee and contacts.reassign profiles'
 );
 
 select is(
@@ -1666,10 +1694,10 @@ select is(
     from public.notifications as notification
     where notification.contact_id = '00000000-0000-4000-8000-000000008528'
       and notification.type = 'handoff_no_reply'
-      and notification.body = 'Lead da IA sem resposta há 10 min'
+      and notification.user_id = '00000000-0000-0000-0000-000000008503'
   ),
-  3,
-  'no-reply alert notifies the seller and active managers/admins once each'
+  0,
+  'no-reply alert excludes profiles that are neither assignee nor contacts.reassign holders'
 );
 
 select is(

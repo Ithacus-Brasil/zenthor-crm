@@ -26,7 +26,7 @@ export default async function ProfilesSettingsPage() {
     supabase.from('roles').select('key, name_pt, is_system'),
     supabase
       .from('permissions')
-      .select('key, area, label_pt, description_pt, position')
+      .select('key, area, label_pt, description_pt, position, requires')
       .order('position')
       .order('key'),
     supabase.from('role_permissions').select('role_key, permission_key'),

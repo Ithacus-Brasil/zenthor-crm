@@ -1,6 +1,6 @@
 begin;
 
-select plan(35);
+select plan(38);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -31,9 +31,46 @@ values
   (
     '00000000-0000-0000-0000-000000000005',
     'invalid-role@example.test',
-    '{"role":"not-a-role"}',
+    '{}',
     '{"full_name":"Invalid Role"}'
   );
+
+select throws_ok(
+  $$
+    insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+    values (
+      '00000000-0000-0000-0000-000000000007',
+      'unknown-user-role@example.test',
+      '{"role":"not-a-role"}',
+      '{"full_name":"Unknown Role"}'
+    )
+  $$,
+  '22023',
+  'Unknown role key',
+  'auth trigger rejects an unknown app metadata role'
+);
+
+select lives_ok(
+  $$
+    insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+    values (
+      '00000000-0000-0000-0000-000000000008',
+      'user-metadata-role@example.test',
+      '{}',
+      '{"role_key":"admin","full_name":"User Metadata Role"}'
+    )
+  $$,
+  'auth trigger ignores a role key from user metadata'
+);
+select is(
+  (
+    select role_key
+    from public.profiles
+    where id = '00000000-0000-0000-0000-000000000008'
+  ),
+  'seller',
+  'a user metadata role key cannot grant a privileged profile'
+);
 
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values (
@@ -262,7 +299,7 @@ select is(
 select is(
   (select role_key from public.profiles where id = '00000000-0000-0000-0000-000000000005'),
   'seller',
-  'auth trigger falls back for an invalid role'
+  'auth trigger falls back when no role key was given'
 );
 select is(public.current_role_key(), 'manager', 'current role reflects the active profile');
 

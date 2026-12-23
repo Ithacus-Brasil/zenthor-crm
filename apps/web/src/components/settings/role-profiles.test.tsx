@@ -46,6 +46,23 @@ const permissions: ProfilePermission[] = [
     label_pt: 'Ver todos os contatos',
     description_pt: 'Vê contatos de todos os vendedores.',
     position: 1,
+    requires: [],
+  },
+  {
+    key: 'inventory.edit',
+    area: 'inventory',
+    label_pt: 'Editar estoque',
+    description_pt: 'Edita informações e estoque.',
+    position: 1,
+    requires: [],
+  },
+  {
+    key: 'prices.edit',
+    area: 'inventory',
+    label_pt: 'Editar preços',
+    description_pt: 'Edita preços de produtos.',
+    position: 2,
+    requires: ['inventory.edit'],
   },
   {
     key: 'system.manage',
@@ -53,6 +70,7 @@ const permissions: ProfilePermission[] = [
     label_pt: 'Gerenciar sistema',
     description_pt: 'Acessa os dados do sistema.',
     position: 2,
+    requires: [],
   },
 ];
 
@@ -117,6 +135,36 @@ describe('RoleProfiles', () => {
     );
   });
 
+  it('shows the included permission and refreshes grants after a toggle', async () => {
+    const user = userEvent.setup();
+    mocks.setRolePermissionAction.mockResolvedValueOnce({
+      ok: true,
+      rolePermissions: [
+        { role_key: 'seller', permission_key: 'prices.edit' },
+        { role_key: 'seller', permission_key: 'inventory.edit' },
+      ],
+    });
+    renderRoleProfiles();
+
+    await user.click(screen.getByRole('button', { name: 'Vendedor' }));
+    expect(screen.getByText('Inclui: Editar estoque')).not.toBeNull();
+
+    await user.click(screen.getByRole('switch', { name: 'Editar preços' }));
+
+    await waitFor(() => {
+      expect(
+        screen
+          .getByRole('switch', { name: 'Editar preços' })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+      expect(
+        screen
+          .getByRole('switch', { name: 'Editar estoque' })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+  });
+
   it('disables deletion and exposes the in-use tooltip', async () => {
     const user = userEvent.setup();
     renderRoleProfiles();
@@ -143,6 +191,7 @@ describe('RoleProfiles', () => {
         label_pt: 'Permissão futura',
         description_pt: 'Uma permissão de uma área ainda desconhecida.',
         position: 1,
+        requires: [],
       },
     ]);
 
