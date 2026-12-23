@@ -831,7 +831,7 @@ export function DashboardPanel({
 
       <section
         aria-label={ptBR.dashboard.kpis.sectionLabel}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3"
       >
         <KpiCard
           className="min-h-dashboard-kpi-card"
