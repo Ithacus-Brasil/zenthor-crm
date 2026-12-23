@@ -69,6 +69,14 @@ create table public.message_deleted_contents (
 
 alter table public.message_deleted_contents enable row level security;
 
+create index messages_media_path_idx
+on public.messages (media_path)
+where media_path is not null;
+
+create index message_deleted_contents_media_path_idx
+on public.message_deleted_contents (media_path)
+where media_path is not null;
+
 create or replace function public.purge_deleted_message_media()
 returns trigger
 language plpgsql
