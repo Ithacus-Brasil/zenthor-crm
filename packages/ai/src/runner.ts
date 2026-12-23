@@ -1661,7 +1661,6 @@ export async function runAgentTurn({
     handoff === null &&
     !visitReplyActive &&
     !firstReplyNameCase &&
-    !askNameFirst &&
     cityWasSetOutsideVisitCities &&
     finalState !== null
   ) {

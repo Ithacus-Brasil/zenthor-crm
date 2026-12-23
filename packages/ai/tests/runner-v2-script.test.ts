@@ -933,6 +933,29 @@ describe('v2 approved script', () => {
     ]);
   });
 
+  it('includes the other-city delivery when a first-turn slot update saves the name', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response([], { name: 'Ana', city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact(),
+      env,
+      history: [inbound('Oi, sou Ana, de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.contact).toMatchObject({ name: 'Ana', city: 'Anápolis' });
+    expect(result.messages).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Posso te mandar os nossos modelos?',
+    ]);
+    expect(result.messages).not.toContain('Qual o seu nome?');
+  });
+
   it('sends a financing-triggered lineup without appending a duplicate preference question', async () => {
     const updatedContact = makeContact({ name: 'Rafael' });
     const env = makeEnvironment([PRODUCT], updatedContact);
