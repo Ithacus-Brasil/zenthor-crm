@@ -275,6 +275,7 @@ async function hasRecentPendingMedia(
        where inbound.conversation_id = $1
          and inbound.direction = 'in'
          and not inbound.imported
+         and inbound.deleted_at is null
          and inbound.type in ('image', 'audio')
          and inbound.media_status = 'pending'
          and inbound.created_at >= pg_catalog.now() - interval '90 seconds'

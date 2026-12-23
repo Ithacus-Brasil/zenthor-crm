@@ -100,7 +100,10 @@ function mockedTurnResult(): TurnResult {
   } as unknown as TurnResult;
 }
 
-async function runReplyWithNewerInbound(newerInbound: boolean): Promise<{
+async function runReplyWithNewerInbound(
+  newerInbound: boolean,
+  deletedPendingMedia = false,
+): Promise<{
   poolQuery: ReturnType<typeof vi.fn>;
   transactionClientQuery: ReturnType<typeof vi.fn>;
 }> {
@@ -157,7 +160,15 @@ async function runReplyWithNewerInbound(newerInbound: boolean): Promise<{
       return { rows: [{ has_newer: false }] };
     }
     if (text.includes('as pending')) {
-      return { rows: [{ pending: false }] };
+      return {
+        rows: [
+          {
+            pending:
+              deletedPendingMedia &&
+              !text.includes('inbound.deleted_at is null'),
+          },
+        ],
+      };
     }
     if (text.includes('contact.is_demo')) {
       return { rows: [guardRow] };
@@ -532,6 +543,24 @@ describe('ai.reply job handler', () => {
         query.includes('update public.ai_turns set error'),
       ),
     ).toBe(false);
+  });
+
+  it('does not delay a reply for revoked pending media', async () => {
+    const { poolQuery, transactionClientQuery } =
+      await runReplyWithNewerInbound(false, true);
+    const pendingCheck = poolQuery.mock.calls.find(([query]) =>
+      query.includes('as pending'),
+    );
+
+    expect(pendingCheck?.[0]).toContain('inbound.deleted_at is null');
+    expect(
+      poolQuery.mock.calls.some(([query]) => query.includes('enqueue_job')),
+    ).toBe(false);
+    expect(
+      transactionClientQuery.mock.calls.some(([query]) =>
+        query.includes('insert into public.messages'),
+      ),
+    ).toBe(true);
   });
 
   it('loads the demo flag and skips the AI provider for demo contacts', async () => {
