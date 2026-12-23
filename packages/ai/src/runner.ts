@@ -1741,6 +1741,19 @@ export async function runAgentTurn({
     if (questionToKeep !== null) {
       finalMessages.push(questionToKeep);
     }
+    if (finalMessages.length > 3) {
+      const firstMessage = finalMessages[0] ?? '';
+      const welcomeMessage = /seja bem-vindo/iu.test(firstMessage)
+        ? filterMessagesBySentence([firstMessage], (sentence) =>
+            normalizeSearchText(sentence).includes('todo o estado de goias'),
+          ).messages[0]
+        : undefined;
+      finalMessages = [
+        ...(welcomeMessage === undefined ? [] : [welcomeMessage]),
+        deliveryMessage,
+        ...(questionToKeep === null ? [] : [questionToKeep]),
+      ];
+    }
   }
 
   if (

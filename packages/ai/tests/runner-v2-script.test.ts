@@ -968,6 +968,30 @@ describe('v2 approved script', () => {
     expect(result.messages).not.toContain('Qual o seu nome?');
   });
 
+  it('keeps first-turn other-city replies to the welcome, delivery, and one question', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [welcome(), 'Prazer, Ana!', 'Posso te mandar os nossos modelos?'],
+        { name: 'Ana', city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact(),
+      env,
+      history: [inbound('Oi, sou Ana, de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Posso te mandar os nossos modelos?',
+    ]);
+  });
+
   it('sends a financing-triggered lineup without appending a duplicate preference question', async () => {
     const updatedContact = makeContact({ name: 'Rafael' });
     const env = makeEnvironment([PRODUCT], updatedContact);
