@@ -25,6 +25,9 @@ $$;
 insert into public.roles (key, name_pt, is_system)
 values ('contact_import_custom', 'Perfil Personalizado de Importação', false);
 
+insert into public.role_permissions (role_key, permission_key)
+values ('contact_import_custom', 'contacts.import');
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -265,6 +268,43 @@ select ok(
     '42501'
   ),
   'manager cannot import contacts'
+);
+reset role;
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000015004","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  public.import_contacts(
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'row', 23,
+        'phone', '+5511990000099',
+        'seller', 'Vendedor Ágil'
+      )
+    )
+  ),
+  pg_catalog.jsonb_build_object(
+    'created',
+    0,
+    'updated',
+    0,
+    'errors',
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'row',
+        23,
+        'field',
+        'seller',
+        'message',
+        'Sem permissão para atribuir vendedor.'
+      )
+    )
+  ),
+  'an importer without contacts.reassign gets a seller row error'
 );
 reset role;
 

@@ -435,3 +435,64 @@ $$;
 
 comment on function public.system_status() is
   'Security-definer status RPC; whatsapp.manage or system.manage is checked before reading worker jobs.';
+
+do $migration$
+declare
+  function_definition text;
+  old_section text := $old$
+        elsif v_seller_matches > 1 then
+          v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object(
+              'row', v_row,
+              'field', 'seller',
+              'message', 'Vendedor ambíguo.'
+            )
+          );
+          v_seller_id := null;
+        end if;
+      end if;
+
+      if v_source is not null then
+$old$;
+  new_section text := $new$
+        elsif v_seller_matches > 1 then
+          v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+            pg_catalog.jsonb_build_object(
+              'row', v_row,
+              'field', 'seller',
+              'message', 'Vendedor ambíguo.'
+            )
+          );
+          v_seller_id := null;
+        end if;
+      end if;
+
+      if v_seller_id is not null
+        and v_seller_id is distinct from auth.uid()
+        and not public.has_permission('contacts.reassign')
+      then
+        v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'row', v_row,
+            'field', 'seller',
+            'message', 'Sem permissão para atribuir vendedor.'
+          )
+        );
+        v_errors := v_errors || v_row_errors;
+        continue;
+      end if;
+
+      if v_source is not null then
+$new$;
+begin
+  function_definition := pg_catalog.pg_get_functiondef(
+    'public.import_contacts(jsonb)'::regprocedure
+  );
+
+  if pg_catalog.strpos(function_definition, old_section) = 0 then
+    raise exception 'Could not patch the seller authorization section in import_contacts';
+  end if;
+
+  execute pg_catalog.replace(function_definition, old_section, new_section);
+end;
+$migration$;
