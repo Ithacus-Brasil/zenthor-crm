@@ -874,8 +874,7 @@ export async function runAgentTurn({
           agentVersion === 'v2' &&
           ((turnStartState?.lineupShown ?? false) ||
             lineupSentThisTurn(recordedToolCalls)),
-        lineupRequested:
-          agentVersion === 'v2' && lineupRequestedThisTurn,
+        lineupRequested: agentVersion === 'v2' && lineupRequestedThisTurn,
       },
     );
     recordedToolCalls.push({
@@ -948,8 +947,7 @@ export async function runAgentTurn({
               agentVersion === 'v2' &&
               ((turnStartState?.lineupShown ?? false) ||
                 lineupSentThisTurn(recordedToolCalls)),
-            lineupRequested:
-              agentVersion === 'v2' && lineupRequestedThisTurn,
+            lineupRequested: agentVersion === 'v2' && lineupRequestedThisTurn,
           },
         );
         recordedToolCalls.push({
@@ -1571,9 +1569,8 @@ export async function runAgentTurn({
     !isDisqualifyingReason(handoff?.reason) &&
     noPhotoLineupThisTurn(recordedToolCalls)
   ) {
-    finalMessages = filterMessagesBySentence(
-      finalMessages,
-      (sentence) => lineupCountSentencePattern.test(sentence.trim()),
+    finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
+      lineupCountSentencePattern.test(sentence.trim()),
     ).messages;
     const models = offerableInventory(inventory);
     if (models.length > 0) {
@@ -1740,8 +1737,7 @@ export async function runAgentTurn({
           : {
               ...finalState,
               lineupShown:
-                finalState.lineupShown ||
-                lineupSentThisTurn(recordedToolCalls),
+                finalState.lineupShown || lineupSentThisTurn(recordedToolCalls),
               modelsShown: [
                 ...new Set([
                   ...finalState.modelsShown,
@@ -1810,9 +1806,7 @@ export async function runAgentTurn({
     finalMessages = filterMessagesBySentence(
       finalMessages,
       (sentence) =>
-        !/^trabalhamos atualmente com \d+ modelos?\.?$/iu.test(
-          sentence.trim(),
-        ),
+        /^trabalhamos atualmente com \d+ modelos?\.?$/iu.test(sentence.trim()),
     ).messages;
   }
 

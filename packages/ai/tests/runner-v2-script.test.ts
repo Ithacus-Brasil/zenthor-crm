@@ -421,8 +421,9 @@ describe('v2 approved script', () => {
 
     const result = await run;
 
-    expect(result.toolCalls.filter(({ name }) => name === 'send_lineup'))
-      .toHaveLength(1);
+    expect(
+      result.toolCalls.filter(({ name }) => name === 'send_lineup'),
+    ).toHaveLength(1);
     expect(result.toolCalls).toContainEqual(
       expect.objectContaining({
         name: 'send_lineup',
@@ -469,10 +470,7 @@ describe('v2 approved script', () => {
     const provider = new ScriptedLlmProvider([
       chatResult(null, [toolCall('send_lineup', {})]),
       v2Response(
-        [
-          'Trabalhamos atualmente com 3 modelos.',
-          'Qual você prefere?',
-        ],
+        ['Trabalhamos atualmente com 3 modelos.', 'Qual você prefere?'],
         { city: 'Anápolis' },
       ),
     ]);
@@ -485,10 +483,7 @@ describe('v2 approved script', () => {
           'Consegue me mandar um catálogo com os valores?',
           '2026-12-15T14:25:32.000Z',
         ),
-        outboundAi(
-          welcome(),
-          '2026-12-15T14:25:35.000Z',
-        ),
+        outboundAi(welcome(), '2026-12-15T14:25:35.000Z'),
         outboundAi('Qual o seu nome?', '2026-12-15T14:25:35.000Z'),
         inbound('Sou de Anápolis', '2026-12-15T14:25:45.000Z'),
         outboundAi(
@@ -520,8 +515,9 @@ describe('v2 approved script', () => {
     const result = await run;
     const reply = result.messages.join(' ');
 
-    expect(result.toolCalls.filter(({ name }) => name === 'send_lineup'))
-      .toHaveLength(1);
+    expect(
+      result.toolCalls.filter(({ name }) => name === 'send_lineup'),
+    ).toHaveLength(1);
     expect(result.toolCalls).toContainEqual(
       expect.objectContaining({
         name: 'send_lineup',
@@ -551,9 +547,7 @@ describe('v2 approved script', () => {
     const result = await run;
     const reply = result.messages.join(' ');
 
-    expect(reply).not.toMatch(
-      /trabalhamos atualmente com \d+ modelos?\.?/iu,
-    );
+    expect(reply).not.toMatch(/trabalhamos atualmente com \d+ modelos?\.?/iu);
     expect(reply).toContain('Temos ótimas opções.');
   });
 
@@ -586,7 +580,7 @@ describe('v2 approved script', () => {
       }),
     );
     expect(result.messages).toEqual([
-      'Trabalhamos atualmente com 3 modelos: Zenthor ZTR, Zenthor ZTX e Zenthor ZWS.',
+      'Trabalhamos atualmente com 3 modelos: Zenthor ZTX Pro, Zenthor ZTR e Zenthor ZWS.',
       'Qual você prefere?',
     ]);
   });
