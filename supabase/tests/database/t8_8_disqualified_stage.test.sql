@@ -3,6 +3,14 @@ begin;
 select no_plan();
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
+insert into public.roles (key, name_pt, is_system)
+values
+  ('handoff_reassign', 'Handoff Reassign', false),
+  ('handoff_no_reassign', 'Handoff No Reassign', false);
+
+insert into public.role_permissions (role_key, permission_key)
+values ('handoff_reassign', 'contacts.reassign');
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -16,6 +24,18 @@ values
     'disqualified-admin@example.test',
     '{"role":"admin"}',
     '{"full_name":"Test Admin"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000029003',
+    'handoff-reassign@example.test',
+    '{"role":"handoff_reassign"}',
+    '{"full_name":"Handoff Reassign"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000029004',
+    'handoff-no-reassign@example.test',
+    '{"role":"handoff_no_reassign"}',
+    '{"full_name":"Handoff No Reassign"}'
   );
 
 update public.profiles
@@ -1078,6 +1098,58 @@ select is(
   ),
   0,
   'disqualified contacts receive no handoff no-reply alert'
+);
+
+insert into public.contacts (
+  id,
+  name,
+  stage_id,
+  assignee_kind,
+  assignee_user_id,
+  opt_out,
+  status,
+  is_demo,
+  handoff_at,
+  handoff_alert_at
+)
+values (
+  '00000000-0000-4000-8000-000000029199',
+  'Custom handoff recipient test',
+  (select id from public.pipeline_stages where system_kind = 'new_lead'),
+  'none',
+  null,
+  false,
+  'lead',
+  false,
+  pg_catalog.now() - interval '10 minutes',
+  pg_catalog.now() - interval '1 minute'
+);
+
+select lives_ok(
+  $$select public.process_handoff_alerts(pg_catalog.now())$$,
+  'handoff alerts process contacts for custom permission roles'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.notifications
+    where contact_id = '00000000-0000-4000-8000-000000029199'
+      and type = 'handoff_no_reply'::public.notification_type
+      and user_id = '00000000-0000-4000-8000-000000029003'
+  ),
+  1,
+  'handoff alerts go to active custom roles with contacts.reassign'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.notifications
+    where contact_id = '00000000-0000-4000-8000-000000029199'
+      and type = 'handoff_no_reply'::public.notification_type
+      and user_id = '00000000-0000-4000-8000-000000029004'
+  ),
+  0,
+  'handoff alerts exclude active custom roles without contacts.reassign'
 );
 
 reset role;

@@ -34,21 +34,21 @@ export function SubNavLayout({
   const isContactCreate = pathname === '/contatos/novo';
 
   return (
-    <div className="flex h-full min-h-0 min-w-0">
+    <div className="flex h-full min-h-0 min-w-0 flex-col sm:flex-row">
       <aside
         className={cn(
-          'h-full min-h-0 shrink-0 overflow-y-auto border-r border-fio bg-branco px-3 py-6',
+          'max-h-16 min-h-0 w-full min-w-0 shrink-0 overflow-x-auto overflow-y-hidden border-b border-fio bg-branco px-3 py-2 sm:h-full sm:max-h-none sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r sm:px-3 sm:py-6',
           width === 'wide'
-            ? 'subnav-wide'
+            ? 'sm:subnav-wide'
             : width === 'ai'
-              ? 'subnav-ai'
-              : 'subnav-default',
+              ? 'sm:subnav-ai'
+              : 'sm:subnav-default',
         )}
       >
         <h1
           className={cn(
-            'px-3 text-xl font-bold text-marinho',
-            Icon && 'flex items-center gap-2',
+            'hidden px-3 text-xl font-bold text-marinho sm:block',
+            Icon && 'sm:flex sm:items-center sm:gap-2',
           )}
         >
           {Icon ? (
@@ -56,16 +56,27 @@ export function SubNavLayout({
           ) : null}
           {title}
         </h1>
-        <nav aria-label={navigationLabel} className="mt-7 space-y-6">
+        <nav
+          aria-label={navigationLabel}
+          className="flex w-max items-center gap-2 sm:mt-7 sm:block sm:w-auto sm:space-y-6"
+        >
           {groups.map((group) => (
-            <section key={group.label}>
+            <section
+              className="flex shrink-0 items-center gap-2 sm:block"
+              key={group.label}
+            >
               {group.label ? (
-                <h2 className="px-3 text-meta font-semibold uppercase tracking-wide text-texto2">
+                <h2 className="hidden px-3 text-meta font-semibold uppercase tracking-wide text-texto2 sm:block">
                   {group.label}
                 </h2>
               ) : null}
               {group.items.length > 0 ? (
-                <ul className={cn('space-y-1', group.label && 'mt-2')}>
+                <ul
+                  className={cn(
+                    'flex items-center gap-1 sm:block sm:space-y-1',
+                    group.label && 'sm:mt-2',
+                  )}
+                >
                   {group.items.map((item) => {
                     const [itemPath] = item.href.split('?');
                     const pathMatches = item.exact
@@ -82,7 +93,7 @@ export function SubNavLayout({
                       pathMatches && queryMatches && !excludedQueryMatches;
 
                     return (
-                      <li key={item.href}>
+                      <li className="shrink-0 sm:shrink" key={item.href}>
                         <Link
                           aria-label={
                             item.count !== undefined
@@ -91,8 +102,8 @@ export function SubNavLayout({
                           }
                           aria-current={isActive ? 'page' : undefined}
                           className={cn(
-                            'flex justify-between gap-2 rounded-control px-2.5 py-2 text-label font-medium text-marinho transition-colors',
-                            item.wrap ? 'items-start' : 'items-center',
+                            'flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-control px-2.5 py-2 text-label font-medium text-marinho transition-colors sm:shrink sm:whitespace-normal',
+                            item.wrap ? 'sm:items-start' : 'sm:items-center',
                             isActive
                               ? 'bg-faixa font-semibold'
                               : 'hover:bg-linha-hover',
@@ -102,16 +113,18 @@ export function SubNavLayout({
                           <span
                             className={cn(
                               'flex min-w-0 gap-2',
-                              item.wrap ? 'items-start' : 'items-center',
+                              item.wrap
+                                ? 'items-center sm:items-start'
+                                : 'items-center',
                             )}
                           >
                             {item.icon}
                             <span
-                              className={
+                              className={cn(
                                 item.wrap
-                                  ? 'line-clamp-2 break-words'
-                                  : 'truncate'
-                              }
+                                  ? 'sm:line-clamp-2 sm:break-words'
+                                  : 'truncate',
+                              )}
                             >
                               {item.label}
                             </span>
@@ -120,7 +133,7 @@ export function SubNavLayout({
                             <span
                               className={cn(
                                 'text-meta font-normal text-texto2',
-                                item.wrap && 'self-start',
+                                item.wrap && 'sm:self-start',
                               )}
                             >
                               {numberFormatter.format(item.count)}
@@ -133,16 +146,20 @@ export function SubNavLayout({
                 </ul>
               ) : null}
               {group.description ? (
-                <p className="mt-2 px-3 text-meta">{group.description}</p>
+                <p className="mt-2 hidden px-3 text-meta sm:block">
+                  {group.description}
+                </p>
               ) : null}
-              {group.action ? <div className="mt-2">{group.action}</div> : null}
+              {group.action ? (
+                <div className="shrink-0 sm:mt-2">{group.action}</div>
+              ) : null}
             </section>
           ))}
         </nav>
       </aside>
       <div
         className={cn(
-          'h-full min-h-0 min-w-0 flex-1 bg-fundo px-8 pt-6 pb-10',
+          'min-h-0 min-w-0 w-full flex-1 bg-fundo px-4 pt-4 pb-8 sm:h-full sm:w-auto sm:px-8 sm:pt-6 sm:pb-10',
           isContactCreate ? 'overflow-hidden' : 'overflow-y-auto',
           contentClassName,
         )}

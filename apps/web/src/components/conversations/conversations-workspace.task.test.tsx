@@ -375,7 +375,7 @@ function workspaceElement(
       canReassign={false}
       currentUserId="seller-1"
       currentUserName="Eduardo Ferreira"
-      currentUserRoleKey="seller"
+      canClaim={false}
       canManageWhatsApp={false}
       filters={{ f: 'all', inbox: 'sales' }}
       hasMoreMessages={false}

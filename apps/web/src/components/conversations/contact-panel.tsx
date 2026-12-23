@@ -73,7 +73,7 @@ type ContactPanelProps = {
   lostReasons: PipelineLostReasonOption[];
   tags: ConversationTagOption[];
   canReassign: boolean;
-  currentUserRoleKey: string;
+  canClaim: boolean;
   currentUserId: string;
   scheduledVisit: AgendaVisit | null;
   openTasks?: ContactOpenTask[] | null;
@@ -580,7 +580,7 @@ export function ContactPanel({
   lostReasons,
   tags,
   canReassign,
-  currentUserRoleKey,
+  canClaim,
   currentUserId,
   scheduledVisit,
   openTasks = null,
@@ -702,10 +702,7 @@ export function ContactPanel({
               <ContactAssigneeControl
                 assigneeLabel={assigneeLabel}
                 assigneeUserId={contact.assignee_user_id}
-                canClaim={
-                  currentUserRoleKey === 'seller' &&
-                  contact.assignee_kind === 'none'
-                }
+                canClaim={canClaim && contact.assignee_kind === 'none'}
                 canReassign={canReassign}
                 compact
                 contactId={contact.id}

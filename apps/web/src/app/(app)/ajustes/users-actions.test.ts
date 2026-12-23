@@ -1,18 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { createUserAction, resetUserPasswordAction } from './actions';
+import {
+  createUserAction,
+  resetUserPasswordAction,
+  updateUserRoleAction,
+} from './actions';
 
 const {
   adminCreateUser,
   adminUpdateUserById,
   auditInsert,
   createAdminClient,
+  createClient,
   getCurrentUser,
   revalidatePath,
+  profileMaybeSingle,
+  profileQuery,
+  roleMaybeSingle,
 } = vi.hoisted(() => {
   const adminCreateUser = vi.fn();
   const adminUpdateUserById = vi.fn();
   const auditInsert = vi.fn();
+  const roleQuery = {
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    select: vi.fn(),
+  };
+  roleQuery.eq.mockReturnValue(roleQuery);
+  roleQuery.select.mockReturnValue(roleQuery);
+  const roleMaybeSingle = roleQuery.maybeSingle;
+  const profileQuery = {
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    select: vi.fn(),
+    update: vi.fn(),
+  };
+  profileQuery.eq.mockReturnValue(profileQuery);
+  profileQuery.select.mockReturnValue(profileQuery);
+  profileQuery.update.mockReturnValue(profileQuery);
+  const profileMaybeSingle = profileQuery.maybeSingle;
+  const supabaseClient = {
+    from: vi.fn((table: string) =>
+      table === 'roles' ? roleQuery : profileQuery,
+    ),
+  };
   const adminClient = {
     auth: {
       admin: {
@@ -28,8 +59,13 @@ const {
     adminUpdateUserById,
     auditInsert,
     createAdminClient: vi.fn(() => adminClient),
+    createClient: vi.fn(() => supabaseClient),
     getCurrentUser: vi.fn(),
+    profileMaybeSingle,
+    profileQuery,
     revalidatePath: vi.fn(),
+    roleMaybeSingle,
+    roleQuery,
   };
 });
 
@@ -37,7 +73,7 @@ vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/auth/current-user', () => ({ getCurrentUser }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient }));
-vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
+vi.mock('@/lib/supabase/server', () => ({ createClient }));
 vi.mock('@/lib/auth/temporary-password', () => ({
   generateTemporaryPassword: () => 'aB2c-D3ef-Gh4j',
 }));
@@ -65,6 +101,14 @@ beforeEach(() => {
     error: null,
   });
   auditInsert.mockResolvedValue({ error: null });
+  roleMaybeSingle.mockResolvedValue({
+    data: { key: 'seller' },
+    error: null,
+  });
+  profileMaybeSingle.mockResolvedValue({
+    data: { id: 'active-user' },
+    error: null,
+  });
 });
 
 describe('createUserAction', () => {
@@ -111,6 +155,67 @@ describe('createUserAction', () => {
       role: expect.any(Array),
     });
     expect(adminCreateUser).not.toHaveBeenCalled();
+  });
+
+  it('accepts a custom role that exists in the database', async () => {
+    const formData = userForm();
+    formData.set('role', 'custom_profile');
+    roleMaybeSingle.mockResolvedValueOnce({
+      data: { key: 'custom_profile' },
+      error: null,
+    });
+
+    await createUserAction(null, formData);
+
+    expect(adminCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        app_metadata: expect.objectContaining({ role: 'custom_profile' }),
+      }),
+    );
+  });
+
+  it('rejects a custom role that is not in the database', async () => {
+    roleMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    const formData = userForm();
+    formData.set('role', 'unknown_profile');
+
+    const result = await createUserAction(null, formData);
+
+    expect(result?.fieldErrors?.role).toContain(
+      ptBR.settings.validation.invalidRole,
+    );
+    expect(adminCreateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateUserRoleAction', () => {
+  it('accepts a custom role that exists in the database', async () => {
+    roleMaybeSingle.mockResolvedValueOnce({
+      data: { key: 'custom_profile' },
+      error: null,
+    });
+    const formData = new FormData();
+    formData.set('role', 'custom_profile');
+
+    await expect(
+      updateUserRoleAction('other-user', null, formData),
+    ).resolves.toEqual({ ok: true });
+
+    expect(profileQuery.update).toHaveBeenCalledWith({
+      role_key: 'custom_profile',
+    });
+  });
+
+  it('rejects a custom role that is not in the database', async () => {
+    roleMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    const formData = new FormData();
+    formData.set('role', 'unknown_profile');
+
+    await expect(
+      updateUserRoleAction('other-user', null, formData),
+    ).resolves.toEqual({ error: ptBR.settings.users.roleError });
+
+    expect(profileQuery.update).not.toHaveBeenCalled();
   });
 });
 

@@ -72,6 +72,18 @@ describe('visibleSettingsGroups', () => {
     );
   });
 
+  it('allows system.manage to access Sistema and nested user profile settings', () => {
+    expect(
+      visibleSettingsTabs(['system.manage']).map(({ href }) => href),
+    ).toEqual(['/ajustes/loja', '/ajustes/sistema']);
+    expect(canAccessSettingsTab('/ajustes/sistema', ['system.manage'])).toBe(
+      true,
+    );
+    expect(
+      canAccessSettingsTab('/ajustes/usuarios/perfis', ['users.manage']),
+    ).toBe(true);
+  });
+
   it('shows CRM costs only to users with costs.manage in Sistema', () => {
     const systemGroup = visibleSettingsGroups(['costs.manage']).find(
       ({ label }) => label === 'SISTEMA',

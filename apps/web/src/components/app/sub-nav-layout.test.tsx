@@ -45,6 +45,37 @@ describe('SubNavLayout', () => {
     expect(content?.hasAttribute('data-layout-scroll')).toBe(true);
   });
 
+  it('keeps sub-navigation scrollable and content padded on narrow screens', () => {
+    const { container } = render(
+      <SubNavLayout
+        groups={[
+          {
+            label: 'Geral',
+            items: [{ href: '/ajustes/loja', label: 'Loja e horários' }],
+          },
+        ]}
+        navigationLabel="Navegação"
+        title="Ajustes"
+      >
+        <div />
+      </SubNavLayout>,
+    );
+
+    const shell = container.firstElementChild as HTMLElement;
+    const aside = container.querySelector('aside');
+    const navigation = aside?.querySelector('nav');
+    const link = screen.getByRole('link', { name: 'Loja e horários' });
+    const content = container.querySelector('[data-slot="subnav-content"]');
+
+    expect(shell.className).toContain('flex-col');
+    expect(shell.className).toContain('sm:flex-row');
+    expect(aside?.className).toContain('overflow-x-auto');
+    expect(navigation?.className).toContain('w-max');
+    expect(link.className).toContain('whitespace-nowrap');
+    expect(content?.className).toContain('px-4');
+    expect(content?.className).toContain('sm:px-8');
+  });
+
   it('keeps the contact creation form inside its own scroll area', () => {
     pathname.value = '/contatos/novo';
 
@@ -197,11 +228,13 @@ describe('SubNavLayout', () => {
 
     const link = screen.getByRole('link', { name: 'Perdidos por preço 4' });
     expect(link.querySelector('svg')).not.toBeNull();
-    expect(link.classList.contains('items-start')).toBe(true);
+    expect(link.classList.contains('sm:items-start')).toBe(true);
     const label = screen.getByText('Perdidos por preço');
-    expect(label.classList.contains('line-clamp-2')).toBe(true);
-    expect(label.classList.contains('break-words')).toBe(true);
-    expect(screen.getByText('4').classList.contains('self-start')).toBe(true);
+    expect(label.classList.contains('sm:line-clamp-2')).toBe(true);
+    expect(label.classList.contains('sm:break-words')).toBe(true);
+    expect(screen.getByText('4').classList.contains('sm:self-start')).toBe(
+      true,
+    );
   });
 
   it('keeps exact contact navigation inactive on a saved-list route', () => {

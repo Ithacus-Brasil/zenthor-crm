@@ -61,7 +61,25 @@ const profiles = [
   },
 ];
 
+const roles = [
+  { key: 'manager', name_pt: 'Gerente', is_system: true },
+  { key: 'z_custom', name_pt: 'Zelador', is_system: false },
+  { key: 'seller', name_pt: 'Vendedor', is_system: true },
+  { key: 'admin', name_pt: 'Administrador', is_system: true },
+  { key: 'a_custom', name_pt: 'Consultor', is_system: false },
+];
+
 const temporaryPassword = 'Ab3x-D7km-P9tq';
+
+function usersTable() {
+  return (
+    <UsersTable
+      currentUserId="current-user"
+      profiles={profiles}
+      roles={roles}
+    />
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,7 +105,7 @@ afterEach(() => {
 
 describe('UsersTable', () => {
   it('marks the current user and omits their row actions', () => {
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     expect(screen.getByText('Você')).toBeTruthy();
     expect(screen.getByText('Gerente')).toBeTruthy();
@@ -101,9 +119,30 @@ describe('UsersTable', () => {
     expect(screen.getByText('Inativo')).toBeTruthy();
   });
 
+  it('uses the database name for a custom profile', () => {
+    render(
+      <UsersTable
+        currentUserId="custom-user"
+        profiles={[
+          ...profiles,
+          {
+            id: 'custom-user',
+            full_name: 'Carla Costa',
+            email: 'carla@example.test',
+            role_key: 'a_custom',
+            active: true,
+          },
+        ]}
+        roles={roles}
+      />,
+    );
+
+    expect(screen.getByText('Consultor')).toBeTruthy();
+  });
+
   it('saves a role immediately and shows the success toast', async () => {
     const user = userEvent.setup();
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     await user.click(
       screen.getByRole('combobox', { name: 'Perfil: Ana Souza' }),
@@ -122,7 +161,7 @@ describe('UsersTable', () => {
     updateUserRoleAction.mockResolvedValueOnce({
       error: ptBR.settings.users.roleError,
     });
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     const roleSelect = screen.getByRole('combobox', {
       name: 'Perfil: Ana Souza',
@@ -137,7 +176,7 @@ describe('UsersTable', () => {
 
   it('asks before deactivating a user and leaves them unchanged on cancel', async () => {
     const user = userEvent.setup();
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     const menuTrigger = screen.getByRole('button', {
       name: 'Ações para Ana Souza',
@@ -156,7 +195,7 @@ describe('UsersTable', () => {
 
   it('reactivates without a confirmation dialog', async () => {
     const user = userEvent.setup();
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     await user.click(
       screen.getByRole('button', { name: 'Ações para Bruno Lima' }),
@@ -179,7 +218,7 @@ describe('UsersTable', () => {
 
   it('confirms password reset before showing the generated password', async () => {
     const user = userEvent.setup();
-    render(<UsersTable currentUserId="current-user" profiles={profiles} />);
+    render(usersTable());
 
     const menuTrigger = screen.getByRole('button', {
       name: 'Ações para Ana Souza',
@@ -206,6 +245,18 @@ describe('UsersTable', () => {
 });
 
 describe('NewUserAction', () => {
+  it('lists database role names in built-in and alphabetical order', async () => {
+    const user = userEvent.setup();
+    render(<NewUserAction roles={roles} />);
+
+    await user.click(screen.getByRole('button', { name: 'Novo usuário' }));
+    await user.click(screen.getByRole('combobox', { name: 'Perfil' }));
+
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Administrador', 'Gerente', 'Vendedor', 'Consultor', 'Zelador']);
+  });
+
   it('shows inline errors when the required fields are empty', async () => {
     const user = userEvent.setup();
     createUserAction.mockResolvedValueOnce({
@@ -215,7 +266,7 @@ describe('NewUserAction', () => {
         email: ['Informe um e-mail válido.'],
       },
     });
-    render(<NewUserAction />);
+    render(<NewUserAction roles={roles} />);
 
     await user.click(screen.getByRole('button', { name: 'Novo usuário' }));
     await user.click(screen.getByRole('button', { name: 'Criar usuário' }));
@@ -246,7 +297,7 @@ describe('NewUserAction', () => {
       configurable: true,
       value: clipboard,
     });
-    render(<NewUserAction />);
+    render(<NewUserAction roles={roles} />);
 
     await user.click(screen.getByRole('button', { name: 'Novo usuário' }));
     await user.type(
@@ -295,7 +346,7 @@ describe('NewUserAction', () => {
       configurable: true,
       value: clipboard,
     });
-    render(<NewUserAction />);
+    render(<NewUserAction roles={roles} />);
 
     await user.click(screen.getByRole('button', { name: 'Novo usuário' }));
     await user.type(

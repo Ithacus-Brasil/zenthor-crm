@@ -68,6 +68,9 @@ select ok(
   'anonymous users cannot execute saved file send counts'
 );
 
+insert into public.roles (key, name_pt, is_system)
+values ('saved_files_viewer', 'Leitura de arquivos', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -79,8 +82,8 @@ values
   (
     'f7910000-0000-4000-8000-000000000002',
     'saved-files-seller@example.test',
-    '{"role":"seller"}',
-    '{"full_name":"Saved Files Seller"}'
+    '{"role":"saved_files_viewer"}',
+    '{"full_name":"Saved Files Viewer"}'
   );
 
 insert into public.contacts (
@@ -229,7 +232,7 @@ select set_config(
 select is(
   (select count(*)::integer from public.saved_files),
   3,
-  'a seller can select saved files'
+  'profiles without inventory.edit can select saved files'
 );
 select throws_ok(
   $$
@@ -252,7 +255,7 @@ select throws_ok(
   $$,
   '42501',
   'new row violates row-level security policy for table "saved_files"',
-  'a seller cannot insert saved files'
+  'profiles without inventory.edit cannot insert saved files'
 );
 update public.saved_files
 set title = 'Alterado pelo vendedor'
@@ -264,14 +267,14 @@ select is(
     where id = 'f7910000-0000-4000-8000-000000000401'
   ),
   'Catálogo',
-  'a seller cannot update saved files'
+  'profiles without inventory.edit cannot update saved files'
 );
 delete from public.saved_files
 where id = 'f7910000-0000-4000-8000-000000000401';
 select is(
   (select count(*)::integer from public.saved_files),
   3,
-  'a seller cannot delete saved files'
+  'profiles without inventory.edit cannot delete saved files'
 );
 select is(
   (
@@ -280,7 +283,7 @@ select is(
     where bucket_id = 'files'
   ),
   1,
-  'a seller can select files objects'
+  'profiles without inventory.edit can select files objects'
 );
 select throws_ok(
   $$
@@ -289,7 +292,7 @@ select throws_ok(
   $$,
   '42501',
   'new row violates row-level security policy for table "objects"',
-  'a seller cannot insert files objects'
+  'profiles without inventory.edit cannot insert files objects'
 );
 update storage.objects
 set metadata = '{"edited_by":"seller"}'::jsonb
@@ -303,7 +306,7 @@ select is(
       and name = 'f7910000-0000-4000-8000-000000000401.pdf'
   ),
   null::jsonb,
-  'a seller cannot update files objects'
+  'profiles without inventory.edit cannot update files objects'
 );
 select ok(
   not public.has_permission('inventory.edit')
@@ -315,7 +318,7 @@ select ok(
       and policyname = 'files_objects_delete_authorized'
       and qual like '%inventory.edit%'
   ),
-  'the files delete policy excludes sellers'
+  'the files delete policy excludes profiles without inventory.edit'
 );
 
 select set_config(

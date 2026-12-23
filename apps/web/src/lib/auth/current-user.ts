@@ -37,16 +37,27 @@ const lookupCurrentUser = cache(async (): Promise<CurrentUserLookup> => {
     return { status: 'inactive', user: null };
   }
 
-  const [{ data: role }, { data: rolePermissions }] = await Promise.all([
+  const permissionKeysPromise =
+    profile.role_key === 'admin'
+      ? supabase
+          .from('permissions')
+          .select('key')
+          .then(({ data }) => (data ?? []).map(({ key }) => key))
+      : supabase
+          .from('role_permissions')
+          .select('permission_key')
+          .eq('role_key', profile.role_key)
+          .then(({ data }) =>
+            (data ?? []).map(({ permission_key }) => permission_key),
+          );
+
+  const [{ data: role }, permissions] = await Promise.all([
     supabase
       .from('roles')
       .select('name_pt')
       .eq('key', profile.role_key)
       .maybeSingle(),
-    supabase
-      .from('role_permissions')
-      .select('permission_key')
-      .eq('role_key', profile.role_key),
+    permissionKeysPromise,
   ]);
 
   return {
@@ -57,8 +68,7 @@ const lookupCurrentUser = cache(async (): Promise<CurrentUserLookup> => {
       email: profile.email ?? user.email ?? '',
       roleKey: profile.role_key,
       roleName: role?.name_pt ?? '',
-      permissions:
-        rolePermissions?.map(({ permission_key }) => permission_key) ?? [],
+      permissions,
     },
   };
 });

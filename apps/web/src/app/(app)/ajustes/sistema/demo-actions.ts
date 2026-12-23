@@ -12,7 +12,7 @@ export async function removeDemoDataAction(
   confirmation: string,
 ): Promise<RemoveDemoDataResult> {
   const user = await getCurrentUser();
-  if (user.roleKey !== 'admin') {
+  if (!user.permissions.includes('system.manage')) {
     return { error: ptBR.settings.system.demoData.permissionError };
   }
   if (confirmation !== 'REMOVER') {

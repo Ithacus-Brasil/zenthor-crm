@@ -19,6 +19,9 @@ exception
 end;
 $$;
 
+insert into public.roles (key, name_pt, is_system)
+values ('t8_custom', 'Perfil Personalizado T8', false);
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
 values
   (
@@ -44,6 +47,12 @@ values
     't8-ai-inactive@example.test',
     '{"role":"seller"}',
     '{"full_name":"T8 AI Inactive"}'
+  ),
+  (
+    '00000000-0000-0000-0000-000000008005',
+    't8-ai-custom@example.test',
+    '{"role":"t8_custom"}',
+    '{"full_name":"T8 AI Custom"}'
   );
 
 update public.profiles
@@ -189,14 +198,14 @@ select set_config(
 
 select is(
   (select pg_catalog.count(*)::integer from public.ai_settings),
-  0,
-  'seller cannot read AI settings'
+  1,
+  'seller can read AI settings with ai.configure'
 );
 
 select is(
   (select pg_catalog.count(*)::integer from public.ai_faqs),
-  0,
-  'seller cannot read AI FAQs'
+  5,
+  'seller can read AI FAQs with ai.configure'
 );
 
 select ok(
@@ -209,24 +218,29 @@ select ok(
 
 select ok(
   pg_temp.sqlstate_is(
-    $$select public.save_ai_faqs('[]'::jsonb)$$,
-    '42501'
+    $$select public.save_ai_faqs('{}'::jsonb)$$,
+    '22023'
   ),
-  'seller cannot execute save_ai_faqs'
+  'seller with ai.configure reaches FAQ validation'
 );
 
 select ok(
   pg_temp.sqlstate_is(
-    $$select public.set_round_robin_pool(array['00000000-0000-0000-0000-000000008003'::uuid])$$,
-    '42501'
+    $$select public.set_round_robin_pool(
+      array[
+        '00000000-0000-0000-0000-000000008003'::uuid,
+        '00000000-0000-0000-0000-000000008003'::uuid
+      ]
+    )$$,
+    '22023'
   ),
-  'seller cannot execute set_round_robin_pool'
+  'seller with ai.configure reaches round-robin pool validation'
 );
 
 select is(
   (select enabled from public.ai_settings where id = 1),
-  null::boolean,
-  'seller updates cannot reveal or change the singleton row'
+  false,
+  'seller can read AI settings without changing protected columns'
 );
 
 reset role;
@@ -513,6 +527,22 @@ select ok(
     '22023'
   ),
   'round-robin pool cannot be empty'
+);
+
+select lives_ok(
+  $$select public.set_round_robin_pool(
+    array['00000000-0000-0000-0000-000000008005'::uuid]
+  )$$,
+  'round-robin pool accepts an active custom-role user'
+);
+select is(
+  (
+    select rr_order
+    from public.profiles
+    where id = '00000000-0000-0000-0000-000000008005'
+  ),
+  1,
+  'custom-role users can be assigned to round-robin'
 );
 
 select ok(

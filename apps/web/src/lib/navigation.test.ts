@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { navItems, visibleNavItems } from './navigation';
+import { settingsNavGroups } from './settings/navigation-data';
 
 describe('visibleNavItems', () => {
   it('uses a distinct icon for Tarefas and Agenda', () => {
@@ -42,6 +43,23 @@ describe('visibleNavItems', () => {
   it('shows Ajustes to users who can manage WhatsApp', () => {
     expect(
       visibleNavItems(['whatsapp.manage']).map(({ href }) => href),
+    ).toContain('/ajustes');
+  });
+
+  it('derives Ajustes permissions from settings tabs, including system.manage', () => {
+    const settings = navItems.find(({ href }) => href === '/ajustes');
+    const settingsPermissions = [
+      ...new Set(
+        settingsNavGroups.flatMap(({ items }) =>
+          items.flatMap(({ anyOf }) => anyOf ?? []),
+        ),
+      ),
+    ];
+
+    expect(settings?.anyOf).toEqual(settingsPermissions);
+    expect(settings?.anyOf).toContain('system.manage');
+    expect(
+      visibleNavItems(['system.manage']).map(({ href }) => href),
     ).toContain('/ajustes');
   });
 });

@@ -168,8 +168,7 @@ export async function loadAiRoundRobinProfiles() {
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, role_key, active, rr_enabled, rr_order')
-    .eq('active', true)
-    .in('role_key', ['seller', 'manager', 'admin']);
+    .eq('active', true);
 
   if (error) throw new Error('Could not load AI round-robin profiles');
 

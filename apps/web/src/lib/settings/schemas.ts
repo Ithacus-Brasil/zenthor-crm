@@ -2,10 +2,8 @@ import { z } from 'zod';
 import { ptBR } from '@/lib/i18n/pt-BR';
 
 const validation = ptBR.settings.validation;
-const roles = ['admin', 'manager', 'seller'] as const;
 const pipelinePhases = ['presales', 'sales'] as const;
 const sourceTypes = ['seeds', 'nets', 'spears'] as const;
-export type UserRole = (typeof roles)[number];
 export type PipelinePhase = (typeof pipelinePhases)[number];
 export type SourceType = (typeof sourceTypes)[number];
 const objectInput = z.custom<Record<string, unknown>>(
@@ -51,11 +49,10 @@ export const storeInfoSchema = objectInput.pipe(
   }),
 );
 
-export const userRoleSchema = z.custom<UserRole>(
-  (value): value is UserRole =>
-    typeof value === 'string' && (roles as readonly string[]).includes(value),
-  { message: validation.invalidRole },
-);
+export const roleKeySchema = z
+  .string()
+  .trim()
+  .min(1, { message: validation.invalidRole });
 
 const weekdaySchema = z.custom<number>(
   (value): value is number =>
@@ -168,7 +165,7 @@ export const createUserSchema = objectInput.pipe(
       z.string().email({ message: validation.invalidEmail }),
     ),
     full_name: requiredText(validation.fullNameRequired),
-    role: userRoleSchema,
+    role: roleKeySchema,
   }),
 );
 

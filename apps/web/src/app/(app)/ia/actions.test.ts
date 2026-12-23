@@ -150,7 +150,7 @@ describe('AI settings actions', () => {
     });
   });
 
-  it.each(['seller', 'manager'])(
+  it.each(['seller', 'manager', 'custom_profile'])(
     'allows active %s users to save product seller notes without ai.configure',
     async (roleKey) => {
       mocks.getCurrentUser.mockResolvedValue({

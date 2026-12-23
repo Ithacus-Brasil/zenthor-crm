@@ -8,14 +8,15 @@ Legend: **PK** primary key · **FK** foreign key · **U** unique.
 
 | Table | Columns | Notes |
 |---|---|---|
-| `roles` | `key text PK` (`seller`, `manager`, `admin`), `name_pt`, `is_system bool` | Roles are data so configurable roles can be added later. |
-| `permissions` | `key text PK`, `description` | e.g. `contacts.view_all`, `contacts.reassign`, `contacts.import` (admin), `contacts.export` (admin), `sales.revert` (admin), `inventory.edit`, `prices.edit`, `settings.edit`, `users.manage`, `whatsapp.manage`, `ai.configure`, `targets.edit`, `templates.edit`, `dashboard.view_all`, `stages.edit`, `costs.manage` (admin). |
-| `role_permissions` | `role_key FK`, `permission_key FK`, PK(both) | Seeded per the role table in §6. |
+| `roles` | `key text PK`, case-insensitive unique `name_pt`, `is_system bool` | `admin`, `manager`, and `seller` are system roles; custom roles are managed through `users.manage` RPCs. |
+| `permissions` | `key text PK`, `description`, `area`, `label_pt`, `description_pt`, `position` | The catalog includes `contacts.view_all`, `contacts.claim`, `contacts.reassign`, `contacts.import`, `contacts.export`, `contacts.delete`, `contacts.anonymize`, `sales.revert`, `stages.edit`, `inventory.edit`, `prices.edit`, `ai.configure`, `settings.edit`, `templates.edit`, `users.manage`, `dashboard.view_all`, `targets.edit`, `costs.manage`, `whatsapp.manage`, `system.manage`, and `audit.view`. Metadata drives Portuguese labels/grouping in Perfis; `area` is constrained to contacts, sales, inventory, ai, settings, dashboard, or system. |
+| `role_permissions` | `role_key FK`, `permission_key FK`, PK(both) | Editable through `set_role_permission` by users with `users.manage`; admin rows mirror the current catalog. |
 | `profiles` | `id uuid PK FK auth.users`, `full_name`, `email`, `role_key FK roles`, `active bool`, `phone`, `rr_enabled bool` (takes part in round-robin), `rr_order int` | One row per CRM user. |
 
 Helper SQL functions (`security definer`, `stable`, `search_path` pinned):
 - `current_role_key()` → role of `auth.uid()`.
-- `has_permission(p text)` → bool.
+- `has_permission(p text)` → bool; an active admin always has every current and future permission.
+- `role_has_permission(role, permission)` → bool for permission-based alert recipients; admin always returns true.
 - `can_see_contact(contact_id uuid)` → `has_permission('contacts.view_all') OR assignee_user_id = auth.uid() OR assignee_user_id IS NULL`.
 
 The AI pseudo-assignee (AI-43) is **not** a user: `contacts.assignee_kind = 'ai'` with `assignee_user_id = null`. Sellers see AI-handled leads as "unassigned" ones (they are visible to everyone, per "own + unassigned").
@@ -177,7 +178,7 @@ Every table has RLS enabled. `anon` has no access to anything. Summary for the `
 | `quick_replies`, `automation_messages`, `automation_message_media`, `cadences` | all authenticated with an active role | `templates.edit` (manager+); automation messages and media have no authenticated insert/delete or direct field updates; M5 updates use `update_automation_message`, which rejects M6 |
 | `monthly_targets` | authenticated users with an active role | `targets.edit` (manager+) |
 | `profiles` | all authenticated (names needed for assignee pickers) | own `full_name`/`phone`; everything else `users.manage` |
-| `roles`, `permissions`, `role_permissions` | all authenticated | none (migrations only) |
+| `roles`, `permissions`, `role_permissions` | authenticated users with an active role | no direct writes; role RPCs require `users.manage` |
 | `channels` | `whatsapp.manage`; active users read status-only `channels_public` view | update requires `whatsapp.manage`; insert/delete service role only |
 | `channel_connection_events` | `has_permission('whatsapp.manage')` | select only; service role writes; daily 30-day retention |
 | `system_alerts` | `has_permission('whatsapp.manage')` | select only; no authenticated writes |
