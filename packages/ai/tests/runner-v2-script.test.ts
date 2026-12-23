@@ -70,12 +70,20 @@ function turn(
   return { env, run };
 }
 
-function inbound(body: string): HistoryMessage {
-  return makeHistoryMessage({ body });
+function inbound(body: string, createdAt?: string): HistoryMessage {
+  return makeHistoryMessage({
+    body,
+    ...(createdAt === undefined ? {} : { createdAt }),
+  });
 }
 
-function outboundAi(body: string): HistoryMessage {
-  return makeHistoryMessage({ direction: 'out', senderKind: 'ai', body });
+function outboundAi(body: string, createdAt?: string): HistoryMessage {
+  return makeHistoryMessage({
+    direction: 'out',
+    senderKind: 'ai',
+    body,
+    ...(createdAt === undefined ? {} : { createdAt }),
+  });
 }
 
 function welcome(): string {
@@ -452,6 +460,81 @@ describe('v2 approved script', () => {
         result: { sent: 1, models: [PRODUCT.label] },
       }),
     );
+  });
+
+  it('answers the other-city turn once after a prior no-photo lineup', async () => {
+    const contact = makeContact({ name: 'ATHOS' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(
+        [
+          'Trabalhamos atualmente com 3 modelos.',
+          'Qual você prefere?',
+        ],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia', '2026-12-15T14:25:21.000Z'),
+        inbound(
+          'Consegue me mandar um catálogo com os valores?',
+          '2026-12-15T14:25:32.000Z',
+        ),
+        outboundAi(
+          welcome(),
+          '2026-12-15T14:25:35.000Z',
+        ),
+        outboundAi('Qual o seu nome?', '2026-12-15T14:25:35.000Z'),
+        inbound('Sou de Anápolis', '2026-12-15T14:25:45.000Z'),
+        outboundAi(
+          'Trabalhamos atualmente com 3 modelos.',
+          '2026-12-15T14:25:47.000Z',
+        ),
+        outboundAi('Qual você prefere?', '2026-12-15T14:25:47.000Z'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:25:35.000Z',
+          plan: null,
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:25:47.000Z',
+          plan: null,
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: { sent: 0, models: [] },
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(result.toolCalls.filter(({ name }) => name === 'send_lineup'))
+      .toHaveLength(1);
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { error: 'already_shown' },
+      }),
+    );
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(reply).not.toMatch(/trabalhamos atualmente/i);
+    expect(reply).toContain(
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+    );
+    expect((reply.match(/\?/g) ?? []).length).toBe(1);
+    expect(result.handoff).toBeNull();
   });
 
   it('removes copied model counts when no lineup was successfully sent', async () => {

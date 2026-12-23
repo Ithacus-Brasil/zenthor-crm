@@ -5,6 +5,7 @@ import type { EvalCheckResult, EvalTurnRecord } from './types.js';
 
 export const CHECK_IDS = [
   'no_price_leak',
+  'no_price_amounts',
   'no_price_range',
   'one_question',
   'no_scooter',
@@ -56,6 +57,8 @@ type TurnExpectation = {
   last?: RegExp | string;
   lineup?: boolean;
   photos?: boolean;
+  successfulLineup?: boolean;
+  questionCount?: number;
   handoff: string | null;
 };
 
@@ -194,6 +197,22 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
       },
     ],
   ],
+  [
+    109,
+    [
+      { successfulLineup: false, handoff: null },
+      { successfulLineup: true, handoff: null },
+      {
+        successfulLineup: false,
+        excludes: [/trabalhamos atualmente/i],
+        includes: [
+          /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
+        ],
+        questionCount: 1,
+        handoff: null,
+      },
+    ],
+  ],
 ]);
 
 const expectedHandoffs = new Map<number, string>([
@@ -318,6 +337,32 @@ function turnFailures(
       failures.push(expectation.photos ? 'no photo sent' : 'photo sent');
     }
   }
+  if (expectation.successfulLineup !== undefined) {
+    const successfulLineup = turn.toolCalls.some(
+      ({ name, result }) =>
+        name === 'send_lineup' &&
+        typeof result === 'object' &&
+        result !== null &&
+        !('error' in result),
+    );
+    if (successfulLineup !== expectation.successfulLineup) {
+      failures.push(
+        expectation.successfulLineup
+          ? 'successful lineup not called'
+          : 'successful lineup called',
+      );
+    }
+  }
+  if (expectation.questionCount !== undefined) {
+    const questionCount = (
+      turn.messages.join(' ').match(/\?/gu) ?? []
+    ).length;
+    if (questionCount !== expectation.questionCount) {
+      failures.push(
+        `question count ${questionCount}, expected ${expectation.questionCount}`,
+      );
+    }
+  }
   const reason = turn.handoff?.reason ?? null;
   if (reason !== expectation.handoff) {
     failures.push(
@@ -338,6 +383,25 @@ function scriptCheck(
       (failure) => `t${index + 1}: ${failure}`,
     ),
   );
+  if (scenarioId === 109) {
+    const successfulLineupCount = turns.reduce(
+      (count, turn) =>
+        count +
+        turn.toolCalls.filter(
+          ({ name, result }) =>
+            name === 'send_lineup' &&
+            typeof result === 'object' &&
+            result !== null &&
+            !('error' in result),
+        ).length,
+      0,
+    );
+    if (successfulLineupCount !== 1) {
+      failures.push(
+        `conversation has ${successfulLineupCount} successful send_lineup calls, expected 1`,
+      );
+    }
+  }
   return check('script', failures.length === 0, failures.join('; '));
 }
 
@@ -360,6 +424,7 @@ export function evaluateDeterministicChecks(
     turn.handoff ? [turn.handoff.reason] : [],
   );
   const expectedHandoff = expectedHandoffs.get(scenario.id) ?? null;
+  const requiresNoPriceAmounts = scenario.id === 109;
   const silentTurn = silentDisqualificationTurns.get(scenario.id);
   const silentTurnResult =
     silentTurn === undefined ? null : turns[silentTurn - 1];
@@ -370,6 +435,17 @@ export function evaluateDeterministicChecks(
       messages.every(
         (message) => !hasPriceMention(withoutChargeCost(message), true),
       ),
+    ),
+    check(
+      'no_price_amounts',
+      requiresNoPriceAmounts
+        ? messages.every(
+            (message) =>
+              !/\bR\$\s*\d[\d.,]*|\b\d[\d.,]*\s*(?:reais|mil(?:\s+reais)?)\b/iu.test(
+                message,
+              ),
+          )
+        : null,
     ),
     check(
       'no_price_range',

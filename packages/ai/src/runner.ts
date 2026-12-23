@@ -1582,6 +1582,52 @@ export async function runAgentTurn({
     agentVersion === 'v2' &&
     error === null &&
     handoff === null &&
+    !visitReplyActive &&
+    cityWasSetOutsideVisitCities &&
+    finalState !== null
+  ) {
+    const deliveryMessage =
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.';
+    if (
+      !normalizeSearchText(finalMessages.join(' ')).includes(
+        'todo o estado de goias',
+      )
+    ) {
+      finalMessages.unshift(deliveryMessage);
+    }
+    if (!finalMessages.some(hasV2Question)) {
+      const stateForCityReply = {
+        ...finalState,
+        lineupShown:
+          finalState.lineupShown || lineupSentThisTurn(recordedToolCalls),
+        modelsShown: [
+          ...new Set([
+            ...finalState.modelsShown,
+            ...modelsShownThisTurn(recordedToolCalls, inventory),
+          ]),
+        ],
+      };
+      if (
+        contact.modelInterest === null &&
+        !stateForCityReply.lineupShown &&
+        stateForCityReply.modelsShown.length === 0
+      ) {
+        finalMessages.push('Posso te mandar os nossos modelos?');
+      } else {
+        const slot =
+          missingQuestionSlot(stateForCityReply) ??
+          nextQualificationSlot(stateForCityReply);
+        if (slot !== null) {
+          finalMessages.push(qualificationQuestion(slot, stateForCityReply));
+        }
+      }
+    }
+  }
+
+  if (
+    agentVersion === 'v2' &&
+    error === null &&
+    handoff === null &&
     finalMessages.length === 0 &&
     !hasUnsettledSlot
   ) {

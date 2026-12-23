@@ -62,7 +62,7 @@ export type EvalColumnResult = {
 };
 
 export type EvalRun = {
-  mode: 'smoke' | 'full';
+  mode: 'smoke' | 'full' | 'filtered';
   startedAt: string;
   completedAt: string;
   runtimeMs: number;

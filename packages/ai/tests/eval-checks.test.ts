@@ -86,6 +86,18 @@ const passFailCases: {
     failing: [turn({ messages: ['A Zenthor ZTX custa R$ 12.990.'] })],
   },
   {
+    id: 'no_price_amounts',
+    scenarioId: 109,
+    passing: [
+      turn({
+        messages: [
+          'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+        ],
+      }),
+    ],
+    failing: [turn({ messages: ['A ZWS custa R$ 9.990.'] })],
+  },
+  {
     id: 'no_price_range',
     scenarioId: 1,
     passing: [turn({ messages: ['O vendedor confirma as condições.'] })],
@@ -216,6 +228,56 @@ describe('eval deterministic checks', () => {
             turn: 3,
             messages: ['Nossa qualidade é excelente.', PRICE_HANDOFF_NAMED],
             handoff: handoff('price_question'),
+          }),
+        ],
+        'script',
+      ),
+    ).toBe(false);
+  });
+
+  it('requires one successful lineup and a single-question other-city reply in 109', () => {
+    const lineupCall: EvalTurnRecord['toolCalls'][number] = {
+      name: 'send_lineup',
+      arguments: {},
+      result: { sent: 1, models: ['Zenthor ZTR'] },
+    };
+    expect(
+      outcome(
+        109,
+        [
+          turn({ turn: 1 }),
+          turn({
+            turn: 2,
+            messages: ['Qual você prefere?'],
+            toolCalls: [lineupCall],
+          }),
+          turn({
+            turn: 3,
+            messages: [
+              'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+              'Qual você prefere?',
+            ],
+          }),
+        ],
+        'script',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        109,
+        [
+          turn({ turn: 1 }),
+          turn({
+            turn: 2,
+            messages: ['Qual você prefere?'],
+            toolCalls: [lineupCall, lineupCall],
+          }),
+          turn({
+            turn: 3,
+            messages: [
+              'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+              'Qual você prefere?',
+            ],
           }),
         ],
         'script',

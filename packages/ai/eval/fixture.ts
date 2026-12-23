@@ -293,6 +293,16 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
     textTurn('Pedro'),
     textTurn('Não'),
   ]),
+  scenario(
+    109,
+    'lineup_once_other_city',
+    [
+      textTurn('Bom dia'),
+      textTurn('Consegue me mandar um catálogo com os valores?'),
+      textTurn('Sou de Anápolis'),
+    ],
+    { ...emptyContact(), name: 'Athos' },
+  ),
   scenario(10, 'resale', [
     textTurn('Vocês vendem no atacado? Tenho uma loja em Anápolis'),
     textTurn('Paulo'),
