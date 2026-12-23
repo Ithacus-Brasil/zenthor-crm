@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { handleMediaDownload } from './media-download.js';
 import { handleMediaPurge } from './media-purge.js';
 import { handleMessageEdit } from './message-edit.js';
+import {
+  handleMessageReaction,
+  handleMessageRevoke,
+} from './message-actions.js';
 import { handleAiReply } from './ai-reply.js';
 import { createFollowUpDraftHandler } from './follow-up-draft.js';
 
@@ -31,6 +35,8 @@ export const handlers: Record<string, JobHandler> = {
   'media.download': handleMediaDownload,
   'media.purge': handleMediaPurge,
   'message.edit': handleMessageEdit,
+  'message.revoke': handleMessageRevoke,
+  'message.react': handleMessageReaction,
   'ai.reply': handleAiReply,
   'ai.follow_up_draft': createFollowUpDraftHandler(),
   'inventory.back_in_stock': handleBackInStock,

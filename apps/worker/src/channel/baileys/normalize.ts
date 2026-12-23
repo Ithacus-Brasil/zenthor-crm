@@ -12,6 +12,7 @@ import type {
   InboundMessageEdit,
   InboundLocation,
   InboundMessage,
+  InboundMessageRevoke,
   MessageType,
   ProviderMediaRef,
   StatusUpdate,
@@ -473,6 +474,33 @@ export function normalizeBaileysMessageEdit(
     fromMe,
     body,
     caption,
+  };
+}
+
+export function normalizeBaileysMessageRevoke(
+  message: WAMessage,
+): InboundMessageRevoke | null {
+  const content = unwrapContent(message.message);
+  const protocol = asObject(asObject(content)?.protocolMessage);
+  if (
+    numberValue(protocol?.type) !== proto.Message.ProtocolMessage.Type.REVOKE
+  ) {
+    return null;
+  }
+
+  const targetId = optionalString(asObject(protocol?.key)?.id);
+  const keyObject = asObject(message.key);
+  const chatJid =
+    optionalString(message.key.remoteJid) ??
+    optionalString(keyObject?.remoteJidAlt);
+  const fromMe = message.key.fromMe;
+  if (!targetId || !chatJid || typeof fromMe !== 'boolean') return null;
+
+  return {
+    providerMessageId: targetId,
+    chatJid,
+    phoneE164: phoneE164FromKey(chatJid, keyObject, fromMe),
+    fromMe,
   };
 }
 

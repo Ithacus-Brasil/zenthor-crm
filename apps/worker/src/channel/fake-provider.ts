@@ -6,9 +6,11 @@ import type {
   ConnectionState,
   HistoryBatch,
   InboundMessage,
+  OutboundMessageEdit,
   OutboundContent,
   OutboundQuote,
   ProviderMediaRef,
+  ProviderMessageKey,
   PresenceUpdate,
   StatusUpdate,
 } from './types.js';
@@ -45,7 +47,13 @@ export class FakeChannelProvider implements ChannelProvider {
   readonly editedMessages: {
     to: string;
     providerMessageId: string;
-    body: string;
+    edit: OutboundMessageEdit;
+  }[] = [];
+  readonly deletedMessages: { to: string; providerMessageId: string }[] = [];
+  readonly reactions: {
+    to: string;
+    target: ProviderMessageKey;
+    emoji: string;
   }[] = [];
   readonly readMessages: { to: string; providerMessageId: string }[] = [];
   readonly presenceUpdates: PresenceUpdate[] = [];
@@ -135,14 +143,35 @@ export class FakeChannelProvider implements ChannelProvider {
     this.sendsToFail = Math.max(0, Math.floor(count));
   }
 
-  async editMessage(to: string, providerMessageId: string, newText: string) {
-    this.editedMessages.push({ to, providerMessageId, body: newText });
+  async editMessage(
+    to: string,
+    providerMessageId: string,
+    edit: OutboundMessageEdit,
+  ) {
+    this.editedMessages.push({ to, providerMessageId, edit });
     const message = this.sentMessages.find(
       (item) => item.providerMessageId === providerMessageId,
     );
-    if (message) {
-      message.content = { type: 'text', text: newText };
+    if (message && edit.type === 'text') {
+      message.content = { type: 'text', text: edit.body };
+    } else if (
+      message &&
+      edit.type !== 'text' &&
+      message.content.type === edit.type
+    ) {
+      message.content = {
+        ...message.content,
+        caption: edit.caption,
+      };
     }
+  }
+
+  async deleteMessage(to: string, providerMessageId: string) {
+    this.deletedMessages.push({ to, providerMessageId });
+  }
+
+  async sendReaction(to: string, target: ProviderMessageKey, emoji: string) {
+    this.reactions.push({ to, target, emoji });
   }
 
   async sendPresence(to: string, state: 'composing' | 'paused') {

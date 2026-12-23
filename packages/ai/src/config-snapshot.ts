@@ -117,6 +117,7 @@ export type HistoryMessage = {
   transcript: string | null;
   imageUrl: string | null;
   createdAt: string;
+  deletedAt?: string | null;
 };
 
 function addDays(dayKey: string, days: number): string {

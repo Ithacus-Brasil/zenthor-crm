@@ -34,18 +34,23 @@ describe('handleMediaPurge', () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(null, { status: 200 }));
+    const query = vi.fn().mockResolvedValue({ rows: [] });
     const logger = pino({ enabled: false });
     vi.stubGlobal('fetch', fetchMock);
 
     await handleMediaPurge(purgeJob(paths), {
       logger,
-      pool: {} as Pool,
+      pool: { query } as unknown as Pool,
       provider: null,
       config,
     });
 
     const url = 'http://127.0.0.1:54321/storage/v1/object/media';
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('is_message_media_path_referenced'),
+      [paths],
+    );
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       url,
@@ -74,10 +79,11 @@ describe('handleMediaPurge', () => {
       .mockResolvedValue(new Response(null, { status: 404 }));
     vi.stubGlobal('fetch', fetchMock);
 
+    const query = vi.fn().mockResolvedValue({ rows: [] });
     await expect(
       handleMediaPurge(purgeJob(['conversation/missing.jpg']), {
         logger: pino({ enabled: false }),
-        pool: {} as Pool,
+        pool: { query } as unknown as Pool,
         provider: null,
         config,
       }),
@@ -90,10 +96,11 @@ describe('handleMediaPurge', () => {
       .mockResolvedValue(new Response('temporary failure', { status: 503 }));
     vi.stubGlobal('fetch', fetchMock);
 
+    const query = vi.fn().mockResolvedValue({ rows: [] });
     await expect(
       handleMediaPurge(purgeJob(['conversation/retry.jpg']), {
         logger: pino({ enabled: false }),
-        pool: {} as Pool,
+        pool: { query } as unknown as Pool,
         provider: null,
         config,
       }),
@@ -103,15 +110,46 @@ describe('handleMediaPurge', () => {
   it('rejects invalid paths before making a request', async () => {
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal('fetch', fetchMock);
+    const query = vi.fn();
 
     await expect(
       handleMediaPurge(purgeJob(['../other-contact/private.jpg']), {
         logger: pino({ enabled: false }),
-        pool: {} as Pool,
+        pool: { query } as unknown as Pool,
         provider: null,
         config,
       }),
     ).rejects.toThrow('Invalid media.purge payload.');
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('skips media paths still referenced by live or deleted messages', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ path: 'conversation/reused.jpg' }],
+    });
+    const paths = ['conversation/reused.jpg', 'conversation/orphan.jpg'];
+
+    await handleMediaPurge(purgeJob(paths), {
+      logger: pino({ enabled: false }),
+      pool: { query } as unknown as Pool,
+      provider: null,
+      config,
+    });
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('is_message_media_path_referenced'),
+      [paths],
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/storage/v1/object/media'),
+      expect.objectContaining({
+        body: JSON.stringify({ prefixes: ['conversation/orphan.jpg'] }),
+      }),
+    );
   });
 });

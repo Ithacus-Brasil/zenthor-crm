@@ -989,10 +989,12 @@ export class OutboundSender {
     let buffer: Buffer;
 
     if (mediaPath) {
+      const mediaOwnerConversationId = mediaPath.split('/')[0];
+      if (!mediaOwnerConversationId) throw new Error('missing_media');
       buffer = await downloadPrivateMedia({
         supabaseUrl: this.options.supabaseUrl,
         serviceRoleKey: this.options.serviceRoleKey,
-        conversationId: message.conversation_id,
+        conversationId: mediaOwnerConversationId,
         mediaPath,
         mediaSize: message.media_size,
       });

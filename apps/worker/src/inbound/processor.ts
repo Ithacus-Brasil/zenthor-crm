@@ -5,6 +5,7 @@ import type {
   HistoryBatch,
   InboundMessage,
   InboundMessageEdit,
+  InboundMessageRevoke,
   StatusUpdate,
 } from '../channel/types.js';
 
@@ -35,7 +36,8 @@ type IngestResult = {
 };
 
 function retryLogPayload(
-  payload: InboundMessage | InboundMessageEdit | StatusUpdate,
+  payload:
+    InboundMessage | InboundMessageEdit | InboundMessageRevoke | StatusUpdate,
 ): Record<string, unknown> {
   if ('status' in payload) {
     return {
@@ -219,6 +221,31 @@ export class InboundProcessor {
     });
   }
 
+  handleRevoke(revoke: InboundMessageRevoke): Promise<void> {
+    return this.enqueue(async () => {
+      await this.withRetries(
+        () =>
+          this.options.pool.query(
+            `select public.apply_whatsapp_message_revoke(
+               $1::uuid,
+               $2::text,
+               $3::text,
+               $4::text,
+               $5::boolean
+             )`,
+            [
+              this.options.channelId,
+              revoke.providerMessageId,
+              revoke.chatJid,
+              revoke.phoneE164,
+              revoke.fromMe,
+            ],
+          ),
+        revoke,
+      );
+    });
+  }
+
   handleHistory(batch: HistoryBatch): Promise<void> {
     return this.enqueue(async () => {
       let imported = 0;
@@ -320,7 +347,8 @@ export class InboundProcessor {
 
   private async withRetries<T>(
     operation: () => Promise<T>,
-    payload?: InboundMessage | InboundMessageEdit | StatusUpdate,
+    payload?:
+      InboundMessage | InboundMessageEdit | InboundMessageRevoke | StatusUpdate,
   ): Promise<T | undefined> {
     for (let attempt = 0; attempt <= this.retryDelaysMs.length; attempt += 1) {
       try {

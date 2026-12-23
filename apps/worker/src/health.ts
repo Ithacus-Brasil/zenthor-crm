@@ -10,6 +10,7 @@ import type {
   HistoryBatch,
   InboundMessage,
   InboundMessageEdit,
+  OutboundMessageEdit,
 } from './channel/types.js';
 
 export type WorkerHealthState = {
@@ -21,7 +22,7 @@ export type WorkerHealthState = {
 export type FakeProviderEditCapture = {
   to: string;
   providerMessageId: string;
-  body: string;
+  edit: OutboundMessageEdit;
 };
 
 export type WorkerHealthServerOptions = {

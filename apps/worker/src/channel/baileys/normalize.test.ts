@@ -5,6 +5,7 @@ import {
   mapBaileysStatus,
   normalizeBaileysHistory,
   normalizeBaileysMessageEdit,
+  normalizeBaileysMessageRevoke,
   normalizeBaileysMessage,
 } from './normalize.js';
 
@@ -47,6 +48,24 @@ describe('normalizeBaileysMessage', () => {
 
     expect(isBaileysProtocolMessage(message)).toBe(true);
     expect(normalizeBaileysMessage(message)).toBeNull();
+  });
+
+  it('normalizes REVOKE protocol messages', () => {
+    expect(
+      normalizeBaileysMessageRevoke(
+        fixture({
+          protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.REVOKE,
+            key: { id: 'revoked-1', fromMe: true },
+          },
+        }),
+      ),
+    ).toEqual({
+      providerMessageId: 'revoked-1',
+      chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
+      fromMe: false,
+    });
   });
 
   it('ignores messages without content', () => {

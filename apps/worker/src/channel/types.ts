@@ -114,6 +114,41 @@ export type InboundMessageEdit = {
   caption: string | null;
 };
 
+export type InboundMessageRevoke = {
+  providerMessageId: string;
+  chatJid: string;
+  phoneE164: string | null;
+  fromMe: boolean;
+};
+
+export type OutboundMessageEdit =
+  | { type: 'text'; body: string }
+  | {
+      type: 'image';
+      caption: string;
+      buffer: Buffer;
+      mimeType: string;
+    }
+  | {
+      type: 'video';
+      caption: string;
+      buffer: Buffer;
+      mimeType: string;
+      seconds?: number;
+    }
+  | {
+      type: 'document';
+      caption: string;
+      buffer: Buffer;
+      mimeType: string;
+      fileName: string;
+    };
+
+export type ProviderMessageKey = {
+  fromMe: boolean;
+  id: string;
+};
+
 export type PresenceUpdate = {
   chatId: string;
   state: 'composing' | 'paused';
@@ -133,6 +168,7 @@ export type ChannelEvents = {
   error: string;
   message: InboundMessage;
   'message-edit': InboundMessageEdit;
+  'message-revoke': InboundMessageRevoke;
   'status-update': StatusUpdate;
   presence: PresenceUpdate;
   history: HistoryBatch;
@@ -153,7 +189,13 @@ export interface ChannelProvider {
   editMessage(
     to: string,
     providerMessageId: string,
-    newText: string,
+    edit: OutboundMessageEdit,
+  ): Promise<void>;
+  deleteMessage(to: string, providerMessageId: string): Promise<void>;
+  sendReaction(
+    to: string,
+    target: ProviderMessageKey,
+    emoji: string,
   ): Promise<void>;
   sendPresence(to: string, state: 'composing' | 'paused'): Promise<void>;
   markRead(to: string, providerMessageIds: string[]): Promise<void>;

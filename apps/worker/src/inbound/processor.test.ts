@@ -6,6 +6,7 @@ import { InboundProcessor } from './processor.js';
 import type {
   HistoryBatch,
   InboundMessage,
+  InboundMessageRevoke,
   StatusUpdate,
 } from '../channel/types.js';
 
@@ -283,6 +284,35 @@ describe('InboundProcessor', () => {
     );
     expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
       'Texto que não deve ser registrado',
+    );
+  });
+
+  it('normalizes inbound revoke events through the database RPC', async () => {
+    const { pool, poolQuery } = fakeClient(async () => ({ rows: [] }));
+    const processor = new InboundProcessor({
+      pool,
+      channelId,
+      logger: pino({ enabled: false }),
+      retryDelaysMs: [],
+    });
+    const revoke: InboundMessageRevoke = {
+      providerMessageId: 'revoked-message',
+      chatJid: '5511991234567@s.whatsapp.net',
+      phoneE164: '+5511991234567',
+      fromMe: true,
+    };
+
+    await processor.handleRevoke(revoke);
+
+    expect(poolQuery).toHaveBeenCalledWith(
+      expect.stringContaining('public.apply_whatsapp_message_revoke'),
+      [
+        channelId,
+        'revoked-message',
+        '5511991234567@s.whatsapp.net',
+        '+5511991234567',
+        true,
+      ],
     );
   });
 

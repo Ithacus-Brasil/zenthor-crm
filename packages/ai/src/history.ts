@@ -75,7 +75,8 @@ export function buildConversationMessages(
 ): ChatMessage[] {
   const recentHistory =
     maxMessages > 0
-      ? [...history]
+      ? history
+          .filter((message) => !message.deletedAt)
           .sort(
             (left, right) =>
               Date.parse(left.createdAt) - Date.parse(right.createdAt),

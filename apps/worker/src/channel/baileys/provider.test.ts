@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import type { Pool } from 'pg';
-import type { WAMessage, WASocket } from '@whiskeysockets/baileys';
+import { type WAMessage, type WASocket } from '@whiskeysockets/baileys';
 import {
   BaileysProvider,
   getOutboundMessageForRetry,
@@ -324,14 +324,27 @@ describe('BaileysProvider', () => {
     expect(sendMessage).toHaveBeenCalledTimes(6);
   });
 
-  it('sends edits with the provider message key and requires a connection', async () => {
+  it('sends text and caption edits, revokes, and reactions through Baileys', async () => {
     const provider = new BaileysProvider({
       pool: {} as Pool,
       channelId: 'f7200000-0000-4000-8000-000000000001',
       logger: pino({ enabled: false }),
     });
     await expect(
-      provider.editMessage('55119999', 'message-1', 'Olá novamente'),
+      provider.editMessage('55119999', 'message-1', {
+        type: 'text',
+        body: 'Olá novamente',
+      }),
+    ).rejects.toThrow('WhatsApp is not connected');
+    await expect(
+      provider.deleteMessage('55119999', 'message-1'),
+    ).rejects.toThrow('WhatsApp is not connected');
+    await expect(
+      provider.sendReaction(
+        '55119999',
+        { fromMe: false, id: 'message-1' },
+        '👍',
+      ),
     ).rejects.toThrow('WhatsApp is not connected');
     await expect(provider.markRead('55119999', ['message-1'])).rejects.toThrow(
       'T4.4/T4.6',
@@ -344,11 +357,45 @@ describe('BaileysProvider', () => {
     };
     internals.socket = { sendMessage } as unknown as WASocket;
     internals.connectionState = 'connected';
+    const mediaBuffer = Buffer.from('image');
 
     await provider.editMessage(
       '55119999@s.whatsapp.net',
       'provider-message-1',
-      'Olá novamente',
+      { type: 'text', body: 'Olá novamente' },
+    );
+    await provider.editMessage('55119999@s.whatsapp.net', 'provider-image-1', {
+      type: 'image',
+      caption: 'Legenda alterada',
+      buffer: mediaBuffer,
+      mimeType: 'image/jpeg',
+    });
+    await provider.editMessage('55119999@s.whatsapp.net', 'provider-video-1', {
+      type: 'video',
+      caption: 'Vídeo editado',
+      buffer: mediaBuffer,
+      mimeType: 'video/mp4',
+      seconds: 5,
+    });
+    await provider.editMessage(
+      '55119999@s.whatsapp.net',
+      'provider-document-1',
+      {
+        type: 'document',
+        caption: 'Documento editado',
+        buffer: mediaBuffer,
+        mimeType: 'application/pdf',
+        fileName: 'documento.pdf',
+      },
+    );
+    await provider.deleteMessage(
+      '55119999@s.whatsapp.net',
+      'provider-message-1',
+    );
+    await provider.sendReaction(
+      '55119999@s.whatsapp.net',
+      { fromMe: false, id: 'inbound-message-1' },
+      '❤️',
     );
 
     expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
@@ -357,6 +404,55 @@ describe('BaileysProvider', () => {
         remoteJid: '55119999@s.whatsapp.net',
         fromMe: true,
         id: 'provider-message-1',
+      },
+    });
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      image: mediaBuffer,
+      mimetype: 'image/jpeg',
+      caption: 'Legenda alterada',
+      edit: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: true,
+        id: 'provider-image-1',
+      },
+    });
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      video: mediaBuffer,
+      mimetype: 'video/mp4',
+      caption: 'Vídeo editado',
+      seconds: 5,
+      edit: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: true,
+        id: 'provider-video-1',
+      },
+    });
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      document: mediaBuffer,
+      mimetype: 'application/pdf',
+      fileName: 'documento.pdf',
+      caption: 'Documento editado',
+      edit: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: true,
+        id: 'provider-document-1',
+      },
+    });
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      delete: {
+        remoteJid: '55119999@s.whatsapp.net',
+        fromMe: true,
+        id: 'provider-message-1',
+      },
+    });
+    expect(sendMessage).toHaveBeenCalledWith('55119999@s.whatsapp.net', {
+      react: {
+        text: '❤️',
+        key: {
+          remoteJid: '55119999@s.whatsapp.net',
+          fromMe: false,
+          id: 'inbound-message-1',
+        },
       },
     });
   });

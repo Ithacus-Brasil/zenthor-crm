@@ -6,6 +6,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   isWABusinessPlatform,
   makeCacheableSignalKeyStore,
+  proto,
   type AnyMessageContent,
   type WAMessage,
   type WASocket,
@@ -20,8 +21,10 @@ import type {
   ChannelProvider,
   ConnectionState,
   OutboundContent,
+  OutboundMessageEdit,
   OutboundQuote,
   ProviderMediaRef,
+  ProviderMessageKey,
 } from '../types.js';
 import { usePostgresAuthState as createPostgresAuthState } from './auth-state.js';
 import { mapConnectionUpdate } from './connection-update.js';
@@ -30,6 +33,7 @@ import {
   mapBaileysStatus,
   normalizeBaileysHistory,
   normalizeBaileysMessageEdit,
+  normalizeBaileysMessageRevoke,
   normalizeBaileysMessage,
 } from './normalize.js';
 import { createPresenceSubscriptionThrottle } from './presence-subscriptions.js';
@@ -117,6 +121,11 @@ export function attachBaileysInboundEvents(
       const edit = normalizeBaileysMessageEdit(message);
       if (edit) {
         events.emit('message-edit', edit);
+        continue;
+      }
+      const revoke = normalizeBaileysMessageRevoke(message);
+      if (revoke) {
+        events.emit('message-revoke', revoke);
         continue;
       }
       if (isBaileysProtocolMessage(message)) {
@@ -348,16 +357,76 @@ export class BaileysProvider implements ChannelProvider {
   async editMessage(
     to: string,
     providerMessageId: string,
-    newText: string,
+    edit: OutboundMessageEdit,
   ): Promise<void> {
     const socket = this.socket;
     if (!socket || this.connectionState !== 'connected') {
       throw new Error('WhatsApp is not connected to edit messages.');
     }
 
+    const key = { remoteJid: to, fromMe: true, id: providerMessageId };
+    if (edit.type === 'text') {
+      await socket.sendMessage(to, {
+        text: edit.body,
+        edit: key,
+      });
+      return;
+    }
+
+    if (edit.type === 'image') {
+      await socket.sendMessage(to, {
+        image: edit.buffer,
+        mimetype: edit.mimeType,
+        caption: edit.caption,
+        edit: key,
+      });
+      return;
+    }
+    if (edit.type === 'video') {
+      await socket.sendMessage(to, {
+        video: edit.buffer,
+        mimetype: edit.mimeType,
+        caption: edit.caption,
+        ...(edit.seconds !== undefined ? { seconds: edit.seconds } : {}),
+        edit: key,
+      });
+      return;
+    }
     await socket.sendMessage(to, {
-      text: newText,
-      edit: { remoteJid: to, fromMe: true, id: providerMessageId },
+      document: edit.buffer,
+      mimetype: edit.mimeType,
+      fileName: edit.fileName,
+      caption: edit.caption,
+      edit: key,
+    });
+  }
+
+  async deleteMessage(to: string, providerMessageId: string): Promise<void> {
+    const socket = this.socket;
+    if (!socket || this.connectionState !== 'connected') {
+      throw new Error('WhatsApp is not connected to delete messages.');
+    }
+
+    await socket.sendMessage(to, {
+      delete: { remoteJid: to, fromMe: true, id: providerMessageId },
+    });
+  }
+
+  async sendReaction(
+    to: string,
+    target: ProviderMessageKey,
+    emoji: string,
+  ): Promise<void> {
+    const socket = this.socket;
+    if (!socket || this.connectionState !== 'connected') {
+      throw new Error('WhatsApp is not connected to react to messages.');
+    }
+
+    await socket.sendMessage(to, {
+      react: {
+        text: emoji,
+        key: { remoteJid: to, fromMe: target.fromMe, id: target.id },
+      },
     });
   }
 
