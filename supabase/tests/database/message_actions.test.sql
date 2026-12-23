@@ -561,6 +561,29 @@ select ok(
   'admin has explicit message-action permission grants'
 );
 
+insert into public.message_reactions (
+  message_id,
+  actor_kind,
+  emoji,
+  reacted_by_user_id,
+  updated_at
+)
+values
+  (
+    '00000000-0000-4000-8000-000000098731',
+    'store',
+    '👍',
+    '00000000-0000-4000-8000-000000098701',
+    pg_catalog.now()
+  ),
+  (
+    '00000000-0000-4000-8000-000000098744',
+    'contact',
+    '❤️',
+    null,
+    pg_catalog.now()
+  );
+
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
@@ -573,6 +596,15 @@ select lives_ok(
     '00000000-0000-4000-8000-000000098731'
   )$$,
   'a seller can delete their own eligible message'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098731'
+  ),
+  0,
+  'user deletion removes reactions for the deleted message'
 );
 select lives_ok(
   $$select public.delete_message_for_everyone(
@@ -1209,6 +1241,15 @@ select is(
   ),
   true,
   'the first customer revoke marks the inbound message deleted'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098744'
+  ),
+  0,
+  'contact deletion removes reactions for the deleted message'
 );
 select is(
   public.apply_whatsapp_message_revoke(

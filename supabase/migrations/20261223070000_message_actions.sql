@@ -449,6 +449,9 @@ begin
   )
   on conflict (message_id) do nothing;
 
+  delete from public.message_reactions as reaction
+  where reaction.message_id = p_message_id;
+
   update public.messages as message
   set
     body = null,
