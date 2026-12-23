@@ -87,7 +87,7 @@ run_deploy() {
   # shellcheck disable=SC2029
   tar -C "$release_source" -cf - deploy supabase/config.toml supabase/migrations \
     | ssh "${ssh_args[@]}" "$remote" \
-      "mkdir -p $release_arg && tar -xf - -C $release_arg" || return
+      "$lock sh -c \"mkdir -p $release_arg && tar -xf - -C $release_arg\"" || return
   # deploy.sh applies migrations before it switches containers; a failure
   # there stops the deploy, and current only moves once deploy.sh succeeded.
   local remote_command="docker login ghcr.io -u '${GITHUB_ACTOR:?}' --password-stdin && $deploy_script_arg '$environment' '$sha' && ln -sfnT $release_arg $current_arg"
