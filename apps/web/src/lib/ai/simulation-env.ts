@@ -90,7 +90,9 @@ export function createSimulationEnvironment({
 
       let count = 0;
       if (variantId !== null) {
-        count = photoCounts.get(photoCountKey(productId, variantId)) ?? 0;
+        count =
+          (photoCounts.get(photoCountKey(productId, variantId)) ?? 0) +
+          (photoCounts.get(photoCountKey(productId, null)) ?? 0);
       } else {
         for (const [key, value] of photoCounts) {
           if (key.startsWith(`${productId}:`)) count += value;
