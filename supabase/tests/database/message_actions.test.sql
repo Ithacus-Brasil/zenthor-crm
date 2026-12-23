@@ -544,6 +544,7 @@ select throws_ok(
     set deleted_at = pg_catalog.now()
     where id = '00000000-0000-4000-8000-000000098742'$$,
   '23514',
+  'new row for relation "messages" violates check constraint "messages_deleted_actor_consistency"',
   'deleted_at cannot be set without a deletion actor kind'
 );
 select throws_ok(
@@ -551,6 +552,7 @@ select throws_ok(
     set deleted_by_kind = 'user'
     where id = '00000000-0000-4000-8000-000000098742'$$,
   '23514',
+  'new row for relation "messages" violates check constraint "messages_deleted_actor_consistency"',
   'deletion actor kind cannot be set without deleted_at'
 );
 
