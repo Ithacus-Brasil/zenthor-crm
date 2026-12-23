@@ -49,6 +49,10 @@ alter table public.messages
   add column delivered_at timestamptz,
   add column read_at timestamptz;
 
+alter table public.messages
+  add constraint messages_deleted_actor_consistency
+  check ((deleted_at is null) = (deleted_by_kind is null));
+
 create table public.message_deleted_contents (
   message_id uuid primary key
     references public.messages (id) on delete cascade,

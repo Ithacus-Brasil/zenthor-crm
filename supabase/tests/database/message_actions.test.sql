@@ -517,8 +517,24 @@ values (
 );
 
 update public.messages
-set deleted_at = pg_catalog.now()
+set deleted_at = pg_catalog.now(),
+    deleted_by_kind = 'user'
 where id = '00000000-0000-4000-8000-000000098743';
+
+select throws_ok(
+  $$update public.messages
+    set deleted_at = pg_catalog.now()
+    where id = '00000000-0000-4000-8000-000000098742'$$,
+  '23514',
+  'deleted_at cannot be set without a deletion actor kind'
+);
+select throws_ok(
+  $$update public.messages
+    set deleted_by_kind = 'user'
+    where id = '00000000-0000-4000-8000-000000098742'$$,
+  '23514',
+  'deletion actor kind cannot be set without deleted_at'
+);
 
 select set_config(
   'request.jwt.claims',
