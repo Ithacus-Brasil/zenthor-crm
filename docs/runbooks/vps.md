@@ -113,16 +113,18 @@ docker compose --project-name zenthor --env-file .env -f compose.yml exec caddy 
 
 All services use Docker's `json-file` log driver with a 10 MB maximum file size and five files. App containers drop all capabilities, enable `no-new-privileges`, use an init process, and are limited to 512 processes; Caddy retains only `NET_BIND_SERVICE` to bind its ports.
 
-For rollback, run the script for the target environment:
+For manual rollback, use the same VPS-wide lock as the workflow:
 
 ```sh
 cd /opt/zenthor/current/deploy
-./scripts/rollback.sh staging
-# or: ./scripts/rollback.sh production
+flock -w 1800 /opt/zenthor/deploy.lock ./scripts/rollback.sh staging
+# or: flock -w 1800 /opt/zenthor/deploy.lock ./scripts/rollback.sh production
 ```
 
-Each deploy writes its SHA to `/opt/zenthor/state/<environment>.attempt` before migrations; a failed attempt leaves that marker while history remains unchanged. Rollback consults only the selected environment's attempt marker and history: if the marker differs from the latest history SHA, it restores that last successful SHA; otherwise it selects the previous distinct SHA. It does not use `/opt/zenthor/current` to choose a target because that symlink is shared by staging and production. The script repoints it to the chosen release and redeploys with migrations skipped. It defaults `SKIP_IMAGE_PULL=1` when rolling back to an image already present locally; set it to `0` to pull.
+The workflow runs VPS deploys and rollbacks under `flock -w 1800 /opt/zenthor/deploy.lock`; the VPS must have `flock` from util-linux installed. Use the same lock for any manual deploy or rollback script invocation.
 
-Migrations are forward-only; a schema rollback requires a new forward migration. Pushes to `main` deploy staging only. Production deploys must use the Deploy GitHub Actions `workflow_dispatch` from `main` with `inputs.ref=main`; the current GitHub plan does not provide required environment reviewers.
+Each deploy writes its SHA to `/opt/zenthor/state/<environment>.attempt` before migrations; a failed attempt leaves that marker while history remains unchanged. Rollback consults only the selected environment's attempt marker and history: if the marker differs from the latest history SHA, it restores that last successful SHA; otherwise it selects the previous distinct SHA. It does not use `/opt/zenthor/current` to choose a target because that symlink is shared by staging and production. The script repoints it to the chosen release and redeploys with migrations skipped. It defaults `SKIP_IMAGE_PULL=1` when rolling back to an image already present locally; set it to `0` to pull. Automatic rollback receives the candidate SHA and proceeds only while its attempt marker still matches the latest attempt; a candidate that never started or was superseded does not trigger a switch. The runner checks out scripts from the workflow revision and the release from the candidate SHA separately.
+
+Migrations are forward-only; a schema rollback requires a new forward migration. Per D-122, every push to `main` deploys its SHA to staging and checks staging health. After that passes, the workflow skips production if `main` has moved on; otherwise it builds with production values and deploys the same SHA. `deploy.sh production` applies migrations before switching containers, so a migration failure stops the deploy before the switch. The workflow checks production health after a switch; on deploy or health failure, automatic rollback proceeds only if the candidate actually started and remains the latest production attempt, then checks rollback health. A candidate that never started or was superseded exits before switching. SSH connection attempts retry up to five times; an exhausted SSH failure retries the action once after 90 seconds. `workflow_dispatch` from `main` remains available for `action=deploy|rollback`. The GitHub `production` environment currently has no protection rules, required reviewers, or wait timer.
 
 The CRM domains `staging.crm.zenthorev.com.br` and `crm.zenthorev.com.br` use Registro.br for DNS and DNSSEC. DNS A records are not live yet, so Caddy may log ACME issuance errors until both records point to this VPS. Certificates should issue automatically after DNS propagates. If SSH access is lost, use the Hostinger hPanel browser terminal.

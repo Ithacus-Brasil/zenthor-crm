@@ -4,9 +4,21 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source_deploy_script="$script_dir/deploy.sh"
 rollback_script="$script_dir/rollback.sh"
+ci_remote_script="$script_dir/ci-remote.sh"
+ci_health_check_script="$script_dir/ci-health-check.sh"
 test_root="$(mktemp -d)"
 passed=0
-trap 'rm -rf -- "$test_root"' EXIT
+health_server_pid=''
+health_server_port=''
+
+cleanup() {
+  if [[ -n "$health_server_pid" ]]; then
+    kill "$health_server_pid" 2>/dev/null || true
+    wait "$health_server_pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$test_root"
+}
+trap cleanup EXIT
 
 fail() {
   printf 'not ok - %s\n' "$*" >&2
@@ -429,6 +441,18 @@ test_retention_keeps_untracked_upload() {
   pass 'production retention preserves a newer upload absent from both histories'
 }
 
+write_fake_remote_rollback_script() {
+  local sha="$1"
+  local rollback_path="$app_dir/releases/$sha/deploy/scripts/rollback.sh"
+  mkdir -p "$(dirname -- "$rollback_path")"
+  cat > "$rollback_path" <<'ROLLBACK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$1" > "$ROLLBACK_CALL_LOG"
+ROLLBACK
+  chmod 700 "$rollback_path"
+}
+
 write_rollback_deploy_script() {
   local sha="$1"
   cat > "$app_dir/releases/$sha/deploy/scripts/deploy.sh" <<'DEPLOY'
@@ -598,6 +622,173 @@ test_rollback_missing_release() {
   pass 'rollback reports a clear error when a previous release is gone'
 }
 
+start_health_server() {
+  local root="$test_root/health-server"
+  local log_file="$test_root/health-server.log"
+  mkdir -p "$root/api"
+  printf '{"status":"ok"}\n' > "$root/api/health"
+  health_server_port="$(python3 -c \
+    'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  python3 -m http.server "$health_server_port" \
+    --bind 127.0.0.1 --directory "$root" > "$log_file" 2>&1 &
+  health_server_pid=$!
+
+  for _ in {1..50}; do
+    if curl --fail --silent \
+      "http://127.0.0.1:$health_server_port/api/health" >/dev/null
+    then
+      return
+    fi
+    sleep 0.1
+  done
+  fail 'local health-check server did not start'
+}
+
+stop_health_server() {
+  kill "$health_server_pid" 2>/dev/null || true
+  wait "$health_server_pid" 2>/dev/null || true
+  health_server_pid=''
+}
+
+assert_health_check_fails() {
+  local label="$1"
+  local url="$2"
+  local output
+  local status
+
+  if output="$(timeout 3 "$ci_health_check_script" "$url" 0 2>&1)"; then
+    fail "$label unexpectedly passed"
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 1 ]] || fail "$label did not exit 1 within three seconds"
+  [[ "$output" == *'::error::Health check failed'* ]] \
+    || fail "$label did not print an Actions error"
+  pass "$label fails within three seconds and prints an Actions error"
+}
+
+test_ci_health_check() {
+  local url="http://127.0.0.1"
+
+  start_health_server
+  url="$url:$health_server_port/api/health"
+  "$ci_health_check_script" "$url" 2 >/dev/null \
+    || fail 'health check did not accept a local ok response'
+  pass 'health check accepts a local JSON ok response'
+
+  printf '{"status":"down"}\n' > "$test_root/health-server/api/health"
+  assert_health_check_fails 'health check rejects a down response' "$url"
+
+  stop_health_server
+  assert_health_check_fails 'health check rejects a closed port' "$url"
+}
+
+assert_ci_remote_exit_two() {
+  local label="$1"
+  shift
+  local output
+  local status
+
+  if output="$(env -u VPS_HOST -u VPS_SSH_KEY -u VPS_KNOWN_HOSTS \
+    "$ci_remote_script" "$@" 2>&1)"; then
+    fail "$label unexpectedly passed"
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 2 ]] || fail "$label did not exit 2: $output"
+  pass "$label exits 2 before requiring SSH configuration"
+}
+
+test_ci_remote_argument_validation() {
+  assert_ci_remote_exit_two 'unknown remote action' invalid staging
+  assert_ci_remote_exit_two 'unknown remote environment' deploy unknown \
+    "$(repeat_sha a)"
+  assert_ci_remote_exit_two 'short deploy SHA' deploy staging abc
+  assert_ci_remote_exit_two 'short rollback SHA' rollback staging abc
+}
+
+test_ci_remote_rollback_skips_candidate_that_never_started() {
+  local current_sha
+  local candidate_sha
+  local output
+  local status
+  local remote_stdin
+  current_sha="$(repeat_sha a)"
+  candidate_sha="$(repeat_sha b)"
+  new_case ci-remote-rollback-never-started
+  mkdir -p "$app_dir/state"
+  write_attempt production "$current_sha"
+  create_release "$current_sha"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  write_fake_remote_rollback_script "$current_sha"
+  export SSH_ARGS_LOG="$case_dir/ssh-args.log"
+  export SSH_STDIN_LOG="$case_dir/ssh-stdin.log"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  if output="$(
+    HOME="$case_dir/home" \
+      VPS_HOST=example.invalid \
+      VPS_SSH_KEY=test-only-not-a-key \
+      VPS_KNOWN_HOSTS='example.invalid ssh-ed25519 AAAA' \
+      "$ci_remote_script" rollback production "$candidate_sha" 2>&1
+  )"; then
+    fail 'rollback unexpectedly ran for a candidate that never started'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 3 ]] || fail 'never-started rollback did not exit 3'
+  [[ "$output" == *"$candidate_sha never started on production; nothing to roll back."* ]] \
+    || fail 'never-started rollback did not explain that production was unchanged'
+  [[ ! -e "$ROLLBACK_CALL_LOG" ]] \
+    || fail 'rollback.sh ran for a candidate that never started'
+  remote_stdin="$(cat "$SSH_STDIN_LOG")"
+  [[ "$remote_stdin" == *"if [ \"\$attempt\" != '$candidate_sha' ]; then"* ]] \
+    || fail 'remote rollback script omitted the attempt guard'
+  [[ "$remote_stdin" == *"rollback.sh 'production'"* ]] \
+    || fail 'remote rollback script did not target production'
+  grep -Fq 'flock -w 1800' "$SSH_ARGS_LOG" \
+    || fail 'remote rollback command did not use the VPS lock'
+  pass 'remote rollback skips a candidate that never started on production'
+}
+
+test_ci_remote_rollback_runs_for_started_candidate() {
+  local current_sha
+  local candidate_sha
+  local output
+  local remote_stdin
+  current_sha="$(repeat_sha c)"
+  candidate_sha="$(repeat_sha d)"
+  new_case ci-remote-rollback-started
+  mkdir -p "$app_dir/state"
+  write_attempt production "$candidate_sha"
+  create_release "$current_sha"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  write_fake_remote_rollback_script "$current_sha"
+  export SSH_ARGS_LOG="$case_dir/ssh-args.log"
+  export SSH_STDIN_LOG="$case_dir/ssh-stdin.log"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$(
+    HOME="$case_dir/home" \
+      VPS_HOST=example.invalid \
+      VPS_SSH_KEY=test-only-not-a-key \
+      VPS_KNOWN_HOSTS='example.invalid ssh-ed25519 AAAA' \
+      "$ci_remote_script" rollback production "$candidate_sha" 2>&1
+  )" || fail "rollback failed for a started candidate: $output"
+
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == production ]] \
+    || fail 'rollback.sh did not run with production for a started candidate'
+  remote_stdin="$(cat "$SSH_STDIN_LOG")"
+  [[ "$remote_stdin" == *"rollback.sh 'production'"* ]] \
+    || fail 'remote rollback script did not target production'
+  grep -Fq 'flock -w 1800' "$SSH_ARGS_LOG" \
+    || fail 'remote rollback command did not use the VPS lock'
+  pass 'remote rollback runs for the latest started production candidate'
+}
+
 mkdir -p "$test_root/bin"
 cat > "$test_root/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -636,6 +827,22 @@ case "${1:-}" in
 esac
 DOCKER
 chmod 700 "$test_root/bin/docker"
+cat > "$test_root/bin/ssh" <<'SSH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$SSH_ARGS_LOG"
+if [[ "${@: -1}" == true ]]; then
+  exit 0
+fi
+cat > "$SSH_STDIN_LOG"
+sh < "$SSH_STDIN_LOG"
+SSH
+chmod 700 "$test_root/bin/ssh"
+cat > "$test_root/bin/ssh-add" <<'SSH_ADD'
+#!/usr/bin/env bash
+cat >/dev/null
+SSH_ADD
+chmod 700 "$test_root/bin/ssh-add"
 export PATH="$test_root/bin:$PATH"
 
 test_production_promotion_guard
@@ -653,5 +860,9 @@ test_rollback_failed_candidate_with_one_success
 test_rollback_shared_current_uses_environment_attempt
 test_rollback_without_previous_sha
 test_rollback_missing_release
+test_ci_health_check
+test_ci_remote_argument_validation
+test_ci_remote_rollback_skips_candidate_that_never_started
+test_ci_remote_rollback_runs_for_started_candidate
 
 printf 'All %s deploy tests passed.\n' "$passed"

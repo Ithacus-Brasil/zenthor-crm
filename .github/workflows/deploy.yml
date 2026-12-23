@@ -7,15 +7,23 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Environment to deploy
+        description: Environment to deploy or roll back
         required: true
         default: staging
         type: choice
         options:
           - staging
           - production
+      action:
+        description: Deploy the ref, or roll back to the previous release
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - rollback
       ref:
-        description: Git ref to build and deploy
+        description: Git ref to build and deploy (ignored for rollback)
         required: true
         default: main
         type: string
@@ -23,8 +31,10 @@ on:
 permissions:
   contents: read
 
+# Push runs are serialized and only the newest pending one is kept, so
+# production always converges on the latest main. Never cancel a run in progress.
 concurrency:
-  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('deploy-{0}-{1}', inputs.environment, inputs.action) || 'deploy-main' }}
   cancel-in-progress: false
 
 jobs:
@@ -39,165 +49,108 @@ jobs:
           TARGET_REF: ${{ inputs.ref }}
         shell: bash
         run: |
-          if [[ "$TARGET_ENVIRONMENT" == "production" ]]; then
-            if [[ "$EVENT_NAME" != "workflow_dispatch" || "$WORKFLOW_REF" != "refs/heads/main" || "$TARGET_REF" != "main" ]]; then
-              echo "::error::Production deploys must be dispatched manually from main."
+          # Automatic path: a push to main deploys staging, then production
+          # only after staging deployed and passed its health check.
+          if [[ "$EVENT_NAME" == push ]]; then
+            if [[ "$WORKFLOW_REF" != refs/heads/main ]]; then
+              echo "::error::Automatic deploys run only for pushes to main."
+              exit 1
+            fi
+            exit 0
+          fi
+          if [[ "$TARGET_ENVIRONMENT" == production ]]; then
+            if [[ "$EVENT_NAME" != workflow_dispatch || "$WORKFLOW_REF" != refs/heads/main || "$TARGET_REF" != main ]]; then
+              echo "::error::Manual production deploys and rollbacks must be dispatched from main with ref=main."
               exit 1
             fi
           fi
 
-  build:
+  staging:
     needs: validate
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || (inputs.environment == 'staging' && inputs.action == 'deploy')
+    uses: ./.github/workflows/deploy-environment.yml
     permissions:
       contents: read
       packages: write
-    outputs:
-      sha: ${{ steps.revision.outputs.sha }}
-      supabase_url: ${{ steps.values.outputs.supabase_url }}
-      supabase_anon_key: ${{ steps.values.outputs.supabase_anon_key }}
-      sentry_dsn: ${{ steps.values.outputs.sentry_dsn }}
-    env:
-      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
+    with:
+      environment: staging
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
+    secrets: inherit
 
-      - id: values
-        shell: bash
-        env:
-          PRODUCTION_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
-          PRODUCTION_SUPABASE_ANON_KEY: ${{ vars.PRODUCTION_SUPABASE_ANON_KEY }}
-          PRODUCTION_SENTRY_DSN_WEB: ${{ vars.PRODUCTION_SENTRY_DSN_WEB }}
-        run: |
-          case "$DEPLOY_ENV" in
-            staging)
-              echo "supabase_url=https://hpsqkcpljqrixylxevmy.supabase.co" >> "$GITHUB_OUTPUT"
-              echo "supabase_anon_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhwc3FrY3BsanFyaXh5bHhldm15Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTYxNDgsImV4cCI6MjExMjU5MjE0OH0.0wfrKyTNsZnN7WShliUb2phvzvCJnKRgUMyXc9-Bwp4" >> "$GITHUB_OUTPUT"
-              echo "sentry_dsn=https://5eb13e034eb5e8e5622a233bab8a0536@o4512586156670976.ingest.us.sentry.io/4512586165518337" >> "$GITHUB_OUTPUT"
-              ;;
-            production)
-              reject_empty_or_placeholder() {
-                local variable_name="$1"
-                local value="$2"
-                if [[ -z "${value//[[:space:]]/}" || "$value" == *replace-* || "$value" == *REPLACE_* ]]; then
-                  echo "::error::$variable_name is empty or still a placeholder."
-                  exit 1
-                fi
-              }
-
-              reject_empty_or_placeholder "PRODUCTION_SUPABASE_URL" "$PRODUCTION_SUPABASE_URL"
-              reject_empty_or_placeholder "PRODUCTION_SUPABASE_ANON_KEY" "$PRODUCTION_SUPABASE_ANON_KEY"
-              reject_empty_or_placeholder "PRODUCTION_SENTRY_DSN_WEB" "$PRODUCTION_SENTRY_DSN_WEB"
-              echo "supabase_url=${PRODUCTION_SUPABASE_URL}" >> "$GITHUB_OUTPUT"
-              echo "supabase_anon_key=${PRODUCTION_SUPABASE_ANON_KEY}" >> "$GITHUB_OUTPUT"
-              echo "sentry_dsn=${PRODUCTION_SENTRY_DSN_WEB}" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unsupported deploy environment." >&2
-              exit 2
-              ;;
-          esac
-
-      - id: revision
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/worker/Dockerfile
-          push: true
-          tags: ghcr.io/ithacus-brasil/zenthor-crm-worker:${{ steps.revision.outputs.sha }}
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          push: true
-          tags: ghcr.io/ithacus-brasil/zenthor-crm-web:${{ steps.revision.outputs.sha }}-${{ env.DEPLOY_ENV }}
-          build-args: |
-            NEXT_PUBLIC_SUPABASE_URL=${{ steps.values.outputs.supabase_url }}
-            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ steps.values.outputs.supabase_anon_key }}
-            NEXT_PUBLIC_SENTRY_DSN=${{ steps.values.outputs.sentry_dsn }}
-            APP_ENV=${{ env.DEPLOY_ENV }}
-            SENTRY_RELEASE=${{ steps.revision.outputs.sha }}
-          secrets: |
-            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
-
-  deploy:
-    needs: build
+  production-gate:
+    needs: staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Staging and production deploys share the VPS Docker login; never run two at once.
-    concurrency:
-      group: vps-deploy
-      cancel-in-progress: false
-    environment:
-      name: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
+    outputs:
+      proceed: ${{ steps.latest.outputs.proceed }}
+    steps:
+      - name: Ship only the latest main
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGED_SHA: ${{ needs.staging.outputs.sha }}
+        shell: bash
+        run: |
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [[ "$latest" != "$STAGED_SHA" ]]; then
+            echo "::notice title=Production skipped::main is now at $latest; that commit's own run deploys it."
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  production:
+    needs: [staging, production-gate]
+    if: needs.production-gate.outputs.proceed == 'true'
+    uses: ./.github/workflows/deploy-environment.yml
     permissions:
       contents: read
-      packages: read
+      packages: write
+    with:
+      environment: production
+      ref: ${{ needs.staging.outputs.sha }}
+      skip_if_main_moved: true
+    secrets: inherit
+
+  manual-production:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production' && inputs.action == 'deploy'
+    uses: ./.github/workflows/deploy-environment.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      environment: production
+      ref: ${{ inputs.ref }}
+    secrets: inherit
+
+  rollback:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+    permissions:
+      contents: read
     env:
-      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'staging' }}
-      DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+      DEPLOY_ENV: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.build.outputs.sha }}
 
-      - name: Copy release and deploy over SSH
+      - name: Roll back over SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_ACTOR: ${{ github.actor }}
+        shell: bash
+        run: deploy/scripts/ci-remote.sh rollback "$DEPLOY_ENV"
+
+      - name: Health check
         shell: bash
         run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.ssh"
-          chmod 700 "$HOME/.ssh"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
-          chmod 600 "$HOME/.ssh/known_hosts"
-          eval "$(ssh-agent -s)"
-          trap 'ssh-agent -k >/dev/null' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" | ssh-add -
-
-          ssh_args=(
-            -o BatchMode=yes
-            -o StrictHostKeyChecking=yes
-            -o "UserKnownHostsFile=$HOME/.ssh/known_hosts"
-            -o ConnectTimeout=20
-            -o ServerAliveInterval=15
-            -o ServerAliveCountMax=4
-          )
-          for attempt in 1 2 3 4 5; do
-            if ssh "${ssh_args[@]}" "deploy@$VPS_HOST" true; then
-              break
-            fi
-            if [ "$attempt" -eq 5 ]; then
-              echo "::error::Could not reach the VPS over SSH after 5 attempts."
-              exit 1
-            fi
-            echo "SSH attempt $attempt/5 failed; retrying"
-            sleep 15
-          done
-
-          release="/opt/zenthor/releases/$DEPLOY_SHA"
-          # shellcheck disable=SC2029
-          tar -cf - deploy supabase/config.toml supabase/migrations \
-            | ssh "${ssh_args[@]}" "deploy@$VPS_HOST" \
-              "mkdir -p '$release' && tar -xf - -C '$release' && ln -sfn '$release' /opt/zenthor/current"
-
-          # shellcheck disable=SC2029
-          printf '%s' "$GITHUB_TOKEN" \
-            | ssh "${ssh_args[@]}" "deploy@$VPS_HOST" \
-              "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin && /opt/zenthor/current/deploy/scripts/deploy.sh '$DEPLOY_ENV' '$DEPLOY_SHA'"
+          case "$DEPLOY_ENV" in
+            staging) url=https://staging.crm.zenthorev.com.br/api/health ;;
+            production) url=https://crm.zenthorev.com.br/api/health ;;
+            *) echo "Unsupported deploy environment." >&2; exit 2 ;;
+          esac
+          deploy/scripts/ci-health-check.sh "$url" 120

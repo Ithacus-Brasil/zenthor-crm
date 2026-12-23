@@ -48,7 +48,7 @@ Complete these steps in order. Keep secret values out of this runbook, PRs, and 
 
    `DATABASE_URL` must use the Supabase session pooler or direct connection on port 5432, never the transaction pooler; see [the VPS runbook](vps.md). The web app requires the public Supabase URL/key, and its admin features require the service-role key. Baileys requires the worker Supabase URL and service-role key.
 
-4. [ ] **Devin — production deploy.** Confirm the exact commit succeeded on staging first. From the Deploy workflow’s **Run workflow** form, choose `main`, set `environment=production`, and set `ref=main`. After success, check `https://crm.zenthorev.com.br/api/health` and query the production database:
+4. [ ] **Devin — production deploy.** Per D-122, push the candidate commit to `main`. The Deploy workflow deploys that SHA to staging and waits for its health check to pass. It then checks whether `main` still points to that SHA; if a newer commit exists, production is skipped. Otherwise it builds with production values and deploys the same SHA. `deploy.sh` applies migrations before switching containers, so a migration failure stops the deploy. The workflow checks production health after a switch; on deploy or health failure, its rollback step proceeds only if the candidate actually started and remains the latest production attempt, otherwise it exits before switching. A rollback health check follows a successful rollback. VPS deploy and rollback commands use `flock -w 1800 /opt/zenthor/deploy.lock`, which requires util-linux's `flock` on the VPS. Runner scripts come from the workflow revision, separately from the candidate release. SSH connection attempts retry up to five times, with one additional action retry after 90 seconds if SSH remains unavailable. Manual **Run workflow** remains available from `main` with `action=deploy` or `action=rollback`; the production environment currently has no protection rules, required reviewers, or wait timer. After a successful deployment, check `https://crm.zenthorev.com.br/api/health` and query the production database:
 
    ```sql
    select name
@@ -56,7 +56,7 @@ Complete these steps in order. Keep secret values out of this runbook, PRs, and 
    where id = 1;
    ```
 
-   The endpoint must return HTTP 200 and the marker must be `production`. The workflow remains manual-only from `main`, and `deploy.sh` refuses a SHA without successful staging history.
+   The endpoint must return HTTP 200 and the marker must be `production`. `deploy.sh` refuses a production SHA without successful staging history.
 
 5. [ ] **Devin, then Owner — catalog and stock.** Wait for the catalog/settings copy script in a later PR. Use it to copy catalog and settings only, with stock set to zero; do not copy demo records. The Owner then enters real stock.
 
