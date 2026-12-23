@@ -1250,6 +1250,7 @@ export const ptBR = {
       roleInUse: 'Há usuários com este perfil.',
       permissionSaveError: 'Não foi possível atualizar a permissão.',
       permissionSaved: 'Permissão atualizada.',
+      includes: 'Inclui',
       created: 'Perfil criado.',
       renamed: 'Perfil renomeado.',
       deleted: 'Perfil excluído.',

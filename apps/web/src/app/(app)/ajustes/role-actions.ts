@@ -5,7 +5,13 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { createClient } from '@/lib/supabase/server';
 
-type RoleActionResult = { ok: true; roleKey?: string } | { error: string };
+type RoleActionResult =
+  | {
+      ok: true;
+      roleKey?: string;
+      rolePermissions?: { role_key: string; permission_key: string }[];
+    }
+  | { error: string };
 
 function trimmedRoleName(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -135,6 +141,20 @@ export async function setRolePermissionAction(
     };
   }
 
+  const { data: rolePermissions, error: permissionsError } = await supabase
+    .from('role_permissions')
+    .select('role_key, permission_key')
+    .eq('role_key', roleKey);
+
+  if (permissionsError) {
+    return {
+      error: actionError(
+        permissionsError,
+        ptBR.settings.profiles.permissionSaveError,
+      ),
+    };
+  }
+
   revalidateRolePages();
-  return { ok: true };
+  return { ok: true, rolePermissions: rolePermissions ?? [] };
 }

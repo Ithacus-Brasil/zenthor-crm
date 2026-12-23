@@ -28,6 +28,7 @@ export type ProfilePermission = {
   label_pt: string;
   description_pt: string;
   position: number;
+  requires: string[];
 };
 
 type RolePermission = {
@@ -302,6 +303,13 @@ export function RoleProfiles({
           return;
         }
 
+        if (result.rolePermissions) {
+          setRolePermissions((current) => [
+            ...current.filter((grant) => grant.role_key !== roleKey),
+            ...result.rolePermissions,
+          ]);
+        }
+
         notify.success(ptBR.settings.profiles.permissionSaved);
         router.refresh();
       } catch {
@@ -464,6 +472,33 @@ export function RoleProfiles({
                         <p className="text-size-label text-texto2">
                           {permission.description_pt}
                         </p>
+                        {permission.requires.length > 0 ? (
+                          <p
+                            className="truncate text-size-label text-texto2"
+                            title={`${ptBR.settings.profiles.includes}: ${permission.requires
+                              .map(
+                                (requiredKey) =>
+                                  permissions.find(
+                                    (candidate) =>
+                                      candidate.key === requiredKey,
+                                  )?.label_pt,
+                              )
+                              .filter(Boolean)
+                              .join(', ')}`}
+                          >
+                            {ptBR.settings.profiles.includes}:{' '}
+                            {permission.requires
+                              .map(
+                                (requiredKey) =>
+                                  permissions.find(
+                                    (candidate) =>
+                                      candidate.key === requiredKey,
+                                  )?.label_pt,
+                              )
+                              .filter(Boolean)
+                              .join(', ')}
+                          </p>
+                        ) : null}
                       </div>
                       <div className="flex justify-end sm:shrink-0">
                         {isAdmin ? (

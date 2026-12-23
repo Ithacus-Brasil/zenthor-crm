@@ -7,12 +7,22 @@ import {
   setRolePermissionAction,
 } from './role-actions';
 
-const mocks = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  getCurrentUser: vi.fn(),
-  rpc: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const rolePermissionsQuery = {
+    eq: vi.fn(),
+    select: vi.fn(),
+  };
+  rolePermissionsQuery.select.mockReturnValue(rolePermissionsQuery);
+
+  return {
+    createClient: vi.fn(),
+    from: vi.fn(),
+    getCurrentUser: vi.fn(),
+    rolePermissionsQuery,
+    rpc: vi.fn(),
+    revalidatePath: vi.fn(),
+  };
+});
 
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/lib/auth/current-user', () => ({
@@ -28,7 +38,13 @@ beforeEach(() => {
     permissions: ['users.manage'],
   });
   mocks.rpc.mockResolvedValue({ data: 'perfil_123456789abc', error: null });
-  mocks.createClient.mockResolvedValue({ rpc: mocks.rpc });
+  mocks.from.mockReturnValue(mocks.rolePermissionsQuery);
+  mocks.rolePermissionsQuery.select.mockReturnValue(mocks.rolePermissionsQuery);
+  mocks.rolePermissionsQuery.eq.mockResolvedValue({ data: [], error: null });
+  mocks.createClient.mockResolvedValue({
+    from: mocks.from,
+    rpc: mocks.rpc,
+  });
 });
 
 describe('role actions', () => {
@@ -89,11 +105,34 @@ describe('role actions', () => {
   it('sets a permission through the RPC', async () => {
     await expect(
       setRolePermissionAction('seller', 'ai.configure', true),
-    ).resolves.toEqual({ ok: true });
+    ).resolves.toEqual({ ok: true, rolePermissions: [] });
     expect(mocks.rpc).toHaveBeenCalledWith('set_role_permission', {
       p_role: 'seller',
       p_permission: 'ai.configure',
       p_enabled: true,
     });
+    expect(mocks.from).toHaveBeenCalledWith('role_permissions');
+    expect(mocks.rolePermissionsQuery.select).toHaveBeenCalledWith(
+      'role_key, permission_key',
+    );
+    expect(mocks.rolePermissionsQuery.eq).toHaveBeenCalledWith(
+      'role_key',
+      'seller',
+    );
+  });
+
+  it('returns the role grants read back after setting a permission', async () => {
+    const rolePermissions = [
+      { role_key: 'seller', permission_key: 'ai.configure' },
+      { role_key: 'seller', permission_key: 'inventory.edit' },
+    ];
+    mocks.rolePermissionsQuery.eq.mockResolvedValueOnce({
+      data: rolePermissions,
+      error: null,
+    });
+
+    await expect(
+      setRolePermissionAction('seller', 'ai.configure', true),
+    ).resolves.toEqual({ ok: true, rolePermissions });
   });
 });
