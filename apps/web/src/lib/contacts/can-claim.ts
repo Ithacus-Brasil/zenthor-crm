@@ -5,7 +5,7 @@ export function canClaimContact(
   return (
     (permissions.includes('contacts.claim') ||
       permissions.includes('contacts.reassign')) &&
-    (contact.assignee_kind === 'none' || contact.assignee_kind === 'ai') &&
+    contact.assignee_kind === 'none' &&
     contact.assignee_user_id === null
   );
 }
