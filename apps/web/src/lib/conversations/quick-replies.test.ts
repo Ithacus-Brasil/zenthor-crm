@@ -113,6 +113,12 @@ describe('quick reply slash tokens', () => {
       end: 5,
       query: 'preç',
     });
+    const decomposedShortcut = '/pre\u0063\u0327o';
+    expect(detectSlashToken(decomposedShortcut)).toEqual({
+      start: 0,
+      end: decomposedShortcut.length,
+      query: 'preço',
+    });
     expect(detectSlashToken('Olá, /pré')).toEqual({
       start: 5,
       end: 9,
@@ -189,6 +195,17 @@ describe('quick reply filtering and shortcuts', () => {
       'accented',
       'plain',
     ]);
+  });
+
+  it('normalizes decomposed accent queries before exact shortcut ranking', () => {
+    const replies = [
+      quickReply('plain', 'preco', 'Preco', 0),
+      quickReply('accented', 'preço', 'Preço', 1),
+    ];
+
+    expect(
+      filterQuickReplies(replies, 'pre\u0063\u0327o').map(({ id }) => id),
+    ).toEqual(['accented', 'plain']);
   });
 
   it('matches shortcut prefixes and accent-insensitive titles by position', () => {

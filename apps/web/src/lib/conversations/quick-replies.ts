@@ -37,7 +37,7 @@ export type QuickReplyPopoverAction =
   | { type: 'move'; delta: -1 | 1; count: number };
 
 const shortcutPattern = /^[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]{1,32}$/u;
-const tokenCharacters = /^[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]$/iu;
+const tokenCharacters = /^[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü\p{M}]$/iu;
 
 function normalizeSearch(value: string) {
   return value
@@ -102,13 +102,13 @@ export function detectSlashToken(
 ): SlashToken | null {
   const position = Math.max(0, Math.min(caret, value.length));
   const prefix = value.slice(0, position);
-  const match = /(?:^|\s)\/[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü]*$/iu.exec(
+  const match = /(?:^|\s)\/[a-z0-9_\-àáâãäçèéêëìíîïñòóôõöùúûü\p{M}]*$/iu.exec(
     prefix,
   );
   if (!match) return null;
 
   const start = match.index + match[0].lastIndexOf('/');
-  const query = prefix.slice(start + 1);
+  const query = prefix.slice(start + 1).normalize('NFC');
   let end = position;
   while (end < value.length && tokenCharacters.test(value[end]!)) end += 1;
 
