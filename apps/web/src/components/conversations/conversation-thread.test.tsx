@@ -989,7 +989,7 @@ describe('ConversationThread message actions', () => {
       provider_message_id: 'provider-deleted',
       deleted_at: '2026-12-23T15:00:00.000Z',
       deleted_by_kind: 'user',
-      deleted_by: { id: 'user-1', full_name: 'Ana' },
+      deleted_by: { id: 'user-1', full_name: 'Vendedor Teste' },
       body: null,
     });
     renderThread([deleted], undefined, undefined, {
@@ -997,7 +997,9 @@ describe('ConversationThread message actions', () => {
       onLoadDeletedOriginal,
     });
 
-    expect(screen.getByText('Mensagem apagada por Ana')).not.toBeNull();
+    expect(
+      screen.getByText('Mensagem apagada por Vendedor Teste'),
+    ).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
     expect(
       screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
@@ -1057,7 +1059,7 @@ describe('ConversationThread message actions', () => {
     const targetConversation = {
       ...conversation,
       id: 'conversation-2',
-      contact: { ...conversation.contact!, name: 'Renata' },
+      contact: { ...conversation.contact!, name: 'Cliente Teste' },
     } as ConversationListRow;
     const onForwardMessage = vi.fn().mockResolvedValue(undefined);
     const onSearchForwardTargets = vi
@@ -1079,12 +1081,14 @@ describe('ConversationThread message actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Encaminhar' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Buscar conversa' }), {
-      target: { value: 'Renata' },
+      target: { value: 'Cliente Teste' },
     });
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Renata' })).not.toBeNull(),
+      expect(
+        screen.getByRole('button', { name: 'Cliente Teste' }),
+      ).not.toBeNull(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Renata' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cliente Teste' }));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Encaminhar para esta conversa',
