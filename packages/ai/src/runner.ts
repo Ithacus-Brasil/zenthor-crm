@@ -851,6 +851,9 @@ export async function runAgentTurn({
           )
       : [];
   const priceTriggerTexts = [...priorCustomerTexts, ...turnCustomerTexts];
+  const normalizedPriceTriggerText = normalizeSearchText(
+    priceTriggerTexts.join(' '),
+  );
   const customerAskedForPrice = customerAskedPrice(priceTriggerTexts);
   const visitReplyKind =
     agentVersion === 'v2'
@@ -864,8 +867,7 @@ export async function runAgentTurn({
   );
   const lineupNeedsCountIntro =
     agentVersion === 'v2' &&
-    (customerAskedForPrice ||
-      /\bcatalogo\b/u.test(normalizedLineupRequestText));
+    (customerAskedForPrice || /\bcatalogo\b/u.test(normalizedPriceTriggerText));
   const lineupIntroSentence = lineupNeedsCountIntro
     ? (() => {
         const offerableModelCount = offerableInventory(inventory).length;
@@ -1290,8 +1292,7 @@ export async function runAgentTurn({
             nextAskSlot: nextQualificationSlot({ name, model, city }),
           };
         })();
-  const lineupTriggerTexts = priceTriggerTexts;
-  const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
+  const lineupTriggerText = normalizedPriceTriggerText;
   const cityWasSetOutsideVisitCities =
     initialContactForAgent.city === null &&
     contact.city !== null &&
@@ -1876,9 +1877,42 @@ export async function runAgentTurn({
   }
 
   if (agentVersion === 'v2' && lineupIntroSentThisTurn(recordedToolCalls)) {
-    finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
-      lineupCountSentencePattern.test(sentence.trim()),
-    ).messages;
+    const hasOtherModelPreferenceSentence = finalMessages.some((message) =>
+      splitSentences(message).some(
+        (sentence) =>
+          !lineupCountSentencePattern.test(sentence.trim()) &&
+          modelPreferenceMessagePattern.test(sentence.trim()),
+      ),
+    );
+    const hasOtherQuestion = finalMessages.some((message) =>
+      splitSentences(message).some(
+        (sentence) =>
+          !lineupCountSentencePattern.test(sentence.trim()) &&
+          hasV2Question(sentence),
+      ),
+    );
+    finalMessages = finalMessages.flatMap((message) => {
+      const sentences = splitSentences(message);
+      let changed = false;
+      const keptSentences = sentences.flatMap((sentence) => {
+        if (!lineupCountSentencePattern.test(sentence.trim())) {
+          return [sentence];
+        }
+        changed = true;
+        if (
+          (sentence.includes('?') ||
+            modelPreferenceMessagePattern.test(sentence.trim())) &&
+          handoff === null &&
+          !hasOtherModelPreferenceSentence &&
+          !hasOtherQuestion
+        ) {
+          return ['Qual você prefere?'];
+        }
+        return [];
+      });
+      if (!changed) return [message];
+      return keptSentences.length === 0 ? [] : [keptSentences.join(' ')];
+    });
   }
 
   if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {
