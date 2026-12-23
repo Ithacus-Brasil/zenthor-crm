@@ -3133,6 +3133,7 @@ export type Database = {
           lost_where: string | null;
           model_interest_id: string | null;
           name: string | null;
+          name_from_whatsapp: boolean;
           notes: string | null;
           opt_out: boolean;
           opt_out_at: string | null;
