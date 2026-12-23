@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Archivo } from 'next/font/google';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -13,6 +13,14 @@ const archivo = Archivo({
 export const metadata: Metadata = {
   title: 'Zenthor CRM',
   description: 'CRM da Zenthor EV',
+};
+
+// resizes-content: on Android Chrome the keyboard shrinks the page, so the
+// message box and other bottom controls stay visible above it.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({

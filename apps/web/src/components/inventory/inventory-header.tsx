@@ -19,7 +19,7 @@ export function InventoryHeader({ actions, activeTab }: InventoryHeaderProps) {
           {ptBR.inventory.title}
         </h1>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {actions}
           </div>
         ) : null}

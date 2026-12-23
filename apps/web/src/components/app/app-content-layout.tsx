@@ -42,7 +42,7 @@ export function AppContentLayout({ children }: AppContentLayoutProps) {
 
   return (
     <div
-      className="min-h-0 min-w-0 w-full flex-1 overflow-y-auto bg-fundo px-8 pt-6 pb-10"
+      className="min-h-0 min-w-0 w-full flex-1 overflow-y-auto bg-fundo px-4 pt-4 pb-8 sm:px-8 sm:pt-6 sm:pb-10"
       data-layout-origin
       data-layout-scroll
     >

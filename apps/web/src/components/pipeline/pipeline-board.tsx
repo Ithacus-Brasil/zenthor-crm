@@ -604,7 +604,7 @@ export function PipelineBoard({
 
   return (
     <div className="flex min-h-full flex-col gap-4">
-      <header className="flex min-w-0 items-center gap-4">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex shrink-0 items-center gap-4">
           <h1 className="text-page-title text-marinho">Pipeline</h1>
           <SegmentedControl
@@ -625,7 +625,7 @@ export function PipelineBoard({
           />
         </div>
         <div
-          className="flex min-w-0 flex-1 items-center justify-end gap-4"
+          className="flex min-w-0 flex-1 basis-72 flex-wrap items-center justify-end gap-x-4 gap-y-3"
           data-testid="pipeline-filter-row"
           ref={filterRowRef}
         >
