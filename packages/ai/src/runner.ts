@@ -1877,12 +1877,33 @@ export async function runAgentTurn({
   }
 
   if (agentVersion === 'v2' && lineupIntroSentThisTurn(recordedToolCalls)) {
-    finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
-      lineupCountSentencePattern.test(sentence.trim()),
-    ).messages;
-    if (!finalMessages.some((message) => message.includes('?'))) {
-      finalMessages.push('Qual você prefere?');
-    }
+    const hasOtherModelPreferenceSentence = finalMessages.some((message) =>
+      splitSentences(message).some(
+        (sentence) =>
+          !lineupCountSentencePattern.test(sentence.trim()) &&
+          modelPreferenceMessagePattern.test(sentence.trim()),
+      ),
+    );
+    finalMessages = finalMessages.flatMap((message) => {
+      const sentences = splitSentences(message);
+      let changed = false;
+      const keptSentences = sentences.flatMap((sentence) => {
+        if (!lineupCountSentencePattern.test(sentence.trim())) {
+          return [sentence];
+        }
+        changed = true;
+        if (
+          sentence.includes('?') &&
+          handoff === null &&
+          !hasOtherModelPreferenceSentence
+        ) {
+          return ['Qual você prefere?'];
+        }
+        return [];
+      });
+      if (!changed) return [message];
+      return keptSentences.length === 0 ? [] : [keptSentences.join(' ')];
+    });
   }
 
   if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {

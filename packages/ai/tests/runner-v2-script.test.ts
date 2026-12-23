@@ -1148,7 +1148,7 @@ describe('v2 approved script', () => {
     expect(result.messages).toEqual(['Qual você prefere?']);
   });
 
-  it('keeps a preference question combined with the count sentence', async () => {
+  it('replaces a combined count and preference sentence in place', async () => {
     const contact = makeContact({ name: 'Carlos' });
     const env = makeEnvironment(MODEL_INVENTORY, contact);
     const provider = new ScriptedLlmProvider([
@@ -1170,6 +1170,84 @@ describe('v2 approved script', () => {
       }),
     );
     expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
+  it('does not duplicate an existing model preference after the count sentence', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos.',
+        'Me fala qual desses modelos você mais gosta.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env: makeEnvironment(MODEL_INVENTORY, contact),
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Me fala qual desses modelos você mais gosta.',
+    ]);
+    expect(result.messages).not.toContain('Qual você prefere?');
+  });
+
+  it('replaces a third count message without exceeding the message limit', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Tudo certo.',
+        'Perfeito.',
+        'Trabalhamos atualmente com 3 modelos, qual você prefere?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env: makeEnvironment(MODEL_INVENTORY, contact),
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Tudo certo.',
+      'Perfeito.',
+      'Qual você prefere?',
+    ]);
+    expect(result.messages).toHaveLength(3);
+  });
+
+  it('does not restore a preference question after a handoff', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_lineup', {}, 'call-lineup'),
+        toolCall(
+          'handoff',
+          {
+            reason: 'workshop',
+            qualification_complete: false,
+            question: null,
+          },
+          'call-handoff',
+        ),
+      ]),
+      v2Response(['Trabalhamos atualmente com 3 modelos, qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env: makeEnvironment(MODEL_INVENTORY, contact),
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.handoff).toMatchObject({ reason: 'workshop' });
+    expect(result.messages).not.toContain('Qual você prefere?');
   });
 
   it('does not add the count intro for a models-only lineup', async () => {
