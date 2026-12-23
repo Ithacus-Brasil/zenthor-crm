@@ -16,19 +16,17 @@ import {
   FileText,
   Image as ImageIcon,
   Mic,
-  Paperclip,
   Plus,
   Send,
   Video,
   X,
-  Zap,
 } from 'lucide-react';
 import NextImage from 'next/image';
 import { Button } from '@/components/ui/button';
 import { InfoStrip } from '@/components/ui/modal';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip } from '@/components/ui/tooltip';
-import { ComposerIconButton } from '@/components/conversations/composer-icon-button';
+import { ComposerActionsMenu } from '@/components/conversations/composer-actions-menu';
 import { InventoryGalleryPicker } from '@/components/conversations/inventory-gallery-picker';
 import { useHoldToRecord } from '@/components/conversations/use-hold-to-record';
 import {
@@ -1122,7 +1120,25 @@ export const MessageComposer = forwardRef<
               </div>
             </div>
           ) : null}
-          <div className="flex items-end gap-2">
+          <InventoryGalleryPicker
+            disabled={disabled}
+            hideTrigger
+            onOpenChange={(open) => {
+              setGalleryOpen(open);
+              if (open) closeQuickReplies();
+            }}
+            onSend={async (items) => {
+              const sent = replyTarget
+                ? await onSendGallery(items, replyTarget)
+                : await onSendGallery(items);
+              if (sent !== false && replyTarget) {
+                onClearReply?.(replyTarget.id);
+              }
+            }}
+            onToast={showToast}
+            open={galleryOpen}
+          />
+          <div className="flex items-end gap-1.5">
             {voiceMode ? (
               <VoiceRecordingBar
                 disabled={disabled}
@@ -1132,152 +1148,123 @@ export const MessageComposer = forwardRef<
                 recordingMs={recordingMs}
               />
             ) : (
-              <div className="flex min-w-0 flex-1 items-end rounded-3xl bg-fundo px-1 transition-shadow focus-within:shadow-focus-input">
-                <div className="flex h-10 shrink-0 items-center">
-                  <ComposerIconButton
-                    active={quickReplyPopover.open}
-                    aria-expanded={quickReplyPopover.open}
-                    className="hover:bg-branco"
-                    disabled={disabled}
-                    icon={Zap}
-                    label={ptBR.conversations.quickReplies.open}
-                    onClick={openQuickReplies}
-                  />
-                </div>
-                <textarea
-                  aria-label={ptBR.conversations.message.placeholder}
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-2.5 text-body text-marinho outline-none placeholder:text-texto2 disabled:cursor-not-allowed disabled:text-texto2"
-                  data-slot="textarea"
-                  disabled={disabled || sendingText}
-                  onChange={(event) => {
-                    const nextValue = event.target.value;
-                    setValue(nextValue);
-                    updateSlashToken(
-                      nextValue,
-                      event.target.selectionStart ?? nextValue.length,
-                    );
-                    resizeTextarea(event.target);
+              <>
+                <ComposerActionsMenu
+                  attachDisabled={disabled || sendingMedia}
+                  disabled={disabled}
+                  onAttach={() => fileInputRef.current?.click()}
+                  onQuickReplies={openQuickReplies}
+                  onSavedFiles={() => {
+                    setGalleryOpen(true);
+                    closeQuickReplies();
                   }}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      (event.nativeEvent.isComposing || event.keyCode === 229)
-                    ) {
-                      return;
-                    }
-                    if (
-                      quickReplyPopover.open &&
-                      event.key === 'Enter' &&
-                      event.shiftKey
-                    ) {
-                      closeQuickReplies();
-                      return;
-                    }
-                    if (quickReplyPopover.open) {
+                />
+                <div className="flex min-w-0 flex-1 items-end rounded-3xl bg-fundo px-2 transition-shadow focus-within:shadow-focus-input pointer-coarse:focus-within:shadow-none">
+                  <textarea
+                    aria-label={ptBR.conversations.message.placeholder}
+                    className="max-h-32 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-2.5 text-body text-marinho outline-none placeholder:text-texto2 disabled:cursor-not-allowed disabled:text-texto2"
+                    data-slot="textarea"
+                    disabled={disabled || sendingText}
+                    onChange={(event) => {
+                      const nextValue = event.target.value;
+                      setValue(nextValue);
+                      updateSlashToken(
+                        nextValue,
+                        event.target.selectionStart ?? nextValue.length,
+                      );
+                      resizeTextarea(event.target);
+                    }}
+                    onKeyDown={(event) => {
                       if (
-                        event.key === 'ArrowDown' ||
-                        event.key === 'ArrowUp'
+                        event.key === 'Enter' &&
+                        (event.nativeEvent.isComposing || event.keyCode === 229)
                       ) {
-                        event.preventDefault();
-                        dispatchQuickReplyPopover({
-                          type: 'move',
-                          delta: event.key === 'ArrowDown' ? 1 : -1,
-                          count: matchingQuickReplies.length,
-                        });
                         return;
                       }
-                      if (event.key === 'Escape') {
-                        event.preventDefault();
+                      if (
+                        quickReplyPopover.open &&
+                        event.key === 'Enter' &&
+                        event.shiftKey
+                      ) {
                         closeQuickReplies();
                         return;
                       }
-                      if (event.key === 'Enter' || event.key === 'Tab') {
-                        const reply =
-                          matchingQuickReplies[
-                            quickReplyPopover.highlightedIndex
-                          ];
-                        if (reply) {
+                      if (quickReplyPopover.open) {
+                        if (
+                          event.key === 'ArrowDown' ||
+                          event.key === 'ArrowUp'
+                        ) {
                           event.preventDefault();
-                          selectQuickReply(reply);
-                        } else if (event.key === 'Enter') {
-                          event.preventDefault();
-                        } else {
-                          closeQuickReplies();
+                          dispatchQuickReplyPopover({
+                            type: 'move',
+                            delta: event.key === 'ArrowDown' ? 1 : -1,
+                            count: matchingQuickReplies.length,
+                          });
+                          return;
                         }
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          closeQuickReplies();
+                          return;
+                        }
+                        if (event.key === 'Enter' || event.key === 'Tab') {
+                          const reply =
+                            matchingQuickReplies[
+                              quickReplyPopover.highlightedIndex
+                            ];
+                          if (reply) {
+                            event.preventDefault();
+                            selectQuickReply(reply);
+                          } else if (event.key === 'Enter') {
+                            event.preventDefault();
+                          } else {
+                            closeQuickReplies();
+                          }
+                          return;
+                        }
+                      }
+                      if (event.key === 'Escape' && replyTarget) {
+                        event.preventDefault();
+                        onClearReply?.(replyTarget.id);
                         return;
                       }
+                      if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing &&
+                        event.keyCode !== 229
+                      ) {
+                        event.preventDefault();
+                        void submitMessage();
+                      }
+                    }}
+                    onSelect={(event) =>
+                      updateSlashToken(
+                        value,
+                        event.currentTarget.selectionStart ?? value.length,
+                      )
                     }
-                    if (event.key === 'Escape' && replyTarget) {
-                      event.preventDefault();
-                      onClearReply?.(replyTarget.id);
-                      return;
-                    }
-                    if (
-                      event.key === 'Enter' &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing &&
-                      event.keyCode !== 229
-                    ) {
-                      event.preventDefault();
-                      void submitMessage();
-                    }
-                  }}
-                  onSelect={(event) =>
-                    updateSlashToken(
-                      value,
-                      event.currentTarget.selectionStart ?? value.length,
-                    )
-                  }
-                  onPaste={(event) => {
-                    const itemFiles = Array.from(event.clipboardData.items)
-                      .filter((item) => item.kind === 'file')
-                      .map((item) => item.getAsFile())
-                      .filter((file): file is File => file !== null);
-                    const files =
-                      itemFiles.length > 0
-                        ? itemFiles
-                        : Array.from(event.clipboardData.files);
-                    if (files.length > 0) {
-                      event.preventDefault();
-                      addFiles(files);
-                    }
-                  }}
-                  placeholder={ptBR.conversations.message.placeholder}
-                  ref={textareaRef}
-                  rows={1}
-                  value={value}
-                />
-                <div className="flex h-10 shrink-0 items-center gap-0.5">
-                  <ComposerIconButton
-                    className="hover:bg-branco"
-                    disabled={disabled || sendingMedia}
-                    icon={Paperclip}
-                    label={ptBR.conversations.message.attach}
-                    onClick={() => fileInputRef.current?.click()}
+                    onPaste={(event) => {
+                      const itemFiles = Array.from(event.clipboardData.items)
+                        .filter((item) => item.kind === 'file')
+                        .map((item) => item.getAsFile())
+                        .filter((file): file is File => file !== null);
+                      const files =
+                        itemFiles.length > 0
+                          ? itemFiles
+                          : Array.from(event.clipboardData.files);
+                      if (files.length > 0) {
+                        event.preventDefault();
+                        addFiles(files);
+                      }
+                    }}
+                    placeholder={ptBR.conversations.message.placeholder}
+                    ref={textareaRef}
+                    rows={1}
+                    value={value}
                   />
-                  {/* On a phone the gallery steps aside while typing, like
-                      WhatsApp's camera icon, so the text keeps its width. */}
-                  <span className={cn('contents', hasDraft && 'max-sm:hidden')}>
-                    <InventoryGalleryPicker
-                      disabled={disabled}
-                      onSend={async (items) => {
-                        const sent = replyTarget
-                          ? await onSendGallery(items, replyTarget)
-                          : await onSendGallery(items);
-                        if (sent !== false && replyTarget) {
-                          onClearReply?.(replyTarget.id);
-                        }
-                      }}
-                      onOpenChange={(open) => {
-                        setGalleryOpen(open);
-                        if (open) closeQuickReplies();
-                      }}
-                      onToast={showToast}
-                      open={galleryOpen}
-                    />
-                  </span>
                 </div>
-              </div>
+              </>
             )}
             <div className="relative flex shrink-0">
               {gesture ? <VoiceLockHint gesture={gesture} /> : null}

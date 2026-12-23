@@ -488,7 +488,7 @@ export const ptBR = {
       overdueTask: 'Atrasada',
     },
     message: {
-      placeholder: 'Digite uma mensagem ou / para respostas rápidas',
+      placeholder: 'Mensagem',
       send: 'Enviar mensagem',
       loadingOlder: 'Carregando mensagens…',
       optOutNotice: 'Este contato pediu para não receber mensagens.',
@@ -518,6 +518,8 @@ export const ptBR = {
       automaticImages: 'Imagens da mensagem automática',
       removeImage: 'Remover imagem',
       attach: 'Anexar',
+      attachFromDevice: 'Foto ou arquivo',
+      moreActions: 'Anexos e atalhos',
       recordAudio: 'Gravar áudio',
       captionOptional: 'Legenda (opcional)',
       cancel: 'Cancelar',
