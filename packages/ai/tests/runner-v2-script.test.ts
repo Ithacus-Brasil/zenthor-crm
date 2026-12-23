@@ -532,7 +532,7 @@ describe('v2 approved script', () => {
         inbound('Ana'),
         outboundAi('Trabalhamos atualmente com 1 modelo.'),
         outboundAi('Qual você prefere?'),
-        inbound('Me manda as fotos dos modelos'),
+        inbound('Me manda as fotos'),
       ],
       previousTurns: previousNoPhotoLineup(),
     });
@@ -544,6 +544,40 @@ describe('v2 approved script', () => {
       expect.objectContaining({
         name: 'send_lineup',
         result: { sent: 1, models: [PRODUCT.label] },
+      }),
+    );
+  });
+
+  it('does not re-request a lineup when the customer refuses photos', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment([PRODUCT], contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Tudo bem, sem problemas.']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Ana'),
+        outboundAi('Trabalhamos atualmente com 1 modelo.'),
+        outboundAi('Qual você prefere?'),
+        inbound('Não precisa mandar as fotos'),
+      ],
+      previousTurns: previousNoPhotoLineup(),
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).not.toHaveBeenCalled();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { error: 'already_shown' },
       }),
     );
   });

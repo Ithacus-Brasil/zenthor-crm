@@ -81,6 +81,8 @@ const negativeReplyPattern = /^(nao|n|agora nao|depois)\b/u;
 const photoRequestPattern = /\b(foto|fotos|imagem|imagens|video)\b/u;
 const lineupRequestPattern =
   /\b(modelos?|fotos?|catalogo|quais (voces )?tem|que motos)\b/u;
+const lineupRefusalPattern =
+  /\b(nao|sem)\b(?:\s+\S+){0,3}\s+(modelos?|fotos?|catalogo)\b/u;
 const lineupTriggerPattern =
   /\b(modelos?|quais (voces )?tem|que motos|fotos?|catalogo|diferenca|preco|valor|quanto (que )?(custa|ta|fica|sai|e)|financ\w*|parcel\w*|pagamento|pagar|cartao|pix)\b/u;
 const lineupExclusionPattern =
@@ -862,9 +864,12 @@ export async function runAgentTurn({
   const photoRequestedThisTurn = photoRequestPattern.test(
     normalizeSearchText(turnCustomerTexts.join(' ')),
   );
-  const lineupRequestedThisTurn = lineupRequestPattern.test(
-    normalizeSearchText(turnCustomerTexts.join(' ')),
+  const normalizedLineupRequestText = normalizeSearchText(
+    turnCustomerTexts.join(' '),
   );
+  const lineupRequestedThisTurn =
+    lineupRequestPattern.test(normalizedLineupRequestText) &&
+    !lineupRefusalPattern.test(normalizedLineupRequestText);
   const executeRunnerTool = async (
     name: string,
     args: Record<string, unknown>,
