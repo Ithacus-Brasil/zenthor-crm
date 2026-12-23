@@ -913,12 +913,22 @@ describe('ConversationThread message actions', () => {
           reacted_by_user_id: null,
           emoji: '👍',
         },
+        {
+          actor_kind: 'contact',
+          reacted_by_user_id: null,
+          emoji: '🤯',
+        },
       ],
     });
     renderThread([target], undefined, undefined, { onReactToMessage });
 
     fireEvent.click(screen.getByRole('button', { name: '👍 1' }));
     expect(onReactToMessage).toHaveBeenCalledWith(target, '👍');
+    const customReaction = screen.getByLabelText('🤯 1');
+    expect(customReaction.tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: '🤯 1' })).toBeNull();
+    fireEvent.click(customReaction);
+    expect(onReactToMessage).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
     const reactionGroup = screen.getByRole('group', { name: 'Reações' });
     expect(reactionGroup.className).toContain('flex-nowrap');

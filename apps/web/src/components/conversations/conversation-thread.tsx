@@ -1851,31 +1851,52 @@ export function ConversationThread({
                       {!deleted && reactionCounts.size > 0 ? (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {Array.from(reactionCounts.entries()).map(
-                            ([emoji, reaction]) => (
-                              <button
-                                aria-label={`${emoji} ${reaction.count}`}
-                                className={`inline-flex min-h-8 items-center gap-1 rounded-full border border-fio bg-branco px-2 text-size-caption ${
-                                  reaction.store
-                                    ? 'text-marinho'
-                                    : 'text-texto2'
-                                }`}
-                                key={emoji}
-                                onClick={() =>
-                                  void onReactToMessage(
-                                    message,
-                                    reaction.store ? '' : emoji,
-                                  ).catch(() =>
-                                    notify.error(
-                                      ptBR.conversations.actionError,
-                                    ),
-                                  )
-                                }
-                                type="button"
-                              >
-                                <span>{emoji}</span>
-                                <span>{reaction.count}</span>
-                              </button>
-                            ),
+                            ([emoji, reaction]) => {
+                              const label = `${emoji} ${reaction.count}`;
+                              const className = `inline-flex min-h-8 items-center gap-1 rounded-full border border-fio bg-branco px-2 text-size-caption ${
+                                reaction.store ? 'text-marinho' : 'text-texto2'
+                              }`;
+
+                              if (
+                                !reactionEmojis.some(
+                                  (reactionEmoji) => reactionEmoji === emoji,
+                                )
+                              ) {
+                                return (
+                                  <span
+                                    aria-label={label}
+                                    className={className}
+                                    key={emoji}
+                                    role="img"
+                                  >
+                                    <span>{emoji}</span>
+                                    <span>{reaction.count}</span>
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <button
+                                  aria-label={label}
+                                  className={className}
+                                  key={emoji}
+                                  onClick={() =>
+                                    void onReactToMessage(
+                                      message,
+                                      reaction.store ? '' : emoji,
+                                    ).catch(() =>
+                                      notify.error(
+                                        ptBR.conversations.actionError,
+                                      ),
+                                    )
+                                  }
+                                  type="button"
+                                >
+                                  <span>{emoji}</span>
+                                  <span>{reaction.count}</span>
+                                </button>
+                              );
+                            },
                           )}
                         </div>
                       ) : null}
