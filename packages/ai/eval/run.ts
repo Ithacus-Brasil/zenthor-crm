@@ -285,7 +285,9 @@ async function runColumn(
   const contact = structuredClone(scenario.contact);
   const simulation = createSimulationEnvironment({
     inventory: EVAL_INVENTORY,
-    photoCounts: EVAL_PHOTO_COUNTS,
+    photoCounts: scenario.noPhotos
+      ? new Map<string, number>()
+      : EVAL_PHOTO_COUNTS,
     contact,
     config: EVAL_CONFIG,
     products: EVAL_INVENTORY,

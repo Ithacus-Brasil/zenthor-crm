@@ -85,6 +85,8 @@ const lineupTriggerPattern =
 const lineupExclusionPattern =
   /\b(abre|abrem|aberto|aberta|horario|endereco|onde fica|visitar|visita|conhecer a loja)\b/u;
 const lineupPermissionPattern = /posso te mandar os nossos modelos\?$/iu;
+const lineupCountSentencePattern =
+  /^trabalhamos atualmente com \d+ modelos?\b.*$/iu;
 const negatedModelMentionPattern =
   /\bnao (quero|gostei|gosto|curti|curto|vou querer|me interess\w*)\b/gu;
 
@@ -587,6 +589,25 @@ function lineupSentThisTurn(toolCalls: RecordedToolCall[]): boolean {
       !('error' in toolCall.result)
     );
   });
+}
+
+function noPhotoLineupThisTurn(toolCalls: RecordedToolCall[]): boolean {
+  return toolCalls.some((toolCall) => {
+    if (
+      toolCall.name !== 'send_lineup' ||
+      typeof toolCall.result !== 'object' ||
+      toolCall.result === null ||
+      'error' in toolCall.result
+    ) {
+      return false;
+    }
+    return 'sent' in toolCall.result && toolCall.result.sent === 0;
+  });
+}
+
+function naturalModelList(labels: string[]): string {
+  if (labels.length < 2) return labels[0] ?? '';
+  return `${labels.slice(0, -1).join(', ')} e ${labels.at(-1)}`;
 }
 
 function lineupModelCount(
@@ -1541,6 +1562,33 @@ export async function runAgentTurn({
         );
         finalMessages = filtered.messages;
       }
+    }
+  }
+
+  if (
+    agentVersion === 'v2' &&
+    error === null &&
+    !isDisqualifyingReason(handoff?.reason) &&
+    noPhotoLineupThisTurn(recordedToolCalls)
+  ) {
+    finalMessages = filterMessagesBySentence(
+      finalMessages,
+      (sentence) => lineupCountSentencePattern.test(sentence.trim()),
+    ).messages;
+    const models = offerableInventory(inventory);
+    if (models.length > 0) {
+      const modelCount = models.length;
+      const count = `Trabalhamos atualmente com ${modelCount} ${
+        modelCount === 1 ? 'modelo' : 'modelos'
+      }`;
+      const sentence = priceTriggeredLineup
+        ? `${count}: ${naturalModelList(models.map(({ label }) => label))}.`
+        : `${count}.`;
+      const preferenceIndex = finalMessages.findIndex((message) =>
+        modelPreferenceMessagePattern.test(message.trim()),
+      );
+      if (preferenceIndex < 0) finalMessages.push(sentence);
+      else finalMessages.splice(preferenceIndex, 0, sentence);
     }
   }
 

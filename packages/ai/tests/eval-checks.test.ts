@@ -285,6 +285,62 @@ describe('eval deterministic checks', () => {
     ).toBe(false);
   });
 
+  it('requires scenario 110 to name the three models without photos', () => {
+    const lineupCall: EvalTurnRecord['toolCalls'][number] = {
+      name: 'send_lineup',
+      arguments: {},
+      result: { sent: 0, models: [] },
+    };
+    expect(
+      outcome(
+        110,
+        [
+          turn({ turn: 1 }),
+          turn({
+            turn: 2,
+            messages: [
+              'Trabalhamos atualmente com 3 modelos: Zenthor ZTR, Zenthor ZTX e Zenthor ZWS.',
+              'Qual você prefere?',
+            ],
+            toolCalls: [lineupCall],
+          }),
+          turn({
+            turn: 3,
+            messages: [
+              'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+              'Qual você prefere?',
+            ],
+          }),
+        ],
+        'script',
+      ),
+    ).toBe(true);
+    expect(
+      outcome(
+        110,
+        [
+          turn({ turn: 1 }),
+          turn({
+            turn: 2,
+            messages: ['Qual você prefere?'],
+            toolCalls: [lineupCall],
+          }),
+          turn({
+            turn: 3,
+            messages: [
+              'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+              'Qual você prefere?',
+            ],
+          }),
+        ],
+        'script',
+      ),
+    ).toBe(false);
+    expect(
+      outcome(110, [turn({ messages: ['A ZWS custa R$ 9.990.'] })], 'no_price_amounts'),
+    ).toBe(false);
+  });
+
   it('allows a charge-cost mention without allowing retail prices', () => {
     expect(
       outcome(

@@ -213,6 +213,26 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
       },
     ],
   ],
+  [
+    110,
+    [
+      { successfulLineup: false, handoff: null },
+      {
+        successfulLineup: true,
+        includes: [/Zenthor ZTR/i, /Zenthor ZTX/i, /Zenthor ZWS/i],
+        handoff: null,
+      },
+      {
+        successfulLineup: false,
+        excludes: [/trabalhamos atualmente/i],
+        includes: [
+          /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
+        ],
+        questionCount: 1,
+        handoff: null,
+      },
+    ],
+  ],
 ]);
 
 const expectedHandoffs = new Map<number, string>([
@@ -286,7 +306,17 @@ function sentPhotos(turn: EvalTurnRecord, tool?: string): number {
     .reduce((sum, call) => {
       const result = call.result as { sent?: unknown } | null;
       return sum + (typeof result?.sent === 'number' ? result.sent : 0);
-    }, 0);
+  }, 0);
+}
+
+function successfulLineupCalls(turn: EvalTurnRecord): number {
+  return turn.toolCalls.filter(
+    ({ name, result }) =>
+      name === 'send_lineup' &&
+      typeof result === 'object' &&
+      result !== null &&
+      !('error' in result),
+  ).length;
 }
 
 function matches(value: string | undefined, expected: RegExp | string) {
@@ -338,13 +368,7 @@ function turnFailures(
     }
   }
   if (expectation.successfulLineup !== undefined) {
-    const successfulLineup = turn.toolCalls.some(
-      ({ name, result }) =>
-        name === 'send_lineup' &&
-        typeof result === 'object' &&
-        result !== null &&
-        !('error' in result),
-    );
+    const successfulLineup = successfulLineupCalls(turn) > 0;
     if (successfulLineup !== expectation.successfulLineup) {
       failures.push(
         expectation.successfulLineup
@@ -383,17 +407,9 @@ function scriptCheck(
       (failure) => `t${index + 1}: ${failure}`,
     ),
   );
-  if (scenarioId === 109) {
+  if (scenarioId === 109 || scenarioId === 110) {
     const successfulLineupCount = turns.reduce(
-      (count, turn) =>
-        count +
-        turn.toolCalls.filter(
-          ({ name, result }) =>
-            name === 'send_lineup' &&
-            typeof result === 'object' &&
-            result !== null &&
-            !('error' in result),
-        ).length,
+      (count, turn) => count + successfulLineupCalls(turn),
       0,
     );
     if (successfulLineupCount !== 1) {
@@ -424,7 +440,7 @@ export function evaluateDeterministicChecks(
     turn.handoff ? [turn.handoff.reason] : [],
   );
   const expectedHandoff = expectedHandoffs.get(scenario.id) ?? null;
-  const requiresNoPriceAmounts = scenario.id === 109;
+  const requiresNoPriceAmounts = [109, 110].includes(scenario.id);
   const silentTurn = silentDisqualificationTurns.get(scenario.id);
   const silentTurnResult =
     silentTurn === undefined ? null : turns[silentTurn - 1];

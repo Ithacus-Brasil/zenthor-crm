@@ -557,6 +557,62 @@ describe('v2 approved script', () => {
     expect(reply).toContain('Temos ótimas opções.');
   });
 
+  it('names offerable models after a price-triggered no-photo lineup', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Boa, Carlos! Dá pra ver nessas fotos a diferença entre as opções.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Boa tarde! Quanto tá a moto?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Carlos. Mas e o valor?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { sent: 0, models: [] },
+      }),
+    );
+    expect(result.messages).toEqual([
+      'Trabalhamos atualmente com 3 modelos: Zenthor ZTR, Zenthor ZTX e Zenthor ZWS.',
+      'Qual você prefere?',
+    ]);
+  });
+
+  it('adds a count-only sentence for a non-price no-photo lineup', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: greetedHistory('Quais modelos vocês têm?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Trabalhamos atualmente com 3 modelos.',
+      'Qual você prefere?',
+    ]);
+  });
+
   it('does not send a lineup when the name answer sets an out-of-area city', async () => {
     const updatedContact = makeContact({
       name: 'Juliana',
