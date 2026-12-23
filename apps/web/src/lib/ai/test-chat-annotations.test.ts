@@ -102,7 +102,13 @@ describe('buildTestAnnotations', () => {
       { kind: 'contact', field: 'colorInterest', value: 'Azul' },
       { kind: 'contact', field: 'usage', value: 'work' },
       { kind: 'contact', field: 'dailyDistanceKm', value: 24 },
-      { kind: 'photos', label: 'Zenthor ZTX', color: 'Vermelha', sent: 2 },
+      {
+        kind: 'photos',
+        label: 'Zenthor ZTX',
+        color: 'Vermelha',
+        caption: 'Esse é o Zenthor ZTX.',
+        sent: 2,
+      },
       { kind: 'lineup', sent: 2 },
       { kind: 'visit', startsAt: '2026-12-14T13:00:00.000Z' },
     ];

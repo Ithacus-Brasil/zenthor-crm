@@ -117,17 +117,12 @@ describe('OpenAiProvider', () => {
         },
       },
     });
-    expect(call.tools).toHaveLength(6);
+    expect(call.tools).toHaveLength(5);
     expect(
       call.tools.map(
         (tool: { function: { name: string } }) => tool.function.name,
       ),
     ).toContain('send_lineup');
-    expect(
-      call.tools.map(
-        (tool: { function: { name: string } }) => tool.function.name,
-      ),
-    ).toContain('describe_models');
     expect(
       call.tools.map(
         (tool: { function: { name: string } }) => tool.function.name,
@@ -184,7 +179,7 @@ describe('OpenAiProvider', () => {
     const call = mockClient.chat.completions.create.mock.calls[0]?.[0];
 
     expect(call.tool_choice).toBe('none');
-    expect(call.tools).toHaveLength(6);
+    expect(call.tools).toHaveLength(5);
   });
 
   it('uses low reasoning effort without temperature for GPT-5 models', async () => {

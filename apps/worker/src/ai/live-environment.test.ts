@@ -14,6 +14,7 @@ const inventory: InventoryItem[] = [
     price: 12500,
     acceptsFinancing: false,
     specs: '',
+    chargeCostBrl: null,
     colors: [{ variantId, color: 'Branca', quantity: 1 }],
   },
 ];
@@ -84,6 +85,7 @@ describe('createLiveEnvironment', () => {
         productId,
         variantId,
         max: 5,
+        caption: 'Esse é o Zenthor ZTX.',
       }),
     ).resolves.toEqual({ sent: 2 });
 
@@ -91,8 +93,16 @@ describe('createLiveEnvironment', () => {
       expect.stringContaining('order by'),
       [productId, variantId, 5],
     );
-    expect(poolQuery.mock.calls[0]?.[0]).toContain(
-      'case when media.variant_id = $2::uuid then 0 else 1 end',
+    const query = String(poolQuery.mock.calls[0]?.[0]);
+    const normalizedQuery = query.replace(/\s+/gu, ' ');
+    const explicitVariantOrder =
+      'case when media.variant_id = $2::uuid then 0 else 1 end';
+    const availableMediaOrder =
+      'case when media.variant_id is null or variant.quantity > 0 then 0 else 1 end';
+    expect(normalizedQuery).toContain(explicitVariantOrder);
+    expect(normalizedQuery).toContain(availableMediaOrder);
+    expect(normalizedQuery.indexOf(availableMediaOrder)).toBeGreaterThan(
+      normalizedQuery.indexOf(explicitVariantOrder),
     );
     const inserts = clientQuery.mock.calls.filter(([text]) =>
       String(text).includes('insert into public.messages'),
@@ -101,11 +111,51 @@ describe('createLiveEnvironment', () => {
     expect(inserts[0]?.[1]).toMatchObject([
       options.conversationId,
       options.channelId,
+      'Esse é o Zenthor ZTX.',
       'variant-photo',
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     ]);
-    expect(inserts[1]?.[1]?.[2]).toBe('product-photo');
+    expect(inserts[1]?.[1]).toMatchObject([
+      options.conversationId,
+      options.channelId,
+      null,
+      'product-photo',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ]);
     expect(events).toEqual(['commit', 'visible']);
+  });
+
+  it('still sends media when only sold-out variant photos exist', async () => {
+    const { pool, poolQuery, clientQuery } = fakePool({
+      poolQuery: vi.fn(async () => ({
+        rows: [{ id: 'sold-out-photo' }],
+      })),
+    });
+    const environment = createLiveEnvironment({ ...options, pool });
+
+    await expect(
+      environment.sendProductPhotos({
+        productId,
+        variantId: null,
+        max: 5,
+        caption: null,
+      }),
+    ).resolves.toEqual({ sent: 1 });
+
+    const query = String(poolQuery.mock.calls[0]?.[0]);
+    const whereClause = query.split(/where/iu)[1]?.split(/order by/iu)[0] ?? '';
+    expect(whereClause).not.toMatch(/variant\.quantity/iu);
+    const inserts = clientQuery.mock.calls.filter(([text]) =>
+      String(text).includes('insert into public.messages'),
+    );
+    expect(inserts).toHaveLength(1);
+    expect(inserts[0]?.[1]).toMatchObject([
+      options.conversationId,
+      options.channelId,
+      null,
+      'sold-out-photo',
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ]);
   });
 
   it('updates every slot in an AI-attributed transaction', async () => {

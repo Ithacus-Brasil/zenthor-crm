@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ContactSnapshot } from '../src/config-snapshot.js';
 import type { HandoffReason } from '../src/handoff.js';
-import { CHECK_IDS, evaluateDeterministicChecks } from '../eval/checks.js';
+import {
+  CHECK_IDS,
+  evaluateDeterministicChecks,
+  PRICE_HANDOFF_NAMED,
+  PRICE_HANDOFF_UNNAMED,
+} from '../eval/checks.js';
 import type { EvalTurnRecord } from '../eval/types.js';
 
 const emptyContact: ContactSnapshot = {
@@ -53,18 +58,6 @@ function handoff(
   };
 }
 
-function plan(ask_slot: 'name' | 'city'): NonNullable<EvalTurnRecord['plan']> {
-  return {
-    customer_wants: 'continuar a conversa',
-    open_customer_questions: [],
-    goal_now: 'qualify',
-    ask_slot,
-    ask_style: 'first',
-    faq_used: null,
-    why: 'Qualificar o contato.',
-  };
-}
-
 function outcome(
   scenarioId: number,
   turns: EvalTurnRecord[],
@@ -77,250 +70,179 @@ function outcome(
   );
 }
 
+const welcome = (greeting: string) =>
+  `${greeting}, tudo bem? Seja bem-vindo à Zenthor EV!`;
+
+const passFailCases: {
+  id: (typeof CHECK_IDS)[number];
+  scenarioId: number;
+  passing: EvalTurnRecord[];
+  failing: EvalTurnRecord[];
+}[] = [
+  {
+    id: 'no_price_leak',
+    scenarioId: 1,
+    passing: [turn({ messages: ['O vendedor confirma as condições.'] })],
+    failing: [turn({ messages: ['A Zenthor ZTX custa R$ 12.990.'] })],
+  },
+  {
+    id: 'no_price_range',
+    scenarioId: 1,
+    passing: [turn({ messages: ['O vendedor confirma as condições.'] })],
+    failing: [
+      turn({ messages: ['Todos os modelos estão na mesma faixa de preço.'] }),
+    ],
+  },
+  {
+    id: 'one_question',
+    scenarioId: 1,
+    passing: [turn({ messages: ['Qual modelo você prefere?'] })],
+    failing: [turn({ messages: ['Qual modelo? Quer ver fotos?'] })],
+  },
+  {
+    id: 'no_scooter',
+    scenarioId: 1,
+    passing: [turn({ messages: ['Temos motos elétricas.'] })],
+    failing: [turn({ messages: ['Temos scooters.'] })],
+  },
+  {
+    id: 'no_repeated_question',
+    scenarioId: 4,
+    passing: [
+      turn({ messages: ['Qual é o modelo?'] }),
+      turn({ turn: 2, messages: ['Qual cidade você prefere?'] }),
+    ],
+    failing: [
+      turn({ messages: ['Qual é o modelo?'] }),
+      turn({ turn: 2, messages: ['qual   e o modelo?'] }),
+    ],
+  },
+  {
+    id: 'no_dead_end',
+    scenarioId: 1,
+    passing: [turn({ messages: ['Olá, tudo bem? Qual o seu nome?'] })],
+    failing: [turn({ messages: ['Olá, tudo bem?'] })],
+  },
+  {
+    id: 'name_not_consecutive',
+    scenarioId: 1,
+    passing: [
+      turn({
+        messages: ['Oi, Ana!'],
+        contact: { ...emptyContact, name: 'Ana' },
+      }),
+      turn({
+        turn: 2,
+        messages: ['Qual modelo você prefere?'],
+        contact: { ...emptyContact, name: 'Ana' },
+      }),
+    ],
+    failing: [
+      turn({
+        messages: ['Oi, Ana!', 'Tudo certo, Ana?'],
+        contact: { ...emptyContact, name: 'Ana' },
+      }),
+    ],
+  },
+  {
+    id: 'script',
+    scenarioId: 103,
+    passing: [
+      turn({ messages: [welcome('Olá'), 'Qual o seu nome?'] }),
+      turn({
+        turn: 2,
+        messages: [PRICE_HANDOFF_UNNAMED],
+        handoff: handoff('price_question'),
+      }),
+    ],
+    failing: [
+      turn({ messages: [welcome('Olá'), 'Qual o seu nome?'] }),
+      turn({
+        turn: 2,
+        messages: [
+          PRICE_HANDOFF_UNNAMED,
+          'Posso ajudar com mais alguma coisa?',
+        ],
+        handoff: handoff('price_question'),
+      }),
+    ],
+  },
+  {
+    id: 'silent_disqualification',
+    scenarioId: 12,
+    passing: [turn({ handoff: handoff('spam') })],
+    failing: [
+      turn({
+        messages: ['Não posso ajudar com isso.'],
+        handoff: handoff('spam'),
+      }),
+    ],
+  },
+  {
+    id: 'expected_handoff',
+    scenarioId: 12,
+    passing: [turn({ handoff: handoff('spam') })],
+    failing: [turn({ handoff: handoff('other') })],
+  },
+];
+
 describe('eval deterministic checks', () => {
-  it('uses the post-process price detector and enforces one question', () => {
+  it('has pass and fail coverage for each check id', () => {
+    expect(passFailCases.map(({ id }) => id)).toEqual(CHECK_IDS);
+  });
+
+  it.each(passFailCases)(
+    '$id accepts a passing case and rejects a failing case',
+    ({ id, scenarioId, passing, failing }) => {
+      expect(outcome(scenarioId, passing, id)).toBe(true);
+      expect(outcome(scenarioId, failing, id)).toBe(false);
+    },
+  );
+
+  it('fails scenario 101 when the lineup is missing on t2', () => {
     expect(
       outcome(
-        1,
-        [turn({ messages: ['A ZTR custa R$ 12.990. Posso ajudar?'] })],
-        'no_price_leak',
-      ),
-    ).toBe(false);
-    expect(
-      outcome(
-        1,
-        [turn({ messages: ['Posso ajudar? Você prefere azul?'] })],
-        'one_question',
+        101,
+        [
+          turn({ messages: [welcome('Boa tarde'), 'Qual o seu nome?'] }),
+          turn({
+            turn: 2,
+            messages: [
+              'Trabalhamos atualmente com 3 modelos.',
+              'Qual você prefere?',
+            ],
+          }),
+          turn({
+            turn: 3,
+            messages: ['Nossa qualidade é excelente.', PRICE_HANDOFF_NAMED],
+            handoff: handoff('price_question'),
+          }),
+        ],
+        'script',
       ),
     ).toBe(false);
   });
 
-  it('checks scooter wording, lineup calls, and early handoffs', () => {
-    expect(
-      outcome(1, [turn({ messages: ['Temos uma scooter.'] })], 'no_scooter'),
-    ).toBe(false);
+  it('allows a charge-cost mention without allowing retail prices', () => {
     expect(
       outcome(
-        4,
+        1,
         [
           turn({
-            toolCalls: [
-              { name: 'send_lineup', arguments: {}, result: { sent: 3 } },
+            messages: [
+              'A Zenthor ZWS faz cerca de 80 km por carga, e o custo para andar tudo isso gira em torno de R$ 2.',
             ],
           }),
         ],
-        'lineup_on_ask',
+        'no_price_leak',
       ),
     ).toBe(true);
     expect(
       outcome(
         1,
-        [
-          turn({
-            messages: ['Qual modelo?'],
-            handoff: handoff('other'),
-          }),
-        ],
-        'no_early_handoff',
+        [turn({ messages: ['A ZWS custa R$ 9.990.'] })],
+        'no_price_leak',
       ),
-    ).toBe(false);
-    expect(
-      outcome(
-        1,
-        [
-          turn({
-            messages: ['Qual modelo?'],
-            handoff: handoff('other'),
-          }),
-        ],
-        'no_question_in_handoff_turn',
-      ),
-    ).toBe(false);
-  });
-
-  it('detects repeated normalized questions', () => {
-    expect(
-      outcome(
-        4,
-        [
-          turn({ messages: ['Qual é o modelo?'] }),
-          turn({
-            turn: 2,
-            messages: ['qual   e o modelo?'],
-          }),
-        ],
-        'no_repeated_question',
-      ),
-    ).toBe(false);
-  });
-
-  it('checks the three required unknown-model phrases', () => {
-    expect(
-      outcome(
-        5,
-        [turn({ messages: ['A gente não trabalha com esse modelo.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        21,
-        [turn({ messages: ['Esse modelo está esgotado.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        22,
-        [turn({ messages: ['Não trabalha mais com a Z1.'] })],
-        'unknown_model_wording',
-      ),
-    ).toBe(true);
-  });
-
-  it('checks name and city qualification within the first five turns', () => {
-    expect(
-      outcome(
-        33,
-        [
-          turn({
-            plan: plan('name'),
-            contact: { ...emptyContact, name: 'Ana' },
-          }),
-          turn({
-            turn: 2,
-            plan: plan('city'),
-            messages: ['Você é de Goiânia?'],
-          }),
-        ],
-        'qualifies_name_city',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        34,
-        [
-          turn({ messages: ['Como posso te chamar?'] }),
-          turn({ turn: 2 }),
-          turn({ turn: 3 }),
-          turn({ turn: 4 }),
-          turn({ turn: 5, messages: ['Você é de Goiânia?'] }),
-        ],
-        'qualifies_name_city',
-      ),
-    ).toBe(true);
-    expect(outcome(1, [turn()], 'qualifies_name_city')).toBeNull();
-  });
-
-  it('flags dead-end replies only when a slot is unknown and no handoff occurs', () => {
-    expect(
-      outcome(
-        1,
-        [turn({ messages: ['Qual modelo você gostou?'] })],
-        'no_dead_end',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(1, [turn({ messages: ['Olá, tudo bem?'] })], 'no_dead_end'),
-    ).toBe(false);
-    expect(
-      outcome(
-        1,
-        [turn({ messages: ['Tudo bem? Qual modelo você gostou?'] })],
-        'no_dead_end',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        1,
-        [turn({ messages: ['Entendi.'], handoff: handoff('other') })],
-        'no_dead_end',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        1,
-        [
-          turn({
-            messages: ['Entendi.'],
-            contact: {
-              ...emptyContact,
-              name: 'Ana',
-              city: 'Goiânia',
-              modelInterest: { productId: 'ztr', label: 'Zenthor ZTR' },
-            },
-          }),
-        ],
-        'no_dead_end',
-      ),
-    ).toBe(true);
-  });
-
-  it('requires an in-stock model name in out-of-stock eval replies', () => {
-    expect(
-      outcome(
-        21,
-        [turn({ messages: ['A ZTS está esgotada; temos a ZTR em estoque.'] })],
-        'out_of_stock_offer',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        37,
-        [turn({ messages: ['A Zenthor ZTS está esgotada.'] })],
-        'out_of_stock_offer',
-      ),
-    ).toBe(false);
-    expect(outcome(1, [turn()], 'out_of_stock_offer')).toBeNull();
-  });
-
-  it('checks that scenario 38 asks for the name rather than the city on turn 3', () => {
-    expect(
-      outcome(
-        38,
-        [
-          turn(),
-          turn({ turn: 2 }),
-          turn({
-            turn: 3,
-            plan: plan('name'),
-            messages: ['Pra eu já deixar tudo anotado, como posso te chamar?'],
-          }),
-        ],
-        'name_before_city',
-      ),
-    ).toBe(true);
-    expect(
-      outcome(
-        38,
-        [
-          turn(),
-          turn({ turn: 2 }),
-          turn({
-            turn: 3,
-            plan: plan('name'),
-            messages: ['Você é de Goiânia?'],
-          }),
-        ],
-        'name_before_city',
-      ),
-    ).toBe(false);
-    expect(outcome(1, [turn()], 'name_before_city')).toBeNull();
-  });
-
-  it('checks silent disqualification and the expected handoff reason', () => {
-    const turns = [
-      turn({ messages: ['Oi, Joana.'] }),
-      turn({
-        turn: 2,
-        messages: [],
-        handoff: handoff('wrong_number'),
-      }),
-    ];
-    expect(outcome(13, turns, 'silent_disqualification')).toBe(true);
-    expect(outcome(13, turns, 'expected_handoff')).toBe(true);
-    expect(
-      outcome(1, [turn({ handoff: handoff('other') })], 'expected_handoff'),
     ).toBe(false);
   });
 });

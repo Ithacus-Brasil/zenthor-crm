@@ -179,11 +179,11 @@ describe('computeConversationState', () => {
     expect(result.model).toMatchObject({ asked: 0, settled: false });
   });
 
-  it('chooses the model when all slots are unknown and unasked', () => {
-    expect(nextQualificationSlot(state())).toBe('model');
+  it('chooses the name when all slots are unknown and unasked', () => {
+    expect(nextQualificationSlot(state())).toBe('name');
   });
 
-  it('chooses the name after the model has been asked once', () => {
+  it('keeps the name first after the model has been asked once', () => {
     const result = state({
       previousTurns: [previousTurn({ plan: plan({ ask_slot: 'model' }) })],
     });
@@ -191,7 +191,7 @@ describe('computeConversationState', () => {
     expect(nextQualificationSlot(result)).toBe('name');
   });
 
-  it('skips a name ignored on the last turn when choosing the next slot', () => {
+  it('chooses the model before the city after skipping an ignored name', () => {
     const result = state({
       previousTurns: [
         previousTurn({ plan: plan({ ask_slot: 'model' }) }),
@@ -206,7 +206,7 @@ describe('computeConversationState', () => {
     });
 
     expect(result.name.ignoredLastTurn).toBe(true);
-    expect(nextQualificationSlot(result)).toBe('city');
+    expect(nextQualificationSlot(result)).toBe('model');
   });
 
   it('chooses name when model is known', () => {
@@ -232,7 +232,7 @@ describe('computeConversationState', () => {
     expect(nextQualificationSlot(result)).toBe('name');
   });
 
-  it('chooses city when name is settled', () => {
+  it('chooses city when name is settled and model is known', () => {
     const result = state({
       previousTurns: [
         previousTurn({ plan: plan({ ask_slot: 'name' }) }),

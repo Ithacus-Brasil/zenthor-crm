@@ -100,7 +100,7 @@ export function createLiveEnvironment({
     async getInventory() {
       return structuredClone(inventory);
     },
-    async sendProductPhotos({ productId, variantId, max }) {
+    async sendProductPhotos({ productId, variantId, max, caption }) {
       await assertGuard();
       const limit = Math.min(5, Math.max(0, Math.floor(max)));
       if (limit === 0) return { error: 'no_photos' };
@@ -108,6 +108,9 @@ export function createLiveEnvironment({
       const { rows: media } = await pool.query<ProductMediaRow>(
         `select media.id
          from public.product_media as media
+         left join public.product_variants as variant
+           on variant.id = media.variant_id
+          and variant.product_id = media.product_id
          where media.product_id = $1
            and media.kind = 'image'::public.media_kind
            and (
@@ -117,6 +120,10 @@ export function createLiveEnvironment({
            )
          order by
            case when media.variant_id = $2::uuid then 0 else 1 end,
+           case
+             when media.variant_id is null or variant.quantity > 0 then 0
+             else 1
+           end,
            media.position,
            media.id
          limit $3`,
@@ -127,16 +134,22 @@ export function createLiveEnvironment({
       const client = await pool.connect();
       try {
         await client.query('begin');
-        for (const photo of media) {
+        for (const [index, photo] of media.entries()) {
           await client.query(
             `insert into public.messages (
                conversation_id, channel_id, direction, sender_kind, type,
                status, caption, source_media_id, client_id
              ) values (
-               $1, $2, 'out', 'ai', 'image', 'queued', null, $3, $4
+               $1, $2, 'out', 'ai', 'image', 'queued', $3, $4, $5
              )
              on conflict (client_id) do nothing`,
-            [conversationId, channelId, photo.id, nextToolClientId()],
+            [
+              conversationId,
+              channelId,
+              index === 0 ? caption : null,
+              photo.id,
+              nextToolClientId(),
+            ],
           );
         }
         await client.query('commit');

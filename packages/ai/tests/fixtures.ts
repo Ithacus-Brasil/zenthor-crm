@@ -22,6 +22,7 @@ export const PRODUCT: InventoryItem = {
   price: 12500,
   acceptsFinancing: false,
   specs: 'autonomia ~60 km · 1000 W · 45 km/h',
+  chargeCostBrl: null,
   colors: [
     { variantId: 'variant-red', color: 'Vermelha', quantity: 2 },
     { variantId: 'variant-blue', color: 'Azul', quantity: 0 },

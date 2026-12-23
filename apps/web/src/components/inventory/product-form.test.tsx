@@ -72,6 +72,19 @@ function renderProductForm(
 }
 
 describe('ProductForm action feedback', () => {
+  it('renders the optional charge-cost field with cent precision', () => {
+    renderProductForm();
+
+    const chargeCost = screen.getByRole('spinbutton', {
+      name: 'Custo aproximado por carga (R$)',
+    }) as HTMLInputElement;
+
+    expect(chargeCost.min).toBe('0');
+    expect(chargeCost.max).toBe('999999.99');
+    expect(chargeCost.step).toBe('0.01');
+    expect(chargeCost.required).toBe(false);
+  });
+
   it('shows server errors in a toast when creating a model', async () => {
     mocks.createProduct.mockResolvedValue({
       error: 'Não foi possível cadastrar o modelo.',

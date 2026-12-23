@@ -1,18 +1,11 @@
-import type { InventoryItem } from './config-snapshot.js';
 import { MAX_MESSAGE_CHARS } from './constants.js';
-import { mentionedModelIds } from './slots.js';
 
 export type ReplyViolation =
   | 'too_many_messages'
   | 'too_many_questions'
   | 'extra_questions'
-  | 'grouped_models'
-  | 'redirected_question'
-  | 'missing_descriptions'
   | 'missing_question'
-  | 'out_of_stock_offer'
   | 'premature_handoff'
-  | 'unchosen_model'
   | 'waiting_phrase'
   | 'price'
   | 'financing'
@@ -38,8 +31,8 @@ export type ReplyCheckOptions = {
   maxMessageChars?: number;
   sellerFirstNames: string[];
   contactNames: (string | null)[];
-  inventory?: InventoryItem[];
-  unchosenModel?: boolean;
+  ignoreTimeOfDayGreeting?: boolean;
+  allowInstallments?: boolean;
 };
 
 export type ReplyCheckResult = {
@@ -50,16 +43,21 @@ export type ReplyCheckResult = {
 };
 
 const comparativeWordGroup = String.raw`barat|car[oa]s?\b|econ|rap|lent|fort|potent|leve|pesad|autonom|alcance|dur|rend|eficien`;
-const pricePattern = new RegExp(
+const priceAmountPattern = new RegExp(
   [
     String.raw`R\$\s?\d`,
     String.raw`(?<!\d)\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?\s?reais(?![\p{L}\d])`,
     String.raw`(?<![\d.,])\d+(?:,\d{1,2})?\s?(?:mil\s+)?reais(?![\p{L}\d])`,
+    String.raw`\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))`,
+  ].join('|'),
+  'iu',
+);
+const installmentPattern = new RegExp(
+  [
     String.raw`\b\d{1,2}\s?x\b(?!\s*(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
     String.raw`\b\d{1,2}\s+vezes\s+no\s+cart[aã]o\b`,
     String.raw`\b\d{1,2}\s+vezes\b(?!\s+(?:por|ao|na|no)\b|\s+(?:mais|menos)\s+(?:${comparativeWordGroup}))`,
     String.raw`\b\d{1,2}\s+parcelas\b`,
-    String.raw`\b\d+(?:[.,]\d+)?\s?mil\b(?!\s*(?:w\b|watts?|km|quil[oô]metros?|kg|mah|rpm))`,
   ].join('|'),
   'iu',
 );
@@ -73,12 +71,7 @@ const transferPatterns = [
 ];
 const courtesyGreetingPattern = /^\s*(?:ol[aá]|oi)[,!]?\s+tudo\s+bem\s*\?/iu;
 const leadingGreetingPattern =
-  /^\s*(?:ol[aá]|oi)(?![\p{L}\p{N}_])[,!.]?\s*(?:tudo\s+bem\s*\?\s*)?(?:seja\s+bem-vind[oa]s?\s+(?:à|a|ao|na|no)\s+[^!.?\n]*[!.]\s*)?/iu;
-export const groupedModelSpecPattern =
-  /\d|\b(autonomia|carga|bateria|chuva|velocidade|potencia|aguenta|aguentam|motor|tem|fazem|ambos|os dois|todos)\b/u;
-const unchosenModelSpecPattern =
-  /\d+\s?(v|ah|km|kg|w)\b|\bbateria\b|\bautonomia\b/u;
-
+  /^\s*(?:bom dia|boa tarde|boa noite|ol[aá]|oi)(?![\p{L}\p{N}_])[,!.]?\s*(?:tudo\s+bem\s*\?\s*)?(?:seja\s+bem-vind[oa]s?\s+(?:à|a|ao|na|no)\s+[^!.?\n]*[!.]\s*)?/iu;
 function normalizeText(value: string): string {
   return value
     .normalize('NFD')
@@ -108,8 +101,14 @@ export function mentionsTransferText(text: string): boolean {
   return transferPatterns.some((pattern) => pattern.test(text));
 }
 
-export function hasPriceMention(text: string): boolean {
-  return pricePattern.test(text);
+export function hasPriceMention(
+  text: string,
+  allowInstallments = false,
+): boolean {
+  return (
+    priceAmountPattern.test(text) ||
+    (!allowInstallments && installmentPattern.test(text))
+  );
 }
 
 export function hasQuestion(message: string): boolean {
@@ -223,7 +222,12 @@ function contentViolation(
   if (!text) return 'empty';
   const normalized = normalizeText(text);
   if (waitingPhrasePattern.test(normalized)) return 'waiting_phrase';
-  if (!options.can_state_prices && hasPriceMention(text)) return 'price';
+  if (
+    !options.can_state_prices &&
+    hasPriceMention(text, options.allowInstallments)
+  ) {
+    return 'price';
+  }
   if (sentenceHasUnnegatedFinancing(text)) return 'financing';
   if (/\b(consignado|emprestimo|credito pessoal)\b/u.test(normalized)) {
     return 'loan';
@@ -276,38 +280,16 @@ export function checkReply(
   if (processed.length > 3) {
     appendViolation(violations, 'too_many_messages');
   }
+  const countsAsQuestion = options.ignoreTimeOfDayGreeting
+    ? (sentence: string) => hasQuestion(stripLeadingGreeting(sentence))
+    : hasQuestion;
   const questionCount = processed.reduce(
     (count, message) =>
-      count + splitSentences(message).filter(hasQuestion).length,
+      count + splitSentences(message).filter(countsAsQuestion).length,
     0,
   );
   if (questionCount > 1) {
     appendViolation(violations, 'too_many_questions');
-  }
-
-  const inventory = options.inventory;
-  if (inventory !== undefined) {
-    const groupedModels = processed.some((message) =>
-      splitSentences(message).some((sentence) => {
-        if (!groupedModelSpecPattern.test(normalizeText(sentence))) {
-          return false;
-        }
-        return mentionedModelIds([sentence], inventory).size >= 2;
-      }),
-    );
-    if (groupedModels) appendViolation(violations, 'grouped_models');
-
-    if (options.unchosenModel) {
-      const mentionedProductIds = mentionedModelIds(processed, inventory);
-      if (
-        mentionedProductIds.size <= 1 &&
-        processed.some((message) =>
-          unchosenModelSpecPattern.test(normalizeText(message)),
-        )
-      ) {
-        appendViolation(violations, 'unchosen_model');
-      }
-    }
   }
 
   return { messages: processed, violations, dropped, mentionsTransfer };

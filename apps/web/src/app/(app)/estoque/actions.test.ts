@@ -59,9 +59,13 @@ describe('createProductAction', () => {
     formData.set('model', 'ZTX Pro');
     formData.set('active', 'true');
     formData.set('price', '1000');
+    formData.set('charge_cost_brl', '2.50');
 
     await createProductAction(null, formData);
 
+    expect(query.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ charge_cost_brl: 2.5 }),
+    );
     expect(redirect).toHaveBeenCalledWith(
       '/estoque/33333333-3333-4333-8333-333333333333?aviso=criado',
     );

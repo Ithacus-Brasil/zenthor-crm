@@ -71,6 +71,22 @@ const optionalPrice = textInput(validation.invalidPrice)
       z.number().min(0, { message: validation.invalidPrice }),
     ]),
   );
+const optionalChargeCost = textInput(validation.invalidChargeCost)
+  .optional()
+  .transform((value) => value?.trim() ?? '')
+  .refine((value) => value === '' || /^\d+(?:[.,]\d{1,2})?$/.test(value), {
+    message: validation.invalidChargeCost,
+  })
+  .transform((value) => (value === '' ? null : Number(value.replace(',', '.'))))
+  .pipe(
+    z.union([
+      z.null(),
+      z
+        .number()
+        .min(0, { message: validation.invalidChargeCost })
+        .max(999999.99, { message: validation.invalidChargeCost }),
+    ]),
+  );
 const optionalCheckbox = z
   .custom<string | boolean | undefined>(
     (value): value is string | boolean | undefined =>
@@ -146,6 +162,7 @@ const productFieldsSchema = z.object({
     validation.invalidPositiveInteger,
   ),
   range_km: optionalInteger(1, 2147483647, validation.invalidPositiveInteger),
+  charge_cost_brl: optionalChargeCost,
   max_load_kg: optionalInteger(
     1,
     2147483647,
