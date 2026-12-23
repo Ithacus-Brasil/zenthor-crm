@@ -57,6 +57,7 @@ const conversationInputs = {
   contact: {
     status: 'lead',
     name: 'Contato de teste',
+    nameFromProfile: false,
     city: 'Cidade de teste',
     modelInterest: {
       productId: '00000000-0000-0000-0000-000000008651',

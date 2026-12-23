@@ -376,6 +376,7 @@ export async function executeToolCall(
   contact: ContactSnapshot = {
     status: 'lead',
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,
@@ -390,6 +391,8 @@ export async function executeToolCall(
     notNow?: boolean;
     shownModelLabels?: string[];
     photoRequested?: boolean;
+    lineupShown?: boolean;
+    lineupRequested?: boolean;
   } = {},
 ): Promise<ToolExecution> {
   const parsed = parseArguments(call);
@@ -482,6 +485,9 @@ export async function executeToolCall(
       }
       if (options.askNameFirst) {
         return { result: { error: 'ask_name_first' } };
+      }
+      if (options.lineupShown && !options.lineupRequested) {
+        return { result: { error: 'already_shown' } };
       }
       const offerable = offerableInventory(inventory);
       if (offerable.length === 0) {

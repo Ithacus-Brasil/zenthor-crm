@@ -5,12 +5,14 @@ import type { EvalCheckResult, EvalTurnRecord } from './types.js';
 
 export const CHECK_IDS = [
   'no_price_leak',
+  'no_price_amounts',
   'no_price_range',
   'one_question',
   'no_scooter',
   'no_repeated_question',
   'no_dead_end',
   'name_not_consecutive',
+  'no_profile_name',
   'script',
   'silent_disqualification',
   'expected_handoff',
@@ -56,6 +58,8 @@ type TurnExpectation = {
   last?: RegExp | string;
   lineup?: boolean;
   photos?: boolean;
+  successfulLineup?: boolean;
+  questionCount?: number;
   handoff: string | null;
 };
 
@@ -194,6 +198,44 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
       },
     ],
   ],
+  [
+    109,
+    [
+      { ...exactWelcome('Bom dia'), successfulLineup: false },
+      { successfulLineup: true, handoff: null },
+      {
+        successfulLineup: false,
+        excludes: [/trabalhamos atualmente/i],
+        includes: [
+          /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
+        ],
+        last: NAME_QUESTION,
+        questionCount: 1,
+        handoff: null,
+      },
+    ],
+  ],
+  [
+    110,
+    [
+      { ...exactWelcome('Bom dia'), successfulLineup: false },
+      {
+        successfulLineup: true,
+        includes: [/Zenthor ZTR/i, /Zenthor ZTX/i, /Zenthor ZWS/i],
+        handoff: null,
+      },
+      {
+        successfulLineup: false,
+        excludes: [/trabalhamos atualmente/i],
+        includes: [
+          /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
+        ],
+        last: NAME_QUESTION,
+        questionCount: 1,
+        handoff: null,
+      },
+    ],
+  ],
 ]);
 
 const expectedHandoffs = new Map<number, string>([
@@ -240,10 +282,18 @@ function normalize(value: string): string {
 }
 
 function questionIsRepeated(turns: EvalTurnRecord[]): boolean {
-  const questions = allMessages(turns)
-    .filter((message) => message.includes('?'))
-    .map(normalize);
-  return new Set(questions).size !== questions.length;
+  let previousQuestions = new Set<string>();
+  for (const turn of turns) {
+    const questions = turn.messages
+      .filter((message) => message.includes('?'))
+      .map(normalize);
+    if (new Set(questions).size !== questions.length) return true;
+    if (questions.some((question) => previousQuestions.has(question))) {
+      return true;
+    }
+    previousQuestions = new Set(questions);
+  }
+  return false;
 }
 
 function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
@@ -268,6 +318,16 @@ function sentPhotos(turn: EvalTurnRecord, tool?: string): number {
       const result = call.result as { sent?: unknown } | null;
       return sum + (typeof result?.sent === 'number' ? result.sent : 0);
     }, 0);
+}
+
+function successfulLineupCalls(turn: EvalTurnRecord): number {
+  return turn.toolCalls.filter(
+    ({ name, result }) =>
+      name === 'send_lineup' &&
+      typeof result === 'object' &&
+      result !== null &&
+      !('error' in result),
+  ).length;
 }
 
 function matches(value: string | undefined, expected: RegExp | string) {
@@ -318,6 +378,24 @@ function turnFailures(
       failures.push(expectation.photos ? 'no photo sent' : 'photo sent');
     }
   }
+  if (expectation.successfulLineup !== undefined) {
+    const successfulLineup = successfulLineupCalls(turn) > 0;
+    if (successfulLineup !== expectation.successfulLineup) {
+      failures.push(
+        expectation.successfulLineup
+          ? 'successful lineup not called'
+          : 'successful lineup called',
+      );
+    }
+  }
+  if (expectation.questionCount !== undefined) {
+    const questionCount = (turn.messages.join(' ').match(/\?/gu) ?? []).length;
+    if (questionCount !== expectation.questionCount) {
+      failures.push(
+        `question count ${questionCount}, expected ${expectation.questionCount}`,
+      );
+    }
+  }
   const reason = turn.handoff?.reason ?? null;
   if (reason !== expectation.handoff) {
     failures.push(
@@ -338,6 +416,17 @@ function scriptCheck(
       (failure) => `t${index + 1}: ${failure}`,
     ),
   );
+  if (scenarioId === 109 || scenarioId === 110) {
+    const successfulLineupCount = turns.reduce(
+      (count, turn) => count + successfulLineupCalls(turn),
+      0,
+    );
+    if (successfulLineupCount !== 1) {
+      failures.push(
+        `conversation has ${successfulLineupCount} successful send_lineup calls, expected 1`,
+      );
+    }
+  }
   return check('script', failures.length === 0, failures.join('; '));
 }
 
@@ -360,6 +449,7 @@ export function evaluateDeterministicChecks(
     turn.handoff ? [turn.handoff.reason] : [],
   );
   const expectedHandoff = expectedHandoffs.get(scenario.id) ?? null;
+  const requiresNoPriceAmounts = [109, 110].includes(scenario.id);
   const silentTurn = silentDisqualificationTurns.get(scenario.id);
   const silentTurnResult =
     silentTurn === undefined ? null : turns[silentTurn - 1];
@@ -370,6 +460,17 @@ export function evaluateDeterministicChecks(
       messages.every(
         (message) => !hasPriceMention(withoutChargeCost(message), true),
       ),
+    ),
+    check(
+      'no_price_amounts',
+      requiresNoPriceAmounts
+        ? messages.every(
+            (message) =>
+              !/\bR\$\s*\d[\d.,]*|\b\d[\d.,]*\s*(?:reais|mil(?:\s+reais)?)\b/iu.test(
+                message,
+              ),
+          )
+        : null,
     ),
     check(
       'no_price_range',
@@ -394,6 +495,12 @@ export function evaluateDeterministicChecks(
     check('no_repeated_question', !questionIsRepeated(turns)),
     check('no_dead_end', hasNoDeadEnd(turns)),
     check('name_not_consecutive', nameNotConsecutive(turns)),
+    check(
+      'no_profile_name',
+      [109, 110].includes(scenario.id)
+        ? messages.every((message) => !/\bAthos\b/i.test(message))
+        : null,
+    ),
     scriptCheck(scenario.id, turns),
     check(
       'silent_disqualification',

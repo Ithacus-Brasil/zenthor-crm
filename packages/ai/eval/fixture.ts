@@ -11,6 +11,7 @@ export type EvalScenario = {
   name: string;
   turns: EvalCustomerMessage[];
   contact: ContactSnapshot;
+  noPhotos?: boolean;
   now?: Date;
 };
 
@@ -219,6 +220,7 @@ function emptyContact(): ContactSnapshot {
   return {
     status: 'lead',
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,
@@ -293,6 +295,29 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
     textTurn('Pedro'),
     textTurn('Não'),
   ]),
+  scenario(
+    109,
+    'lineup_once_other_city',
+    [
+      textTurn('Bom dia'),
+      textTurn('Consegue me mandar um catálogo com os valores?'),
+      textTurn('Sou de Anápolis'),
+    ],
+    { ...emptyContact(), name: 'Athos', nameFromProfile: true },
+  ),
+  {
+    ...scenario(
+      110,
+      'lineup_once_other_city_no_photos',
+      [
+        textTurn('Bom dia'),
+        textTurn('Consegue me mandar um catálogo com os valores?'),
+        textTurn('Sou de Anápolis'),
+      ],
+      { ...emptyContact(), name: 'Athos', nameFromProfile: true },
+    ),
+    noPhotos: true,
+  },
   scenario(10, 'resale', [
     textTurn('Vocês vendem no atacado? Tenho uma loja em Anápolis'),
     textTurn('Paulo'),

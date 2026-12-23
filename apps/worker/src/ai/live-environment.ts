@@ -13,6 +13,7 @@ type ProductMediaRow = {
 type UpdatedContactRow = {
   status: ContactSnapshot['status'];
   name: string | null;
+  name_from_whatsapp: boolean;
   city: string | null;
   model_interest_id: string | null;
   in_goiania: boolean | null;
@@ -50,6 +51,7 @@ function snapshotFromRow(
   return {
     status: row.status,
     name: row.name,
+    nameFromProfile: row.name_from_whatsapp,
     city: row.city,
     modelInterest: model
       ? { productId: model.productId, label: model.label }
@@ -175,6 +177,10 @@ export function createLiveEnvironment({
         const { rows } = await client.query<UpdatedContactRow>(
           `update public.contacts
            set name = coalesce($2, name),
+               name_from_whatsapp = case
+                 when $11::boolean then false
+                 else name_from_whatsapp
+               end,
                city = coalesce($3, city),
                model_interest_id = coalesce($4, model_interest_id),
                in_goiania = coalesce($5, in_goiania),
@@ -186,7 +192,7 @@ export function createLiveEnvironment({
            where id = $1
              and anonymized_at is null
          returning name, city, model_interest_id, in_goiania,
-                   purchase_type, payment_interest, color_interest,
+                   name_from_whatsapp, purchase_type, payment_interest, color_interest,
                    usage, daily_distance_km, status`,
           [
             contactId,
@@ -199,6 +205,7 @@ export function createLiveEnvironment({
             update.colorInterest ?? null,
             update.usage ?? null,
             update.dailyDistanceKm ?? null,
+            update.name !== undefined,
           ],
         );
         updatedContact = rows[0];

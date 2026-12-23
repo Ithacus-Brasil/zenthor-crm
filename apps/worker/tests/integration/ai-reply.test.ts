@@ -667,7 +667,7 @@ describe('ai.reply worker integration', () => {
     expect(aiMessages[0]?.count).toBe(0);
   });
 
-  it('runs a follow-up whose inbound message precedes the earlier reply', async () => {
+  it('supersedes an overlapping reply and answers both messages in the next job', async () => {
     const conversation = await createConversation();
     const firstMessageId = await createInboundMessage(
       conversation.conversationId,
@@ -690,6 +690,25 @@ describe('ai.reply worker integration', () => {
       createAiReplyHandler({ createProvider: () => firstProvider }),
       makeJob(conversation.conversationId, firstMessageId, 'job-follow-up-a'),
     );
+
+    const { rows: firstTurn } = await pool.query<{ error: string | null }>(
+      `select error
+       from public.ai_turns
+       where conversation_id = $1
+       order by created_at`,
+      [conversation.conversationId],
+    );
+    expect(firstTurn).toEqual([{ error: 'superseded' }]);
+
+    const { rows: firstReplies } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(firstReplies).toEqual([]);
 
     const { rows: followUps } = await pool.query<{ id: string }>(
       `select id
@@ -716,8 +735,48 @@ describe('ai.reply worker integration', () => {
        order by seq`,
       [conversation.conversationId],
     );
+    expect(replies.map(({ body }) => body)).toEqual(['Resposta B']);
+    expect(JSON.stringify(secondProvider.requests[0]?.messages)).toContain(
+      'Mensagem A',
+    );
+    expect(JSON.stringify(secondProvider.requests[0]?.messages)).toContain(
+      'Mensagem B',
+    );
+  });
+
+  it('runs a follow-up whose trigger precedes an existing AI reply', async () => {
+    const conversation = await createConversation();
+    await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem A',
+    });
+    const followUpId = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem B',
+    });
+    await pool.query(
+      `insert into public.messages (
+         conversation_id, channel_id, direction, sender_kind, type,
+         body, status, client_id
+       ) values ($1, $2, 'out', 'ai', 'text', 'Resposta existente', 'sent', $3)`,
+      [conversation.conversationId, channelId, randomUUID()],
+    );
+
+    const provider = scriptedProvider(finalResult(['Resposta B']));
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, followUpId, 'job-follow-up-race'),
+    );
+
+    const { rows: replies } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'
+       order by seq`,
+      [conversation.conversationId],
+    );
     expect(replies.map(({ body }) => body)).toEqual([
-      'Resposta A',
+      'Resposta existente',
       'Resposta B',
     ]);
   });
@@ -1363,19 +1422,23 @@ describe('ai.reply worker integration', () => {
       createAiReplyHandler({ createProvider: () => firstProvider }),
       makeJob(conversation.conversationId, firstMessageId, 'job-audio-a'),
     );
-    const { rows: seqs } = await pool.query<{
-      reply_after_audio: boolean;
-    }>(
-      `select reply.seq > audio.seq as reply_after_audio
-       from public.messages as audio
-       cross join public.messages as reply
-       where audio.id = $1
-         and reply.conversation_id = audio.conversation_id
-         and reply.direction = 'out'
-         and reply.sender_kind = 'ai'`,
-      [audioMessageId],
+    const { rows: firstTurn } = await pool.query<{ error: string | null }>(
+      `select error
+       from public.ai_turns
+       where conversation_id = $1
+       order by created_at`,
+      [conversation.conversationId],
     );
-    expect(seqs[0]?.reply_after_audio).toBe(true);
+    expect(firstTurn).toEqual([{ error: 'superseded' }]);
+    const { rows: firstReplies } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(firstReplies[0]?.count).toBe(0);
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () =>
@@ -1400,6 +1463,15 @@ describe('ai.reply worker integration', () => {
         [audioMessageId],
       );
       expect(transcript[0]?.transcript).toBe('Transcrição de teste');
+      const { rows: replies } = await pool.query<{ body: string }>(
+        `select body
+         from public.messages
+         where conversation_id = $1
+           and direction = 'out'
+           and sender_kind = 'ai'`,
+        [conversation.conversationId],
+      );
+      expect(replies.map(({ body }) => body)).toEqual(['Resposta B']);
     } finally {
       fetchMock.mockRestore();
     }

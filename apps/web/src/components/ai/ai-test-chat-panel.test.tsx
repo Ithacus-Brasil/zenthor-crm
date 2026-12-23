@@ -13,6 +13,7 @@ vi.mock('@/app/(app)/ia/test-chat-actions', () => ({
 const contact = {
   status: 'lead' as const,
   name: 'Paulo',
+  nameFromProfile: false,
   city: 'Anápolis',
   modelInterest: {
     productId: '00000000-0000-4000-8000-000000000001',
@@ -88,6 +89,7 @@ describe('AiTestChatPanel', () => {
       transcript: [{ role: 'customer', text: 'Oi' }],
       contact: {
         name: null,
+        nameFromProfile: false,
         city: null,
         modelInterestProductId: null,
         inGoiania: null,
@@ -134,6 +136,7 @@ describe('AiTestChatPanel', () => {
       expect.objectContaining({
         contact: {
           name: 'Paulo',
+          nameFromProfile: false,
           city: 'Anápolis',
           modelInterestProductId: '00000000-0000-4000-8000-000000000001',
           inGoiania: true,
@@ -175,6 +178,7 @@ describe('AiTestChatPanel', () => {
       transcript: [{ role: 'customer', text: 'Outra conversa' }],
       contact: {
         name: null,
+        nameFromProfile: false,
         city: null,
         modelInterestProductId: null,
         inGoiania: null,

@@ -126,6 +126,7 @@ export function makeContact(
   return {
     status: 'lead',
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,

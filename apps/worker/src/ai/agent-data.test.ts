@@ -218,6 +218,7 @@ describe('loadConversationInputs', () => {
       faq_used: null,
       why: 'Perguntar a cidade.',
     };
+    let previousTurnsQuery = '';
     const pool = databasePool(async (text) => {
       if (text.includes('from public.conversations')) {
         return {
@@ -227,6 +228,7 @@ describe('loadConversationInputs', () => {
               contact_id: 'contact-1',
               status: 'customer',
               name: 'Ana',
+              name_from_whatsapp: true,
               city: 'Goiânia',
               model_interest_id: 'product-1',
               in_goiania: true,
@@ -243,10 +245,13 @@ describe('loadConversationInputs', () => {
         return { rows: [...messages].reverse() };
       }
       if (text.includes('from public.ai_turns')) {
+        previousTurnsQuery = text;
         return {
           rows: [
             {
               created_at: new Date('2026-12-14T15:01:00.000Z'),
+              superseded: false,
+              error: null,
               output: { plan: previousPlan },
               tool_calls: [
                 {
@@ -258,8 +263,16 @@ describe('loadConversationInputs', () => {
             },
             {
               created_at: new Date('2026-12-14T15:00:00.000Z'),
-              output: { plan: { invalid: true } },
-              tool_calls: [],
+              superseded: true,
+              error: 'superseded',
+              output: null,
+              tool_calls: [
+                {
+                  name: 'send_lineup',
+                  arguments: {},
+                  result: { sent: 0, models: [] },
+                },
+              ],
             },
           ],
         };
@@ -298,6 +311,7 @@ describe('loadConversationInputs', () => {
       expect(inputs.contact).toEqual({
         status: 'customer',
         name: 'Ana',
+        nameFromProfile: true,
         city: 'Goiânia',
         modelInterest: null,
         inGoiania: true,
@@ -316,14 +330,39 @@ describe('loadConversationInputs', () => {
       expect(inputs.history[3]?.imageUrl).toBe('data:image/png;base64,AQID');
       expect(inputs.history[4]?.imageUrl).toBeNull();
       expect(
-        inputs.previousTurns.map(({ createdAt, plan }) => ({
+        inputs.previousTurns.map(({ createdAt, plan, superseded }) => ({
           createdAt,
           plan,
+          superseded,
         })),
       ).toEqual([
-        { createdAt: '2026-12-14T15:00:00.000Z', plan: null },
-        { createdAt: '2026-12-14T15:01:00.000Z', plan: previousPlan },
+        {
+          createdAt: '2026-12-14T15:00:00.000Z',
+          plan: null,
+          superseded: true,
+        },
+        {
+          createdAt: '2026-12-14T15:01:00.000Z',
+          plan: previousPlan,
+          superseded: false,
+        },
       ]);
+      expect(inputs.previousTurns[0]?.toolCalls).toEqual([
+        {
+          name: 'send_lineup',
+          arguments: {},
+          result: { sent: 0, models: [] },
+        },
+      ]);
+      expect(previousTurnsQuery).toContain(
+        'case when error is null then output else null end as output',
+      );
+      expect(previousTurnsQuery).toContain(
+        "and (error is null or error = 'superseded')",
+      );
+      expect(previousTurnsQuery).toContain(
+        "(error = 'superseded') as superseded",
+      );
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(fetchMock.mock.calls[0]?.[0]).toBe(
         'http://127.0.0.1:54321/storage/v1/object/media/conversation/message-1.png',

@@ -138,6 +138,61 @@ describe('computeConversationState', () => {
     ]);
   });
 
+  it.each([
+    [{ sent: 0, models: [] }, true],
+    [{ error: 'no_photos' }, false],
+  ])('tracks whether a prior lineup was presented: %s', (result, expected) => {
+    const stateResult = state({
+      previousTurns: [
+        previousTurn({
+          toolCalls: [{ name: 'send_lineup', arguments: {}, result }],
+        }),
+      ],
+    });
+
+    expect(stateResult.lineupShown).toBe(expected);
+    expect(stateResult.modelsShown).toEqual([]);
+  });
+
+  it('does not count a superseded zero-photo lineup as shown', () => {
+    const result = state({
+      previousTurns: [
+        previousTurn({
+          superseded: true,
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: { sent: 0, models: [] },
+            },
+          ],
+        }),
+      ],
+    });
+
+    expect(result.lineupShown).toBe(false);
+  });
+
+  it('counts a superseded lineup that sent photos as shown', () => {
+    const result = state({
+      previousTurns: [
+        previousTurn({
+          superseded: true,
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: { sent: 1, models: [PRODUCT.label] },
+            },
+          ],
+        }),
+      ],
+    });
+
+    expect(result.lineupShown).toBe(true);
+    expect(result.modelsShown).toEqual([PRODUCT.label]);
+  });
+
   it('sets known slot values and settles known slots', () => {
     const result = state({
       contact: makeContact({

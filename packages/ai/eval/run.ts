@@ -285,7 +285,9 @@ async function runColumn(
   const contact = structuredClone(scenario.contact);
   const simulation = createSimulationEnvironment({
     inventory: EVAL_INVENTORY,
-    photoCounts: EVAL_PHOTO_COUNTS,
+    photoCounts: scenario.noPhotos
+      ? new Map<string, number>()
+      : EVAL_PHOTO_COUNTS,
     contact,
     config: EVAL_CONFIG,
     products: EVAL_INVENTORY,
@@ -499,7 +501,14 @@ async function availableReportDate(
   }
 }
 
-async function execute(mode: 'smoke' | 'full'): Promise<void> {
+type EvalOptions = {
+  mode: EvalRun['mode'];
+  scenarioRange: { first: number; last: number } | null;
+  agentVersion: EvalColumn['agentVersion'] | null;
+  model: string | null;
+};
+
+async function execute(options: EvalOptions): Promise<void> {
   if (
     (process.env.CI && process.env.CI.toLowerCase() !== 'false') ||
     process.env.VITEST ||
@@ -516,14 +525,29 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
     );
   }
 
-  const scenarios =
-    mode === 'smoke'
+  const scenarios = (
+    options.mode === 'smoke'
       ? EVAL_SCENARIOS.filter((scenario) =>
           [101, 103, 106].includes(scenario.id),
         )
-      : EVAL_SCENARIOS;
+      : EVAL_SCENARIOS
+  ).filter(
+    (scenario) =>
+      options.scenarioRange === null ||
+      (scenario.id >= options.scenarioRange.first &&
+        scenario.id <= options.scenarioRange.last),
+  );
+  const columns = EVAL_COLUMNS.filter(
+    (column) =>
+      (options.agentVersion === null ||
+        column.agentVersion === options.agentVersion) &&
+      (options.model === null || column.model === options.model),
+  );
+  if (scenarios.length === 0 || columns.length === 0) {
+    throw new Error('The selected eval scenarios or columns are empty.');
+  }
   const jobs = scenarios.flatMap((scenario) =>
-    EVAL_COLUMNS.map((column) => ({ scenario, column })),
+    columns.map((column) => ({ scenario, column })),
   );
   const startedAtDate = new Date();
   const startedAt = startedAtDate.toISOString();
@@ -559,11 +583,11 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
     0,
   );
   const run: EvalRun = {
-    mode,
+    mode: options.mode,
     startedAt,
     completedAt,
     runtimeMs: Date.parse(completedAt) - startedAtDate.getTime(),
-    columns: EVAL_COLUMNS,
+    columns,
     scenarioIds: scenarios.map((scenario) => scenario.id),
     results,
     cost: {
@@ -587,9 +611,13 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
     writeFile(markdownPath, renderEvalReport(run), 'utf8'),
     writeFile(jsonPath, `${JSON.stringify(run, null, 2)}\n`, 'utf8'),
   ]);
-  if (mode === 'smoke') {
+  if (options.mode === 'smoke') {
     console.log(
       `Smoke run completed: ${results.length} scenario/column pairs, ${run.runtimeMs} ms.`,
+    );
+  } else if (options.mode === 'filtered') {
+    console.log(
+      `Filtered run completed: ${results.length} scenario/column pairs, ${run.runtimeMs} ms.`,
     );
   }
   console.log(`Markdown report: ${markdownPath}`);
@@ -600,10 +628,55 @@ async function execute(mode: 'smoke' | 'full'): Promise<void> {
   );
 }
 
-function parseMode(args: string[]): 'smoke' | 'full' {
-  if (args.length === 0) return 'full';
-  if (args.length === 1 && args[0] === '--smoke') return 'smoke';
-  throw new Error('Usage: pnpm --filter @zenthor/ai eval [--smoke]');
+function parseMode(args: string[]): EvalOptions {
+  let smoke = false;
+  let scenarioRange: EvalOptions['scenarioRange'] = null;
+  let agentVersion: EvalOptions['agentVersion'] = null;
+  let model: string | null = null;
+  for (const arg of args) {
+    if (arg === '--smoke') {
+      smoke = true;
+      continue;
+    }
+    const rangeMatch = /^--scenario-range=(\d+)-(\d+)$/u.exec(arg);
+    if (rangeMatch) {
+      const first = Number(rangeMatch[1]);
+      const last = Number(rangeMatch[2]);
+      if (last < first) {
+        throw new Error('The scenario range end must not precede its start.');
+      }
+      scenarioRange = { first, last };
+      continue;
+    }
+    if (arg.startsWith('--agent-version=')) {
+      const value = arg.slice('--agent-version='.length);
+      if (value !== 'v1' && value !== 'v2') {
+        throw new Error('Agent version must be v1 or v2.');
+      }
+      agentVersion = value;
+      continue;
+    }
+    if (arg.startsWith('--model=')) {
+      model = arg.slice('--model='.length);
+      if (model.length === 0) throw new Error('Model must not be empty.');
+      continue;
+    }
+    throw new Error(
+      'Usage: pnpm --filter @zenthor/ai eval [--smoke] [--scenario-range=START-END] [--agent-version=v1|v2] [--model=MODEL]',
+    );
+  }
+
+  const filtered =
+    scenarioRange !== null || agentVersion !== null || model !== null;
+  if (smoke && filtered) {
+    throw new Error('--smoke cannot be combined with eval filters.');
+  }
+  return {
+    mode: smoke ? 'smoke' : filtered ? 'filtered' : 'full',
+    scenarioRange,
+    agentVersion,
+    model,
+  };
 }
 
 async function main(): Promise<void> {

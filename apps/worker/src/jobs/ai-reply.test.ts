@@ -1,15 +1,31 @@
-import type { LlmProvider } from '@zenthor/ai';
+import { runAgentTurn } from '@zenthor/ai';
+import type { AgentConfig, LlmProvider, TurnResult } from '@zenthor/ai';
 import type { WorkerConfig } from '../config.js';
 import type { Pool, PoolClient } from 'pg';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../config.js';
+import { loadAgentInputs, loadConversationInputs } from '../ai/agent-data.js';
+import type { AgentInputs, ConversationInputs } from '../ai/agent-data.js';
 import {
   createAiReplyHandler,
   handoffNotificationTimes,
   markQualifiedContact,
 } from './ai-reply.js';
-import type { AgentConfig, TurnResult } from '@zenthor/ai';
+
+vi.mock('@zenthor/ai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@zenthor/ai')>();
+  return { ...actual, runAgentTurn: vi.fn() };
+});
+
+vi.mock('../ai/agent-data.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../ai/agent-data.js')>();
+  return {
+    ...actual,
+    loadAgentInputs: vi.fn(),
+    loadConversationInputs: vi.fn(),
+  };
+});
 
 const databaseUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 
@@ -55,6 +71,150 @@ const handoffConfig = (handoff_alert_minutes = 10) =>
     upcomingHolidays: [],
     settings: { handoff_alert_minutes },
   }) as unknown as AgentConfig;
+
+function mockedTurnResult(): TurnResult {
+  return {
+    messages: ['Resposta pronta.'],
+    notes: [],
+    plan: null,
+    agentVersion: 'v1',
+    toolCalls: [],
+    handoff: null,
+    qualificationComplete: false,
+    handoffClosingMessageIndex: null,
+    error: null,
+    systemPrompt: '',
+    inputMessages: [],
+    dropped: [],
+    slots: {},
+    violations: [],
+    model: 'gpt-4.1-mini',
+    usage: {
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      costUsd: 0,
+    },
+    latencyMs: 0,
+    rounds: 1,
+  } as unknown as TurnResult;
+}
+
+async function runReplyWithNewerInbound(newerInbound: boolean): Promise<{
+  poolQuery: ReturnType<typeof vi.fn>;
+  transactionClientQuery: ReturnType<typeof vi.fn>;
+}> {
+  const guardRow = {
+    enabled: true,
+    ai_paused: false,
+    inbox: 'sales',
+    assignee_kind: 'none',
+    opt_out: false,
+    is_demo: false,
+    contact_disqualified: false,
+  };
+  const lockClient = {
+    query: vi.fn(async (text: string) =>
+      text.includes('pg_try_advisory_lock')
+        ? { rows: [{ locked: true }] }
+        : { rows: [{ pg_advisory_unlock: true }] },
+    ),
+    release: vi.fn(),
+  } as unknown as PoolClient;
+  const transactionClientQuery = vi.fn(async (text: string) => {
+    if (text.includes('for update of settings, conversation, contact')) {
+      return { rows: [guardRow] };
+    }
+    if (text.includes('as has_newer')) {
+      return { rows: [{ has_newer: newerInbound }] };
+    }
+    if (text.includes("automatic_stage_id('new_contact')")) {
+      return {
+        rows: [
+          {
+            assignee_kind: 'none',
+            stage_id: 'new-contact',
+            system_kind: 'new_lead',
+            new_contact_stage_id: 'new-contact',
+          },
+        ],
+      };
+    }
+    if (text.includes("automatic_stage_id('ai_start')")) {
+      return { rows: [{ id: 'ai-handling' }] };
+    }
+    return { rows: [] };
+  });
+  const transactionClient = {
+    query: transactionClientQuery,
+    release: vi.fn(),
+  } as unknown as PoolClient;
+  const poolQuery = vi.fn(async (text: string, values?: unknown[]) => {
+    if (text.includes('as already_sent')) {
+      return { rows: [{ already_sent: false }] };
+    }
+    if (text.includes('as has_newer')) {
+      return { rows: [{ has_newer: false }] };
+    }
+    if (text.includes('as pending')) {
+      return { rows: [{ pending: false }] };
+    }
+    if (text.includes('contact.is_demo')) {
+      return { rows: [guardRow] };
+    }
+    if (text.includes('insert into public.ai_turns')) {
+      return { rows: [{ id: values?.[0] ?? 'turn-1' }] };
+    }
+    return { rows: [] };
+  });
+  const pool = {
+    connect: vi
+      .fn()
+      .mockResolvedValueOnce(lockClient)
+      .mockResolvedValueOnce(transactionClient),
+    query: poolQuery,
+  } as unknown as Pool;
+  const contact = {
+    status: 'lead',
+    name: 'Ana',
+    city: null,
+    modelInterest: null,
+    inGoiania: null,
+    purchaseType: null,
+    paymentInterest: [],
+    colorInterest: null,
+    usage: null,
+    dailyDistanceKm: null,
+  };
+  const agentInputs = {
+    config: {} as AgentInputs['config'],
+    inventory: [],
+    photoCounts: new Map(),
+  };
+  const conversationInputs = {
+    channelId: 'channel-1',
+    contactId: 'contact-1',
+    contact,
+    history: [],
+    previousTurns: [],
+  } as unknown as ConversationInputs;
+  vi.mocked(loadAgentInputs).mockResolvedValue(agentInputs);
+  vi.mocked(loadConversationInputs).mockResolvedValue(conversationInputs);
+  vi.mocked(runAgentTurn).mockResolvedValue(mockedTurnResult());
+
+  const provider = {
+    chat: vi.fn(),
+    transcribe: vi.fn(),
+  } as unknown as LlmProvider;
+  const handler = createAiReplyHandler({
+    createProvider: () => provider,
+    now: () => new Date('2026-12-23T14:30:00.000Z'),
+  });
+
+  await handler(job, context({ pool }));
+
+  return { poolQuery, transactionClientQuery };
+}
 
 describe('handoff notification timing', () => {
   it('notifies immediately during opening hours', () => {
@@ -258,6 +418,64 @@ describe('ai.reply job handler', () => {
     ]);
     expect(client.release).toHaveBeenCalledOnce();
     expect(provider.chat).not.toHaveBeenCalled();
+  });
+
+  it('marks the turn superseded when a newer inbound arrives before insertion', async () => {
+    const { poolQuery, transactionClientQuery } =
+      await runReplyWithNewerInbound(true);
+    const transactionQueries = transactionClientQuery.mock.calls.map(
+      ([query]) => query,
+    );
+    const turnInsert = poolQuery.mock.calls.find(([query]) =>
+      query.includes('insert into public.ai_turns'),
+    );
+    const turnId = turnInsert?.[1]?.[0];
+    const errorUpdate = poolQuery.mock.calls.find(([query]) =>
+      query.includes('update public.ai_turns set error'),
+    );
+    const transactionStaleCheck = transactionQueries.find((query) =>
+      query.includes('as has_newer'),
+    );
+
+    expect(transactionQueries).toContain('rollback');
+    expect(transactionStaleCheck).toContain('newer.seq > target.seq');
+    expect(transactionStaleCheck).toContain("newer.direction = 'in'");
+    expect(transactionStaleCheck).toContain('not newer.imported');
+    expect(transactionStaleCheck).toContain(
+      'newer.type = any($3::public.message_type[])',
+    );
+    expect(
+      transactionQueries.findIndex((query) =>
+        query.includes('for update of settings, conversation, contact'),
+      ),
+    ).toBeLessThan(
+      transactionQueries.findIndex((query) => query.includes('as has_newer')),
+    );
+    expect(
+      transactionClientQuery.mock.calls.some(([query]) =>
+        query.includes('insert into public.messages'),
+      ),
+    ).toBe(false);
+    expect(errorUpdate?.[1]).toEqual([turnId, 'superseded']);
+  });
+
+  it('inserts the reply when no newer inbound arrives before insertion', async () => {
+    const { poolQuery, transactionClientQuery } =
+      await runReplyWithNewerInbound(false);
+
+    expect(
+      transactionClientQuery.mock.calls.some(([query]) =>
+        query.includes('insert into public.messages'),
+      ),
+    ).toBe(true);
+    expect(transactionClientQuery.mock.calls.map(([query]) => query)).toContain(
+      'commit',
+    );
+    expect(
+      poolQuery.mock.calls.some(([query]) =>
+        query.includes('update public.ai_turns set error'),
+      ),
+    ).toBe(false);
   });
 
   it('loads the demo flag and skips the AI provider for demo contacts', async () => {

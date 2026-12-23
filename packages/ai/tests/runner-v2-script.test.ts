@@ -70,12 +70,20 @@ function turn(
   return { env, run };
 }
 
-function inbound(body: string): HistoryMessage {
-  return makeHistoryMessage({ body });
+function inbound(body: string, createdAt?: string): HistoryMessage {
+  return makeHistoryMessage({
+    body,
+    ...(createdAt === undefined ? {} : { createdAt }),
+  });
 }
 
-function outboundAi(body: string): HistoryMessage {
-  return makeHistoryMessage({ direction: 'out', senderKind: 'ai', body });
+function outboundAi(body: string, createdAt?: string): HistoryMessage {
+  return makeHistoryMessage({
+    direction: 'out',
+    senderKind: 'ai',
+    body,
+    ...(createdAt === undefined ? {} : { createdAt }),
+  });
 }
 
 function welcome(): string {
@@ -96,6 +104,22 @@ function previousLineup(): PreviousTurn[] {
           name: 'send_lineup',
           arguments: {},
           result: { sent: 1, models: [PRODUCT.label] },
+        },
+      ],
+    },
+  ];
+}
+
+function previousNoPhotoLineup(): PreviousTurn[] {
+  return [
+    {
+      createdAt: '2026-12-15T15:00:00.000Z',
+      plan: null,
+      toolCalls: [
+        {
+          name: 'send_lineup',
+          arguments: {},
+          result: { sent: 0, models: [] },
         },
       ],
     },
@@ -167,6 +191,85 @@ describe('v2 approved script', () => {
       ]);
     },
   );
+
+  it('treats a WhatsApp profile name as unknown until the customer provides a name', async () => {
+    const profileContact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const firstProvider = new ScriptedLlmProvider([
+      v2Response(['Olá, como posso ajudar?']),
+    ]);
+    const firstTurn = await turn(firstProvider, {
+      contact: profileContact,
+      history: [inbound('Bom dia')],
+    }).run;
+
+    expect(firstTurn.messages).toEqual([
+      `Bom dia, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+      'Qual o seu nome?',
+    ]);
+    expect(firstTurn.systemPrompt).not.toContain('ATHOS');
+    expect(firstTurn.messages.join(' ')).not.toContain('ATHOS');
+
+    const contactAfterName = makeContact({
+      name: 'Pedro',
+      nameFromProfile: false,
+    });
+    const env = makeEnvironment([PRODUCT], contactAfterName);
+    const secondProvider = new ScriptedLlmProvider([
+      v2Response(['Prazer, Pedro!'], { name: 'Pedro' }),
+    ]);
+    const secondTurn = await turn(secondProvider, {
+      contact: profileContact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Sou o Pedro'),
+      ],
+    }).run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({ name: 'Pedro' });
+    expect(secondTurn.contact).toMatchObject({
+      name: 'Pedro',
+      nameFromProfile: false,
+    });
+    expect(secondTurn.systemPrompt).not.toContain('ATHOS');
+    expect(secondTurn.messages.join(' ')).not.toContain('ATHOS');
+  });
+
+  it('uses the unnamed price handoff for a WhatsApp profile name', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Vou confirmar o preço para você.']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Qual o preço da ZTX?'),
+      ],
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(result.handoff).toMatchObject({ reason: 'price_question' });
+    expect(reply).toMatch(/Consegue só passar o seu nome/i);
+    expect(reply).not.toContain('ATHOS');
+    expect(result.systemPrompt).not.toContain('ATHOS');
+  });
 
   it('allows first-turn lineup photos when the customer introduces themselves', async () => {
     const inventory = [ZWS_PRODUCT];
@@ -373,6 +476,406 @@ describe('v2 approved script', () => {
     expect(result.messages).toEqual(['Claro, Juliana.', 'Qual você prefere?']);
   });
 
+  it('does not send a code-driven lineup twice when the LLM already sent one without photos', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos.',
+        'Qual você prefere?',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        inbound('Consegue me mandar um catálogo com os valores?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(
+      result.toolCalls.filter(({ name }) => name === 'send_lineup'),
+    ).toHaveLength(1);
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { sent: 0, models: [] },
+      }),
+    );
+  });
+
+  it.each(['Me manda as fotos', 'Não recebi as fotos, pode mandar novamente?'])(
+    'allows a requested lineup after a prior no-photo lineup: %s',
+    async (requestText) => {
+      const contact = makeContact({ name: 'Ana' });
+      const provider = new ScriptedLlmProvider([
+        v2Response(['Claro, vou mandar as fotos.']),
+      ]);
+      const { env, run } = turn(provider, {
+        contact,
+        env: makeEnvironment([PRODUCT], contact),
+        history: [
+          inbound('Oi'),
+          outboundAi(welcome()),
+          outboundAi('Qual o seu nome?'),
+          inbound('Ana'),
+          outboundAi('Trabalhamos atualmente com 1 modelo.'),
+          outboundAi('Qual você prefere?'),
+          inbound(requestText),
+        ],
+        previousTurns: previousNoPhotoLineup(),
+      });
+
+      const result = await run;
+
+      expect(env.recordLineup).toHaveBeenCalledWith(1);
+      expect(result.toolCalls).toContainEqual(
+        expect.objectContaining({
+          name: 'send_lineup',
+          result: { sent: 1, models: [PRODUCT.label] },
+        }),
+      );
+    },
+  );
+
+  it.each([
+    'Não precisa mandar as fotos',
+    'Não me mande as fotos',
+    'não me manda os modelos',
+    'não quero ver os modelos',
+    'sem fotos',
+  ])('does not re-request a lineup for a refusal: %s', async (refusalText) => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment([PRODUCT], contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Tudo bem, sem problemas.']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Ana'),
+        outboundAi('Trabalhamos atualmente com 1 modelo.'),
+        outboundAi('Qual você prefere?'),
+        inbound(refusalText),
+      ],
+      previousTurns: previousNoPhotoLineup(),
+    });
+
+    const result = await run;
+
+    expect(env.recordLineup).not.toHaveBeenCalled();
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { error: 'already_shown' },
+      }),
+    );
+  });
+
+  it('blocks a second lineup call in the same requested turn', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment([PRODUCT], contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_lineup', {}, 'call-lineup-1'),
+        toolCall('send_lineup', {}, 'call-lineup-2'),
+      ]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Ana, me manda as fotos'),
+      ],
+    });
+
+    const result = await run;
+    const lineupCalls = result.toolCalls.filter(
+      ({ name }) => name === 'send_lineup',
+    );
+
+    expect(env.recordLineup).toHaveBeenCalledTimes(1);
+    expect(lineupCalls).toHaveLength(2);
+    expect(lineupCalls[1]?.result).toEqual({ error: 'already_shown' });
+  });
+
+  it('answers the other-city turn once after a prior no-photo lineup', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(
+        [
+          'Claro, vendemos para todo o estado de Goiás, com entrega a combinar, e temos ótimos modelos.',
+          'Me fala qual desses modelos você mais gosta.',
+        ],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia', '2026-12-15T14:25:21.000Z'),
+        inbound(
+          'Consegue me mandar um catálogo com os valores?',
+          '2026-12-15T14:25:32.000Z',
+        ),
+        outboundAi(welcome(), '2026-12-15T14:25:35.000Z'),
+        outboundAi('Qual o seu nome?', '2026-12-15T14:25:35.000Z'),
+        inbound('Sou de Anápolis', '2026-12-15T14:25:45.000Z'),
+        outboundAi(
+          'Trabalhamos atualmente com 3 modelos.',
+          '2026-12-15T14:25:47.000Z',
+        ),
+        outboundAi('Qual você prefere?', '2026-12-15T14:25:47.000Z'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:25:35.000Z',
+          plan: {
+            customer_wants: 'saber sobre a moto',
+            open_customer_questions: [],
+            goal_now: 'welcome',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Primeira resposta.',
+          },
+          toolCalls: [],
+        },
+        {
+          createdAt: '2026-12-15T14:25:47.000Z',
+          plan: {
+            customer_wants: 'ver o catálogo',
+            open_customer_questions: [],
+            goal_now: 'answer',
+            ask_slot: 'model',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'O cliente pediu os modelos.',
+          },
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: { sent: 0, models: [] },
+            },
+          ],
+        },
+      ],
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(
+      result.toolCalls.filter(({ name }) => name === 'send_lineup'),
+    ).toHaveLength(1);
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { error: 'already_shown' },
+      }),
+    );
+    expect(env.sendProductPhotos).not.toHaveBeenCalled();
+    expect(reply).not.toMatch(/trabalhamos atualmente/i);
+    expect(reply).toContain(
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+    );
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Qual o seu nome?',
+    ]);
+    expect(result.systemPrompt).not.toContain('ATHOS');
+    expect(reply).not.toContain('ATHOS');
+    expect(result.handoff).toBeNull();
+  });
+
+  it('offers models instead of repeating a name question after an ignored name ask', async () => {
+    const contact = makeContact();
+    const env = makeEnvironment([PRODUCT], makeContact({ city: 'Anápolis' }));
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['Vendemos para todo o estado de Goiás, com entrega a combinar.'],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia', '2026-12-15T14:25:21.000Z'),
+        outboundAi(welcome(), '2026-12-15T14:25:35.000Z'),
+        outboundAi('Qual o seu nome?', '2026-12-15T14:25:35.000Z'),
+        inbound('Sou de Anápolis', '2026-12-15T14:25:45.000Z'),
+      ],
+      previousTurns: [
+        {
+          createdAt: '2026-12-15T14:25:35.000Z',
+          plan: {
+            customer_wants: 'saber sobre a moto',
+            open_customer_questions: [],
+            goal_now: 'welcome',
+            ask_slot: 'name',
+            ask_style: 'first',
+            faq_used: null,
+            why: 'Primeira resposta.',
+          },
+          toolCalls: [],
+        },
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Posso te mandar os nossos modelos?',
+    ]);
+    expect(result.messages).not.toContain('Qual o seu nome?');
+  });
+
+  it('asks about model preference instead of repeating the name after a shown lineup', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        ['Vendemos para todo o estado de Goiás, com entrega a combinar.'],
+        { city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Sou de Anápolis'),
+      ],
+      previousTurns: previousLineup(),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Qual você prefere?',
+    ]);
+  });
+
+  it('removes copied model counts when no lineup was successfully sent', async () => {
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos. Temos ótimas opções.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact({ name: 'Ana' }),
+      history: greetedHistory('Tudo certo?'),
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(reply).not.toMatch(/trabalhamos atualmente com \d+ modelos?\.?/iu);
+    expect(reply).toContain('Temos ótimas opções.');
+  });
+
+  it('names offerable models after a price-triggered no-photo lineup', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      v2Response([
+        'Boa, Carlos! Dá pra ver nessas fotos a diferença entre as opções.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Boa tarde! Quanto tá a moto?'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Carlos. Mas e o valor?'),
+      ],
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: { sent: 0, models: [] },
+      }),
+    );
+    expect(result.messages).toEqual([
+      'Boa, Carlos! Dá pra ver nessas fotos a diferença entre as opções.',
+      'Trabalhamos atualmente com 3 modelos: Zenthor ZTX Pro, Zenthor ZTR e Zenthor ZWS.',
+      'Qual você prefere?',
+    ]);
+  });
+
+  it('names offerable models after a non-price no-photo lineup', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: greetedHistory('Quais modelos vocês têm?'),
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      'Trabalhamos atualmente com 3 modelos: Zenthor ZTX Pro, Zenthor ZTR e Zenthor ZWS.',
+      'Qual você prefere?',
+    ]);
+  });
+
   it('does not send a lineup when the name answer sets an out-of-area city', async () => {
     const updatedContact = makeContact({
       name: 'Juliana',
@@ -401,6 +904,92 @@ describe('v2 approved script', () => {
 
     expect(env.recordLineup).not.toHaveBeenCalled();
     expect(env.sendProductPhotos).not.toHaveBeenCalled();
+  });
+
+  it('keeps the welcome and name question as the only first reply for an unnamed out-of-area customer', async () => {
+    const contact = makeContact();
+    const env = makeEnvironment([PRODUCT], makeContact({ city: 'Anápolis' }));
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Entendi.'], { city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [inbound('Oi, sou de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([welcome(), 'Qual o seu nome?']);
+  });
+
+  it('places the other-city delivery sentence after the welcome for a named first message', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Ana, tudo bem?'], { name: 'Ana', city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      env,
+      history: [inbound('Oi, sou a Ana de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages.slice(0, 2)).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+    ]);
+  });
+
+  it('includes the other-city delivery when a first-turn slot update saves the name', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Oi, Ana!'], { name: 'Ana', city: 'Anápolis' }),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact(),
+      env,
+      history: [inbound('Oi, sou Ana, de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.contact).toMatchObject({ name: 'Ana', city: 'Anápolis' });
+    expect(result.messages.slice(0, 2)).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+    ]);
+    expect(result.messages.at(-1)).toBe('Posso te mandar os nossos modelos?');
+    expect(
+      result.messages.slice(1).filter((message) => message.includes('?')),
+    ).toEqual(['Posso te mandar os nossos modelos?']);
+    expect(result.messages).not.toContain('Qual o seu nome?');
+  });
+
+  it('keeps first-turn other-city replies to the welcome, delivery, and one question', async () => {
+    const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
+    const env = makeEnvironment([PRODUCT], updatedContact);
+    const provider = new ScriptedLlmProvider([
+      v2Response(
+        [welcome(), 'Prazer, Ana!', 'Posso te mandar os nossos modelos?'],
+        { name: 'Ana', city: 'Anápolis' },
+      ),
+    ]);
+    const { run } = turn(provider, {
+      contact: makeContact(),
+      env,
+      history: [inbound('Oi, sou Ana, de Anápolis')],
+    });
+
+    const result = await run;
+
+    expect(result.messages).toEqual([
+      welcome(),
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Posso te mandar os nossos modelos?',
+    ]);
   });
 
   it('sends a financing-triggered lineup without appending a duplicate preference question', async () => {

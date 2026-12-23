@@ -10,6 +10,7 @@ import type { AgentPlan } from './tools.js';
 export type PreviousTurn = {
   createdAt: string;
   plan: AgentPlan | null;
+  superseded?: boolean;
   toolCalls: {
     name: string;
     arguments: unknown;
@@ -20,15 +21,18 @@ export type PreviousTurn = {
 export function toPreviousTurn({
   createdAt,
   plan,
+  superseded,
   toolCalls,
 }: {
   createdAt: string;
   plan: unknown;
+  superseded?: boolean;
   toolCalls: unknown;
 }): PreviousTurn {
   return {
     createdAt,
     plan: parseAgentPlan(plan),
+    ...(superseded === undefined ? {} : { superseded }),
     toolCalls: Array.isArray(toolCalls)
       ? toolCalls.flatMap((value) => {
           const call = record(value);
@@ -58,6 +62,7 @@ export type QualificationSlot = 'name' | 'model' | 'city';
 
 export type ConversationState = {
   greeted: boolean;
+  lineupShown: boolean;
   modelsShown: string[];
   name: ConversationSlotState;
   model: ConversationSlotState;
@@ -113,10 +118,20 @@ export function computeConversationState({
       message.direction === 'out' &&
       ['ai', 'user', 'automation'].includes(message.senderKind),
   );
+  let lineupShown = false;
   const modelsShown: string[] = [];
 
   for (const turn of previousTurns) {
     for (const call of turn.toolCalls) {
+      if (
+        call.name === 'send_lineup' &&
+        typeof call.result === 'object' &&
+        call.result !== null &&
+        !('error' in call.result) &&
+        (!turn.superseded || sentCount(call.result) > 0)
+      ) {
+        lineupShown = true;
+      }
       if (sentCount(call.result) === 0) continue;
 
       if (call.name === 'send_lineup') {
@@ -170,6 +185,7 @@ export function computeConversationState({
 
   return {
     greeted,
+    lineupShown,
     modelsShown,
     name,
     model,

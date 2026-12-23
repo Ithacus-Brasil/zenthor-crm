@@ -97,6 +97,7 @@ export type InventoryItem = {
 export type ContactSnapshot = {
   status: 'lead' | 'customer';
   name: string | null;
+  nameFromProfile: boolean;
   city: string | null;
   modelInterest: { productId: string; label: string } | null;
   inGoiania: boolean | null;

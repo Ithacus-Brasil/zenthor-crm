@@ -18,6 +18,7 @@ function emptyState(
 ): ConversationState {
   return {
     greeted: false,
+    lineupShown: false,
     modelsShown: [],
     name: {
       value: null,
