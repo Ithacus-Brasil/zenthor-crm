@@ -53,7 +53,7 @@ function dayFor(
   };
 }
 
-function visitName(visit: AgendaVisit) {
+export function visitName(visit: AgendaVisit) {
   return (
     visit.contact?.name ??
     (visit.contact?.phone ? formatPhoneBR(visit.contact.phone) : 'Contato')
@@ -100,13 +100,13 @@ const fallbackAppearance: AppearanceStyle = {
   surface: 'border border-fio bg-branco text-marinho',
 };
 
-function appearanceFor(visit: AgendaVisit) {
+export function appearanceFor(visit: AgendaVisit) {
   const appearance = visitAppearance(visit.status, visit.confirmed_at);
   return appearance ? appearanceStyles[appearance] : fallbackAppearance;
 }
 
 /** Small green bar on the left edge of "Compareceu" visits. */
-function AccentBar() {
+export function AccentBar() {
   return (
     <span
       aria-hidden="true"

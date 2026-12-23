@@ -19,11 +19,16 @@ const mocks = vi.hoisted(() => {
     },
     push: vi.fn(),
     refresh: vi.fn(),
+    replace: vi.fn(),
   };
 });
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
+  useRouter: () => ({
+    push: mocks.push,
+    refresh: mocks.refresh,
+    replace: mocks.replace,
+  }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -172,5 +177,43 @@ describe('AgendaClient legend and empty period', () => {
     expect(note.textContent).toBe('Nenhuma visita nesta semana');
     expect(note.className).toContain('text-meta');
     expect(note.className).not.toContain('border-dashed');
+  });
+});
+
+describe('AgendaClient on phones', () => {
+  it('lists the week visits grouped by day for the phone layout', () => {
+    render(<AgendaClient data={pageData({}, [visit])} />);
+
+    const list = screen.getByTestId('agenda-list');
+    const days = list.querySelectorAll('section');
+    expect(
+      Array.from(days).map((day) => day.getAttribute('aria-label')),
+    ).toEqual([
+      'Segunda, 14 de dezembro',
+      'Terça, 15 de dezembro',
+      'Quarta, 16 de dezembro',
+      'Quinta, 17 de dezembro',
+      'Sexta, 18 de dezembro',
+      'Sábado, 19 de dezembro',
+    ]);
+    expect(
+      days[1]?.querySelector('button[aria-label="Lucas Ferreira, 9h"]'),
+    ).not.toBeNull();
+    expect(days[1]?.textContent).toContain('ZTR · Eduardo');
+    expect(days[4]?.textContent).toContain('Hoje');
+    expect(days[0]?.textContent).toContain('Nenhuma visita');
+  });
+
+  it('opens on the Day view on a phone when the link picks no view', () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    try {
+      render(<AgendaClient data={pageData()} />);
+      expect(mocks.replace).toHaveBeenCalledTimes(1);
+      expect(mocks.replace.mock.calls[0]?.[0]).toContain('data=2026-12-16');
+      expect(mocks.replace.mock.calls[0]?.[0]).not.toContain('visao=semana');
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

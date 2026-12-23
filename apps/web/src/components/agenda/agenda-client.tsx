@@ -28,6 +28,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { cn } from '@/lib/utils';
 import { AgendaGrid } from './agenda-grid';
+import { AgendaList } from './agenda-list';
 
 type VisitDialogState =
   | { date?: string; mode: 'create'; time?: string }
@@ -141,6 +142,20 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
       scheduleRefresh();
     }
   }, [scheduleRefresh, selectedVisit, visitDialog]);
+
+  useEffect(() => {
+    // Phones open on the Day view unless the link already picks a view.
+    if (searchParams.get('visao')) return;
+    if (
+      typeof window.matchMedia !== 'function' ||
+      !window.matchMedia('(max-width: 767px)').matches
+    )
+      return;
+    if (data.state.view === 'day') return;
+    router.replace(agendaHref(data, searchParams, { view: 'day' }));
+    // Only on first load: later view changes always set ?visao.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!selectedVisit) return;
@@ -278,7 +293,11 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
         </ul>
         {data.visits.length === 0 ? (
           <p
-            className="inline-flex items-center gap-1.5 text-meta"
+            className={cn(
+              'inline-flex items-center gap-1.5 text-meta',
+              // The phone list already says so under each day.
+              data.state.view !== 'month' && 'max-md:hidden',
+            )}
             role="status"
           >
             <CalendarDays aria-hidden="true" size={14} />
@@ -287,7 +306,23 @@ export function AgendaClient({ data }: { data: AgendaPageData }) {
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1" ref={gridAreaRef}>
+      {data.state.view !== 'month' ? (
+        <div className="md:hidden">
+          <AgendaList
+            data={data}
+            onOpenVisit={setSelectedVisit}
+            onSchedule={(date) => openCreate(date)}
+          />
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          'min-h-0 flex-1',
+          data.state.view !== 'month' && 'max-md:hidden',
+        )}
+        ref={gridAreaRef}
+      >
         <AgendaGrid
           availableHeight={gridAreaHeight}
           data={data}
