@@ -191,6 +191,7 @@ describe('RoleProfiles', () => {
         label_pt: 'Permissão futura',
         description_pt: 'Uma permissão de uma área ainda desconhecida.',
         position: 1,
+        requires: [],
       },
     ]);
 

@@ -303,10 +303,11 @@ export function RoleProfiles({
           return;
         }
 
-        if (result.rolePermissions) {
+        const refreshedPermissions = result.rolePermissions;
+        if (refreshedPermissions) {
           setRolePermissions((current) => [
             ...current.filter((grant) => grant.role_key !== roleKey),
-            ...result.rolePermissions,
+            ...refreshedPermissions,
           ]);
         }
 
