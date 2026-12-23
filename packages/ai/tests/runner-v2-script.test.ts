@@ -944,7 +944,7 @@ describe('v2 approved script', () => {
     const updatedContact = makeContact({ name: 'Ana', city: 'Anápolis' });
     const env = makeEnvironment([PRODUCT], updatedContact);
     const provider = new ScriptedLlmProvider([
-      v2Response([], { name: 'Ana', city: 'Anápolis' }),
+      v2Response(['Oi, Ana!'], { name: 'Ana', city: 'Anápolis' }),
     ]);
     const { run } = turn(provider, {
       contact: makeContact(),
@@ -955,11 +955,14 @@ describe('v2 approved script', () => {
     const result = await run;
 
     expect(result.contact).toMatchObject({ name: 'Ana', city: 'Anápolis' });
-    expect(result.messages).toEqual([
+    expect(result.messages.slice(0, 2)).toEqual([
       welcome(),
       'Vendemos para todo o estado de Goiás, com entrega a combinar.',
-      'Posso te mandar os nossos modelos?',
     ]);
+    expect(result.messages.at(-1)).toBe('Posso te mandar os nossos modelos?');
+    expect(
+      result.messages.slice(1).filter((message) => message.includes('?')),
+    ).toEqual(['Posso te mandar os nossos modelos?']);
     expect(result.messages).not.toContain('Qual o seu nome?');
   });
 
