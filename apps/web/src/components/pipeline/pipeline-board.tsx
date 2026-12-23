@@ -605,7 +605,7 @@ export function PipelineBoard({
   return (
     <div className="flex min-h-full flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-page-title text-marinho">Pipeline</h1>
           <SegmentedControl
             aria-label={ptBR.pipeline.boardPhases.ariaLabel}
