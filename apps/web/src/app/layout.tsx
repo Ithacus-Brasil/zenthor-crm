@@ -21,6 +21,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   interactiveWidget: 'resizes-content',
+  // Lets the phone tab bar pad itself above the iPhone home indicator.
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

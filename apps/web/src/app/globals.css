@@ -46,6 +46,7 @@
   --color-backdrop: rgb(0 29 61 / 0.45);
   --spacing-compact: 3px;
   --spacing-sidebar-width: 88px;
+  --spacing-mobile-tabbar: 56px;
   --spacing-sidebar-logo-width: 40px;
   --spacing-sidebar-logo-height: 38px;
   --spacing-subnav-default: 240px;
@@ -295,6 +296,23 @@ html {
   }
 }
 
+/* Phones: the large desktop titles and numbers shrink one step so more of
+   each screen fits. Font sizes stay at or above the 12px floor. */
+@media (max-width: 639px) {
+  :root {
+    --text-size-page-title: 20px;
+    --text-size-page-title--line-height: 26px;
+    --text-size-card-title: 17px;
+    --text-size-card-title--line-height: 22px;
+    --text-size-kpi: 24px;
+    --text-size-kpi--line-height: 30px;
+    --text-size-cost-total: 22px;
+    --text-size-cost-total--line-height: 28px;
+    --text-size-metric: 20px;
+    --text-size-metric--line-height: 26px;
+  }
+}
+
 @media (pointer: coarse) {
   input:not([type='checkbox'], [type='radio'], [type='range']),
   textarea,
@@ -407,6 +425,25 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   font-size: var(--text-size-sidebar-avatar);
   font-weight: 600;
   line-height: var(--text-size-sidebar-avatar--line-height);
+}
+
+@utility mobile-tabbar {
+  height: calc(var(--spacing-mobile-tabbar) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility mobile-tabbar-offset {
+  padding-bottom: calc(
+    var(--spacing-mobile-tabbar) + env(safe-area-inset-bottom)
+  );
+}
+
+@utility mobile-sheet-safe-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+@utility max-h-mobile-sheet {
+  max-height: calc(100dvh - var(--spacing-drawer-gutter));
 }
 
 @utility sidebar-shell {

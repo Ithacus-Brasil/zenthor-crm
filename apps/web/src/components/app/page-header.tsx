@@ -23,7 +23,13 @@ export function PageHeader({
   title,
 }: PageHeaderProps) {
   return (
-    <header className={cn('mb-6', className)}>
+    <header
+      className={cn(
+        // Phones get a tighter gap; a caller's own bottom margin wins everywhere.
+        !/(^|\s)mb-/.test(className ?? '') && 'mb-6 max-sm:mb-4',
+        className,
+      )}
+    >
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label="Trilha" className="mb-2">
           <ol className="flex flex-wrap items-center gap-2 text-section-subtitle">
@@ -55,7 +61,7 @@ export function PageHeader({
           </ol>
         </nav>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0 space-y-1">
           <h1 className="text-page-title">{title}</h1>
           {subtitle ? <p className="text-page-subtitle">{subtitle}</p> : null}
