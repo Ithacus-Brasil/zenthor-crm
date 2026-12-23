@@ -85,6 +85,19 @@ values
       from public.pipeline_stages as stage
       where stage.system_kind = 'new_lead'
     )
+  ),
+  (
+    '00000000-0000-4000-8000-000000098714',
+    'Imported Status Contact',
+    '5511990987144@s.whatsapp.net',
+    '+5511990987144',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    (
+      select stage.id
+      from public.pipeline_stages as stage
+      where stage.system_kind = 'new_lead'
+    )
   );
 
 update public.contacts
@@ -107,6 +120,11 @@ values
     '00000000-0000-4000-8000-000000098723',
     '00000000-0000-4000-8000-000000098701',
     '00000000-0000-4000-8000-000000098713'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098724',
+    '00000000-0000-4000-8000-000000098701',
+    '00000000-0000-4000-8000-000000098714'
   );
 
 insert into public.messages (
@@ -973,6 +991,51 @@ select ok(
     where contact.id = '00000000-0000-4000-8000-000000098711'
   ),
   'reaction echoes do not count as a reply or clear handoff alerts'
+);
+update public.contacts
+set first_inbound_at = pg_catalog.now() - interval '5 minutes',
+    first_response_at = null
+where id = '00000000-0000-4000-8000-000000098714';
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  provider_message_id,
+  imported,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098796',
+  '00000000-0000-4000-8000-000000098724',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'text',
+  'Imported outbound message',
+  'queued',
+  'msg-imported-outbound-status',
+  true,
+  pg_catalog.now()
+);
+
+update public.messages
+set status = 'sent'
+where id = '00000000-0000-4000-8000-000000098796';
+
+select is(
+  (
+    select contact.first_response_at
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000098714'
+  ),
+  null::timestamptz,
+  'an imported outbound status update does not set first_response_at'
 );
 select is(
   (

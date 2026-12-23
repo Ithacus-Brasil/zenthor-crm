@@ -1513,7 +1513,8 @@ begin
     return new;
   end if;
 
-  if old.status in ('queued', 'sending', 'failed')
+  if not new.imported
+    and old.status in ('queued', 'sending', 'failed')
     and new.status in ('sent', 'delivered', 'read')
     and new.direction = 'out'
     and new.sender_kind in ('user', 'ai')
