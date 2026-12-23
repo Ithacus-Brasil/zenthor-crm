@@ -1257,6 +1257,120 @@ export type Database = {
         };
         Relationships: [];
       };
+      message_deleted_contents: {
+        Row: {
+          body: string | null;
+          caption: string | null;
+          deleted_at: string;
+          edited_body_history: NonNullable<Json>;
+          location: Json | null;
+          media_duration_s: number | null;
+          media_file_name: string | null;
+          media_mime: string | null;
+          media_path: string | null;
+          media_size: number | null;
+          message_id: string;
+          saved_file_id: string | null;
+          source_media_id: string | null;
+          transcript: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: string | null;
+          caption?: string | null;
+          deleted_at: string;
+          edited_body_history?: NonNullable<Json>;
+          location?: Json | null;
+          media_duration_s?: number | null;
+          media_file_name?: string | null;
+          media_mime?: string | null;
+          media_path?: string | null;
+          media_size?: number | null;
+          message_id: string;
+          saved_file_id?: string | null;
+          source_media_id?: string | null;
+          transcript?: string | null;
+        };
+        Update: {
+          body?: string | null;
+          caption?: string | null;
+          deleted_at?: string;
+          edited_body_history?: NonNullable<Json>;
+          location?: Json | null;
+          media_duration_s?: number | null;
+          media_file_name?: string | null;
+          media_mime?: string | null;
+          media_path?: string | null;
+          media_size?: number | null;
+          message_id?: string;
+          saved_file_id?: string | null;
+          source_media_id?: string | null;
+          transcript?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'message_deleted_contents_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: true;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'message_deleted_contents_saved_file_id_fkey';
+            columns: ['saved_file_id'];
+            isOneToOne: false;
+            referencedRelation: 'saved_files';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'message_deleted_contents_source_media_id_fkey';
+            columns: ['source_media_id'];
+            isOneToOne: false;
+            referencedRelation: 'product_media';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      message_reactions: {
+        Row: {
+          actor_kind: string;
+          emoji: string;
+          message_id: string;
+          reacted_by_user_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_kind: string;
+          emoji: string;
+          message_id: string;
+          reacted_by_user_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          actor_kind?: string;
+          emoji?: string;
+          message_id?: string;
+          reacted_by_user_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'message_reactions_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'message_reactions_reacted_by_user_id_fkey';
+            columns: ['reacted_by_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       messages: {
         Row: {
           ad_referral: Json | null;
@@ -1267,6 +1381,10 @@ export type Database = {
           client_id: string | null;
           conversation_id: string;
           created_at: string;
+          deleted_at: string | null;
+          deleted_by_kind: string | null;
+          deleted_by_user_id: string | null;
+          delivered_at: string | null;
           direction: Database['public']['Enums']['message_direction'];
           edited_at: string | null;
           edited_body_history: NonNullable<Json>;
@@ -1285,9 +1403,11 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          read_at: string | null;
           saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
+          sent_at: string | null;
           seq: number;
           source_media_id: string | null;
           status: Database['public']['Enums']['message_status'];
@@ -1306,6 +1426,10 @@ export type Database = {
           client_id?: string | null;
           conversation_id: string;
           created_at?: string;
+          deleted_at?: string | null;
+          deleted_by_kind?: string | null;
+          deleted_by_user_id?: string | null;
+          delivered_at?: string | null;
           direction: Database['public']['Enums']['message_direction'];
           edited_at?: string | null;
           edited_body_history?: NonNullable<Json>;
@@ -1324,9 +1448,11 @@ export type Database = {
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
           quoted_provider_message_id?: string | null;
+          read_at?: string | null;
           saved_file_id?: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
+          sent_at?: string | null;
           seq?: never;
           source_media_id?: string | null;
           status?: Database['public']['Enums']['message_status'];
@@ -1344,6 +1470,10 @@ export type Database = {
           client_id?: string | null;
           conversation_id?: string;
           created_at?: string;
+          deleted_at?: string | null;
+          deleted_by_kind?: string | null;
+          deleted_by_user_id?: string | null;
+          delivered_at?: string | null;
           direction?: Database['public']['Enums']['message_direction'];
           edited_at?: string | null;
           edited_body_history?: NonNullable<Json>;
@@ -1362,9 +1492,11 @@ export type Database = {
           provider_message_id?: string | null;
           quoted_message_id?: string | null;
           quoted_provider_message_id?: string | null;
+          read_at?: string | null;
           saved_file_id?: string | null;
           sender_kind?: Database['public']['Enums']['sender_kind'];
           sender_user_id?: string | null;
+          sent_at?: string | null;
           seq?: never;
           source_media_id?: string | null;
           status?: Database['public']['Enums']['message_status'];
@@ -1393,6 +1525,13 @@ export type Database = {
             columns: ['conversation_id'];
             isOneToOne: false;
             referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_deleted_by_user_id_fkey';
+            columns: ['deleted_by_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
           {
@@ -2908,14 +3047,32 @@ export type Database = {
         };
         Returns: boolean;
       };
+      apply_whatsapp_message_revoke: {
+        Args: {
+          p_channel_id: string;
+          p_chat_jid: string;
+          p_from_me: boolean;
+          p_phone_e164: string;
+          p_provider_message_id: string;
+        };
+        Returns: boolean;
+      };
       automatic_stage_id: { Args: { p_rule: string }; Returns: string };
       backfill_monthly_cost_snapshots: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      can_read_message_media_path: {
+        Args: { p_name: string };
+        Returns: boolean;
+      };
       can_see_contact: { Args: { p_contact_id: string }; Returns: boolean };
       can_see_conversation: {
         Args: { p_conversation_id: string };
+        Returns: boolean;
+      };
+      can_see_message_media_folder: {
+        Args: { p_name: string };
         Returns: boolean;
       };
       cancel_visit: {
@@ -2957,6 +3114,10 @@ export type Database = {
           client_id: string | null;
           conversation_id: string;
           created_at: string;
+          deleted_at: string | null;
+          deleted_by_kind: string | null;
+          deleted_by_user_id: string | null;
+          delivered_at: string | null;
           direction: Database['public']['Enums']['message_direction'];
           edited_at: string | null;
           edited_body_history: NonNullable<Json>;
@@ -2975,9 +3136,11 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          read_at: string | null;
           saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
+          sent_at: string | null;
           seq: number;
           source_media_id: string | null;
           status: Database['public']['Enums']['message_status'];
@@ -3016,10 +3179,8 @@ export type Database = {
         Returns: Json;
       };
       delete_contact: { Args: { p_contact_id: string }; Returns: Json };
-      delete_role: { Args: { p_key: string }; Returns: undefined };
-      demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
-      edit_outbound_message: {
-        Args: { p_body: string; p_message_id: string };
+      delete_message_for_everyone: {
+        Args: { p_message_id: string };
         Returns: {
           ad_referral: Json | null;
           attempts: number;
@@ -3029,6 +3190,10 @@ export type Database = {
           client_id: string | null;
           conversation_id: string;
           created_at: string;
+          deleted_at: string | null;
+          deleted_by_kind: string | null;
+          deleted_by_user_id: string | null;
+          delivered_at: string | null;
           direction: Database['public']['Enums']['message_direction'];
           edited_at: string | null;
           edited_body_history: NonNullable<Json>;
@@ -3047,9 +3212,11 @@ export type Database = {
           provider_message_id: string | null;
           quoted_message_id: string | null;
           quoted_provider_message_id: string | null;
+          read_at: string | null;
           saved_file_id: string | null;
           sender_kind: Database['public']['Enums']['sender_kind'];
           sender_user_id: string | null;
+          sent_at: string | null;
           seq: number;
           source_media_id: string | null;
           status: Database['public']['Enums']['message_status'];
@@ -3065,6 +3232,115 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      delete_role: { Args: { p_key: string }; Returns: undefined };
+      demo_data_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      edit_outbound_message:
+        | {
+            Args: { p_body: string; p_message_id: string };
+            Returns: {
+              ad_referral: Json | null;
+              attempts: number;
+              body: string | null;
+              caption: string | null;
+              channel_id: string;
+              client_id: string | null;
+              conversation_id: string;
+              created_at: string;
+              deleted_at: string | null;
+              deleted_by_kind: string | null;
+              deleted_by_user_id: string | null;
+              delivered_at: string | null;
+              direction: Database['public']['Enums']['message_direction'];
+              edited_at: string | null;
+              edited_body_history: NonNullable<Json>;
+              error: string | null;
+              id: string;
+              imported: boolean;
+              is_demo: boolean;
+              location: Json | null;
+              media_duration_s: number | null;
+              media_file_name: string | null;
+              media_mime: string | null;
+              media_path: string | null;
+              media_size: number | null;
+              media_status: Database['public']['Enums']['media_status'];
+              next_attempt_at: string | null;
+              provider_message_id: string | null;
+              quoted_message_id: string | null;
+              quoted_provider_message_id: string | null;
+              read_at: string | null;
+              saved_file_id: string | null;
+              sender_kind: Database['public']['Enums']['sender_kind'];
+              sender_user_id: string | null;
+              sent_at: string | null;
+              seq: number;
+              source_media_id: string | null;
+              status: Database['public']['Enums']['message_status'];
+              transcript: string | null;
+              type: Database['public']['Enums']['message_type'];
+              updated_at: string;
+              wa_timestamp: string | null;
+            };
+            SetofOptions: {
+              from: '*';
+              to: 'messages';
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          }
+        | {
+            Args: { p_body: string; p_caption: string; p_message_id: string };
+            Returns: {
+              ad_referral: Json | null;
+              attempts: number;
+              body: string | null;
+              caption: string | null;
+              channel_id: string;
+              client_id: string | null;
+              conversation_id: string;
+              created_at: string;
+              deleted_at: string | null;
+              deleted_by_kind: string | null;
+              deleted_by_user_id: string | null;
+              delivered_at: string | null;
+              direction: Database['public']['Enums']['message_direction'];
+              edited_at: string | null;
+              edited_body_history: NonNullable<Json>;
+              error: string | null;
+              id: string;
+              imported: boolean;
+              is_demo: boolean;
+              location: Json | null;
+              media_duration_s: number | null;
+              media_file_name: string | null;
+              media_mime: string | null;
+              media_path: string | null;
+              media_size: number | null;
+              media_status: Database['public']['Enums']['media_status'];
+              next_attempt_at: string | null;
+              provider_message_id: string | null;
+              quoted_message_id: string | null;
+              quoted_provider_message_id: string | null;
+              read_at: string | null;
+              saved_file_id: string | null;
+              sender_kind: Database['public']['Enums']['sender_kind'];
+              sender_user_id: string | null;
+              sent_at: string | null;
+              seq: number;
+              source_media_id: string | null;
+              status: Database['public']['Enums']['message_status'];
+              transcript: string | null;
+              type: Database['public']['Enums']['message_type'];
+              updated_at: string;
+              wa_timestamp: string | null;
+            };
+            SetofOptions: {
+              from: '*';
+              to: 'messages';
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          };
       enqueue_job: {
         Args: {
           p_idempotency_key?: string;
@@ -3085,6 +3361,59 @@ export type Database = {
       fail_outbound_ack: {
         Args: { p_channel_id: string; p_provider_message_id: string };
         Returns: undefined;
+      };
+      forward_message: {
+        Args: { p_conversation_id: string; p_message_id: string };
+        Returns: {
+          ad_referral: Json | null;
+          attempts: number;
+          body: string | null;
+          caption: string | null;
+          channel_id: string;
+          client_id: string | null;
+          conversation_id: string;
+          created_at: string;
+          deleted_at: string | null;
+          deleted_by_kind: string | null;
+          deleted_by_user_id: string | null;
+          delivered_at: string | null;
+          direction: Database['public']['Enums']['message_direction'];
+          edited_at: string | null;
+          edited_body_history: NonNullable<Json>;
+          error: string | null;
+          id: string;
+          imported: boolean;
+          is_demo: boolean;
+          location: Json | null;
+          media_duration_s: number | null;
+          media_file_name: string | null;
+          media_mime: string | null;
+          media_path: string | null;
+          media_size: number | null;
+          media_status: Database['public']['Enums']['media_status'];
+          next_attempt_at: string | null;
+          provider_message_id: string | null;
+          quoted_message_id: string | null;
+          quoted_provider_message_id: string | null;
+          read_at: string | null;
+          saved_file_id: string | null;
+          sender_kind: Database['public']['Enums']['sender_kind'];
+          sender_user_id: string | null;
+          sent_at: string | null;
+          seq: number;
+          source_media_id: string | null;
+          status: Database['public']['Enums']['message_status'];
+          transcript: string | null;
+          type: Database['public']['Enums']['message_type'];
+          updated_at: string;
+          wa_timestamp: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'messages';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       handoff_contact: {
         Args: {
@@ -3234,6 +3563,10 @@ export type Database = {
         Args: { p_contact_id: string; p_stage_id: string };
         Returns: undefined;
       };
+      move_message_to_deleted: {
+        Args: { p_kind: string; p_message_id: string; p_user_id: string };
+        Returns: boolean;
+      };
       move_quick_reply: {
         Args: { p_direction: string; p_id: string };
         Returns: undefined;
@@ -3257,6 +3590,10 @@ export type Database = {
       process_follow_ups: { Args: { p_now?: string }; Returns: Json };
       process_handoff_alerts: { Args: { p_now: string }; Returns: number };
       process_recovery: { Args: { p_now?: string }; Returns: Json };
+      react_to_message: {
+        Args: { p_emoji: string; p_message_id: string };
+        Returns: undefined;
+      };
       release_job: { Args: { p_id: string }; Returns: undefined };
       remove_demo_data: { Args: Record<PropertyKey, never>; Returns: Json };
       rename_role: {

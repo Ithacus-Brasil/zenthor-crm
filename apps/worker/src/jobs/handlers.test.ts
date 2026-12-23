@@ -8,6 +8,12 @@ describe('job handlers', () => {
     expect(handlers['ai.follow_up_draft']).toBeTypeOf('function');
   });
 
+  it('registers outbound message action jobs', () => {
+    expect(handlers['message.edit']).toBeTypeOf('function');
+    expect(handlers['message.revoke']).toBeTypeOf('function');
+    expect(handlers['message.react']).toBeTypeOf('function');
+  });
+
   it('processes back-in-stock jobs without logging contact details', async () => {
     const logger = { info: vi.fn() };
     const query = vi.fn().mockResolvedValue({

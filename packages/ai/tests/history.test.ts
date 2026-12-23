@@ -139,4 +139,16 @@ describe('buildConversationMessages', () => {
       { role: 'user', content: 'mais antiga\nmais recente' },
     ]);
   });
+
+  it('omits deleted messages from the conversation history', () => {
+    expect(
+      buildConversationMessages([
+        makeHistoryMessage({
+          body: 'Mensagem apagada',
+          deletedAt: '2026-12-14T12:00:00.000Z',
+        }),
+        makeHistoryMessage({ body: 'Mensagem atual' }),
+      ]),
+    ).toEqual([{ role: 'user', content: 'Mensagem atual' }]);
+  });
 });

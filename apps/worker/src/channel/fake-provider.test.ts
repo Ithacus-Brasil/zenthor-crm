@@ -114,20 +114,78 @@ describe('FakeChannelProvider', () => {
     await provider.editMessage(
       '5511991234567@s.whatsapp.net',
       'provider-edit-1',
-      'Atualizada',
+      { type: 'text', body: 'Atualizada' },
     );
 
     expect(provider.editedMessages).toEqual([
       {
         to: '5511991234567@s.whatsapp.net',
         providerMessageId: 'provider-edit-1',
-        body: 'Atualizada',
+        edit: { type: 'text', body: 'Atualizada' },
       },
     ]);
     expect(provider.sentMessages[0]?.content).toEqual({
       type: 'text',
       text: 'Atualizada',
     });
+  });
+
+  it('records media caption edits, revocations, and reactions', async () => {
+    const provider = new FakeChannelProvider(0, true);
+    const mediaBuffer = Buffer.from('image');
+    await provider.sendMessage(
+      '5511991234567@s.whatsapp.net',
+      {
+        type: 'image',
+        media: { buffer: mediaBuffer, mimeType: 'image/jpeg' },
+        caption: 'Original',
+      },
+      { idempotencyKey: 'provider-caption-1' },
+    );
+
+    await provider.editMessage(
+      '5511991234567@s.whatsapp.net',
+      'provider-caption-1',
+      {
+        type: 'image',
+        caption: 'Atualizada',
+        buffer: mediaBuffer,
+        mimeType: 'image/jpeg',
+      },
+    );
+    await provider.deleteMessage(
+      '5511991234567@s.whatsapp.net',
+      'provider-caption-1',
+    );
+    await provider.sendReaction(
+      '5511991234567@s.whatsapp.net',
+      { fromMe: true, id: 'provider-caption-1' },
+      '👍',
+    );
+
+    expect(provider.editedMessages[0]?.edit).toEqual({
+      type: 'image',
+      caption: 'Atualizada',
+      buffer: mediaBuffer,
+      mimeType: 'image/jpeg',
+    });
+    expect(provider.sentMessages[0]?.content).toMatchObject({
+      type: 'image',
+      caption: 'Atualizada',
+    });
+    expect(provider.deletedMessages).toEqual([
+      {
+        to: '5511991234567@s.whatsapp.net',
+        providerMessageId: 'provider-caption-1',
+      },
+    ]);
+    expect(provider.reactions).toEqual([
+      {
+        to: '5511991234567@s.whatsapp.net',
+        target: { fromMe: true, id: 'provider-caption-1' },
+        emoji: '👍',
+      },
+    ]);
   });
 
   it('emits simulated history batches', () => {

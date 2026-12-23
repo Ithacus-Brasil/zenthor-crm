@@ -355,6 +355,10 @@ export class ChannelService {
       if (!this.inboundProcessor) return;
       void this.inboundProcessor.handleEdit(edit);
     });
+    provider.on('message-revoke', (revoke) => {
+      if (!this.inboundProcessor) return;
+      void this.inboundProcessor.handleRevoke(revoke);
+    });
     provider.on('history', (batch) => {
       this.persistHistoryProgress(batch);
       if (!this.inboundProcessor) return;

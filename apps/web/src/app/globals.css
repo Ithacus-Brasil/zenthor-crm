@@ -872,3 +872,21 @@ input[type='number']::-webkit-outer-spin-button {
   appearance: none;
   margin: 0;
 }
+
+.message-action-menu {
+  max-height: calc(100dvh - (2 * var(--spacing-viewport-gutter)));
+}
+
+@media (max-width: 639px) {
+  .message-action-menu {
+    min-width: max-content;
+    position: fixed;
+    inset-inline-start: calc(
+      var(--spacing-sidebar-width) + var(--spacing-viewport-gutter) / 3
+    );
+    inset-inline-end: calc(var(--spacing-viewport-gutter) / 3);
+    inset-block: auto var(--spacing-viewport-gutter);
+    width: auto;
+    z-index: 30;
+  }
+}

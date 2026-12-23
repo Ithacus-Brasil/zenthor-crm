@@ -139,6 +139,33 @@ describe('Baileys inbound provider events', () => {
     ]);
   });
 
+  it('emits revoke protocol upserts with the revoked message key', () => {
+    const { emit, events } = eventHarness();
+    const revokes: unknown[] = [];
+    events.on('message-revoke', (revoke) => revokes.push(revoke));
+
+    emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        fixture('revoke-1', {
+          protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.REVOKE,
+            key: { id: 'target-message', fromMe: true },
+          },
+        }),
+      ],
+    });
+
+    expect(revokes).toEqual([
+      {
+        providerMessageId: 'target-message',
+        chatJid: '5511991234567@s.whatsapp.net',
+        phoneE164: '+5511991234567',
+        fromMe: false,
+      },
+    ]);
+  });
+
   it('normalizes messaging history into a provider history batch', () => {
     const { emit, events } = eventHarness();
     const histories: unknown[] = [];

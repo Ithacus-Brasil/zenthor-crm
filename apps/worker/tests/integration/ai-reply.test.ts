@@ -869,6 +869,111 @@ describe('ai.reply worker integration', () => {
     expect(rows).toEqual([{ body: 'Resposta A' }]);
   });
 
+  it('answers the remaining inbound when the trigger message was revoked', async () => {
+    const conversation = await createConversation();
+    await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem A',
+    });
+    const messageB = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem B',
+    });
+    await pool.query(
+      `select public.move_message_to_deleted($1, 'contact', null::uuid)`,
+      [messageB],
+    );
+    const provider = scriptedProvider(finalResult(['Resposta A']));
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageB),
+    );
+
+    expect(provider.requests).toHaveLength(1);
+    expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+      'Mensagem A',
+    );
+    expect(JSON.stringify(provider.requests[0]?.messages)).not.toContain(
+      'Mensagem B',
+    );
+    const { rows: replies } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(replies).toEqual([{ body: 'Resposta A' }]);
+  });
+
+  it('does not let a revoked newer inbound stale an earlier reply job', async () => {
+    const conversation = await createConversation();
+    const messageA = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem A',
+    });
+    const messageB = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem B',
+    });
+    await pool.query(
+      `select public.move_message_to_deleted($1, 'contact', null::uuid)`,
+      [messageB],
+    );
+    const provider = scriptedProvider(finalResult(['Resposta A']));
+
+    await invokeReply(
+      createAiReplyHandler({ createProvider: () => provider }),
+      makeJob(conversation.conversationId, messageA),
+    );
+
+    expect(provider.requests).toHaveLength(1);
+    expect(JSON.stringify(provider.requests[0]?.messages)).toContain(
+      'Mensagem A',
+    );
+    expect(JSON.stringify(provider.requests[0]?.messages)).not.toContain(
+      'Mensagem B',
+    );
+    const { rows: replies } = await pool.query<{ body: string }>(
+      `select body
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(replies).toEqual([{ body: 'Resposta A' }]);
+  });
+
+  it('completes a job without replying when its only inbound trigger was revoked', async () => {
+    const conversation = await createConversation();
+    const messageId = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem B',
+    });
+    await pool.query(
+      `select public.move_message_to_deleted($1, 'contact', null::uuid)`,
+      [messageId],
+    );
+    const provider = scriptedProvider(finalResult(['Não enviar']));
+
+    await expect(
+      invokeReply(
+        createAiReplyHandler({ createProvider: () => provider }),
+        makeJob(conversation.conversationId, messageId),
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(provider.requests).toHaveLength(0);
+    expect(await queuedReplyCount(conversation.conversationId)).toBe(0);
+    const { rows: replies } = await pool.query<{ count: number }>(
+      `select count(*)::integer as count
+       from public.messages
+       where conversation_id = $1
+         and direction = 'out'
+         and sender_kind = 'ai'`,
+      [conversation.conversationId],
+    );
+    expect(replies[0]?.count).toBe(0);
+  });
+
   it('coalesces bursts, preserves reply order, and links usage to the turn', async () => {
     const conversation = await createConversation();
     const inboundProcessor = processor();

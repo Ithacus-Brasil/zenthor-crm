@@ -207,6 +207,7 @@ export async function loadConversationInputs(
               created_at, media_path, media_mime, media_size, media_status
        from public.messages
        where conversation_id = $1
+         and deleted_at is null
        order by created_at desc, seq desc
        limit 30`,
       [conversationId],

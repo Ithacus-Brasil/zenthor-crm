@@ -50,7 +50,7 @@ where id = '00000000-0000-4000-8000-000000098005';
 
 select is(
   (select count(*)::integer from public.permissions),
-  21,
+  23,
   'the permission catalogue includes all current keys'
 );
 select ok(

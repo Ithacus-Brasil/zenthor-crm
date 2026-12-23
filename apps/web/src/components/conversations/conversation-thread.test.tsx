@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@/test-utils';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ConversationThread,
   type ConversationMessageView,
 } from './conversation-thread';
-import type { ConversationListRow } from '@/lib/conversations/query';
+import type {
+  ConversationListRow,
+  DeletedMessageOriginal,
+} from '@/lib/conversations/query';
 import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import type { TaskSendDraft } from '@/lib/tasks/types';
 import type { ConversationReplyTarget } from '@/lib/conversations/quote';
@@ -47,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -101,10 +105,25 @@ function renderThread(
   options: {
     conversation?: ConversationListRow;
     currentUserId?: string;
+    canViewDeletedMessages?: boolean;
+    canManageAllMessages?: boolean;
     onEditMessage?: (
       message: ConversationMessageView,
       body: string,
     ) => Promise<void>;
+    onDeleteMessage?: (message: ConversationMessageView) => Promise<void>;
+    onReactToMessage?: (
+      message: ConversationMessageView,
+      emoji: string,
+    ) => Promise<void>;
+    onForwardMessage?: (
+      message: ConversationMessageView,
+      targetConversationId: string,
+    ) => Promise<void>;
+    onSearchForwardTargets?: (search: string) => Promise<ConversationListRow[]>;
+    onLoadDeletedOriginal?: (
+      messageId: string,
+    ) => Promise<DeletedMessageOriginal | null>;
     onSetAiPaused?: (paused: boolean) => Promise<void>;
     onSetInbox?: (inbox: ConversationListRow['inbox']) => Promise<void>;
     onReply?: (target: ConversationReplyTarget) => void;
@@ -124,6 +143,8 @@ function renderThread(
     <ConversationThread
       conversation={options.conversation ?? conversation}
       currentUserId={options.currentUserId ?? 'user-1'}
+      canViewDeletedMessages={options.canViewDeletedMessages ?? false}
+      canManageAllMessages={options.canManageAllMessages ?? false}
       currentUserName="Vendedor"
       hasMoreMessages={false}
       isReconnecting={false}
@@ -141,6 +162,21 @@ function renderThread(
       onDownloadDocument={onDownloadDocument}
       onEditMessage={
         options.onEditMessage ?? vi.fn().mockResolvedValue(undefined)
+      }
+      onDeleteMessage={
+        options.onDeleteMessage ?? vi.fn().mockResolvedValue(undefined)
+      }
+      onReactToMessage={
+        options.onReactToMessage ?? vi.fn().mockResolvedValue(undefined)
+      }
+      onForwardMessage={
+        options.onForwardMessage ?? vi.fn().mockResolvedValue(undefined)
+      }
+      onSearchForwardTargets={
+        options.onSearchForwardTargets ?? vi.fn().mockResolvedValue([])
+      }
+      onLoadDeletedOriginal={
+        options.onLoadDeletedOriginal ?? vi.fn().mockResolvedValue(null)
       }
       onRetry={vi.fn().mockResolvedValue(undefined)}
       onScrollDistanceChange={vi.fn()}
@@ -519,6 +555,8 @@ describe('ConversationThread assisted send', () => {
         conversation={conversation}
         currentUserId="user-1"
         currentUserName="Vendedor"
+        canViewDeletedMessages={false}
+        canManageAllMessages={false}
         hasMoreMessages={false}
         isReconnecting={false}
         messages={[]}
@@ -534,6 +572,11 @@ describe('ConversationThread assisted send', () => {
         onRefreshMedia={vi.fn().mockResolvedValue(undefined)}
         onDownloadDocument={vi.fn()}
         onEditMessage={vi.fn().mockResolvedValue(undefined)}
+        onDeleteMessage={vi.fn().mockResolvedValue(undefined)}
+        onReactToMessage={vi.fn().mockResolvedValue(undefined)}
+        onForwardMessage={vi.fn().mockResolvedValue(undefined)}
+        onSearchForwardTargets={vi.fn().mockResolvedValue([])}
+        onLoadDeletedOriginal={vi.fn().mockResolvedValue(null)}
         onRetry={vi.fn().mockResolvedValue(undefined)}
         onScrollDistanceChange={vi.fn()}
         onSend={vi.fn().mockResolvedValue(undefined)}
@@ -619,7 +662,9 @@ describe('ConversationThread message editing', () => {
     renderThread([target], undefined, undefined, { onReply });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Responder' }));
+    const replyItem = screen.getByRole('menuitem', { name: 'Responder' });
+    expect(replyItem.querySelector('svg')).not.toBeNull();
+    fireEvent.click(replyItem);
 
     expect(onReply).toHaveBeenCalledWith({
       id: 'inbound-quoted',
@@ -633,7 +678,7 @@ describe('ConversationThread message editing', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox'));
   });
 
-  it('hides Responder when the composer cannot send', () => {
+  it('keeps message info but hides Responder when the composer cannot send', () => {
     renderThread(
       [
         message('text', {
@@ -652,12 +697,14 @@ describe('ConversationThread message editing', () => {
       },
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(screen.queryByRole('menuitem', { name: 'Responder' })).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Ações da mensagem' }),
-    ).toBeNull();
+      screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
+    ).not.toBeNull();
   });
 
-  it('hides Responder for an anonymized contact', () => {
+  it('keeps message info but hides Responder for an anonymized contact', () => {
     renderThread(
       [
         message('text', {
@@ -679,9 +726,11 @@ describe('ConversationThread message editing', () => {
       },
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(screen.queryByRole('menuitem', { name: 'Responder' })).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Ações da mensagem' }),
-    ).toBeNull();
+      screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
+    ).not.toBeNull();
   });
 
   it('opens the edit menu and saves with Enter', async () => {
@@ -705,7 +754,9 @@ describe('ConversationThread message editing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
     expect(screen.getByRole('menuitem', { name: 'Responder' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const editItem = screen.getByRole('menuitem', { name: 'Editar' });
+    expect(editItem.querySelector('svg')).not.toBeNull();
+    fireEvent.click(editItem);
     const editor = screen.getByRole('textbox', { name: 'Editar' });
     fireEvent.change(editor, { target: { value: 'Olá, tudo bem?' } });
     fireEvent.keyDown(editor, { key: 'Enter' });
@@ -829,6 +880,257 @@ describe('ConversationThread message editing', () => {
       );
       expect(screen.getByRole('textbox', { name: 'Editar' })).not.toBeNull();
     });
+  });
+});
+
+describe('ConversationThread message actions', () => {
+  it('shows reactions, copies text, and formats message info in São Paulo time', async () => {
+    const clipboard = vi.fn().mockResolvedValue(undefined);
+    const previousClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      'clipboard',
+    );
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: clipboard },
+    });
+    const onReactToMessage = vi.fn().mockResolvedValue(undefined);
+    const target = message('text', {
+      id: 'message-actions-info',
+      direction: 'out',
+      sender_kind: 'user',
+      sender_user_id: 'user-1',
+      status: 'sent',
+      created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+      provider_message_id: 'provider-info',
+      body: 'Texto para copiar',
+      sent_at: '2026-12-23T15:00:00.000Z',
+      delivered_at: null,
+      read_at: null,
+      reactions: [
+        {
+          actor_kind: 'contact',
+          reacted_by_user_id: null,
+          emoji: '👍',
+        },
+        {
+          actor_kind: 'contact',
+          reacted_by_user_id: null,
+          emoji: '🤯',
+        },
+      ],
+    });
+    renderThread([target], undefined, undefined, { onReactToMessage });
+
+    fireEvent.click(screen.getByRole('button', { name: '👍 1' }));
+    expect(onReactToMessage).toHaveBeenCalledWith(target, '👍');
+    const customReaction = screen.getByLabelText('🤯 1');
+    expect(customReaction.tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: '🤯 1' })).toBeNull();
+    fireEvent.click(customReaction);
+    expect(onReactToMessage).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    const reactionGroup = screen.getByRole('group', { name: 'Reações' });
+    expect(reactionGroup.className).toContain('flex-nowrap');
+    expect(reactionGroup.className).toContain('justify-between');
+    expect(reactionGroup.className).not.toContain('flex-wrap');
+    const reactionItems = screen
+      .getAllByRole('menuitem')
+      .filter((item) =>
+        item.getAttribute('aria-label')?.startsWith('Reagir com'),
+      );
+    expect(reactionItems).toHaveLength(6);
+    expect(
+      reactionItems.every((item) => item.className.includes('size-10')),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copiar' }));
+    await waitFor(() =>
+      expect(clipboard).toHaveBeenCalledWith('Texto para copiar'),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
+    );
+    expect(screen.getByText(/23\/12\/2026.*12:00/)).not.toBeNull();
+
+    if (previousClipboard) {
+      Object.defineProperty(navigator, 'clipboard', previousClipboard);
+    } else {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('shows only message info for a deleted message and loads its original for authorized users', async () => {
+    const original: DeletedMessageOriginal = {
+      body: 'Conteúdo original protegido',
+      caption: null,
+      transcript: null,
+      location: null,
+      media_path: 'conversation-1/original.jpg',
+      source_media_id: null,
+      saved_file_id: null,
+      media_mime: 'image/jpeg',
+      media_file_name: 'original.jpg',
+      media_size: 1024,
+      media_duration_s: null,
+      edited_body_history: [],
+      source_media: null,
+      saved_file: null,
+      media_signed_url: 'https://storage.example/signed',
+    };
+    const onLoadDeletedOriginal = vi.fn().mockResolvedValue(original);
+    const deleted = message('text', {
+      id: 'message-deleted',
+      direction: 'out',
+      sender_kind: 'user',
+      sender_user_id: 'user-1',
+      status: 'sent',
+      provider_message_id: 'provider-deleted',
+      deleted_at: '2026-12-23T15:00:00.000Z',
+      deleted_by_kind: 'user',
+      deleted_by: { id: 'user-1', full_name: 'Vendedor Teste' },
+      body: null,
+    });
+    renderThread([deleted], undefined, undefined, {
+      canViewDeletedMessages: true,
+      onLoadDeletedOriginal,
+    });
+
+    expect(
+      screen.getByText('Mensagem apagada por Vendedor Teste'),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
+    ).not.toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Copiar' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Responder' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Editar' })).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Apagar para todos' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Dados da mensagem' }),
+    );
+    expect(screen.getByRole('button', { name: 'Ver original' })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver original' }));
+    await waitFor(() =>
+      expect(screen.getByText('Conteúdo original protegido')).not.toBeNull(),
+    );
+    expect(onLoadDeletedOriginal).toHaveBeenCalledWith('message-deleted');
+    expect(
+      screen
+        .getByRole('link', { name: 'Abrir mídia original' })
+        .getAttribute('href'),
+    ).toBe('https://storage.example/signed');
+  });
+
+  it('requires messages.manage_all to edit and delete another sender’s message', () => {
+    const target = message('text', {
+      id: 'message-ai-action',
+      direction: 'out',
+      sender_kind: 'ai',
+      sender_user_id: null,
+      status: 'sent',
+      created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+      provider_message_id: 'provider-ai',
+      body: 'Resposta da IA',
+    });
+    const { unmount } = renderThread([target]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(screen.queryByRole('menuitem', { name: 'Editar' })).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Apagar para todos' }),
+    ).toBeNull();
+    unmount();
+
+    renderThread([target], undefined, undefined, {
+      canManageAllMessages: true,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    expect(screen.getByRole('menuitem', { name: 'Editar' })).not.toBeNull();
+    expect(
+      screen.getByRole('menuitem', { name: 'Apagar para todos' }),
+    ).not.toBeNull();
+  });
+
+  it('confirms forwarding to a searchable visible conversation without navigating', async () => {
+    const targetConversation = {
+      ...conversation,
+      id: 'conversation-2',
+      contact: { ...conversation.contact!, name: 'Cliente Teste' },
+    } as ConversationListRow;
+    const onForwardMessage = vi.fn().mockResolvedValue(undefined);
+    const onSearchForwardTargets = vi
+      .fn()
+      .mockResolvedValue([targetConversation]);
+    const source = message('text', {
+      id: 'message-forward',
+      direction: 'in',
+      sender_kind: 'contact',
+      status: 'received',
+      provider_message_id: 'provider-forward',
+      body: 'Encaminhar este texto',
+    });
+    renderThread([source], undefined, undefined, {
+      onForwardMessage,
+      onSearchForwardTargets,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ações da mensagem' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Encaminhar' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar conversa' }), {
+      target: { value: 'Cliente Teste' },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Cliente Teste' }),
+      ).not.toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cliente Teste' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Encaminhar para esta conversa',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(onForwardMessage).toHaveBeenCalledWith(source, 'conversation-2'),
+    );
+  });
+
+  it('opens the menu on touch long press and cancels it when the touch moves', async () => {
+    vi.useFakeTimers();
+    const target = message('text', {
+      id: 'message-long-press',
+      provider_message_id: 'provider-long-press',
+      body: 'Toque longo',
+    });
+    renderThread([target]);
+    const article = document.querySelector(
+      '[data-message-id="message-long-press"]',
+    );
+    expect(article).not.toBeNull();
+
+    fireEvent.touchStart(article!, {
+      touches: [{ clientX: 10, clientY: 10 }],
+    });
+    fireEvent.touchMove(article!, {
+      touches: [{ clientX: 24, clientY: 10 }],
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    fireEvent.touchStart(article!, {
+      touches: [{ clientX: 10, clientY: 10 }],
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.getByRole('menu')).not.toBeNull();
   });
 });
 

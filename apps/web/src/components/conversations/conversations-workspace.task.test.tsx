@@ -376,6 +376,8 @@ function workspaceElement(
       currentUserId="seller-1"
       currentUserName="Eduardo Ferreira"
       canClaim={false}
+      canViewDeletedMessages={false}
+      canManageAllMessages={false}
       canManageWhatsApp={false}
       filters={{ f: 'all', inbox: 'sales' }}
       hasMoreMessages={false}

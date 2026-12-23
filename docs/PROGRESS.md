@@ -176,3 +176,5 @@ Quick-reply shortcuts allow lowercase Portuguese accents and ç, with accent-ins
 Price- or catalogue-triggered lineups send the offerable-model count before photos; no-photo lineups retain the model-list fallback.
 
 Editable permission profiles support custom roles, metadata-backed permission cards, and permission-based gates; active admins receive every current and future permission.
+
+Conversas message actions support timed status details, sender edits, 60-hour deletion with protected original retention, per-actor reactions, and forwarding that reuses source media paths.

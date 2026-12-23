@@ -23,7 +23,10 @@ const mediaPurgePayloadSchema = z.object({
 
 export const MEDIA_PURGE_BATCH_SIZE = 100;
 
-export const handleMediaPurge: JobHandler = async (job, { logger, config }) => {
+export const handleMediaPurge: JobHandler = async (
+  job,
+  { logger, pool, config },
+) => {
   const payload = mediaPurgePayloadSchema.safeParse(job.payload);
   if (!payload.success) {
     throw new Error('Invalid media.purge payload.');
@@ -35,16 +38,35 @@ export const handleMediaPurge: JobHandler = async (job, { logger, config }) => {
   const paths = [...new Set(payload.data.paths)];
   if (paths.length === 0) return;
 
+  const { rows: referencedPaths } = await pool.query<{ path: string }>(
+    `select candidate.path
+     from pg_catalog.unnest($1::text[]) as candidate(path)
+     where public.is_message_media_path_referenced(candidate.path)`,
+    [paths],
+  );
+  const referencedPathSet = new Set(referencedPaths.map(({ path }) => path));
+  const pathsToPurge = paths.filter((path) => !referencedPathSet.has(path));
+  if (pathsToPurge.length === 0) {
+    logger.info(
+      { pathCount: 0, referencedCount: paths.length },
+      'media.purge skipped referenced paths',
+    );
+    return;
+  }
+
   const storageUrl =
     `${config.SUPABASE_URL.replace(/\/+$/, '')}` +
     `/storage/v1/object/${payload.data.bucket}`;
 
   for (
     let offset = 0;
-    offset < paths.length;
+    offset < pathsToPurge.length;
     offset += MEDIA_PURGE_BATCH_SIZE
   ) {
-    const prefixes = paths.slice(offset, offset + MEDIA_PURGE_BATCH_SIZE);
+    const prefixes = pathsToPurge.slice(
+      offset,
+      offset + MEDIA_PURGE_BATCH_SIZE,
+    );
     const response = await fetch(storageUrl, {
       method: 'DELETE',
       headers: {
@@ -63,5 +85,5 @@ export const handleMediaPurge: JobHandler = async (job, { logger, config }) => {
     }
   }
 
-  logger.info({ pathCount: paths.length }, 'media.purge handled');
+  logger.info({ pathCount: pathsToPurge.length }, 'media.purge handled');
 };

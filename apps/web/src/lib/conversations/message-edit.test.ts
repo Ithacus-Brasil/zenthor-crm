@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canDeleteMessage,
   canEditMessage,
   type EditableConversationMessage,
 } from './message-edit';
@@ -53,5 +54,55 @@ describe('canEditMessage', () => {
     expect(canEditMessage({ ...message, ...override }, 'user-1', now)).toBe(
       false,
     );
+  });
+
+  it('allows managers to edit AI and colleague messages within 15 minutes', () => {
+    expect(
+      canEditMessage(
+        {
+          ...message,
+          sender_kind: 'ai',
+          sender_user_id: null,
+        },
+        'manager-1',
+        now,
+        true,
+      ),
+    ).toBe(true);
+  });
+
+  it('allows text and media caption editing but not deleted messages', () => {
+    expect(
+      canEditMessage(
+        { ...message, type: 'image', caption: 'Legenda' },
+        'user-1',
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      canEditMessage({ ...message, deleted_at: now.toString() }, 'user-1', now),
+    ).toBe(false);
+  });
+
+  it('enforces the 60-hour delete window and manager permission', () => {
+    expect(canDeleteMessage(message, 'user-1', now)).toBe(true);
+    expect(
+      canDeleteMessage(
+        {
+          ...message,
+          sender_kind: 'ai',
+          sender_user_id: null,
+        },
+        'manager-1',
+        now,
+        true,
+      ),
+    ).toBe(true);
+    expect(
+      canDeleteMessage(message, 'user-1', now + 60 * 60 * 60 * 1000 + 1),
+    ).toBe(false);
+    expect(
+      canDeleteMessage({ ...message, sender_user_id: 'user-2' }, 'user-1', now),
+    ).toBe(false);
   });
 });
