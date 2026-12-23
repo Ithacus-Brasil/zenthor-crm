@@ -87,6 +87,13 @@ function LeadCard({
   );
   const actionCount = Number(Boolean(conversationId)) + Number(hasMoveMenu);
   const hasAvatar = assigneeKind === 'ai' || Boolean(assigneeName);
+  // Touch screens keep the actions visible, so the avatar sits beside them.
+  const touchAvatarOffset =
+    actionCount === 2
+      ? 'pointer-coarse:right-lead-card-avatar-touch-2'
+      : actionCount === 1
+        ? 'pointer-coarse:right-lead-card-avatar-touch-1'
+        : undefined;
 
   const content = (
     <>
@@ -94,6 +101,7 @@ function LeadCard({
         className={cn(
           'flex h-avatar-xs min-w-0 items-center gap-2',
           hasAvatar && 'pr-lead-card-avatar-clearance',
+          actionCount > 0 && 'pointer-coarse:pr-lead-card-touch-clearance',
         )}
       >
         <h3 className="flex min-w-0 items-center gap-2 text-size-body font-semibold leading-tight text-marinho">
@@ -190,13 +198,19 @@ function LeadCard({
       {hasAvatar ? (
         assigneeKind === 'ai' ? (
           <Avatar
-            className="absolute right-lead-card-inset top-lead-card-inset bg-marinho text-branco"
+            className={cn(
+              'absolute right-lead-card-inset top-lead-card-inset bg-marinho text-branco',
+              touchAvatarOffset,
+            )}
             name="IA"
             size={26}
           />
         ) : assigneeName ? (
           <Avatar
-            className="absolute right-lead-card-inset top-lead-card-inset"
+            className={cn(
+              'absolute right-lead-card-inset top-lead-card-inset',
+              touchAvatarOffset,
+            )}
             name={assigneeName}
             size={26}
           />
@@ -206,6 +220,8 @@ function LeadCard({
         <div
           className={cn(
             'pointer-events-none absolute right-lead-card-menu-inset top-lead-card-menu-top opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100',
+            // Touch screens have no hover: keep the actions on screen.
+            'pointer-coarse:pointer-events-auto pointer-coarse:opacity-100',
           )}
         >
           <div className="relative flex items-center gap-1 bg-branco pl-1 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:bg-gradient-to-r before:from-transparent before:to-branco before:content-blank">

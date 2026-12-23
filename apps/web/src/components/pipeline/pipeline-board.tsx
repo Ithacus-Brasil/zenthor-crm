@@ -69,7 +69,7 @@ const filterKeys: FilterKey[] = [
 ];
 
 const stageColumnClassName =
-  'flex min-w-pipeline-column flex-1 flex-col gap-2 rounded-card bg-faixa/45 px-2 py-2.5';
+  'flex min-w-pipeline-column flex-1 flex-col gap-2 rounded-card bg-faixa/45 px-2 py-2.5 max-md:pipeline-column-mobile';
 const stageHeaderClassName = 'flex h-6 shrink-0 items-center gap-2 px-1.5';
 const showMoreClassName =
   'self-start rounded-control px-1.5 py-1 text-caption hover:bg-faixa hover:text-marinho focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho';
@@ -165,6 +165,10 @@ export function PipelineBoard({
   const searchFormRef = useRef<HTMLFormElement>(null);
   const inlineFiltersRef = useRef<HTMLDivElement>(null);
   const rememberedInlineWidth = useRef(0);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const stageChipsRef = useRef<HTMLElement>(null);
+  const boardScrollFrame = useRef<number | null>(null);
+  const [activeColumn, setActiveColumn] = useState(0);
 
   useEffect(() => {
     setCards(data.openCards);
@@ -174,6 +178,38 @@ export function PipelineBoard({
     setSalesCount(data.salesThisMonthCount);
     setSearchValue(data.filters.q ?? '');
   }, [data]);
+
+  useEffect(() => {
+    setActiveColumn(0);
+    if (boardRef.current) boardRef.current.scrollLeft = 0;
+  }, [data.phase]);
+
+  useEffect(() => {
+    // Keep the active stage chip in view while the board is swiped.
+    const chips = stageChipsRef.current;
+    const chip = chips?.children[activeColumn];
+    if (!chips || !(chip instanceof HTMLElement) || !chips.offsetParent) return;
+    const start =
+      Number.parseFloat(window.getComputedStyle(chips).paddingLeft) || 0;
+    const visibleStart = chips.scrollLeft + start;
+    const visibleEnd = chips.scrollLeft + chips.clientWidth - start;
+    if (
+      chip.offsetLeft >= visibleStart &&
+      chip.offsetLeft + chip.offsetWidth <= visibleEnd
+    ) {
+      return;
+    }
+    chips.scrollTo({ left: chip.offsetLeft - start });
+  }, [activeColumn]);
+
+  useEffect(
+    () => () => {
+      if (boardScrollFrame.current !== null) {
+        window.cancelAnimationFrame(boardScrollFrame.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const updateClock = () => setClockNow(Date.now());
@@ -504,6 +540,77 @@ export function PipelineBoard({
   const stageCounts = countPipelineCards(cards);
   const wonStage = data.stages.find(({ system_kind }) => system_kind === 'won');
   const lostTotal = reasonCounts.reduce((sum, reason) => sum + reason.count, 0);
+  const hasSideColumn = Boolean(
+    (data.phase === 'pre-vendas' && firstSalesStage) || data.lostStageId,
+  );
+  // Phone only: one chip per board column, synced with the horizontal swipe.
+  const stageChips: { key: string; label: string; count: number | null }[] = [
+    ...columns.map((stage) => ({
+      key: stage.id,
+      label: stage.name,
+      count: stageCounts.get(stage.id) ?? 0,
+    })),
+    ...(data.phase === 'vendas' && wonStage
+      ? [{ key: 'won', label: 'Ganho', count: wonCards.length }]
+      : []),
+    ...(hasSideColumn
+      ? [
+          data.lostStageId
+            ? { key: 'lost', label: 'Perdido', count: lostTotal }
+            : {
+                key: 'send-to-sales',
+                label: ptBR.pipeline.sendToSales.title,
+                count: null,
+              },
+        ]
+      : []),
+  ];
+
+  function boardColumns() {
+    return Array.from(
+      boardRef.current?.querySelectorAll<HTMLElement>(
+        ':scope > [data-board-column]',
+      ) ?? [],
+    );
+  }
+
+  function boardScrollStart(board: HTMLElement) {
+    return Number.parseFloat(window.getComputedStyle(board).paddingLeft) || 0;
+  }
+
+  function scrollToColumn(index: number) {
+    const board = boardRef.current;
+    const column = boardColumns()[index];
+    if (!board || !column) return;
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    board.scrollTo({
+      left: column.offsetLeft - boardScrollStart(board),
+      behavior: reduceMotion ? 'auto' : 'smooth',
+    });
+    setActiveColumn(index);
+  }
+
+  function handleBoardScroll() {
+    if (boardScrollFrame.current !== null) return;
+    boardScrollFrame.current = window.requestAnimationFrame(() => {
+      boardScrollFrame.current = null;
+      const board = boardRef.current;
+      if (!board) return;
+      const start = board.scrollLeft + boardScrollStart(board);
+      let nearest = 0;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      boardColumns().forEach((column, index) => {
+        const distance = Math.abs(column.offsetLeft - start);
+        if (distance < nearestDistance) {
+          nearest = index;
+          nearestDistance = distance;
+        }
+      });
+      setActiveColumn(nearest);
+    });
+  }
   const sourceOptions = Object.entries(ptBR.settings.sources.groups) as [
     string,
     string,
@@ -604,6 +711,50 @@ export function PipelineBoard({
     );
   }
 
+  const filtersMenu = (
+    <div
+      className={cn(
+        'relative shrink-0',
+        // Phones always use the compact menu, even before measuring.
+        !filtersCollapsed && 'sm:hidden',
+      )}
+    >
+      <Button
+        aria-controls="pipeline-filters-popover"
+        aria-expanded={filtersOpen}
+        aria-haspopup="dialog"
+        iconLeft={SlidersHorizontal}
+        onClick={() => setFiltersOpen((open) => !open)}
+        size="md"
+        variant="secondary"
+      >
+        <span className="max-sm:sr-only">{ptBR.pipeline.filtersButton}</span>
+        {activeFilterCount > 0 ? (
+          <span
+            aria-label={ptBR.pipeline.activeFiltersCount}
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
+            data-testid="pipeline-active-filter-count"
+          >
+            {activeFilterCount}
+          </span>
+        ) : null}
+      </Button>
+      {filtersOpen ? (
+        <div
+          aria-label={ptBR.pipeline.filtersPopoverTitle}
+          className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
+          id="pipeline-filters-popover"
+          role="dialog"
+        >
+          <h2 className="text-label font-semibold text-marinho">
+            {ptBR.pipeline.filtersPopoverTitle}
+          </h2>
+          <div className="flex flex-col gap-2">{renderFilterSelects(true)}</div>
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex min-h-full flex-col gap-4">
       <header className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
@@ -632,7 +783,7 @@ export function PipelineBoard({
           ref={filterRowRef}
         >
           <form
-            className="relative w-50 shrink-0"
+            className="relative w-50 shrink-0 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
             data-testid="pipeline-search"
             onSubmit={submitSearch}
             ref={searchFormRef}
@@ -651,57 +802,24 @@ export function PipelineBoard({
             />
           </form>
           {filtersCollapsed ? (
-            <div className="relative shrink-0">
-              <Button
-                aria-controls="pipeline-filters-popover"
-                aria-expanded={filtersOpen}
-                aria-haspopup="dialog"
-                iconLeft={SlidersHorizontal}
-                onClick={() => setFiltersOpen((open) => !open)}
-                size="md"
-                variant="secondary"
-              >
-                {ptBR.pipeline.filtersButton}
-                {activeFilterCount > 0 ? (
-                  <span
-                    aria-label={ptBR.pipeline.activeFiltersCount}
-                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-fundo px-1.5 py-0.5 text-meta font-semibold text-marinho"
-                    data-testid="pipeline-active-filter-count"
-                  >
-                    {activeFilterCount}
-                  </span>
-                ) : null}
-              </Button>
-              {filtersOpen ? (
-                <div
-                  aria-label={ptBR.pipeline.filtersPopoverTitle}
-                  className="absolute right-0 top-full z-50 mt-2 flex w-72 flex-col gap-3 rounded-control border border-fio bg-branco p-3 shadow-floating"
-                  id="pipeline-filters-popover"
-                  role="dialog"
-                >
-                  <h2 className="text-label font-semibold text-marinho">
-                    {ptBR.pipeline.filtersPopoverTitle}
-                  </h2>
-                  <div className="flex flex-col gap-2">
-                    {renderFilterSelects(true)}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            filtersMenu
           ) : (
-            <div
-              className="flex shrink-0 items-center gap-4"
-              data-testid="pipeline-inline-filters"
-              ref={inlineFiltersRef}
-            >
-              {renderFilterSelects(false)}
-              <Button asChild className="shrink-0">
-                <Link href="/contatos/novo">Novo lead</Link>
-              </Button>
-            </div>
+            <>
+              {filtersMenu}
+              <div
+                className="flex shrink-0 items-center gap-4 max-sm:hidden"
+                data-testid="pipeline-inline-filters"
+                ref={inlineFiltersRef}
+              >
+                {renderFilterSelects(false)}
+                <Button asChild className="shrink-0">
+                  <Link href="/contatos/novo">Novo lead</Link>
+                </Button>
+              </div>
+            </>
           )}
           {filtersCollapsed ? (
-            <Button asChild className="shrink-0">
+            <Button asChild className="shrink-0 max-sm:hidden">
               <Link href="/contatos/novo">Novo lead</Link>
             </Button>
           ) : null}
@@ -783,9 +901,49 @@ export function PipelineBoard({
         </div>
       ) : null}
 
+      {stageChips.length > 1 ? (
+        <nav
+          aria-label={ptBR.pipeline.mobileStages}
+          className="relative -mx-4 -mb-1 flex gap-1.5 overflow-x-auto px-4 scrollbar-none md:hidden"
+          ref={stageChipsRef}
+        >
+          {stageChips.map((chip, index) => {
+            const active = index === activeColumn;
+            return (
+              <button
+                aria-current={active ? 'true' : undefined}
+                className={cn(
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho focus-visible:ring-offset-1',
+                  active
+                    ? 'border-marinho bg-marinho text-branco'
+                    : 'border-fio bg-branco text-marinho',
+                )}
+                key={chip.key}
+                onClick={() => scrollToColumn(index)}
+                type="button"
+              >
+                {chip.label}
+                {chip.count !== null ? (
+                  <span
+                    className={cn(
+                      'text-meta tabular-nums',
+                      active && 'text-branco opacity-80',
+                    )}
+                  >
+                    {chip.count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+
       <div
         aria-label="Colunas do pipeline"
-        className="flex min-h-pipeline-board-min min-w-0 flex-1 gap-3.5 overflow-x-auto"
+        className="relative flex min-h-pipeline-board-min min-w-0 flex-1 gap-3.5 overflow-x-auto max-md:-mx-4 max-md:snap-x max-md:snap-mandatory max-md:gap-2 max-md:overscroll-x-contain max-md:scroll-px-4 max-md:px-4 max-md:scrollbar-none"
+        onScroll={handleBoardScroll}
+        ref={boardRef}
       >
         {columns.map((stage) => {
           const stageCards = cardsByStage.get(stage.id) ?? [];
@@ -803,6 +961,7 @@ export function PipelineBoard({
                 stageColumnClassName,
                 dropTarget === stage.id && 'ring-2 ring-marinho',
               )}
+              data-board-column
               key={stage.id}
               {...dropTargetProps(stage.id)}
             >
@@ -951,6 +1110,7 @@ export function PipelineBoard({
               stageColumnClassName,
               dropTarget === 'won' && 'ring-2 ring-verde',
             )}
+            data-board-column
             {...dropTargetProps('won')}
           >
             <header className={stageHeaderClassName}>
@@ -992,9 +1152,11 @@ export function PipelineBoard({
           </section>
         ) : null}
 
-        {(data.phase === 'pre-vendas' && firstSalesStage) ||
-        data.lostStageId ? (
-          <div className="flex w-pipeline-lost-column shrink-0 flex-col gap-3.5">
+        {hasSideColumn ? (
+          <div
+            className="flex w-pipeline-lost-column shrink-0 flex-col gap-3.5 max-md:pipeline-column-mobile"
+            data-board-column
+          >
             {data.phase === 'pre-vendas' && firstSalesStage ? (
               <section
                 aria-label={ptBR.pipeline.sendToSales.title}

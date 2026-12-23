@@ -351,6 +351,39 @@ describe('PipelineBoard', () => {
     }
   });
 
+  it('jumps between board columns from the phone stage chips', async () => {
+    const user = userEvent.setup();
+    const scrollTo = vi.fn();
+    const originalScrollTo = HTMLElement.prototype.scrollTo;
+    HTMLElement.prototype.scrollTo = scrollTo;
+    try {
+      renderBoard();
+
+      const chips = within(
+        screen.getByRole('navigation', { name: 'Etapas do pipeline' }),
+      ).getAllByRole('button');
+      expect(chips.map((chip) => chip.textContent)).toEqual([
+        'Novo lead1',
+        'Qualificado0',
+        'Ganho0',
+        'Perdido0',
+      ]);
+      expect(chips[0]?.getAttribute('aria-current')).toBe('true');
+
+      await user.click(chips[2] as HTMLElement);
+
+      expect(chips[2]?.getAttribute('aria-current')).toBe('true');
+      expect(chips[0]?.getAttribute('aria-current')).toBeNull();
+      expect(scrollTo).toHaveBeenCalled();
+      const board = screen.getByLabelText('Colunas do pipeline');
+      expect(
+        board.querySelectorAll(':scope > [data-board-column]'),
+      ).toHaveLength(4);
+    } finally {
+      HTMLElement.prototype.scrollTo = originalScrollTo;
+    }
+  });
+
   it('lists lost reasons with their monthly counts', () => {
     renderBoard({
       ...data,
@@ -441,7 +474,13 @@ describe('PipelineBoard', () => {
     await waitFor(() =>
       expect(screen.getByTestId('pipeline-inline-filters')).not.toBeNull(),
     );
-    expect(screen.queryByRole('button', { name: /Filtros/ })).toBeNull();
+    // Only the phone-sized menu remains, hidden from sm up.
+    expect(
+      screen.getByRole('button', { name: /Filtros/ }).parentElement?.className,
+    ).toContain('sm:hidden');
+    expect(screen.getByTestId('pipeline-inline-filters').className).toContain(
+      'max-sm:hidden',
+    );
   });
 
   it('hides the responsible filter without contacts.view_all', async () => {
