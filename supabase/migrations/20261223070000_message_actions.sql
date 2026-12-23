@@ -471,6 +471,37 @@ $$;
 revoke all on function public.move_message_to_deleted(uuid, text, uuid)
 from public, anon, authenticated;
 
+create or replace function public.prevent_deleted_message_content_restore()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.body := null;
+  new.caption := null;
+  new.transcript := null;
+  new.location := null;
+  new.media_path := null;
+  new.source_media_id := null;
+  new.saved_file_id := null;
+  new.media_file_name := null;
+  new.media_size := null;
+  new.media_duration_s := null;
+  new.edited_body_history := '[]'::jsonb;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.prevent_deleted_message_content_restore()
+from public, anon, authenticated;
+
+create trigger messages_prevent_deleted_content_restore
+before update on public.messages
+for each row
+when (old.deleted_at is not null)
+execute function public.prevent_deleted_message_content_restore();
+
 create or replace function public.delete_message_for_everyone(
   p_message_id uuid
 )

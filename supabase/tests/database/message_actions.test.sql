@@ -1216,6 +1216,39 @@ select lives_ok(
 reset role;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 set local role service_role;
+update public.messages
+set body = 'Restored body',
+    caption = 'Restored caption',
+    transcript = 'Restored transcript',
+    location = '{"lat":1,"lng":2}'::jsonb,
+    media_path = '00000000-0000-4000-8000-000000098721/restored.jpg',
+    source_media_id = '00000000-0000-4000-8000-000000098762',
+    saved_file_id = '00000000-0000-4000-8000-000000098763',
+    media_file_name = 'restored.jpg',
+    media_size = 100,
+    media_duration_s = 1,
+    edited_body_history = '["restored"]'::jsonb,
+    status = 'delivered'
+where id = '00000000-0000-4000-8000-000000098736';
+select ok(
+  (
+    select message.body is null
+      and message.caption is null
+      and message.transcript is null
+      and message.location is null
+      and message.media_path is null
+      and message.source_media_id is null
+      and message.saved_file_id is null
+      and message.media_file_name is null
+      and message.media_size is null
+      and message.media_duration_s is null
+      and message.edited_body_history = '[]'::jsonb
+      and message.status = 'delivered'
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098736'
+  ),
+  'deleted message content stays cleared while status updates remain allowed'
+);
 select is(
   (
     select job.payload
