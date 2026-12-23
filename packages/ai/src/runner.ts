@@ -740,6 +740,15 @@ function storeIsOpen(config: AgentConfig, now: Date): boolean {
   );
 }
 
+function maskProfileName(
+  contact: ContactSnapshot,
+  agentVersion: AgentVersion,
+): ContactSnapshot {
+  return agentVersion === 'v2' && contact.nameFromProfile
+    ? { ...contact, name: null }
+    : contact;
+}
+
 export async function runAgentTurn({
   llm,
   ctx,
@@ -753,7 +762,17 @@ export async function runAgentTurn({
   now,
 }: RunAgentTurnInput): Promise<TurnResult> {
   let inventory = await env.getInventory();
-  let contact = initialContact;
+  const initialContactForAgent = maskProfileName(initialContact, agentVersion);
+  let contact = initialContactForAgent;
+  const agentEnvironment: AgentEnvironment = {
+    ...env,
+    async updateContact(update) {
+      const updatedContact = await env.updateContact(update);
+      return 'error' in updatedContact
+        ? updatedContact
+        : maskProfileName(updatedContact, agentVersion);
+    },
+  };
   const initialPrompt = systemPromptForTurn({
     agentVersion,
     config,
@@ -765,7 +784,8 @@ export async function runAgentTurn({
   });
   let systemPrompt = initialPrompt.prompt;
   const turnStartState = initialPrompt.state;
-  const modelAtTurnStart = initialContact.modelInterest?.productId ?? null;
+  const modelAtTurnStart =
+    initialContactForAgent.modelInterest?.productId ?? null;
   const greeted = initialPrompt.state?.greeted ?? false;
   const firstCustomerMessage = firstCustomerText(history);
   const greeting = greetingForFirstCustomerText(firstCustomerMessage);
@@ -773,7 +793,7 @@ export async function runAgentTurn({
   const askNameFirst =
     agentVersion === 'v2' &&
     !greeted &&
-    initialContact.name === null &&
+    initialContactForAgent.name === null &&
     !nameIntroductionPattern.test(firstCustomerMessage ?? '');
   const messages: ChatMessage[] = [
     { role: 'system' as const, content: systemPrompt },
@@ -855,7 +875,7 @@ export async function runAgentTurn({
     };
     const execution = await executeToolCall(
       call,
-      env,
+      agentEnvironment,
       config,
       inventory,
       contact,
@@ -928,7 +948,7 @@ export async function runAgentTurn({
       for (const toolCall of result.toolCalls) {
         const execution = await executeToolCall(
           toolCall,
-          env,
+          agentEnvironment,
           config,
           inventory,
           contact,
@@ -1190,7 +1210,7 @@ export async function runAgentTurn({
     });
     let result: unknown = { skipped: 'no_changes' };
     if (Object.keys(update).length > 0) {
-      const updatedContact = await env.updateContact(update);
+      const updatedContact = await agentEnvironment.updateContact(update);
       result = updatedContact;
       if (!('error' in updatedContact)) contact = updatedContact;
     }
@@ -1207,7 +1227,7 @@ export async function runAgentTurn({
   ) {
     const mentionedModel = mostRecentSingleModelMention(history, inventory);
     if (mentionedModel !== null) {
-      const updatedContact = await env.updateContact({
+      const updatedContact = await agentEnvironment.updateContact({
         modelInterestProductId: mentionedModel.productId,
       });
       recordedToolCalls.push({
@@ -1253,7 +1273,7 @@ export async function runAgentTurn({
   const lineupTriggerText = normalizeSearchText(lineupTriggerTexts.join(' '));
   const priceTriggeredLineup = customerAskedForPrice;
   const cityWasSetOutsideVisitCities =
-    initialContact.city === null &&
+    initialContactForAgent.city === null &&
     contact.city !== null &&
     !config.settings.visit_cities.some(
       (city) =>
@@ -1578,9 +1598,9 @@ export async function runAgentTurn({
       const count = `Trabalhamos atualmente com ${modelCount} ${
         modelCount === 1 ? 'modelo' : 'modelos'
       }`;
-      const sentence = priceTriggeredLineup
-        ? `${count}: ${naturalModelList(models.map(({ label }) => label))}.`
-        : `${count}.`;
+      const sentence = `${count}: ${naturalModelList(
+        models.map(({ label }) => label),
+      )}.`;
       const preferenceIndex = finalMessages.findIndex((message) =>
         modelPreferenceMessagePattern.test(message.trim()),
       );
@@ -1633,39 +1653,58 @@ export async function runAgentTurn({
   ) {
     const deliveryMessage =
       'Vendemos para todo o estado de Goiás, com entrega a combinar.';
-    if (
-      !normalizeSearchText(finalMessages.join(' ')).includes(
-        'todo o estado de goias',
-      )
-    ) {
+    const hasExactDeliveryMessage = finalMessages
+      .flatMap((message) => splitSentences(message))
+      .some(
+        (sentence) =>
+          normalizeSearchText(sentence) ===
+          normalizeSearchText(deliveryMessage),
+      );
+    if (!hasExactDeliveryMessage) {
+      finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
+        normalizeSearchText(sentence).includes('todo o estado de goias'),
+      ).messages;
       finalMessages.unshift(deliveryMessage);
     }
-    if (!finalMessages.some(hasV2Question)) {
-      const stateForCityReply = {
-        ...finalState,
-        lineupShown:
-          finalState.lineupShown || lineupSentThisTurn(recordedToolCalls),
-        modelsShown: [
-          ...new Set([
-            ...finalState.modelsShown,
-            ...modelsShownThisTurn(recordedToolCalls, inventory),
-          ]),
-        ],
-      };
-      if (
-        contact.modelInterest === null &&
-        !stateForCityReply.lineupShown &&
-        stateForCityReply.modelsShown.length === 0
-      ) {
-        finalMessages.push('Posso te mandar os nossos modelos?');
-      } else {
-        const slot =
-          missingQuestionSlot(stateForCityReply) ??
-          nextQualificationSlot(stateForCityReply);
-        if (slot !== null) {
-          finalMessages.push(qualificationQuestion(slot, stateForCityReply));
-        }
-      }
+    const stateForCityReply = {
+      ...finalState,
+      lineupShown:
+        finalState.lineupShown || lineupSentThisTurn(recordedToolCalls),
+      modelsShown: [
+        ...new Set([
+          ...finalState.modelsShown,
+          ...modelsShownThisTurn(recordedToolCalls, inventory),
+        ]),
+      ],
+    };
+    const fallbackQuestion =
+      contact.modelInterest === null &&
+      !stateForCityReply.lineupShown &&
+      stateForCityReply.modelsShown.length === 0
+        ? 'Posso te mandar os nossos modelos?'
+        : (() => {
+            const slot =
+              missingQuestionSlot(stateForCityReply) ??
+              nextQualificationSlot(stateForCityReply);
+            return slot === null
+              ? null
+              : qualificationQuestion(slot, stateForCityReply);
+          })();
+    const existingQuestion = finalMessages
+      .flatMap((message) => splitSentences(message))
+      .find(hasV2Question);
+    const questionToKeep = stateForCityReply.name.known
+      ? (existingQuestion ?? fallbackQuestion)
+      : qualificationQuestion('name', stateForCityReply);
+    finalMessages = filterMessagesBySentence(
+      finalMessages,
+      (sentence) =>
+        hasV2Question(sentence) ||
+        (!stateForCityReply.name.known &&
+          modelPreferenceMessagePattern.test(sentence.trim())),
+    ).messages;
+    if (questionToKeep !== null) {
+      finalMessages.push(questionToKeep);
     }
   }
 
@@ -1803,10 +1842,8 @@ export async function runAgentTurn({
   }
 
   if (agentVersion === 'v2' && !lineupSentThisTurn(recordedToolCalls)) {
-    finalMessages = filterMessagesBySentence(
-      finalMessages,
-      (sentence) =>
-        /^trabalhamos atualmente com \d+ modelos?\.?$/iu.test(sentence.trim()),
+    finalMessages = filterMessagesBySentence(finalMessages, (sentence) =>
+      /^trabalhamos atualmente com \d+ modelos?\.?$/iu.test(sentence.trim()),
     ).messages;
   }
 

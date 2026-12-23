@@ -145,9 +145,7 @@ describe('computeConversationState', () => {
     const stateResult = state({
       previousTurns: [
         previousTurn({
-          toolCalls: [
-            { name: 'send_lineup', arguments: {}, result },
-          ],
+          toolCalls: [{ name: 'send_lineup', arguments: {}, result }],
         }),
       ],
     });

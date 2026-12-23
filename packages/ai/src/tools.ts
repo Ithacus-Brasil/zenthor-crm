@@ -376,6 +376,7 @@ export async function executeToolCall(
   contact: ContactSnapshot = {
     status: 'lead',
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,

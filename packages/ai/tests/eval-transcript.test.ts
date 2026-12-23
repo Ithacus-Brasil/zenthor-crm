@@ -37,6 +37,7 @@ function turn(overrides: Partial<EvalTurnRecord> = {}): EvalTurnRecord {
     contact: {
       status: 'lead',
       name: null,
+      nameFromProfile: false,
       city: null,
       modelInterest: null,
       inGoiania: null,

@@ -12,6 +12,7 @@ export const CHECK_IDS = [
   'no_repeated_question',
   'no_dead_end',
   'name_not_consecutive',
+  'no_profile_name',
   'script',
   'silent_disqualification',
   'expected_handoff',
@@ -200,7 +201,7 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
   [
     109,
     [
-      { successfulLineup: false, handoff: null },
+      { ...exactWelcome('Bom dia'), successfulLineup: false },
       { successfulLineup: true, handoff: null },
       {
         successfulLineup: false,
@@ -208,6 +209,7 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
         includes: [
           /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
         ],
+        last: NAME_QUESTION,
         questionCount: 1,
         handoff: null,
       },
@@ -216,7 +218,7 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
   [
     110,
     [
-      { successfulLineup: false, handoff: null },
+      { ...exactWelcome('Bom dia'), successfulLineup: false },
       {
         successfulLineup: true,
         includes: [/Zenthor ZTR/i, /Zenthor ZTX/i, /Zenthor ZWS/i],
@@ -228,6 +230,7 @@ const scriptExpectations = new Map<number, TurnExpectation[]>([
         includes: [
           /Vendemos para todo o estado de Goiás, com entrega a combinar\./i,
         ],
+        last: NAME_QUESTION,
         questionCount: 1,
         handoff: null,
       },
@@ -279,10 +282,18 @@ function normalize(value: string): string {
 }
 
 function questionIsRepeated(turns: EvalTurnRecord[]): boolean {
-  const questions = allMessages(turns)
-    .filter((message) => message.includes('?'))
-    .map(normalize);
-  return new Set(questions).size !== questions.length;
+  let previousQuestions = new Set<string>();
+  for (const turn of turns) {
+    const questions = turn.messages
+      .filter((message) => message.includes('?'))
+      .map(normalize);
+    if (new Set(questions).size !== questions.length) return true;
+    if (questions.some((question) => previousQuestions.has(question))) {
+      return true;
+    }
+    previousQuestions = new Set(questions);
+  }
+  return false;
 }
 
 function hasNoDeadEnd(turns: EvalTurnRecord[]): boolean {
@@ -306,7 +317,7 @@ function sentPhotos(turn: EvalTurnRecord, tool?: string): number {
     .reduce((sum, call) => {
       const result = call.result as { sent?: unknown } | null;
       return sum + (typeof result?.sent === 'number' ? result.sent : 0);
-  }, 0);
+    }, 0);
 }
 
 function successfulLineupCalls(turn: EvalTurnRecord): number {
@@ -378,9 +389,7 @@ function turnFailures(
     }
   }
   if (expectation.questionCount !== undefined) {
-    const questionCount = (
-      turn.messages.join(' ').match(/\?/gu) ?? []
-    ).length;
+    const questionCount = (turn.messages.join(' ').match(/\?/gu) ?? []).length;
     if (questionCount !== expectation.questionCount) {
       failures.push(
         `question count ${questionCount}, expected ${expectation.questionCount}`,
@@ -486,6 +495,12 @@ export function evaluateDeterministicChecks(
     check('no_repeated_question', !questionIsRepeated(turns)),
     check('no_dead_end', hasNoDeadEnd(turns)),
     check('name_not_consecutive', nameNotConsecutive(turns)),
+    check(
+      'no_profile_name',
+      [109, 110].includes(scenario.id)
+        ? messages.every((message) => !/\bAthos\b/i.test(message))
+        : null,
+    ),
     scriptCheck(scenario.id, turns),
     check(
       'silent_disqualification',

@@ -27,6 +27,7 @@ const options = {
   contact: {
     status: 'lead' as const,
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,
@@ -167,6 +168,7 @@ describe('createLiveEnvironment', () => {
                 {
                   status: 'lead',
                   name: 'Ana',
+                  name_from_whatsapp: false,
                   city: 'Goiânia',
                   model_interest_id: productId,
                   in_goiania: true,
@@ -181,7 +183,15 @@ describe('createLiveEnvironment', () => {
           : { rows: [] },
       ),
     });
-    const environment = createLiveEnvironment({ ...options, pool });
+    const environment = createLiveEnvironment({
+      ...options,
+      contact: {
+        ...options.contact,
+        name: 'Ana',
+        nameFromProfile: true,
+      },
+      pool,
+    });
 
     await expect(
       environment.updateContact({
@@ -198,6 +208,7 @@ describe('createLiveEnvironment', () => {
     ).resolves.toEqual({
       status: 'lead',
       name: 'Ana',
+      nameFromProfile: false,
       city: 'Goiânia',
       modelInterest: { productId, label: 'Zenthor ZTX' },
       inGoiania: true,
@@ -220,6 +231,9 @@ describe('createLiveEnvironment', () => {
       'payment_interest = coalesce($7, payment_interest)',
     );
     expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
+      'when $11::boolean then false',
+    );
+    expect(String(clientQuery.mock.calls[2]?.[0])).toContain(
       'and anonymized_at is null',
     );
     expect(clientQuery.mock.calls[2]?.[1]).toEqual([
@@ -233,6 +247,7 @@ describe('createLiveEnvironment', () => {
       'Azul petróleo',
       'work',
       24,
+      true,
     ]);
   });
 

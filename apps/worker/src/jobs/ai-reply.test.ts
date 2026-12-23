@@ -6,10 +6,7 @@ import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../config.js';
 import { loadAgentInputs, loadConversationInputs } from '../ai/agent-data.js';
-import type {
-  AgentInputs,
-  ConversationInputs,
-} from '../ai/agent-data.js';
+import type { AgentInputs, ConversationInputs } from '../ai/agent-data.js';
 import {
   createAiReplyHandler,
   handoffNotificationTimes,
@@ -103,9 +100,7 @@ function mockedTurnResult(): TurnResult {
   } as unknown as TurnResult;
 }
 
-async function runReplyWithNewerInbound(
-  newerInbound: boolean,
-): Promise<{
+async function runReplyWithNewerInbound(newerInbound: boolean): Promise<{
   poolQuery: ReturnType<typeof vi.fn>;
   transactionClientQuery: ReturnType<typeof vi.fn>;
 }> {

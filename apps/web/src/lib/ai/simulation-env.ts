@@ -127,9 +127,18 @@ export function createSimulationEnvironment({
         return { error: 'unknown_product' };
       }
 
-      if (update.name !== undefined && update.name !== contact.name) {
-        contact = { ...contact, name: update.name };
-        events.push({ kind: 'contact', field: 'name', value: update.name });
+      if (update.name !== undefined) {
+        const nameChanged = update.name !== contact.name;
+        if (nameChanged || contact.nameFromProfile) {
+          contact = {
+            ...contact,
+            name: update.name,
+            nameFromProfile: false,
+          };
+        }
+        if (nameChanged) {
+          events.push({ kind: 'contact', field: 'name', value: update.name });
+        }
       }
       if (update.city !== undefined && update.city !== contact.city) {
         contact = { ...contact, city: update.city };

@@ -55,6 +55,7 @@ type ContactRow = {
   contact_id: string;
   status: ContactSnapshot['status'];
   name: string | null;
+  name_from_whatsapp: boolean;
   city: string | null;
   model_interest_id: string | null;
   in_goiania: boolean | null;
@@ -186,7 +187,8 @@ export async function loadConversationInputs(
 ): Promise<ConversationInputs> {
   const contactResult = await pool.query<ContactRow>(
     `select conversation.channel_id, conversation.contact_id, contact.status,
-            contact.name, contact.city, contact.model_interest_id,
+            contact.name, contact.name_from_whatsapp, contact.city,
+            contact.model_interest_id,
             contact.in_goiania, contact.purchase_type,
             contact.payment_interest, contact.color_interest,
             contact.usage, contact.daily_distance_km
@@ -272,6 +274,7 @@ export async function loadConversationInputs(
     contact: {
       status: contactRow.status,
       name: contactRow.name,
+      nameFromProfile: contactRow.name_from_whatsapp,
       city: contactRow.city,
       modelInterest: interest
         ? { productId: interest.productId, label: interest.label }

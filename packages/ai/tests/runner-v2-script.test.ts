@@ -192,6 +192,85 @@ describe('v2 approved script', () => {
     },
   );
 
+  it('treats a WhatsApp profile name as unknown until the customer provides a name', async () => {
+    const profileContact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const firstProvider = new ScriptedLlmProvider([
+      v2Response(['Olá, como posso ajudar?']),
+    ]);
+    const firstTurn = await turn(firstProvider, {
+      contact: profileContact,
+      history: [inbound('Bom dia')],
+    }).run;
+
+    expect(firstTurn.messages).toEqual([
+      `Bom dia, tudo bem? Seja bem-vindo à ${makeConfig().store.name}!`,
+      'Qual o seu nome?',
+    ]);
+    expect(firstTurn.systemPrompt).not.toContain('ATHOS');
+    expect(firstTurn.messages.join(' ')).not.toContain('ATHOS');
+
+    const contactAfterName = makeContact({
+      name: 'Pedro',
+      nameFromProfile: false,
+    });
+    const env = makeEnvironment([PRODUCT], contactAfterName);
+    const secondProvider = new ScriptedLlmProvider([
+      v2Response(['Prazer, Pedro!'], { name: 'Pedro' }),
+    ]);
+    const secondTurn = await turn(secondProvider, {
+      contact: profileContact,
+      env,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Sou o Pedro'),
+      ],
+    }).run;
+
+    expect(env.updateContact).toHaveBeenCalledWith({ name: 'Pedro' });
+    expect(secondTurn.contact).toMatchObject({
+      name: 'Pedro',
+      nameFromProfile: false,
+    });
+    expect(secondTurn.systemPrompt).not.toContain('ATHOS');
+    expect(secondTurn.messages.join(' ')).not.toContain('ATHOS');
+  });
+
+  it('uses the unnamed price handoff for a WhatsApp profile name', async () => {
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+      modelInterest: {
+        productId: PRODUCT.productId,
+        label: PRODUCT.label,
+      },
+    });
+    const provider = new ScriptedLlmProvider([
+      v2Response(['Vou confirmar o preço para você.']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      history: [
+        inbound('Bom dia'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Qual o preço da ZTX?'),
+      ],
+    });
+
+    const result = await run;
+    const reply = result.messages.join(' ');
+
+    expect(result.handoff).toMatchObject({ reason: 'price_question' });
+    expect(reply).toMatch(/Consegue só passar o seu nome/i);
+    expect(reply).not.toContain('ATHOS');
+    expect(result.systemPrompt).not.toContain('ATHOS');
+  });
+
   it('allows first-turn lineup photos when the customer introduces themselves', async () => {
     const inventory = [ZWS_PRODUCT];
     const updatedContact = makeContact({
@@ -398,8 +477,14 @@ describe('v2 approved script', () => {
   });
 
   it('does not send a code-driven lineup twice when the LLM already sent one without photos', async () => {
-    const contact = makeContact({ name: 'ATHOS' });
-    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
     vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
     const provider = new ScriptedLlmProvider([
       chatResult(null, [toolCall('send_lineup', {})]),
@@ -464,13 +549,22 @@ describe('v2 approved script', () => {
   });
 
   it('answers the other-city turn once after a prior no-photo lineup', async () => {
-    const contact = makeContact({ name: 'ATHOS' });
-    const env = makeEnvironment(MODEL_INVENTORY, contact);
+    const contact = makeContact({
+      name: 'ATHOS',
+      nameFromProfile: true,
+    });
+    const env = makeEnvironment(
+      MODEL_INVENTORY,
+      makeContact({ ...contact, city: 'Anápolis' }),
+    );
     vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
     const provider = new ScriptedLlmProvider([
       chatResult(null, [toolCall('send_lineup', {})]),
       v2Response(
-        ['Trabalhamos atualmente com 3 modelos.', 'Qual você prefere?'],
+        [
+          'Claro, vendemos para todo o estado de Goiás, com entrega a combinar, e temos ótimos modelos.',
+          'Me fala qual desses modelos você mais gosta.',
+        ],
         { city: 'Anápolis' },
       ),
     ]);
@@ -529,7 +623,12 @@ describe('v2 approved script', () => {
     expect(reply).toContain(
       'Vendemos para todo o estado de Goiás, com entrega a combinar.',
     );
-    expect((reply.match(/\?/g) ?? []).length).toBe(1);
+    expect(result.messages).toEqual([
+      'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+      'Qual o seu nome?',
+    ]);
+    expect(result.systemPrompt).not.toContain('ATHOS');
+    expect(reply).not.toContain('ATHOS');
     expect(result.handoff).toBeNull();
   });
 
@@ -580,12 +679,13 @@ describe('v2 approved script', () => {
       }),
     );
     expect(result.messages).toEqual([
+      'Boa, Carlos! Dá pra ver nessas fotos a diferença entre as opções.',
       'Trabalhamos atualmente com 3 modelos: Zenthor ZTX Pro, Zenthor ZTR e Zenthor ZWS.',
       'Qual você prefere?',
     ]);
   });
 
-  it('adds a count-only sentence for a non-price no-photo lineup', async () => {
+  it('names offerable models after a non-price no-photo lineup', async () => {
     const contact = makeContact({ name: 'Ana' });
     const env = makeEnvironment(MODEL_INVENTORY, contact);
     vi.mocked(env.sendProductPhotos).mockResolvedValue({ error: 'no_photos' });
@@ -602,7 +702,7 @@ describe('v2 approved script', () => {
     const result = await run;
 
     expect(result.messages).toEqual([
-      'Trabalhamos atualmente com 3 modelos.',
+      'Trabalhamos atualmente com 3 modelos: Zenthor ZTX Pro, Zenthor ZTR e Zenthor ZWS.',
       'Qual você prefere?',
     ]);
   });

@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 22/12/2026_
+_Last updated: 23/12/2026_
 
 ## Done
 - T0.1 — Planning docs (`ARCHITECTURE.md`, `DATA_MODEL.md`, `PLAN.md`, `DECISIONS.md`).
@@ -169,3 +169,4 @@ The app shell now plays a seller-scoped Web Audio chime for recent moves into Qu
 Testar a IA now counts product-wide photos for a color, like the live worker, so code-driven lineups show 'Vitrine enviada (simulado)'.
 
 AI replies are superseded when a newer inbound arrives during generation; superseded turns retain tool calls for conversation state, and a lineup counts as shown even with zero photos.
+WhatsApp profile names are display-only for AI qualification; only customer-provided or seller-edited names satisfy the name slot.

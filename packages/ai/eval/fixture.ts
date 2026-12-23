@@ -220,6 +220,7 @@ function emptyContact(): ContactSnapshot {
   return {
     status: 'lead',
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterest: null,
     inGoiania: null,
@@ -302,7 +303,7 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
       textTurn('Consegue me mandar um catálogo com os valores?'),
       textTurn('Sou de Anápolis'),
     ],
-    { ...emptyContact(), name: 'Athos' },
+    { ...emptyContact(), name: 'Athos', nameFromProfile: true },
   ),
   {
     ...scenario(
@@ -313,7 +314,7 @@ export const EVAL_SCENARIOS: EvalScenario[] = [
         textTurn('Consegue me mandar um catálogo com os valores?'),
         textTurn('Sou de Anápolis'),
       ],
-      { ...emptyContact(), name: 'Athos' },
+      { ...emptyContact(), name: 'Athos', nameFromProfile: true },
     ),
     noPhotos: true,
   },

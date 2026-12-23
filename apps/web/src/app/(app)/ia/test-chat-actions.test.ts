@@ -207,6 +207,7 @@ describe('runAiTestTurnAction', () => {
       ok: true,
       messages: ['Oi! Como posso ajudar?'],
       annotations: ['Regra: atender com gentileza'],
+      contact: { nameFromProfile: false },
       error: null,
     });
     if (!result.ok) throw new Error('expected successful test turn');

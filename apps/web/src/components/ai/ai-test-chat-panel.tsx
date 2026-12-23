@@ -31,6 +31,7 @@ type ThreadItem =
 
 type SimulatedContact = {
   name: string | null;
+  nameFromProfile: boolean;
   city: string | null;
   modelInterestProductId: string | null;
   inGoiania: boolean | null;
@@ -44,6 +45,7 @@ type SimulatedContact = {
 function emptyContact(): SimulatedContact {
   return {
     name: null,
+    nameFromProfile: false,
     city: null,
     modelInterestProductId: null,
     inGoiania: null,
@@ -299,6 +301,7 @@ export function AiTestChatPanel({
       if (result.handoff) setHandoffNotice(copy.handoffComplete);
       setContact({
         name: result.contact.name,
+        nameFromProfile: result.contact.nameFromProfile,
         city: result.contact.city,
         modelInterestProductId: result.contact.modelInterest?.productId ?? null,
         inGoiania: result.contact.inGoiania,

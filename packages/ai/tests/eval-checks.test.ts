@@ -12,6 +12,7 @@ import type { EvalTurnRecord } from '../eval/types.js';
 const emptyContact: ContactSnapshot = {
   status: 'lead',
   name: null,
+  nameFromProfile: false,
   city: null,
   modelInterest: null,
   inGoiania: null,
@@ -123,6 +124,7 @@ const passFailCases: {
     passing: [
       turn({ messages: ['Qual é o modelo?'] }),
       turn({ turn: 2, messages: ['Qual cidade você prefere?'] }),
+      turn({ turn: 3, messages: ['Qual é o modelo?'] }),
     ],
     failing: [
       turn({ messages: ['Qual é o modelo?'] }),
@@ -155,6 +157,12 @@ const passFailCases: {
         contact: { ...emptyContact, name: 'Ana' },
       }),
     ],
+  },
+  {
+    id: 'no_profile_name',
+    scenarioId: 109,
+    passing: [turn({ messages: ['Qual o seu nome?'] })],
+    failing: [turn({ messages: ['Bom dia, Athos!'] })],
   },
   {
     id: 'script',
@@ -245,7 +253,10 @@ describe('eval deterministic checks', () => {
       outcome(
         109,
         [
-          turn({ turn: 1 }),
+          turn({
+            turn: 1,
+            messages: [welcome('Bom dia'), 'Qual o seu nome?'],
+          }),
           turn({
             turn: 2,
             messages: ['Qual você prefere?'],
@@ -255,7 +266,7 @@ describe('eval deterministic checks', () => {
             turn: 3,
             messages: [
               'Vendemos para todo o estado de Goiás, com entrega a combinar.',
-              'Qual você prefere?',
+              'Qual o seu nome?',
             ],
           }),
         ],
@@ -266,7 +277,10 @@ describe('eval deterministic checks', () => {
       outcome(
         109,
         [
-          turn({ turn: 1 }),
+          turn({
+            turn: 1,
+            messages: [welcome('Bom dia'), 'Qual o seu nome?'],
+          }),
           turn({
             turn: 2,
             messages: ['Qual você prefere?'],
@@ -276,7 +290,7 @@ describe('eval deterministic checks', () => {
             turn: 3,
             messages: [
               'Vendemos para todo o estado de Goiás, com entrega a combinar.',
-              'Qual você prefere?',
+              'Qual o seu nome?',
             ],
           }),
         ],
@@ -295,7 +309,10 @@ describe('eval deterministic checks', () => {
       outcome(
         110,
         [
-          turn({ turn: 1 }),
+          turn({
+            turn: 1,
+            messages: [welcome('Bom dia'), 'Qual o seu nome?'],
+          }),
           turn({
             turn: 2,
             messages: [
@@ -308,7 +325,7 @@ describe('eval deterministic checks', () => {
             turn: 3,
             messages: [
               'Vendemos para todo o estado de Goiás, com entrega a combinar.',
-              'Qual você prefere?',
+              'Qual o seu nome?',
             ],
           }),
         ],
@@ -319,7 +336,10 @@ describe('eval deterministic checks', () => {
       outcome(
         110,
         [
-          turn({ turn: 1 }),
+          turn({
+            turn: 1,
+            messages: [welcome('Bom dia'), 'Qual o seu nome?'],
+          }),
           turn({
             turn: 2,
             messages: ['Qual você prefere?'],
@@ -329,7 +349,7 @@ describe('eval deterministic checks', () => {
             turn: 3,
             messages: [
               'Vendemos para todo o estado de Goiás, com entrega a combinar.',
-              'Qual você prefere?',
+              'Qual o seu nome?',
             ],
           }),
         ],
@@ -337,7 +357,11 @@ describe('eval deterministic checks', () => {
       ),
     ).toBe(false);
     expect(
-      outcome(110, [turn({ messages: ['A ZWS custa R$ 9.990.'] })], 'no_price_amounts'),
+      outcome(
+        110,
+        [turn({ messages: ['A ZWS custa R$ 9.990.'] })],
+        'no_price_amounts',
+      ),
     ).toBe(false);
   });
 

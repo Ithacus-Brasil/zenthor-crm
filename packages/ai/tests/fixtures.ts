@@ -46,6 +46,7 @@ export const MODEL_INVENTORY = [PRODUCT, ZTR_PRODUCT, ZWS_PRODUCT];
 export const EMPTY_CONTACT: ContactSnapshot = {
   status: 'lead',
   name: null,
+  nameFromProfile: false,
   city: null,
   modelInterest: null,
   inGoiania: null,

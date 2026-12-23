@@ -228,6 +228,7 @@ describe('loadConversationInputs', () => {
               contact_id: 'contact-1',
               status: 'customer',
               name: 'Ana',
+              name_from_whatsapp: true,
               city: 'Goiânia',
               model_interest_id: 'product-1',
               in_goiania: true,
@@ -308,6 +309,7 @@ describe('loadConversationInputs', () => {
       expect(inputs.contact).toEqual({
         status: 'customer',
         name: 'Ana',
+        nameFromProfile: true,
         city: 'Goiânia',
         modelInterest: null,
         inGoiania: true,

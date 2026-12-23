@@ -414,6 +414,7 @@ function emptyTurn(
   error: string,
   contact: TurnResult['contact'] = {
     name: null,
+    nameFromProfile: false,
     status: 'lead',
     city: null,
     modelInterest: null,

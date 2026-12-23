@@ -40,6 +40,7 @@ const testTurnInputSchema = z
     contact: z
       .object({
         name: z.string().max(80).nullable(),
+        nameFromProfile: z.boolean().optional().default(false),
         city: z.string().max(60).nullable(),
         modelInterestProductId: z.string().uuid().nullable(),
         inGoiania: z.boolean().nullable().optional().default(null),
@@ -138,6 +139,7 @@ export async function runAiTestTurnAction(input: unknown) {
   const contact = {
     status: 'lead' as const,
     name: parsed.data.contact.name,
+    nameFromProfile: parsed.data.contact.nameFromProfile,
     city: parsed.data.contact.city,
     modelInterest: contactProduct
       ? {

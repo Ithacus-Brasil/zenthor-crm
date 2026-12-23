@@ -160,7 +160,10 @@ describe('createSimulationEnvironment', () => {
   });
 
   it('updates only changed contact slots and rejects unknown products', async () => {
-    const initialContact = makeContact({ name: 'Ana' });
+    const initialContact = makeContact({
+      name: 'Ana',
+      nameFromProfile: true,
+    });
     const simulation = environment({ contact: initialContact });
 
     await expect(
@@ -185,6 +188,7 @@ describe('createSimulationEnvironment', () => {
     ).resolves.toEqual({
       status: 'lead',
       name: 'Ana',
+      nameFromProfile: false,
       city: 'Anápolis',
       modelInterest: { productId: PRODUCT_ID, label: 'Zenthor ZTX' },
       inGoiania: true,
