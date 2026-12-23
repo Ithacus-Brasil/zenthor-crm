@@ -55,7 +55,7 @@ select is(
 );
 select ok(
   not exists (
-    select 1
+    select count(*)::integer
     from public.permissions
     where area not in (
       'contacts',
@@ -71,13 +71,14 @@ select ok(
   ),
   'every permission has valid Portuguese metadata'
 );
-select ok(
-  not exists (
+select is(
+  (
     select 1
-    from public.permissions as permission
-    where not public.role_has_permission('admin', permission.key)
+    from public.role_permissions
+    where role_key = 'admin'
   ),
-  'admin dynamically receives every current permission'
+  (select count(*)::integer from public.permissions),
+  'admin has rows for every current permission'
 );
 
 insert into public.permissions (

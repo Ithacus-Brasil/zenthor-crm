@@ -549,16 +549,16 @@ select is(
 select ok(
   public.role_has_permission('admin', 'messages.view_deleted')
     and public.role_has_permission('admin', 'messages.manage_all')
-    and not exists (
-      select 1
+    and (
+      select count(*)::integer
       from public.role_permissions as role_permission
       where role_permission.role_key = 'admin'
         and role_permission.permission_key in (
           'messages.view_deleted',
           'messages.manage_all'
         )
-    ),
-  'admin dynamically receives future permissions without explicit grants'
+    ) = 2,
+  'admin has explicit message-action permission grants'
 );
 
 set local role authenticated;

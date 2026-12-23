@@ -34,7 +34,9 @@ set
 insert into public.role_permissions (role_key, permission_key)
 values
   ('manager', 'messages.view_deleted'),
-  ('manager', 'messages.manage_all')
+  ('manager', 'messages.manage_all'),
+  ('admin', 'messages.view_deleted'),
+  ('admin', 'messages.manage_all')
 on conflict (role_key, permission_key) do nothing;
 
 alter table public.messages
