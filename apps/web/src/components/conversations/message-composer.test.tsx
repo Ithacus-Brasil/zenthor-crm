@@ -1297,7 +1297,7 @@ describe('MessageComposer actions menu', () => {
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Foto ou arquivo do aparelho',
+      'Foto ou arquivo',
       'Arquivos salvos',
       'Respostas rápidas',
     ]);
