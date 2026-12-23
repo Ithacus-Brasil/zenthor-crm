@@ -1,20 +1,21 @@
 'use client';
 
 import { CheckCheck, CircleAlert, KeyRound, LogOut } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signOutAction } from '@/app/actions';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import type { CurrentUser } from '@/lib/auth/current-user';
 import { ptBR } from '@/lib/i18n/pt-BR';
-import { useQualifiedLeadSound } from '@/lib/notifications/use-qualified-lead-sound';
-import { createClient } from '@/lib/supabase/client';
-import {
-  parseNotificationItem,
-  type NotificationItem,
-} from '@/lib/notifications/types';
+import type { NotificationItem } from '@/lib/notifications/types';
 import { formatNotificationTime } from '@/lib/notifications/relative-time';
+import {
+  AccountMenuProvider,
+  type AccountMenuState,
+  useAccountMenu,
+  useOptionalAccountMenu,
+} from './account-menu-context';
 import { ChangePasswordModal } from './change-password-modal';
 
 type AppUserMenuProps = {
@@ -24,26 +25,36 @@ type AppUserMenuProps = {
   user: CurrentUser;
 };
 
-export function AppUserMenu({
-  initialNotifications = [],
-  initialUnreadCount = 0,
-  qualifiedStageId = null,
-  user,
-}: AppUserMenuProps) {
+export function AppUserMenu(props: AppUserMenuProps) {
+  const account = useOptionalAccountMenu();
+
+  if (account) return <AppUserMenuView account={account} />;
+
+  return (
+    <AccountMenuProvider {...props}>
+      <StandaloneAppUserMenu />
+    </AccountMenuProvider>
+  );
+}
+
+function StandaloneAppUserMenu() {
+  return <AppUserMenuView account={useAccountMenu()} />;
+}
+
+function AppUserMenuView({ account }: { account: AccountMenuState }) {
+  const {
+    markAllNotificationsRead,
+    markNotificationRead: markRead,
+    notifications,
+    unreadCount,
+    user,
+  } = account;
   const [isOpen, setIsOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const seenNotificationIds = useRef(
-    new Set(initialNotifications.map(({ id }) => id)),
-  );
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
   const fullName = user.fullName.trim();
-
-  useQualifiedLeadSound(user.id, qualifiedStageId);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,62 +82,10 @@ export function AppUserMenu({
     };
   }, [isOpen, isPasswordModalOpen]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel(`notifications:${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload) => {
-          const notification = parseNotificationItem(payload.new);
-          if (!notification) return;
-          if (seenNotificationIds.current.has(notification.id)) return;
-          seenNotificationIds.current.add(notification.id);
-          setNotifications((current) => [notification, ...current].slice(0, 8));
-          setUnreadCount((count) => count + 1);
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [supabase, user.id]);
-
   async function markNotificationRead(notification: NotificationItem) {
-    if (notification.read_at === null) {
-      const { error } = await supabase.rpc('mark_notifications_read', {
-        p_ids: [notification.id],
-      });
-      if (!error) {
-        const readAt = new Date().toISOString();
-        setNotifications((current) =>
-          current.map((item) =>
-            item.id === notification.id ? { ...item, read_at: readAt } : item,
-          ),
-        );
-        setUnreadCount((count) => Math.max(0, count - 1));
-      }
-    }
-
+    await markRead(notification);
     setIsOpen(false);
     if (notification.link) router.push(notification.link);
-  }
-
-  async function markAllNotificationsRead() {
-    const { error } = await supabase.rpc('mark_notifications_read');
-    if (error) return;
-
-    const readAt = new Date().toISOString();
-    setNotifications((current) =>
-      current.map((notification) => ({ ...notification, read_at: readAt })),
-    );
-    setUnreadCount(0);
   }
 
   return (

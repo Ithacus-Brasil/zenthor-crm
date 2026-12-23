@@ -29,7 +29,7 @@ export function AppSidebar({
   const primaryItems = items.filter(({ href }) => href !== '/ajustes');
 
   return (
-    <aside className="sidebar-shell sticky top-0 z-20 flex h-dvh shrink-0 flex-col items-center bg-marinho pt-5 pb-4 compact:pt-3">
+    <aside className="sidebar-shell sticky top-0 z-20 hidden h-dvh md:flex shrink-0 flex-col items-center bg-marinho pt-5 pb-4 compact:pt-3">
       <Link
         aria-label="Zenthor EV"
         className="sidebar-logo-size mb-6 flex short:mb-4 compact:mb-3 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-branco"
