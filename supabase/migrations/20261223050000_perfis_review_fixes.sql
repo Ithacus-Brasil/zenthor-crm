@@ -174,3 +174,97 @@ begin
   return new;
 end;
 $$;
+
+create or replace function public.process_handoff_alerts(p_now timestamptz)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  contact_record public.contacts%rowtype;
+  conversation_id uuid;
+  alert_minutes integer;
+  processed_count integer := 0;
+  notification_title text;
+begin
+  select settings.handoff_alert_minutes
+  into alert_minutes
+  from public.ai_settings as settings
+  where settings.id = 1;
+
+  for contact_record in
+    select contact.*
+    from public.contacts as contact
+    where contact.handoff_alert_at <= p_now
+    order by contact.handoff_alert_at, contact.id
+    for update skip locked
+  loop
+    update public.contacts
+    set handoff_alert_at = null
+    where id = contact_record.id;
+
+    processed_count := processed_count + 1;
+
+    if contact_record.handoff_at is not null
+      and not exists (
+        select 1
+        from public.pipeline_stages as stage
+        where stage.id = contact_record.stage_id
+          and stage.system_kind = 'disqualified'::public.stage_system_kind
+      )
+      and not exists (
+        select 1
+        from public.conversations as conversation
+        join public.messages as message
+          on message.conversation_id = conversation.id
+        where conversation.contact_id = contact_record.id
+          and message.sender_kind = 'user'::public.sender_kind
+          and message.created_at > contact_record.handoff_at
+      )
+    then
+      select conversation.id
+      into conversation_id
+      from public.conversations as conversation
+      where conversation.contact_id = contact_record.id
+      order by conversation.last_message_at desc nulls last, conversation.id
+      limit 1;
+
+      notification_title := 'Sem resposta: ' || coalesce(
+        nullif(pg_catalog.btrim(contact_record.name), ''),
+        contact_record.phone_e164,
+        'contato'
+      );
+
+      insert into public.notifications (
+        user_id,
+        type,
+        title,
+        body,
+        link,
+        contact_id,
+        available_at
+      )
+      select
+        profile.id,
+        'handoff_no_reply'::public.notification_type,
+        notification_title,
+        'Lead da IA sem resposta há ' || alert_minutes::text || ' min',
+        case
+          when conversation_id is null then null
+          else '/conversas?c=' || conversation_id::text
+        end,
+        contact_record.id,
+        p_now
+      from public.profiles as profile
+      where profile.active
+        and public.role_has_permission(
+          profile.role_key,
+          'contacts.reassign'
+        );
+    end if;
+  end loop;
+
+  return processed_count;
+end;
+$$;
