@@ -50,7 +50,7 @@ where id = '00000000-0000-4000-8000-000000098005';
 
 select is(
   (select count(*)::integer from public.permissions),
-  21,
+  23,
   'the permission catalogue includes all current keys'
 );
 select ok(
@@ -71,14 +71,13 @@ select ok(
   ),
   'every permission has valid Portuguese metadata'
 );
-select is(
-  (
-    select count(*)::integer
-    from public.role_permissions
-    where role_key = 'admin'
+select ok(
+  not exists (
+    select 1
+    from public.permissions as permission
+    where not public.role_has_permission('admin', permission.key)
   ),
-  (select count(*)::integer from public.permissions),
-  'admin has rows for every current permission'
+  'admin dynamically receives every current permission'
 );
 
 insert into public.permissions (

@@ -684,16 +684,14 @@ select set_config(
   true
 );
 
-select throws_ok(
+select lives_ok(
   $$
     select public.edit_outbound_message(
       'f7720000-0000-4000-8000-000000000001',
-      'Not the author'
+      'Manager edit'
     )
   $$,
-  '42501',
-  'Only the message author can edit this message',
-  'another visible user cannot edit the message'
+  'a manager with messages.manage_all can edit another sender''s message'
 );
 
 select set_config(

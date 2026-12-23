@@ -1,0 +1,1317 @@
+begin;
+
+select no_plan();
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+insert into public.channels (id, provider, label)
+values (
+  '00000000-0000-4000-8000-000000098701',
+  'baileys',
+  'Message actions'
+);
+
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+values
+  (
+    '00000000-0000-4000-8000-000000098701',
+    'message-actions-seller@example.test',
+    '{"role":"seller"}',
+    '{"full_name":"Message Seller"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098702',
+    'message-actions-other@example.test',
+    '{"role":"seller"}',
+    '{"full_name":"Other Seller"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098703',
+    'message-actions-manager@example.test',
+    '{"role":"manager"}',
+    '{"full_name":"Message Manager"}'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098704',
+    'message-actions-admin@example.test',
+    '{"role":"admin"}',
+    '{"full_name":"Message Admin"}'
+  );
+
+insert into public.contacts (
+  id,
+  name,
+  wa_jid,
+  phone_e164,
+  assignee_kind,
+  assignee_user_id,
+  stage_id
+)
+values
+  (
+    '00000000-0000-4000-8000-000000098711',
+    'Message Actions Contact',
+    '5511990987111@s.whatsapp.net',
+    '+5511990987111',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    (
+      select stage.id
+      from public.pipeline_stages as stage
+      where stage.system_kind = 'new_lead'
+    )
+  ),
+  (
+    '00000000-0000-4000-8000-000000098712',
+    'Other Seller Contact',
+    '5511990987122@s.whatsapp.net',
+    '+5511990987122',
+    'user',
+    '00000000-0000-4000-8000-000000098702',
+    (
+      select stage.id
+      from public.pipeline_stages as stage
+      where stage.system_kind = 'new_lead'
+    )
+  ),
+  (
+    '00000000-0000-4000-8000-000000098713',
+    'Opt-out Contact',
+    '5511990987133@s.whatsapp.net',
+    '+5511990987133',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    (
+      select stage.id
+      from public.pipeline_stages as stage
+      where stage.system_kind = 'new_lead'
+    )
+  );
+
+update public.contacts
+set opt_out = true
+where id = '00000000-0000-4000-8000-000000098713';
+
+insert into public.conversations (id, channel_id, contact_id)
+values
+  (
+    '00000000-0000-4000-8000-000000098721',
+    '00000000-0000-4000-8000-000000098701',
+    '00000000-0000-4000-8000-000000098711'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098722',
+    '00000000-0000-4000-8000-000000098701',
+    '00000000-0000-4000-8000-000000098712'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098723',
+    '00000000-0000-4000-8000-000000098701',
+    '00000000-0000-4000-8000-000000098713'
+  );
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  provider_message_id,
+  created_at
+)
+values
+  (
+    '00000000-0000-4000-8000-000000098731',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Own message to revoke',
+    'sent',
+    'msg-own-delete',
+    pg_catalog.now() + interval '10 minutes'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098732',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098702',
+    'text',
+    'Colleague message',
+    'sent',
+    'msg-colleague-delete',
+    pg_catalog.now() - interval '2 minutes'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098733',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'ai',
+    null,
+    'text',
+    'AI message',
+    'sent',
+    'msg-ai-delete',
+    pg_catalog.now() - interval '3 minutes'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098734',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Expired message',
+    'sent',
+    'msg-expired-delete',
+    pg_catalog.now() - interval '61 hours'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098735',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Before edit',
+    'sent',
+    'msg-edit-text',
+    pg_catalog.now() - interval '1 minute'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098736',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'image',
+    null,
+    'sent',
+    'msg-edit-caption',
+    pg_catalog.now() - interval '1 minute'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098737',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'ai',
+    null,
+    'text',
+    'AI before edit',
+    'sent',
+    'msg-edit-ai',
+    pg_catalog.now() - interval '1 minute'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098738',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'automation',
+    null,
+    'text',
+    'Timestamp message',
+    'sent',
+    'msg-timestamps',
+    pg_catalog.now()
+  ),
+  (
+    '00000000-0000-4000-8000-000000098739',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Reaction target',
+    'sent',
+    'msg-reaction-target',
+    pg_catalog.now() - interval '10 seconds'
+  ),
+  (
+    '00000000-0000-4000-8000-000000098742',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Forward this message',
+    'sent',
+    'msg-forward-source',
+    pg_catalog.now()
+  ),
+  (
+    '00000000-0000-4000-8000-000000098743',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    '00000000-0000-4000-8000-000000098701',
+    'text',
+    'Deleted source',
+    'sent',
+    'msg-forward-deleted',
+    pg_catalog.now()
+  ),
+  (
+    '00000000-0000-4000-8000-000000098744',
+    '00000000-0000-4000-8000-000000098721',
+    'in',
+    'contact',
+    null,
+    'text',
+    'Inbound revoke source',
+    'received',
+    'msg-inbound-revoke',
+    pg_catalog.now()
+  );
+
+update public.messages
+set caption = 'Old caption',
+    media_path = '00000000-0000-4000-8000-000000098721/caption.jpg',
+    media_mime = 'image/jpeg',
+    media_status = 'ready'
+where id = '00000000-0000-4000-8000-000000098736';
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  status,
+  provider_message_id,
+  media_path,
+  media_mime,
+  media_status,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098747',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'image',
+  'sent',
+  'msg-forward-image',
+  '00000000-0000-4000-8000-000000098721/forward.jpg',
+  'image/jpeg',
+  'ready',
+  pg_catalog.now()
+);
+
+insert into public.products (id, brand, model)
+values (
+  '00000000-0000-4000-8000-000000098761',
+  'Message Actions',
+  'Gallery'
+);
+
+insert into public.product_media (
+  id,
+  product_id,
+  storage_path,
+  mime,
+  kind
+)
+values (
+  '00000000-0000-4000-8000-000000098762',
+  '00000000-0000-4000-8000-000000098761',
+  'products/00000000-0000-4000-8000-000000098761/photo.jpg',
+  'image/jpeg',
+  'image'
+);
+
+insert into public.saved_files (
+  id,
+  title,
+  category,
+  kind,
+  storage_path,
+  mime,
+  size_bytes,
+  file_name
+)
+values (
+  '00000000-0000-4000-8000-000000098763',
+  'Message Actions File',
+  'other',
+  'file',
+  '00000000-0000-4000-8000-000000098763.pdf',
+  'application/pdf',
+  2048,
+  'saved-file.pdf'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  caption,
+  source_media_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098750',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'image',
+  'Gallery caption',
+  '00000000-0000-4000-8000-000000098762',
+  'sent',
+  'msg-gallery-delete',
+  pg_catalog.now()
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  caption,
+  saved_file_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098751',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'document',
+  'Saved file caption',
+  '00000000-0000-4000-8000-000000098763',
+  'sent',
+  'msg-saved-file-delete',
+  pg_catalog.now()
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098752',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'text',
+  'Preview source',
+  'sent',
+  'msg-preview-delete',
+  pg_catalog.now()
+);
+
+update public.messages
+set deleted_at = pg_catalog.now()
+where id = '00000000-0000-4000-8000-000000098743';
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+
+select is(
+  public.has_permission('messages.view_deleted'),
+  false,
+  'seller does not have messages.view_deleted'
+);
+select is(
+  public.has_permission('messages.manage_all'),
+  false,
+  'seller does not have messages.manage_all'
+);
+select is(
+  public.role_has_permission('manager', 'messages.view_deleted'),
+  true,
+  'manager has messages.view_deleted'
+);
+select is(
+  public.role_has_permission('manager', 'messages.manage_all'),
+  true,
+  'manager has messages.manage_all'
+);
+select ok(
+  public.role_has_permission('admin', 'messages.view_deleted')
+    and public.role_has_permission('admin', 'messages.manage_all')
+    and not exists (
+      select 1
+      from public.role_permissions as role_permission
+      where role_permission.role_key = 'admin'
+        and role_permission.permission_key in (
+          'messages.view_deleted',
+          'messages.manage_all'
+        )
+    ),
+  'admin dynamically receives future permissions without explicit grants'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098731'
+  )$$,
+  'a seller can delete their own eligible message'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098750'
+  )$$,
+  'a seller can delete their own gallery-media message'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098751'
+  )$$,
+  'a seller can delete their own saved-file message'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098752'
+  )$$,
+  'a seller can delete the latest preview message'
+);
+select throws_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098732'
+  )$$,
+  '22023',
+  'You cannot delete this message',
+  'a seller cannot delete a colleague message without manage_all'
+);
+select throws_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098733'
+  )$$,
+  '22023',
+  'You cannot delete this message',
+  'a seller cannot delete an AI message without manage_all'
+);
+select throws_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098734'
+  )$$,
+  '22023',
+  'Message is outside the 60-hour delete window',
+  'a seller cannot delete a message older than 60 hours'
+);
+select ok(
+  (
+    select message.deleted_at is not null
+      and message.deleted_by_kind = 'user'
+      and message.deleted_by_user_id = auth.uid()
+      and message.body is null
+      and message.media_path is null
+      and message.edited_body_history = '[]'::jsonb
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098731'
+  ),
+  'delete stores metadata and removes original message content'
+);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098703","role":"authenticated"}',
+  true
+);
+select is(
+  (
+    select deleted_content.body
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098731'
+  ),
+  'Own message to revoke',
+  'a user with messages.view_deleted can read the original content'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098731'
+  ),
+  1,
+  'authorized users can see the deleted-content row'
+);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098731'
+  ),
+  0,
+  'deleted content is hidden without messages.view_deleted'
+);
+select is(
+  (
+    select conversation.last_message_preview
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000098721'
+  ),
+  'Mensagem apagada',
+  'deleting the latest message replaces the denormalized preview'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(
+  (
+    select count(*)::integer
+    from public.jobs as job
+    where job.type = 'message.revoke'
+      and job.payload ->> 'message_id'
+        = '00000000-0000-4000-8000-000000098731'
+  ),
+  1,
+  'delete enqueues one revoke job'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+
+select throws_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098742',
+    '00000000-0000-4000-8000-000000098722'
+  )$$,
+  '42501',
+  'Target conversation is not visible',
+  'forwarding requires target conversation visibility'
+);
+select throws_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098743',
+    '00000000-0000-4000-8000-000000098721'
+  )$$,
+  '22023',
+  'Deleted messages cannot be forwarded',
+  'deleted messages cannot be forwarded'
+);
+select throws_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098742',
+    '00000000-0000-4000-8000-000000098723'
+  )$$,
+  '22023',
+  'Target contact has opted out',
+  'forwarding is rejected for an opted-out target'
+);
+
+select lives_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098735',
+    'After edit'
+  )$$,
+  'a seller can edit their own outbound text'
+);
+select lives_ok(
+  $$select public.edit_outbound_message(
+    p_message_id => '00000000-0000-4000-8000-000000098736',
+    p_body => null,
+    p_caption => 'New caption'
+  )$$,
+  'a seller can edit their own image caption'
+);
+select is(
+  (
+    select message.caption
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098736'
+  ),
+  'New caption',
+  'caption edit updates the stored caption'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(
+  (
+    select job.payload ->> 'caption'
+    from public.jobs as job
+    where job.type = 'message.edit'
+      and job.payload ->> 'message_id'
+        = '00000000-0000-4000-8000-000000098736'
+    order by job.created_at desc
+    limit 1
+  ),
+  'New caption',
+  'caption edit job contains the new caption'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+
+select throws_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098739',
+    '🔥'
+  )$$,
+  '22023',
+  'Unsupported reaction',
+  'reaction RPC validates its emoji'
+);
+select lives_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098739',
+    '👍'
+  )$$,
+  'a seller can react to a visible provider message'
+);
+select is(
+  (
+    select reaction.emoji
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'store'
+  ),
+  '👍',
+  'store reaction is stored'
+);
+select lives_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098739',
+    ''
+  )$$,
+  'an empty reaction removes the store reaction'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'store'
+  ),
+  0,
+  'removing a reaction deletes the store reaction row'
+);
+select lives_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098739',
+    '🙏'
+  )$$,
+  'store reaction exists before the provider echo'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+update public.conversations
+set unread_count = 17,
+    last_message_preview = 'Before edit'
+where id = '00000000-0000-4000-8000-000000098721';
+update public.contacts
+set first_inbound_at = pg_catalog.now() - interval '5 minutes',
+    first_response_at = null,
+    handoff_alert_at = pg_catalog.now() + interval '5 minutes'
+where id = '00000000-0000-4000-8000-000000098711';
+delete from public.activities
+where contact_id = '00000000-0000-4000-8000-000000098711'
+  and type = 'ai_paused';
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  quoted_message_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values
+  (
+    '00000000-0000-4000-8000-000000098741',
+    '00000000-0000-4000-8000-000000098721',
+    'in',
+    'contact',
+    'reaction',
+    '❤️',
+    '00000000-0000-4000-8000-000000098739',
+    'received',
+    'msg-inbound-reaction',
+    pg_catalog.now()
+  );
+
+select is(
+  (
+    select reaction.emoji
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'contact'
+  ),
+  '❤️',
+  'inbound reaction messages populate the contact reaction'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  quoted_message_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098748',
+  '00000000-0000-4000-8000-000000098721',
+  'in',
+  'contact',
+  'reaction',
+  null,
+  '00000000-0000-4000-8000-000000098739',
+  'received',
+  'msg-inbound-reaction-remove',
+  pg_catalog.now()
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'contact'
+  ),
+  0,
+  'empty inbound reaction removes the contact reaction'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  quoted_message_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098745',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  null,
+  'reaction',
+  '😂',
+  '00000000-0000-4000-8000-000000098739',
+  'queued',
+  'msg-outbound-reaction-echo',
+  pg_catalog.now()
+);
+
+update public.messages
+set status = 'sent'
+where id = '00000000-0000-4000-8000-000000098745';
+
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'store'
+  ),
+  1,
+  'outbound reaction echo updates the store reaction'
+);
+select is(
+  (
+    select reaction.reacted_by_user_id
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098739'
+      and reaction.actor_kind = 'store'
+  ),
+  '00000000-0000-4000-8000-000000098701'::uuid,
+  'outbound provider echoes preserve the initiating store user'
+);
+select is(
+  (
+    select conversation.unread_count
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000098721'
+  ),
+  17,
+  'reaction messages do not bump unread count'
+);
+select ok(
+  not exists (
+    select 1
+    from public.activities as activity
+    where activity.contact_id = '00000000-0000-4000-8000-000000098711'
+      and activity.type = 'ai_paused'
+  ),
+  'reaction echoes do not pause the AI'
+);
+select is(
+  (
+    select conversation.last_message_preview
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000098721'
+  ),
+  'Before edit',
+  'reaction messages do not replace the latest-message preview'
+);
+select ok(
+  (
+    select contact.first_response_at is null
+      and contact.handoff_alert_at is not null
+    from public.contacts as contact
+    where contact.id = '00000000-0000-4000-8000-000000098711'
+  ),
+  'reaction echoes do not count as a reply or clear handoff alerts'
+);
+select is(
+  (
+    select stage.system_kind::text
+    from public.contacts as contact
+    join public.pipeline_stages as stage on stage.id = contact.stage_id
+    where contact.id = '00000000-0000-4000-8000-000000098711'
+  ),
+  'new_lead',
+  'reaction echoes do not move the pipeline stage'
+);
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  type,
+  body,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098746',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'automation',
+  'text',
+  'No status timestamp backfill',
+  'sent',
+  'msg-timestamp-no-backfill',
+  pg_catalog.now()
+);
+
+select is(
+  (
+    select message.sent_at
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098746'
+  ),
+  null::timestamptz,
+  'status timestamps are not backfilled on insert'
+);
+
+update public.messages
+set status = 'delivered'
+where id = '00000000-0000-4000-8000-000000098738';
+
+select ok(
+  (
+    select message.sent_at is not null
+      and message.delivered_at is not null
+      and message.read_at is null
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098738'
+  ),
+  'delivery fills sent_at and delivered_at'
+);
+
+update public.messages
+set status = 'read'
+where id = '00000000-0000-4000-8000-000000098738';
+
+select ok(
+  (
+    select message.sent_at is not null
+      and message.delivered_at is not null
+      and message.read_at is not null
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098738'
+  ),
+  'read fills missing preceding delivery timestamps and read_at'
+);
+
+select is(
+  public.apply_whatsapp_message_revoke(
+    '00000000-0000-4000-8000-000000098701',
+    'msg-inbound-revoke',
+    '5511990987111@s.whatsapp.net',
+    '+5511990987111',
+    false
+  ),
+  true,
+  'the first customer revoke marks the inbound message deleted'
+);
+select is(
+  public.apply_whatsapp_message_revoke(
+    '00000000-0000-4000-8000-000000098701',
+    'msg-inbound-revoke',
+    '5511990987111@s.whatsapp.net',
+    '+5511990987111',
+    false
+  ),
+  false,
+  'a repeated customer revoke is idempotent'
+);
+select is(
+  public.apply_whatsapp_message_revoke(
+    '00000000-0000-4000-8000-000000098701',
+    'unknown-revoke',
+    '5511990987111@s.whatsapp.net',
+    '+5511990987111',
+    false
+  ),
+  false,
+  'unknown provider message revokes are ignored'
+);
+select ok(
+  (
+    select message.deleted_at is not null
+      and message.deleted_by_kind = 'contact'
+      and message.body is null
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098744'
+  ),
+  'inbound revoke moves content aside and marks the contact actor'
+);
+
+select ok(
+  not exists (
+    select 1
+    from public.audit_log as audit
+    where audit.table_name = 'messages'
+      and audit.record_id = '00000000-0000-4000-8000-000000098731'
+      and (
+        coalesce(audit.old, '{}'::jsonb) ?| array[
+          'body',
+          'caption',
+          'transcript',
+          'location',
+          'media_path'
+        ]
+        or coalesce(audit.new, '{}'::jsonb) ?| array[
+          'body',
+          'caption',
+          'transcript',
+          'location',
+          'media_path'
+        ]
+      )
+  ),
+  'delete audit rows contain no original message content'
+);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098703","role":"authenticated"}',
+  true
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098731'
+  ),
+  1,
+  'manager with messages.view_deleted can read original content'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098732'
+  )$$,
+  'manager with messages.manage_all can delete a colleague message'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098733'
+  )$$,
+  'manager with messages.manage_all can delete an AI message'
+);
+select lives_ok(
+  $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098736'
+  )$$,
+  'manager with messages.manage_all can delete media messages'
+);
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(
+  (
+    select job.payload
+    from public.jobs as job
+    where job.type = 'message.edit'
+      and job.payload ->> 'message_id'
+        = '00000000-0000-4000-8000-000000098736'
+    order by job.created_at desc
+    limit 1
+  ),
+  '{"message_id":"00000000-0000-4000-8000-000000098736"}'::jsonb,
+  'deletion removes message text from pending edit job payloads'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098703","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  (
+    select deleted_content.source_media_id
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098750'
+  ),
+  '00000000-0000-4000-8000-000000098762'::uuid,
+  'gallery media reference is preserved in the protected side table'
+);
+select is(
+  (
+    select message.source_media_id
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098750'
+  ),
+  null::uuid,
+  'gallery media reference is removed from the visible message row'
+);
+select is(
+  (
+    select deleted_content.saved_file_id
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098751'
+  ),
+  '00000000-0000-4000-8000-000000098763'::uuid,
+  'saved-file media reference is preserved in the protected side table'
+);
+select is(
+  (
+    select message.saved_file_id
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098751'
+  ),
+  null::uuid,
+  'saved-file media reference is removed from the visible message row'
+);
+select is(
+  (
+    select deleted_content.media_path
+    from public.message_deleted_contents as deleted_content
+    where deleted_content.message_id = '00000000-0000-4000-8000-000000098736'
+  ),
+  '00000000-0000-4000-8000-000000098721/caption.jpg',
+  'deleted media path is retained in the protected side table'
+);
+select is(
+  (
+    select message.media_path
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098736'
+  ),
+  null::text,
+  'deleted media path is removed from the visible message row'
+);
+select is(
+  (
+    select message.type::text || '|' || message.media_mime
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098736'
+  ),
+  'image|image/jpeg',
+  'deleted media rows keep their type and MIME for the placeholder'
+);
+select ok(
+  public.can_read_message_media_path(
+    '00000000-0000-4000-8000-000000098721/caption.jpg'
+  )
+    and public.is_message_media_path_referenced(
+      '00000000-0000-4000-8000-000000098721/caption.jpg'
+    ),
+  'authorized deleted-media viewers can read retained objects'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  public.can_read_message_media_path(
+    '00000000-0000-4000-8000-000000098721/caption.jpg'
+  ),
+  false,
+  'users without messages.view_deleted cannot read deleted media'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098703","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select lives_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098737',
+    'AI after edit'
+  )$$,
+  'manager with messages.manage_all can edit an AI message'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+set local role authenticated;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098703","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098742',
+    '00000000-0000-4000-8000-000000098721'
+  )$$,
+  'visible source messages can be forwarded'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.messages as message
+    where message.conversation_id = '00000000-0000-4000-8000-000000098721'
+      and message.direction = 'out'
+      and message.sender_kind = 'user'
+      and message.body = 'Forward this message'
+      and message.status = 'queued'
+  ),
+  1,
+  'forward inserts a queued outbound user message'
+);
+select lives_ok(
+  $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098747',
+    '00000000-0000-4000-8000-000000098722'
+  )$$,
+  'manager can forward ready media to another visible conversation'
+);
+select throws_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098745',
+    '👍'
+  )$$,
+  '22023',
+  'Message cannot be reacted to',
+  'reaction messages cannot be reaction targets'
+);
+select is(
+  (
+    select message.media_path
+    from public.messages as message
+    where message.conversation_id = '00000000-0000-4000-8000-000000098722'
+      and message.type = 'image'
+      and message.sender_kind = 'user'
+      and message.body is null
+    order by message.created_at desc, message.seq desc
+    limit 1
+  ),
+  '00000000-0000-4000-8000-000000098721/forward.jpg',
+  'forward reuses the source media object path across conversations'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select is(
+  public.can_read_message_media_path(
+    '00000000-0000-4000-8000-000000098721/caption.jpg'
+  ),
+  false,
+  'users without messages.view_deleted cannot read deleted media paths'
+);
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098702","role":"authenticated"}',
+  true
+);
+select is(
+  public.can_read_message_media_path(
+    '00000000-0000-4000-8000-000000098721/forward.jpg'
+  ),
+  true,
+  'media reused by a forward is readable through the visible target message'
+);
+
+reset role;
+delete from public.messages
+where id = '00000000-0000-4000-8000-000000098731';
+select is(
+  (
+    select count(*)::integer
+    from public.jobs as job
+    where job.type = 'message.revoke'
+      and job.payload ->> 'message_id'
+        = '00000000-0000-4000-8000-000000098731'
+  ),
+  0,
+  'hard-deleting a message cleans up its revoke job'
+);
+
+select * from finish();
+rollback;
