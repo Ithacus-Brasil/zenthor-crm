@@ -174,6 +174,19 @@ values (
   ),
   '00000000-0000-0000-0000-000000015031',
   'Texto existente'
+),
+(
+  '00000000-0000-0000-0000-000000015103',
+  'Contato com vendedor preservado',
+  '+155500015103',
+  null,
+  (select id from public.pipeline_stages where system_kind = 'qualified'),
+  'user',
+  '00000000-0000-0000-0000-000000015002',
+  null,
+  null,
+  null,
+  'Texto preservado'
 );
 
 insert into public.contacts (id, phone_e164, stage_id)
@@ -306,8 +319,39 @@ select is(
   ),
   'an importer without contacts.reassign gets a seller row error'
 );
+select is(
+  public.import_contacts(
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'row', 24,
+        'phone', '+155500015103',
+        'seller', 'seller-import@example.test',
+        'city', 'Cidade atualizada'
+      )
+    )
+  ),
+  '{"created":0,"updated":1,"errors":[]}'::jsonb,
+  'an importer without contacts.reassign can enrich a contact already assigned to that seller'
+);
 reset role;
-
+select is(
+  (
+    select city
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015103'
+  ),
+  'Cidade atualizada',
+  'an assigned contact still receives other imported fields'
+);
+select is(
+  (
+    select assignee_user_id
+    from public.contacts
+    where id = '00000000-0000-0000-0000-000000015103'
+  ),
+  '00000000-0000-0000-0000-000000015002'::uuid,
+  'an assigned contact keeps its seller during import'
+);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 select ok(

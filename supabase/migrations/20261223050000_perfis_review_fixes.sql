@@ -464,34 +464,7 @@ comment on function public.system_status() is
 do $migration$
 declare
   function_definition text;
-  old_section text := $old$
-        elsif v_seller_matches > 1 then
-          v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
-            pg_catalog.jsonb_build_object(
-              'row', v_row,
-              'field', 'seller',
-              'message', 'Vendedor ambíguo.'
-            )
-          );
-          v_seller_id := null;
-        end if;
-      end if;
-
-      if v_source is not null then
-$old$;
-  new_section text := $new$
-        elsif v_seller_matches > 1 then
-          v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
-            pg_catalog.jsonb_build_object(
-              'row', v_row,
-              'field', 'seller',
-              'message', 'Vendedor ambíguo.'
-            )
-          );
-          v_seller_id := null;
-        end if;
-      end if;
-
+  old_seller_check text := $old_seller$
       if v_seller_id is not null
         and v_seller_id is distinct from auth.uid()
         and not public.has_permission('contacts.reassign')
@@ -506,19 +479,65 @@ $old$;
         v_errors := v_errors || v_row_errors;
         continue;
       end if;
+$old_seller$;
+  old_section text := $old$
+      if v_match_count = 0 then
+        v_field := 'phone';
+$old$;
+  new_section text := $new$
+      if v_seller_id is not null
+        and v_seller_id is distinct from auth.uid()
+        and not public.has_permission('contacts.reassign')
+        and (
+          v_match_count = 0
+          or exists (
+            select 1
+            from public.contacts as matched_contact
+            where matched_contact.id = v_contact_id
+              and matched_contact.assignee_kind = 'none'
+          )
+        )
+      then
+        v_row_errors := v_row_errors || pg_catalog.jsonb_build_array(
+          pg_catalog.jsonb_build_object(
+            'row', v_row,
+            'field', 'seller',
+            'message', 'Sem permissão para atribuir vendedor.'
+          )
+        );
+        v_errors := v_errors || v_row_errors;
+        continue;
+      end if;
 
-      if v_source is not null then
+      if v_match_count = 0 then
+        v_field := 'phone';
 $new$;
 begin
   function_definition := pg_catalog.pg_get_functiondef(
     'public.import_contacts(jsonb)'::regprocedure
   );
 
-  if pg_catalog.strpos(function_definition, old_section) = 0 then
-    raise exception 'Could not patch the seller authorization section in import_contacts';
+  if pg_catalog.strpos(function_definition, old_seller_check) > 0 then
+    function_definition := pg_catalog.replace(
+      function_definition,
+      old_seller_check,
+      ''
+    );
   end if;
 
-  execute pg_catalog.replace(function_definition, old_section, new_section);
+  if pg_catalog.strpos(function_definition, new_section) = 0 then
+    if pg_catalog.strpos(function_definition, old_section) = 0 then
+      raise exception 'Could not patch the seller authorization section in import_contacts';
+    end if;
+
+    function_definition := pg_catalog.replace(
+      function_definition,
+      old_section,
+      new_section
+    );
+  end if;
+
+  execute function_definition;
 end;
 $migration$;
 
