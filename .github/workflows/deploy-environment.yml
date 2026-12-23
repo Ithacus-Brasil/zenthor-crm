@@ -1,0 +1,182 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      ref:
+        required: true
+        type: string
+      skip_if_main_moved:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      sha:
+        description: Commit that was built
+        value: ${{ jobs.build.outputs.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - id: values
+        shell: bash
+        env:
+          PRODUCTION_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_ANON_KEY: ${{ vars.PRODUCTION_SUPABASE_ANON_KEY }}
+          PRODUCTION_SENTRY_DSN_WEB: ${{ vars.PRODUCTION_SENTRY_DSN_WEB }}
+        run: |
+          case "$DEPLOY_ENV" in
+            staging)
+              echo "supabase_url=https://hpsqkcpljqrixylxevmy.supabase.co" >> "$GITHUB_OUTPUT"
+              echo "supabase_anon_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhwc3FrY3BsanFyaXh5bHhldm15Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTYxNDgsImV4cCI6MjExMjU5MjE0OH0.0wfrKyTNsZnN7WShliUb2phvzvCJnKRgUMyXc9-Bwp4" >> "$GITHUB_OUTPUT"
+              echo "sentry_dsn=https://5eb13e034eb5e8e5622a233bab8a0536@o4512586156670976.ingest.us.sentry.io/4512586165518337" >> "$GITHUB_OUTPUT"
+              ;;
+            production)
+              reject_empty_or_placeholder() {
+                local variable_name="$1"
+                local value="$2"
+                if [[ -z "${value//[[:space:]]/}" || "$value" == *replace-* || "$value" == *REPLACE_* ]]; then
+                  echo "::error::$variable_name is empty or still a placeholder."
+                  exit 1
+                fi
+              }
+
+              reject_empty_or_placeholder "PRODUCTION_SUPABASE_URL" "$PRODUCTION_SUPABASE_URL"
+              reject_empty_or_placeholder "PRODUCTION_SUPABASE_ANON_KEY" "$PRODUCTION_SUPABASE_ANON_KEY"
+              reject_empty_or_placeholder "PRODUCTION_SENTRY_DSN_WEB" "$PRODUCTION_SENTRY_DSN_WEB"
+              echo "supabase_url=${PRODUCTION_SUPABASE_URL}" >> "$GITHUB_OUTPUT"
+              echo "supabase_anon_key=${PRODUCTION_SUPABASE_ANON_KEY}" >> "$GITHUB_OUTPUT"
+              echo "sentry_dsn=${PRODUCTION_SENTRY_DSN_WEB}" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported deploy environment." >&2
+              exit 2
+              ;;
+          esac
+
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/worker/Dockerfile
+          push: true
+          tags: ghcr.io/ithacus-brasil/zenthor-crm-worker:${{ steps.revision.outputs.sha }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ghcr.io/ithacus-brasil/zenthor-crm-web:${{ steps.revision.outputs.sha }}-${{ env.DEPLOY_ENV }}
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ steps.values.outputs.supabase_url }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ steps.values.outputs.supabase_anon_key }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ steps.values.outputs.sentry_dsn }}
+            APP_ENV=${{ env.DEPLOY_ENV }}
+            SENTRY_RELEASE=${{ steps.revision.outputs.sha }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Staging and production deploys share the VPS Docker login; never run two at once.
+    concurrency:
+      group: vps-deploy
+      cancel-in-progress: false
+    environment:
+      name: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+    steps:
+      - name: Skip if main moved on
+        id: latest
+        if: inputs.skip_if_main_moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [[ "$latest" != "$DEPLOY_SHA" ]]; then
+            echo "::notice title=Production skipped::main is now at $latest; that commit's own run deploys it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.latest.outputs.skip != 'true'
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+
+      - name: Copy release and deploy over SSH
+        id: deploy
+        if: steps.latest.outputs.skip != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        shell: bash
+        run: deploy/scripts/ci-remote.sh deploy "$DEPLOY_ENV" "$DEPLOY_SHA"
+
+      - name: Health check
+        id: health
+        if: steps.latest.outputs.skip != 'true'
+        shell: bash
+        run: |
+          case "$DEPLOY_ENV" in
+            staging) url=https://staging.crm.zenthorev.com.br/api/health ;;
+            production) url=https://crm.zenthorev.com.br/api/health ;;
+            *) echo "Unsupported deploy environment." >&2; exit 2 ;;
+          esac
+          deploy/scripts/ci-health-check.sh "$url" 120
+
+      - name: Roll back production
+        if: >-
+          failure() && inputs.environment == 'production'
+          && (steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure')
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          deploy/scripts/ci-remote.sh rollback production
+          deploy/scripts/ci-health-check.sh https://crm.zenthorev.com.br/api/health 120 \
+            || echo "::error::Production health check still fails after the rollback."
+          echo "::error title=Production rolled back::$DEPLOY_SHA failed to deploy or failed its health check; production was rolled back to the previous release."
+          exit 1

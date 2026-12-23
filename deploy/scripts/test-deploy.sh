@@ -4,9 +4,21 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source_deploy_script="$script_dir/deploy.sh"
 rollback_script="$script_dir/rollback.sh"
+ci_remote_script="$script_dir/ci-remote.sh"
+ci_health_check_script="$script_dir/ci-health-check.sh"
 test_root="$(mktemp -d)"
 passed=0
-trap 'rm -rf -- "$test_root"' EXIT
+health_server_pid=''
+health_server_port=''
+
+cleanup() {
+  if [[ -n "$health_server_pid" ]]; then
+    kill "$health_server_pid" 2>/dev/null || true
+    wait "$health_server_pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$test_root"
+}
+trap cleanup EXIT
 
 fail() {
   printf 'not ok - %s\n' "$*" >&2
@@ -598,6 +610,92 @@ test_rollback_missing_release() {
   pass 'rollback reports a clear error when a previous release is gone'
 }
 
+start_health_server() {
+  local root="$test_root/health-server"
+  local log_file="$test_root/health-server.log"
+  mkdir -p "$root/api"
+  printf '{"status":"ok"}\n' > "$root/api/health"
+  health_server_port="$(python3 -c \
+    'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+  python3 -m http.server "$health_server_port" \
+    --bind 127.0.0.1 --directory "$root" > "$log_file" 2>&1 &
+  health_server_pid=$!
+
+  for _ in {1..50}; do
+    if curl --fail --silent \
+      "http://127.0.0.1:$health_server_port/api/health" >/dev/null
+    then
+      return
+    fi
+    sleep 0.1
+  done
+  fail 'local health-check server did not start'
+}
+
+stop_health_server() {
+  kill "$health_server_pid" 2>/dev/null || true
+  wait "$health_server_pid" 2>/dev/null || true
+  health_server_pid=''
+}
+
+assert_health_check_fails() {
+  local label="$1"
+  local url="$2"
+  local output
+  local status
+
+  if output="$(timeout 3 "$ci_health_check_script" "$url" 0 2>&1)"; then
+    fail "$label unexpectedly passed"
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 1 ]] || fail "$label did not exit 1 within three seconds"
+  [[ "$output" == *'::error::Health check failed'* ]] \
+    || fail "$label did not print an Actions error"
+  pass "$label fails within three seconds and prints an Actions error"
+}
+
+test_ci_health_check() {
+  local url="http://127.0.0.1"
+
+  start_health_server
+  url="$url:$health_server_port/api/health"
+  "$ci_health_check_script" "$url" 2 >/dev/null \
+    || fail 'health check did not accept a local ok response'
+  pass 'health check accepts a local JSON ok response'
+
+  printf '{"status":"down"}\n' > "$test_root/health-server/api/health"
+  assert_health_check_fails 'health check rejects a down response' "$url"
+
+  stop_health_server
+  assert_health_check_fails 'health check rejects a closed port' "$url"
+}
+
+assert_ci_remote_exit_two() {
+  local label="$1"
+  shift
+  local output
+  local status
+
+  if output="$(env -u VPS_HOST -u VPS_SSH_KEY -u VPS_KNOWN_HOSTS \
+    "$ci_remote_script" "$@" 2>&1)"; then
+    fail "$label unexpectedly passed"
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 2 ]] || fail "$label did not exit 2: $output"
+  pass "$label exits 2 before requiring SSH configuration"
+}
+
+test_ci_remote_argument_validation() {
+  assert_ci_remote_exit_two 'unknown remote action' invalid staging
+  assert_ci_remote_exit_two 'unknown remote environment' deploy unknown \
+    "$(repeat_sha a)"
+  assert_ci_remote_exit_two 'short deploy SHA' deploy staging abc
+}
+
 mkdir -p "$test_root/bin"
 cat > "$test_root/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -653,5 +751,7 @@ test_rollback_failed_candidate_with_one_success
 test_rollback_shared_current_uses_environment_attempt
 test_rollback_without_previous_sha
 test_rollback_missing_release
+test_ci_health_check
+test_ci_remote_argument_validation
 
 printf 'All %s deploy tests passed.\n' "$passed"

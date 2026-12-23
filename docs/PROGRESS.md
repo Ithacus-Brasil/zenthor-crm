@@ -116,7 +116,7 @@ UI-0 screenshots use the local seed and remain local evidence until staging is u
 | Item | Needed for | Status |
 |---|---|---|
 | Supabase account access (2 projects, São Paulo; production on Pro plan for backups) | T1.7, T11.4 | Partially resolved: staging project `zenthor-crm-staging` (`hpsqkcpljqrixylxevmy`) created in `sa-east-1` under Free org "Zenthor Staging" with public sign-ups disabled; production org "Zenthor Produção" remains on Free and must be upgraded to Pro before T11.4. |
-| VPS, domain, and DNS | T1.7, T4.3+, T11.2 | Hostinger VPS is provisioned; `crm.zenthorev.com.br` and `staging.crm.zenthorev.com.br` use Registro.br for DNS and DNSSEC. DNS A records are not live. Pushes to `main` deploy staging only; production requires `workflow_dispatch` from `main` because required environment reviewers are unavailable on the GitHub plan. |
+| VPS, domain, and DNS | T1.7, T4.3+, T11.2 | Hostinger VPS is provisioned; `crm.zenthorev.com.br` and `staging.crm.zenthorev.com.br` use Registro.br for DNS and DNSSEC. DNS A records are not live. Pushes to `main` promote staging-validated commits to production with health checks, a latest-`main` gate, and automatic rollback; manual `workflow_dispatch` remains available. The GitHub `production` environment currently has no required reviewers or wait timer. |
 | OpenAI API key (or approval of another LLM provider) | T8.2+ | Asked |
 | Test WhatsApp number + someone to scan the QR code | T4.3/T4.4 live acceptance | Required; waiting on the owner |
 | Sentry DSN (optional) | T11.1 | Asked |
@@ -147,6 +147,8 @@ Admins can import uCars CSV contacts after WhatsApp history sync; matching handl
 Sellers can reply to CRM messages with a same-conversation WhatsApp quote; the existing outbound worker sends the provider quote when available.
 
 AI handoffs now route explicit disqualification reasons to a no-automation Desqualificado presales stage for seller review.
+
+Pushes to `main` now deploy staging, gate production on staging health and the latest main SHA, build with production values, and roll back production when deployment or health checks fail; manual deploy and rollback actions remain available.
 
 Disqualified handoffs no longer send AI closings; sellers can insert and edit a per-reason farewell template from the conversation bar.
 
