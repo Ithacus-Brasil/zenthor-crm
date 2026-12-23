@@ -55,7 +55,7 @@ select is(
 );
 select ok(
   not exists (
-    select count(*)::integer
+    select 1
     from public.permissions
     where area not in (
       'contacts',
@@ -73,7 +73,7 @@ select ok(
 );
 select is(
   (
-    select 1
+    select count(*)::integer
     from public.role_permissions
     where role_key = 'admin'
   ),
