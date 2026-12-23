@@ -126,6 +126,81 @@ describe('createLiveEnvironment', () => {
     expect(events).toEqual(['commit', 'visible']);
   });
 
+  it('queues the intro before photos in the same transaction', async () => {
+    const events: string[] = [];
+    const { pool, clientQuery } = fakePool({
+      poolQuery: vi.fn(async () => ({
+        rows: [{ id: 'variant-photo' }, { id: 'product-photo' }],
+      })),
+      clientQuery: vi.fn(async (text: string) => {
+        if (text === 'begin') events.push('begin');
+        else if (text === 'commit') events.push('commit');
+        else if (String(text).includes('insert into public.messages')) {
+          events.push(String(text).includes("'text'") ? 'intro' : 'photo');
+        }
+        return { rows: [] };
+      }),
+    });
+    const environment = createLiveEnvironment({
+      ...options,
+      pool,
+      onCustomerVisibleSend: () => events.push('visible'),
+    });
+    const intro = 'Trabalhamos atualmente com 1 modelo.';
+
+    await expect(
+      environment.sendProductPhotos({
+        productId,
+        variantId,
+        max: 5,
+        caption: 'Esse é o Zenthor ZTX.',
+        intro,
+      }),
+    ).resolves.toEqual({ sent: 2 });
+
+    const inserts = clientQuery.mock.calls.filter(([text]) =>
+      String(text).includes('insert into public.messages'),
+    );
+    expect(inserts).toHaveLength(3);
+    expect(String(inserts[0]?.[0]).replace(/\s+/gu, ' ')).toContain(
+      "'out', 'ai', 'text', 'queued', $3, $4",
+    );
+    expect(inserts[0]?.[1]).toEqual([
+      options.conversationId,
+      options.channelId,
+      intro,
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ]);
+    expect(events).toEqual([
+      'begin',
+      'intro',
+      'photo',
+      'photo',
+      'commit',
+      'visible',
+    ]);
+  });
+
+  it('does not queue an intro when no photos are available', async () => {
+    const { pool, clientQuery } = fakePool({
+      poolQuery: vi.fn(async () => ({ rows: [] })),
+    });
+    const environment = createLiveEnvironment({ ...options, pool });
+
+    await expect(
+      environment.sendProductPhotos({
+        productId,
+        variantId,
+        max: 5,
+        caption: null,
+        intro: 'Trabalhamos atualmente com 1 modelo.',
+      }),
+    ).resolves.toEqual({ error: 'no_photos' });
+
+    expect(pool.connect).not.toHaveBeenCalled();
+    expect(clientQuery).not.toHaveBeenCalled();
+  });
+
   it('still sends media when only sold-out variant photos exist', async () => {
     const { pool, poolQuery, clientQuery } = fakePool({
       poolQuery: vi.fn(async () => ({

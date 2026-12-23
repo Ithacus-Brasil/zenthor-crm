@@ -217,7 +217,12 @@ export async function runAiTestTurnAction(input: unknown) {
   return {
     ok: true as const,
     turnId,
-    messages: result.messages,
+    messages: [
+      ...simulation.events.flatMap((event) =>
+        event.kind === 'intro' ? [event.text] : [],
+      ),
+      ...result.messages,
+    ],
     handoff: result.handoff !== null,
     annotations: buildTestAnnotations(
       result,

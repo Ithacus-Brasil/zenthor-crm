@@ -102,7 +102,7 @@ export function createLiveEnvironment({
     async getInventory() {
       return structuredClone(inventory);
     },
-    async sendProductPhotos({ productId, variantId, max, caption }) {
+    async sendProductPhotos({ productId, variantId, max, caption, intro }) {
       await assertGuard();
       const limit = Math.min(5, Math.max(0, Math.floor(max)));
       if (limit === 0) return { error: 'no_photos' };
@@ -136,6 +136,18 @@ export function createLiveEnvironment({
       const client = await pool.connect();
       try {
         await client.query('begin');
+        if (intro !== undefined && intro !== null) {
+          await client.query(
+            `insert into public.messages (
+               conversation_id, channel_id, direction, sender_kind, type,
+               status, body, client_id
+             ) values (
+               $1, $2, 'out', 'ai', 'text', 'queued', $3, $4
+             )
+             on conflict (client_id) do nothing`,
+            [conversationId, channelId, intro, nextToolClientId()],
+          );
+        }
         for (const [index, photo] of media.entries()) {
           await client.query(
             `insert into public.messages (

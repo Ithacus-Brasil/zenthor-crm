@@ -102,6 +102,7 @@ describe('buildTestAnnotations', () => {
       { kind: 'contact', field: 'colorInterest', value: 'Azul' },
       { kind: 'contact', field: 'usage', value: 'work' },
       { kind: 'contact', field: 'dailyDistanceKm', value: 24 },
+      { kind: 'intro', text: 'Trabalhamos atualmente com 1 modelo.' },
       {
         kind: 'photos',
         label: 'Zenthor ZTX',

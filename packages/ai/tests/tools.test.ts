@@ -150,6 +150,61 @@ describe('AI tools', () => {
     expect(environment.recordLineup).toHaveBeenCalledWith(2);
   });
 
+  it('passes the lineup intro until a photo send succeeds', async () => {
+    const secondProduct = {
+      ...PRODUCT,
+      productId: 'product-ztx-lite',
+      label: 'Zenthor ZTX Lite',
+    };
+    const thirdProduct = {
+      ...PRODUCT,
+      productId: 'product-ztr',
+      label: 'Zenthor ZTR',
+    };
+    const inventory = [PRODUCT, secondProduct, thirdProduct];
+    const environment = makeEnvironment(inventory);
+    vi.mocked(environment.sendProductPhotos).mockResolvedValueOnce({
+      error: 'no_photos',
+    });
+    const intro = 'Trabalhamos atualmente com 3 modelos.';
+
+    const result = await executeToolCall(
+      toolCall('send_lineup', {}),
+      environment,
+      makeConfig(),
+      inventory,
+      makeContact(),
+      { lineupIntro: intro },
+    );
+
+    expect(result.result).toEqual({
+      sent: 2,
+      models: [secondProduct.label, thirdProduct.label],
+      intro: true,
+    });
+    expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(1, {
+      productId: PRODUCT.productId,
+      variantId: 'variant-red',
+      max: 1,
+      caption: `Esse é o ${PRODUCT.label}.`,
+      intro,
+    });
+    expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(2, {
+      productId: secondProduct.productId,
+      variantId: 'variant-red',
+      max: 1,
+      caption: `Esse é o ${secondProduct.label}.`,
+      intro,
+    });
+    expect(environment.sendProductPhotos).toHaveBeenNthCalledWith(3, {
+      productId: thirdProduct.productId,
+      variantId: 'variant-red',
+      max: 1,
+      caption: `Esse é o ${thirdProduct.label}.`,
+      intro: null,
+    });
+  });
+
   it('uses an in-stock color variant for a model whose first color is sold out', async () => {
     const product = {
       ...PRODUCT,
@@ -215,14 +270,20 @@ describe('AI tools', () => {
     vi.mocked(environment.sendProductPhotos).mockResolvedValue({
       error: 'no_photos',
     });
+    const intro = 'Trabalhamos atualmente com 1 modelo.';
     const result = await executeToolCall(
       toolCall('send_lineup', {}),
       environment,
       makeConfig(),
       [PRODUCT],
+      makeContact(),
+      { lineupIntro: intro },
     );
 
     expect(result.result).toEqual({ sent: 0, models: [] });
+    expect(environment.sendProductPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({ intro }),
+    );
     expect(result.refreshInventory).toBeUndefined();
     expect(environment.recordLineup).not.toHaveBeenCalled();
   });

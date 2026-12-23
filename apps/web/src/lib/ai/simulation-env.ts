@@ -28,6 +28,7 @@ export type SimulationEvent =
       caption: string | null;
       sent: number;
     }
+  | { kind: 'intro'; text: string }
   | { kind: 'lineup'; sent: number }
   | { kind: 'visit'; startsAt: string };
 
@@ -76,7 +77,7 @@ export function createSimulationEnvironment({
     async getInventory() {
       return structuredClone(inventory);
     },
-    async sendProductPhotos({ productId, variantId, max, caption }) {
+    async sendProductPhotos({ productId, variantId, max, caption, intro }) {
       const product = products.find((item) => item.productId === productId);
       if (!product) return { error: 'unknown_product' };
 
@@ -101,6 +102,9 @@ export function createSimulationEnvironment({
       if (count === 0) return { error: 'no_photos' };
 
       const sent = Math.min(max, count);
+      if (intro !== undefined && intro !== null && sent > 0) {
+        events.push({ kind: 'intro', text: intro });
+      }
       events.push({
         kind: 'photos',
         label: product.label,

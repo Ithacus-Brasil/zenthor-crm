@@ -87,4 +87,36 @@ describe('eval transcript formatting', () => {
       ].join('\n'),
     );
   });
+
+  it('places the lineup count intro before photos and the preference question', () => {
+    expect(
+      formatTranscript([
+        turn({
+          messages: ['Qual você prefere?'],
+          lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
+          toolCalls: [
+            {
+              name: 'send_lineup',
+              arguments: {},
+              result: {
+                sent: 3,
+                models: ['Zenthor ZTR', 'Zenthor ZTX', 'Zenthor ZWS'],
+                intro: true,
+              },
+            },
+          ],
+        }),
+      ]),
+    ).toBe(
+      [
+        'Cliente: Quais tem?',
+        'Loja: Trabalhamos atualmente com 3 modelos.',
+        '[Foto enviada pela loja] Esse é o Zenthor ZTR.',
+        '[Foto enviada pela loja] Esse é o Zenthor ZTX.',
+        '[Foto enviada pela loja] Esse é o Zenthor ZWS.',
+        'Loja: Qual você prefere?',
+        '[handoff: qualified]',
+      ].join('\n'),
+    );
+  });
 });

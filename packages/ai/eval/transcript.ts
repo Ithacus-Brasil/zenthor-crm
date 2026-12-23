@@ -14,13 +14,23 @@ export function formatCustomerMessage(message: EvalCustomerMessage): string {
 
 function toolCallLines(
   toolCall: EvalTurnRecord['toolCalls'][number],
+  lineupIntro: string | null | undefined,
 ): string[] {
-  const result = toolCall.result as { sent?: unknown; models?: unknown } | null;
+  const result = toolCall.result as {
+    sent?: unknown;
+    models?: unknown;
+    intro?: unknown;
+  } | null;
   const sent = typeof result?.sent === 'number' ? result.sent : 0;
   if (toolCall.name === 'send_lineup' && Array.isArray(result?.models)) {
-    return result.models.map(
-      (model) => `[Foto enviada pela loja] Esse é o ${String(model)}.`,
-    );
+    return [
+      ...(result?.intro === true && lineupIntro
+        ? [`Loja: ${lineupIntro}`]
+        : []),
+      ...result.models.map(
+        (model) => `[Foto enviada pela loja] Esse é o ${String(model)}.`,
+      ),
+    ];
   }
   if (toolCall.name === 'send_product_photos' && sent > 0) {
     return Array.from({ length: sent }, () => '[Foto enviada pela loja]');
@@ -32,7 +42,11 @@ export function formatTranscript(turns: EvalTurnRecord[]): string {
   return turns
     .map((turn) => {
       const lines = [`Cliente: ${turn.customerText}`];
-      lines.push(...turn.toolCalls.flatMap(toolCallLines));
+      lines.push(
+        ...turn.toolCalls.flatMap((toolCall) =>
+          toolCallLines(toolCall, turn.lineupIntro),
+        ),
+      );
       lines.push(...turn.messages.map((message) => `Loja: ${message}`));
       if (turn.handoff) lines.push(`[handoff: ${turn.handoff.reason}]`);
       return lines.join('\n');

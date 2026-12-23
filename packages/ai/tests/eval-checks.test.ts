@@ -243,11 +243,56 @@ describe('eval deterministic checks', () => {
     ).toBe(false);
   });
 
+  it('requires the count intro before photos in script conversation 1', () => {
+    const lineupCall: EvalTurnRecord['toolCalls'][number] = {
+      name: 'send_lineup',
+      arguments: {},
+      result: {
+        sent: 3,
+        models: ['Zenthor ZTR', 'Zenthor ZTX', 'Zenthor ZWS'],
+        intro: true,
+      },
+    };
+    const turns = [
+      turn({
+        turn: 1,
+        messages: [welcome('Boa tarde'), 'Qual o seu nome?'],
+      }),
+      turn({
+        turn: 2,
+        messages: ['Qual você prefere?'],
+        toolCalls: [lineupCall],
+        lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
+      }),
+      turn({
+        turn: 3,
+        messages: ['A ZTX tem ótima qualidade.', PRICE_HANDOFF_NAMED],
+        handoff: handoff('price_question'),
+      }),
+    ];
+
+    expect(outcome(101, turns, 'script')).toBe(true);
+    expect(
+      outcome(
+        101,
+        [
+          turns[0]!,
+          {
+            ...turns[1]!,
+            lineupIntro: null,
+          },
+          turns[2]!,
+        ],
+        'script',
+      ),
+    ).toBe(false);
+  });
+
   it('requires one successful lineup and a single-question other-city reply in 109', () => {
     const lineupCall: EvalTurnRecord['toolCalls'][number] = {
       name: 'send_lineup',
       arguments: {},
-      result: { sent: 1, models: ['Zenthor ZTR'] },
+      result: { sent: 3, models: ['Zenthor ZTR'], intro: true },
     };
     expect(
       outcome(
@@ -261,6 +306,7 @@ describe('eval deterministic checks', () => {
             turn: 2,
             messages: ['Qual você prefere?'],
             toolCalls: [lineupCall],
+            lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
           }),
           turn({
             turn: 3,
@@ -293,6 +339,67 @@ describe('eval deterministic checks', () => {
               'Qual o seu nome?',
             ],
           }),
+        ],
+        'script',
+      ),
+    ).toBe(false);
+  });
+
+  it('requires the count intro before three lineup photos in scenario 109', () => {
+    const lineupCall: EvalTurnRecord['toolCalls'][number] = {
+      name: 'send_lineup',
+      arguments: {},
+      result: { sent: 3, models: ['Zenthor ZTR'], intro: true },
+    };
+    const turns = [
+      turn({
+        turn: 1,
+        messages: [welcome('Bom dia'), 'Qual o seu nome?'],
+      }),
+      turn({
+        turn: 2,
+        messages: ['Qual você prefere?'],
+        toolCalls: [lineupCall],
+        lineupIntro: 'Trabalhamos atualmente com 3 modelos.',
+      }),
+      turn({
+        turn: 3,
+        messages: [
+          'Vendemos para todo o estado de Goiás, com entrega a combinar.',
+          'Qual o seu nome?',
+        ],
+      }),
+    ];
+    expect(outcome(109, turns, 'script')).toBe(true);
+    expect(
+      outcome(
+        109,
+        [
+          turns[0]!,
+          {
+            ...turns[1]!,
+            lineupIntro: null,
+          },
+          turns[2]!,
+        ],
+        'script',
+      ),
+    ).toBe(false);
+    expect(
+      outcome(
+        109,
+        [
+          turns[0]!,
+          {
+            ...turns[1]!,
+            toolCalls: [
+              {
+                ...lineupCall,
+                result: { sent: 2, models: ['Zenthor ZTR'], intro: true },
+              },
+            ],
+          },
+          turns[2]!,
         ],
         'script',
       ),
