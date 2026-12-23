@@ -441,6 +441,18 @@ test_retention_keeps_untracked_upload() {
   pass 'production retention preserves a newer upload absent from both histories'
 }
 
+write_fake_remote_rollback_script() {
+  local sha="$1"
+  local rollback_path="$app_dir/releases/$sha/deploy/scripts/rollback.sh"
+  mkdir -p "$(dirname -- "$rollback_path")"
+  cat > "$rollback_path" <<'ROLLBACK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$1" > "$ROLLBACK_CALL_LOG"
+ROLLBACK
+  chmod 700 "$rollback_path"
+}
+
 write_rollback_deploy_script() {
   local sha="$1"
   cat > "$app_dir/releases/$sha/deploy/scripts/deploy.sh" <<'DEPLOY'
@@ -694,6 +706,87 @@ test_ci_remote_argument_validation() {
   assert_ci_remote_exit_two 'unknown remote environment' deploy unknown \
     "$(repeat_sha a)"
   assert_ci_remote_exit_two 'short deploy SHA' deploy staging abc
+  assert_ci_remote_exit_two 'short rollback SHA' rollback staging abc
+}
+
+test_ci_remote_rollback_skips_candidate_that_never_started() {
+  local current_sha
+  local candidate_sha
+  local output
+  local status
+  local remote_stdin
+  current_sha="$(repeat_sha a)"
+  candidate_sha="$(repeat_sha b)"
+  new_case ci-remote-rollback-never-started
+  mkdir -p "$app_dir/state"
+  write_attempt production "$current_sha"
+  create_release "$current_sha"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  write_fake_remote_rollback_script "$current_sha"
+  export SSH_ARGS_LOG="$case_dir/ssh-args.log"
+  export SSH_STDIN_LOG="$case_dir/ssh-stdin.log"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  if output="$(
+    HOME="$case_dir/home" \
+      VPS_HOST=example.invalid \
+      VPS_SSH_KEY=test-only-not-a-key \
+      VPS_KNOWN_HOSTS='example.invalid ssh-ed25519 AAAA' \
+      "$ci_remote_script" rollback production "$candidate_sha" 2>&1
+  )"; then
+    fail 'rollback unexpectedly ran for a candidate that never started'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 3 ]] || fail 'never-started rollback did not exit 3'
+  [[ "$output" == *"$candidate_sha never started on production; nothing to roll back."* ]] \
+    || fail 'never-started rollback did not explain that production was unchanged'
+  [[ ! -e "$ROLLBACK_CALL_LOG" ]] \
+    || fail 'rollback.sh ran for a candidate that never started'
+  remote_stdin="$(cat "$SSH_STDIN_LOG")"
+  [[ "$remote_stdin" == *"if [ \"\$attempt\" != '$candidate_sha' ]; then"* ]] \
+    || fail 'remote rollback script omitted the attempt guard'
+  [[ "$remote_stdin" == *"rollback.sh 'production'"* ]] \
+    || fail 'remote rollback script did not target production'
+  grep -Fq 'flock -w 1800' "$SSH_ARGS_LOG" \
+    || fail 'remote rollback command did not use the VPS lock'
+  pass 'remote rollback skips a candidate that never started on production'
+}
+
+test_ci_remote_rollback_runs_for_started_candidate() {
+  local current_sha
+  local candidate_sha
+  local output
+  local remote_stdin
+  current_sha="$(repeat_sha c)"
+  candidate_sha="$(repeat_sha d)"
+  new_case ci-remote-rollback-started
+  mkdir -p "$app_dir/state"
+  write_attempt production "$candidate_sha"
+  create_release "$current_sha"
+  ln -s "$app_dir/releases/$current_sha" "$app_dir/current"
+  write_fake_remote_rollback_script "$current_sha"
+  export SSH_ARGS_LOG="$case_dir/ssh-args.log"
+  export SSH_STDIN_LOG="$case_dir/ssh-stdin.log"
+  export ROLLBACK_CALL_LOG="$case_dir/rollback-call.log"
+
+  output="$(
+    HOME="$case_dir/home" \
+      VPS_HOST=example.invalid \
+      VPS_SSH_KEY=test-only-not-a-key \
+      VPS_KNOWN_HOSTS='example.invalid ssh-ed25519 AAAA' \
+      "$ci_remote_script" rollback production "$candidate_sha" 2>&1
+  )" || fail "rollback failed for a started candidate: $output"
+
+  [[ "$(cat "$ROLLBACK_CALL_LOG")" == production ]] \
+    || fail 'rollback.sh did not run with production for a started candidate'
+  remote_stdin="$(cat "$SSH_STDIN_LOG")"
+  [[ "$remote_stdin" == *"rollback.sh 'production'"* ]] \
+    || fail 'remote rollback script did not target production'
+  grep -Fq 'flock -w 1800' "$SSH_ARGS_LOG" \
+    || fail 'remote rollback command did not use the VPS lock'
+  pass 'remote rollback runs for the latest started production candidate'
 }
 
 mkdir -p "$test_root/bin"
@@ -734,6 +827,22 @@ case "${1:-}" in
 esac
 DOCKER
 chmod 700 "$test_root/bin/docker"
+cat > "$test_root/bin/ssh" <<'SSH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$SSH_ARGS_LOG"
+if [[ "${@: -1}" == true ]]; then
+  exit 0
+fi
+cat > "$SSH_STDIN_LOG"
+sh < "$SSH_STDIN_LOG"
+SSH
+chmod 700 "$test_root/bin/ssh"
+cat > "$test_root/bin/ssh-add" <<'SSH_ADD'
+#!/usr/bin/env bash
+cat >/dev/null
+SSH_ADD
+chmod 700 "$test_root/bin/ssh-add"
 export PATH="$test_root/bin:$PATH"
 
 test_production_promotion_guard
@@ -753,5 +862,7 @@ test_rollback_without_previous_sha
 test_rollback_missing_release
 test_ci_health_check
 test_ci_remote_argument_validation
+test_ci_remote_rollback_skips_candidate_that_never_started
+test_ci_remote_rollback_runs_for_started_candidate
 
 printf 'All %s deploy tests passed.\n' "$passed"

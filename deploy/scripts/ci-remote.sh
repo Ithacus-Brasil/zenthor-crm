@@ -36,7 +36,9 @@ if [[ "$action" == rollback && -n "$sha" && ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 release_source="${RELEASE_SOURCE:-.}"
-lock="flock -w 1800 /opt/zenthor/deploy.lock"
+remote_app_dir="${ZENTHOR_APP_DIR:-/opt/zenthor}"
+printf -v lock_path_arg '%q' "${remote_app_dir%/}/deploy.lock"
+lock="flock -w 1800 $lock_path_arg"
 
 : "${VPS_HOST:?VPS_HOST is required}"
 : "${VPS_SSH_KEY:?VPS_SSH_KEY is required}"
@@ -74,15 +76,21 @@ wait_for_ssh() {
 }
 
 run_deploy() {
-  local release="/opt/zenthor/releases/$sha"
+  local release="${remote_app_dir%/}/releases/$sha"
+  local release_arg
+  local deploy_script_arg
+  local current_arg
+  printf -v release_arg '%q' "$release"
+  printf -v deploy_script_arg '%q' "$release/deploy/scripts/deploy.sh"
+  printf -v current_arg '%q' "${remote_app_dir%/}/current"
   wait_for_ssh || return
   # shellcheck disable=SC2029
   tar -C "$release_source" -cf - deploy supabase/config.toml supabase/migrations \
     | ssh "${ssh_args[@]}" "$remote" \
-      "mkdir -p '$release' && tar -xf - -C '$release'" || return
+      "mkdir -p $release_arg && tar -xf - -C $release_arg" || return
   # deploy.sh applies migrations before it switches containers; a failure
   # there stops the deploy, and current only moves once deploy.sh succeeded.
-  local remote_command="docker login ghcr.io -u '${GITHUB_ACTOR:?}' --password-stdin && '$release/deploy/scripts/deploy.sh' '$environment' '$sha' && ln -sfnT '$release' /opt/zenthor/current"
+  local remote_command="docker login ghcr.io -u '${GITHUB_ACTOR:?}' --password-stdin && $deploy_script_arg '$environment' '$sha' && ln -sfnT $release_arg $current_arg"
   # shellcheck disable=SC2029
   printf '%s' "${GITHUB_TOKEN:?GITHUB_TOKEN is required}" \
     | ssh "${ssh_args[@]}" "$remote" "$lock sh -c \"$remote_command\""
@@ -91,8 +99,14 @@ run_deploy() {
 run_rollback() {
   local guard=''
   local status=0
+  local attempt_file_arg
+  local rollback_script_arg
+  printf -v rollback_script_arg '%q' \
+    "${remote_app_dir%/}/current/deploy/scripts/rollback.sh"
   if [[ -n "$sha" ]]; then
-    guard="attempt=\$(cat '/opt/zenthor/state/$environment.attempt' 2>/dev/null || true)
+    printf -v attempt_file_arg '%q' \
+      "${remote_app_dir%/}/state/$environment.attempt"
+    guard="attempt=\$(cat $attempt_file_arg 2>/dev/null || true)
 if [ \"\$attempt\" != '$sha' ]; then
   echo '$sha never started on $environment; nothing to roll back.'
   exit 3
@@ -105,7 +119,7 @@ fi"
   ssh "${ssh_args[@]}" "$remote" "$lock sh -s" <<EOS || status=$?
 set -e
 $guard
-exec /opt/zenthor/current/deploy/scripts/rollback.sh '$environment'
+exec $rollback_script_arg '$environment'
 EOS
   if [[ "$status" -eq 255 ]]; then
     echo "::error::SSH dropped during the rollback; not retrying. Check /opt/zenthor/state/$environment.history on the VPS."
