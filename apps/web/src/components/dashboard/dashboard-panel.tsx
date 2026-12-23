@@ -905,7 +905,7 @@ export function DashboardPanel({
         />
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-dashboard-main">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-dashboard-main">
         <ForecastCard
           canEditTarget={canEditTarget}
           data={data}
@@ -917,8 +917,8 @@ export function DashboardPanel({
       <section
         className={
           data.canManageCosts
-            ? 'grid gap-4 xl:grid-cols-dashboard-forecast'
-            : 'grid gap-4 xl:grid-cols-dashboard-reports'
+            ? 'grid grid-cols-1 gap-4 xl:grid-cols-dashboard-forecast'
+            : 'grid grid-cols-1 gap-4 xl:grid-cols-dashboard-reports'
         }
       >
         <LossesCard data={data} />
