@@ -874,6 +874,19 @@ begin
       message = 'Conversation does not exist';
   end if;
 
+  if auth.uid() is not null
+    and new.media_path is not null
+    and exists (
+      select 1
+      from public.message_deleted_contents as deleted_content
+      where deleted_content.media_path = new.media_path
+    )
+  then
+    raise exception using
+      errcode = '42501',
+      message = 'Deleted message media cannot be reused';
+  end if;
+
   if new.saved_file_id is not null then
     if new.media_path is not null
       or new.source_media_id is not null

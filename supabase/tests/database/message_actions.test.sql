@@ -1229,12 +1229,50 @@ select set_config(
   true
 );
 set local role authenticated;
+select throws_ok(
+  $$insert into public.messages (
+    id,
+    conversation_id,
+    direction,
+    sender_kind,
+    sender_user_id,
+    type,
+    status,
+    media_path,
+    media_mime,
+    media_status
+  )
+  values (
+    '00000000-0000-4000-8000-000000098798',
+    '00000000-0000-4000-8000-000000098721',
+    'out',
+    'user',
+    auth.uid(),
+    'image',
+    'queued',
+    '00000000-0000-4000-8000-000000098721/caption.jpg',
+    'image/jpeg',
+    'ready'
+  )$$,
+  '42501',
+  'Deleted message media cannot be reused',
+  'a seller cannot re-reference deleted message media'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098798'
+  ),
+  0,
+  'a rejected deleted-media reference does not create a live message'
+);
 select is(
   public.can_read_message_media_path(
     '00000000-0000-4000-8000-000000098721/caption.jpg'
   ),
   false,
-  'users without messages.view_deleted cannot read deleted media'
+  'a seller cannot read a deleted media object after re-reference is rejected'
 );
 reset role;
 select set_config(
