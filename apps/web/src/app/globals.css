@@ -458,6 +458,14 @@ body[data-form-footer] [data-sonner-toaster][data-y-position='bottom'] {
   }
 }
 
+/* Floating buttons sit above the phone tab bar. */
+@utility mobile-fab-offset {
+  bottom: calc(
+    var(--spacing-mobile-tabbar) + env(safe-area-inset-bottom) +
+      var(--spacing) * 4
+  );
+}
+
 @utility mobile-sheet-safe-bottom {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
