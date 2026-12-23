@@ -186,27 +186,60 @@ async function loadGuardState(
   return toGuardState(rows[0]);
 }
 
-async function hasNewerInbound(
+async function loadInboundMessageState(
   pool: Pool | PoolClient,
   conversationId: string,
   messageId: string,
-): Promise<boolean> {
-  const { rows } = await pool.query<{ has_newer: boolean }>(
-    `select exists (
-       select 1
-       from public.messages as target
-       join public.messages as newer
-         on newer.conversation_id = target.conversation_id
-        and newer.seq > target.seq
-       where target.id = $2
-         and target.conversation_id = $1
-         and newer.direction = 'in'
-         and not newer.imported
-         and newer.type = any($3::public.message_type[])
-     ) as has_newer`,
+): Promise<{
+  triggerDeleted: boolean;
+  hasNewer: boolean;
+  hasUnansweredInbound: boolean;
+}> {
+  const { rows } = await pool.query<{
+    trigger_deleted: boolean;
+    has_newer: boolean;
+    has_unanswered_inbound: boolean;
+  }>(
+    `select target.deleted_at is not null as trigger_deleted,
+            exists (
+              select 1
+              from public.messages as newer
+              where newer.conversation_id = target.conversation_id
+                and newer.seq > target.seq
+                and newer.direction = 'in'
+                and newer.deleted_at is null
+                and not newer.imported
+                and newer.type = any($3::public.message_type[])
+            ) as has_newer,
+            exists (
+              select 1
+              from public.messages as inbound
+              where inbound.conversation_id = target.conversation_id
+                and inbound.direction = 'in'
+                and inbound.deleted_at is null
+                and not inbound.imported
+                and inbound.type = any($3::public.message_type[])
+                and inbound.seq > coalesce(
+                  (
+                    select max(outbound.seq)
+                    from public.messages as outbound
+                    where outbound.conversation_id = target.conversation_id
+                      and outbound.direction = 'out'
+                      and outbound.sender_kind is distinct from 'system'
+                  ),
+                  0
+                )
+            ) as has_unanswered_inbound
+     from public.messages as target
+     where target.id = $2
+       and target.conversation_id = $1`,
     [conversationId, messageId, [...AI_REPLY_MESSAGE_TYPES]],
   );
-  return rows[0]?.has_newer === true;
+  return {
+    triggerDeleted: rows[0]?.trigger_deleted === true,
+    hasNewer: rows[0]?.has_newer === true,
+    hasUnansweredInbound: rows[0]?.has_unanswered_inbound === true,
+  };
 }
 
 async function hasReplyForMessage(
@@ -584,7 +617,12 @@ async function insertTurnMessages({
       await client.query('rollback');
       return { visible: false, superseded: true };
     }
-    if (await hasNewerInbound(client, conversationId, messageId)) {
+    const inboundMessageState = await loadInboundMessageState(
+      client,
+      conversationId,
+      messageId,
+    );
+    if (inboundMessageState.hasNewer) {
       await client.query('rollback');
       return { visible: false, superseded: true };
     }
@@ -724,7 +762,22 @@ export function createAiReplyHandler({
         );
         return;
       }
-      if (await hasNewerInbound(pool, conversationId, messageId)) {
+      const inboundMessageState = await loadInboundMessageState(
+        pool,
+        conversationId,
+        messageId,
+      );
+      if (
+        inboundMessageState.triggerDeleted &&
+        !inboundMessageState.hasUnansweredInbound
+      ) {
+        logger.debug(
+          { conversationId, messageId },
+          'Skipping AI reply job for deleted trigger message',
+        );
+        return;
+      }
+      if (inboundMessageState.hasNewer) {
         logger.debug(
           { conversationId, messageId },
           'Skipping stale AI reply job',

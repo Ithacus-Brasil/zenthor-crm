@@ -407,6 +407,7 @@ describe('ai.reply job handler', () => {
     expect(staleCheck?.[0]).toContain(
       'newer.type = any($3::public.message_type[])',
     );
+    expect(staleCheck?.[0]).toContain('newer.deleted_at is null');
     expect(staleCheck?.[1]).toEqual([
       'conversation-1',
       'message-1',
@@ -418,6 +419,60 @@ describe('ai.reply job handler', () => {
     ]);
     expect(client.release).toHaveBeenCalledOnce();
     expect(provider.chat).not.toHaveBeenCalled();
+  });
+
+  it('logs and completes deleted-trigger jobs without retrying unanswered work', async () => {
+    const clientQuery = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] });
+    const client = {
+      query: clientQuery,
+      release: vi.fn(),
+    } as unknown as PoolClient;
+    const poolQuery = vi.fn(async (text: string) => {
+      if (text.includes('as already_sent')) {
+        return { rows: [{ already_sent: false }] };
+      }
+      if (text.includes('as has_newer')) {
+        return {
+          rows: [
+            {
+              trigger_deleted: true,
+              has_newer: false,
+              has_unanswered_inbound: false,
+            },
+          ],
+        };
+      }
+      return { rows: [] };
+    });
+    const pool = {
+      connect: vi.fn().mockResolvedValue(client),
+      query: poolQuery,
+    } as unknown as Pool;
+    const provider = {
+      chat: vi.fn(),
+      transcribe: vi.fn(),
+    } as unknown as LlmProvider;
+    const handler = createAiReplyHandler({
+      createProvider: () => provider,
+    });
+    const jobContext = context({ pool });
+
+    await expect(handler(job, jobContext)).resolves.toBeUndefined();
+
+    expect(jobContext.logger.debug).toHaveBeenCalledWith(
+      { conversationId: 'conversation-1', messageId: 'message-1' },
+      'Skipping AI reply job for deleted trigger message',
+    );
+    expect(poolQuery.mock.calls.some(([query]) => query.includes('enqueue_job')))
+      .toBe(false);
+    expect(provider.chat).not.toHaveBeenCalled();
+    expect(clientQuery.mock.calls.map(([query]) => query)).toEqual([
+      expect.stringContaining('pg_try_advisory_lock'),
+      expect.stringContaining('pg_advisory_unlock'),
+    ]);
   });
 
   it('marks the turn superseded when a newer inbound arrives before insertion', async () => {
