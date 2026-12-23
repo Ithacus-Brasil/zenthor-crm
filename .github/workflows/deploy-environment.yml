@@ -108,10 +108,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    # Staging and production deploys share the VPS Docker login; never run two at once.
-    concurrency:
-      group: vps-deploy
-      cancel-in-progress: false
+    # VPS work is serialized by a lock on the VPS (ci-remote.sh), not by a
+    # concurrency group: a pending job in a group is replaced by the next one.
     environment:
       name: ${{ inputs.environment }}
     permissions:
@@ -136,10 +134,17 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Runner scripts come from the workflow's revision; the release from the candidate.
+      - uses: actions/checkout@v4
+        if: steps.latest.outputs.skip != 'true'
+        with:
+          ref: ${{ github.sha }}
+
       - uses: actions/checkout@v4
         if: steps.latest.outputs.skip != 'true'
         with:
           ref: ${{ needs.build.outputs.sha }}
+          path: release
 
       - name: Copy release and deploy over SSH
         id: deploy
@@ -150,6 +155,7 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
+          RELEASE_SOURCE: release
         shell: bash
         run: deploy/scripts/ci-remote.sh deploy "$DEPLOY_ENV" "$DEPLOY_SHA"
 
@@ -175,7 +181,17 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         shell: bash
         run: |
-          deploy/scripts/ci-remote.sh rollback production
+          status=0
+          deploy/scripts/ci-remote.sh rollback production "$DEPLOY_SHA" || status=$?
+          if [[ "$status" -eq 3 ]]; then
+            echo "::notice::Production was not changed; nothing to roll back."
+            echo "::error title=Production deploy failed::$DEPLOY_SHA failed before deploy.sh started; production is unchanged."
+            exit 1
+          fi
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error title=Production rollback failed::$DEPLOY_SHA failed and the rollback failed too (exit $status). Check the VPS now."
+            exit 1
+          fi
           deploy/scripts/ci-health-check.sh https://crm.zenthorev.com.br/api/health 120 \
             || echo "::error::Production health check still fails after the rollback."
           echo "::error title=Production rolled back::$DEPLOY_SHA failed to deploy or failed its health check; production was rolled back to the previous release."

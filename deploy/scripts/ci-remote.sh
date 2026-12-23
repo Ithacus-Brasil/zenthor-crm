@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Runs on the GitHub Actions runner: ships a release to the VPS and runs
-# deploy.sh, or runs rollback.sh there. An SSH connection failure (exit 255)
-# is retried once after 90 seconds.
+# deploy.sh, or runs rollback.sh there. Remote work holds a VPS-wide lock so
+# deploys and rollbacks never overlap. An SSH connection failure (exit 255) is
+# retried once after 90 seconds; a rollback whose session dropped mid-run is not.
+#
+# rollback <env> <sha>: roll back only if <sha> is the environment's latest
+# deploy attempt; exits 3 when <sha> never started (nothing to undo).
 set -euo pipefail
 
 action="${1:-}"
@@ -25,6 +29,14 @@ if [[ "$action" == deploy && ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
   echo "deploy needs a full lowercase commit sha." >&2
   exit 2
 fi
+
+if [[ "$action" == rollback && -n "$sha" && ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "rollback sha must be a full lowercase commit sha." >&2
+  exit 2
+fi
+
+release_source="${RELEASE_SOURCE:-.}"
+lock="flock -w 1800 /opt/zenthor/deploy.lock"
 
 : "${VPS_HOST:?VPS_HOST is required}"
 : "${VPS_SSH_KEY:?VPS_SSH_KEY is required}"
@@ -65,22 +77,41 @@ run_deploy() {
   local release="/opt/zenthor/releases/$sha"
   wait_for_ssh || return
   # shellcheck disable=SC2029
-  tar -cf - deploy supabase/config.toml supabase/migrations \
+  tar -C "$release_source" -cf - deploy supabase/config.toml supabase/migrations \
     | ssh "${ssh_args[@]}" "$remote" \
       "mkdir -p '$release' && tar -xf - -C '$release'" || return
   # deploy.sh applies migrations before it switches containers; a failure
   # there stops the deploy, and current only moves once deploy.sh succeeded.
+  local remote_command="docker login ghcr.io -u '${GITHUB_ACTOR:?}' --password-stdin && '$release/deploy/scripts/deploy.sh' '$environment' '$sha' && ln -sfnT '$release' /opt/zenthor/current"
   # shellcheck disable=SC2029
   printf '%s' "${GITHUB_TOKEN:?GITHUB_TOKEN is required}" \
-    | ssh "${ssh_args[@]}" "$remote" \
-      "docker login ghcr.io -u '${GITHUB_ACTOR:?}' --password-stdin && '$release/deploy/scripts/deploy.sh' '$environment' '$sha' && ln -sfnT '$release' /opt/zenthor/current"
+    | ssh "${ssh_args[@]}" "$remote" "$lock sh -c \"$remote_command\""
 }
 
 run_rollback() {
+  local guard=''
+  local status=0
+  if [[ -n "$sha" ]]; then
+    guard="attempt=\$(cat '/opt/zenthor/state/$environment.attempt' 2>/dev/null || true)
+if [ \"\$attempt\" != '$sha' ]; then
+  echo '$sha never started on $environment; nothing to roll back.'
+  exit 3
+fi"
+  fi
   wait_for_ssh || return
-  # shellcheck disable=SC2029
-  ssh "${ssh_args[@]}" "$remote" \
-    "/opt/zenthor/current/deploy/scripts/rollback.sh '$environment'"
+  # The script goes over stdin so the remote login shell does not re-parse it;
+  # $guard and the arguments are expanded here on purpose.
+  # shellcheck disable=SC2029,SC2087
+  ssh "${ssh_args[@]}" "$remote" "$lock sh -s" <<EOS || status=$?
+set -e
+$guard
+exec /opt/zenthor/current/deploy/scripts/rollback.sh '$environment'
+EOS
+  if [[ "$status" -eq 255 ]]; then
+    echo "::error::SSH dropped during the rollback; not retrying. Check /opt/zenthor/state/$environment.history on the VPS."
+    return 1
+  fi
+  return "$status"
 }
 
 run_action() {
@@ -98,6 +129,10 @@ if [[ "$status" -eq 255 ]]; then
   sleep 90
   status=0
   run_action || status=$?
+fi
+
+if [[ "$action" == rollback && "$status" -eq 3 ]]; then
+  exit 3
 fi
 
 if [[ "$status" -ne 0 ]]; then

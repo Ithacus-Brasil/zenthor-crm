@@ -34,7 +34,7 @@ permissions:
 # Push runs are serialized and only the newest pending one is kept, so
 # production always converges on the latest main. Never cancel a run in progress.
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('deploy-{0}', inputs.environment) || 'deploy-main' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('deploy-{0}-{1}', inputs.environment, inputs.action) || 'deploy-main' }}
   cancel-in-progress: false
 
 jobs:
@@ -128,9 +128,6 @@ jobs:
     needs: validate
     if: github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
     runs-on: ubuntu-latest
-    concurrency:
-      group: vps-deploy
-      cancel-in-progress: false
     environment:
       name: ${{ inputs.environment }}
     permissions:
