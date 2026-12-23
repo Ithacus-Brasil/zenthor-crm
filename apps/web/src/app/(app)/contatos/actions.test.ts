@@ -7,6 +7,7 @@ import {
   importContactsAction,
   updateContactAutomationsPausedAction,
   updateContactAction,
+  updateContactAssigneeAction,
   updateContactStageAction,
 } from './actions';
 
@@ -344,6 +345,28 @@ describe('updateContactStageAction', () => {
       });
     },
   );
+});
+
+describe('updateContactAssigneeAction', () => {
+  it('rejects claims when the user lacks contacts.claim and contacts.reassign', async () => {
+    getCurrentUser.mockResolvedValueOnce({
+      id: '44444444-4444-4444-8444-444444444444',
+      permissions: [],
+    });
+    const formData = new FormData();
+    formData.set('assignee_id', 'none');
+
+    await expect(
+      updateContactAssigneeAction(
+        '33333333-3333-4333-8333-333333333333',
+        null,
+        formData,
+      ),
+    ).resolves.toEqual({
+      error: ptBR.contacts.errors.claimPermission,
+    });
+    expect(createClient).not.toHaveBeenCalled();
+  });
 });
 
 describe('deleteContactAction', () => {

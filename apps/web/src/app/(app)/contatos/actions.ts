@@ -467,8 +467,13 @@ export async function updateContactAssigneeAction(
     };
   }
 
-  const supabase = await createClient();
   const canReassign = user.permissions.includes('contacts.reassign');
+  const canClaim = user.permissions.includes('contacts.claim');
+  if (!canReassign && !canClaim) {
+    return { error: ptBR.contacts.errors.claimPermission };
+  }
+
+  const supabase = await createClient();
   let assigneeFields:
     | Pick<
         Database['public']['Tables']['contacts']['Update'],

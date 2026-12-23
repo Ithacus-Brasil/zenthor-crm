@@ -74,3 +74,103 @@ begin
   end if;
 end;
 $$;
+
+create or replace function public.guard_contact_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  old_stage_kind public.stage_system_kind;
+  new_stage_kind public.stage_system_kind;
+begin
+  if (
+      new.assignee_user_id is distinct from old.assignee_user_id
+      or new.assignee_kind is distinct from old.assignee_kind
+    )
+    and auth.uid() is not null
+    and not public.has_permission('contacts.reassign')
+  then
+    if old.assignee_user_id is null
+      and new.assignee_kind = 'user'
+      and new.assignee_user_id = auth.uid()
+    then
+      if not public.has_permission('contacts.claim') then
+        raise exception using
+          errcode = '42501',
+          message = 'Claiming unassigned contacts requires contacts.claim';
+      end if;
+    else
+      raise exception using
+        errcode = '42501',
+        message = 'Reassigning contacts requires contacts.reassign';
+    end if;
+  end if;
+
+  if auth.uid() is not null
+    and coalesce(pg_catalog.current_setting('app.pipeline_rpc', true), '') <> 'on'
+  then
+    if new.stage_id is distinct from old.stage_id then
+      select stage.system_kind
+      into old_stage_kind
+      from public.pipeline_stages as stage
+      where stage.id = old.stage_id;
+
+      select stage.system_kind
+      into new_stage_kind
+      from public.pipeline_stages as stage
+      where stage.id = new.stage_id;
+
+      if new_stage_kind in ('won', 'lost')
+        or old_stage_kind in ('won', 'lost')
+      then
+        raise exception using
+          errcode = '42501',
+          message = 'Terminal stages must be changed through pipeline RPCs';
+      end if;
+    end if;
+
+    if new.lost_reason_id is distinct from old.lost_reason_id
+      or new.lost_comment is distinct from old.lost_comment
+      or new.lost_at is distinct from old.lost_at
+      or new.lost_expected_price is distinct from old.lost_expected_price
+      or new.lost_where is distinct from old.lost_where
+      or new.lost_back_in_stock_alert is distinct from old.lost_back_in_stock_alert
+      or new.recovery_date is distinct from old.recovery_date
+      or (
+        new.lost_variant_id is distinct from old.lost_variant_id
+        and not (
+          new.lost_variant_id is null
+          and not exists (
+            select 1
+            from public.product_variants as variant
+            where variant.id = old.lost_variant_id
+          )
+          and new.lost_reason_id is not distinct from old.lost_reason_id
+          and new.lost_comment is not distinct from old.lost_comment
+          and new.lost_at is not distinct from old.lost_at
+          and new.lost_expected_price is not distinct from old.lost_expected_price
+          and new.lost_where is not distinct from old.lost_where
+          and new.lost_back_in_stock_alert is not distinct from old.lost_back_in_stock_alert
+          and new.recovery_date is not distinct from old.recovery_date
+        )
+      )
+    then
+      raise exception using
+        errcode = '42501',
+        message = 'Lost fields must be changed through pipeline RPCs';
+    end if;
+  end if;
+
+  if new.stage_id is distinct from old.stage_id then
+    new.stage_entered_at := pg_catalog.now();
+  end if;
+
+  if not old.opt_out and new.opt_out then
+    new.opt_out_at := pg_catalog.now();
+  end if;
+
+  return new;
+end;
+$$;

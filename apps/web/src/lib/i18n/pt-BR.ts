@@ -2455,6 +2455,8 @@ export const ptBR = {
       export: 'Não foi possível exportar os contatos.',
       assignedElsewhere:
         'Este contato já foi assumido por outra pessoa. Recarregue a página.',
+      claimPermission:
+        'Você não tem permissão para assumir contatos sem responsável.',
       exportPermission: 'Você não tem permissão para exportar contatos.',
     },
     activity: {
