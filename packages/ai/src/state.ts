@@ -21,6 +21,7 @@ export type PreviousTurn = {
 export function toPreviousTurn({
   createdAt,
   plan,
+  superseded,
   toolCalls,
 }: {
   createdAt: string;

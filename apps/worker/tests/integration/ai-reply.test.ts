@@ -736,12 +736,12 @@ describe('ai.reply worker integration', () => {
       [conversation.conversationId],
     );
     expect(replies.map(({ body }) => body)).toEqual(['Resposta B']);
-    expect(
-      JSON.stringify(secondProvider.requests[0]?.messages),
-    ).toContain('Mensagem A');
-    expect(
-      JSON.stringify(secondProvider.requests[0]?.messages),
-    ).toContain('Mensagem B');
+    expect(JSON.stringify(secondProvider.requests[0]?.messages)).toContain(
+      'Mensagem A',
+    );
+    expect(JSON.stringify(secondProvider.requests[0]?.messages)).toContain(
+      'Mensagem B',
+    );
   });
 
   it('runs a follow-up whose trigger precedes an existing AI reply', async () => {
@@ -749,10 +749,9 @@ describe('ai.reply worker integration', () => {
     await createInboundMessage(conversation.conversationId, {
       body: 'Mensagem A',
     });
-    const followUpId = await createInboundMessage(
-      conversation.conversationId,
-      { body: 'Mensagem B' },
-    );
+    const followUpId = await createInboundMessage(conversation.conversationId, {
+      body: 'Mensagem B',
+    });
     await pool.query(
       `insert into public.messages (
          conversation_id, channel_id, direction, sender_kind, type,
