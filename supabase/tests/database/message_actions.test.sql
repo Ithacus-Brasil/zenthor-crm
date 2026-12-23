@@ -282,8 +282,33 @@ values
     'Inbound revoke source',
     'received',
     'msg-inbound-revoke',
-    pg_catalog.now()
-  );
+  pg_catalog.now()
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098795',
+  '00000000-0000-4000-8000-000000098722',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098702',
+  'text',
+  'Private source',
+  'sent',
+  'msg-hidden-source',
+  pg_catalog.now()
+);
 
 update public.messages
 set caption = 'Old caption',
@@ -585,6 +610,14 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.delete_message_for_everyone(
+    '00000000-0000-4000-8000-000000098795'
+  )$$,
+  '42501',
+  'Conversation is not visible',
+  'a seller cannot delete a message in an invisible conversation'
+);
+select throws_ok(
+  $$select public.delete_message_for_everyone(
     '00000000-0000-4000-8000-000000098799'
   )$$,
   '42501',
@@ -691,6 +724,15 @@ select throws_ok(
 );
 select throws_ok(
   $$select public.forward_message(
+    '00000000-0000-4000-8000-000000098795',
+    '00000000-0000-4000-8000-000000098721'
+  )$$,
+  '42501',
+  'Source conversation is not visible',
+  'forwarding requires source conversation visibility'
+);
+select throws_ok(
+  $$select public.forward_message(
     '00000000-0000-4000-8000-000000098743',
     '00000000-0000-4000-8000-000000098721'
   )$$,
@@ -731,6 +773,44 @@ select throws_ok(
   '42501',
   'Only the message author can edit this message',
   'a seller cannot edit a linked-phone message without manage_all'
+);
+select throws_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098732',
+    'Colleague edit through two-argument RPC'
+  )$$,
+  '42501',
+  'Only the message author can edit this message',
+  'a seller cannot edit a colleague message through the two-argument RPC'
+);
+select throws_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098733',
+    'AI edit through two-argument RPC'
+  )$$,
+  '42501',
+  'Only the message author can edit this message',
+  'a seller cannot edit an AI message through the two-argument RPC'
+);
+select throws_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098732',
+    'Colleague edit through three-argument RPC',
+    null
+  )$$,
+  '42501',
+  'Only the message author can edit this message',
+  'a seller cannot edit a colleague message through the three-argument RPC'
+);
+select throws_ok(
+  $$select public.edit_outbound_message(
+    '00000000-0000-4000-8000-000000098733',
+    'AI edit through three-argument RPC',
+    null
+  )$$,
+  '42501',
+  'Only the message author can edit this message',
+  'a seller cannot edit an AI message through the three-argument RPC'
 );
 select is(
   (
@@ -773,6 +853,15 @@ select throws_ok(
   '22023',
   'Unsupported reaction',
   'reaction RPC validates its emoji'
+);
+select throws_ok(
+  $$select public.react_to_message(
+    '00000000-0000-4000-8000-000000098795',
+    '👍'
+  )$$,
+  '42501',
+  'Conversation is not visible',
+  'a seller cannot react to a message in an invisible conversation'
 );
 select lives_ok(
   $$select public.react_to_message(
