@@ -181,10 +181,23 @@ describe('createUserAction', () => {
 
     const result = await createUserAction(null, formData);
 
-    expect(result?.fieldErrors?.role).toContain(
-      ptBR.settings.validation.invalidRole,
-    );
+    expect(result).toEqual({
+      error: ptBR.settings.users.profileNotFound,
+      fieldErrors: { role: [ptBR.settings.users.profileNotFound] },
+    });
     expect(adminCreateUser).not.toHaveBeenCalled();
+  });
+
+  it('maps an unknown role trigger error to a clean profile message', async () => {
+    adminCreateUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { code: '22023', message: 'Unknown role key' },
+    });
+
+    await expect(createUserAction(null, userForm())).resolves.toEqual({
+      error: ptBR.settings.users.profileNotFound,
+      fieldErrors: { role: [ptBR.settings.users.profileNotFound] },
+    });
   });
 });
 

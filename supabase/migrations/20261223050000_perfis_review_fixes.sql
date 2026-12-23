@@ -521,3 +521,40 @@ begin
   execute pg_catalog.replace(function_definition, old_section, new_section);
 end;
 $migration$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  requested_role text;
+begin
+  requested_role := coalesce(
+    new.raw_user_meta_data ->> 'role_key',
+    new.raw_app_meta_data ->> 'role',
+    'seller'
+  );
+
+  if not exists (
+    select 1
+    from public.roles
+    where key = requested_role
+  ) then
+    raise exception using
+      errcode = '22023',
+      message = 'Unknown role key';
+  end if;
+
+  insert into public.profiles (id, full_name, email, role_key)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    new.email,
+    requested_role
+  );
+
+  return new;
+end;
+$$;

@@ -260,10 +260,14 @@ export async function createUserAction(
     .eq('key', result.data.role)
     .maybeSingle();
 
-  if (roleError || !role) {
+  if (roleError) {
+    return { error: ptBR.settings.users.createError };
+  }
+
+  if (!role) {
     return {
-      error: ptBR.settings.users.createError,
-      fieldErrors: { role: [ptBR.settings.validation.invalidRole] },
+      error: ptBR.settings.users.profileNotFound,
+      fieldErrors: { role: [ptBR.settings.users.profileNotFound] },
     };
   }
 
@@ -290,6 +294,13 @@ export async function createUserAction(
           fieldErrors: {
             email: [ptBR.settings.users.duplicateEmail],
           },
+        };
+      }
+
+      if (/unknown role key/i.test(error.message)) {
+        return {
+          error: ptBR.settings.users.profileNotFound,
+          fieldErrors: { role: [ptBR.settings.users.profileNotFound] },
         };
       }
 

@@ -1193,6 +1193,7 @@ export const ptBR = {
       create: 'Criar usuário',
       creating: 'Criando...',
       createError: 'Não foi possível criar o usuário.',
+      profileNotFound: 'Perfil não encontrado.',
       duplicateEmail: 'Já existe um usuário com este e-mail.',
       roleError: 'Não foi possível alterar o perfil.',
       activeError: 'Não foi possível atualizar o status do usuário.',
