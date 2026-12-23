@@ -137,6 +137,7 @@ async function matchesSelectedFilters(
     .from('messages')
     .select('id')
     .eq('conversation_id', conversation.id)
+    .is('deleted_at', null)
     .ilike('body', `%${escapeLikePattern(query)}%`)
     .limit(1);
   if (error) throw error;

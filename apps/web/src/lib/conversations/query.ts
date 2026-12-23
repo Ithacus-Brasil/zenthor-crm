@@ -76,6 +76,9 @@ export type ConversationMessageRow = Pick<
   | 'type'
   | 'body'
   | 'caption'
+  | 'deleted_at'
+  | 'deleted_by_kind'
+  | 'deleted_by_user_id'
   | 'status'
   | 'error'
   | 'created_at'
@@ -95,8 +98,12 @@ export type ConversationMessageRow = Pick<
   | 'saved_file_id'
   | 'provider_message_id'
   | 'edited_at'
+  | 'sent_at'
+  | 'delivered_at'
+  | 'read_at'
 > & {
   sender: Pick<ProfileRow, 'id' | 'full_name'> | null;
+  deleted_by: Pick<ProfileRow, 'id' | 'full_name'> | null;
   source_media: Pick<
     Database['public']['Tables']['product_media']['Row'],
     'storage_path' | 'mime'
@@ -105,7 +112,39 @@ export type ConversationMessageRow = Pick<
     Database['public']['Tables']['saved_files']['Row'],
     'storage_path' | 'mime' | 'file_name'
   > | null;
+  reactions: ConversationMessageReaction[];
   quoted?: QuotedMessagePreview | null;
+};
+
+export type ConversationMessageReaction = Pick<
+  Database['public']['Tables']['message_reactions']['Row'],
+  'actor_kind' | 'reacted_by_user_id' | 'emoji'
+>;
+
+export type DeletedMessageOriginal = Pick<
+  Database['public']['Tables']['message_deleted_contents']['Row'],
+  | 'body'
+  | 'caption'
+  | 'transcript'
+  | 'location'
+  | 'media_path'
+  | 'source_media_id'
+  | 'saved_file_id'
+  | 'media_mime'
+  | 'media_file_name'
+  | 'media_size'
+  | 'media_duration_s'
+  | 'edited_body_history'
+> & {
+  media_signed_url: string | null;
+  source_media: Pick<
+    Database['public']['Tables']['product_media']['Row'],
+    'storage_path' | 'mime'
+  > | null;
+  saved_file: Pick<
+    Database['public']['Tables']['saved_files']['Row'],
+    'storage_path' | 'mime' | 'file_name'
+  > | null;
 };
 
 export type QuotedMessagePreview = Pick<
@@ -183,6 +222,9 @@ const messageFields = `
   type,
   body,
   caption,
+  deleted_at,
+  deleted_by_kind,
+  deleted_by_user_id,
   status,
   error,
   created_at,
@@ -201,7 +243,11 @@ const messageFields = `
   saved_file_id,
   provider_message_id,
   edited_at,
+  sent_at,
+  delivered_at,
+  read_at,
   sender:profiles!messages_sender_user_id_fkey(id,full_name),
+  deleted_by:profiles!messages_deleted_by_user_id_fkey(id,full_name),
   source_media:product_media!messages_source_media_id_fkey(storage_path,mime),
   saved_file:saved_files!messages_saved_file_id_fkey(storage_path,mime,file_name)
 `;
@@ -327,10 +373,11 @@ export async function fetchConversationMessages(
   if (error) throw error;
 
   const hasMore = data.length > pageSize;
-  const rows = await attachQuotedMessages(
+  const rowsWithQuotes = await attachQuotedMessages(
     supabase,
     data.slice(0, pageSize).reverse(),
   );
+  const rows = await attachMessageReactions(supabase, rowsWithQuotes);
   const oldest = rows[0];
 
   return {
@@ -459,7 +506,99 @@ export async function fetchConversationMessageById(
   if (error) throw error;
   if (!data) return null;
   const [row] = await attachQuotedMessages(supabase, [data]);
-  return row ?? data;
+  const [withReactions] = await attachMessageReactions(supabase, [row ?? data]);
+  return withReactions ?? row ?? data;
+}
+
+async function attachMessageReactions(
+  supabase: SupabaseClient<Database>,
+  rows: ConversationMessageRow[],
+): Promise<ConversationMessageRow[]> {
+  const messageIds = rows.map(({ id }) => id);
+  if (messageIds.length === 0) return rows;
+
+  const { data, error } = await supabase
+    .from('message_reactions')
+    .select('message_id, actor_kind, reacted_by_user_id, emoji')
+    .in('message_id', messageIds);
+  if (error) throw error;
+
+  const reactionsByMessage = new Map<string, ConversationMessageReaction[]>();
+  for (const reaction of data ?? []) {
+    const reactions = reactionsByMessage.get(reaction.message_id) ?? [];
+    reactions.push({
+      actor_kind: reaction.actor_kind,
+      reacted_by_user_id: reaction.reacted_by_user_id,
+      emoji: reaction.emoji,
+    });
+    reactionsByMessage.set(reaction.message_id, reactions);
+  }
+  return rows.map((row) => ({
+    ...row,
+    reactions: reactionsByMessage.get(row.id) ?? [],
+  }));
+}
+
+export async function fetchDeletedMessageOriginal(
+  supabase: SupabaseClient<Database>,
+  messageId: string,
+): Promise<DeletedMessageOriginal | null> {
+  const { data, error } = await supabase
+    .from('message_deleted_contents')
+    .select(
+      `*,
+      source_media:product_media!message_deleted_contents_source_media_id_fkey(storage_path,mime),
+      saved_file:saved_files!message_deleted_contents_saved_file_id_fkey(storage_path,mime,file_name)`,
+    )
+    .eq('message_id', messageId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+
+  let mediaSignedUrl: string | null = null;
+  const mediaPath =
+    data.media_path ??
+    data.source_media?.storage_path ??
+    data.saved_file?.storage_path;
+  if (mediaPath) {
+    const bucket = data.media_path
+      ? 'media'
+      : data.source_media
+        ? 'inventory'
+        : 'files';
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from(bucket)
+      .createSignedUrl(mediaPath, 3600);
+    if (signedError) throw signedError;
+    mediaSignedUrl = signedData?.signedUrl ?? null;
+  }
+
+  return { ...data, media_signed_url: mediaSignedUrl };
+}
+
+export async function searchVisibleConversationTargets(
+  supabase: SupabaseClient<Database>,
+  search: string,
+  excludeConversationId: string,
+): Promise<ConversationListRow[]> {
+  const query = search.trim();
+  const [sales, other] = await Promise.all([
+    fetchConversationPage(
+      supabase,
+      { f: 'all', inbox: 'sales', ...(query ? { q: query } : {}) },
+      null,
+      20,
+    ),
+    fetchConversationPage(
+      supabase,
+      { f: 'all', inbox: 'other', ...(query ? { q: query } : {}) },
+      null,
+      20,
+    ),
+  ]);
+  return [...sales.rows, ...other.rows].filter(
+    ({ id }) => id !== excludeConversationId,
+  );
 }
 
 const quotedMessageFields = 'id, direction, sender_kind, type, body, caption';

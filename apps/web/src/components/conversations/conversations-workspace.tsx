@@ -20,7 +20,9 @@ import {
   fetchConversationMessageById,
   fetchConversationMessages,
   fetchConversationPage,
+  fetchDeletedMessageOriginal,
   fetchUnreadConversationCount,
+  searchVisibleConversationTargets,
   signConversationMessageDownloadUrl,
   signConversationMessageMedia,
 } from '@/lib/conversations/query';
@@ -32,6 +34,7 @@ import {
 import type {
   ConversationMessageRow,
   ConversationListRow,
+  DeletedMessageOriginal,
 } from '@/lib/conversations/query';
 import type { Database } from '@zenthor/db';
 import type {
@@ -88,6 +91,8 @@ type ConversationsWorkspaceProps = {
   canClaim: boolean;
   canReassign: boolean;
   canManageWhatsApp: boolean;
+  canViewDeletedMessages: boolean;
+  canManageAllMessages: boolean;
   storeName: string | null;
   rows: ConversationListRow[];
   hasMoreRows: boolean;
@@ -395,6 +400,8 @@ export function ConversationsWorkspace({
   canClaim,
   canReassign,
   canManageWhatsApp,
+  canViewDeletedMessages,
+  canManageAllMessages,
   storeName,
   rows: initialRows,
   hasMoreRows: initialHasMoreRows,
@@ -806,6 +813,7 @@ export function ConversationsWorkspace({
               .from('messages')
               .select('id')
               .eq('conversation_id', conversationId)
+              .is('deleted_at', null)
               .ilike('body', `%${escapeLikePattern(query)}%`)
               .limit(1);
             if (error) throw error;
@@ -927,6 +935,43 @@ export function ConversationsWorkspace({
     };
   }, [markConversationRead, selectedId, supabase]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+
+    function syncReaction(payload: {
+      new: Record<string, unknown>;
+      old: Record<string, unknown>;
+    }) {
+      const messageId = payload.new.message_id ?? payload.old.message_id;
+      if (typeof messageId !== 'string') return;
+      void fetchConversationMessageById(supabase, messageId)
+        .then((message) => {
+          if (!message || message.conversation_id !== selectedId) return;
+          setMessages((current) =>
+            mergeRealtimeMessage(current, message as ConversationMessageView),
+          );
+        })
+        .catch(() => setMessageLoadError(true));
+    }
+
+    const channel = supabase
+      .channel(`conversation-reactions-${selectedId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'message_reactions',
+        },
+        syncReaction,
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [selectedId, supabase]);
+
   const loadMoreRows = useCallback(async () => {
     if (loadingRows || !hasMoreRows || !rowCursor) return;
 
@@ -1024,7 +1069,9 @@ export function ConversationsWorkspace({
 
   const editOutboundMessage = useCallback(
     async (message: ConversationMessageView, body: string) => {
+      const isText = message.type === 'text';
       const previousBody = message.body;
+      const previousCaption = message.caption;
       const previousEditedAt = message.edited_at;
       const previousError = message.error;
       setMessages((current) =>
@@ -1032,17 +1079,23 @@ export function ConversationsWorkspace({
           item.id === message.id
             ? {
                 ...item,
-                body,
+                ...(isText ? { body } : { caption: body }),
                 edited_at: new Date().toISOString(),
                 error: null,
               }
             : item,
         ),
       );
-      const { error } = await supabase.rpc('edit_outbound_message', {
-        p_message_id: message.id,
-        p_body: body,
-      });
+      const { error } = isText
+        ? await supabase.rpc('edit_outbound_message', {
+            p_message_id: message.id,
+            p_body: body,
+          })
+        : await supabase.rpc('edit_outbound_message', {
+            p_message_id: message.id,
+            p_body: null as unknown as string,
+            p_caption: body,
+          });
       if (error) {
         setMessages((current) =>
           current.map((item) =>
@@ -1050,6 +1103,7 @@ export function ConversationsWorkspace({
               ? {
                   ...item,
                   body: previousBody,
+                  caption: previousCaption,
                   edited_at: previousEditedAt,
                   error: previousError,
                 }
@@ -1071,6 +1125,76 @@ export function ConversationsWorkspace({
         );
       }
     },
+    [supabase],
+  );
+
+  const deleteMessageForEveryone = useCallback(
+    async (message: ConversationMessageView) => {
+      const { error } = await supabase.rpc('delete_message_for_everyone', {
+        p_message_id: message.id,
+      });
+      if (error) throw error;
+      const deletedMessage = await fetchConversationMessageById(
+        supabase,
+        message.id,
+      );
+      if (deletedMessage) {
+        setMessages((current) =>
+          mergeRealtimeMessage(
+            current,
+            deletedMessage as ConversationMessageView,
+          ),
+        );
+      }
+    },
+    [supabase],
+  );
+
+  const reactToMessage = useCallback(
+    async (message: ConversationMessageView, emoji: string) => {
+      const { error } = await supabase.rpc('react_to_message', {
+        p_message_id: message.id,
+        p_emoji: emoji,
+      });
+      if (error) throw error;
+      const updatedMessage = await fetchConversationMessageById(
+        supabase,
+        message.id,
+      );
+      if (updatedMessage) {
+        setMessages((current) =>
+          mergeRealtimeMessage(
+            current,
+            updatedMessage as ConversationMessageView,
+          ),
+        );
+      }
+    },
+    [supabase],
+  );
+
+  const forwardMessage = useCallback(
+    async (message: ConversationMessageView, targetConversationId: string) => {
+      const { error } = await supabase.rpc('forward_message', {
+        p_message_id: message.id,
+        p_conversation_id: targetConversationId,
+      });
+      if (error) throw error;
+    },
+    [supabase],
+  );
+
+  const searchForwardTargets = useCallback(
+    (search: string) =>
+      selectedId
+        ? searchVisibleConversationTargets(supabase, search, selectedId)
+        : Promise.resolve([]),
+    [selectedId, supabase],
+  );
+
+  const loadDeletedOriginal = useCallback(
+    (messageId: string): Promise<DeletedMessageOriginal | null> =>
+      fetchDeletedMessageOriginal(supabase, messageId),
     [supabase],
   );
 
@@ -1836,6 +1960,8 @@ export function ConversationsWorkspace({
           <ConversationThread
             currentUserName={currentUserName}
             currentUserId={currentUserId}
+            canViewDeletedMessages={canViewDeletedMessages}
+            canManageAllMessages={canManageAllMessages}
             conversation={activeConversation}
             quickReplyContext={{
               contactName: activeConversation.contact?.name ?? null,
@@ -1856,6 +1982,11 @@ export function ConversationsWorkspace({
             now={now}
             onDownloadDocument={downloadDocument}
             onEditMessage={editOutboundMessage}
+            onDeleteMessage={deleteMessageForEveryone}
+            onReactToMessage={reactToMessage}
+            onForwardMessage={forwardMessage}
+            onSearchForwardTargets={searchForwardTargets}
+            onLoadDeletedOriginal={loadDeletedOriginal}
             onLoadOlder={loadOlderMessages}
             onClearReply={clearReplyTarget}
             onReply={selectReplyTarget}

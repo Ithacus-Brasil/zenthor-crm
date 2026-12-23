@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type TouchEvent,
 } from 'react';
 import { formatPhoneBR } from '@zenthor/core';
 import {
@@ -17,9 +18,12 @@ import {
   ChevronDown,
   CircleAlert,
   Clock,
+  ClipboardCopy,
   FileText,
+  Forward,
   Image,
   ImageOff,
+  Info,
   MapPin,
   Mic,
   MoreVertical,
@@ -27,6 +31,7 @@ import {
   Play,
   Smile,
   Tag as TagIcon,
+  Trash2,
   Video,
   X,
 } from 'lucide-react';
@@ -42,7 +47,10 @@ import { transcribeAudioAction } from '@/app/(app)/conversas/transcribe-actions'
 import type { TranscribeAudioError } from '@/app/(app)/conversas/transcribe-actions';
 import { notify } from '@/lib/notify';
 import { formatMessageDay, formatMessageTime } from '@/lib/conversations/time';
-import { canEditMessage } from '@/lib/conversations/message-edit';
+import {
+  canDeleteMessage,
+  canEditMessage,
+} from '@/lib/conversations/message-edit';
 import {
   handoffReasonLabel,
   isDisqualifyingHandoffReason,
@@ -59,6 +67,7 @@ import {
 import type {
   ConversationListRow,
   ConversationMessageRow,
+  DeletedMessageOriginal,
 } from '@/lib/conversations/query';
 import type { ConversationPickerSendItem } from '@/lib/inventory/gallery';
 import {
@@ -119,6 +128,8 @@ export type ConversationMessageView = Pick<
 type ConversationThreadProps = {
   conversation: ConversationListRow;
   currentUserId: string;
+  canViewDeletedMessages: boolean;
+  canManageAllMessages: boolean;
   quickReplyContext: QuickReplyContext;
   messages: ConversationMessageView[];
   hasMoreMessages: boolean;
@@ -163,6 +174,19 @@ type ConversationThreadProps = {
     message: ConversationMessageView,
     body: string,
   ) => Promise<void>;
+  onDeleteMessage: (message: ConversationMessageView) => Promise<void>;
+  onReactToMessage: (
+    message: ConversationMessageView,
+    emoji: string,
+  ) => Promise<void>;
+  onForwardMessage: (
+    message: ConversationMessageView,
+    targetConversationId: string,
+  ) => Promise<void>;
+  onSearchForwardTargets: (search: string) => Promise<ConversationListRow[]>;
+  onLoadDeletedOriginal: (
+    messageId: string,
+  ) => Promise<DeletedMessageOriginal | null>;
   onSetAiPaused: (paused: boolean) => Promise<void>;
   onSetInbox: (inbox: ConversationListRow['inbox']) => Promise<void>;
 };
@@ -177,6 +201,23 @@ function originLabel(sourceType: string | null | undefined) {
   }
   return null;
 }
+
+function formatMessageInfoTime(value: string | null | undefined) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
+const reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 
 function messageKind(
   message: Pick<ConversationMessageView, 'type' | 'media_duration_s'>,
@@ -781,6 +822,8 @@ function ConversationMediaContent({
 export function ConversationThread({
   conversation,
   currentUserId,
+  canViewDeletedMessages,
+  canManageAllMessages,
   quickReplyContext,
   messages,
   hasMoreMessages,
@@ -798,6 +841,11 @@ export function ConversationThread({
   onRefreshMedia,
   onRetry,
   onEditMessage,
+  onDeleteMessage,
+  onReactToMessage,
+  onForwardMessage,
+  onSearchForwardTargets,
+  onLoadDeletedOriginal,
   onSetAiPaused,
   onSetInbox,
   replyTarget,
@@ -821,6 +869,26 @@ export function ConversationThread({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
+  const [deleteMessageId, setDeleteMessageId] = useState<string | null>(null);
+  const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
+  const [forwardMessageId, setForwardMessageId] = useState<string | null>(null);
+  const [forwardSearch, setForwardSearch] = useState('');
+  const [forwardTargets, setForwardTargets] = useState<ConversationListRow[]>(
+    [],
+  );
+  const [forwardTarget, setForwardTarget] =
+    useState<ConversationListRow | null>(null);
+  const [loadingForwardTargets, setLoadingForwardTargets] = useState(false);
+  const [deletedOriginal, setDeletedOriginal] =
+    useState<DeletedMessageOriginal | null>(null);
+  const [loadingDeletedOriginal, setLoadingDeletedOriginal] = useState(false);
+  const [originalRequested, setOriginalRequested] = useState(false);
+  const [touchStart, setTouchStart] = useState<{
+    id: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
@@ -835,9 +903,42 @@ export function ConversationThread({
   );
   const lightboxMessage =
     messages.find(({ id }) => id === lightboxMessageId) ?? null;
+  const infoMessage = messages.find(({ id }) => id === infoMessageId) ?? null;
+  const deleteMessage =
+    messages.find(({ id }) => id === deleteMessageId) ?? null;
+  const forwardMessageRecord =
+    messages.find(({ id }) => id === forwardMessageId) ?? null;
   const messagesById = useMemo(
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
+  );
+
+  useEffect(() => {
+    if (!forwardMessageId) return;
+    let active = true;
+    setLoadingForwardTargets(true);
+    void onSearchForwardTargets(forwardSearch)
+      .then((targets) => {
+        if (active) setForwardTargets(targets);
+      })
+      .catch(() => {
+        if (active) notify.error(ptBR.conversations.actionError);
+      })
+      .finally(() => {
+        if (active) setLoadingForwardTargets(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [forwardMessageId, forwardSearch, onSearchForwardTargets]);
+
+  useEffect(
+    () => () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    },
+    [],
   );
   const contact = conversation.contact;
   const disqualifiedReason =
@@ -947,10 +1048,23 @@ export function ConversationThread({
     );
   }
 
+  async function copyMessage(message: ConversationMessageView) {
+    const text = message.body ?? message.caption;
+    if (!text?.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      notify.success(ptBR.conversations.message.copied);
+    } catch {
+      notify.error(ptBR.conversations.actionError);
+    }
+  }
+
   function beginEdit(message: ConversationMessageView) {
     setMessageMenuId(null);
     setEditingMessageId(message.id);
-    setEditDraft(message.body ?? '');
+    setEditDraft(
+      message.type === 'text' ? (message.body ?? '') : (message.caption ?? ''),
+    );
   }
 
   function cancelEdit() {
@@ -961,7 +1075,9 @@ export function ConversationThread({
 
   async function saveEdit(message: ConversationMessageView) {
     const body = editDraft.trim();
-    if (!body || body === message.body || savingEdit) {
+    const previousValue =
+      message.type === 'text' ? message.body : message.caption;
+    if (!body || body === previousValue || savingEdit) {
       cancelEdit();
       return;
     }
@@ -974,6 +1090,43 @@ export function ConversationThread({
       setSavingEdit(false);
       showToast(ptBR.conversations.message.editError);
     }
+  }
+
+  function cancelLongPress() {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
+  function startLongPress(event: TouchEvent<HTMLElement>, messageId: string) {
+    if (event.touches.length !== 1) return;
+    cancelLongPress();
+    const touch = event.touches[0];
+    if (!touch) return;
+    setTouchStart({ id: messageId, x: touch.clientX, y: touch.clientY });
+    longPressTimerRef.current = window.setTimeout(() => {
+      setMessageMenuId(messageId);
+      longPressTimerRef.current = null;
+    }, 500);
+  }
+
+  function moveLongPress(event: TouchEvent<HTMLElement>) {
+    if (!touchStart || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (!touch) return;
+    if (
+      Math.abs(touch.clientX - touchStart.x) > 10 ||
+      Math.abs(touch.clientY - touchStart.y) > 10
+    ) {
+      cancelLongPress();
+      setTouchStart(null);
+    }
+  }
+
+  function endLongPress() {
+    cancelLongPress();
+    setTouchStart(null);
   }
 
   async function runHeaderAction(
@@ -1238,11 +1391,66 @@ export function ConversationThread({
               const kind = messageKind(message);
               const KindIcon = kind?.icon;
               const label = senderLabel(message, currentUserName);
-              const canEdit = canEditMessage(message, currentUserId, now);
-              const canReply = Boolean(
-                message.provider_message_id && !composerDisabled,
+              const deleted = Boolean(message.deleted_at);
+              const canEdit = canEditMessage(
+                message,
+                currentUserId,
+                now,
+                canManageAllMessages,
               );
-              const canShowMessageActions = canEdit || canReply;
+              const canDelete = canDeleteMessage(
+                message,
+                currentUserId,
+                now,
+                canManageAllMessages,
+              );
+              const canReply = Boolean(
+                message.provider_message_id && !composerDisabled && !deleted,
+              );
+              const canReact = Boolean(message.provider_message_id && !deleted);
+              const copyText = message.body ?? message.caption;
+              const canCopy = Boolean(copyText?.trim()) && !deleted;
+              const canForward =
+                !deleted &&
+                [
+                  'text',
+                  'image',
+                  'video',
+                  'audio',
+                  'document',
+                  'location',
+                ].includes(message.type) &&
+                (!['image', 'video', 'audio', 'document'].includes(
+                  message.type,
+                ) ||
+                  (message.media_status === 'ready' &&
+                    Boolean(message.media_path)));
+              const canShowMessageActions = true;
+              const storeReaction = (message.reactions ?? []).find(
+                ({ actor_kind }) => actor_kind === 'store',
+              );
+              const reactionCounts = new Map<
+                string,
+                { count: number; store: boolean }
+              >();
+              for (const reaction of message.reactions ?? []) {
+                const current = reactionCounts.get(reaction.emoji) ?? {
+                  count: 0,
+                  store: false,
+                };
+                reactionCounts.set(reaction.emoji, {
+                  count: current.count + 1,
+                  store: current.store || reaction.actor_kind === 'store',
+                });
+              }
+              const deletedLabel =
+                message.deleted_by_kind === 'user' &&
+                message.deleted_by?.full_name
+                  ? ptBR.conversations.message.deletedBy.replace(
+                      '{name}',
+                      message.deleted_by.full_name,
+                    )
+                  : ptBR.conversations.message.deleted;
               const hasMedia = [
                 'image',
                 'video',
@@ -1262,6 +1470,16 @@ export function ConversationThread({
                   >
                     <article
                       data-message-id={message.id}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMessageMenuId(message.id);
+                      }}
+                      onTouchCancel={endLongPress}
+                      onTouchEnd={endLongPress}
+                      onTouchMove={moveLongPress}
+                      onTouchStart={(event) =>
+                        startLongPress(event, message.id)
+                      }
                       className={`group relative max-w-message-outgoing transition-shadow ${
                         highlightedMessageId === message.id
                           ? 'ring-2 ring-marinho'
@@ -1272,15 +1490,16 @@ export function ConversationThread({
                           : `rounded-bubble px-3 py-2 text-marinho ${
                               outgoing ? 'bg-faixa' : 'bg-branco'
                             }`
-                      }`}
+                      } touch-pan-y select-none`}
                     >
-                      {label ? (
+                      {!deleted && label ? (
                         <p className="mb-1 text-size-caption font-semibold text-texto2">
                           {label}
                         </p>
                       ) : null}
-                      {message.quoted_message_id ||
-                      message.quoted_provider_message_id ? (
+                      {!deleted &&
+                      (message.quoted_message_id ||
+                        message.quoted_provider_message_id) ? (
                         <QuotedMessageBlock
                           contactName={name}
                           loadedQuoted={
@@ -1309,23 +1528,82 @@ export function ConversationThread({
                             className={`inline-flex size-8 items-center justify-center rounded-control text-texto2 hover:text-marinho ${
                               outgoing ? 'bg-faixa' : 'bg-branco'
                             }`}
-                            onClick={() =>
+                            onClick={() => {
+                              endLongPress();
                               setMessageMenuId((openId) =>
                                 openId === message.id ? null : message.id,
-                              )
-                            }
+                              );
+                            }}
                             type="button"
                           >
                             <ChevronDown aria-hidden="true" size={15} />
                           </button>
                           {messageMenuId === message.id ? (
                             <div
-                              className="absolute right-0 top-full z-20 min-w-28 rounded-control border border-fio bg-branco p-1 shadow-floating"
+                              className="message-action-menu absolute right-0 top-full z-20 w-72 max-w-viewport-dialog overflow-y-auto rounded-control border border-fio bg-branco p-1 shadow-floating"
                               role="menu"
                             >
+                              {!deleted && canReact ? (
+                                <>
+                                  <div
+                                    aria-label="Reações"
+                                    className="flex flex-wrap justify-center gap-compact p-1"
+                                    role="group"
+                                  >
+                                    {reactionEmojis.map((emoji) => (
+                                      <button
+                                        aria-label={`Reagir com ${emoji}`}
+                                        className="inline-flex size-10 items-center justify-center rounded-control text-size-body hover:bg-faixa focus-visible:outline-none focus-visible:shadow-focus"
+                                        key={emoji}
+                                        onClick={() => {
+                                          setMessageMenuId(null);
+                                          void onReactToMessage(
+                                            message,
+                                            storeReaction?.emoji === emoji
+                                              ? ''
+                                              : emoji,
+                                          ).catch(() =>
+                                            notify.error(
+                                              ptBR.conversations.actionError,
+                                            ),
+                                          );
+                                        }}
+                                        role="menuitem"
+                                        type="button"
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {storeReaction ? (
+                                    <button
+                                      className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                      onClick={() => {
+                                        setMessageMenuId(null);
+                                        void onReactToMessage(
+                                          message,
+                                          '',
+                                        ).catch(() =>
+                                          notify.error(
+                                            ptBR.conversations.actionError,
+                                          ),
+                                        );
+                                      }}
+                                      role="menuitem"
+                                      type="button"
+                                    >
+                                      <X aria-hidden="true" size={15} />
+                                      {
+                                        ptBR.conversations.message
+                                          .removeReaction
+                                      }
+                                    </button>
+                                  ) : null}
+                                </>
+                              ) : null}
                               {canReply ? (
                                 <button
-                                  className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
                                   onClick={() => {
                                     onReply?.({
                                       id: message.id,
@@ -1345,9 +1623,39 @@ export function ConversationThread({
                                   {ptBR.conversations.message.reply}
                                 </button>
                               ) : null}
+                              {canCopy ? (
+                                <button
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  onClick={() => {
+                                    setMessageMenuId(null);
+                                    void copyMessage(message);
+                                  }}
+                                  role="menuitem"
+                                  type="button"
+                                >
+                                  <ClipboardCopy aria-hidden="true" size={15} />
+                                  {ptBR.conversations.message.copy}
+                                </button>
+                              ) : null}
+                              {canForward ? (
+                                <button
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  onClick={() => {
+                                    setMessageMenuId(null);
+                                    setForwardSearch('');
+                                    setForwardTarget(null);
+                                    setForwardMessageId(message.id);
+                                  }}
+                                  role="menuitem"
+                                  type="button"
+                                >
+                                  <Forward aria-hidden="true" size={15} />
+                                  {ptBR.conversations.message.forward}
+                                </button>
+                              ) : null}
                               {canEdit ? (
                                 <button
-                                  className="block w-full rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
                                   onClick={() => beginEdit(message)}
                                   role="menuitem"
                                   type="button"
@@ -1355,16 +1663,55 @@ export function ConversationThread({
                                   {ptBR.conversations.message.edit}
                                 </button>
                               ) : null}
+                              {canDelete ? (
+                                <button
+                                  className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-alerta hover:bg-alerta-fundo"
+                                  onClick={() => {
+                                    setMessageMenuId(null);
+                                    setDeleteMessageId(message.id);
+                                  }}
+                                  role="menuitem"
+                                  type="button"
+                                >
+                                  <Trash2 aria-hidden="true" size={15} />
+                                  {ptBR.conversations.message.deleteForEveryone}
+                                </button>
+                              ) : null}
+                              <button
+                                className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-size-caption text-marinho hover:bg-faixa"
+                                onClick={() => {
+                                  setMessageMenuId(null);
+                                  setDeletedOriginal(null);
+                                  setOriginalRequested(false);
+                                  setInfoMessageId(message.id);
+                                }}
+                                role="menuitem"
+                                type="button"
+                              >
+                                <Info aria-hidden="true" size={15} />
+                                {ptBR.conversations.message.messageInfo}
+                              </button>
                             </div>
                           ) : null}
                         </div>
                       ) : null}
                       {editingMessageId === message.id ? (
                         <div className="min-w-56 space-y-2">
+                          {message.type !== 'text' && hasMedia ? (
+                            <ConversationMediaContent
+                              message={message}
+                              onDownloadDocument={onDownloadDocument}
+                              onOpenImage={(imageMessage) =>
+                                setLightboxMessageId(imageMessage.id)
+                              }
+                              onRefresh={onRefreshMedia}
+                            />
+                          ) : null}
                           <Textarea
                             aria-label={ptBR.conversations.message.edit}
                             autoFocus
                             className="min-h-16 resize-y bg-branco text-size-body"
+                            maxLength={message.type === 'text' ? 4096 : 1024}
                             onChange={(event) =>
                               setEditDraft(event.target.value)
                             }
@@ -1411,6 +1758,11 @@ export function ConversationThread({
                             </button>
                           </div>
                         </div>
+                      ) : deleted ? (
+                        <p className="flex items-center gap-1.5 text-size-caption italic text-texto2">
+                          <Trash2 aria-hidden="true" size={14} />
+                          {deletedLabel}
+                        </p>
                       ) : message.localFile ? (
                         <div className="min-w-48">
                           <p className="max-w-64 truncate text-size-label">
@@ -1464,7 +1816,8 @@ export function ConversationThread({
                           {message.body}
                         </p>
                       )}
-                      {(message.type === 'image' ||
+                      {!deleted &&
+                      (message.type === 'image' ||
                         message.type === 'video' ||
                         message.type === 'document') &&
                       message.caption ? (
@@ -1491,6 +1844,37 @@ export function ConversationThread({
                           />
                         ) : null}
                       </div>
+                      {!deleted && reactionCounts.size > 0 ? (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {Array.from(reactionCounts.entries()).map(
+                            ([emoji, reaction]) => (
+                              <button
+                                aria-label={`${emoji} ${reaction.count}`}
+                                className={`inline-flex min-h-8 items-center gap-1 rounded-full border border-fio bg-branco px-2 text-size-caption ${
+                                  reaction.store
+                                    ? 'text-marinho'
+                                    : 'text-texto2'
+                                }`}
+                                key={emoji}
+                                onClick={() =>
+                                  void onReactToMessage(
+                                    message,
+                                    reaction.store ? '' : emoji,
+                                  ).catch(() =>
+                                    notify.error(
+                                      ptBR.conversations.actionError,
+                                    ),
+                                  )
+                                }
+                                type="button"
+                              >
+                                <span>{emoji}</span>
+                                <span>{reaction.count}</span>
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      ) : null}
                       {message.error === 'edit_failed' ? (
                         <p className="mt-1 text-right text-size-caption text-alerta">
                           {ptBR.conversations.message.editFailed}
@@ -1545,6 +1929,320 @@ export function ConversationThread({
             >
               {ptBR.conversations.message.download}
             </a>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteMessageId(null);
+          }
+        }}
+        open={Boolean(deleteMessage)}
+      >
+        {deleteMessage ? (
+          <DialogContent>
+            <DialogTitle>
+              {ptBR.conversations.message.deleteConfirmation}
+            </DialogTitle>
+            <p className="text-size-label text-texto2">
+              {deleteMessage.body ?? deleteMessage.caption ?? ''}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                className="min-h-10 rounded-control px-3 text-size-caption text-texto2 hover:bg-fundo"
+                onClick={() => setDeleteMessageId(null)}
+                type="button"
+              >
+                {ptBR.conversations.message.cancel}
+              </button>
+              <button
+                className="inline-flex min-h-10 items-center gap-2 rounded-control bg-alerta px-3 text-size-caption font-medium text-branco hover:bg-alerta-hover"
+                onClick={() => {
+                  void onDeleteMessage(deleteMessage)
+                    .then(() => {
+                      setDeleteMessageId(null);
+                      notify.success(ptBR.conversations.message.deleteSuccess);
+                    })
+                    .catch(() => notify.error(ptBR.conversations.actionError));
+                }}
+                type="button"
+              >
+                <Trash2 aria-hidden="true" size={15} />
+                {ptBR.conversations.message.deleteConfirm}
+              </button>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setForwardMessageId(null);
+            setForwardTarget(null);
+          }
+        }}
+        open={Boolean(forwardMessageRecord)}
+      >
+        {forwardMessageRecord ? (
+          <DialogContent>
+            <DialogTitle>{ptBR.conversations.message.forwardTitle}</DialogTitle>
+            <input
+              aria-label={ptBR.conversations.message.forwardSearch}
+              className="min-h-10 w-full rounded-control border border-fio bg-branco px-3 text-size-label text-marinho focus-visible:outline-none focus-visible:shadow-focus"
+              onChange={(event) => {
+                setForwardTarget(null);
+                setForwardSearch(event.target.value);
+              }}
+              placeholder={ptBR.conversations.message.forwardSearch}
+              value={forwardSearch}
+            />
+            <div className="max-h-select-content overflow-y-auto">
+              {loadingForwardTargets ? (
+                <p className="px-2 py-3 text-size-caption text-texto2">
+                  Carregando conversas…
+                </p>
+              ) : forwardTargets.length === 0 ? (
+                <p className="px-2 py-3 text-size-caption text-texto2">
+                  Nenhuma conversa encontrada.
+                </p>
+              ) : (
+                forwardTargets.map((target) => {
+                  const targetName =
+                    target.contact?.name ??
+                    target.contact?.phone_e164 ??
+                    'Contato';
+                  return (
+                    <button
+                      aria-pressed={forwardTarget?.id === target.id}
+                      className={`flex min-h-10 w-full items-center rounded-control px-3 text-left text-size-label ${
+                        forwardTarget?.id === target.id
+                          ? 'bg-faixa text-marinho'
+                          : 'text-texto2 hover:bg-fundo'
+                      }`}
+                      key={target.id}
+                      onClick={() => setForwardTarget(target)}
+                      type="button"
+                    >
+                      {targetName}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                className="min-h-10 rounded-control px-3 text-size-caption text-texto2 hover:bg-fundo"
+                onClick={() => setForwardMessageId(null)}
+                type="button"
+              >
+                {ptBR.conversations.message.cancel}
+              </button>
+              {forwardTarget ? (
+                <button
+                  className="min-h-10 rounded-control bg-marinho px-3 text-size-caption font-medium text-branco hover:bg-marinho-hover"
+                  onClick={() => {
+                    void onForwardMessage(
+                      forwardMessageRecord,
+                      forwardTarget.id,
+                    )
+                      .then(() => {
+                        setForwardMessageId(null);
+                        setForwardTarget(null);
+                        notify.success(ptBR.conversations.message.forwarded);
+                      })
+                      .catch(() =>
+                        notify.error(ptBR.conversations.actionError),
+                      );
+                  }}
+                  type="button"
+                >
+                  {ptBR.conversations.message.forwardConfirm}
+                </button>
+              ) : null}
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setInfoMessageId(null);
+            setDeletedOriginal(null);
+            setOriginalRequested(false);
+          }
+        }}
+        open={Boolean(infoMessage)}
+      >
+        {infoMessage ? (
+          <DialogContent>
+            <DialogTitle>{ptBR.conversations.message.messageInfo}</DialogTitle>
+            <dl className="space-y-2 text-size-label">
+              {infoMessage.direction === 'out' ? (
+                <>
+                  <div>
+                    <dt className="font-medium text-marinho">
+                      {ptBR.conversations.message.sentAt}
+                    </dt>
+                    <dd className="text-texto2">
+                      {formatMessageInfoTime(infoMessage.sent_at)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium text-marinho">
+                      {ptBR.conversations.message.deliveredAt}
+                    </dt>
+                    <dd className="text-texto2">
+                      {formatMessageInfoTime(infoMessage.delivered_at)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-medium text-marinho">
+                      {ptBR.conversations.message.readAt}
+                    </dt>
+                    <dd className="text-texto2">
+                      {formatMessageInfoTime(infoMessage.read_at)}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <dt className="font-medium text-marinho">
+                    {ptBR.conversations.message.receivedAt}
+                  </dt>
+                  <dd className="text-texto2">
+                    {formatMessageInfoTime(
+                      infoMessage.wa_timestamp ?? infoMessage.created_at,
+                    )}
+                  </dd>
+                </div>
+              )}
+              {infoMessage.edited_at ? (
+                <div>
+                  <dt className="font-medium text-marinho">
+                    {ptBR.conversations.message.editedAt}
+                  </dt>
+                  <dd className="text-texto2">
+                    {formatMessageInfoTime(infoMessage.edited_at)}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {canViewDeletedMessages && infoMessage.deleted_at ? (
+              <div className="space-y-3 border-t border-fio pt-3">
+                <button
+                  className="min-h-10 rounded-control px-3 text-size-caption font-medium text-marinho hover:bg-fundo"
+                  disabled={loadingDeletedOriginal}
+                  onClick={() => {
+                    if (deletedOriginal) {
+                      setDeletedOriginal(null);
+                      setOriginalRequested(false);
+                      return;
+                    }
+                    setOriginalRequested(true);
+                    setLoadingDeletedOriginal(true);
+                    void onLoadDeletedOriginal(infoMessage.id)
+                      .then(setDeletedOriginal)
+                      .catch(() => notify.error(ptBR.conversations.actionError))
+                      .finally(() => setLoadingDeletedOriginal(false));
+                  }}
+                  type="button"
+                >
+                  {loadingDeletedOriginal
+                    ? 'Carregando…'
+                    : ptBR.conversations.message.viewOriginal}
+                </button>
+                {originalRequested &&
+                !loadingDeletedOriginal &&
+                !deletedOriginal ? (
+                  <p className="text-size-caption text-texto2">
+                    {ptBR.conversations.message.originalContentUnavailable}
+                  </p>
+                ) : null}
+                {deletedOriginal ? (
+                  <div className="max-h-select-content space-y-2 overflow-y-auto text-size-caption text-texto2">
+                    {deletedOriginal.body ? (
+                      <p className="whitespace-pre-wrap">
+                        {deletedOriginal.body}
+                      </p>
+                    ) : null}
+                    {deletedOriginal.caption ? (
+                      <p className="whitespace-pre-wrap">
+                        {deletedOriginal.caption}
+                      </p>
+                    ) : null}
+                    {deletedOriginal.transcript ? (
+                      <p className="whitespace-pre-wrap">
+                        {deletedOriginal.transcript}
+                      </p>
+                    ) : null}
+                    {deletedOriginal.location ? (
+                      <p>{JSON.stringify(deletedOriginal.location)}</p>
+                    ) : null}
+                    {deletedOriginal.media_path ||
+                    deletedOriginal.source_media ||
+                    deletedOriginal.saved_file ? (
+                      <div>
+                        <p>
+                          {deletedOriginal.media_file_name ??
+                            deletedOriginal.saved_file?.file_name ??
+                            (
+                              deletedOriginal.media_path ??
+                              deletedOriginal.source_media?.storage_path ??
+                              deletedOriginal.saved_file?.storage_path
+                            )
+                              ?.split('/')
+                              .at(-1)}
+                          {(deletedOriginal.media_mime ??
+                          deletedOriginal.source_media?.mime ??
+                          deletedOriginal.saved_file?.mime)
+                            ? ` · ${
+                                deletedOriginal.media_mime ??
+                                deletedOriginal.source_media?.mime ??
+                                deletedOriginal.saved_file?.mime
+                              }`
+                            : ''}
+                          {deletedOriginal.media_size !== null
+                            ? ` · ${formatMediaSize(deletedOriginal.media_size)}`
+                            : ''}
+                          {deletedOriginal.media_duration_s !== null
+                            ? ` · ${formatMediaDuration(deletedOriginal.media_duration_s)}`
+                            : ''}
+                        </p>
+                        {deletedOriginal.media_signed_url ? (
+                          <a
+                            className="font-medium text-marinho underline"
+                            href={deletedOriginal.media_signed_url}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            {ptBR.conversations.message.openOriginalMedia}
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {Array.isArray(deletedOriginal.edited_body_history) &&
+                    deletedOriginal.edited_body_history.length > 0 ? (
+                      <details>
+                        <summary className="cursor-pointer font-medium text-marinho">
+                          {ptBR.conversations.message.editHistory}
+                        </summary>
+                        <pre className="mt-1 whitespace-pre-wrap">
+                          {JSON.stringify(
+                            deletedOriginal.edited_body_history,
+                            null,
+                            2,
+                          )}
+                        </pre>
+                      </details>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </DialogContent>
         ) : null}
       </Dialog>
