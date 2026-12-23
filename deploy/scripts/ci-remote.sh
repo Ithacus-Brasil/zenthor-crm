@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs on the GitHub Actions runner: ships a release to the VPS and runs
 # deploy.sh, or runs rollback.sh there. Remote work holds a VPS-wide lock so
-# deploys and rollbacks never overlap. An SSH connection failure (exit 255) is
-# retried once after 90 seconds; a rollback whose session dropped mid-run is not.
+# deploys and rollbacks never overlap. All SSH calls share one multiplexed
+# connection. If the VPS never answered (nothing ran there) the script exits 75
+# so the workflow can retry on a fresh runner with another IP. A deploy whose
+# session dropped after connecting is retried once after 90 seconds; a rollback
+# is not.
 #
 # rollback <env> <sha>: roll back only if <sha> is the environment's latest
 # deploy attempt; exits 3 when <sha> never started (nothing to undo).
@@ -48,8 +51,17 @@ mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
 printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
 chmod 600 "$HOME/.ssh/known_hosts"
+remote="deploy@$VPS_HOST"
+retry_delay="${SSH_RETRY_DELAY:-15}"
+reconnect_pause="${SSH_RECONNECT_PAUSE:-90}"
+control_dir="$(mktemp -d)"
 eval "$(ssh-agent -s)" >/dev/null
-trap 'ssh-agent -k >/dev/null' EXIT
+cleanup() {
+  ssh -o "ControlPath=$control_dir/%C" -O exit "$remote" >/dev/null 2>&1 || true
+  ssh-agent -k >/dev/null
+  rm -rf -- "$control_dir"
+}
+trap cleanup EXIT
 printf '%s\n' "$VPS_SSH_KEY" | ssh-add - >/dev/null
 
 ssh_args=(
@@ -59,17 +71,21 @@ ssh_args=(
   -o ConnectTimeout=20
   -o ServerAliveInterval=15
   -o ServerAliveCountMax=4
+  -o ControlMaster=auto
+  -o "ControlPath=$control_dir/%C"
+  -o ControlPersist=600
 )
-remote="deploy@$VPS_HOST"
+connected=false
 
 wait_for_ssh() {
   local attempt
   for attempt in 1 2 3 4 5; do
     if ssh "${ssh_args[@]}" "$remote" true; then
+      connected=true
       return 0
     fi
     echo "SSH attempt $attempt/5 failed; retrying"
-    sleep 15
+    sleep "$retry_delay"
   done
   echo "::warning::Could not reach the VPS over SSH after 5 attempts."
   return 255
@@ -138,11 +154,16 @@ run_action() {
 
 status=0
 run_action || status=$?
-if [[ "$status" -eq 255 ]]; then
-  echo "::warning::SSH connection failed; retrying $action once in 90 seconds."
-  sleep 90
+if [[ "$status" -eq 255 && "$connected" == true && "$action" == deploy ]]; then
+  echo "::warning::SSH connection dropped; retrying the deploy once in ${reconnect_pause} seconds."
+  sleep "$reconnect_pause"
   status=0
   run_action || status=$?
+fi
+
+if [[ "$status" -ne 0 && "$connected" == false ]]; then
+  echo "::warning::The VPS never answered SSH from this runner; nothing ran on the VPS."
+  exit 75
 fi
 
 if [[ "$action" == rollback && "$status" -eq 3 ]]; then

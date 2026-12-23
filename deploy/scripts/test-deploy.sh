@@ -754,6 +754,37 @@ test_ci_remote_rollback_skips_candidate_that_never_started() {
   pass 'remote rollback skips a candidate that never started on production'
 }
 
+test_ci_remote_unreachable_exits_75() {
+  local output
+  local status
+  new_case ci-remote-unreachable
+  export SSH_ARGS_LOG="$case_dir/ssh-args.log"
+  export SSH_STDIN_LOG="$case_dir/ssh-stdin.log"
+
+  if output="$(
+    HOME="$case_dir/home" \
+      SSH_FAKE_UNREACHABLE=1 \
+      SSH_RETRY_DELAY=0 \
+      SSH_RECONNECT_PAUSE=0 \
+      VPS_HOST=example.invalid \
+      VPS_SSH_KEY=test-only-not-a-key \
+      VPS_KNOWN_HOSTS='example.invalid ssh-ed25519 AAAA' \
+      "$ci_remote_script" deploy staging "$(repeat_sha e)" 2>&1
+  )"; then
+    fail 'deploy unexpectedly succeeded with the VPS unreachable'
+  else
+    status=$?
+  fi
+
+  [[ "$status" -eq 75 ]] || fail "unreachable deploy did not exit 75 (exit $status): $output"
+  [[ "$(grep -c ' true$' "$SSH_ARGS_LOG")" -eq 5 ]] \
+    || fail 'unreachable deploy did not probe exactly five times'
+  [[ ! -e "$SSH_STDIN_LOG" ]] || fail 'unreachable deploy sent a remote command'
+  grep -Fq 'ControlMaster=auto' "$SSH_ARGS_LOG" \
+    || fail 'ssh calls do not share a multiplexed connection'
+  pass 'unreachable VPS exits 75 without running anything remotely'
+}
+
 test_ci_remote_rollback_runs_for_started_candidate() {
   local current_sha
   local candidate_sha
@@ -831,7 +862,11 @@ cat > "$test_root/bin/ssh" <<'SSH'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$SSH_ARGS_LOG"
-if [[ "${@: -1}" == true ]]; then
+if [[ -n "${SSH_FAKE_UNREACHABLE:-}" ]]; then
+  echo 'ssh: connect to host example.invalid port 22: Connection timed out' >&2
+  exit 255
+fi
+if [[ " $* " == *' -O '* || "${@: -1}" == true ]]; then
   exit 0
 fi
 cat > "$SSH_STDIN_LOG"
@@ -864,5 +899,6 @@ test_ci_health_check
 test_ci_remote_argument_validation
 test_ci_remote_rollback_skips_candidate_that_never_started
 test_ci_remote_rollback_runs_for_started_candidate
+test_ci_remote_unreachable_exits_75
 
 printf 'All %s deploy tests passed.\n' "$passed"

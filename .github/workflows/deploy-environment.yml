@@ -115,84 +115,48 @@ jobs:
     permissions:
       contents: read
       packages: read
-    env:
-      DEPLOY_ENV: ${{ inputs.environment }}
-      DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+    outputs:
+      unreachable: ${{ steps.vps.outputs.unreachable }}
     steps:
-      - name: Skip if main moved on
-        id: latest
-        if: inputs.skip_if_main_moved
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [[ "$latest" != "$DEPLOY_SHA" ]]; then
-            echo "::notice title=Production skipped::main is now at $latest; that commit's own run deploys it."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       # Runner scripts come from the workflow's revision; the release from the candidate.
       - uses: actions/checkout@v4
-        if: steps.latest.outputs.skip != 'true'
         with:
           ref: ${{ github.sha }}
 
-      - uses: actions/checkout@v4
-        if: steps.latest.outputs.skip != 'true'
+      - id: vps
+        uses: ./.github/actions/vps-deploy
         with:
-          ref: ${{ needs.build.outputs.sha }}
-          path: release
+          environment: ${{ inputs.environment }}
+          sha: ${{ needs.build.outputs.sha }}
+          skip-if-main-moved: ${{ inputs.skip_if_main_moved }}
+          fresh-runner-retry: 'true'
+          vps-host: ${{ secrets.VPS_HOST }}
+          vps-ssh-key: ${{ secrets.VPS_SSH_KEY }}
+          vps-known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Copy release and deploy over SSH
-        id: deploy
-        if: steps.latest.outputs.skip != 'true'
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_ACTOR: ${{ github.actor }}
-          RELEASE_SOURCE: release
-        shell: bash
-        run: deploy/scripts/ci-remote.sh deploy "$DEPLOY_ENV" "$DEPLOY_SHA"
+  # Some runner IPs are dropped before they reach the VPS; a new runner
+  # usually gets another IP. Runs only when nothing ran on the VPS.
+  deploy-retry:
+    needs: [build, deploy]
+    if: needs.deploy.outputs.unreachable == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
-      - name: Health check
-        id: health
-        if: steps.latest.outputs.skip != 'true'
-        shell: bash
-        run: |
-          case "$DEPLOY_ENV" in
-            staging) url=https://staging.crm.zenthorev.com.br/api/health ;;
-            production) url=https://crm.zenthorev.com.br/api/health ;;
-            *) echo "Unsupported deploy environment." >&2; exit 2 ;;
-          esac
-          deploy/scripts/ci-health-check.sh "$url" 120
-
-      - name: Roll back production
-        if: >-
-          failure() && inputs.environment == 'production'
-          && (steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure')
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        shell: bash
-        run: |
-          status=0
-          deploy/scripts/ci-remote.sh rollback production "$DEPLOY_SHA" || status=$?
-          if [[ "$status" -eq 3 ]]; then
-            echo "::notice::Production was not changed; nothing to roll back."
-            echo "::error title=Production deploy failed::$DEPLOY_SHA failed before deploy.sh started; production is unchanged."
-            exit 1
-          fi
-          if [[ "$status" -ne 0 ]]; then
-            echo "::error title=Production rollback failed::$DEPLOY_SHA failed and the rollback failed too (exit $status). Check the VPS now."
-            exit 1
-          fi
-          deploy/scripts/ci-health-check.sh https://crm.zenthorev.com.br/api/health 120 \
-            || echo "::error::Production health check still fails after the rollback."
-          echo "::error title=Production rolled back::$DEPLOY_SHA failed to deploy or failed its health check; production was rolled back to the previous release."
-          exit 1
+      - uses: ./.github/actions/vps-deploy
+        with:
+          environment: ${{ inputs.environment }}
+          sha: ${{ needs.build.outputs.sha }}
+          skip-if-main-moved: ${{ inputs.skip_if_main_moved }}
+          vps-host: ${{ secrets.VPS_HOST }}
+          vps-ssh-key: ${{ secrets.VPS_SSH_KEY }}
+          vps-known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}

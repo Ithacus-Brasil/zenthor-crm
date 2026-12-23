@@ -29,6 +29,8 @@ The `00-` prefix is required because sshd uses the first matching value and `50-
 
 UFW defaults to denying incoming traffic and allows only `22/tcp`, `80/tcp`, and `443/tcp`. Unattended upgrades use `/etc/apt/apt.conf.d/20auto-upgrades`; fail2ban's `sshd` jail bans an address for one hour after five retries.
 
+Some source IPs (seen from GitHub-hosted runners and Devin VMs) time out on every port, including 443, while other clients reach the VPS. For a Devin VM IP checked on 2026-12-20, neither UFW nor fail2ban had blocked it, so the drop most likely happens upstream of the VPS (Hostinger network or hPanel firewall). The deploy workflow therefore retries a deploy whose SSH never connected on a fresh runner.
+
 Docker CE 29 and the Compose v5 plugin are installed from the official Docker apt repository. `/etc/docker/daemon.json` configures `json-file` logs at 10 MB per file with five files and enables `live-restore`. The application directory is `/opt/zenthor`, owned by `deploy`.
 
 Docker-published ports bypass UFW. Only Caddy publishes `80/tcp`, `443/tcp`, and `443/udp`; web and worker containers have no published ports and use the application network.
