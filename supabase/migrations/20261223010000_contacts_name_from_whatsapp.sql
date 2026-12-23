@@ -29,6 +29,17 @@ update public.contacts as contact
 set name_from_whatsapp = true
 where contact.name is not null
   and contact.assignee_kind <> 'user'::public.assignee_kind
+  and exists (
+    select 1
+    from public.conversations as conversation
+    join public.messages as message
+      on message.conversation_id = conversation.id
+    where conversation.contact_id = contact.id
+      and message.direction = 'in'::public.message_direction
+      and message.created_at between
+          contact.created_at - interval '1 minute'
+          and contact.created_at + interval '1 minute'
+  )
   and not exists (
     select 1
     from public.conversations as conversation

@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(6);
 
 insert into public.channels (id, provider, label)
 values (
@@ -53,6 +53,62 @@ select is(
   ),
   false,
   'a new contact without a push name is not profile-named'
+);
+
+insert into public.contacts (name, wa_jid)
+values ('Manual Backfill Contact', '5511991111003@s.whatsapp.net');
+
+update public.contacts
+set name_from_whatsapp = false
+where wa_jid = '5511991111001@s.whatsapp.net';
+
+update public.contacts as contact
+set name_from_whatsapp = true
+where contact.name is not null
+  and contact.assignee_kind <> 'user'::public.assignee_kind
+  and exists (
+    select 1
+    from public.conversations as conversation
+    join public.messages as message
+      on message.conversation_id = conversation.id
+    where conversation.contact_id = contact.id
+      and message.direction = 'in'::public.message_direction
+      and message.created_at between
+          contact.created_at - interval '1 minute'
+          and contact.created_at + interval '1 minute'
+  )
+  and not exists (
+    select 1
+    from public.conversations as conversation
+    join public.messages as message
+      on message.conversation_id = conversation.id
+    where conversation.contact_id = contact.id
+      and message.direction = 'in'::public.message_direction
+      and message.body is not null
+      and pg_catalog.strpos(
+        pg_catalog.lower(message.body),
+        pg_catalog.lower(contact.name)
+      ) > 0
+  );
+
+select is(
+  (
+    select name_from_whatsapp
+    from public.contacts
+    where wa_jid = '5511991111003@s.whatsapp.net'
+  ),
+  false,
+  'a manually created contact without an inbound near creation is not backfilled'
+);
+
+select is(
+  (
+    select name_from_whatsapp
+    from public.contacts
+    where wa_jid = '5511991111001@s.whatsapp.net'
+  ),
+  true,
+  'a contact created near an inbound is included in the backfill'
 );
 
 select set_config('app.actor_kind', 'system', true);
