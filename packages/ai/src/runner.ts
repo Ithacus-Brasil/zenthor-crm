@@ -900,7 +900,10 @@ export async function runAgentTurn({
           agentVersion === 'v2' &&
           ((turnStartState?.lineupShown ?? false) ||
             lineupSentThisTurn(recordedToolCalls)),
-        lineupRequested: agentVersion === 'v2' && lineupRequestedThisTurn,
+        lineupRequested:
+          agentVersion === 'v2' &&
+          lineupRequestedThisTurn &&
+          !lineupSentThisTurn(recordedToolCalls),
       },
     );
     recordedToolCalls.push({
@@ -973,7 +976,10 @@ export async function runAgentTurn({
               agentVersion === 'v2' &&
               ((turnStartState?.lineupShown ?? false) ||
                 lineupSentThisTurn(recordedToolCalls)),
-            lineupRequested: agentVersion === 'v2' && lineupRequestedThisTurn,
+            lineupRequested:
+              agentVersion === 'v2' &&
+              lineupRequestedThisTurn &&
+              !lineupSentThisTurn(recordedToolCalls),
           },
         );
         recordedToolCalls.push({

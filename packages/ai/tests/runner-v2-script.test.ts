@@ -582,6 +582,37 @@ describe('v2 approved script', () => {
     );
   });
 
+  it('blocks a second lineup call in the same requested turn', async () => {
+    const contact = makeContact({ name: 'Ana' });
+    const env = makeEnvironment([PRODUCT], contact);
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [
+        toolCall('send_lineup', {}, 'call-lineup-1'),
+        toolCall('send_lineup', {}, 'call-lineup-2'),
+      ]),
+      v2Response(['Qual você prefere?']),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env,
+      history: [
+        inbound('Oi'),
+        outboundAi(welcome()),
+        outboundAi('Qual o seu nome?'),
+        inbound('Ana, me manda as fotos'),
+      ],
+    });
+
+    const result = await run;
+    const lineupCalls = result.toolCalls.filter(
+      ({ name }) => name === 'send_lineup',
+    );
+
+    expect(env.recordLineup).toHaveBeenCalledTimes(1);
+    expect(lineupCalls).toHaveLength(2);
+    expect(lineupCalls[1]?.result).toEqual({ error: 'already_shown' });
+  });
+
   it('answers the other-city turn once after a prior no-photo lineup', async () => {
     const contact = makeContact({
       name: 'ATHOS',
