@@ -523,6 +523,8 @@ export const ptBR = {
       cancel: 'Cancelar',
       addFiles: 'Adicionar arquivo',
       sendAudio: 'Enviar áudio',
+      slideToCancel: 'Deslize para cancelar',
+      holdToRecord: 'Segure para gravar e solte para enviar.',
       permissionForMicrophone:
         'Permita o acesso ao microfone para gravar áudio.',
       recordingUnavailable: 'Não foi possível iniciar a gravação de áudio.',
