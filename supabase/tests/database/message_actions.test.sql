@@ -1262,6 +1262,17 @@ select set_config(
   true
 );
 set local role authenticated;
+select ok(
+  not has_table_privilege('authenticated', 'public.messages', 'INSERT'),
+  'authenticated sellers cannot insert messages directly'
+);
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role service_role;
 select throws_ok(
   $$insert into public.messages (
     id,
@@ -1289,8 +1300,15 @@ select throws_ok(
   )$$,
   '42501',
   'Deleted message media cannot be reused',
-  'a seller cannot re-reference deleted message media'
+  'the message trigger rejects deleted media references for a seller identity'
 );
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
 select is(
   (
     select count(*)::integer
