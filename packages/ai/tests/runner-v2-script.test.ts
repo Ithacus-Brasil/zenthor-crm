@@ -1172,6 +1172,31 @@ describe('v2 approved script', () => {
     expect(result.messages).toEqual(['Qual você prefere?']);
   });
 
+  it('restores the preference prompt for a count sentence without a question mark', async () => {
+    const contact = makeContact({ name: 'Carlos' });
+    const provider = new ScriptedLlmProvider([
+      chatResult(null, [toolCall('send_lineup', {})]),
+      v2Response([
+        'Trabalhamos atualmente com 3 modelos, me fala qual desses modelos você mais gosta.',
+      ]),
+    ]);
+    const { run } = turn(provider, {
+      contact,
+      env: makeEnvironment(MODEL_INVENTORY, contact),
+      history: greetedHistory('Consegue me mandar um catálogo com os valores?'),
+    });
+
+    const result = await run;
+
+    expect(result.toolCalls).toContainEqual(
+      expect.objectContaining({
+        name: 'send_lineup',
+        result: expect.objectContaining({ sent: 3, intro: true }),
+      }),
+    );
+    expect(result.messages).toEqual(['Qual você prefere?']);
+  });
+
   it('does not duplicate an existing model preference after the count sentence', async () => {
     const contact = makeContact({ name: 'Carlos' });
     const provider = new ScriptedLlmProvider([

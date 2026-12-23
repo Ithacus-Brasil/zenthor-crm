@@ -1893,7 +1893,8 @@ export async function runAgentTurn({
         }
         changed = true;
         if (
-          sentence.includes('?') &&
+          (sentence.includes('?') ||
+            modelPreferenceMessagePattern.test(sentence.trim())) &&
           handoff === null &&
           !hasOtherModelPreferenceSentence
         ) {
