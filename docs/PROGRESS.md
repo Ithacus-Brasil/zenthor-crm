@@ -165,3 +165,5 @@ Automatic messages can use ordered product and saved-file images; M5 queues them
 AI v2 follows the owner-approved script `roteiro-ia-zenthor.md`: welcome plus name first, then name, model, city and a silent qualified handoff with the usage question; price with a known model hands off right away; lineups, chosen-model photos and visit replies are driven in code; products gain "Custo aproximado por carga (R$)" (seeded R$ 2).
 
 The app shell now plays a seller-scoped Web Audio chime for recent moves into Qualificado, deduped by contact and stage-entry time.
+
+Testar a IA now counts product-wide photos for a color, like the live worker, so code-driven lineups show 'Vitrine enviada (simulado)'.

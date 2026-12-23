@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { photoCountKey } from '@zenthor/ai';
+import { executeToolCall, photoCountKey } from '@zenthor/ai';
 import { createSimulationEnvironment } from './simulation-env';
 import {
   makeAgentConfig,
@@ -52,6 +52,30 @@ describe('createSimulationEnvironment', () => {
     ]);
   });
 
+  it('uses product-wide photos when sending a selected variant', async () => {
+    const simulation = environment({
+      photoCounts: new Map([[photoCountKey(PRODUCT_ID, null), 1]]),
+    });
+
+    await expect(
+      simulation.sendProductPhotos({
+        productId: PRODUCT_ID,
+        variantId: VARIANT_RED_ID,
+        max: 1,
+        caption: null,
+      }),
+    ).resolves.toEqual({ sent: 1 });
+    expect(simulation.events).toEqual([
+      {
+        kind: 'photos',
+        label: 'Zenthor ZTX',
+        color: 'Vermelha',
+        caption: null,
+        sent: 1,
+      },
+    ]);
+  });
+
   it('returns no_photos when the selected variant has no media', async () => {
     const simulation = environment();
 
@@ -98,6 +122,41 @@ describe('createSimulationEnvironment', () => {
     const simulation = environment();
     simulation.recordLineup(2);
     expect(simulation.events).toEqual([{ kind: 'lineup', sent: 2 }]);
+  });
+
+  it('records a lineup using product-wide photos for in-stock variants', async () => {
+    const firstProduct = makeInventory()[0]!;
+    const secondProductId = '00000000-0000-4000-8000-000000000004';
+    const secondVariantId = '00000000-0000-4000-8000-000000000005';
+    const secondProduct = {
+      ...firstProduct,
+      productId: secondProductId,
+      label: 'Zenthor ZWS',
+      colors: [{ variantId: secondVariantId, color: 'Preta', quantity: 1 }],
+    };
+    const products = [firstProduct, secondProduct];
+    const simulation = environment({
+      inventory: products,
+      products,
+      photoCounts: new Map([
+        [photoCountKey(PRODUCT_ID, null), 1],
+        [photoCountKey(secondProductId, null), 1],
+      ]),
+    });
+
+    const execution = await executeToolCall(
+      { id: 'lineup', name: 'send_lineup', arguments: '{}' },
+      simulation,
+      makeAgentConfig(),
+      products,
+      makeContact(),
+    );
+
+    expect(execution.result).toEqual({
+      sent: 2,
+      models: ['Zenthor ZTX', 'Zenthor ZWS'],
+    });
+    expect(simulation.events).toContainEqual({ kind: 'lineup', sent: 2 });
   });
 
   it('updates only changed contact slots and rejects unknown products', async () => {
