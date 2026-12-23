@@ -74,7 +74,7 @@ describe('AI settings actions', () => {
       handoff_on_visit_scheduled: false,
       workshop_user_id: null,
       handoff_alert_minutes: 10,
-      handoff_notes: 'Passar para a equipe.',
+      handoff_notes: 'Ação para amanhã é simples.',
     };
 
     await expect(updateAiSettingsAction('handoff', settings)).resolves.toEqual({
@@ -98,6 +98,20 @@ describe('AI settings actions', () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
   });
 
+  it('saves accented payment settings', async () => {
+    const settings = {
+      payment_condition: 'Ação para amanhã é simples.',
+      max_installments: null,
+      can_state_prices: false,
+    };
+
+    await expect(updateAiSettingsAction('payment', settings)).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(mocks.update).toHaveBeenCalledWith(settings);
+  });
+
   it('saves the global switch immediately', async () => {
     await expect(setAiEnabledAction(false)).resolves.toEqual({ ok: true });
 
@@ -117,6 +131,23 @@ describe('AI settings actions', () => {
       ]),
     ).resolves.toEqual({ error: ptBR.aiSettings.pages.faqs.emptyAnswer });
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves accented FAQ text through the RPC', async () => {
+    const faqs = [
+      {
+        id: null,
+        question: 'Ação para amanhã é fácil?',
+        answer: 'Ação amanhã é simples.',
+        enabled: true,
+      },
+    ];
+
+    await expect(saveAiFaqsAction(faqs)).resolves.toEqual({ ok: true });
+
+    expect(mocks.rpc).toHaveBeenCalledWith('save_ai_faqs', {
+      p_faqs: faqs,
+    });
   });
 
   it.each(['seller', 'manager'])(
@@ -160,7 +191,7 @@ describe('AI settings actions', () => {
     const notes = [
       {
         product_id: '11111111-1111-4111-8111-111111111111',
-        notes: 'Autonomia ampliada',
+        notes: 'Ação para amanhã é simples.',
       },
       {
         product_id: '22222222-2222-4222-8222-222222222222',

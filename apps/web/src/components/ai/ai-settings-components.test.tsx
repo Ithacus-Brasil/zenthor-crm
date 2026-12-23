@@ -193,6 +193,33 @@ describe('AI handoff settings', () => {
     expect(mocks.setRoundRobinPool).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('saves accented handoff notes', async () => {
+    render(
+      <AiHandoffForm
+        profiles={[]}
+        workshopProfiles={[]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+    const notes = 'Ação para amanhã é simples.';
+
+    fireEvent.change(document.getElementById('ai-handoff-notes')!, {
+      target: { value: notes },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salvar alterações' }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(mocks.updateAiSettings).toHaveBeenCalledWith(
+      'handoff',
+      expect.objectContaining({ handoff_notes: notes }),
+    );
+  });
 });
 
 describe('AI FAQ settings', () => {
@@ -227,5 +254,39 @@ describe('AI FAQ settings', () => {
     expect(toggle.parentElement?.getAttribute('title')).toBe(
       'Escreva a resposta para ligar',
     );
+  });
+
+  it('saves accented FAQ questions and answers', async () => {
+    render(
+      <AiFaqsForm
+        faqs={[faq()]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+    const question = 'Ação para amanhã é fácil?';
+    const answer = 'Ação amanhã é simples.';
+
+    fireEvent.change(document.getElementById('ai-faq-question-0')!, {
+      target: { value: question },
+    });
+    fireEvent.change(document.getElementById('ai-faq-answer-0')!, {
+      target: { value: answer },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Salvar alterações' }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(mocks.saveAiFaqs).toHaveBeenCalledWith([
+      {
+        id: faq().id,
+        question,
+        answer,
+        enabled: false,
+      },
+    ]);
   });
 });

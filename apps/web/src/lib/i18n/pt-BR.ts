@@ -984,7 +984,7 @@ export const ptBR = {
       duplicateShortcut: 'Já existe uma resposta com esse atalho',
       deleteError: 'Não foi possível excluir a resposta rápida.',
       invalidShortcut:
-        'Use de 1 a 32 letras minúsculas, números, hífen ou sublinhado.',
+        'Use de 1 a 32 letras minúsculas (acentos e ç valem), números, hífen ou sublinhado.',
       titleRequired: 'Informe o título.',
       titleTooLong: 'O título deve ter no máximo 80 caracteres.',
       bodyRequired: 'Informe a mensagem.',
@@ -1009,7 +1009,8 @@ export const ptBR = {
       insertModel: 'Modelo',
       insertStoreName: 'Loja',
       unknownVariable: 'Variável desconhecida: {variable}',
-      shortcutHint: 'Use letras, números, hífen ou sublinhado.',
+      shortcutHint:
+        'Use letras minúsculas (acentos e ç valem), números, hífen ou sublinhado.',
       moveUp: 'Mover {shortcut} para cima',
       moveDown: 'Mover {shortcut} para baixo',
     },

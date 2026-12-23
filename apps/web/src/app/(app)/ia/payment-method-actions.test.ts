@@ -96,11 +96,11 @@ describe('payment method actions', () => {
     await expect(
       updatePaymentMethodLabelAction({
         key: 'pix',
-        label: 'Pagamento instantâneo',
+        label: 'Ação para amanhã é simples.',
       }),
     ).resolves.toEqual({ ok: true });
     expect(mocks.query.update).toHaveBeenCalledWith({
-      label: 'Pagamento instantâneo',
+      label: 'Ação para amanhã é simples.',
     });
     expect(mocks.query.eq).toHaveBeenCalledWith('key', 'pix');
 
