@@ -170,3 +170,4 @@ Testar a IA now counts product-wide photos for a color, like the live worker, so
 
 AI replies are superseded when a newer inbound arrives during generation; superseded turns retain tool calls for conversation state, and a lineup counts as shown even with zero photos.
 WhatsApp profile names are display-only for AI qualification; only customer-provided or seller-edited names satisfy the name slot.
+Quick-reply shortcuts allow lowercase Portuguese accents and ç, with accent-insensitive lookup.

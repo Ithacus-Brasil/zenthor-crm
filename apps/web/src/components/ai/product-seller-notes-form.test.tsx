@@ -78,7 +78,7 @@ describe('ProductSellerNotesForm', () => {
     ) as HTMLTextAreaElement;
     expect(firstTextarea.maxLength).toBe(1500);
     fireEvent.change(firstTextarea, {
-      target: { value: 'Motor robusto para subidas.' },
+      target: { value: 'Ação rápida e elétrica.' },
     });
     expect(saveButton.disabled).toBe(false);
 
@@ -90,7 +90,7 @@ describe('ProductSellerNotesForm', () => {
     expect(mocks.saveProductSellerNotes).toHaveBeenCalledWith([
       {
         product_id: '11111111-1111-4111-8111-111111111111',
-        notes: 'Motor robusto para subidas.',
+        notes: 'Ação rápida e elétrica.',
       },
     ]);
     expect(mocks.notifySuccess).toHaveBeenCalledWith(

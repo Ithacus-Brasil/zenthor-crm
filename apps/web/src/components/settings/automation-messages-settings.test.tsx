@@ -187,7 +187,7 @@ describe('AutomationMessagesSettings', () => {
       vi.advanceTimersByTime(500);
     });
     fireEvent.change(m5Template!, {
-      target: { value: 'Bom dia, {name}! Sua visita é às {time}.' },
+      target: { value: 'Bom dia, {name}! Sua ação para amanhã é às {time}.' },
     });
     expect(mocks.updateMessage).not.toHaveBeenCalled();
 
@@ -196,7 +196,7 @@ describe('AutomationMessagesSettings', () => {
     expect(mocks.updateMessage).toHaveBeenCalledOnce();
     expect(
       (mocks.updateMessage.mock.calls[0]?.[0] as FormData).get('template'),
-    ).toBe('Bom dia, {name}! Sua visita é às {time}.');
+    ).toBe('Bom dia, {name}! Sua ação para amanhã é às {time}.');
     const formData = mocks.updateMessage.mock.calls[0]?.[0] as FormData;
     expect(formData.get('code')).toBe('M5');
     expect(formData.get('at')).toBe('08:00');

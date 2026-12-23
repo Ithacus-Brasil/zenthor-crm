@@ -532,7 +532,46 @@ describe('MessageComposer', () => {
     );
     const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, {
-      target: { selectionStart: 4, value: '/pre' },
+      target: { selectionStart: 5, value: '/preç' },
+    });
+
+    await screen.findByRole('option', { name: /\/preco/ });
+    fireEvent.keyDown(textarea, {
+      code: 'Enter',
+      key: 'Enter',
+      keyCode: 13,
+    });
+
+    await waitFor(() =>
+      expect((textarea as HTMLTextAreaElement).value).toBe(
+        'Olá, Mariana! Temos ZTX.',
+      ),
+    );
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('selects a quick reply with Enter for a decomposed accent token', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const decomposedSlashToken = '/pre\u0063\u0327o';
+    render(
+      <MessageComposer
+        conversationId="conversation-1"
+        disabled={false}
+        onSend={onSend}
+        onSendMedia={noopSendMedia}
+        quickReplyContext={{
+          contactName: 'Mariana da Silva',
+          model: 'ZTX',
+          storeName: 'Zenthor EV',
+        }}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, {
+      target: {
+        selectionStart: decomposedSlashToken.length,
+        value: decomposedSlashToken,
+      },
     });
 
     await screen.findByRole('option', { name: /\/preco/ });
