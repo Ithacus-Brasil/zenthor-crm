@@ -328,7 +328,12 @@ export function AiHandoffForm({
           value={values.handoff_notes}
         />
       </AiSection>
-      <AiPageFooter text={updatedLabel} />
+      <AiPageFooter
+        dirty={dirty}
+        onSave={save}
+        saving={pending}
+        text={updatedLabel}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Toggle } from '@/components/ui/toggle';
+import { UnsavedChangesGuard } from '@/components/app/unsaved-changes-guard';
 import { ptBR } from '@/lib/i18n/pt-BR';
 import { notify } from '@/lib/notify';
 
@@ -71,6 +72,7 @@ export function AiPageHeader({
 
   return (
     <>
+      {onSave ? <UnsavedChangesGuard dirty={dirty} /> : null}
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-page-title">{title}</h1>
@@ -149,6 +151,47 @@ export function AiPageHeader({
   );
 }
 
-export function AiPageFooter({ text }: { text: string }) {
-  return <p className="text-size-caption text-texto2">{text}</p>;
+type AiPageFooterProps = {
+  text: string;
+  dirty?: boolean;
+  onSave?: () => void;
+  saving?: boolean;
+};
+
+/**
+ * Last-change line, plus a save bar that follows the scroll while there are
+ * unsaved changes: the header button is out of sight once a long page (FAQs,
+ * product notes) is scrolled, and edits were being lost.
+ */
+export function AiPageFooter({
+  text,
+  dirty = false,
+  onSave,
+  saving = false,
+}: AiPageFooterProps) {
+  return (
+    <>
+      <p className="text-size-caption text-texto2">{text}</p>
+      {onSave && dirty ? (
+        <div
+          className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-card border border-fio bg-branco py-2.5 pl-4 pr-2.5 shadow-floating max-md:bottom-20"
+          data-slot="ai-save-bar"
+        >
+          <p className="min-w-0 text-size-label font-medium text-marinho">
+            {ptBR.aiSettings.common.unsavedChanges}
+          </p>
+          <Button
+            className="shrink-0"
+            disabled={saving}
+            onClick={onSave}
+            type="button"
+          >
+            {saving
+              ? ptBR.aiSettings.common.saving
+              : ptBR.aiSettings.common.saveShort}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
 }

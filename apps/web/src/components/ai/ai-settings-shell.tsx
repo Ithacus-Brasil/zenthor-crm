@@ -41,7 +41,12 @@ export function AiSettingsShell({
         title={title}
       />
       {children}
-      <AiPageFooter text={updatedLabel} />
+      <AiPageFooter
+        dirty={dirty}
+        onSave={onSave}
+        saving={saving}
+        text={updatedLabel}
+      />
     </div>
   );
 }
