@@ -540,6 +540,7 @@ export const ptBR = {
       edited: 'Editada',
       editFailed: 'Edição não enviada ao WhatsApp',
       editError: 'Não foi possível editar a mensagem.',
+      revokeFailed: 'Não foi possível apagar a mensagem no WhatsApp.',
       messageActions: 'Ações da mensagem',
       reply: 'Responder',
       copy: 'Copiar',
