@@ -13,6 +13,14 @@ const archivo = Archivo({
 export const metadata: Metadata = {
   title: 'Zenthor CRM',
   description: 'CRM da Zenthor EV',
+  // The tab and home-screen icons come from app/favicon.ico, app/icon.svg
+  // and app/apple-icon.png. These lines name the iPhone shortcut and let it
+  // open full screen, like an installed app.
+  appleWebApp: {
+    capable: true,
+    title: 'Zenthor CRM',
+    statusBarStyle: 'default',
+  },
 };
 
 // resizes-content: on Android Chrome the keyboard shrinks the page, so the
