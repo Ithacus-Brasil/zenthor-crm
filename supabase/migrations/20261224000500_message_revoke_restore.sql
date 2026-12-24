@@ -120,7 +120,8 @@ begin
   from public.conversations as conversation
   join public.contacts as contact
     on contact.id = conversation.contact_id
-  where conversation.id = message_record.conversation_id;
+  where conversation.id = message_record.conversation_id
+  for share of contact;
 
   if not found or contact_is_anonymized then
     return false;
