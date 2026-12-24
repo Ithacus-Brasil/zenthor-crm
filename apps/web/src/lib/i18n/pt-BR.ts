@@ -1354,6 +1354,8 @@ export const ptBR = {
     },
     common: {
       save: 'Salvar alterações',
+      saveShort: 'Salvar',
+      unsavedChanges: 'Você tem alterações não salvas.',
       saving: 'Salvando…',
       cancel: 'Cancelar',
       add: 'Adicionar',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import { saveAiFaqsAction } from '@/app/(app)/ia/actions';
@@ -47,6 +47,8 @@ export function AiFaqsForm({
   const [savedRows, setSavedRows] = useState<AiFaqFormRow[]>(initialRows);
   const [rows, setRows] = useState<AiFaqFormRow[]>(initialRows);
   const [pending, startTransition] = useTransition();
+  // Rows whose "Ativar resposta" switch the user flipped by hand this visit.
+  const toggledRef = useRef(new Set<string>());
   const dirty = JSON.stringify(savedRows) !== JSON.stringify(rows);
 
   function save() {
@@ -121,7 +123,10 @@ export function AiFaqsForm({
                   aria-label={`${copy.toggle}: ${faq.question}`}
                   checked={faq.enabled}
                   disabled={answerEmpty}
-                  onCheckedChange={(enabled) => updateRow(index, { enabled })}
+                  onCheckedChange={(enabled) => {
+                    toggledRef.current.add(faq.key);
+                    updateRow(index, { enabled });
+                  }}
                 />
               </label>
               <Button
@@ -142,14 +147,22 @@ export function AiFaqsForm({
               <Textarea
                 id={`ai-faq-answer-${index}`}
                 maxLength={1000}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const answer = event.target.value;
+                  const empty = answer.trim() === '';
+                  // "Escreva a resposta para ligar": the first answer turns
+                  // the question on, unless its switch was set by hand.
+                  const turnOn =
+                    !empty &&
+                    answerEmpty &&
+                    !faq.enabled &&
+                    !toggledRef.current.has(faq.key);
                   updateRow(index, {
-                    answer: event.target.value,
-                    ...(event.target.value.trim() === ''
-                      ? { enabled: false }
-                      : {}),
-                  })
-                }
+                    answer,
+                    ...(empty ? { enabled: false } : {}),
+                    ...(turnOn ? { enabled: true } : {}),
+                  });
+                }}
                 value={faq.answer}
               />
               {answerEmpty ? (
@@ -179,7 +192,12 @@ export function AiFaqsForm({
       >
         {copy.add}
       </Button>
-      <AiPageFooter text={updatedLabel} />
+      <AiPageFooter
+        dirty={dirty}
+        onSave={save}
+        saving={pending}
+        text={updatedLabel}
+      />
     </div>
   );
 }

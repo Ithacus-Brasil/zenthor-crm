@@ -285,8 +285,34 @@ describe('AI FAQ settings', () => {
         id: faq().id,
         question,
         answer,
-        enabled: false,
+        // Writing the first answer turns the question on.
+        enabled: true,
       },
     ]);
+  });
+
+  it('keeps a hand-set switch and shows a save bar while there are changes', () => {
+    render(
+      <AiFaqsForm
+        faqs={[faq()]}
+        settings={settings}
+        updatedLabel="Última alteração: Ana, hoje às 08:20"
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
+
+    fireEvent.change(document.getElementById('ai-faq-answer-0')!, {
+      target: { value: 'Sim.' },
+    });
+    const toggle = screen.getByRole('switch', { name: /Ativar resposta/ });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    fireEvent.change(document.getElementById('ai-faq-answer-0')!, {
+      target: { value: 'Sim, temos.' },
+    });
+
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Você tem alterações não salvas.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeTruthy();
   });
 });
