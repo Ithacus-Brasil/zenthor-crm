@@ -3630,6 +3630,10 @@ export type Database = {
         };
         Returns: string;
       };
+      restore_message_after_failed_revoke: {
+        Args: { p_message_id: string };
+        Returns: boolean;
+      };
       retry_outbound_message: {
         Args: { p_message_id: string };
         Returns: undefined;
