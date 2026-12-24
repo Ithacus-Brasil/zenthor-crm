@@ -74,16 +74,13 @@ export const handleMessageRevoke: JobHandler = async (
     if (job.attempts >= job.max_attempts) {
       try {
         await pool.query(
-          `update public.messages
-           set error = 'delete_failed'
-           where id = $1
-             and deleted_at is not null`,
+          `select public.restore_message_after_failed_revoke($1)`,
           [messageId],
         );
-      } catch (updateError) {
+      } catch (restoreError) {
         logger.error(
-          { err: updateError, messageId },
-          'Unable to mark exhausted message revoke as failed',
+          { err: restoreError, messageId },
+          'Unable to restore message after exhausted revoke',
         );
       }
     }

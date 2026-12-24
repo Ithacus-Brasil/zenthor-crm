@@ -48,7 +48,7 @@ const messageRow = {
 };
 
 describe('message action job handlers', () => {
-  it('revokes the provider message and marks exhausted failures', async () => {
+  it('revokes the provider message and restores exhausted failures', async () => {
     const query = vi
       .fn()
       .mockResolvedValueOnce({ rows: [messageRow] })
@@ -70,8 +70,29 @@ describe('message action job handlers', () => {
     );
     expect(query).toHaveBeenNthCalledWith(
       2,
-      expect.stringContaining("set error = 'delete_failed'"),
+      expect.stringContaining(
+        'select public.restore_message_after_failed_revoke($1)',
+      ),
       [messageId],
+    );
+  });
+
+  it('does not restore a revoke before the final attempt', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [messageRow] });
+    const provider = {
+      deleteMessage: vi.fn().mockRejectedValue(new Error('revoke failed')),
+    };
+
+    await expect(
+      handleMessageRevoke(
+        actionJob('message.revoke', {}, 2, 3),
+        context(query, provider as unknown as ChannelProvider),
+      ),
+    ).rejects.toThrow('revoke failed');
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]?.[0]).not.toContain(
+      'restore_message_after_failed_revoke',
     );
   });
 
