@@ -12,7 +12,26 @@ export type EditableConversationMessage = {
   body?: string | null;
   caption?: string | null;
   deleted_at?: string | null;
+  deleted_by_user_id?: string | null;
 };
+
+export function wasRevokeRestoredForUser(
+  previous:
+    | Pick<EditableConversationMessage, 'deleted_at' | 'deleted_by_user_id'>
+    | null
+    | undefined,
+  next:
+    | Pick<EditableConversationMessage, 'deleted_at' | 'deleted_by_user_id'>
+    | null
+    | undefined,
+  userId: string,
+) {
+  return Boolean(
+    previous?.deleted_at &&
+    previous.deleted_by_user_id === userId &&
+    next?.deleted_at === null,
+  );
+}
 
 export function canEditMessage(
   message: EditableConversationMessage,

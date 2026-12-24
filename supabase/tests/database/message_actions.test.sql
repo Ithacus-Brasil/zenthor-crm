@@ -1862,5 +1862,518 @@ select is(
   'the second forward creates a live copy in the original conversation'
 );
 
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+insert into public.contacts (
+  id,
+  name,
+  wa_jid,
+  phone_e164,
+  assignee_kind,
+  assignee_user_id,
+  stage_id
+)
+values (
+  '00000000-0000-4000-8000-000000098716',
+  'Restore Fixture Contact',
+  '5511990987166@s.whatsapp.net',
+  '+5511990987166',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  (
+    select stage.id
+    from public.pipeline_stages as stage
+    where stage.system_kind = 'new_lead'
+  )
+);
+
+insert into public.conversations (id, channel_id, contact_id)
+values (
+  '00000000-0000-4000-8000-000000098726',
+  '00000000-0000-4000-8000-000000098701',
+  '00000000-0000-4000-8000-000000098716'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  body,
+  caption,
+  transcript,
+  location,
+  media_path,
+  media_mime,
+  media_file_name,
+  media_size,
+  media_duration_s,
+  edited_body_history,
+  media_status,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098800',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'image',
+  'Restore body',
+  'Restore caption',
+  'Restore transcript',
+  '{"lat":-16.6869,"lng":-49.2648,"name":"Store","address":"Main Street"}',
+  '00000000-0000-4000-8000-000000098721/failed-revoke.jpg',
+  'image/jpeg',
+  'failed-revoke.jpg',
+  123,
+  4.5,
+  '[{"body":"Earlier body"}]'::jsonb,
+  'ready',
+  'sent',
+  'msg-restore-after-failed-revoke',
+  pg_catalog.now() + interval '1 hour'
+),
+(
+  '00000000-0000-4000-8000-000000098801',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'text',
+  'Not deleted',
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  '[]'::jsonb,
+  'none',
+  'sent',
+  'msg-not-deleted',
+  pg_catalog.now()
+),
+(
+  '00000000-0000-4000-8000-000000098802',
+  '00000000-0000-4000-8000-000000098721',
+  'in',
+  'contact',
+  null,
+  'text',
+  'Contact-deleted message',
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  '[]'::jsonb,
+  'none',
+  'received',
+  'msg-contact-deleted',
+  pg_catalog.now()
+),
+(
+  '00000000-0000-4000-8000-000000098803',
+  '00000000-0000-4000-8000-000000098726',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'text',
+  'Anonymized conversation message',
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  '[]'::jsonb,
+  'none',
+  'sent',
+  'msg-anonymized-contact',
+  pg_catalog.now()
+),
+(
+  '00000000-0000-4000-8000-000000098804',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'text',
+  'Missing deleted content',
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  '[]'::jsonb,
+  'none',
+  'sent',
+  'msg-missing-deleted-content',
+  pg_catalog.now()
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  source_media_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098806',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'image',
+  '00000000-0000-4000-8000-000000098762',
+  'sent',
+  'msg-restore-source-media',
+  pg_catalog.now() - interval '10 minutes'
+);
+
+insert into public.messages (
+  id,
+  conversation_id,
+  direction,
+  sender_kind,
+  sender_user_id,
+  type,
+  caption,
+  saved_file_id,
+  status,
+  provider_message_id,
+  created_at
+)
+values (
+  '00000000-0000-4000-8000-000000098807',
+  '00000000-0000-4000-8000-000000098721',
+  'out',
+  'user',
+  '00000000-0000-4000-8000-000000098701',
+  'document',
+  'Saved file caption',
+  '00000000-0000-4000-8000-000000098763',
+  'sent',
+  'msg-restore-saved-file',
+  pg_catalog.now() - interval '10 minutes'
+);
+
+insert into storage.objects (bucket_id, name, owner_id, owner, metadata)
+values (
+  'media',
+  '00000000-0000-4000-8000-000000098721/failed-revoke.jpg',
+  '00000000-0000-4000-8000-000000098701',
+  '00000000-0000-4000-8000-000000098701',
+  '{}'
+);
+
+insert into public.message_reactions (
+  message_id,
+  actor_kind,
+  emoji,
+  reacted_by_user_id
+)
+values (
+  '00000000-0000-4000-8000-000000098800',
+  'store',
+  '👍',
+  '00000000-0000-4000-8000-000000098701'
+);
+
+select public.move_message_to_deleted(
+  '00000000-0000-4000-8000-000000098802',
+  'contact',
+  null
+);
+select public.move_message_to_deleted(
+  '00000000-0000-4000-8000-000000098803',
+  'user',
+  '00000000-0000-4000-8000-000000098701'
+);
+select public.move_message_to_deleted(
+  '00000000-0000-4000-8000-000000098804',
+  'user',
+  '00000000-0000-4000-8000-000000098701'
+);
+select public.move_message_to_deleted(
+  '00000000-0000-4000-8000-000000098806',
+  'user',
+  '00000000-0000-4000-8000-000000098701'
+);
+select public.move_message_to_deleted(
+  '00000000-0000-4000-8000-000000098807',
+  'user',
+  '00000000-0000-4000-8000-000000098701'
+);
+delete from public.message_deleted_contents
+where message_id = '00000000-0000-4000-8000-000000098804';
+
+select set_config(
+  'app.anonymizing_contact',
+  '00000000-0000-4000-8000-000000098716',
+  true
+);
+update public.contacts
+set anonymized_at = pg_catalog.now()
+where id = '00000000-0000-4000-8000-000000098716';
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select public.delete_message_for_everyone(
+  '00000000-0000-4000-8000-000000098800'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+update public.messages
+set error = 'delete_failed'
+where id = '00000000-0000-4000-8000-000000098800';
+update public.messages
+set
+  body = 'Unauthorized body',
+  caption = 'Unauthorized caption',
+  transcript = 'Unauthorized transcript',
+  location = '{"lat":0,"lng":0}'::jsonb,
+  media_path = 'unauthorized/path.jpg',
+  status = 'delivered'
+where id = '00000000-0000-4000-8000-000000098800';
+
+select is(
+  (
+    select message.body is null
+      and message.caption is null
+      and message.transcript is null
+      and message.location is null
+      and message.media_path is null
+      and message.status = 'delivered'
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098800'
+  ),
+  true,
+  'deleted-message content stays blocked outside the restore function'
+);
+
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098800'
+  ),
+  true,
+  'a user-deleted message with retained content can be restored'
+);
+select is(
+  (
+    select pg_catalog.jsonb_build_object(
+      'body', message.body,
+      'caption', message.caption,
+      'transcript', message.transcript,
+      'location', message.location,
+      'media_path', message.media_path,
+      'media_mime', message.media_mime,
+      'media_file_name', message.media_file_name,
+      'media_size', message.media_size,
+      'media_duration_s', message.media_duration_s,
+      'edited_body_history', message.edited_body_history,
+      'deleted_at', message.deleted_at,
+      'deleted_by_kind', message.deleted_by_kind,
+      'deleted_by_user_id', message.deleted_by_user_id,
+      'error', message.error
+    )
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098800'
+  ),
+  pg_catalog.jsonb_build_object(
+    'body', 'Restore body',
+    'caption', 'Restore caption',
+    'transcript', 'Restore transcript',
+    'location',
+    '{"lat":-16.6869,"lng":-49.2648,"name":"Store","address":"Main Street"}'::jsonb,
+    'media_path',
+    '00000000-0000-4000-8000-000000098721/failed-revoke.jpg',
+    'media_mime', 'image/jpeg',
+    'media_file_name', 'failed-revoke.jpg',
+    'media_size', 123,
+    'media_duration_s', 4.5,
+    'edited_body_history', '[{"body":"Earlier body"}]'::jsonb,
+    'deleted_at', null,
+    'deleted_by_kind', null,
+    'deleted_by_user_id', null,
+    'error', null
+  ),
+  'restoration returns the retained message content and clears deletion state'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_deleted_contents as deleted
+    where deleted.message_id = '00000000-0000-4000-8000-000000098800'
+  ),
+  0,
+  'restoration removes the retained-content side row'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.jobs as job
+    where job.type = 'media.purge'
+      and job.payload -> 'paths'
+        @> '["00000000-0000-4000-8000-000000098721/failed-revoke.jpg"]'::jsonb
+  ),
+  0,
+  'restoring a media path does not enqueue media purge'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.audit_log as audit
+    where audit.table_name = 'messages'
+      and audit.record_id = '00000000-0000-4000-8000-000000098800'
+      and audit.action = 'delete_for_everyone_failed'
+      and audit.old ? 'deleted_by_user_id'
+      and audit.old ? 'deleted_at'
+      and not (audit.old ? 'body')
+      and audit.new ? 'restored_at'
+      and audit.new - 'restored_at' = '{}'::jsonb
+  ),
+  1,
+  'the restore audit records only deletion actor, time, and restoration time'
+);
+select is(
+  (
+    select conversation.last_message_preview
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000098721'
+  ),
+  'Restore body',
+  'restoring the latest message restores its preview'
+);
+select is(
+  (
+    select conversation.last_message_direction::text
+    from public.conversations as conversation
+    where conversation.id = '00000000-0000-4000-8000-000000098721'
+  ),
+  'out',
+  'restoring the latest message restores its direction'
+);
+select is(
+  (
+    select count(*)::integer
+    from public.message_reactions as reaction
+    where reaction.message_id = '00000000-0000-4000-8000-000000098800'
+  ),
+  0,
+  'reactions removed by deletion are not restored'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098806'
+  ),
+  true,
+  'restoration succeeds for a gallery-backed message'
+);
+select is(
+  (
+    select message.source_media_id
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098806'
+  ),
+  '00000000-0000-4000-8000-000000098762'::uuid,
+  'restoration brings back a gallery source media reference'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098807'
+  ),
+  true,
+  'restoration succeeds for a saved-file message'
+);
+select is(
+  (
+    select message.saved_file_id
+    from public.messages as message
+    where message.id = '00000000-0000-4000-8000-000000098807'
+  ),
+  '00000000-0000-4000-8000-000000098763'::uuid,
+  'restoration brings back a saved-file reference'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098801'
+  ),
+  false,
+  'restoration returns false for a message that is not deleted'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098802'
+  ),
+  false,
+  'restoration returns false for a contact-deleted message'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098803'
+  ),
+  false,
+  'restoration returns false for an anonymized contact'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098804'
+  ),
+  false,
+  'restoration returns false when retained content is missing'
+);
+select is(
+  public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098805'
+  ),
+  false,
+  'restoration returns false for a missing message'
+);
+
+reset role;
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000098701","role":"authenticated"}',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$select public.restore_message_after_failed_revoke(
+    '00000000-0000-4000-8000-000000098800'
+  )$$,
+  '42501',
+  'permission denied for function restore_message_after_failed_revoke',
+  'authenticated users cannot execute the restore function'
+);
+
 select * from finish();
 rollback;

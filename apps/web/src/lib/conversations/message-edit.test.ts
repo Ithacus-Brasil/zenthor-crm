@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canDeleteMessage,
   canEditMessage,
+  wasRevokeRestoredForUser,
   type EditableConversationMessage,
 } from './message-edit';
 
@@ -105,4 +106,54 @@ describe('canEditMessage', () => {
       canDeleteMessage({ ...message, sender_user_id: 'user-2' }, 'user-1', now),
     ).toBe(false);
   });
+});
+
+describe('wasRevokeRestoredForUser', () => {
+  it('matches a restored message previously deleted by the current user', () => {
+    expect(
+      wasRevokeRestoredForUser(
+        {
+          deleted_at: '2026-12-12T20:10:00.000Z',
+          deleted_by_user_id: 'user-1',
+        },
+        { deleted_at: null, deleted_by_user_id: null },
+        'user-1',
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    {
+      reason: 'was not deleted before',
+      previous: { deleted_at: null, deleted_by_user_id: 'user-1' },
+      next: { deleted_at: null, deleted_by_user_id: null },
+      userId: 'user-1',
+    },
+    {
+      reason: 'was deleted by another user',
+      previous: {
+        deleted_at: '2026-12-12T20:10:00.000Z',
+        deleted_by_user_id: 'user-2',
+      },
+      next: { deleted_at: null, deleted_by_user_id: null },
+      userId: 'user-1',
+    },
+    {
+      reason: 'remains deleted',
+      previous: {
+        deleted_at: '2026-12-12T20:10:00.000Z',
+        deleted_by_user_id: 'user-1',
+      },
+      next: {
+        deleted_at: '2026-12-12T20:10:00.000Z',
+        deleted_by_user_id: 'user-1',
+      },
+      userId: 'user-1',
+    },
+  ])(
+    'does not match when the message $reason',
+    ({ previous, next, userId }) => {
+      expect(wasRevokeRestoredForUser(previous, next, userId)).toBe(false);
+    },
+  );
 });

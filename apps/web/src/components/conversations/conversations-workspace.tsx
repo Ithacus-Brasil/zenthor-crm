@@ -71,6 +71,7 @@ import {
 } from '@/lib/conversations/media-upload';
 import { shouldMarkConversationRead } from '@/lib/conversations/unread';
 import type { ConversationReplyTarget } from '@/lib/conversations/quote';
+import { wasRevokeRestoredForUser } from '@/lib/conversations/message-edit';
 import type {
   ConversationPickerSendItem,
   GallerySendItem,
@@ -468,6 +469,8 @@ export function ConversationsWorkspace({
   );
   const [messages, setMessages] =
     useState<ConversationMessageView[]>(initialMessages);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [replyTarget, setReplyTarget] =
     useState<ConversationReplyTarget | null>(null);
   const [messageCursor, setMessageCursor] = useState(initialMessageCursor);
@@ -909,12 +912,20 @@ export function ConversationsWorkspace({
             message,
           ]);
           if (!signedMessage) return;
-          setMessages((current) =>
-            mergeRealtimeMessage(
-              current,
-              signedMessage as ConversationMessageView,
-            ),
+          const nextMessage = signedMessage as ConversationMessageView;
+          const previousMessage = messagesRef.current.find(
+            (current) => current.id === nextMessage.id,
           );
+          if (
+            wasRevokeRestoredForUser(
+              previousMessage,
+              nextMessage,
+              currentUserId,
+            )
+          ) {
+            notify.error(ptBR.conversations.message.revokeFailed);
+          }
+          setMessages((current) => mergeRealtimeMessage(current, nextMessage));
 
           if (message.direction === 'in') {
             if (
@@ -962,7 +973,7 @@ export function ConversationsWorkspace({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [markConversationRead, selectedId, supabase]);
+  }, [currentUserId, markConversationRead, selectedId, supabase]);
 
   useEffect(() => {
     if (!selectedId) return;

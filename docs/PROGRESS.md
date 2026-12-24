@@ -178,3 +178,4 @@ Price- or catalogue-triggered lineups send the offerable-model count before phot
 Editable permission profiles support custom roles, metadata-backed permission cards, and permission-based gates; active admins receive every current and future permission.
 
 Conversas message actions support timed status details, sender edits, 60-hour deletion with protected original retention, per-actor reactions, and forwarding that reuses source media paths.
+Messages whose final WhatsApp revoke attempt fails are restored in the CRM with a content-free audit entry; the deleting seller receives an error toast, and reactions removed at deletion are not restored.
